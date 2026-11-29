@@ -162,10 +162,13 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   #fatal{position:fixed;inset:0;z-index:50;display:none;padding:28px;background:#05070f;color:#ffb3c4;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow:auto;}
 
-  body.touch .ammoBox{bottom:calc(150px + var(--sb));}
-  body.touch #ammoBox{bottom:calc(150px + var(--sb));}
-  body.touch #hpBox{bottom:calc(158px + var(--sb));}
-  body.touch #ammoBox{right:calc(16px + var(--sr));}
+  body.touch #ammoBox{left:50%;right:auto;transform:translateX(-50%);bottom:calc(8px + var(--sb));padding:4px 16px 6px;min-width:104px;text-align:center;}
+  body.touch #ammoBox .ammoMain{font-size:22px;}
+  body.touch #ammoBox .ammoBar{margin-top:3px;height:3px;}
+  body.touch #ammoBox .ammoHint{display:none;}
+  body.touch #hpBox{top:calc(80px + var(--st));bottom:auto;left:calc(12px + var(--sl));min-width:146px;padding:6px 12px 8px;}
+  body.touch #hpBox .hpRow{font-size:17px;}
+  body.touch #hpBox .hpBar{height:5px;margin-top:4px;}
 
   @media (max-width: 460px){
     .score{font-size:24px;} .centerPanel .big{font-size:21px;} .centerPanel{padding:5px 14px 6px;min-width:104px;}
@@ -327,6 +330,7 @@ const isTouchDevice = () =>
   ('ontouchstart' in window) ||
   new URLSearchParams(location.search).get('touch') === '1';
 let TOUCH = isTouchDevice();
+document.body.classList.toggle('touch', TOUCH);
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
