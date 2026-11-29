@@ -1142,11 +1142,11 @@ function makeEnemy(kind) {
 
   // hp bar
   const bar = new THREE.Group();
-  const bgGeo = new THREE.PlaneGeometry(1.05, 0.13); bgGeo.translate(0, 0, 0);
-  const bg = new THREE.Mesh(bgGeo, new THREE.MeshBasicMaterial({ color: 0x1a0410, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false }));
-  const fgGeo = new THREE.PlaneGeometry(1, 0.09); fgGeo.translate(0.5, 0, 0);
-  const fg = new THREE.Mesh(fgGeo, new THREE.MeshBasicMaterial({ color: 0xff4d6d, depthTest: false, depthWrite: false }));
-  fg.position.set(-0.5, 0, 0.002);
+  const bgGeo = new THREE.PlaneGeometry(1.4, 0.17); bgGeo.translate(0, 0, 0);
+  const bg = new THREE.Mesh(bgGeo, new THREE.MeshBasicMaterial({ color: 0x14030a, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false }));
+  const fgGeo = new THREE.PlaneGeometry(1.34, 0.11); fgGeo.translate(0.67, 0, 0);
+  const fg = new THREE.Mesh(fgGeo, new THREE.MeshBasicMaterial({ color: 0xff5b7c, depthTest: false, depthWrite: false, toneMapped: false }));
+  fg.position.set(-0.67, 0, 0.002);
   bar.add(bg, fg);
   bar.position.y = height + 0.55;
   bar.renderOrder = 30;
