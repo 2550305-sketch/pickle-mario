@@ -49,16 +49,16 @@
   #pauseBtn{pointer-events:auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:#cfe9ff;font-size:16px;cursor:pointer;backdrop-filter:blur(9px);}
   #pauseBtn:active{transform:scale(.94);}
 
-  #crosshair{position:absolute;left:50%;top:50%;width:32px;height:32px;transform:translate(-50%,-50%);pointer-events:none;}
-  #crosshair .ln{position:absolute;background:rgba(220,255,255,.92);box-shadow:0 0 7px rgba(56,232,255,.9);border-radius:2px;transition:transform .08s;}
-  #crosshair .v{width:2px;height:8px;left:15px;}
-  #crosshair .h{height:2px;width:8px;top:15px;}
+  #crosshair{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.95));}
+  #crosshair .ln{position:absolute;background:#f4ffff;box-shadow:0 0 5px rgba(0,0,0,.95),0 0 10px rgba(56,232,255,.85);border-radius:2px;transition:transform .08s;}
+  #crosshair .v{width:2px;height:11px;left:19px;}
+  #crosshair .h{height:2px;width:11px;top:19px;}
   #crosshair .v[data-dir="up"]{top:0;} #crosshair .v[data-dir="down"]{bottom:0;}
   #crosshair .h[data-dir="left"]{left:0;} #crosshair .h[data-dir="right"]{right:0;}
-  #crosshair .dot{position:absolute;left:50%;top:50%;width:2px;height:2px;margin:-1px;border-radius:50%;background:#dffcff;}
+  #crosshair .dot{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(56,232,255,.9);}
   #crosshair.spread .ln{transform:scale(1.5);}
   #hitmarker{position:absolute;inset:0;opacity:0;transition:opacity .1s;}
-  #hitmarker span{position:absolute;left:15px;top:15px;width:2px;height:7px;background:#ff5d8f;box-shadow:0 0 8px #ff3d7f;border-radius:1px;}
+  #hitmarker span{position:absolute;left:19px;top:19px;width:2px;height:7px;background:#ff5d8f;box-shadow:0 0 8px #ff3d7f;border-radius:1px;}
   #hitmarker span:nth-child(1){transform:rotate(45deg) translateY(-9px);}
   #hitmarker span:nth-child(2){transform:rotate(135deg) translateY(-9px);}
   #hitmarker span:nth-child(3){transform:rotate(225deg) translateY(-9px);}
@@ -176,7 +176,9 @@
   h1{margin:0;font-size:clamp(38px,8.6vw,62px);font-weight:900;letter-spacing:-.02em;line-height:1;text-align:center;
     background:linear-gradient(180deg,#ffffff 10%,#8fe8ff 60%,#38a6ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
     filter:drop-shadow(0 0 26px rgba(56,232,255,.35));}
-  .tag{margin:10px 0 20px;font-size:12.5px;color:#9fc4e2;font-weight:600;text-align:center;letter-spacing:.02em;}
+  .tag{margin:10px 0 12px;font-size:12.5px;color:#9fc4e2;font-weight:600;text-align:center;letter-spacing:.02em;}
+  .heroChips{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin:0 0 20px;}
+  .heroChips span{font-size:10.5px;font-weight:800;color:#b9dcf2;padding:5px 11px;border-radius:20px;border:1px solid rgba(56,232,255,.22);background:rgba(56,232,255,.06);}
   .secRow{display:flex;align-items:baseline;justify-content:space-between;margin:16px 0 9px;}
   .secTitle{font-size:11px;letter-spacing:.2em;font-weight:900;color:#8fd4f0;text-transform:uppercase;}
   .secNote{font-size:11px;color:#7f9db8;font-weight:700;}
@@ -451,6 +453,7 @@
     <div class="brand">◈ PICKLE ARCADE</div>
     <h1>피클 FPS</h1>
     <p class="tag">3D 아레나 · 계정 · 무기 상점 · 실시간 업그레이드</p>
+    <div class="heroChips"><span>👤 계정별 저장</span><span>🔫 무기 5종</span><span>🗺️ 맵 3종</span><span>⚡ 실시간 강화</span></div>
 
     <div class="secRow">
       <div class="secTitle">계정 선택</div>
@@ -943,7 +946,7 @@ function cylMesh(rt, rb, h, mat, seg) {
 function buildWeaponModel(id) {
   const g = new THREE.Group();
   const def = weaponById(id);
-  const body = MAT.metal(0x4a5f80, 0.3, 0.55, 0x0a1420, 0.6);
+  const body = MAT.metal(0x3a4c66, 0.32, 0.55, 0x08111c, 0.6);
   const dark = MAT.metal(0x1e2836, 0.45, 0.5);
   const accent = MAT.metal(0x5d7898, 0.26, 0.6, def.color, 0.18);
   const neon = MAT.metal(def.color, 0.3, 0.5, def.color, 2.2);
@@ -1595,7 +1598,7 @@ function buildMap(id) {
       pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = rand(0.4, 11); pos[i * 3 + 2] = Math.sin(a) * r;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pm = new THREE.PointsMaterial({ color: def.pal.accent, size: 0.12, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
+    const pm = new THREE.PointsMaterial({ map: glowTex(), color: def.pal.accent, size: 0.2, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
     group.add(new THREE.Points(g, pm));
   }
 
@@ -2250,7 +2253,7 @@ function enterLobby() {
 const weaponRig = new THREE.Group();
 camera.add(weaponRig);
 weaponRig.position.set(0.25, -0.235, -0.66);
-const wpnLight = new THREE.PointLight(0xdff2ff, 9, 2.6, 2);
+const wpnLight = new THREE.PointLight(0xdff2ff, 6, 2.6, 2);
 wpnLight.position.set(0.45, 0.3, 0.15);
 camera.add(wpnLight);
 const wpnRim = new THREE.PointLight(0x38e8ff, 7, 2.6, 2);
@@ -3125,7 +3128,6 @@ function bindInput() {
     if (G.phase !== 'playing' || TOUCH) return;
     if (!document.pointerLockElement && !NO_LOCK) {
       try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (err) {}
-      return;
     }
     if (e.button === 0) G.input.fire = true;
     if (e.button === 2) { G.ads = 1; if (G.weapon.zoom) G.zoomHold = true; }
