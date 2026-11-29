@@ -605,6 +605,15 @@ function buildRange() {
       rangeWorld.add(s);
     }
   }
+  // ceiling
+  const ceil = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 62),
+    new THREE.MeshStandardMaterial({ color: 0x0c1826, metalness: 0.3, roughness: 0.85, emissive: 0x071019, emissiveIntensity: 1, side: THREE.DoubleSide })
+  );
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(0, 8.7, -17);
+  rangeWorld.add(ceil);
+
   // ceiling lamps
   for (let i = 0; i < 5; i++) {
     const z = -6 - i * 8;
@@ -1888,6 +1897,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (!document.pointerLockElement) tryPointerLock();
   dragging = true;
   firing = true;
+  if (S.phase === 'playing') shoot();
 });
 window.addEventListener('mouseup', (e) => {
   if (e.button !== 0) return;
@@ -1969,7 +1979,7 @@ function bindHold(node, on, off) {
   node.addEventListener('pointercancel', () => { node.classList.remove('on'); if (off) off(); });
   node.addEventListener('pointerleave', () => { node.classList.remove('on'); if (off) off(); });
 }
-bindHold($('#btnFire'), () => { firing = true; }, () => { firing = false; });
+bindHold($('#btnFire'), () => { firing = true; if (S.phase === 'playing') shoot(); }, () => { firing = false; });
 bindHold($('#btnReload'), () => { startReload(); }, null);
 bindHold($('#btnJump'), () => { jumpQueued = true; }, null);
 
