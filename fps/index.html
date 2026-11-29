@@ -901,7 +901,7 @@ function updateEffects(dt) {
    ============================================================ */
 const S = {
   phase: 'menu', mode: null,
-  score: 0, combo: 0, bestCombo: 0, shots: 0, hits: 0, bullseyes: 0, headshots: 0,
+  score: 0, combo: 0, bestCombo: 0, shots: 0, hits: 0, kills: 0, bullseyes: 0, headshots: 0,
   timeLeft: 60, wave: 1, hp: 100, maxHp: 100,
   ammo: 30, mag: 30, reloading: false, reloadT: 0, fireCd: 0,
   countdown: 0, waveBreak: 0, spawnLeft: 0, spawnT: 0, waveTotal: 0,
@@ -1115,6 +1115,9 @@ function makeEnemy(kind) {
     headM.position.y = 1.55;
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.03), new THREE.MeshBasicMaterial({ color: glow }));
     visor.position.set(0, 1.56, -0.21);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe6c0 }));
+    eyeL.position.set(-0.09, 1.56, -0.23);
+    const eyeR = eyeL.clone(); eyeR.position.x = 0.09;
     const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.18), bodyMat.clone());
     armL.position.set(-0.44, 0.98, 0);
     const armR = armL.clone(); armR.position.x = 0.44;
@@ -1128,7 +1131,7 @@ function makeEnemy(kind) {
     chest.position.set(0, 1.02, -0.225);
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
     core.position.set(0, 0.88, -0.23);
-    g.add(body, headM, visor, armL, armR, legL, legR, chest, core);
+    g.add(body, headM, visor, armL, armR, legL, legR, chest, core, eyeL, eyeR);
     meshes.push(body, headM, armL, armR, legL, legR);
     g.userData.legs = [legL, legR]; g.userData.arms = [armL, armR]; g.userData.head = headM;
   }
@@ -1225,7 +1228,7 @@ function updateEnemies(dt) {
     const dx = px - g.position.x, dz = pz - g.position.z;
     const dist = Math.hypot(dx, dz) || 0.001;
     const dirx = dx / dist, dirz = dz / dist;
-    const stop = e.kind === 'drone' ? 5.6 : (e.radius + 1.15);
+    const stop = e.kind === 'drone' ? 6.8 : (e.radius + 1.95);
 
     if (dist > stop) {
       const sp = e.speed * (e.hurt > 0 ? 0.4 : 1);
@@ -1358,6 +1361,7 @@ function hitEnemy(e, part, point) {
   if (!e || e.dead) return;
   const head = part === 'head';
   const dmg = head ? 54 : 27;
+  S.hits++;
   e.hp -= dmg;
   e.hurt = 0.2;
   Sound.enemyHit();
@@ -1379,6 +1383,7 @@ function killEnemy(e, headshot) {
   e.bar.visible = false;
   const pts = Math.round(e.score * (headshot ? 1.5 : 1));
   S.score += pts;
+  S.kills++;
   if (headshot) S.headshots++;
   popup('+' + pts, new THREE.Vector3(e.group.position.x, e.group.position.y + e.height, e.group.position.z), headshot ? 'gold' : '');
   Sound.enemyDie();
@@ -1744,7 +1749,7 @@ function startGame(mode) {
   S.phase = 'countdown';
   S.countdown = 3.2;
   cdShown = -1;
-  S.score = 0; S.combo = 0; S.bestCombo = 0; S.shots = 0; S.hits = 0; S.bullseyes = 0; S.headshots = 0;
+  S.score = 0; S.combo = 0; S.bestCombo = 0; S.shots = 0; S.hits = 0; S.kills = 0; S.bullseyes = 0; S.headshots = 0;
   S.timeLeft = 60; S.hp = S.maxHp; S.ammo = S.mag; S.reloading = false; S.reloadT = 0; S.fireCd = 0;
   S.wave = 0; S.spawnLeft = 0; S.spawnT = 0; S.waveBreak = 0; S.waveEnding = false; S.elapsed = 0; S.waveTotal = 0;
   player.pos.set(0, 0, mode === 'range' ? 7 : 0);
@@ -1859,7 +1864,7 @@ function endGame() {
     html += row('도달 웨이브', 'W' + S.wave);
     html += row('명중률', acc + '%');
     html += row('헤드샷', S.headshots + '회');
-    html += row('처치한 적', S.hits + '체');
+    html += row('처치한 적', S.kills + '체');
     html += row('생존 시간', S.elapsed.toFixed(0) + '초');
   }
   $('#resultStats').innerHTML = html;
