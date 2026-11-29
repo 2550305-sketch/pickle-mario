@@ -1312,6 +1312,7 @@ function updateEnemies(dt) {
    ============================================================ */
 const raycaster = new THREE.Raycaster();
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _bq = new THREE.Quaternion();
 
 function shootList() {
   const list = [];
@@ -2089,7 +2090,8 @@ function tick(dt) {
         for (const e of enemies) {
           if (e.dead) continue;
           e.bar.visible = true;
-          e.bar.quaternion.copy(camera.quaternion);
+          e.group.getWorldQuaternion(_bq);
+          e.bar.quaternion.copy(_bq.invert()).multiply(camera.quaternion);
           const inv = 1 / (e.group.scale.x || 1);
           e.bar.scale.set(inv, inv, inv);
           if (e.kind === 'drone') e.bar.position.y = 0.95;
