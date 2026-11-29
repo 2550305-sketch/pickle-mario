@@ -219,7 +219,7 @@
   </div>
 
   <div id="hpBox" class="panel hidden">
-    <div class="hpRow"><span class="hpIcon">❤</span><span id="hpVal">100</span></div>
+    <div class="hpRow"><span class="hpIcon">❤</span><span id="hpVal">120</span></div>
     <div class="hpBar" id="hpBar"><i id="hpFill"></i></div>
   </div>
 
@@ -906,7 +906,7 @@ function updateEffects(dt) {
 const S = {
   phase: 'menu', mode: null,
   score: 0, combo: 0, bestCombo: 0, shots: 0, hits: 0, kills: 0, bullseyes: 0, headshots: 0,
-  timeLeft: 60, wave: 1, hp: 100, maxHp: 100,
+  timeLeft: 60, wave: 1, hp: 120, maxHp: 120,
   ammo: 30, mag: 30, reloading: false, reloadT: 0, fireCd: 0,
   countdown: 0, waveBreak: 0, spawnLeft: 0, spawnT: 0, waveTotal: 0,
   startedAt: 0, elapsed: 0, lastKill: 0, lastHurt: -99
@@ -1073,7 +1073,7 @@ function makeEnemy(kind) {
   let color, glow, hp, speed, dmg, score, height, scale;
 
   if (kind === 'drone') {
-    color = 0x3a7cff; glow = 0x66d4ff; hp = 34; speed = 3.5; dmg = 5; score = 140; height = 1.5; scale = 1;
+    color = 0x3a7cff; glow = 0x66d4ff; hp = 34; speed = 3.5; dmg = 4; score = 140; height = 1.5; scale = 1;
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.3, emissive: 0x123a8a, emissiveIntensity: 0.9 }));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.055, 6, 24), new THREE.MeshStandardMaterial({ color: 0x8fb6ff, metalness: 0.9, roughness: 0.25, emissive: glow, emissiveIntensity: 0.7 }));
     ring.rotation.x = Math.PI / 2;
@@ -1087,7 +1087,7 @@ function makeEnemy(kind) {
     g.userData.ring = ring;
     g.userData.eyeGlow = eyeGlow;
   } else if (kind === 'brute') {
-    color = 0x9c3a5c; glow = 0xff4d6d; hp = 170; speed = 1.35; dmg = 13; score = 320; height = 2.4; scale = 1.35;
+    color = 0x9c3a5c; glow = 0xff4d6d; hp = 170; speed = 1.35; dmg = 11; score = 320; height = 2.4; scale = 1.35;
     const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.42, emissive: 0x4a1424, emissiveIntensity: 1.0 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.62), bodyMat);
     body.position.y = 1.15;
@@ -1111,7 +1111,7 @@ function makeEnemy(kind) {
     meshes.push(body, headM, armL, armR, legL, legR, shoulderL, shoulderR);
     g.userData.legs = [legL, legR]; g.userData.arms = [armL, armR]; g.userData.head = headM;
   } else {
-    color = 0x5b6b8c; glow = 0xff9a4d; hp = 72; speed = 2.25; dmg = 7; score = 180; height = 1.8; scale = 1;
+    color = 0x5b6b8c; glow = 0xff9a4d; hp = 72; speed = 2.25; dmg = 6; score = 180; height = 1.8; scale = 1;
     const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.4, emissive: 0x2a3048, emissiveIntensity: 0.9 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.8, 0.44), bodyMat);
     body.position.y = 0.95;
@@ -1241,7 +1241,7 @@ function updateEnemies(dt) {
     } else {
       e.attackT -= dt;
       if (e.attackT <= 0 && S.phase === 'playing') {
-        e.attackT = e.kind === 'brute' ? 2.3 : 1.75;
+        e.attackT = e.kind === 'brute' ? 2.6 : 2.0;
         e.lunge = 1;
         damagePlayer(e.dmg);
         burst(new THREE.Vector3(g.position.x, Math.min(1.6, g.position.y + 1.1), g.position.z), 0xff5a6d, 12, 3.5);
