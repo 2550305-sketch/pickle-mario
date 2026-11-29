@@ -25,8 +25,8 @@
   b,strong{font-weight:900;}
 
   /* ================= HUD ================= */
-  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;}
-  #hud.show{opacity:1;}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;visibility:hidden;}
+  #hud.show{opacity:1;visibility:visible;}
   .topbar{position:absolute;top:calc(9px + var(--st));left:calc(11px + var(--sl));right:calc(11px + var(--sr));display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
   .hudPanel{padding:7px 14px 8px;min-width:104px;}
   .label{font-size:10.5px;letter-spacing:.14em;color:#8fb6d8;text-transform:uppercase;font-weight:800;}
@@ -323,7 +323,7 @@
   @keyframes toastIn{0%{opacity:0;transform:translateY(-8px)}10%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
 
   #loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#05070f;color:#9fc4e2;font-size:13px;font-weight:700;letter-spacing:.06em;transition:opacity .35s;}
-  #loading.off{opacity:0;pointer-events:none;}
+  #loading.off{opacity:0;pointer-events:none;visibility:hidden;}
   .spinner{width:38px;height:38px;border-radius:50%;border:2px solid rgba(56,232,255,.18);border-top-color:#38e8ff;animation:spin .9s linear infinite;}
   @keyframes spin{to{transform:rotate(360deg)}}
   #fatal{position:fixed;inset:0;z-index:50;display:none;padding:28px;background:#05070f;color:#ffb3c4;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow:auto;}
