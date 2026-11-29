@@ -281,9 +281,9 @@
   .shopFoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;font-size:9.5px;color:#7fa8c8;font-weight:700;}
   .shopFoot b{color:var(--amber);}
 
-  .lobbyBottom{position:absolute;left:0;right:0;bottom:0;padding:0 calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));display:flex;align-items:center;gap:12px;z-index:3;
+  .lobbyBottom{position:absolute;left:0;right:0;bottom:0;padding:0 calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));display:flex;align-items:center;gap:8px;z-index:3;
     background:linear-gradient(180deg,transparent,rgba(4,7,14,.9) 55%);}
-  .startInfo{flex:1;min-width:0;}
+  .startInfo{flex:1 1 0;min-width:0;overflow:hidden;}
   .startInfo .line1{font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fd4f0;}
   .startInfo .line2{font-size:13px;font-weight:900;color:#eafcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
   #startBtn{flex:none;padding:14px 30px;border-radius:14px;border:1px solid rgba(56,232,255,.75);background:linear-gradient(135deg,#1fb6e0,#0d6ea8 60%,#8a2b73);
@@ -350,16 +350,18 @@
 
   @media (max-width: 900px){
     #lobby{align-items:flex-start;overflow-y:auto;}
-    .lobbyBody{position:relative;top:0;bottom:0;left:0;right:0;display:block;padding:calc(60px + var(--st)) calc(11px + var(--sr)) 96px calc(11px + var(--sl));}
+    .lobbyBody{position:relative;top:0;bottom:0;left:0;right:0;display:block;padding:calc(52px + var(--st)) calc(11px + var(--sr)) 96px calc(11px + var(--sl));}
     .lobbyCol{width:100%;overflow:visible;gap:9px;}
     .stageGap{display:none;}
-    .mobileStage{height:118px;}
+    .mobileStage{height:64px;}
     .lobbyBottom{position:fixed;}
     #startBtn{padding:12px 20px;font-size:15px;}
     .lobbyTop{position:fixed;}
     .accList{grid-template-columns:1fr;}
   }
   @media (max-width: 470px){
+    .startInfo .line1{display:none;}
+    .startInfo .line2{font-size:11px;}
     .topbar{gap:5px;}
     .hudPanel{min-width:74px;padding:4px 9px 5px;}
     .score{font-size:21px;} .centerPanel .big{font-size:19px;} .centerPanel{padding:4px 11px 5px;min-width:92px;}
@@ -2130,7 +2132,7 @@ function renderLobby() {
 
   const wpn = weaponById(acc.equipped);
   const diffLabel = diffNow().label;
-  $('#startDesc').textContent = `${G.mode === 'range' ? '사격장' : '배틀'} · ${mapById(G.mapId).name} · ${diffLabel} · ${wpn.name}`;
+  $('#startDesc').textContent = `${G.mode === 'range' ? '사격장' : '배틀'} · ${mapById(G.mapId).short} · ${diffLabel} · ${wpn.name}`;
   const sb = $('#startBtn');
   sb.textContent = G.mode === 'range' ? '사격 시작 ▸' : '출격 ▸';
   sb.classList.toggle('battle', G.mode === 'battle');
