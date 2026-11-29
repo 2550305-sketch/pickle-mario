@@ -1236,7 +1236,7 @@ function updateEnemies(dt) {
     const dx = px - g.position.x, dz = pz - g.position.z;
     const dist = Math.hypot(dx, dz) || 0.001;
     const dirx = dx / dist, dirz = dz / dist;
-    const stop = e.kind === 'drone' ? 6.8 : (e.radius + 1.95);
+    const stop = e.kind === 'drone' ? 7.5 : (e.radius + 2.25);
 
     if (dist > stop) {
       const sp = e.speed * (e.hurt > 0 ? 0.4 : 1);
