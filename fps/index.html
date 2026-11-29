@@ -157,18 +157,21 @@
   .stat.wide{grid-column:1/-1;}
   .newBest{margin-top:12px;font-size:13px;font-weight:900;color:#0a1a12;background:linear-gradient(90deg,#ffd75c,#4dff9e);border-radius:9px;padding:8px 10px;letter-spacing:.02em;}
 
+  #rotateHint{position:fixed;left:50%;bottom:calc(26px + var(--sb));transform:translate(-50%,12px);z-index:14;padding:9px 16px;border-radius:12px;
+    background:rgba(8,16,30,.9);border:1px solid var(--line);color:#dff3ff;font-size:12.5px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap;}
+  #rotateHint.show{opacity:1;transform:translate(-50%,0);}
   #loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#05070f;color:#9fc4e2;font-size:13px;font-weight:700;letter-spacing:.06em;}
   .spinner{width:38px;height:38px;border-radius:50%;border:2px solid rgba(56,232,255,.18);border-top-color:#38e8ff;animation:spin .9s linear infinite;}
   @keyframes spin{to{transform:rotate(360deg)}}
   #fatal{position:fixed;inset:0;z-index:50;display:none;padding:28px;background:#05070f;color:#ffb3c4;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow:auto;}
 
-  body.touch #ammoBox{left:50%;right:auto;transform:translateX(-50%);bottom:calc(8px + var(--sb));padding:4px 16px 6px;min-width:104px;text-align:center;}
-  body.touch #ammoBox .ammoMain{font-size:22px;}
+  body.touch #ammoBox{right:auto;transform:none;left:calc(12px + var(--sl));top:calc(74px + var(--st));bottom:auto;padding:3px 12px 5px;min-width:96px;text-align:left;}
+  body.touch #ammoBox .ammoMain{font-size:20px;}
   body.touch #ammoBox .ammoBar{margin-top:3px;height:3px;}
   body.touch #ammoBox .ammoHint{display:none;}
-  body.touch #hpBox{top:calc(80px + var(--st));bottom:auto;left:calc(12px + var(--sl));min-width:146px;padding:6px 12px 8px;}
-  body.touch #hpBox .hpRow{font-size:17px;}
-  body.touch #hpBox .hpBar{height:5px;margin-top:4px;}
+  body.touch #hpBox{top:calc(126px + var(--st));bottom:auto;left:calc(12px + var(--sl));min-width:140px;padding:5px 12px 7px;}
+  body.touch #hpBox .hpRow{font-size:16px;}
+  body.touch #hpBox .hpBar{height:4px;margin-top:3px;}
 
   @media (max-width: 460px){
     .score{font-size:24px;} .centerPanel .big{font-size:21px;} .centerPanel{padding:5px 14px 6px;min-width:104px;}
@@ -294,6 +297,7 @@
   </div>
 </div>
 
+<div id="rotateHint">📱 폰을 가로로 돌리면 훨씬 넓게 보여요</div>
 <div id="loading"><div class="spinner"></div><div>게임을 불러오는 중…</div></div>
 <div id="fatal"></div>
 
@@ -464,7 +468,7 @@ renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x070d18, 34, 105);
-const camera = new THREE.PerspectiveCamera(TOUCH ? 82 : 76, window.innerWidth / window.innerHeight, 0.04, 400);
+const camera = new THREE.PerspectiveCamera(TOUCH ? 84 : 76, window.innerWidth / window.innerHeight, 0.04, 400);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -1652,7 +1656,8 @@ const el = {
   comboWrap: $('#comboWrap'), comboVal: $('#comboVal'), comboSub: $('#comboSub'),
   hitmarker: $('#hitmarker'), crosshair: $('#crosshair'), waveBanner: $('#waveBanner'),
   bigMsg: $('#bigMsg'), touchUI: $('#touchUI'), stickBase: $('#stickBase'), stickKnob: $('#stickKnob'),
-  menu: $('#menu'), pause: $('#pause'), result: $('#result'), loading: $('#loading'), popups: $('#popups')
+  menu: $('#menu'), pause: $('#pause'), result: $('#result'), loading: $('#loading'), popups: $('#popups'),
+  rotateHint: $('#rotateHint')
 };
 const cached = {};
 
@@ -1780,6 +1785,11 @@ function startGame(mode) {
   el.hud.classList.add('show');
   el.touchUI.classList.toggle('show', TOUCH);
   showScreen(null);
+  if (TOUCH && window.innerHeight > window.innerWidth) {
+    el.rotateHint.classList.add('show');
+    clearTimeout(el.rotateHint._t);
+    el.rotateHint._t = setTimeout(() => el.rotateHint.classList.remove('show'), 4200);
+  }
   el.crosshair.classList.remove('hide');
 
   if (!TOUCH) tryPointerLock();
@@ -2035,7 +2045,7 @@ function onResize() {
   renderer.setSize(w, h);
   camera.aspect = w / h;
   const landscape = w >= h;
-  camera.fov = TOUCH ? (landscape ? 80 : 94) : 76;
+  camera.fov = TOUCH ? (landscape ? 80 : 100) : 76;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
