@@ -1244,7 +1244,7 @@ function updateEnemies(dt) {
         e.attackT = e.kind === 'brute' ? 2.3 : 1.75;
         e.lunge = 1;
         damagePlayer(e.dmg);
-        burst(new THREE.Vector3(px, 1.2, pz), 0xff3d5f, 9, 3);
+        burst(new THREE.Vector3(g.position.x, Math.min(1.6, g.position.y + 1.1), g.position.z), 0xff5a6d, 12, 3.5);
       }
     }
     if (e.lunge) e.lunge = Math.max(0, e.lunge - dt * 4.5);
