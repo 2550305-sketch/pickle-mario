@@ -312,7 +312,7 @@
   #confirm .row{display:flex;gap:8px;justify-content:center;}
   #confirm .danger{border-color:rgba(255,61,127,.6);background:rgba(255,61,127,.2);color:#ffdce5;}
 
-  #rotateHint{position:fixed;left:50%;bottom:calc(96px + var(--sb));transform:translate(-50%,12px);z-index:14;padding:8px 15px;border-radius:12px;
+  #rotateHint{position:fixed;left:50%;bottom:calc(150px + var(--sb));transform:translate(-50%,12px);z-index:14;padding:8px 15px;border-radius:12px;
     background:rgba(8,16,30,.9);border:1px solid var(--line);color:#dff3ff;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap;}
   #rotateHint.show{opacity:1;transform:translate(-50%,0);}
   #toastWrap{position:fixed;left:50%;top:calc(74px + var(--st));transform:translateX(-50%);z-index:45;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;}
@@ -335,13 +335,18 @@
   body.touch #ammoWrap{bottom:auto;top:calc(64px + var(--st));left:auto;right:calc(11px + var(--sr));transform:none;min-width:104px;padding:4px 11px 6px;}
   body.touch .ammoMain{font-size:20px;}
   body.touch .ammoHint{display:none;}
-  body.touch #upgradeBar{right:auto;left:50%;top:auto;bottom:calc(118px + var(--sb));transform:translateX(-50%);flex-direction:row;gap:7px;}
-  body.touch .upBtn{width:150px;padding:6px 8px 7px;}
+  body.touch #upgradeBar{right:auto;left:calc(8px + var(--sl));top:calc(140px + var(--st));bottom:auto;transform:none;flex-direction:column;gap:6px;}
+  body.touch .upBtn{width:134px;padding:5px 8px 6px;}
   body.touch .upFx{display:none;}
   body.touch .upKey{display:none;}
   body.touch .upTitle{font-size:10.5px;}
   body.touch #comboWrap{top:calc(118px + var(--st));right:calc(12px + var(--sr));}
-  body.touch #moneyChip,body.touch #goldChip{font-size:11.5px;padding:5px 9px;}
+  body.touch #moneyChip,body.touch #goldChip{font-size:10.5px;padding:4px 8px;}
+  body.touch .chip{font-size:11px;}
+  body.touch #pauseBtn{width:36px;height:36px;font-size:13px;border-radius:10px;}
+  body.touch .walletRow{gap:4px;}
+  body.touch .centerPanel{min-width:86px;padding:4px 10px 5px;}
+  body.touch .centerPanel .big{font-size:20px;}
 
   @media (max-width: 900px){
     #lobby{align-items:flex-start;overflow-y:auto;}
@@ -355,7 +360,9 @@
     .accList{grid-template-columns:1fr;}
   }
   @media (max-width: 470px){
-    .score{font-size:22px;} .centerPanel .big{font-size:19px;} .centerPanel{padding:4px 11px 5px;min-width:92px;}
+    .topbar{gap:5px;}
+    .hudPanel{min-width:74px;padding:4px 9px 5px;}
+    .score{font-size:21px;} .centerPanel .big{font-size:19px;} .centerPanel{padding:4px 11px 5px;min-width:92px;}
     .hudPanel{padding:5px 10px 6px;min-width:84px;}
     .settings label{font-size:10px;}
     .startInfo .line2{font-size:11.5px;}
@@ -366,8 +373,7 @@
     .lobbyBody{top:calc(54px + var(--st));bottom:calc(74px + var(--sb));}
     .lobbyBottom{padding-bottom:calc(8px + var(--sb));}
     #startBtn{padding:10px 20px;font-size:14px;}
-    body.touch .upBtn{width:132px;padding:5px 7px;}
-    body.touch #upgradeBar{bottom:calc(104px + var(--sb));}
+    body.touch .upBtn{width:118px;padding:5px 7px;}
   }
 </style>
 </head>
@@ -1787,7 +1793,7 @@ function buildMap(id) {
       ring.rotation.x = Math.PI / 2; ring.position.y = i ? 9.5 : 6.5; ringG.add(ring);
     }
     group.add(ringG); ctx.decorRing = ringG;
-    ctx.sign = addHoloSign(group, 'SPACE CORE', 'ORBITAL STATION', def.pal.accent, 0, 9.8, -7, 12, 5);
+    ctx.sign = addHoloSign(group, 'SPACE CORE', 'ORBITAL STATION', def.pal.accent, 0, 10.4, -11, 12, 5);
     const station = new THREE.Group();
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, r = 60 + R() * 26;
@@ -1956,11 +1962,13 @@ function toast(msg, kind) {
   $('#toastWrap').appendChild(el);
   setTimeout(() => el.remove(), 2300);
 }
-function askConfirm(title, text, onYes) {
+function askConfirm(title, text, onYes, yesLabel) {
   $('#confirmTitle').textContent = title;
   $('#confirmText').textContent = text;
   $('#confirm').classList.remove('hidden');
   const yes = $('#confirmYes'), no = $('#confirmNo');
+  yes.textContent = yesLabel || '삭제';
+  yes.classList.toggle('danger', !yesLabel || yesLabel === '삭제');
   const close = () => { $('#confirm').classList.add('hidden'); yes.onclick = null; no.onclick = null; };
   yes.onclick = () => { close(); onYes(); };
   no.onclick = close;
@@ -2092,15 +2100,15 @@ function renderLobby() {
       Sound.init();
       if (!owned) {
         if (acc.money < w.price) { Sound.deny(); toast('돈이 부족해요 · ₵ ' + fmt(w.price) + ' 필요', 'warn'); return; }
-        askConfirm('무기를 구매할까요?', `${w.name} · ₵ ${fmt(w.price)}\n계정 돈에서 차감되고 계정에 영구 보관됩니다.`, () => {
+        askConfirm('무기를 구매할까요?', `${w.name} · ₵ ${fmt(w.price)} — 계정 돈에서 차감되고 계정에 영구 보관됩니다.`, () => {
           acc.money -= w.price;
           acc.owned.push(w.id);
           acc.equipped = w.id;
           saveDB();
           Sound.buy();
           toast(w.name + ' 구매 완료!', 'good');
-          renderLobby(); updateLobbyStage(); buildWeaponRig();
-        });
+          renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
+        }, '구매');
       } else if (!eq) {
         acc.equipped = w.id;
         saveDB(); Sound.ui();
@@ -2131,8 +2139,8 @@ function renderLobby() {
 /* ---------------- LOBBY 3D STAGE ---------------- */
 const lobbyScene = new THREE.Scene();
 const lobbyCamera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-lobbyCamera.position.set(0, 2.0, 6.1);
-lobbyCamera.lookAt(0, 1.7, 0);
+lobbyCamera.position.set(0, 2.3, 7.0);
+lobbyCamera.lookAt(0, 1.85, 0);
 const lobbyGroup = new THREE.Group();
 scene.add(lobbyGroup); // placeholder not used
 lobbyScene.add(new THREE.HemisphereLight(0xbfe0ff, 0x0a1420, 1.8));
@@ -2155,7 +2163,7 @@ lobbyRing1.rotation.x = Math.PI / 2; lobbyRing1.position.y = 0.31; lobbyPedestal
 const lobbyRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.011, 6, 64), new THREE.MeshBasicMaterial({ color: 0xff3d7f, transparent: true, opacity: 0.8 }));
 lobbyRing2.rotation.x = Math.PI / 2; lobbyRing2.position.y = 0.05; lobbyPedestal.add(lobbyRing2);
 const lobbyGlow = glowSprite(0x38e8ff, 7, 0.4); lobbyGlow.position.y = 1.0; lobbyPedestal.add(lobbyGlow);
-const lobbyBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.95, 3.4, 26, 1, true), new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+const lobbyBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 3.2, 26, 1, true), new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
 lobbyBeam.position.y = 1.9; lobbyPedestal.add(lobbyBeam);
 const lobbyHalo = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.012, 4, 40), new THREE.MeshBasicMaterial({ color: 0x9df3ff, transparent: true, opacity: 0.6 }));
 lobbyHalo.rotation.x = Math.PI / 2; lobbyHalo.position.y = 1.2; lobbyPedestal.add(lobbyHalo);
@@ -2217,7 +2225,7 @@ function updateLobbyAnim(dt, t) {
   lobbyWeaponHolder.position.y = 1.85 + Math.sin(t * 1.2) * 0.05;
   lobbyRing1.rotation.z += dt * 0.5;
   lobbyHalo.rotation.z += dt * 0.45;
-  lobbyBeam.material.opacity = 0.05 + Math.abs(Math.sin(t * 1.6)) * 0.05;
+  lobbyBeam.material.opacity = 0.032 + Math.abs(Math.sin(t * 1.6)) * 0.035;
   lobbyRing2.rotation.z -= dt * 0.35;
   lobbyGlow.material.opacity = 0.3 + Math.sin(t * 2) * 0.08;
   lobbyDecor.children.forEach((b) => {
@@ -2924,10 +2932,12 @@ function endRun(finished) {
     earned = Math.round((G.score / 18) * diffNow().money);
     addMoney(earned);
     G.runMoney += earned;
-    if (G.score > (acc.best.range.score || 0)) { acc.best.range.score = G.score; newBest = true; }
+    if (G.score > (acc.best.range.score || 0) && G.score > 0) { acc.best.range.score = G.score; newBest = true; }
   } else {
     const b = acc.best.battle[G.diff] || (acc.best.battle[G.diff] = { wave: 0 });
-    if (G.wave > (b.wave || 0)) { b.wave = G.wave; newBest = true; }
+    const prevWave = b.wave || 0;
+    if (G.wave > prevWave) b.wave = G.wave;
+    if (G.wave > prevWave && G.wave > 1) newBest = true;
   }
   acc.plays = (acc.plays || 0) + 1;
   acc.kills = (acc.kills || 0) + G.kills;
@@ -2951,7 +2961,7 @@ function endRun(finished) {
     <div class="stat"><div class="k">도달 웨이브</div><div class="v">${G.wave}</div></div>
     <div class="stat"><div class="k">처치</div><div class="v">${G.kills}</div></div>
     <div class="stat"><div class="k">획득 돈</div><div class="v" style="color:#ffcf5c">₵ ${fmt(G.runMoney)}</div></div>
-    <div class="stat"><div class="k">사용 골드</div><div class="v" style="color:#ffe6a3">⚡ ${fmt(G.runGold)}</div></div>
+    <div class="stat"><div class="k">획득 골드</div><div class="v" style="color:#ffe6a3">⚡ ${fmt(G.runGold)}</div></div>
     <div class="stat wide"><div class="k">계정 잔액</div><div class="v">₵ ${fmt(acc.money)} <small>· 총기 Lv.${G.gunLv} · 체력 Lv.${G.hpLv}</small></div></div>`;
   $('#newBest').classList.toggle('hidden', !newBest);
   if (newBest) Sound.finish(); else Sound.gameOver();
@@ -3323,9 +3333,9 @@ function updateGame(dt) {
 function render() {
   if (G.phase === 'lobby') {
     lobbyCamera.aspect = window.innerWidth / window.innerHeight;
-    if (window.innerWidth < 900) { lobbyCamera.fov = 55; lobbyCamera.position.set(0, 2.0, 7.6); }
-    else { lobbyCamera.fov = 42; lobbyCamera.position.set(0, 2.0, 6.1); }
-    lobbyCamera.lookAt(0, 1.7, 0);
+    if (window.innerWidth < 900) { lobbyCamera.fov = 55; lobbyCamera.position.set(0, 2.2, 8.4); }
+    else { lobbyCamera.fov = 40; lobbyCamera.position.set(0, 2.3, 7.0); }
+    lobbyCamera.lookAt(0, 1.85, 0);
     lobbyCamera.updateProjectionMatrix();
     renderer.render(lobbyScene, lobbyCamera);
   } else {
