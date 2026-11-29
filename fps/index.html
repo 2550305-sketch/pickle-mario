@@ -451,7 +451,7 @@ try {
   fatal('이 브라우저에서 WebGL을 사용할 수 없어요. Safari/Chrome 최신 버전에서 다시 열어 주세요.');
   throw e;
 }
-const DPR = Math.min(window.devicePixelRatio || 1, TOUCH ? 2 : 2);
+const DPR = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.6 : 2);
 renderer.setPixelRatio(DPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -536,6 +536,22 @@ function gridTexture(base, line, cells, glow) {
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return tex;
 }
+
+function radialTexture(inner, outer) {
+  const s = 128, cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.45, inner.replace(/[\d.]+\)$/, '0.25)'));
+  g.addColorStop(1, outer);
+  x.fillStyle = g;
+  x.fillRect(0, 0, s, s);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const HALO_TEX = radialTexture('rgba(255,80,120,0.85)', 'rgba(255,80,120,0)');
 
 /* ============================================================
    WORLDS
@@ -920,11 +936,14 @@ function makeTarget(size) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x2a3d52, metalness: 0.7, roughness: 0.4 }));
   pole.position.set(0, -size - 0.6, -0.1);
 
-  const glow = new THREE.PointLight(0xff4d6d, 2.2, size * 4, 2);
-  glow.position.set(0, 0, 0.4);
+  const halo = new THREE.Mesh(
+    new THREE.PlaneGeometry(size * 3.4, size * 3.4),
+    new THREE.MeshBasicMaterial({ map: HALO_TEX, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  halo.position.z = -0.12;
 
-  g.add(plate, frame, outer, mid, inner, bull, back, pole, glow);
-  g.userData = { mats, back, glow };
+  g.add(plate, frame, outer, mid, inner, bull, back, pole, halo);
+  g.userData = { mats, back, glow: halo };
   back.userData.pick = true;
   return g;
 }
@@ -974,7 +993,7 @@ function updateTargets(dt) {
         tg.down = false;
         tg.group.rotation.z = 0;
         tg.group.scale.setScalar(0.02);
-        tg.group.userData.glow.intensity = 2.2;
+        tg.group.userData.glow.material.opacity = 0.34;
       }
     } else {
       const s = tg.group.scale.x;
@@ -1020,7 +1039,7 @@ function hitTarget(tg, point) {
   tg.flash = 1;
   tg.down = true;
   tg.respawn = 0.55;
-  tg.group.userData.glow.intensity = 0;
+  tg.group.userData.glow.material.opacity = 0;
   burst(point, kind === 'center' ? 0xffcf5c : 0x9fe9ff, kind === 'center' ? 22 : 12, kind === 'center' ? 6 : 4);
   bumpScore();
   updateComboHUD();
@@ -1992,7 +2011,7 @@ refreshSoundBtns();
    ============================================================ */
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.6 : 2));
   renderer.setSize(w, h);
   camera.aspect = w / h;
   const landscape = w >= h;
@@ -2061,10 +2080,28 @@ function tick(dt) {
   }
 }
 
+let perfAcc = 0, perfFrames = 0, perfDpr = DPR;
+function adaptQuality(rawDt) {
+  perfAcc += rawDt; perfFrames++;
+  if (perfAcc >= 2) {
+    const fps = perfFrames / perfAcc;
+    if (fps < 40 && perfDpr > 0.8) {
+      perfDpr = Math.max(0.8, perfDpr - 0.25);
+      renderer.setPixelRatio(perfDpr);
+    } else if (fps > 56 && perfDpr < DPR) {
+      perfDpr = Math.min(DPR, perfDpr + 0.2);
+      renderer.setPixelRatio(perfDpr);
+    }
+    perfAcc = 0; perfFrames = 0;
+  }
+}
+
 function frame(ms) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0, (ms - lastT) / 1000));
+  const rawDt = Math.max(0, (ms - lastT) / 1000);
+  const dt = Math.min(0.05, rawDt);
   lastT = ms;
+  if (rawDt > 0 && rawDt < 0.6) adaptQuality(rawDt);
   tick(dt);
   if (!window.__fpsHoldRender) renderer.render(scene, camera);
 }
