@@ -110,9 +110,9 @@
   #btnJump{width:58px;height:58px;right:calc(128px + var(--sr));bottom:calc(104px + var(--sb));font-size:13px;}
 
   /* ---------- screens ---------- */
-  .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(18px + var(--st)) calc(18px + var(--sr)) calc(18px + var(--sb)) calc(18px + var(--sl));
+  .screen{position:fixed;inset:0;z-index:20;overflow-x:hidden;display:flex;align-items:center;justify-content:center;padding:calc(18px + var(--st)) calc(18px + var(--sr)) calc(18px + var(--sb)) calc(18px + var(--sl));
     background:radial-gradient(ellipse at 50% 0%,rgba(20,48,82,.92),rgba(5,7,15,.97) 62%),#05070f;overflow-y:auto;-webkit-overflow-scrolling:touch;}
-  .screen::before{content:"";position:absolute;inset:-10%;background-image:linear-gradient(rgba(56,232,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(56,232,255,.06) 1px,transparent 1px);
+  .screen::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(56,232,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(56,232,255,.06) 1px,transparent 1px);
     background-size:56px 56px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 72%);-webkit-mask-image:radial-gradient(ellipse at center,#000 20%,transparent 72%);animation:gridMove 26s linear infinite;}
   @keyframes gridMove{to{background-position:56px 56px,56px 56px}}
   .menuInner{position:relative;width:min(720px,100%);text-align:center;padding:6px 0 10px;}
