@@ -647,7 +647,7 @@
 #introOverlay.bright { background:rgba(4,8,18,.04) }
 #introCount { font-style:italic; font-weight:900; font-family:"Arial Black", Impact, Arial, sans-serif; font-size:clamp(96px, 22vw, 210px); line-height:1; letter-spacing:.02em; color:#f4fdff; text-shadow:0 0 22px #38e8ff, 0 0 58px #38e8ff, 0 0 120px rgba(56,232,255,.85), 0 0 200px rgba(56,232,255,.5); transform-origin:center; min-height:1.1em }
 #introCount.go { color:#eafff4; text-shadow:0 0 24px #4dff9e, 0 0 64px #4dff9e, 0 0 130px rgba(77,255,158,.8) }
-#introSub { margin-top:4px; font-size:13px; font-weight:900; letter-spacing:.14em; color:#8fe8ff; text-shadow:0 0 16px rgba(56,232,255,.8) }
+#introSub { position:fixed; left:0; right:0; bottom:16%; text-align:center; margin-top:4px; font-size:13px; font-weight:900; letter-spacing:.14em; color:#8fe8ff; text-shadow:0 0 16px rgba(56,232,255,.8) }
 /* 무기 진열대 카드 */
 #wpnCard { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); width:min(430px, 92vw); padding:12px 14px; border-radius:16px; background:rgba(6,12,20,.92); border:1px solid rgba(255,192,77,.55); box-shadow:0 14px 34px rgba(0,0,0,.5), 0 0 24px rgba(255,192,77,.15); display:none; z-index:39 }
 #wpnCard.show { display:block; animation:cardIn .22s ease both }
@@ -698,6 +698,8 @@ body.inTraining .lobbyBottom, body.inTraining #lobbyHint, body.inTraining #lobby
   #lobby #trainHud, #lobby #lobbyCountWrap { pointer-events:none }
   #lobby #trainWeapons, #lobby #btnTrainFire, #lobby #lobbyNet, #lobby #wpnCard { pointer-events:auto }
 }
+body.introOn #lobbyHint, body.introOn #btnLobbyAct, body.introOn #lobbyRoomTag, body.introOn #lobbyNet { display:none !important }
+body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, body.introOn #trainHud, body.introOn #btnTrainFire { display:none !important }
 @media (max-width:760px) {
   #lobbyNet { bottom:150px; font-size:11px }
   #wpnCard { bottom:150px; width:94vw }
@@ -6476,6 +6478,7 @@ const INTRO_T = { settle: 0.62, avatarEnd: 0.9, dive: 1.35, cdStart: 1.0, step: 
 function startMatchIntro() {
   if (INTRO.avatar) { scene.remove(INTRO.avatar); disposeObject(INTRO.avatar); INTRO.avatar = null; }
   INTRO.active = true; INTRO.t = 0; INTRO.shown = -1; INTRO.landed = false;
+  document.body.classList.add('introOn');
   INTRO.t0 = now();
   const acc = currentAccount();
   const g = buildHumanoid({
@@ -6517,6 +6520,7 @@ function startMatchIntro() {
 
 function endMatchIntro() {
   INTRO.active = false;
+  document.body.classList.remove('introOn');
   if (INTRO.avatar) { scene.remove(INTRO.avatar); disposeObject(INTRO.avatar); INTRO.avatar = null; INTRO.parts = null; }
   if (weaponRig) weaponRig.visible = true;
   const hd = $('#hud'); if (hd) hd.classList.add('show');
@@ -6572,10 +6576,10 @@ function updateIntro(dt) {
     }
   }
   // 카메라: 3인칭 → 1인칭
-  const side = yaw + 2.42;
+  const side = yaw + 0.62;
   const avY = av ? av.position.y : p.y;
-  const orbit = new THREE.Vector3(eye.x + Math.sin(side) * 3.9, p.y + 2.35, eye.z + Math.cos(side) * 3.9);
-  const lookA = new THREE.Vector3(p.x, avY + 0.95, p.z);
+  const orbit = new THREE.Vector3(eye.x + Math.sin(side) * 4.5, p.y + 2.55, eye.z + Math.cos(side) * 4.5);
+  const lookA = new THREE.Vector3(p.x, avY + 1.0, p.z);
   if (INTRO.t < INTRO_T.avatarEnd) {
     const k = INTRO.t / INTRO_T.avatarEnd;
     camera.position.copy(orbit).lerp(eye, k * 0.1);
