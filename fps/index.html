@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v2 — 3D 아레나 &amp; 상점</title>
+<title>피클 FPS v3 — 3D 아레나 · 맵 7종 · 무기 14종</title>
 <style>
   :root{
     --cyan:#38e8ff; --pink:#ff3d7f; --amber:#ffcf5c; --green:#4dff9e; --violet:#9d7bff;
@@ -3336,7 +3336,7 @@ const lobbyWorld = {
 let lobbyPads = [], lobbyZone = null, lobbyDrag = null;
 let lobbyCamYaw = 0, lobbyCamPitch = 0.16;
 const lobbyInput = { joyX: 0, joyZ: 0, jump: false };
-const lobbyPlayer = { pos: new THREE.Vector3(0, 0, 18.2), yaw: 0, faceYaw: 0, vy: 0, grounded: true, radius: 0.42, speed: 5.9, bobT: 0, moving: 0 };
+const lobbyPlayer = { pos: new THREE.Vector3(0, 0, 15.4), yaw: 0, faceYaw: 0, vy: 0, grounded: true, radius: 0.42, speed: 5.9, bobT: 0, moving: 0 };
 let lobbyAvatar = null, lobbyAvatarParts = null, lobbyWeaponModel = null, lobbyWeaponHolder = null;
 let lobbyHoloTime = 0;
 
@@ -3447,7 +3447,7 @@ function buildLobbyWorld() {
   const logoLight = new THREE.PointLight(0x38e8ff, 40, 18, 2); logoLight.position.set(0, 3.4, 0); G0.add(logoLight);
 
   // ---- 맵 선택 패드 7개 ----
-  const padRowZ = 14.6;
+  const padRowZ = 11.4;
   MAP_DEFS.forEach((m, i) => {
     const x = -18 + i * 6;
     const padMat = new THREE.MeshStandardMaterial({ color: 0x14263a, metalness: 0.5, roughness: 0.4, emissive: m.pal.accent, emissiveIntensity: 0.35 });
@@ -3788,8 +3788,8 @@ function enterLobby() {
   showScreen('lobby');
   $('#hud').classList.remove('show');
   $('#touchUI').classList.remove('show');
-  lobbyPlayer.pos.set(0, 0, 18.2);
-  lobbyPlayer.pos.y = getGroundHeightAt(0, 18.2, 2);
+  lobbyPlayer.pos.set(0, 0, 15.4);
+  lobbyPlayer.pos.y = getGroundHeightAt(0, 15.4, 2);
   lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
   lobbyPlayer.yaw = 0; lobbyPlayer.faceYaw = 0;
   lobbyCamYaw = 0; lobbyCamPitch = 0.16;
