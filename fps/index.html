@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v3.1 — 3D 아레나 · 슬라이드 · 모바일 대기장</title>
+<title>피클 FPS v3.2 — 3D 아레나 · 상점 수정 · 모바일 대기장</title>
 <style>
   :root{
     --cyan:#38e8ff; --pink:#ff3d7f; --amber:#ffcf5c; --green:#4dff9e; --violet:#9d7bff;
@@ -476,7 +476,7 @@
     background:linear-gradient(180deg,rgba(8,16,30,.99) 60%,rgba(8,16,30,0));}
   .colClose{width:30px;height:30px;border-radius:9px;border:1px solid rgba(56,232,255,.45);
     background:rgba(56,232,255,.14);color:#dff3ff;font-size:14px;font-weight:900;}
-  body.touch .lobbyToggle{display:inline-flex;align-items:center;gap:5px;font-size:11px;}
+  body.touch .lobbyToggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;min-height:36px;padding:8px 11px;}
   body.touch .lobbyToggle.on{border-color:rgba(56,232,255,.9);background:rgba(56,232,255,.26);color:#fff;}
   body.touch .colBar{display:flex;}
   body.touch #lobby{overflow:hidden;align-items:stretch;pointer-events:none;}
@@ -509,9 +509,9 @@
   body.touch .accChip .nm{font-size:11px;}
   body.touch .accChip .mn{font-size:9.5px;}
   body.touch .accChip .sw{display:none;}
-  body.touch .topChip{font-size:10.5px;padding:6px 9px;border-radius:9px;}
+  body.touch .topChip{font-size:10.5px;padding:8px 9px;min-height:36px;border-radius:9px;}
   @media (max-width: 420px){
-    body.touch .lobbyToggle{font-size:9.5px;padding:6px 7px;gap:3px;}
+    body.touch .lobbyToggle{font-size:9.5px;padding:8px 8px;gap:3px;min-height:36px;}
     body.touch .lobbyToggle span{font-size:9.5px;}
     body.touch #qualBtn{padding:6px 7px;font-size:10px;}
     body.touch #soundBtn{padding:6px 8px;}
@@ -804,6 +804,10 @@ const ZoomGuard = (() => {
   document.addEventListener('touchmove', (e) => {
     if (e.touches && e.touches.length > 1) guard('pinch', e);
   }, { passive: false });
+  // 버튼·입력칸 위의 연속 탭은 막지 않는다 (빠르게 두 번 누르는 조작이 씹히지 않도록)
+  const isInteractive = (el) => {
+    try { return !!(el && el.closest && el.closest('button,a,input,select,textarea,label,[role="button"]')); } catch (_) { return false; }
+  };
   document.addEventListener('touchend', (e) => {
     const t = e.changedTouches && e.changedTouches[0];
     if (!t) return;
@@ -811,7 +815,8 @@ const ZoomGuard = (() => {
     // 핀치 후 화면이 밀려 있으면 제자리로
     if (lastMulti && now - lastMulti < 600) { try { window.scrollTo(0, 0); } catch (_) {} lastMulti = 0; }
     if (now - lastTap < 320 && Math.hypot(t.clientX - lastX, t.clientY - lastY) < 34) {
-      guard('doubletap', e); lastTap = 0; return;
+      if (!isInteractive(t.target)) guard('doubletap', e);
+      lastTap = 0; return;
     }
     lastTap = now; lastX = t.clientX; lastY = t.clientY;
   }, { passive: false });
@@ -3995,6 +4000,14 @@ function closeLobbyPanels() {
   document.body.classList.remove('panel-menu', 'panel-shop');
   updateLobbyToggleUI();
 }
+function openLobbyPanel(name) {
+  document.body.classList.remove('panel-menu', 'panel-shop');
+  document.body.classList.add('panel-' + name);
+  updateLobbyToggleUI();
+  const col = $(name === 'shop' ? '#lobbyShop' : '#lobbyMenu');
+  if (col) { try { col.scrollTop = 0; } catch (_) {} }
+  return true;
+}
 function toggleLobbyPanel(name) {
   const had = document.body.classList.contains('panel-' + name);
   document.body.classList.remove('panel-menu', 'panel-shop');
@@ -4007,9 +4020,10 @@ function lobbyInteract() {
   if (z.kind === 'deploy') { Sound.start(); startGame(); return true; }
   if (z.kind === 'shop') {
     Sound.ui();
+    openLobbyPanel('shop');
     const shop = $('#shopList');
     if (shop) { shop.classList.remove('pulse'); void shop.offsetWidth; shop.classList.add('pulse'); }
-    toast('무기 상점 — 오른쪽 상점에서 구매·장착할 수 있어요', 'good');
+    toast('무기 상점 열었어요 · 구매·장착하세요', 'good');
     return true;
   }
   if (z.kind === 'map') { Sound.ui(); G.mapId = z.map; renderLobby(); updateLobbyStage(); toast('맵 · ' + z.text); return true; }
@@ -5615,9 +5629,33 @@ function bindInput() {
     $('#btnSlide').classList.add('on');
     setTimeout(() => $('#btnSlide').classList.remove('on'), 150);
   });
-  $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); toggleLobbyPanel('menu'); });
-  $('#shopBtn').addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); toggleLobbyPanel('shop'); });
-  $$('.colClose').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeLobbyPanels(); }));
+  /* 터치·마우스 공통 탭 처리 — click 과 touchend 중복 발화 방지 */
+  const bindTap = (el, fn) => {
+    if (!el) return;
+    let lastAt = 0, start = null;
+    const fire = () => {
+      const t = performance.now();
+      if (t - lastAt < 300) return;
+      lastAt = t;
+      try { Sound.ui(); } catch (_) {}
+      fn();
+    };
+    el.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY, t: performance.now() }; e.stopPropagation(); }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      const isTap = !!(start && t && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 16 && performance.now() - start.t < 900);
+      start = null;
+      if (!isTap) return;
+      if (e.cancelable) e.preventDefault(); // 합성 click 중복 방지
+      e.stopPropagation();
+      fire();
+    }, { passive: false });
+    el.addEventListener('touchcancel', () => { start = null; });
+    el.addEventListener('click', (e) => { e.stopPropagation(); fire(); });
+  };
+  bindTap($('#menuBtn'), () => toggleLobbyPanel('menu'));
+  bindTap($('#shopBtn'), () => toggleLobbyPanel('shop'));
+  $$('.colClose').forEach((b) => bindTap(b, () => closeLobbyPanels()));
   window.addEventListener('keydown', (e) => {
     if (G.phase !== 'lobby') return;
     if (e.code === 'Escape') closeLobbyPanels();
@@ -5786,7 +5824,7 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__fps = {
-  version: '3.1',
+  version: '3.2',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
