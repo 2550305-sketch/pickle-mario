@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v3 — 3D 아레나 · 맵 7종 · 무기 14종</title>
+<title>피클 FPS v3.1 — 3D 아레나 · 슬라이드 · 모바일 대기장</title>
 <style>
   :root{
     --cyan:#38e8ff; --pink:#ff3d7f; --amber:#ffcf5c; --green:#4dff9e; --violet:#9d7bff;
@@ -440,6 +440,91 @@
     #startBtn{padding:10px 20px;font-size:14px;}
     body.touch .upBtn{width:118px;padding:5px 7px;}
   }
+
+  /* ================= 화면 확대(줌)·화면 밀림 방지 ================= */
+  html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body *{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  /* 게임 영역: 팬·핀치·더블탭 등 모든 터치 제스처 차단 */
+  canvas#c,#hud,#hud *,#touchUI,#touchUI *,#btnLobbyAct,#damageFlash,#popups,#popups *,
+  #deathFx,#rotateHint,#lobbyHint,#toastWrap,#toastWrap *,#confirm,#confirm *,
+  #lobby .lobbyTop,#lobby .lobbyTop *,#lobby .lobbyBottom,#lobby .lobbyBottom *{
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  /* 스크롤이 필요한 패널만 세로 스크롤 허용 (상점·맵 목록·계정 화면) */
+  .screen,.homeInner,.accList,.controls2,.lobbyBody,.lobbyCol,
+  .lobbyBody .card,.lobbyBody .mapList,.lobbyBody .seg,.lobbyBody .shopFoot,
+  #shopList,#shopList *,#bestList,#mapList,#mapList *{touch-action:pan-y;}
+  /* 입력칸은 글자 선택·타이핑 가능하게 */
+  input,textarea,select{touch-action:manipulation;-webkit-user-select:text;user-select:text;}
+
+  /* ================= 웨이브·맵·알림 텍스트 스택 (겹침 방지) ================= */
+  #noticeStack{position:absolute;left:50%;top:calc(94px + var(--st));transform:translateX(-50%);z-index:11;
+    display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(74vw,580px);}
+  #waveBanner,#bigMsg{position:static;left:auto;top:auto;width:100%;margin:0;text-align:center;transform:translateY(-6px);
+    opacity:0;visibility:hidden;transition:opacity .22s,transform .22s;white-space:normal;line-height:1.15;}
+  #waveBanner{font-size:min(6.4vw,38px);font-weight:900;letter-spacing:.04em;color:#fff;
+    text-shadow:0 0 26px rgba(255,61,127,.75),0 0 60px rgba(56,232,255,.45);}
+  #bigMsg{font-size:min(4.9vw,26px);font-weight:900;color:#dff7ff;letter-spacing:.02em;
+    text-shadow:0 0 20px rgba(56,232,255,.85),0 2px 12px rgba(0,0,0,.8);}
+  #waveBanner.on,#bigMsg.on{opacity:1;visibility:visible;transform:none;}
+  body.touch #noticeStack{top:max(calc(146px + var(--st)), 33vh);width:min(84vw,470px);}
+
+  /* ================= 모바일 대기장: 패널 접기 + 터치 조작 ================= */
+  .lobbyToggle,.colBar{display:none;}
+  .colBar{position:sticky;top:-6px;z-index:3;align-items:center;justify-content:space-between;gap:8px;padding:5px 4px 8px;
+    font-size:12px;font-weight:900;color:#bfe9ff;letter-spacing:.08em;
+    background:linear-gradient(180deg,rgba(8,16,30,.99) 60%,rgba(8,16,30,0));}
+  .colClose{width:30px;height:30px;border-radius:9px;border:1px solid rgba(56,232,255,.45);
+    background:rgba(56,232,255,.14);color:#dff3ff;font-size:14px;font-weight:900;}
+  body.touch .lobbyToggle{display:inline-flex;align-items:center;gap:5px;font-size:11px;}
+  body.touch .lobbyToggle.on{border-color:rgba(56,232,255,.9);background:rgba(56,232,255,.26);color:#fff;}
+  body.touch .colBar{display:flex;}
+  body.touch #lobby{overflow:hidden;align-items:stretch;pointer-events:none;}
+  body.touch #lobby .lobbyTop,body.touch #lobby .lobbyBottom,body.touch #lobby .lobbyCol,
+  body.touch #lobby #startBtn,body.touch #lobby .accChip,body.touch #lobby .topChip{pointer-events:auto;}
+  body.touch #mapChip{display:none;}
+  body.touch .lobbyBody{display:block;position:static;padding:0;pointer-events:none;}
+  body.touch #lobbyMenu,body.touch #lobbyShop{
+    position:fixed;top:calc(54px + var(--st));bottom:calc(76px + var(--sb));
+    left:calc(8px + var(--sl));right:auto;width:min(336px,86vw);max-width:none;
+    display:none;flex-direction:column;gap:9px;padding:4px 11px 12px;border-radius:16px;
+    background:linear-gradient(170deg,rgba(10,20,36,.97),rgba(6,12,22,.985));
+    border:1px solid rgba(56,232,255,.34);box-shadow:0 18px 50px rgba(0,0,0,.62);
+    overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;z-index:22;
+    -webkit-overflow-scrolling:touch;}
+  body.touch #lobbyShop{left:auto;right:calc(8px + var(--sr));}
+  body.touch.panel-menu #lobbyMenu{display:flex;}
+  body.touch.panel-shop #lobbyShop{display:flex;}
+  body.touch .mobileStage{display:none;}
+  body.touch.inLobby #btnFire,body.touch.inLobby #btnReload,body.touch.inLobby #btnZoom{display:none !important;}
+  body.touch.inLobby #btnJump{right:calc(16px + var(--sr));bottom:calc(88px + var(--sb));width:66px;height:66px;font-size:11px;}
+  body.touch.inLobby #btnJump b{font-size:19px;}
+  body.touch.inLobby #btnLobbyAct{right:calc(92px + var(--sr));bottom:calc(90px + var(--sb));width:62px;height:62px;}
+  body.touch.inLobby #lobbyHint{bottom:calc(168px + var(--sb));}
+  /* 모바일 상단 바: 줄바꿈 없이 한 줄로 */
+  body.touch .lobbyTop{padding:calc(6px + var(--st)) calc(8px + var(--sr)) 0 calc(8px + var(--sl));gap:5px;}
+  body.touch .lobbyTop .accChip,body.touch .lobbyTop .topChip{flex:none;white-space:nowrap;}
+  body.touch .accChip{padding:5px 9px 5px 6px;gap:6px;border-radius:11px;}
+  body.touch .accChip .avatar{width:26px;height:26px;font-size:12px;border-radius:8px;}
+  body.touch .accChip .nm{font-size:11px;}
+  body.touch .accChip .mn{font-size:9.5px;}
+  body.touch .accChip .sw{display:none;}
+  body.touch .topChip{font-size:10.5px;padding:6px 9px;border-radius:9px;}
+  @media (max-width: 420px){
+    body.touch .lobbyToggle{font-size:9.5px;padding:6px 7px;gap:3px;}
+    body.touch .lobbyToggle span{font-size:9.5px;}
+    body.touch #qualBtn{padding:6px 7px;font-size:10px;}
+    body.touch #soundBtn{padding:6px 8px;}
+    body.touch .accChip .nm{font-size:10.5px;}
+    body.touch .accChip{padding:5px 7px 5px 5px;gap:5px;}
+  }
+  /* 슬라이드 버튼: 점프 옆, R 위 */
+  #btnSlide{display:flex;flex-direction:column;width:62px;height:62px;right:calc(206px + var(--sr));bottom:calc(28px + var(--sb));font-size:10px;line-height:1.05;
+    border-color:rgba(157,123,255,.62);background:radial-gradient(circle at 38% 30%,rgba(157,123,255,.4),rgba(24,12,46,.84));color:#f0e6ff;
+    box-shadow:0 6px 22px rgba(0,0,0,.45),inset 0 0 18px rgba(157,123,255,.24);}
+  #btnSlide b{display:block;font-size:18px;line-height:1;}
+  #btnSlide:active,#btnSlide.on{background:radial-gradient(circle at 38% 30%,rgba(157,123,255,.88),rgba(40,20,80,.95));transform:scale(.93);}
+  body.touch.inLobby #btnSlide{display:none;}
 </style>
 </head>
 <body>
@@ -504,8 +589,10 @@
     </button>
   </div>
 
-  <div id="waveBanner"></div>
-  <div id="bigMsg"></div>
+  <div id="noticeStack">
+    <div id="waveBanner"></div>
+    <div id="bigMsg"></div>
+  </div>
 </div>
 
 <div id="damageFlash"></div>
@@ -515,6 +602,7 @@
   <div id="stickBase"><div id="stickKnob"></div></div>
   <div id="btnFire" class="tbtn"><b>발사</b></div>
   <div id="btnJump" class="tbtn"><b>▲</b>점프</div>
+  <div id="btnSlide" class="tbtn"><b>≋</b>슬라이드</div>
   <div id="btnReload" class="tbtn">R</div>
   <div id="btnZoom" class="tbtn">줌</div>
 </div>
@@ -551,9 +639,9 @@
     </div>
 
     <div class="controls2">
-      <div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div>
-      <div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div>
-      <div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b> 로 상점·출격 게이트를 이용</div>
+      <div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div>
+      <div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div>
+      <div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>
     </div>
     <div class="homeFoot">
       <div class="hint">계정마다 보유 돈·장착 무기·모드별 최고 기록이 따로 저장됩니다</div>
@@ -571,12 +659,15 @@
       <span class="sw">전환 ▸</span>
     </button>
     <div class="topSpacer"></div>
+    <button class="topChip lobbyToggle" id="menuBtn">✤ <span>메뉴</span></button>
+    <button class="topChip lobbyToggle" id="shopBtn">⚙ <span>상점</span></button>
     <button class="topChip" id="soundBtn">🔊</button>
     <button class="topChip" id="qualBtn">높음</button>
   </div>
 
   <div class="lobbyBody">
-    <div class="lobbyCol">
+    <div class="lobbyCol" id="lobbyMenu">
+      <div class="colBar"><span>모드 · 맵 · 난이도</span><button class="colClose" data-close="menu">✕</button></div>
       <div class="mobileStage"></div>
       <div class="card">
         <div class="cardHead"><div class="t">모드</div><div class="v" id="modeValue">배틀</div></div>
@@ -601,7 +692,8 @@
 
     <div class="stageGap"></div>
 
-    <div class="lobbyCol">
+    <div class="lobbyCol" id="lobbyShop">
+      <div class="colBar"><span>무기 상점 · 기록</span><button class="colClose" data-close="shop">✕</button></div>
       <div class="card">
         <div class="cardHead"><div class="t">무기 상점</div><div class="v" id="shopValue">14종</div></div>
         <div class="shopList" id="shopList"></div>
@@ -618,7 +710,7 @@
     <div class="startInfo">
       <div class="line1">출격 준비</div>
       <div class="line2" id="startDesc">배틀 · 네온 사이버 아레나 · 보통 · 펄스 돌격소총</div>
-      <div class="line3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용</div>
+      <div class="line3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · 상단 <b>메뉴/상점</b></div>
     </div>
     <button id="startBtn">출격 ▸</button>
   </div>
@@ -690,6 +782,55 @@ for (const url of CDNS) {
 window.__fpsErrors = [];
 window.addEventListener('error', (e) => { try { window.__fpsErrors.push(String(e.message || e.error)); } catch (_) {} });
 window.addEventListener('unhandledrejection', (e) => { try { window.__fpsErrors.push('rejection: ' + String(e.reason)); } catch (_) {} });
+
+/* ============================================================
+   화면 확대(줌) 방지 — 아이폰 사파리 더블탭·핀치 줌 대응
+   • gesturestart/change/end, dblclick 차단
+   • 두 손가락 터치 이동(핀치) 차단
+   • 같은 자리 연속 탭(더블탭) 간격 검사
+   • 트랙패드 핀치(ctrl+휠)·확대 단축키 차단
+   ============================================================ */
+const ZoomGuard = (() => {
+  const stop = (e) => { if (e.cancelable !== false) e.preventDefault(); };
+  let lastTap = 0, lastX = 0, lastY = 0;
+  let lastMulti = 0;
+  const api = { prevented: 0, lastKind: '' };
+  const guard = (kind, e) => { api.prevented++; api.lastKind = kind; stop(e); };
+
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => {
+    document.addEventListener(type, (e) => guard('gesture:' + type, e), { passive: false });
+  });
+  document.addEventListener('dblclick', (e) => guard('dblclick', e), { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) guard('pinch', e);
+  }, { passive: false });
+  document.addEventListener('touchend', (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const now = performance.now();
+    // 핀치 후 화면이 밀려 있으면 제자리로
+    if (lastMulti && now - lastMulti < 600) { try { window.scrollTo(0, 0); } catch (_) {} lastMulti = 0; }
+    if (now - lastTap < 320 && Math.hypot(t.clientX - lastX, t.clientY - lastY) < 34) {
+      guard('doubletap', e); lastTap = 0; return;
+    }
+    lastTap = now; lastX = t.clientX; lastY = t.clientY;
+  }, { passive: false });
+  document.addEventListener('touchstart', (e) => { if (e.touches && e.touches.length > 1) lastMulti = performance.now(); }, { passive: true });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) guard('ctrlwheel', e); }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (['+', '=', '-', '_', '0'].includes(e.key)) guard('zoomkey', e);
+  }, { passive: false });
+  // iOS 사파리에서 배율이 바뀐 채 남으면 살짝 흔들어 원래 배율로 되돌린다
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    vv.addEventListener('resize', () => {
+      if (vv.scale > 1.02) { try { window.scrollTo(0, 0); } catch (_) {} }
+    });
+  }
+  return api;
+})();
+window.__zoomGuard = ZoomGuard;
 
 const fatal = (msg) => {
   const el = document.getElementById('fatal');
@@ -870,6 +1011,7 @@ const Sound = (() => {
     },
     deny() { if (!ctx) return; const t = ctx.currentTime; tone(180, 0.1, 0.16, 'square', 120, t); tone(140, 0.12, 0.14, 'square', 96, t + 0.08); },
     jump() { if (!ctx) return; const t = ctx.currentTime; noise(0.07, 0.05, 900, 2, 'bandpass', t); tone(320, 0.07, 0.06, 'triangle', 520, t); },
+    slide() { if (!ctx) return; const t = ctx.currentTime; noise(0.42, 0.09, 700, 1.4, 'bandpass', t); tone(180, 0.22, 0.07, 'sawtooth', 90, t); noise(0.3, 0.06, 420, 0.9, 'lowpass', t + 0.06); },
     land() { if (!ctx) return; const t = ctx.currentTime; noise(0.16, 0.09, 260, 0.8, 'lowpass', t); tone(120, 0.09, 0.1, 'sine', 64, t); },
     magOut() { if (!ctx) return; const t = ctx.currentTime; noise(0.22, 0.05, 2100, 5, 'bandpass', t); tone(360, 0.05, 0.08, 'square', 220, t); },
     magIn() { if (!ctx) return; const t = ctx.currentTime; noise(0.3, 0.07, 1400, 3, 'bandpass', t); tone(240, 0.08, 0.12, 'square', 170, t + 0.02); },
@@ -1556,6 +1698,230 @@ function buildBlockyHand(side) {
 }
 
 /* ============================================================
+   HUMANOID  —  로비 아바타 · 배틀 적 공용 3D 사람 모형
+   헬멧/바이저/목, 어깨 패드/전술 조끼/벨트, 팔꿈치·무릎 관절,
+   부트, 손가락 그립. 피벗(legL/legR/armL/armR/head/torso)은
+   걷기 애니메이션용으로 userData.parts 에 넣어 돌려준다.
+   ============================================================ */
+function buildRifleProp(scale, col, glow) {
+  const s = scale || 1;
+  const g = new THREE.Group();
+  const body = MAT.metal(0x1d2b3a, 0.45, 0.55);
+  const dark = MAT.metal(0x0d151f, 0.5, 0.55);
+  const lens = MAT.glow(glow === undefined ? 0x38e8ff : glow);
+  const P = (w, h, d, mat, x, y, z, solid) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), mat);
+    m.position.set(x * s, y * s, z * s);
+    const cast = solid !== false;
+    m.castShadow = cast; m.receiveShadow = cast;
+    if (!cast) m.userData.noShadow = true;
+    m.userData.z = m.position.z;
+    g.add(m); return m;
+  };
+  P(0.085, 0.10, 0.46, body, 0, 0, 0);                 // 리시버
+  P(0.05, 0.045, 0.36, dark, 0, 0.005, -0.38, false);  // 배럴
+  P(0.07, 0.07, 0.07, dark, 0, 0.005, -0.58, false);   // 소엽기
+  P(0.065, 0.09, 0.20, body, 0, -0.02, 0.28);          // 개머리판
+  P(0.05, 0.14, 0.08, dark, 0, -0.14, 0.06, false);    // 탄창
+  P(0.055, 0.075, 0.055, body, 0, -0.10, -0.20, false);// 포어그립
+  P(0.05, 0.05, 0.16, dark, 0, 0.085, -0.06, false);   // 광학 장비
+  P(0.075, 0.02, 0.02, lens, 0, 0.055, -0.50, false);  // 총구 발광
+  P(0.015, 0.015, 0.26, MAT.glow(col === undefined ? 0x38e8ff : col), 0.045, 0.02, -0.16, false);
+  return g;
+}
+
+const HUMANOID_MAT = {};
+function humanoidMat(key, opts) {
+  if (HUMANOID_MAT[key]) return HUMANOID_MAT[key];
+  const m = new THREE.MeshStandardMaterial(Object.assign({ flatShading: true }, opts));
+  HUMANOID_MAT[key] = m; return m;
+}
+
+function buildHumanoid(cfg) {
+  cfg = cfg || {};
+  const s = cfg.scale || 1;            // 전체 키 비율
+  const bulk = cfg.bulk || 1;          // 몸통·팔 두께
+  const pal = cfg.pal || {};
+  const skinC = pal.skin === undefined ? 0xc9946a : pal.skin;
+  const suitC = pal.suit === undefined ? 0x2d5478 : pal.suit;
+  const suit2C = pal.suit2 === undefined ? 0x1c3550 : pal.suit2;
+  const plateC = pal.plate === undefined ? 0x3d5872 : pal.plate;
+  const pantsC = pal.pants === undefined ? 0x243040 : pal.pants;
+  const bootC = pal.boot === undefined ? 0x141c27 : pal.boot;
+  const accentC = pal.accent === undefined ? 0x38e8ff : pal.accent;
+  const glowC = pal.glow === undefined ? accentC : pal.glow;
+
+  const M = {
+    skin: humanoidMat('skin' + skinC, { color: skinC, roughness: 0.8, metalness: 0.02 }),
+    suit: humanoidMat('suit' + suitC, { color: suitC, roughness: 0.6, metalness: 0.24 }),
+    suit2: humanoidMat('suit2' + suit2C, { color: suit2C, roughness: 0.68, metalness: 0.2 }),
+    plate: humanoidMat('plate' + plateC, { color: plateC, roughness: 0.4, metalness: 0.66 }),
+    pants: humanoidMat('pants' + pantsC, { color: pantsC, roughness: 0.74, metalness: 0.08 }),
+    boot: humanoidMat('boot' + bootC, { color: bootC, roughness: 0.5, metalness: 0.34 }),
+    dark: humanoidMat('dark' + (pal.dark || 0x0d1520), { color: pal.dark || 0x0d1520, roughness: 0.48, metalness: 0.5 }),
+    accent: humanoidMat('acc' + accentC, { color: accentC, emissive: glowC, emissiveIntensity: 0.85, roughness: 0.34, metalness: 0.32 }),
+    visor: humanoidMat('vis' + (pal.visor || 0x0a1a28) + '_' + glowC, { color: pal.visor || 0x0a1a28, emissive: glowC, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.6 }),
+  };
+
+  const g = new THREE.Group();
+  const P = (w, h, d, mat, x, y, z, parent, solid) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), mat);
+    m.position.set(x * s, y * s, z * s);
+    const cast = solid !== false;
+    m.castShadow = cast; m.receiveShadow = cast;
+    if (!cast) m.userData.noShadow = true;
+    (parent || g).add(m);
+    return m;
+  };
+  // 적은 멀리서 보이므로 작은 장식은 생략 (드로우콜 절약). 로비 아바타는 fine=true
+  const fine = cfg.fine !== false;
+  const Pc = fine ? P : () => null;
+
+  /* ---------- 다리 (엉덩이 피벗) ---------- */
+  const HIP_Y = 0.92, LEG_X = 0.132 * bulk;
+  const mkLeg = (side) => {
+    const L = new THREE.Group();
+    L.position.set(side * LEG_X * s, HIP_Y * s, 0);
+    g.add(L);
+    P(0.215 * bulk, 0.34, 0.235 * bulk, M.pants, 0, -0.19, 0, L);              // 허벅지
+    Pc(0.175 * bulk, 0.14, 0.05, M.dark, 0, -0.06, -0.115 * bulk, L, false);    // 허벅지 스트랩
+    P(0.23 * bulk, 0.06, 0.245 * bulk, M.dark, 0, -0.375, 0, L);               // 무릎 관절
+    Pc(0.205 * bulk, 0.10, 0.07, M.plate, 0, -0.375, -0.115 * bulk, L);         // 무릎 보호대
+    P(0.185 * bulk, 0.30, 0.20 * bulk, M.pants, 0, -0.53, 0.004, L);           // 정강이
+    Pc(0.20 * bulk, 0.055, 0.215 * bulk, M.suit2, 0, -0.645, 0.004, L);         // 정강이 스트랩
+    P(0.215 * bulk, 0.17, 0.275 * bulk, M.boot, 0, -0.815, -0.03, L);          // 부트
+    P(0.225 * bulk, 0.035, 0.30 * bulk, M.dark, 0, -0.90, -0.045, L);          // 밑창
+    Pc(0.13 * bulk, 0.035, 0.04, M.accent, 0, -0.80, -0.168 * bulk, L, false);  // 부트 발광 라인
+    if (cfg.pistol && side > 0) {                                              // 홀스터 + 권총 손잡이
+      P(0.10, 0.16, 0.07, M.suit2, 0.155 * bulk, -0.16, 0.02, L, false);
+      P(0.055, 0.10, 0.06, M.dark, 0.155 * bulk, -0.08, 0.03, L, false);
+    }
+    return L;
+  };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+
+  /* ---------- 몸통 (허리 피벗) ---------- */
+  const torso = new THREE.Group();
+  torso.position.y = 0.98 * s;
+  g.add(torso);
+  P(0.40 * bulk, 0.20, 0.28 * bulk, M.suit2, 0, 0.04, 0, torso);               // 골반
+  P(0.43 * bulk, 0.075, 0.30 * bulk, M.dark, 0, 0.135, 0, torso);              // 벨트
+  Pc(0.10 * bulk, 0.055, 0.03, M.accent, 0, 0.135, -0.158 * bulk, torso, false); // 벨트 버클
+  Pc(0.085 * bulk, 0.15, 0.125 * bulk, M.suit2, 0.238 * bulk, 0.03, 0.01, torso, false); // 힙 파우치 R
+  Pc(0.085 * bulk, 0.15, 0.125 * bulk, M.suit2, -0.238 * bulk, 0.03, 0.01, torso, false); // 힙 파우치 L
+  P(0.36 * bulk, 0.20, 0.26 * bulk, M.suit, 0, 0.265, 0, torso);               // 복부
+  Pc(0.29 * bulk, 0.05, 0.045, M.plate, 0, 0.265, -0.138 * bulk, torso, false); // 복부 플레이트
+  P(0.44 * bulk, 0.34, 0.29 * bulk, M.suit, 0, 0.475, 0, torso);               // 흉부
+  P(0.40 * bulk, 0.29, 0.075, M.plate, 0, 0.495, -0.158 * bulk, torso);        // 가슴 아머
+  Pc(0.30 * bulk, 0.09, 0.06, M.suit2, 0, 0.50, -0.192 * bulk, torso, false);   // 전술 조끼 상판
+  if (fine) [-0.095, 0, 0.095].forEach((px) => {                                // 조끼 파우치
+    P(0.075 * bulk, 0.085, 0.05, M.suit2, px * bulk, 0.40, -0.196 * bulk, torso, false);
+    P(0.06 * bulk, 0.015, 0.052, M.dark, px * bulk, 0.36, -0.198 * bulk, torso, false);
+  });
+  Pc(0.055 * bulk, 0.015, 0.02, M.accent, 0, 0.565, -0.20 * bulk, torso, false); // 가슴 발광 스트립
+  Pc(0.065 * bulk, 0.22, 0.045, M.dark, -0.115 * bulk, 0.475, -0.185 * bulk, torso, false); // 조끼 끈 L
+  Pc(0.065 * bulk, 0.22, 0.045, M.dark, 0.115 * bulk, 0.475, -0.185 * bulk, torso, false);  // 조끼 끈 R
+  P(0.46 * bulk, 0.10, 0.30 * bulk, M.plate, 0, 0.635, 0, torso);              // 쇄골 받침
+  P(0.24 * bulk, 0.085, 0.235 * bulk, M.dark, 0, 0.695, 0.012, torso);         // 목 받침
+  if (cfg.backpack) {                                                          // 등 배낭
+    P(0.28 * bulk, 0.28, 0.13, M.suit2, 0, 0.47, 0.20 * bulk, torso);
+    P(0.30 * bulk, 0.05, 0.14, M.dark, 0, 0.60, 0.20 * bulk, torso, false);
+    P(0.16 * bulk, 0.02, 0.02, M.accent, 0, 0.36, 0.27 * bulk, torso, false);
+    P(0.06 * bulk, 0.30, 0.04, M.dark, -0.09 * bulk, 0.48, 0.135 * bulk, torso, false);
+    P(0.06 * bulk, 0.30, 0.04, M.dark, 0.09 * bulk, 0.48, 0.135 * bulk, torso, false);
+  }
+
+  /* ---------- 머리 (목 피벗) ---------- */
+  const head = new THREE.Group();
+  head.position.y = 1.63 * s;
+  g.add(head);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * s, 0.072 * s, 0.11 * s, 10), M.skin);
+  neck.position.y = 0.045 * s; neck.castShadow = true; head.add(neck);
+  P(0.27, 0.25, 0.28, M.skin, 0, 0.185, 0, head);                              // 얼굴/두상
+  Pc(0.20, 0.09, 0.045, M.dark, 0, 0.10, -0.145, head, false);                  // 턱 마스크
+  Pc(0.16, 0.025, 0.05, M.accent, 0, 0.075, -0.152, head, false);               // 마스크 발광선
+  Pc(0.055, 0.10, 0.12, M.dark, -0.15, 0.185, 0, head, false);                  // 귀 패드 L
+  Pc(0.055, 0.10, 0.12, M.dark, 0.15, 0.185, 0, head, false);                   // 귀 패드 R
+  P(0.30, 0.135, 0.305, M.plate, 0, 0.305, 0.002, head);                       // 헬멧 본체
+  P(0.315, 0.035, 0.10, M.plate, 0, 0.268, -0.188, head, false);               // 헬멧 챙
+  Pc(0.12, 0.04, 0.31, M.suit2, 0, 0.355, 0, head, false);                      // 헬멧 크레스트
+  P(0.275, 0.03, 0.045, M.dark, 0, 0.255, -0.15, head, false);                 // 바이저 프레임
+  const lens = P(0.225, 0.075, 0.03, M.visor, 0, 0.20, -0.157, head, false);   // 바이저 렌즈
+  Pc(0.03, 0.03, 0.03, M.accent, 0.125, 0.30, -0.155, head, false);             // 헬멧 표시등
+  Pc(0.075, 0.045, 0.05, M.suit2, 0, 0.10, 0.15, head, false);                  // 목 뒤 보호대
+
+  /* ---------- 팔 (어깨 피벗) ---------- */
+  const ARM_X = 0.268 * bulk;
+  const mkArm = (side) => {
+    const A = new THREE.Group();
+    A.position.set(side * ARM_X * s, 1.575 * s, 0);
+    g.add(A);
+    P(0.205 * bulk, 0.135, 0.26 * bulk, M.plate, side * 0.012, 0.012, 0, A);    // 어깨 패드
+    Pc(0.215 * bulk, 0.03, 0.265 * bulk, M.accent, side * 0.012, 0.075, 0, A, false); // 패드 라인
+    P(0.145 * bulk, 0.255, 0.165 * bulk, M.suit, 0, -0.165, 0, A);              // 상완
+    P(0.155 * bulk, 0.07, 0.175 * bulk, M.dark, 0, -0.305, 0, A);               // 팔꿈치 관절
+    P(0.14 * bulk, 0.235, 0.145 * bulk, M.suit2, 0, -0.435, 0, A);              // 전완
+    Pc(0.15 * bulk, 0.045, 0.155 * bulk, M.plate, 0, -0.55, 0, A, false);        // 손목 가드
+    P(0.125 * bulk, 0.115, 0.14 * bulk, M.dark, 0, -0.64, -0.01, A);            // 장갑 손
+    if (fine) {
+      for (let i = 0; i < 4; i++) {                                              // 손가락 (그립)
+        P(0.026 * bulk, 0.03, 0.075, M.dark, (i - 1.5) * 0.031 * bulk, -0.695, -0.062, A, false);
+        P(0.024 * bulk, 0.028, 0.035, M.boot, (i - 1.5) * 0.031 * bulk, -0.663, -0.10, A, false);
+      }
+      P(0.045 * bulk, 0.03, 0.05, M.dark, side * 0.055 * bulk, -0.625, -0.055, A, false); // 엄지
+    }
+    return A;
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+
+  /* ---------- 무기 (오른손) ---------- */
+  if (cfg.rifle) {
+    const rifle = buildRifleProp(s * (cfg.rifleScale || 1), accentC, glowC);
+    rifle.position.set(0.02 * s, -0.655 * s, -0.10 * s);
+    rifle.rotation.set(-0.06, 0, 0);
+    armR.add(rifle);
+  }
+
+  g.userData.parts = {
+    legL, legR, armL, armR, head, torso,
+    base: {
+      legL: legL.rotation.x, legR: legR.rotation.x,
+      armL: armL.rotation.x, armR: armR.rotation.x,
+      armLz: armL.rotation.z, armRz: armR.rotation.z,
+      headY: head.position.y, torsoY: torso.position.y
+    }
+  };
+  g.userData.eye = lens;
+  g.userData.headTop = 2.0 * s;
+  g.userData.scale = s;
+  return g;
+}
+
+/* 걷기 사이클 — 다리 스윙 + 상체 바운스 + 가벼운 팔 흔들림 */
+function poseHumanoid(parts, phase, amount, opts) {
+  if (!parts) return;
+  const o = opts || {};
+  const amp = (amount || 0);
+  const sw = Math.sin(phase) * amp;
+  const b = parts.base || {};
+  parts.legL.rotation.x = (b.legL || 0) + sw * 0.62;
+  parts.legR.rotation.x = (b.legR || 0) - sw * 0.62;
+  if (o.carry) {
+    parts.armL.rotation.x = (b.armL || 0) - sw * 0.10;
+    parts.armR.rotation.x = (b.armR || 0) - sw * 0.06;
+  } else {
+    parts.armL.rotation.x = (b.armL || 0) - sw * 0.55;
+    parts.armR.rotation.x = (b.armR || 0) + sw * 0.55;
+  }
+  parts.armL.rotation.z = (b.armLz || 0) + Math.abs(sw) * 0.05;
+  parts.armR.rotation.z = (b.armRz || 0) - Math.abs(sw) * 0.05;
+  parts.torso.rotation.x = Math.abs(sw) * 0.06;
+  parts.torso.rotation.z = Math.cos(phase) * amp * 0.05;
+  parts.torso.position.y = (b.torsoY || 0) + Math.abs(Math.sin(phase)) * amp * 0.035;
+  parts.head.rotation.y = Math.sin(phase * 0.5) * 0.06 * (amp > 0.05 ? 1 : 0.2);
+}
+
+/* ============================================================
    ENEMY MODELS
    ============================================================ */
 function buildEnemyModel(type) {
@@ -1569,25 +1935,32 @@ function buildEnemyModel(type) {
   const add = (m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; g.add(m); return m; };
   let eye = null, headY = 1;
   if (type === 'brute') {
-    add(boxMesh(0.95, 0.8, 0.62, bodyMat), 0, 1.15, 0);
-    add(boxMesh(0.5, 0.38, 0.5, dark), 0, 1.78, 0.02);
-    eye = add(boxMesh(0.28, 0.09, 0.04, eyeMat), 0, 1.8, -0.25);
-    add(boxMesh(0.3, 0.72, 0.3, dark), -0.3, 0.4, 0);
-    add(boxMesh(0.3, 0.72, 0.3, dark), 0.3, 0.4, 0);
-    add(boxMesh(0.26, 0.26, 0.44, bodyMat), -0.62, 1.2, 0);
-    add(boxMesh(0.26, 0.26, 0.44, bodyMat), 0.62, 1.2, 0);
-    add(boxMesh(0.7, 0.06, 0.06, eyeMat), 0, 1.28, -0.32);
-    headY = 2.15;
+    /* 중장갑 돌격병 — 넓은 어깨·두꺼운 전술 아머 */
+    const body = buildHumanoid({
+      scale: 1.1, bulk: 1.32, backpack: true, fine: false,
+      pal: { skin: 0x9c6a4d, suit: 0x4a2f2b, suit2: 0x2b1d1c, plate: 0x6b4038, pants: 0x2a2320, boot: 0x171213, dark: 0x120c0c, accent: 0xff5a3d, glow: 0xff5a3d, visor: 0x2a0c08 }
+    });
+    g.add(body);
+    g.userData.humanoid = body;
+    eye = body.userData.eye;
+    headY = body.userData.headTop + 0.28;
   } else if (type === 'sniper' || type === 'gunner') {
-    add(boxMesh(0.42, 0.9, 0.4, bodyMat), 0, 1.2, 0);
-    add(boxMesh(0.3, 0.28, 0.34, dark), 0, 1.8, 0);
-    eye = add(boxMesh(0.16, 0.05, 0.04, eyeMat), 0, 1.82, -0.18);
-    add(cylMesh(0.055, 0.055, 0.9, dark), 0.28, 1.3, -0.34, Math.PI / 2);
-    add(cylMesh(0.02, 0.02, 0.3, eyeMat), 0.28, 1.3, -0.76, Math.PI / 2);
-    add(boxMesh(0.16, 0.7, 0.16, dark), -0.16, 0.4, 0);
-    add(boxMesh(0.16, 0.7, 0.16, dark), 0.16, 0.4, 0);
-    add(boxMesh(0.5, 0.05, 0.2, eyeMat), 0, 1.5, 0.2);
-    headY = 2.1;
+    /* 원거리 저격병 — 긴 소총을 두 손으로 든 슬림한 병사 */
+    const body = buildHumanoid({
+      scale: 1.0, bulk: 1.0, backpack: true, rifle: true, rifleScale: 1.15, fine: false,
+      pal: { skin: 0xc08a63, suit: 0x342a4e, suit2: 0x211b34, plate: 0x4d3f70, pants: 0x262036, boot: 0x14121f, dark: 0x120e1d, accent: 0x9d7bff, glow: 0x9d7bff, visor: 0x150f24 }
+    });
+    g.add(body);
+    g.userData.humanoid = body;
+    // 소총을 든 자세: 오른팔은 앞으로, 왼팔은 앞쪽으로 모아 받침
+    body.userData.parts.armR.rotation.x = -0.62;
+    body.userData.parts.armL.rotation.x = -0.86;
+    body.userData.parts.armL.rotation.y = 0.42;
+    body.userData.parts.base.armR = -0.62;
+    body.userData.parts.base.armL = -0.86;
+    body.userData.parts.carry = true;
+    eye = body.userData.eye;
+    headY = body.userData.headTop + 0.28;
   } else {
     // scout drone
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), bodyMat);
@@ -1619,7 +1992,8 @@ function buildEnemyModel(type) {
   g.userData.eye = eye;
   g.userData.headY = headY;
   g.userData.spin = type === 'scout' ? 2.4 : 0;
-  g.traverse((o) => { if (o.isMesh && o !== hpBg && o !== hpFill) { o.castShadow = true; } });
+  if (g.userData.humanoid) g.userData.parts = g.userData.humanoid.userData.parts;
+  g.traverse((o) => { if (o.isMesh && o !== hpBg && o !== hpFill) { o.castShadow = !o.userData.noShadow; o.receiveShadow = !o.userData.noShadow; } });
   return g;
 }
 
@@ -2052,10 +2426,13 @@ function addHoloSign(group, title, sub, color, x, y, z, w, h) {
   const tex = signTexture(title, sub, color);
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.98, depthWrite: false, side: THREE.DoubleSide });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  m.position.set(x, y, z);
+  // 상단 HUD 배지·웨이브 배너와 겹치지 않도록 사인은 높이 띄운다
+  // 상단 HUD 배지와 겹치지 않도록 사인은 기본 높이 그대로 두고(빌드 후 맵 뒤쪽으로 재배치)
+  const Y = y;
+  m.position.set(x, Y, z);
   const g = new THREE.Group(); g.add(m); group.add(g);
   const glow = glowSprite(color, Math.max(w, h) * 1.5, 0.16);
-  glow.position.set(x, y, z - 0.15); group.add(glow);
+  glow.position.set(x, Y, z - 0.15); group.add(glow);
   return { mesh: m, mat, glow };
 }
 
@@ -2992,6 +3369,14 @@ function buildMap(id) {
   }
 
   const rayColliders = colliders.concat(rayOnly);
+  // 맵 표지판은 시작 지점 뒤쪽 상공으로 옵긴다 — 상단 HUD·웨이브 배너와 절대 겹치지 않게
+  if (ctx.sign && ctx.sign.mesh) {
+    const bd = def.bounds;
+    const backZ = (bd.circle ? bd.circle : bd.z) - 5;
+    ctx.sign.mesh.position.set(0, 9.2, backZ);
+    ctx.sign.mesh.rotation.y = Math.PI;
+    ctx.sign.glow.position.set(0, 9.2, backZ - 0.35);
+  }
   return { def, group, colliders, ramps, rayColliders, rayOnly, spawnPoints, playerStart, targetSpots, decorGroups, decorGroups2, dirLight, sky, ctx };
 }
 
@@ -3110,7 +3495,8 @@ const G = {
   timeLeft: 60, combo: 0, comboT: 0, bestCombo: 0,
   enemies: [], projectiles: [], targets: [],
   runMoney: 0, runGold: 0,
-  input: { f: 0, b: 0, l: 0, r: 0, fire: false, firePressed: false, sprint: false, jump: false, joyX: 0, joyZ: 0, look: { x: 0, y: 0 } },
+  input: { f: 0, b: 0, l: 0, r: 0, fire: false, firePressed: false, sprint: false, jump: false, slide: false, joyX: 0, joyZ: 0, look: { x: 0, y: 0 } },
+  slideT: 0, slideCd: 0, slideK: 0, slideDirX: 0, slideDirZ: 0, eyeK: 0,
   god: false,
   burstLeft: 0, burstNext: 0,
   startedAt: 0, lastKillAt: 0,
@@ -3366,43 +3752,15 @@ function labelSprite(text, color, w) {
 }
 
 function buildLobbyAvatar() {
-  const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe2ad7e, roughness: 0.76, metalness: 0.03, flatShading: true });
-  const jacket = new THREE.MeshStandardMaterial({ color: 0x2d5478, roughness: 0.62, metalness: 0.22, flatShading: true });
-  const jacket2 = new THREE.MeshStandardMaterial({ color: 0x1d3a56, roughness: 0.66, metalness: 0.2, flatShading: true });
-  const pants = new THREE.MeshStandardMaterial({ color: 0x25303e, roughness: 0.72, flatShading: true });
-  const accent = new THREE.MeshStandardMaterial({ color: 0x38e8ff, emissive: 0x38e8ff, emissiveIntensity: 0.75, roughness: 0.4, flatShading: true });
-  const visor = new THREE.MeshStandardMaterial({ color: 0x0d2233, emissive: 0x38e8ff, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.5 });
-  const P = (w, h, d, mat, x, y, z, parent) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
-    (parent || g).add(m); return m;
-  };
-  // 몸통
-  P(0.66, 0.7, 0.36, jacket, 0, 1.22, 0);
-  P(0.68, 0.12, 0.38, accent, 0, 1.5, 0);
-  P(0.22, 0.16, 0.04, accent, 0.16, 1.28, -0.19);
-  P(0.4, 0.26, 0.34, jacket2, 0, 0.86, 0);
-  // 머리
-  const head = new THREE.Group(); head.position.set(0, 1.72, 0); g.add(head);
-  P(0.44, 0.44, 0.44, skin, 0, 0, 0, head);
-  P(0.46, 0.12, 0.46, jacket2, 0, 0.2, 0, head);
-  P(0.36, 0.13, 0.04, visor, 0, 0.02, -0.225, head);
-  // 팔 (피벗)
-  const armL = new THREE.Group(); armL.position.set(-0.42, 1.46, 0); g.add(armL);
-  P(0.18, 0.56, 0.2, jacket, 0, -0.26, 0, armL);
-  P(0.19, 0.16, 0.21, skin, 0, -0.6, 0, armL);
-  const armR = new THREE.Group(); armR.position.set(0.42, 1.46, 0); g.add(armR);
-  P(0.18, 0.56, 0.2, jacket, 0, -0.26, 0, armR);
-  P(0.19, 0.16, 0.21, skin, 0, -0.6, 0, armR);
-  // 다리 (피벗)
-  const legL = new THREE.Group(); legL.position.set(-0.17, 0.82, 0); g.add(legL);
-  P(0.21, 0.62, 0.23, pants, 0, -0.32, 0, legL);
-  P(0.23, 0.14, 0.28, jacket2, 0, -0.68, -0.02, legL);
-  const legR = new THREE.Group(); legR.position.set(0.17, 0.82, 0); g.add(legR);
-  P(0.21, 0.62, 0.23, pants, 0, -0.32, 0, legR);
-  P(0.23, 0.14, 0.28, jacket2, 0, -0.68, -0.02, legR);
-  g.userData.parts = { armL, armR, legL, legR, head };
+  /* 로비 아바타 — 배틀 병사와 같은 휴머노이드 리그를 쓰는 플레이어 캐릭터 */
+  const g = buildHumanoid({
+    scale: 1.0, bulk: 1.0, backpack: true, pistol: true,
+    pal: {
+      skin: 0xe2ad7e, suit: 0x2d5478, suit2: 0x1d3a56, plate: 0x3f6383,
+      pants: 0x25303e, boot: 0x121a24, dark: 0x0f1a26,
+      accent: 0x38e8ff, glow: 0x38e8ff, visor: 0x0d2233
+    }
+  });
   return g;
 }
 
@@ -3459,8 +3817,9 @@ function buildLobbyWorld() {
     label.position.set(x, 1.55, padRowZ); G0.add(label);
     lobbyPads.push({ kind: 'map', id: 'map-' + m.id, map: m.id, x, z: padRowZ, r: 2.0, label, mesh: pad, ring, color: m.pal.accent, text: m.name });
   });
-  const mapSign = labelSprite('맵 선택', 0x8fd4f0, 3.0);
-  mapSign.position.set(0, 3.2, padRowZ + 2.4); G0.add(mapSign);
+  const mapSign = labelSprite('맵 선택', 0x8fd4f0, 2.4);
+  mapSign.position.set(0, 3.9, padRowZ + 2.4); G0.add(mapSign);
+  W.mapSign = mapSign;
 
   // ---- 모드 터미널 (오른쪽) ----
   [{ mode: 'range', label: '사격장', x: 14, z: 4.4, color: 0x38e8ff }, { mode: 'battle', label: '배틀', x: 14, z: 0.2, color: 0xff3d7f }].forEach((t) => {
@@ -3627,6 +3986,21 @@ function lobbyInfo() {
   };
 }
 function lobbyJump() { lobbyInput.jump = true; }
+function updateLobbyToggleUI() {
+  const m = $('#menuBtn'), s = $('#shopBtn');
+  if (m) m.classList.toggle('on', document.body.classList.contains('panel-menu'));
+  if (s) s.classList.toggle('on', document.body.classList.contains('panel-shop'));
+}
+function closeLobbyPanels() {
+  document.body.classList.remove('panel-menu', 'panel-shop');
+  updateLobbyToggleUI();
+}
+function toggleLobbyPanel(name) {
+  const had = document.body.classList.contains('panel-' + name);
+  document.body.classList.remove('panel-menu', 'panel-shop');
+  if (!had) document.body.classList.add('panel-' + name);
+  updateLobbyToggleUI();
+}
 function lobbyInteract() {
   const z = lobbyZone;
   if (!z) { toast('가까이 가서 상호작용하세요'); return false; }
@@ -3698,12 +4072,22 @@ function updateLobbyAnim(dt, t) {
     lobbyAvatar.rotation.y = damp(lobbyAvatar.rotation.y, p.faceYaw, 12, dt);
     const sw = p.moving ? Math.sin(p.bobT) : 0;
     const pr = lobbyAvatarParts;
-    pr.legL.rotation.x = sw * 0.62;
-    pr.legR.rotation.x = -sw * 0.62;
-    pr.armL.rotation.x = -sw * 0.5;
-    pr.armR.rotation.x = sw * 0.5;
-    if (!p.grounded) { pr.legL.rotation.x = -0.5; pr.legR.rotation.x = 0.3; pr.armL.rotation.x = -1.1; pr.armR.rotation.x = -1.1; }
+    poseHumanoid(pr, p.bobT, 0.78 * (p.moving ? 1 : 0), {});
+    if (!p.grounded) {
+      pr.legL.rotation.x = -0.55; pr.legR.rotation.x = 0.35;
+      pr.armL.rotation.x = pr.base.armL - 1.0; pr.armR.rotation.x = pr.base.armR - 0.85;
+      pr.armL.rotation.z = pr.base.armLz + 0.25; pr.armR.rotation.z = pr.base.armRz - 0.25;
+      pr.torso.rotation.x = 0.12;
+    } else if (!p.moving) {
+      // 서 있을 때 미세한 호흡·무게 중심 이동
+      pr.torso.position.y = pr.base.torsoY + Math.sin(t * 1.7) * 0.008;
+      pr.torso.rotation.z = Math.sin(t * 0.9) * 0.02;
+      pr.armL.rotation.z = pr.base.armLz + 0.035 + Math.sin(t * 1.2) * 0.01;
+      pr.armR.rotation.z = pr.base.armRz - 0.035 - Math.sin(t * 1.2) * 0.01;
+    }
     pr.head.rotation.y = Math.sin(t * 0.8) * 0.15 * (p.moving ? 0 : 1);
+    // 달릴 때 상체 바운스
+    if (p.moving && p.grounded) lobbyAvatar.position.y += Math.abs(Math.sin(p.bobT)) * 0.05;
     // 플레이어 발밑 링
     if (!lobbyWorld.marker) {
       const mk = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
@@ -3741,7 +4125,8 @@ function updateLobbyAnim(dt, t) {
   if (act) act.classList.toggle('show', !!best && (best.kind === 'deploy' || best.kind === 'shop'));
 
   // 카메라 (3인칭 추적)
-  const dist = 4.1, elev = 0.6 + lobbyCamPitch * 2.4;
+  const portraitView = window.innerHeight > window.innerWidth * 1.05;
+  const dist = portraitView ? 5.3 : 4.1, elev = 0.6 + lobbyCamPitch * 2.4;
   let cx = p.pos.x + Math.sin(lobbyCamYaw) * dist;
   let cz = p.pos.z + Math.cos(lobbyCamYaw) * dist;
   let cy = p.pos.y + 1.6 + elev;
@@ -3752,6 +4137,8 @@ function updateLobbyAnim(dt, t) {
   lobbyCamera.lookAt(p.pos.x, p.pos.y + 1.35, p.pos.z);
   lobbyCamera.fov = window.innerWidth < 900 ? 62 : 52;
   lobbyCamera.updateProjectionMatrix();
+  // 세로 화면에서는 "맵 선택" 표지판이 상단 바를 가리지 않도록 숨긴다
+  if (lobbyWorld.mapSign) lobbyWorld.mapSign.visible = !portraitView;
 
   // 연출
   lobbyWorld.plazaRing.rotation.z += dt * 0.35;
@@ -3774,6 +4161,7 @@ function enterHome() {
   G.phase = 'home';
   physWorldRef = lobbyWorld;
   document.body.classList.remove('inLobby');
+  closeLobbyPanels();
   showScreen('home');
   $('#hud').classList.remove('show');
   $('#touchUI').classList.remove('show');
@@ -3795,6 +4183,9 @@ function enterLobby() {
   lobbyCamYaw = 0; lobbyCamPitch = 0.16;
   lobbyZone = null;
   document.body.classList.add('inLobby');
+  closeLobbyPanels();
+  $('#touchUI').classList.toggle('show', TOUCH);
+  $('#hud').classList.remove('show');
   updateLobbyStage();
   renderLobby();
   applyQuality(currentQuality);
@@ -3830,15 +4221,21 @@ function buildWeaponRig() {
   rightHand.scale.setScalar(0.6);
   rightHand.rotation.set(1.02, 0.85, 0.04);
   weaponModel.add(rightHand);
-  // 왼손 + 예비 탄창 (재장전 때 등장)
+  // 왼손(네모난 블록 손) — 기본은 총 앞부분(핸드가드)을 받치고, 재장전 때만 움직인다
   if (leftHand) { weaponRig.remove(leftHand); disposeObject(leftHand); }
   leftHand = buildBlockyHand('left');
-  leftHand.scale.setScalar(0.62 * 0.72);
+  leftHand.scale.setScalar(0.6);
   leftMag = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.1), MAT.metal(0x1e2836, 0.45, 0.5));
   leftMag.position.set(0, -0.06, -0.2);
+  leftMag.visible = false;
   leftHand.add(leftMag);
-  leftHand.visible = false;
+  leftHand.visible = true;
   weaponRig.add(leftHand);
+  // 받침 자세(핸드가드 왼쪽을 감싸쥐기) — 모든 무기에 공통으로 쓰는 기본값
+  G.handRest = new THREE.Vector3(0.0, -0.16, -0.26);
+  G.handRestRot = new THREE.Euler(1.25, -0.5, 0.1);
+  leftHand.position.copy(G.handRest);
+  leftHand.rotation.copy(G.handRestRot);
   const muz = weaponModel.userData.muzzle;
   muzzlePoint.position.copy(muz.position).multiplyScalar(0.62);
   if (G.phase === 'playing') { G.ammo = w.mag; G.reloading = false; G.reloadT = 0; G.ammoSet = false; }
@@ -3943,8 +4340,11 @@ function resetPlayer() {
   G.reloading = false; G.reloadT = 0; G.ammoSet = false; G.reloadStage = 0;
   G.nextShot = 0;
   G.recoil = 0; G.recoilKick = 0; G.ads = 0;
+  G.slideT = 0; G.slideCd = 0; G.slideK = 0; G.eyeK = 0;
+  G.slideDirX = 0; G.slideDirZ = 0;
+  G.input.slide = false;
 }
-function playerEye() { return new THREE.Vector3(G.player.pos.x, G.player.pos.y + 1.68, G.player.pos.z); }
+function playerEye() { return new THREE.Vector3(G.player.pos.x, G.player.pos.y + 1.68 + (G.eyeK || 0), G.player.pos.z); }
 
 function updatePlayer(dt) {
   const p = G.player;
@@ -3959,15 +4359,48 @@ function updatePlayer(dt) {
   // ---- 세로: 점프 + 중력 + 착지 ----
   if (inp.jump) {
     inp.jump = false;
+    if (G.slideT > 0) { G.slideT = 0; }   // 슬라이드 중 점프 → 자연스럽게 캔슬
     if (p.grounded) { p.vy = JUMP_V; p.grounded = false; Sound.jump(); }
   }
   p.vy -= GRAVITY * dt;
   p.pos.y += p.vy * dt;
 
+  // ---- 슬라이드: 전방 순간 가속 + 카메라 낮춤 ----
+  const SLIDE_TIME = 0.62;
+  if (G.slideCd > 0) G.slideCd = Math.max(0, G.slideCd - dt);
+  if (G.slideT > 0) {
+    G.slideT = Math.max(0, G.slideT - dt);
+    if (!p.grounded) G.slideT = Math.max(0, G.slideT - dt * 2.5);
+  }
+  if (inp.slide) {
+    inp.slide = false;
+    if (G.slideT <= 0 && G.slideCd <= 0 && p.grounded) {
+      let dxs = -Math.sin(p.yaw), dzs = -Math.cos(p.yaw);
+      if (len > 0.02) {
+        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+        const mx2 = fx * -mz + rx * mx, mz2 = fz * -mz + rz * mx;
+        const ml = Math.hypot(mx2, mz2);
+        if (ml > 0.001) { dxs = mx2 / ml; dzs = mz2 / ml; }
+      }
+      G.slideT = SLIDE_TIME; G.slideCd = 0.95;
+      G.slideDirX = dxs; G.slideDirZ = dzs;
+      Sound.slide();
+      FX.ring(new THREE.Vector3(p.pos.x, p.pos.y + 0.06, p.pos.z), 0x9fe8ff, 1.5);
+    }
+  }
+  const slideStrength = G.slideT > 0 ? Math.pow(clamp(G.slideT / SLIDE_TIME, 0, 1), 0.55) : 0;
+  G.slideK = slideStrength;
+
   // ---- 가로: 서브스텝 + 축 분리 ----
   const speed = p.speed * (inp.sprint ? 1.35 : 1) * (G.ads > 0.5 ? 0.55 : 1);
   let moved = 0;
-  if (len > 0.02) {
+  if (slideStrength > 0.001) {
+    const sp = p.speed * (1.02 + 1.05 * slideStrength);
+    const before = { x: p.pos.x, z: p.pos.z };
+    moveBody(p.pos, G.slideDirX * sp * dt, G.slideDirZ * sp * dt, p.radius, p.pos.y);
+    moved = Math.hypot(p.pos.x - before.x, p.pos.z - before.z);
+  } else if (len > 0.02) {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     const dx = (fx * -mz + rx * mx) * speed * dt;
@@ -4010,8 +4443,10 @@ function updatePlayer(dt) {
   if (p.grounded) p.pos.y = getGroundHeightAt(p.pos.x, p.pos.z, p.pos.y + 0.4);
 
   // ---- camera ----
-  camera.position.set(p.pos.x, p.pos.y + 1.68 + p.bob, p.pos.z);
-  camera.rotation.set(p.pitch + G.recoilKick, p.yaw, 0);
+  const eyeTarget = -0.62 * G.slideK;
+  G.eyeK = damp(G.eyeK || 0, eyeTarget, 16, dt);
+  camera.position.set(p.pos.x, p.pos.y + 1.68 + G.eyeK + p.bob, p.pos.z);
+  camera.rotation.set(p.pitch + G.recoilKick, p.yaw, G.slideK * -0.05);
   const targetFov = G.ads > 0.5 ? 42 : 78;
   if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov = damp(camera.fov, targetFov, 10, dt); camera.updateProjectionMatrix(); }
 
@@ -4025,18 +4460,34 @@ function updatePlayer(dt) {
   if (G.reloading) {
     updateReloadAnim(dt);
   } else {
-    if (leftHand && leftHand.visible) leftHand.visible = false;
+    if (leftHand) {
+      // 사격 자세: 왼손이 계속 핸드가드를 받치고 있다
+      leftHand.visible = true;
+      const rest = G.handRest, rr = G.handRestRot;
+      if (rest) {
+        leftHand.position.x = damp(leftHand.position.x, rest.x, 12, dt);
+        leftHand.position.y = damp(leftHand.position.y, rest.y, 12, dt);
+        leftHand.position.z = damp(leftHand.position.z, rest.z, 12, dt);
+      }
+      if (rr) {
+        leftHand.rotation.x = damp(leftHand.rotation.x, rr.x, 12, dt);
+        leftHand.rotation.y = damp(leftHand.rotation.y, rr.y, 12, dt);
+        leftHand.rotation.z = damp(leftHand.rotation.z, rr.z, 12, dt);
+      }
+      if (leftMag) leftMag.visible = false;
+    }
     if (weaponModel && weaponModel.userData.parts && weaponModel.userData.parts.mag) {
       const mg = weaponModel.userData.parts.mag;
       if (mg.userData.base) { mg.position.copy(mg.userData.base); }
       mg.visible = true;
     }
     weaponRig.position.x = damp(weaponRig.position.x, baseX + swayX - (G.ads > 0.5 ? baseX : 0), 8, dt);
-    weaponRig.position.y = damp(weaponRig.position.y, -0.235 + swayY - (G.ads > 0.5 ? -0.16 : 0), 8, dt);
+    const slideW = G.slideK || 0;
+    weaponRig.position.y = damp(weaponRig.position.y, -0.235 + swayY - (G.ads > 0.5 ? -0.16 : 0) - slideW * 0.075, 8, dt);
     weaponRig.position.z = damp(weaponRig.position.z, -0.66 + G.recoil * 0.12, 14, dt);
     weaponRig.rotation.x = damp(weaponRig.rotation.x, G.recoil * 0.5, 12, dt);
-    weaponRig.rotation.z = damp(weaponRig.rotation.z, 0, 10, dt);
-    weaponRig.rotation.y = damp(weaponRig.rotation.y, 0, 10, dt);
+    weaponRig.rotation.z = damp(weaponRig.rotation.z, slideW * -0.42, 10, dt);
+    weaponRig.rotation.y = damp(weaponRig.rotation.y, slideW * 0.2, 10, dt);
   }
   G.weaponBaseX = baseX;
   G.recoil = damp(G.recoil, 0, 9, dt);
@@ -4090,15 +4541,21 @@ function updateReloadAnim(dt) {
   // 셀렉터 레버: 재장전 중 살짝 돌아감
   if (parts.selector) parts.selector.rotation.z = kf(k, [[0, 0], [0.2, 0.35], [0.5, 0.9], [0.8, 0.2], [1, 0]]);
 
-  // ② 왼손(네모 손) + 새 탄창 삽입
+  // ② 왼손(네모 손) — 받침 → 탄창 빼기 → 새 탄창 끼우기 → 볼트 당기기 → 다시 받침
   if (leftHand) {
-    leftHand.visible = k > 0.12 && k < 0.96;
-    const hx = kf(k, [[0.12, -0.62], [0.3, -0.34], [0.42, -0.1], [0.5, -0.06], [0.6, -0.3], [0.66, -0.12], [0.74, -0.12], [0.84, -0.34], [0.96, -0.7]]);
-    const hy = kf(k, [[0.12, -0.6], [0.3, -0.42], [0.42, -0.24], [0.5, -0.1], [0.6, -0.3], [0.66, 0.02], [0.74, 0.0], [0.84, -0.3], [0.96, -0.6]]);
-    const hz = kf(k, [[0.12, 0.12], [0.3, 0.06], [0.42, 0.02], [0.5, 0.04], [0.6, 0.08], [0.66, 0.2], [0.74, 0.28], [0.84, 0.16], [0.96, 0.1]]);
+    leftHand.visible = true;
+    const rest = G.handRest || new THREE.Vector3(0.008, -0.052, -0.19);
+    const rr = G.handRestRot || new THREE.Euler(0.96, -0.66, 0.06);
+    const hx = kf(k, [[0, rest.x], [0.08, rest.x + 0.01], [0.2, 0.055], [0.3, 0.06], [0.4, 0.06], [0.46, 0.045], [0.58, 0.03], [0.66, -0.05], [0.74, -0.055], [0.82, -0.02], [0.92, rest.x], [1, rest.x]]);
+    const hy = kf(k, [[0, rest.y], [0.08, rest.y - 0.02], [0.2, -0.30], [0.3, -0.40], [0.4, -0.44], [0.46, -0.34], [0.58, -0.12], [0.66, -0.06], [0.74, -0.075], [0.82, -0.02], [0.92, rest.y], [1, rest.y]]);
+    const hz = kf(k, [[0, rest.z], [0.08, rest.z + 0.02], [0.2, 0.055], [0.3, 0.075], [0.4, 0.09], [0.46, 0.08], [0.58, 0.075], [0.66, 0.12], [0.74, 0.20], [0.82, 0.14], [0.92, rest.z], [1, rest.z]]);
     leftHand.position.set(hx, hy, hz);
-    leftHand.rotation.set(kf(k, [[0.12, -0.5], [0.42, -0.1], [0.55, 0.2], [0.72, 0.0], [0.96, -0.4]]), -0.35, kf(k, [[0.12, 0.5], [0.5, 0.2], [0.7, 0.35], [0.96, 0.5]]));
-    if (leftMag) leftMag.visible = k < 0.58;
+    leftHand.rotation.set(
+      kf(k, [[0, rr.x], [0.2, 0.55], [0.3, 0.35], [0.46, 0.4], [0.58, 0.7], [0.66, 0.35], [0.74, 0.2], [0.82, 0.55], [0.92, rr.x], [1, rr.x]]),
+      kf(k, [[0, rr.y], [0.2, -0.25], [0.4, -0.2], [0.58, -0.3], [0.74, -0.5], [0.92, rr.y], [1, rr.y]]),
+      kf(k, [[0, rr.z], [0.3, 0.35], [0.46, 0.3], [0.66, 0.45], [0.92, rr.z], [1, rr.z]])
+    );
+    if (leftMag) leftMag.visible = k > 0.5 && k < 0.62;
   }
   // ③ 장전 레버(볼트/펌프) 당겼다 놓기
   if (parts.charging && parts.charging.userData.base) {
@@ -4236,8 +4693,8 @@ function spawnPlayerProjectile(from, dir, w) {
    ============================================================ */
 const ENEMY_TYPES = {
   scout: { hp: 38, speed: 3.3, dmg: 7, atkCd: 1.15, range: 2.3, radius: 0.52, hitY: 1.12, headHeight: 1.52, headR: 0.24, color: 0x38e8ff, gold: 9, money: 8 },
-  brute: { hp: 155, speed: 1.62, dmg: 17, atkCd: 1.55, range: 2.7, radius: 0.82, hitY: 1.15, headHeight: 1.82, headR: 0.28, color: 0xff5a3d, gold: 16, money: 15 },
-  gunner: { hp: 82, speed: 1.55, dmg: 12, atkCd: 2.3, range: 25, radius: 0.62, hitY: 1.15, headHeight: 1.84, headR: 0.24, color: 0x9d7bff, ranged: true, gold: 14, money: 13 }
+  brute: { hp: 155, speed: 1.62, dmg: 17, atkCd: 1.55, range: 2.7, radius: 0.7, hitY: 1.2, headHeight: 2.0, headR: 0.3, color: 0xff5a3d, gold: 16, money: 15 },
+  gunner: { hp: 82, speed: 1.55, dmg: 12, atkCd: 2.3, range: 25, radius: 0.6, hitY: 1.1, headHeight: 1.82, headR: 0.26, color: 0x9d7bff, ranged: true, gold: 14, money: 13 }
 };
 
 /* ---------------- ENEMIES ---------------- */
@@ -4257,7 +4714,8 @@ function spawnEnemy(typeName, atPos) {
     speed: type.speed * d.speed * (1 + Math.max(0, G.wave - 1) * 0.012), radius: type.radius, hitY: type.hitY,
     headHeight: type.headHeight, headR: type.headR, dmg: type.dmg * d.dmg, attackCd: rand(0.4, 1.3),
     ranged: !!type.ranged, alive: true, dielectric: rand(0, 6.28), strafeDir: Math.random() > 0.5 ? 1 : -1,
-    strafeT: rand(0.6, 2), model: null, bar: null, telegraph: 0, hitFlash: 0
+    strafeT: rand(0.6, 2), model: null, bar: null, telegraph: 0, hitFlash: 0,
+    walkT: rand(0, 6.28), walkAmp: 0, attackT: 0, _px: sp.x, _pz: sp.z
   };
   const model = buildEnemyModel(typeName);
   model.position.copy(e.pos);
@@ -4413,16 +4871,41 @@ function updateEnemies(dt) {
       }
     } else if (dist <= type.range && e.attackCd <= 0) {
       e.attackCd = type.atkCd;
+      e.attackT = 0.3;
       damagePlayer(e.dmg);
       FX.flash(new THREE.Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z), type.color);
       Sound.enemyShoot();
     }
     // model follow
+    const moved = Math.hypot(e.pos.x - (e._px === undefined ? e.pos.x : e._px), e.pos.z - (e._pz === undefined ? e.pos.z : e._pz));
+    e._px = e.pos.x; e._pz = e.pos.z;
+    const walkSpeed = dt > 0 ? moved / dt : 0;
+    e.walkT = (e.walkT || 0) + moved * 7.2;
+    e.walkAmp = damp(e.walkAmp === undefined ? 0 : e.walkAmp, walkSpeed > 0.25 ? 1 : 0, 8, dt);
     e.model.position.set(e.pos.x, e.pos.y, e.pos.z);
-    const bob = e.type === 'scout' ? 0.12 * Math.sin(e.dielectric * 3.2) : 0.02 * Math.sin(e.dielectric * 4.2);
+    const bob = e.type === 'scout'
+      ? 0.12 * Math.sin(e.dielectric * 3.2)
+      : Math.max(0, Math.sin(e.walkT * 2)) * 0.035 * (e.walkAmp || 0) + 0.012 * Math.sin(e.dielectric * 4.2);
     e.model.position.y = e.pos.y + Math.max(0, bob);
     e.model.rotation.y = Math.atan2(-dx, -dz);
     if (e.type === 'scout') e.model.children[0].rotation.y += dt * 1.6;
+    else if (e.model.userData.parts) {
+      const parts = e.model.userData.parts;
+      poseHumanoid(parts, e.walkT, 0.62 * (e.walkAmp || 0), { carry: !!parts.carry });
+      // 공격 모션: 근접 공격 순간 팔을 앞으로 내지른다
+      if (e.attackT > 0) {
+        e.attackT = Math.max(0, e.attackT - dt);
+        const k = Math.sin((1 - e.attackT / 0.3) * Math.PI);
+        if (!parts.carry) {
+          parts.armR.rotation.x = (parts.base.armR || 0) + k * 1.15;
+          parts.armL.rotation.x = (parts.base.armL || 0) + k * 0.45;
+          parts.torso.rotation.x += k * 0.12;
+        } else {
+          parts.armR.rotation.x = (parts.base.armR || 0) - k * 0.18;
+          parts.torso.rotation.x += k * 0.06;
+        }
+      }
+    }
     if (e.bar) {
       e.bar.lookAt(camera.position);
       const ratio = clamp(e.hp / e.maxHp, 0, 1);
@@ -4700,7 +5183,8 @@ function startGame() {
   G.runMoney = 0; G.runGold = 0; G.combo = 0; G.bestCombo = 0; G.comboT = 0;
   G.wave = 0; G.waveState = 'idle'; G.waveTimer = 0; G.pendingSpawns = []; G.killsThisWave = 0;
   G.deathT = 0; G.deathGlitch = false; G.burstLeft = 0; G.burstNext = 0;
-  document.body.classList.remove('dying', 'glitchPeak');
+  document.body.classList.remove('dying', 'glitchPeak', 'inLobby');
+  closeLobbyPanels();
   $('#deathFx').classList.remove('on');
   $('#gameOverText').classList.remove('go');
   G.enemies.forEach((e) => { if (e.model) { scene.remove(e.model); disposeObject(e.model); } });
@@ -4961,7 +5445,10 @@ function bindInput() {
     if (G.phase === 'lobby') {
       if (e.code === 'Space') { e.preventDefault(); lobbyJump(); }
       if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); lobbyInteract(); }
-      if (e.code === 'Escape') { Sound.ui(); enterHome(); }
+      if (e.code === 'Escape') {
+        if (document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')) { closeLobbyPanels(); return; }
+        Sound.ui(); enterHome();
+      }
       return;
     }
     if (e.code === 'KeyW' || e.code === 'ArrowUp') inp.f = 1;
@@ -4970,6 +5457,9 @@ function bindInput() {
     if (e.code === 'KeyD' || e.code === 'ArrowRight') inp.r = 1;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') inp.sprint = true;
     if (e.code === 'Space') { e.preventDefault(); if (e.phase !== 'paused') G.input.jump = true; }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') {
+      if (G.phase === 'playing') G.input.slide = true;
+    }
     if (e.code === 'KeyR') startReload();
     if (e.code === 'Digit1') buyGunUpgrade();
     if (e.code === 'Digit2') buyHpUpgrade();
@@ -5039,8 +5529,9 @@ function bindInput() {
     const x = dx * k, y = dy * k;
     stickKnob.style.left = 'calc(50% + ' + x + 'px)';
     stickKnob.style.top = 'calc(50% + ' + y + 'px)';
-    G.input.joyX = clamp(x / max, -1, 1);
-    G.input.joyZ = clamp(y / max, -1, 1);
+    const tx = clamp(x / max, -1, 1), ty = clamp(y / max, -1, 1);
+    if (G.phase === 'lobby') { lobbyInput.joyX = tx; lobbyInput.joyZ = ty; }
+    else { G.input.joyX = tx; G.input.joyZ = ty; }
   };
   canvas.addEventListener('pointerdown', (e) => {
     if (G.phase === 'lobby') {
@@ -5093,6 +5584,7 @@ function bindInput() {
     touchMap.delete(e.pointerId);
     if (stick && e.pointerId === stick.id) {
       stick = null; G.input.joyX = 0; G.input.joyZ = 0;
+      lobbyInput.joyX = 0; lobbyInput.joyZ = 0;
       stickBase.classList.remove('on');
       stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
     }
@@ -5112,9 +5604,25 @@ function bindInput() {
   $('#btnZoom').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); G.ads = G.ads > 0.5 ? 0 : 1; });
   $('#btnJump').addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); Sound.init();
-    G.input.jump = true;
+    if (G.phase === 'lobby') lobbyJump();
+    else G.input.jump = true;
     $('#btnJump').classList.add('on');
     setTimeout(() => $('#btnJump').classList.remove('on'), 130);
+  });
+  $('#btnSlide').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); Sound.init();
+    G.input.slide = true;
+    $('#btnSlide').classList.add('on');
+    setTimeout(() => $('#btnSlide').classList.remove('on'), 150);
+  });
+  $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); toggleLobbyPanel('menu'); });
+  $('#shopBtn').addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); toggleLobbyPanel('shop'); });
+  $$('.colClose').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeLobbyPanels(); }));
+  window.addEventListener('keydown', (e) => {
+    if (G.phase !== 'lobby') return;
+    if (e.code === 'Escape') closeLobbyPanels();
+    if (e.code === 'KeyM') toggleLobbyPanel('menu');
+    if (e.code === 'KeyB') toggleLobbyPanel('shop');
   });
   $('#btnLobbyAct').addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); Sound.init(); lobbyInteract();
@@ -5278,7 +5786,7 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__fps = {
-  version: '3.0',
+  version: '3.1',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
@@ -5295,6 +5803,7 @@ window.__fps = {
       score: G.score, kills: G.kills, shots: G.shots, hits: G.hits, combo: G.combo,
       timeLeft: +G.timeLeft.toFixed(2), targets: G.targets.filter((t) => t.alive).length,
       player: { x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2), yaw: +G.player.yaw.toFixed(2), pitch: +G.player.pitch.toFixed(2), grounded: G.player.grounded, vy: +G.player.vy.toFixed(2) },
+      slide: +(G.slideT || 0).toFixed(3), slideCd: +(G.slideCd || 0).toFixed(2), eyeK: +(G.eyeK || 0).toFixed(3),
       colliders: world ? world.colliders.length : 0,
       ramps: world ? world.ramps.length : 0,
       bounds: world ? (world.def.bounds.circle ? { circle: world.def.bounds.circle } : { x: world.def.bounds.x, z: world.def.bounds.z }) : null,
@@ -5302,7 +5811,8 @@ window.__fps = {
       errors: window.__fpsErrors.slice(),
       lastResult: G.lastResult || null,
       moneyValText: $('#moneyVal').textContent, goldValText: $('#goldVal').textContent,
-      lobby: G.phase === 'lobby' ? lobbyInfo() : null
+      lobby: G.phase === 'lobby' ? lobbyInfo() : null,
+      lobbyPlayer: { x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2), moving: +(lobbyPlayer.moving || 0).toFixed(2) },
     };
   },
   createAccount(n) { const r = createAccount(n); if (G.phase === 'home') renderHome(); return r; },
@@ -5399,6 +5909,13 @@ window.__fps = {
   setFeetY(y) { G.player.pos.y = y; G.player.vy = 0; return y; },
   jump() { G.input.jump = true; return true; },
   freeze(on) { G.freeze = !!on; return G.freeze; },
+  handPose(p, r, sc) { if (!leftHand) return false; leftHand.visible = true; leftHand.position.set(p[0], p[1], p[2]); leftHand.rotation.set(r[0], r[1], r[2]); if (sc) leftHand.scale.setScalar(sc); return [leftHand.position.toArray(), leftHand.rotation.toArray(), leftHand.scale.x]; },
+  handInfo() { return leftHand ? { p: leftHand.position.toArray(), r: leftHand.rotation.toArray(), v: leftHand.visible } : null; },
+  notice() {
+    const w = $('#waveBanner'), b = $('#bigMsg');
+    const g = (el) => ({ cls: el.className, text: el.textContent, op: getComputedStyle(el).opacity, vis: getComputedStyle(el).visibility, rect: el.getBoundingClientRect().toJSON() });
+    return { wave: g(w), big: g(b) };
+  },
   reloadPose(k) { G.reloading = true; G.ammoSet = false; G.reloadStage = 0; G.reloadT = clamp(k, 0, 0.999) * G.weapon.reload; updateReloadAnim(0.0001); updateAmmoHUD(); return { k: +(G.reloadT / G.weapon.reload).toFixed(2), ammo: G.ammo }; },
   stepDeath(sec) { let left = Math.min(Number(sec) || 0, 10); const dt = 1 / 60; while (left > 0) { updateDeath(dt); left -= dt; } return this.state(); },
   freeAt(x, z) { return bodyFreeAt(x, z, G.player.radius, G.player.pos.y); },
