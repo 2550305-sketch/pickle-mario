@@ -966,7 +966,7 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
   <div id="trainTop">
     <div class="ttMain">
       <span class="ttName">TRAINING</span>
-      <span class="ttSub">사격 연습장 · 14종 체험</span>
+      <span class="ttSub" id="trainSub">사격 연습장 · 14종 체험</span>
     </div>
     <div class="ttGap"></div>
     <span class="ttKey" id="trainKeyHint">클릭하면 마우스 시선 고정</span>
@@ -1262,39 +1262,214 @@ const Sound = (() => {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     try { if (typeof G !== 'undefined' && G.phase === 'lobby') lobbyBgm(true); } catch (e) {}
   }
-  /* ---- 대기장 BGM: 사이버/택티컬 로비 루프 (로비에서만) ---- */
-  let bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmOn = false;
-  const BGM_STEP = 60 / 92 / 4;
-  const BGM_CHORDS = [[110.0, 130.81, 164.81], [87.31, 110.0, 130.81], [130.81, 164.81, 196.0], [98.0, 123.47, 146.83]];
+  /* ---- 대기장 BGM: 사이버/택티컬 로비 루프 (로비에서만) ----
+     8마디 진행(Am·F·C·G·Am·F·Dm·E) + 킥/스네어/하이햇 + 이동하는 신스 베이스 +
+     몽환적 패드 + 아르페지오 + 멜로디 리드 + 4마디마다 임팩트 */
+  let bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmOn = false, bgmBus = null;
+  const BGM_STEP = 60 / 96 / 4;                     // 96BPM 16분음표
+  const midiF = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const BGM_PROG = [
+    { bass: 33, chord: [57, 60, 64], lead: [69, 72, 76, 81, 76, 72, 69, 64] },   // Am
+    { bass: 29, chord: [57, 60, 65], lead: [65, 69, 72, 77, 72, 69, 65, 60] },   // F
+    { bass: 36, chord: [55, 60, 64], lead: [67, 72, 76, 79, 76, 72, 67, 64] },   // C
+    { bass: 31, chord: [55, 59, 62], lead: [67, 71, 74, 79, 74, 71, 67, 62] },   // G
+    { bass: 33, chord: [57, 60, 64], lead: [69, 72, 76, 81, 84, 81, 76, 72] },   // Am
+    { bass: 29, chord: [57, 60, 65], lead: [65, 69, 72, 77, 81, 77, 72, 69] },   // F
+    { bass: 38, chord: [57, 62, 65], lead: [62, 65, 69, 74, 69, 65, 62, 57] },   // Dm
+    { bass: 28, chord: [56, 59, 64], lead: [64, 68, 71, 76, 80, 76, 71, 68] }    // E
+  ];
+  const BGM_BASS_STEPS = [[0, 0, 0.4], [3, 12, 0.18], [6, 0, 0.2], [8, 7, 0.24], [11, 12, 0.18], [14, 0, 0.22]];
+  function bgmBusNode() {
+    if (!bgmBus) { bgmBus = ctx.createGain(); bgmBus.gain.value = 1; bgmBus.connect(master); }
+    return bgmBus;
+  }
+  function bgmPad(freqs, dur, vol, when) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(760, when);
+    f.frequency.linearRampToValueAtTime(1500, when + dur * 0.6);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(vol, when + 0.6);
+    g.gain.linearRampToValueAtTime(vol * 0.8, when + dur * 0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    f.connect(g); g.connect(bus);
+    freqs.forEach((fr) => {
+      [0.995, 1.005].forEach((k) => {
+        const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(fr * k, when);
+        o.connect(f); o.start(when); o.stop(when + dur + 0.05);
+      });
+    });
+  }
+  function bgmBass(freq, dur, vol, when) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(vol, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    f.connect(g); g.connect(bus);
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, when);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.995, when + dur);
+    o.connect(f); o.start(when); o.stop(when + dur + 0.03);
+    const sub = ctx.createOscillator(); sub.type = 'sine';
+    sub.frequency.setValueAtTime(freq / 2, when);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, when);
+    sg.gain.exponentialRampToValueAtTime(vol * 0.5, when + 0.014);
+    sg.gain.exponentialRampToValueAtTime(0.0001, when + dur * 0.9);
+    sub.connect(sg); sg.connect(bus); sub.start(when); sub.stop(when + dur + 0.03);
+  }
+  function bgmLead(freq, dur, vol, when) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(vol, when + 0.018);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.42), when + dur * 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2800; f.Q.value = 1.1;
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(freq, when);
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 5.4;
+    const lg = ctx.createGain(); lg.gain.value = freq * 0.006;
+    lfo.connect(lg); lg.connect(o.frequency);
+    o.connect(f); f.connect(g); g.connect(bus);
+    o.start(when); o.stop(when + dur + 0.03);
+    lfo.start(when); lfo.stop(when + dur + 0.03);
+  }
+  function bgmKick(when, vol) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(155, when);
+    o.frequency.exponentialRampToValueAtTime(44, when + 0.13);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(vol || 0.42, when + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.32);
+    o.connect(g); g.connect(bus); o.start(when); o.stop(when + 0.34);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2400; nf.Q.value = 0.9;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime((vol || 0.42) * 0.22, when);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.022);
+    n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(when); n.stop(when + 0.03);
+  }
+  function bgmSnare(when, vol) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1750; nf.Q.value = 0.75;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, when);
+    ng.gain.exponentialRampToValueAtTime(vol || 0.2, when + 0.004);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.17);
+    n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(when); n.stop(when + 0.19);
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(196, when);
+    o.frequency.exponentialRampToValueAtTime(148, when + 0.09);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime((vol || 0.2) * 0.7, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.11);
+    o.connect(g); g.connect(bus); o.start(when); o.stop(when + 0.12);
+  }
+  function bgmHat(when, vol, open) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 8200; nf.Q.value = 0.7;
+    const ng = ctx.createGain();
+    const d = open ? 0.11 : 0.032;
+    ng.gain.setValueAtTime(0.0001, when);
+    ng.gain.exponentialRampToValueAtTime(vol || 0.03, when + 0.003);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + d);
+    n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(when); n.stop(when + d + 0.02);
+  }
+  function bgmImpact(when) {
+    if (!ctx || muted) return;
+    const bus = bgmBusNode();
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(96, when);
+    o.frequency.exponentialRampToValueAtTime(38, when + 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(0.3, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.62);
+    o.connect(g); g.connect(bus); o.start(when); o.stop(when + 0.65);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 520; nf.Q.value = 0.6;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, when);
+    ng.gain.exponentialRampToValueAtTime(0.12, when + 0.02);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.45);
+    n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(when); n.stop(when + 0.47);
+    bgmLead(1240, 0.5, 0.035, when);
+  }
   function bgmTick() {
     if (!ctx || !bgmOn) return;
     const nowT = ctx.currentTime;
     let guard = 0;
-    while (bgmNext < nowT + 0.45 && guard++ < 32) {
+    while (bgmNext < nowT + 0.55 && guard++ < 44) {
       const step = bgmStep % 16;
-      const bar = Math.floor(bgmStep / 16) % 4;
-      const ch = BGM_CHORDS[bar];
+      const bar = Math.floor(bgmStep / 16) % 8;
+      const prog = BGM_PROG[bar];
       const t = bgmNext;
-      if (step % 8 === 0) tone(ch[0] / 2, 0.55, 0.05, 'triangle', ch[0] / 2, t, 0.03);
-      if (step === 6) tone(ch[0] * 0.75, 0.3, 0.026, 'sine', ch[0] * 0.75, t, 0.02);
-      if (step % 4 === 0) ch.forEach((f) => tone(f, 1.15, 0.0095, 'sine', f, t, 0.14));
+      // 드럼
+      if (step === 0) bgmKick(t, 0.5);
+      else if (step === 8) bgmKick(t, 0.34);
+      else if (step === 11 && bar % 2 === 1) bgmKick(t, 0.22);
+      if (step === 4 || step === 12) bgmSnare(t, bar % 4 === 3 && step === 12 ? 0.26 : 0.19);
+      if (step % 2 === 0) bgmHat(t, step % 4 === 2 ? 0.05 : 0.028);
+      else if (bar % 2 === 1 && step % 4 === 3) bgmHat(t, 0.03, true);
+      // 베이스 — 움직이는 신스 라인
+      BGM_BASS_STEPS.forEach(([st, oct, dur]) => {
+        if (st !== step) return;
+        bgmBass(midiF(prog.bass + oct), dur, 0.115, t);
+      });
+      // 패드 — 마디마다 길게
+      if (step === 0) bgmPad(prog.chord.map(midiF), BGM_STEP * 16 * 0.97, 0.042, t);
+      // 아르페지오 — 16분
+      const arp = prog.chord[[0, 1, 2, 1][step % 4]] + (step % 8 < 4 ? 12 : 24);
+      bgmLead(midiF(arp), 0.12, 0.013, t);
+      // 멜로디 리드 — 8분
       if (step % 2 === 0) {
-        const arp = [0, 1, 2, 1, 2, 0, 1, 2][step % 8];
-        tone(ch[arp] * 2, 0.17, 0.014, 'triangle', ch[arp] * 2, t, 0.006);
+        const n = prog.lead[step / 2];
+        bgmLead(midiF(n), 0.34, 0.05, t);
+        bgmLead(midiF(n + 12), 0.26, 0.012, t);
       }
-      if (step % 4 === 2) noise(0.014, 0.05, 5400, 1.7, 'highpass', t);
-      if (step === 0) noise(0.018, 0.42, 900, 0.7, 'bandpass', t);
+      // 4마디 경계 임팩트
+      if (step === 0 && bar % 4 === 0) bgmImpact(t);
       bgmStep++;
       bgmNext += BGM_STEP;
     }
   }
   function lobbyBgm(on) {
     bgmOn = !!on;
-    if (!bgmOn) { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } return; }
+    if (!bgmOn) {
+      if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+      if (ctx && bgmBus) {
+        try {
+          const t = ctx.currentTime;
+          bgmBus.gain.cancelScheduledValues(t);
+          bgmBus.gain.setValueAtTime(bgmBus.gain.value, t);
+          bgmBus.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        } catch (e) {}
+      }
+      return;
+    }
     if (!ctx) init();
-    if (!ctx || bgmTimer) return;
-    bgmNext = ctx.currentTime + 0.15;
-    bgmTimer = setInterval(bgmTick, 180);
+    if (!ctx) return;
+    const bus = bgmBusNode();
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setValueAtTime(1, ctx.currentTime);
+    if (bgmTimer) return;
+    bgmNext = ctx.currentTime + 0.12;
+    bgmTimer = setInterval(bgmTick, 150);
   }
   function noise(vol, dur, freq, q, type, when) {
     if (!ctx || muted) return;
@@ -1322,6 +1497,58 @@ const Sound = (() => {
     o.connect(g); g.connect(master);
     o.start(t); o.stop(t + dur + 0.03);
   }
+  /* ---- 총기 메커니컬 사운드 헬퍼 (금속성 '철컥철컥') ----
+     대역통과 노이즈 임펄스 + 짧은 금속 공진(배음) + 저역 타격을 겹쳐 실제 기계음처럼 만든다 */
+  function metalBurst(vol, when, freq, q, dur, sweepTo) {
+    if (!ctx || muted) return;
+    const t = when || ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.setValueAtTime(freq, t);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(Math.max(60, sweepTo), t + dur);
+    f.Q.value = q || 3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.0025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + dur + 0.02);
+  }
+  function metalRing(freq, when, dur, vol, glide) {
+    if (!ctx || muted) return;
+    const t = when || ctx.currentTime;
+    [1, 1.004, 2.73].forEach((mul, i) => {
+      const o = ctx.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(freq * mul, t);
+      if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * mul * glide), t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol / (i + 1.3)), t + 0.0018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (i === 0 ? 1 : 0.55));
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + dur + 0.03);
+    });
+  }
+  function mechClick(when, vol, freq) {
+    if (!ctx || muted) return;
+    const t = when || ctx.currentTime;
+    metalBurst(vol, t, freq || 3200, 4.5, 0.028);
+    metalRing((freq || 3200) * 0.55, t + 0.002, 0.05, vol * 0.5);
+  }
+  function mechThump(when, vol, f0, f1) {
+    if (!ctx || muted) return;
+    const t = when || ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + 0.1);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.18);
+  }
+
   const api = {
     init,
     lobbyBgm,
@@ -1364,6 +1591,14 @@ const Sound = (() => {
         tone(1800, 0.22, 0.24, 'sawtooth', 220, t);
         tone(600, 0.3, 0.18, 'square', 90, t);
         noise(0.28, 0.24, 4200, 2, 'bandpass', t);
+      } else if (kind === 'sovereign') {
+        /* 초월 캐논 — 낙뢰 같은 저역 + 금속 전하 + 고역 에너지 방출 */
+        mechThump(t, 0.46, 170, 44);
+        noise(0.46, 0.15, 950, 0.6, 'lowpass', t);
+        tone(560, 0.15, 0.28, 'sawtooth', 130, t);
+        tone(1760, 0.11, 0.16, 'square', 320, t + 0.004);
+        metalRing(2400, t + 0.012, 0.13, 0.12);
+        noise(0.2, 0.1, 5400, 2.4, 'highpass', t + 0.02);
       } else {
         noise(0.44, 0.095, 1500, 0.8, 'bandpass', t);
         noise(0.3, 0.045, 3400, 1.2, 'highpass', t);
@@ -1380,18 +1615,53 @@ const Sound = (() => {
       tone(170, 0.28, 0.3, 'sawtooth', 64, t);
       noise(0.2, 0.2, 380, 0.6, 'lowpass', t);
     },
+    /* ① 탄창 해제 버튼 — 짧은 '딸깍' + 스프링 튕김 */
     reloadStart() {
       if (!ctx) return; const t = ctx.currentTime;
-      noise(0.26, 0.05, 1800, 4, 'bandpass', t);
-      tone(420, 0.05, 0.09, 'square', 260, t);
-      noise(0.26, 0.06, 900, 3, 'bandpass', t + 0.26);
-      tone(300, 0.06, 0.1, 'square', 190, t + 0.26);
+      mechClick(t, 0.2, 3400);
+      metalBurst(0.1, t + 0.012, 1500, 7, 0.05, 900);
+      metalRing(2600, t + 0.02, 0.06, 0.05);
     },
+    /* ② 탄창 빠짐 — 금속 슬라이드 + 묵직한 탈락 */
+    magOut() {
+      if (!ctx) return; const t = ctx.currentTime;
+      metalBurst(0.28, t, 2000, 3.4, 0.1, 520);
+      mechClick(t + 0.012, 0.18, 2700);
+      metalRing(1150, t + 0.02, 0.15, 0.09, 0.55);
+      mechThump(t + 0.03, 0.15, 150, 70);
+    },
+    /* ③ 새 탄창 삽입 — 금속이 미끄러져 들어가는 소리 */
+    magIn() {
+      if (!ctx) return; const t = ctx.currentTime;
+      metalBurst(0.24, t, 900, 2.6, 0.09, 2100);
+      metalRing(760, t + 0.01, 0.1, 0.07, 1.5);
+      mechClick(t + 0.03, 0.16, 2400);
+    },
+    /* ④ 탄창 잠금 — '철컥' 하고 확실하게 박히는 소리 */
+    magSeat() {
+      if (!ctx) return; const t = ctx.currentTime;
+      metalBurst(0.34, t, 2900, 2.2, 0.07);
+      metalRing(940, t + 0.006, 0.18, 0.13, 0.82);
+      metalRing(1780, t + 0.008, 0.12, 0.07);
+      mechThump(t + 0.012, 0.2, 190, 88);
+      mechClick(t + 0.055, 0.12, 3600);
+    },
+    /* ⑤ 노리쇠 후퇴 → 전진 — 날카로운 '찰칵!' 두 번 */
+    bolt() {
+      if (!ctx) return; const t = ctx.currentTime;
+      metalBurst(0.3, t, 3600, 5, 0.055, 5200);
+      metalRing(2200, t + 0.004, 0.09, 0.1, 1.35);
+      metalBurst(0.34, t + 0.075, 2400, 1.8, 0.08);
+      metalRing(1520, t + 0.08, 0.16, 0.12, 0.7);
+      mechThump(t + 0.078, 0.16, 160, 74);
+      mechClick(t + 0.15, 0.1, 3000);
+    },
+    /* ⑥ 장전 완료 — 마무리 잠금 */
     reloadEnd() {
       if (!ctx) return; const t = ctx.currentTime;
-      noise(0.32, 0.06, 2400, 3, 'bandpass', t);
-      tone(760, 0.06, 0.15, 'square', 1100, t);
-      noise(0.2, 0.05, 1500, 3, 'bandpass', t + 0.09);
+      mechClick(t, 0.14, 3800);
+      metalBurst(0.16, t + 0.02, 1800, 4, 0.045);
+      metalRing(2400, t + 0.03, 0.07, 0.06, 0.9);
     },
     waveClear() {
       if (!ctx) return; const t = ctx.currentTime;
@@ -1417,9 +1687,6 @@ const Sound = (() => {
     jump() { if (!ctx) return; const t = ctx.currentTime; noise(0.07, 0.05, 900, 2, 'bandpass', t); tone(320, 0.07, 0.06, 'triangle', 520, t); },
     slide() { if (!ctx) return; const t = ctx.currentTime; noise(0.42, 0.09, 700, 1.4, 'bandpass', t); tone(180, 0.22, 0.07, 'sawtooth', 90, t); noise(0.3, 0.06, 420, 0.9, 'lowpass', t + 0.06); },
     land() { if (!ctx) return; const t = ctx.currentTime; noise(0.16, 0.09, 260, 0.8, 'lowpass', t); tone(120, 0.09, 0.1, 'sine', 64, t); },
-    magOut() { if (!ctx) return; const t = ctx.currentTime; noise(0.22, 0.05, 2100, 5, 'bandpass', t); tone(360, 0.05, 0.08, 'square', 220, t); },
-    magIn() { if (!ctx) return; const t = ctx.currentTime; noise(0.3, 0.07, 1400, 3, 'bandpass', t); tone(240, 0.08, 0.12, 'square', 170, t + 0.02); },
-    bolt() { if (!ctx) return; const t = ctx.currentTime; noise(0.32, 0.05, 2600, 4, 'bandpass', t); tone(520, 0.04, 0.1, 'square', 780, t); noise(0.3, 0.06, 1500, 3, 'bandpass', t + 0.12); tone(700, 0.05, 0.12, 'square', 1100, t + 0.12); },
     tick() { if (!ctx) return; tone(1240, 0.03, 0.06, 'triangle', 1560); },
     gameOver() {
       if (!ctx) return; const t = ctx.currentTime;
@@ -1439,6 +1706,26 @@ const Sound = (() => {
 })();
 
 /* ============================================================
+   어드민 전용 무기 — 계정 이름 '우선김부터먹어' 에서만 존재
+   ============================================================ */
+const ADMIN_ACCOUNT_NAME = '우선김부터먹어';
+const ADMIN_WEAPON_ID = 'sovereign';
+const ADMIN_WEAPON = {
+  id: ADMIN_WEAPON_ID, name: '소버린 오메가', tag: '어드민', price: 0, adminOnly: true,
+  dmg: 120, rpm: 1600, pellets: 1, spread: 0.0035, mag: 240, reload: 1.05,
+  mode: 'auto', color: 0xffc23d, glow: 0xfff2b0, recoil: 0.004, pierce: 3,
+  desc: '어드민 전용 초월 캐논 · 초고속 연사 · 전방위 관통',
+  stats: [1, 1, 1], sound: 'sovereign', slot: 14
+};
+const ADMIN_SCALE = 0.6;                                   // 1인칭 뷰모델 배율(다른 총은 0.62)
+const isAdminAccount = (a) => !!a && a.nick === ADMIN_ACCOUNT_NAME;
+/* 어드민 전용 무기는 해당 계정에만 허용 — 그 외 계정은 보유·장전·장착 불가 */
+const canUseWeapon = (a, w) => !!w && (!w.adminOnly || isAdminAccount(a));
+const allWeapons = () => WEAPONS.concat([ADMIN_WEAPON]);
+const modelScaleFor = (id) => (id === ADMIN_WEAPON_ID ? ADMIN_SCALE : 0.62);
+function visibleWeapons() { return isAdminAccount(currentAccount()) ? allWeapons() : WEAPONS.slice(); }
+
+/* ============================================================
    ACCOUNTS (localStorage)
    ============================================================ */
 const DB_KEY = 'picklefps.v2.db';
@@ -1450,6 +1737,13 @@ DB.accounts.forEach((a) => {
   a.money = Math.max(0, Math.round(Number(a.money) || 0));
   a.owned = Array.isArray(a.owned) && a.owned.length ? a.owned : ['ar'];
   if (!a.owned.includes('ar')) a.owned.unshift('ar');
+  /* 어드민 계정: 전용 무기를 자동 해금·보유 (처음 열릴 때 한 번 자동 장착) */
+  if (isAdminAccount(a) && !a.owned.includes(ADMIN_WEAPON_ID)) { a.owned.push(ADMIN_WEAPON_ID); a.equipped = ADMIN_WEAPON_ID; }
+  /* 그 외 계정에는 남아 있으면 안 되는 어드민 전용 무기를 정리 */
+  if (!isAdminAccount(a) && a.owned.includes(ADMIN_WEAPON_ID)) {
+    a.owned = a.owned.filter((id) => id !== ADMIN_WEAPON_ID);
+    if (a.equipped === ADMIN_WEAPON_ID) a.equipped = 'ar';
+  }
   a.equipped = a.owned.includes(a.equipped) ? a.equipped : 'ar';
   a.best = a.best || {};
   a.best.range = a.best.range || { score: 0, acc: 0 };
@@ -1471,9 +1765,12 @@ function createAccount(nick) {
   if (!name) return { ok: false, error: '닉네임을 입력해 주세요.' };
   if (DB.accounts.some((a) => a.nick.toLowerCase() === name.toLowerCase())) return { ok: false, error: '같은 닉네임의 계정이 이미 있어요.' };
   if (DB.accounts.length >= 8) return { ok: false, error: '계정은 최대 8개까지 만들 수 있어요.' };
+  const admin = name === ADMIN_ACCOUNT_NAME;
   const acc = {
     id: 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
-    nick: name, money: 0, owned: ['ar'], equipped: 'ar',
+    nick: name, money: 0,
+    owned: admin ? ['ar', ADMIN_WEAPON_ID] : ['ar'],
+    equipped: admin ? ADMIN_WEAPON_ID : 'ar',
     best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } },
     kills: 0, plays: 0, created: Date.now()
   };
@@ -1600,7 +1897,7 @@ const WEAPON_EN = {
   ar: 'Pulse Rifle', shotgun: 'Neon Shotgun', smg: 'Storm SMG', sniper: 'Ion Sniper',
   plasma: 'Plasma Rifle', flame: 'Flamethrower', minigun: 'Minigun', rocket: 'Rocket Launcher',
   rail: 'Railgun', grenade: 'Grenade Launcher', crossbow: 'Crossbow', burst: 'Burst Rifle',
-  cryo: 'Cryo Cannon', revolver: 'Revolver'
+  cryo: 'Cryo Cannon', revolver: 'Revolver', sovereign: 'Sovereign Omega'
 };
 const SCRIPT_FONT = '"Dancing Script", "Great Vibes", "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive';
 const weaponEn = (id) => WEAPON_EN[id] || 'Weapon';
@@ -1642,7 +1939,7 @@ function refreshScriptTags() {
     sp.material.needsUpdate = true;
   });
 }
-const weaponById = (id) => WEAPONS.find((w) => w.id === id) || WEAPONS[0];
+const weaponById = (id) => WEAPONS.find((w) => w.id === id) || (id === ADMIN_WEAPON_ID ? ADMIN_WEAPON : WEAPONS[0]);
 
 /* ============================================================
    MATERIAL / MESH HELPERS
@@ -2072,6 +2369,90 @@ function buildWeaponModel(id) {
     parts = addGunDetails(g, def, { topY: 0.075, halfW: 0.038, rearZ: 0.12, muzzleZ: -0.48, muzzleY: 0.03, railZ: -0.02, railLen: 0.16, opticZ: 0.0, selZ: 0.04, releaseZ: 0.0, chargeSide: -0.045 });
     muzzle.position.set(0, 0.03, -0.5);
     grip.set(0.0, -0.09, 0.14);
+  } else if (id === ADMIN_WEAPON_ID) {
+    /* 소버린 오메가 — 골드 프레임 + 네온 시안/마젠타 발광 코어 + 회전 에너지 링 + 3중 총열 */
+    const gold = MAT.metal(0xffc23d, 0.22, 0.95, 0xffab22, 0.35);
+    const goldDark = MAT.metal(0x7d5f16, 0.32, 0.9, 0x4a3608, 0.22);
+    const chrome = MAT.metal(0xf2f8ff, 0.1, 1.0, 0x9fe8ff, 0.18);
+    const cyanG = MAT.metal(0x22e8ff, 0.24, 0.55, 0x22e8ff, 2.8);
+    const magG = MAT.metal(0xff3df0, 0.24, 0.55, 0xff3df0, 2.6);
+    const white = MAT.metal(0xffffff, 0.1, 0.4, 0xffffff, 3.0);
+    // 본체 · 상부 크롬 · 하부 프레임
+    add(boxMesh(0.23, 0.27, 0.82, gold), 0, 0, 0.04);
+    add(boxMesh(0.3, 0.1, 0.44, chrome), 0, 0.19, -0.04);
+    add(boxMesh(0.2, 0.06, 0.7, goldDark), 0, -0.17, 0);
+    // 발광 코어 + 코어 링
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.095, 1), white);
+    core.position.set(0, 0.2, 0.13); g.add(core); parts.core = core;
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 24), magG);
+    coreRing.position.set(0, 0.2, 0.13); g.add(coreRing); parts.coreRing = coreRing;
+    // 3중 총열 클러스터(회전)
+    const cluster = new THREE.Group();
+    cluster.position.set(0, 0.02, -0.5);
+    [-0.105, 0, 0.105].forEach((bx, i) => {
+      const barrel = cylMesh(0.052, 0.052, 1.28, chrome, 12);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(bx, i === 1 ? 0.02 : -0.02, 0);
+      cluster.add(barrel);
+      const glowBar = cylMesh(0.016, 0.016, 1.2, i === 1 ? white : cyanG, 8);
+      glowBar.rotation.x = Math.PI / 2;
+      glowBar.position.set(bx, i === 1 ? 0.02 : -0.02, -0.02);
+      cluster.add(glowBar);
+    });
+    [-0.34, -0.02, 0.3].forEach((bz) => {
+      const t = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.026, 8, 20), gold);
+      t.position.set(0, 0, bz); cluster.add(t);
+    });
+    g.add(cluster); parts.spin = cluster;
+    // 총구 브레이크
+    add(cylMesh(0.11, 0.09, 0.2, gold, 14), 0, 0.02, -1.2, Math.PI / 2);
+    const brakeCore = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), white);
+    brakeCore.position.set(0, 0.02, -1.305); g.add(brakeCore);
+    // 회전하는 에너지 링 3개
+    const rings = [];
+    [[0.42, -0.42, cyanG, 6], [0.34, -0.78, magG, 4], [0.27, -1.06, white, 3]].forEach(([rr, rz, mm, n]) => {
+      const rg = new THREE.Group();
+      rg.position.set(0, 0.02, rz);
+      rg.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.016, 8, 28), mm));
+      for (let i = 0; i < n; i++) {
+        const stud = boxMesh(0.05, 0.05, 0.05, mm);
+        const a = (i / n) * Math.PI * 2;
+        stud.position.set(Math.cos(a) * rr, Math.sin(a) * rr, 0);
+        rg.add(stud);
+      }
+      g.add(rg); rings.push(rg);
+    });
+    parts.rings = rings;
+    // 날개 · 부유 오브
+    [-1, 1].forEach((sgn) => {
+      const wing = boxMesh(0.05, 0.2, 0.5, gold);
+      wing.position.set(sgn * 0.17, 0.03, -0.06);
+      wing.rotation.z = sgn * 0.16; g.add(wing);
+      const fin = boxMesh(0.03, 0.1, 0.3, cyanG);
+      fin.position.set(sgn * 0.21, 0.03, -0.1); g.add(fin);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), sgn > 0 ? magG : cyanG);
+      orb.position.set(sgn * 0.24, 0.14, -0.44); g.add(orb);
+    });
+    // 에너지 셀(탄창)
+    const cellGrp = new THREE.Group();
+    cellGrp.add(boxMesh(0.17, 0.34, 0.24, gold));
+    const strip = boxMesh(0.14, 0.26, 0.02, magG); strip.position.z = 0.13; cellGrp.add(strip);
+    cellGrp.position.set(0, -0.28, 0.02);
+    g.add(cellGrp);
+    mag = cellGrp;
+    mag.userData.base = mag.position.clone();
+    // 그립 · 스톡 · 방아쇠울
+    add(boxMesh(0.11, 0.24, 0.13, goldDark), 0, -0.2, 0.3, -0.28);
+    add(boxMesh(0.12, 0.14, 0.3, gold), 0, 0, 0.42);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 14, Math.PI), goldDark);
+    guard.rotation.set(Math.PI / 2, 0, 0); guard.position.set(0, -0.12, 0.22); g.add(guard);
+    // 재장전 시 당기는 차지 핸들
+    const charge = new THREE.Group();
+    const handle = boxMesh(0.05, 0.05, 0.16, cyanG); handle.position.set(0, 0, 0.06); charge.add(handle);
+    charge.position.set(0.16, 0.1, -0.12); g.add(charge);
+    parts.charging = charge; charge.userData.base = charge.position.clone();
+    muzzle.position.set(0, 0.02, -1.33);
+    grip.set(0, -0.2, 0.32);
   } else {
     // plasma
     add(boxMesh(0.13, 0.15, 0.36, body), 0, 0, 0.02);
@@ -2137,7 +2518,7 @@ function buildWeaponThumbs() {
     const rimB = new THREE.PointLight(0xff3d7f, 14, 8, 2); rimB.position.set(2.2, -1.2, -2.6); sc.add(rimB);
     const rimC = new THREE.PointLight(0xffd166, 10, 7, 2); rimC.position.set(1.0, 2.6, -1.8); sc.add(rimC);
 
-    WEAPONS.forEach((w) => {
+    allWeapons().forEach((w) => {
       const holder = new THREE.Group();
       const m = buildWeaponModel(w.id);
       const box = new THREE.Box3().setFromObject(m);
@@ -4189,6 +4570,26 @@ function fxExplosion(ctx, pos, color, size) {
 function shotFx(ctx, w, muzzle, end, dir, o) {
   o = o || {};
   const glow = w.glow, color = w.color;
+  if (w.id === ADMIN_WEAPON_ID) {
+    /* 어드민 전용 — 황금 에너지 빔 + 네온 시안 빔 + 플라즈마 구체·스파크가 동시에 터진다 */
+    const b0 = muzzle.clone().addScaledVector(dir, 0.55);
+    fxBeam(ctx, b0, end, { color: 0xffc23d, core: 0xfff6c8, glowR: 0.16, coreR: 0.034, life: 0.26 });
+    const eyeV = (ctx.eye || b0).clone().sub(b0).normalize();
+    const side = new THREE.Vector3().crossVectors(dir, eyeV);
+    if (side.lengthSq() > 1e-6) {
+      side.normalize();
+      fxBeam(ctx, b0.clone().addScaledVector(side, 0.07), end.clone().addScaledVector(side, 0.02),
+        { color: 0x22e8ff, core: 0xd8fdff, glowR: 0.07, coreR: 0.012, life: 0.2 });
+    }
+    fxMuzzleFlash(ctx, muzzle, 0xffd166, 0xffffff, 1.8);
+    fxPuff(ctx, muzzle.clone().addScaledVector(dir, 0.5), 0xffe9a8, 0.95, 0.16, dir.clone().multiplyScalar(14), 2.4, 0, 0.85);
+    fxPuff(ctx, muzzle.clone().addScaledVector(dir, 0.9), 0xff3df0, 0.6, 0.2, dir.clone().multiplyScalar(10), 2.0, 0, 0.55);
+    fxPuff(ctx, end, 0xffd166, 0.9, 0.2, null, 2.2, 0, 0.9);
+    fxSpark(ctx, end, 0xffc23d, 8, 4.2);
+    fxSpark(ctx, end, 0x22e8ff, 4, 3.4);
+    if (Math.random() > 0.45) fxLight(ctx, muzzle.clone().addScaledVector(dir, 0.7), 0xffc23d, 14, 0.12);
+    return;
+  }
   if (w.flame) { fxFlame(ctx, muzzle, dir, { n: 3, speed: 13 }); return; }
   if (w.beam) {
     const b0 = muzzle.clone().addScaledVector(dir, 0.6);
@@ -4408,7 +4809,8 @@ function weaponIconSVG(id) {
     crossbow: `<path d="M20 8 q22 10 0 20" fill="none" stroke="${c}" stroke-width="3"/><path d="M20 8 q-8 8 0 20" fill="none" stroke="${c}" stroke-width="3" opacity=".6"/><rect x="18" y="16" width="56" height="4" fill="#dff3ff"/><path d="M74 18 l10 -3 v6z" fill="${c}"/><rect x="30" y="22" width="10" height="8" rx="2" fill="#9fc4e2"/>`,
     burst: `<rect x="12" y="14" width="48" height="8" rx="2" fill="#dff3ff"/><rect x="58" y="15" width="20" height="5" rx="2" fill="#9fc4e2"/><circle cx="30" cy="10" r="2.2" fill="${c}"/><circle cx="38" cy="10" r="2.2" fill="${c}"/><circle cx="46" cy="10" r="2.2" fill="${c}"/><rect x="24" y="21" width="7" height="9" rx="2" fill="#9fc4e2"/>`,
     cryo: `<rect x="16" y="13" width="40" height="8" rx="2" fill="#d8fbff"/><circle cx="28" cy="25" r="8" fill="${c}" opacity=".8"/><rect x="56" y="12" width="16" height="10" rx="3" fill="${c}" opacity=".65"/><path d="M72 9 l12 9 -12 9z" fill="none" stroke="${c}" stroke-width="2"/>`,
-    revolver: `<rect x="30" y="12" width="34" height="6" rx="2" fill="#dff3ff"/><rect x="58" y="12" width="24" height="5" rx="2" fill="#9fc4e2"/><circle cx="34" cy="19" r="7" fill="${c}" opacity=".75"/><rect x="24" y="20" width="12" height="12" rx="3" transform="rotate(16 30 26)" fill="#9fc4e2"/>`
+    revolver: `<rect x="30" y="12" width="34" height="6" rx="2" fill="#dff3ff"/><rect x="58" y="12" width="24" height="5" rx="2" fill="#9fc4e2"/><circle cx="34" cy="19" r="7" fill="${c}" opacity=".75"/><rect x="24" y="20" width="12" height="12" rx="3" transform="rotate(16 30 26)" fill="#9fc4e2"/>`,
+    sovereign: `<rect x="8" y="13" width="34" height="10" rx="3" fill="${c}" opacity=".9"/><rect x="42" y="15" width="30" height="3" fill="#dff3ff"/><rect x="42" y="19" width="30" height="3" fill="#dff3ff"/><circle cx="78" cy="11" r="5" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="66" cy="11" r="4" fill="none" stroke="${c}" stroke-width="1.4"/><circle cx="86" cy="24" r="3" fill="${c}" opacity=".8"/><rect x="16" y="23" width="12" height="10" rx="2" fill="${c}" opacity=".55"/>`
   };
   return `<svg viewBox="0 0 90 36" xmlns="http://www.w3.org/2000/svg">${shapes[id] || shapes.ar}</svg>`;
 }
@@ -4422,7 +4824,8 @@ function bestLine(acc) {
   const bw = Math.max(b.easy.wave || 0, b.normal.wave || 0, b.hard.wave || 0);
   const sv = acc.best.survival || {};
   const st = ['easy', 'normal', 'hard'].reduce((m, d) => Math.max(m, (sv[d] && sv[d].time) || 0), 0);
-  return `${fmt(r)}점 · 웨이브 ${bw} · 서바이벌 ${fmtTime(st)} · 무기 ${acc.owned.length}/${WEAPONS.length}`;
+  const total = isAdminAccount(acc) ? allWeapons().length : WEAPONS.length;
+  return `${fmt(r)}점 · 웨이브 ${bw} · 서바이벌 ${fmtTime(st)} · 무기 ${acc.owned.length}/${total}`;
 }
 
 /* ---------------- HOME ---------------- */
@@ -4508,7 +4911,8 @@ function renderLobby() {
 
   const shop = $('#shopList');
   shop.innerHTML = '';
-  WEAPONS.forEach((w) => {
+  const vw = visibleWeapons();
+  vw.forEach((w) => {
     const owned = acc.owned.includes(w.id);
     const eq = acc.equipped === w.id;
     const card = document.createElement('div');
@@ -4549,7 +4953,7 @@ function renderLobby() {
     });
     shop.appendChild(card);
   });
-  $('#shopValue').textContent = acc.owned.length + '/' + WEAPONS.length + ' 보유';
+  $('#shopValue').textContent = acc.owned.length + '/' + vw.length + ' 보유';
 
   const bw = acc.best.battle;
   const sv = acc.best.survival || {};
@@ -4559,7 +4963,7 @@ function renderLobby() {
     <div>${svgIcon('wave', 11)} 배틀 최고 웨이브 <b style="color:#ff8ab0">${Math.max(bw.easy.wave || 0, bw.normal.wave || 0, bw.hard.wave || 0)}</b>
       <span style="color:#7fa8c8">(쉬움 ${bw.easy.wave || 0} · 보통 ${bw.normal.wave || 0} · 어려움 ${bw.hard.wave || 0})</span></div>
     <div>${svgIcon('hazard', 11)} 서바이벌 최고 생존 <b style="color:#ffb066">${fmtTime(svBest)}</b></div>
-    <div>${svgIcon('bullet', 11)} 보유 무기 <b style="color:#8ff3ff">${acc.owned.length}</b> / ${WEAPONS.length}</div>
+    <div>${svgIcon('bullet', 11)} 보유 무기 <b style="color:#8ff3ff">${acc.owned.length}</b> / ${vw.length}</div>
     <div>${svgIcon('kill', 11)} 누적 처치 <b style="color:#cfe9ff">${fmt(acc.kills)}</b> · 플레이 ${acc.plays}판</div>`;
   $('#bestValue').textContent = '₵ ' + fmt(acc.money);
 
@@ -4659,7 +5063,7 @@ const ROOM_LABEL = { main: '메인 홀', weapons: '무기 상점', duels: '대�
 let lobbyRoom = 'main';
 
 const TRAIN = {
-  inside: false, weapon: null, ammo: 30, reloadT: 0, fireCd: 0, firing: false,
+  inside: false, weapon: null, ammo: 30, reloadT: 0, reloadStage: 0, fireCd: 0, firing: false,
   targets: [], dummies: [], frags: [], projs: [], hits: 0, shots: 0, dmg: 0, kick: 0, kickVel: 0,
   entered: 0, lastKill: 0, fpPitch: 0, wasInside: false
 };
@@ -5448,6 +5852,88 @@ function buildWeaponsRoom() {
   });
 }
 
+/* ---------------- 어드민 전용 무기 성소 — '우선김부터먹어' 계정에서만 만들어지고, 다른 계정에선 제거된다 ---------------- */
+let adminShrine = null;
+function buildAdminShrine() {
+  if (adminShrine) return adminShrine;
+  const w = ADMIN_WEAPON;
+  const X = -30, Z = 0.4;
+  const grp = new THREE.Group();
+  grp.position.set(X, 0, Z);
+  LB.g.add(grp);
+  // 2단 대좌
+  const base = boxMesh(3.1, 0.42, 3.1, MAT.metal(0x2a2416, 0.35, 0.7, 0xffc23d, 0.06));
+  base.position.y = 0.21; grp.add(base);
+  const step = boxMesh(2.5, 0.28, 2.5, MAT.metal(0x3a321c, 0.3, 0.75, 0xffc23d, 0.08));
+  step.position.y = 0.55; grp.add(step);
+  addCollider(LB.W.colliders, X, Z, 3.1, 0.9, 3.1);
+  const col = LB.W.colliders[LB.W.colliders.length - 1];
+  const trim = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.78, 40), MAT.glow(0xffc23d, 0.5));
+  trim.rotation.x = -Math.PI / 2; trim.position.y = 0.7; grp.add(trim);
+  // 뒤편 진열 패널
+  const panel = boxMesh(3.0, 1.7, 0.16, MAT.metal(0x1b1d16, 0.5, 0.5, 0xffc23d, 0.08));
+  panel.position.set(0, 1.25, 1.34); grp.add(panel);
+  const panelCore = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.4), holoMaterial(0xffc23d, { opacity: 0.3, scan: 26, speed: 1.6 }));
+  panelCore.position.set(0, 1.25, 1.25); panelCore.rotation.y = Math.PI; grp.add(panelCore);
+  // 네온 기둥 4개
+  [[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]].forEach(([px, pz]) => {
+    const p = boxMesh(0.12, 1.75, 0.12, MAT.metal(0xffc23d, 0.25, 0.9, 0xffc23d, 0.45));
+    p.position.set(px, 1.4, pz); grp.add(p);
+    const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), MAT.glow(0x22e8ff, 0.9));
+    cap.position.set(px, 2.34, pz); grp.add(cap);
+  });
+  // 무기 · 후광 · 회전 링
+  const mdl = buildWeaponModel(ADMIN_WEAPON_ID);
+  mdl.scale.setScalar(1.45);
+  mdl.position.y = 2.15;
+  mdl.rotation.set(-0.06, -0.55, 0);
+  grp.add(mdl);
+  const halo = glowSprite(0xffd166, 3.4, 0.28); halo.position.y = 2.15; grp.add(halo);
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.018, 8, 48), MAT.glow(0x22e8ff, 0.7));
+  ringA.rotation.x = Math.PI / 2; ringA.position.y = 2.15; grp.add(ringA);
+  const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.014, 8, 40), MAT.glow(0xff3df0, 0.6));
+  ringB.rotation.x = Math.PI / 2; ringB.position.y = 2.6; grp.add(ringB);
+  // 필기체 이름 + 부제
+  const tag = scriptLabel(weaponEn(ADMIN_WEAPON_ID), w.color, 3.6, 'ADMIN ONLY · 어드민 전용 초월 캐논');
+  tag.position.set(0, 3.75, 0.2); grp.add(tag);
+  // 조명
+  const lamp = new THREE.PointLight(0xffd166, 60, 16, 2);
+  lamp.position.set(0, 4.0, 0.6); grp.add(lamp);
+  const lamp2 = new THREE.PointLight(0x22e8ff, 30, 12, 2);
+  lamp2.position.set(0, 1.6, -1.2); grp.add(lamp2);
+  // 홀로그램 카드
+  const cardMat = new THREE.MeshBasicMaterial({ map: holoCardTexture(weaponEn(ADMIN_WEAPON_ID), '보유', w.color, w.name), transparent: true, depthWrite: false });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), cardMat);
+  card.position.set(0, 3.45, 0.95); card.rotation.y = Math.PI; grp.add(card);
+  const pad = { kind: 'showcase', id: 'show-' + ADMIN_WEAPON_ID, weapon: ADMIN_WEAPON_ID, name: w.name, price: 0, x: X, z: Z, r: 2.4, grp, mdl, card, cardMat, color: w.color, spin: 0.5, near: 0, admin: true, mdlY: 2.15, cardY: 3.45 };
+  lobbyPads.push(pad);
+  adminShrine = { grp, col, pad, ringA, ringB, halo, lamp, lamp2 };
+  return adminShrine;
+}
+function removeAdminShrine() {
+  if (!adminShrine) return;
+  const { grp, col, pad } = adminShrine;
+  const ci = LB.W.colliders.indexOf(col);
+  if (ci >= 0) LB.W.colliders.splice(ci, 1);
+  const pi = lobbyPads.indexOf(pad);
+  if (pi >= 0) lobbyPads.splice(pi, 1);
+  if (lobbyZone === pad) lobbyZone = null;
+  // 스크립트 라벨 참조 해제 (폰트 로드 후 갱신 대상에서 뺀다)
+  grp.traverse((o) => {
+    if (o.userData && o.userData.scriptRef) {
+      const i = scriptTagRefs.indexOf(o);
+      if (i >= 0) scriptTagRefs.splice(i, 1);
+    }
+  });
+  if (grp.parent) grp.parent.remove(grp);
+  disposeObject(grp);
+  adminShrine = null;
+}
+function syncAdminShrine() {
+  if (isAdminAccount(currentAccount())) buildAdminShrine();
+  else removeAdminShrine();
+}
+
 function buildShowcase(ctx, x, z, rotY, wid, idx) {
   const w = weaponById(wid);
   const acc = currentAccount();
@@ -5839,7 +6325,7 @@ function buildLobbyWorld() {
   W.colliders.length = 0; W.ramps.length = 0;
   W.def.bounds = { x: 50.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
-  lobbyPads = []; lobbyZone = null;
+  lobbyPads = []; lobbyZone = null; adminShrine = null;
   TRAIN.targets = []; TRAIN.dummies = []; TRAIN.frags = [];
   lobbyHeldId = null;
   LB.g = lobbyWorldGroup; LB.W = W;
@@ -5871,6 +6357,7 @@ function buildLobbyWorld() {
   buildLobbyTrainRig();
   ensureRampLandings(LB.ctx, W.def);
   lobbyPeers.forEach((p) => { if (p.model) { p.model.visible = true; } });
+  syncAdminShrine();
   applyQuality(currentQuality);
 }
 
@@ -5901,8 +6388,9 @@ function mountLobbyWeapon(host, weaponId) {
     orientGunAxis(m, new THREE.Vector3(0.05, -0.965, 0.26), new THREE.Vector3(1, 0, 0.05));
   } else {
     /* 등 뒤 대각 슬링 — 총구가 오른쪽 어깨 위로, 평평한 옆면이 등판에 밀착 */
-    m.scale.setScalar(0.84 * s);
-    m.position.set(0.015 * s, 0.335 * s, 0.295 * s);
+    const big = id === ADMIN_WEAPON_ID;
+    m.scale.setScalar((big ? 0.6 : 0.84) * s);
+    m.position.set(0.015 * s, (big ? 0.33 : 0.335) * s, (big ? 0.3 : 0.295) * s);
     orientGunAxis(m, new THREE.Vector3(0.46, 0.85, 0.06), new THREE.Vector3(0, 0.05, 1));
   }
   parts.torso.add(m);
@@ -5949,14 +6437,16 @@ function buildLobbyTrainRig() {
 
 function setTrainWeapon(id) {
   const acc = currentAccount();
-  const wid = id || TRAIN.weapon || (acc ? acc.equipped : 'ar');
+  let wid = id || TRAIN.weapon || (acc ? acc.equipped : 'ar');
+  if (!canUseWeapon(acc, weaponById(wid))) wid = 'ar';
   TRAIN.weapon = wid;
   const w = weaponById(wid);
-  TRAIN.ammo = w.mag; TRAIN.reloadT = 0;
+  TRAIN.ammo = w.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0;
   if (trainWeaponMesh) { trainRig.remove(trainWeaponMesh); disposeObject(trainWeaponMesh); trainWeaponMesh = null; }
   trainWeaponMesh = buildWeaponModel(wid);
-  trainWeaponMesh.scale.setScalar(0.62);
-  trainWeaponMesh.position.set(0, 0, 0);
+  const tmsc = modelScaleFor(wid);
+  trainWeaponMesh.scale.setScalar(tmsc);
+  trainWeaponMesh.position.set(wid === ADMIN_WEAPON_ID ? 0.06 : 0, wid === ADMIN_WEAPON_ID ? -0.09 : 0, wid === ADMIN_WEAPON_ID ? 0.04 : 0);
   trainWeaponMesh.rotation.set(0, 0.05, 0);
   trainWeaponMesh.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   trainRig.add(trainWeaponMesh);
@@ -5969,7 +6459,7 @@ function setTrainWeapon(id) {
   trainWeaponMesh.add(rh);
   trainRigRight = rh;
   const muz = trainWeaponMesh.userData.muzzle;
-  if (muz && trainMuzzle) trainMuzzle.position.copy(muz.position).multiplyScalar(0.62);
+  if (muz && trainMuzzle) trainMuzzle.position.copy(muz.position).multiplyScalar(tmsc).add(trainWeaponMesh.position);
   setLobbyHeldWeapon(wid, true);
   updateTrainingHud();
 }
@@ -5991,7 +6481,7 @@ function enterTrainingRoom() {
   const kh = $('#trainKeyHint');
   if (kh) kh.textContent = TOUCH ? '오른쪽 드래그로 시선 회전' : '클릭하면 마우스 시선 고정';
   Sound.ui();
-  toast('사격 연습장 — 아래에서 14종 무기를 골라 쏴 보세요', 'good');
+  toast('사격 연습장 — 아래에서 ' + visibleWeapons().length + '종 무기를 골라 쏴 보세요', 'good');
 }
 function leaveTrainingRoomToHall() {
   if (!TRAIN.inside) return;
@@ -6026,7 +6516,7 @@ function renderTrainWeapons() {
   if (!host) return;
   const acc = currentAccount();
   host.innerHTML = '';
-  WEAPONS.forEach((w) => {
+  visibleWeapons().forEach((w) => {
     const b = document.createElement('button');
     const owned = acc && acc.owned.includes(w.id);
     b.className = 'twChip' + (TRAIN.weapon === w.id ? ' on' : '') + (owned ? ' owned' : '');
@@ -6035,6 +6525,8 @@ function renderTrainWeapons() {
     b.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); setTrainWeapon(w.id); });
     host.appendChild(b);
   });
+  const sub = $('#trainSub');
+  if (sub) sub.textContent = '사격 연습장 · ' + visibleWeapons().length + '종 체험';
 }
 function updateTrainingHud() {
   renderTrainWeapons();
@@ -6055,6 +6547,7 @@ function trainReload() {
   const w = weaponById(TRAIN.weapon || 'ar');
   if (TRAIN.reloadT > 0) return;
   TRAIN.reloadT = w.reload;
+  TRAIN.reloadStage = 0;
   Sound.reloadStart();
 }
 function trainKick(w) {
@@ -6278,10 +6771,16 @@ function updateTrainStats() {
 }
 function updateTraining(dt) {
   if (TRAIN.reloadT > 0) {
+    const rw = weaponById(TRAIN.weapon || 'ar');
+    const rdur = rw.reload || 1;
     TRAIN.reloadT -= dt;
+    const rk = clamp(1 - TRAIN.reloadT / rdur, 0, 1);   // 재장전 모션과 같은 단계로 소리를 맞춘다
+    if (TRAIN.reloadStage < 1 && rk >= 0.2) { TRAIN.reloadStage = 1; Sound.magOut(); }
+    if (TRAIN.reloadStage < 2 && rk >= 0.5) { TRAIN.reloadStage = 2; Sound.magIn(); }
+    if (TRAIN.reloadStage < 3 && rk >= 0.62) { TRAIN.reloadStage = 3; Sound.magSeat(); }
+    if (TRAIN.reloadStage < 4 && rk >= 0.76) { TRAIN.reloadStage = 4; Sound.bolt(); }
     if (TRAIN.reloadT <= 0) {
-      const w = weaponById(TRAIN.weapon || 'ar');
-      TRAIN.ammo = w.mag; TRAIN.reloadT = 0; Sound.reloadEnd(); updateTrainingHud();
+      TRAIN.ammo = rw.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0; Sound.reloadEnd(); updateTrainingHud();
     }
   }
   TRAIN.fireCd -= dt;
@@ -6297,6 +6796,15 @@ function updateTraining(dt) {
   if (trainRig) {
     trainRig.position.z = -0.66 + TRAIN.kick * 0.13;
     trainRig.rotation.x = -TRAIN.kick * 0.16;
+  }
+  // 어드민 캐논 회전 링(연습장 1인칭)
+  if (trainWeaponMesh && trainWeaponMesh.userData.parts && trainWeaponMesh.userData.parts.rings) {
+    const tp = trainWeaponMesh.userData.parts;
+    const tR = now();
+    tp.rings[0].rotation.z = tR * 0.95;
+    tp.rings[1].rotation.z = -tR * 1.35;
+    tp.rings[2].rotation.z = tR * 1.75;
+    if (tp.spin) tp.spin.rotation.z += dt * 1.4;
   }
   // 과녁 재생성
   TRAIN.targets.forEach((t) => {
@@ -6539,6 +7047,7 @@ function showcaseAction(pad) {
   const acc = currentAccount();
   if (!acc) return;
   const w = weaponById(pad.weapon);
+  if (!canUseWeapon(acc, w)) { Sound.deny(); return; }
   if (!acc.owned.includes(w.id)) {
     if (acc.money < w.price) { Sound.deny(); toast('돈이 부족해요 · ₵ ' + fmt(w.price) + ' 필요', 'warn'); return; }
     askConfirm('무기를 구매할까요?', `${w.name} · ₵ ${fmt(w.price)} — 계정 돈에서 차감되고 계정에 영구 보관됩니다.`, () => {
@@ -6913,10 +7422,16 @@ function updateLobbyAnim(dt, t) {
       const near = lobbyZone === pad;
       pad.near = damp(pad.near || 0, near ? 1 : 0, 8, dt);
       if (pad.mdl) {
-        pad.mdl.rotation.y += dt * (0.3 + pad.near * 2.1);
-        pad.mdl.position.y = 1.75 + Math.sin(t * 1.6 + pad.x) * 0.05;
+        if (pad.admin) pad.mdl.rotation.y = -0.55 + Math.sin(t * 0.35) * 0.3;   // 성소는 영웅 포즈로 천천히 흔들린다
+        else pad.mdl.rotation.y += dt * (0.3 + pad.near * 2.1);
+        pad.mdl.position.y = (pad.mdlY || 1.75) + Math.sin(t * 1.6 + pad.x) * 0.05;
       }
-      if (pad.card) pad.card.position.y = 3.55 + Math.sin(t * 1.4 + pad.x) * 0.04;
+      if (pad.card) pad.card.position.y = (pad.cardY || 3.55) + Math.sin(t * 1.4 + pad.x) * 0.04;
+      if (pad.admin && adminShrine) {
+        adminShrine.ringA.rotation.z += dt * 0.55;
+        adminShrine.ringB.rotation.z -= dt * 0.42;
+        adminShrine.halo.material.opacity = 0.2 + Math.abs(Math.sin(t * 1.4)) * 0.16;
+      }
     }
     if (pad.kind === 'map') {
       if (pad.ring) pad.ring.rotation.z += dt * 0.35;
@@ -7105,6 +7620,7 @@ function enterLobby() {
   G.phase = 'lobby';
   const acc = currentAccount();
   if (!acc) return enterHome();
+  if (!canUseWeapon(acc, weaponById(acc.equipped))) { acc.equipped = 'ar'; saveDB(); }
   NET.started = false;
   closeNetRoom();
   G.weapon = weaponById(acc.equipped);
@@ -7133,6 +7649,7 @@ function enterLobby() {
   closeLobbyPanels();
   $('#touchUI').classList.toggle('show', TOUCH);
   $('#hud').classList.remove('show');
+  syncAdminShrine();
   if (lobbyPads.length) {
     setLobbyHeldWeapon(acc.equipped, true);
     updateLobbyStage();
@@ -7167,8 +7684,9 @@ function buildWeaponRig() {
   G.weapon = w;
   if (weaponModel) { weaponRig.remove(weaponModel); disposeObject(weaponModel); weaponModel = null; }
   weaponModel = buildWeaponModel(w.id);
-  weaponModel.scale.setScalar(0.62);
-  weaponModel.position.set(0, 0, 0);
+  const msc = modelScaleFor(w.id);
+  weaponModel.scale.setScalar(msc);
+  weaponModel.position.set(w.id === ADMIN_WEAPON_ID ? 0.06 : 0, w.id === ADMIN_WEAPON_ID ? -0.09 : 0, w.id === ADMIN_WEAPON_ID ? 0.04 : 0);
   weaponModel.rotation.set(0, 0.05, 0);
   weaponRig.add(weaponModel);
   // 오른손(네모난 블록 손) — 그립을 쥔다
@@ -7188,12 +7706,12 @@ function buildWeaponRig() {
   leftHand.visible = true;
   weaponRig.add(leftHand);
   // 받침 자세(핸드가드 왼쪽을 감싸쥐기) — 모든 무기에 공통으로 쓰는 기본값
-  G.handRest = new THREE.Vector3(0.0, -0.16, -0.26);
+  G.handRest = w.id === ADMIN_WEAPON_ID ? new THREE.Vector3(0.04, -0.2, -0.3) : new THREE.Vector3(0.0, -0.16, -0.26);
   G.handRestRot = new THREE.Euler(1.25, -0.5, 0.1);
   leftHand.position.copy(G.handRest);
   leftHand.rotation.copy(G.handRestRot);
   const muz = weaponModel.userData.muzzle;
-  muzzlePoint.position.copy(muz.position).multiplyScalar(0.62);
+  muzzlePoint.position.copy(muz.position).multiplyScalar(msc).add(weaponModel.position);
   if (G.phase === 'playing') { G.ammo = w.mag; G.reloading = false; G.reloadT = 0; G.ammoSet = false; }
 }
 function currentWeapon() { return weaponById((currentAccount() && G.phase !== 'playing') ? currentAccount().equipped : G.weapon.id); }
@@ -7446,6 +7964,19 @@ function updatePlayer(dt) {
     weaponRig.rotation.y = damp(weaponRig.rotation.y, slideW * 0.2, 10, dt);
   }
   G.weaponBaseX = baseX;
+  // 어드민 캐논 — 회전 에너지 링 · 다중 총열 회전
+  if (weaponModel && weaponModel.userData.parts) {
+    const ap = weaponModel.userData.parts;
+    if (ap.rings) {
+      const tR = now();
+      ap.rings[0].rotation.z = tR * 0.95;
+      ap.rings[1].rotation.z = -tR * 1.35;
+      ap.rings[2].rotation.z = tR * 1.75;
+      ap.rings[1].rotation.x = Math.sin(tR * 0.9) * 0.2;
+    }
+    if (ap.coreRing) ap.coreRing.rotation.z = now() * 1.5;
+    if (ap.spin && G.weapon && G.weapon.id === ADMIN_WEAPON_ID) ap.spin.rotation.z += dt * (1.4 + G.recoil * 24);
+  }
   G.recoil = damp(G.recoil, 0, 9, dt);
   G.recoilKick = damp(G.recoilKick, 0, 9, dt);
 }
@@ -7527,7 +8058,8 @@ function updateReloadAnim(dt) {
   // 단계별 사운드
   if (G.reloadStage < 1 && k >= 0.2) { G.reloadStage = 1; Sound.magOut(); }
   if (G.reloadStage < 2 && k >= 0.5) { G.reloadStage = 2; Sound.magIn(); }
-  if (G.reloadStage < 3 && k >= 0.76) { G.reloadStage = 3; Sound.bolt(); }
+  if (G.reloadStage < 3 && k >= 0.62) { G.reloadStage = 3; Sound.magSeat(); }
+  if (G.reloadStage < 4 && k >= 0.76) { G.reloadStage = 4; Sound.bolt(); }
   // ④ 탄약 갱신 (볼트 닫히는 타이밍)
   if (!G.ammoSet && k >= 0.8) { G.ammoSet = true; G.ammo = G.weapon.mag; updateAmmoHUD(); }
   if (G.reloadT >= dur) {
@@ -10065,14 +10597,14 @@ function bindInput() {
         if (e.code === 'Escape') { e.preventDefault(); leaveTrainingRoomToHall(); return; }
         if (e.code === 'KeyQ' || e.code === 'KeyE') {
           e.preventDefault();
-          const list = WEAPONS.map((w) => w.id);
+          const list = visibleWeapons().map((w) => w.id);
           const cur = list.indexOf(TRAIN.weapon || list[0]);
           const step = e.code === 'KeyQ' ? -1 : 1;
           setTrainWeapon(list[(cur + step + list.length) % list.length]);
           return;
         }
         const dm = /^Digit([1-9])$/.exec(e.code);
-        if (dm) { e.preventDefault(); const ws = WEAPONS[Number(dm[1]) - 1]; if (ws) setTrainWeapon(ws.id); return; }
+        if (dm) { e.preventDefault(); const ws = visibleWeapons()[Number(dm[1]) - 1]; if (ws) setTrainWeapon(ws.id); return; }
       }
       if (e.code === 'Escape') {
         if (document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')) { closeLobbyPanels(); return; }
@@ -10588,7 +11120,7 @@ window.__fps = {
     if (o.diff) G.diff = o.diff;
     if (o.weapon && currentAccount()) {
       const a = currentAccount();
-      if (a.owned.includes(o.weapon)) { a.equipped = o.weapon; saveDB(); }
+      if (a.owned.includes(o.weapon) && canUseWeapon(a, weaponById(o.weapon))) { a.equipped = o.weapon; saveDB(); }
     }
     renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
     return { mode: G.mode, map: G.mapId, diff: G.diff, weapon: (currentAccount() || {}).equipped };
@@ -10596,6 +11128,7 @@ window.__fps = {
   buyWeapon(id) {
     const a = currentAccount(); const w = weaponById(id);
     if (!a) return 'no-account';
+    if (!canUseWeapon(a, w)) return 'not-allowed';
     if (a.owned.includes(id)) return 'already-owned';
     if (a.money < w.price) return 'not-enough-money';
     a.money -= w.price; a.owned.push(id); a.equipped = id; saveDB(); renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
@@ -10603,6 +11136,7 @@ window.__fps = {
   },
   equipWeapon(id) {
     const a = currentAccount(); if (!a || !a.owned.includes(id)) return false;
+    if (!canUseWeapon(a, weaponById(id))) return false;
     a.equipped = id; saveDB(); renderLobby(); updateLobbyStage(); refreshLobbyWeapon(); return true;
   },
   start(mode) {
@@ -10752,6 +11286,24 @@ window.__fps = {
   playerY() { return G.player.pos.y; },
   weaponCount() { return WEAPONS.length; },
   weaponIds() { return WEAPONS.map((w) => w.id); },
+  visibleWeaponIds() { return visibleWeapons().map((w) => w.id); },
+  adminInfo() {
+    const acc = currentAccount();
+    return {
+      nick: acc ? acc.nick : null, admin: isAdminAccount(acc),
+      visible: visibleWeapons().map((w) => w.id),
+      owned: acc ? acc.owned.slice() : [], equipped: acc ? acc.equipped : null,
+      shopCards: $$('#shopList .wCard').length,
+      shopHasAdmin: $$('#shopList .wCard').some((c) => /어드민/.test(c.textContent) || /SOVEREIGN|Sovereign|소버린/.test(c.textContent)),
+      trainChips: $$('#trainWeapons .twChip').length,
+      trainHasAdmin: $$('#trainWeapons .twChip').some((c) => /소버린/.test(c.textContent)),
+      lobbyShowcases: lobbyPads.filter((p) => p.kind === 'showcase').map((p) => p.weapon),
+      shrine: !!adminShrine,
+      shrineInScene: !!(adminShrine && adminShrine.grp && adminShrine.grp.parent),
+      thumb: !!WEAPON_THUMBS[ADMIN_WEAPON_ID],
+      colliderCount: lobbyWorld.colliders.length
+    };
+  },
   groundH(x, z) { return getGroundHeightAt(x, z, G.player.pos.y); },
   ramps() {
     if (!world) return [];
