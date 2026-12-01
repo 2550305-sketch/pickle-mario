@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v5 — 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
+<title>피클 FPS v5.4 — 소버린 오메가 공중 부양 재장전 · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&display=swap" rel="stylesheet" />
@@ -1615,6 +1615,32 @@ const Sound = (() => {
       tone(170, 0.28, 0.3, 'sawtooth', 64, t);
       noise(0.2, 0.2, 380, 0.6, 'lowpass', t);
     },
+    /* 소버린 오메가 — 공중 부양 재장전 전용 에너지 차지 (저역 험 + 링 금속 반짝임 + 수렴음) */
+    sovereignCharge(dur) {
+      if (!ctx || muted) return;
+      const d = Math.max(0.7, dur || 1.7);
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(70, t);
+      o.frequency.exponentialRampToValueAtTime(230, t + d * 0.6);
+      o.frequency.exponentialRampToValueAtTime(190, t + d * 0.9);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.1, t + d * 0.45);
+      g.gain.exponentialRampToValueAtTime(0.14, t + d * 0.84);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + d + 0.05);
+      for (let i = 0; i < 6; i++) {
+        const at = t + d * (0.1 + i * 0.12);
+        metalRing(1150 + i * 270, at, 0.16, 0.045 + i * 0.008, 2.2);
+        metalBurst(0.05, at, 2500 + i * 420, 2.4, 0.08, 6200);
+      }
+      metalRing(2380, t + d * 0.78, 0.22, 0.085, 0.55);
+      tone(860, 0.26, 0.09, 'sine', 1720, t + d * 0.8, 0.03);
+      noise(0.14, 0.12, 5200, 2.2, 'highpass', t + d * 0.18);
+      mechThump(t + d * 0.86, 0.2, 150, 62);
+    },
     /* ① 탄창 해제 버튼 — 짧은 '딸깍' + 스프링 튕김 */
     reloadStart() {
       if (!ctx) return; const t = ctx.currentTime;
@@ -1712,7 +1738,7 @@ const ADMIN_ACCOUNT_NAME = '우선김부터먹어';
 const ADMIN_WEAPON_ID = 'sovereign';
 const ADMIN_WEAPON = {
   id: ADMIN_WEAPON_ID, name: '소버린 오메가', tag: '어드민', price: 0, adminOnly: true,
-  dmg: 120, rpm: 1600, pellets: 1, spread: 0.0035, mag: 240, reload: 1.05,
+  dmg: 120, rpm: 1600, pellets: 1, spread: 0.0035, mag: 240, reload: 1.7,
   mode: 'auto', color: 0xffc23d, glow: 0xfff2b0, recoil: 0.004, pierce: 3,
   desc: '어드민 전용 초월 캐논 · 초고속 연사 · 전방위 관통',
   stats: [1, 1, 1], sound: 'sovereign', slot: 14
@@ -2423,6 +2449,31 @@ function buildWeaponModel(id) {
       g.add(rg); rings.push(rg);
     });
     parts.rings = rings;
+    rings.forEach((rg) => { rg.userData.baseZ = rg.position.z; rg.userData.spin = 0; });
+    // 재장전 공중 부양 연출 — 링과 총신을 감싸 도는 에너지 더스트(빛나는 입자)
+    const dustGrp = new THREE.Group();
+    const dustParts = [];
+    const dustGeo = new THREE.BoxGeometry(0.02, 0.02, 0.02);
+    const dustMats = [cyanG, magG, white];
+    for (let i = 0; i < 56; i++) {
+      const d = new THREE.Mesh(dustGeo, dustMats[i % 3]);
+      d.userData = {
+        r: 0.24 + Math.random() * 0.42,
+        a: Math.random() * Math.PI * 2,
+        sp: 0.45 + Math.random() * 1.6,
+        z: -0.04 - Math.random() * 1.08,
+        yb: (Math.random() - 0.5) * 0.36,
+        ph: Math.random() * Math.PI * 2,
+        sc: 0.5 + Math.random() * 0.95,
+        rx: Math.random() * 6, ry: Math.random() * 6
+      };
+      d.position.set(0, 0, d.userData.z);
+      d.rotation.set(d.userData.rx, d.userData.ry, 0);
+      d.scale.setScalar(d.userData.sc);
+      dustGrp.add(d); dustParts.push(d);
+    }
+    g.add(dustGrp); parts.dust = dustGrp; parts.dustParts = dustParts;
+    parts.glowMats = [cyanG, magG, white].map((m) => ({ m, base: m.emissiveIntensity }));
     // 날개 · 부유 오브
     [-1, 1].forEach((sgn) => {
       const wing = boxMesh(0.05, 0.2, 0.5, gold);
@@ -4735,7 +4786,7 @@ const G = {
   player: { pos: new THREE.Vector3(0, 0, 16), yaw: Math.PI, pitch: 0, hp: 120, maxHp: 120, radius: 0.42, speed: 5.2, bob: 0, bobT: 0, vy: 0, grounded: true },
   weapon: weaponById('ar'),
   ammo: 30,
-  reloading: false, reloadT: 0, ammoSet: false, reloadStage: 0,
+  reloading: false, reloadT: 0, ammoSet: false, reloadStage: 0, reloadHold: null,
   nextShot: 0, recoil: 0, recoilKick: 0, ads: 0,
   gold: 0, gunLv: 0, hpLv: 0,
   score: 0, kills: 0, shots: 0, hits: 0,
@@ -6413,7 +6464,7 @@ function setLobbyHeldWeapon(id, silent) {
 }
 
 /* 연습장 1인칭 손+총 */
-let trainWeaponMesh = null, trainRigRight = null;
+let trainWeaponMesh = null, trainRigRight = null, trainRigLeft = null;
 function buildLobbyTrainRig() {
   if (trainRig) { lobbyCamera.remove(trainRig); disposeObject(trainRig); trainRig = null; }
   trainRig = new THREE.Group();
@@ -6426,6 +6477,7 @@ function buildLobbyTrainRig() {
   lh.position.set(0.0, -0.16, -0.26);
   lh.rotation.set(1.25, -0.5, 0.1);
   hands.add(lh);
+  trainRigLeft = lh;
   trainRig.add(hands);
   trainRigHands = hands;
   trainMuzzle = new THREE.Object3D();
@@ -6450,13 +6502,20 @@ function setTrainWeapon(id) {
   trainWeaponMesh.rotation.set(0, 0.05, 0);
   trainWeaponMesh.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   trainRig.add(trainWeaponMesh);
-  if (trainRigRight) { trainWeaponMesh.remove(trainRigRight); trainRigRight = null; }
+  if (trainRigRight) { if (trainRigRight.parent) trainRigRight.parent.remove(trainRigRight); trainRigRight = null; }
   const rh = buildBlockyHand('right');
   rh.scale.setScalar(0.6);
-  if (trainWeaponMesh.userData.grip) rh.position.copy(trainWeaponMesh.userData.grip);
-  else rh.position.set(0, -0.1, 0.05);
-  rh.rotation.set(1.02, 0.85, 0.04);
-  trainWeaponMesh.add(rh);
+  if (wid === ADMIN_WEAPON_ID) {
+    /* 소버린 오메가 — 공중 부양 재장전용으로 리그에 직접 */
+    rh.position.set(0.06, -0.21, 0.232);
+    rh.rotation.set(1.02, 0.85, 0.04);
+    trainRig.add(rh);
+  } else {
+    if (trainWeaponMesh.userData.grip) rh.position.copy(trainWeaponMesh.userData.grip);
+    else rh.position.set(0, -0.1, 0.05);
+    rh.rotation.set(1.02, 0.85, 0.04);
+    trainWeaponMesh.add(rh);
+  }
   trainRigRight = rh;
   const muz = trainWeaponMesh.userData.muzzle;
   if (muz && trainMuzzle) trainMuzzle.position.copy(muz.position).multiplyScalar(tmsc).add(trainWeaponMesh.position);
@@ -6548,6 +6607,7 @@ function trainReload() {
   if (TRAIN.reloadT > 0) return;
   TRAIN.reloadT = w.reload;
   TRAIN.reloadStage = 0;
+  if (w.id === ADMIN_WEAPON_ID) Sound.sovereignCharge(w.reload);
   Sound.reloadStart();
 }
 function trainKick(w) {
@@ -6774,11 +6834,14 @@ function updateTraining(dt) {
     const rw = weaponById(TRAIN.weapon || 'ar');
     const rdur = rw.reload || 1;
     TRAIN.reloadT -= dt;
+    if (TRAIN.reloadHold != null) TRAIN.reloadT = Math.max(0.0001, (1 - clamp(TRAIN.reloadHold, 0, 0.985)) * rdur);
     const rk = clamp(1 - TRAIN.reloadT / rdur, 0, 1);   // 재장전 모션과 같은 단계로 소리를 맞춘다
-    if (TRAIN.reloadStage < 1 && rk >= 0.2) { TRAIN.reloadStage = 1; Sound.magOut(); }
-    if (TRAIN.reloadStage < 2 && rk >= 0.5) { TRAIN.reloadStage = 2; Sound.magIn(); }
-    if (TRAIN.reloadStage < 3 && rk >= 0.62) { TRAIN.reloadStage = 3; Sound.magSeat(); }
-    if (TRAIN.reloadStage < 4 && rk >= 0.76) { TRAIN.reloadStage = 4; Sound.bolt(); }
+    if (rw.id !== ADMIN_WEAPON_ID) {
+      if (TRAIN.reloadStage < 1 && rk >= 0.2) { TRAIN.reloadStage = 1; Sound.magOut(); }
+      if (TRAIN.reloadStage < 2 && rk >= 0.5) { TRAIN.reloadStage = 2; Sound.magIn(); }
+      if (TRAIN.reloadStage < 3 && rk >= 0.62) { TRAIN.reloadStage = 3; Sound.magSeat(); }
+      if (TRAIN.reloadStage < 4 && rk >= 0.76) { TRAIN.reloadStage = 4; Sound.bolt(); }
+    }
     if (TRAIN.reloadT <= 0) {
       TRAIN.ammo = rw.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0; Sound.reloadEnd(); updateTrainingHud();
     }
@@ -6793,18 +6856,56 @@ function updateTraining(dt) {
   TRAIN.kickVel += (-TRAIN.kick) * 46 * dt;
   TRAIN.kickVel *= Math.exp(-9 * dt);
   TRAIN.kick += TRAIN.kickVel * dt;
+  const trainW = weaponById(TRAIN.weapon || 'ar');
+  const trainRel = trainW.reload || 1;
+  const trainK = TRAIN.reloadT > 0 ? clamp(1 - TRAIN.reloadT / trainRel, 0, 1) : 0;
   if (trainRig) {
-    trainRig.position.z = -0.66 + TRAIN.kick * 0.13;
-    trainRig.rotation.x = -TRAIN.kick * 0.16;
+    if (TRAIN.reloadT > 0 && trainW.id === ADMIN_WEAPON_ID) {
+      /* 소버린 오메가 — 연습장에서도 같은 공중 부양 재장전 모션 */
+      updateSovereignReloadPose(trainK, dt, {
+        rig: trainRig, baseX: 0.25, leftHand: trainRigLeft, rightHand: trainRigRight, model: trainWeaponMesh,
+        baseScale: modelScaleFor(ADMIN_WEAPON_ID),
+        restL: TRAIN_HAND_REST.p, rotL: TRAIN_HAND_REST.r, restR: SOV_REST_R.p, rotR: SOV_REST_R.r
+      });
+    } else {
+      trainRig.position.x = damp(trainRig.position.x, 0.25, 12, dt);
+      trainRig.position.y = damp(trainRig.position.y, -0.235, 12, dt);
+      trainRig.position.z = -0.66 + TRAIN.kick * 0.13;
+      trainRig.rotation.x = -TRAIN.kick * 0.16;
+      trainRig.rotation.y = damp(trainRig.rotation.y, 0, 12, dt);
+      trainRig.rotation.z = damp(trainRig.rotation.z, 0, 12, dt);
+      if (trainRigLeft) {
+        trainRigLeft.position.x = damp(trainRigLeft.position.x, TRAIN_HAND_REST.p.x, 12, dt);
+        trainRigLeft.position.y = damp(trainRigLeft.position.y, TRAIN_HAND_REST.p.y, 12, dt);
+        trainRigLeft.position.z = damp(trainRigLeft.position.z, TRAIN_HAND_REST.p.z, 12, dt);
+        trainRigLeft.rotation.x = damp(trainRigLeft.rotation.x, TRAIN_HAND_REST.r.x, 12, dt);
+        trainRigLeft.rotation.y = damp(trainRigLeft.rotation.y, TRAIN_HAND_REST.r.y, 12, dt);
+        trainRigLeft.rotation.z = damp(trainRigLeft.rotation.z, TRAIN_HAND_REST.r.z, 12, dt);
+      }
+      if (trainRigRight && trainW.id === ADMIN_WEAPON_ID) {
+        if (trainWeaponMesh) {
+          const bsT = modelScaleFor(ADMIN_WEAPON_ID);
+          if (Math.abs(trainWeaponMesh.scale.x - bsT) > 0.001) trainWeaponMesh.scale.setScalar(bsT);
+          trainWeaponMesh.rotation.x = damp(trainWeaponMesh.rotation.x, 0, 12, dt);
+          trainWeaponMesh.rotation.y = damp(trainWeaponMesh.rotation.y, 0.05, 12, dt);
+          trainWeaponMesh.rotation.z = damp(trainWeaponMesh.rotation.z, 0, 12, dt);
+        }
+        trainRigRight.position.x = damp(trainRigRight.position.x, SOV_REST_R.p.x, 12, dt);
+        trainRigRight.position.y = damp(trainRigRight.position.y, SOV_REST_R.p.y, 12, dt);
+        trainRigRight.position.z = damp(trainRigRight.position.z, SOV_REST_R.p.z, 12, dt);
+        trainRigRight.rotation.x = damp(trainRigRight.rotation.x, SOV_REST_R.r.x, 12, dt);
+        trainRigRight.rotation.y = damp(trainRigRight.rotation.y, SOV_REST_R.r.y, 12, dt);
+        trainRigRight.rotation.z = damp(trainRigRight.rotation.z, SOV_REST_R.r.z, 12, dt);
+      }
+    }
   }
-  // 어드민 캐논 회전 링(연습장 1인칭)
-  if (trainWeaponMesh && trainWeaponMesh.userData.parts && trainWeaponMesh.userData.parts.rings) {
+  // 어드민 캐논 회전 링 · 더스트 (연습장 1인칭)
+  if (trainWeaponMesh && trainWeaponMesh.userData.parts) {
     const tp = trainWeaponMesh.userData.parts;
-    const tR = now();
-    tp.rings[0].rotation.z = tR * 0.95;
-    tp.rings[1].rotation.z = -tR * 1.35;
-    tp.rings[2].rotation.z = tR * 1.75;
-    if (tp.spin) tp.spin.rotation.z += dt * 1.4;
+    if (tp.rings || tp.dustParts) {
+      const ch = trainW.id === ADMIN_WEAPON_ID && TRAIN.reloadT > 0 ? trainK : 0;
+      updateSovereignParts(tp, now(), dt, ch, trainW.id === ADMIN_WEAPON_ID ? 1.4 : 0);
+    }
   }
   // 과녁 재생성
   TRAIN.targets.forEach((t) => {
@@ -7690,11 +7791,19 @@ function buildWeaponRig() {
   weaponModel.rotation.set(0, 0.05, 0);
   weaponRig.add(weaponModel);
   // 오른손(네모난 블록 손) — 그립을 쥔다
+  if (rightHand) { if (rightHand.parent) rightHand.parent.remove(rightHand); rightHand = null; }
   rightHand = buildBlockyHand('right');
-  rightHand.position.copy(weaponModel.userData.grip);
   rightHand.scale.setScalar(0.6);
-  rightHand.rotation.set(1.02, 0.85, 0.04);
-  weaponModel.add(rightHand);
+  if (w.id === ADMIN_WEAPON_ID) {
+    /* 소버린 오메가 — 공중 부양 재장전에서 손을 따로 움직일 수 있도록 리그에 직접 붙인다 */
+    rightHand.position.set(0.06, -0.21, 0.232);
+    rightHand.rotation.set(1.02, 0.85, 0.04);
+    weaponRig.add(rightHand);
+  } else {
+    rightHand.position.copy(weaponModel.userData.grip);
+    rightHand.rotation.set(1.02, 0.85, 0.04);
+    weaponModel.add(rightHand);
+  }
   // 왼손(네모난 블록 손) — 기본은 총 앞부분(핸드가드)을 받치고, 재장전 때만 움직인다
   if (leftHand) { weaponRig.remove(leftHand); disposeObject(leftHand); }
   leftHand = buildBlockyHand('left');
@@ -7950,6 +8059,23 @@ function updatePlayer(dt) {
       }
       if (leftMag) leftMag.visible = false;
     }
+    // 소버린 오메가 — 공중 부양이 끝난 뒤 오른손·총 크기가 원래대로 돌아온다
+    if (rightHand && G.weapon && G.weapon.id === ADMIN_WEAPON_ID) {
+      if (weaponModel) {
+        const bs = modelScaleFor(ADMIN_WEAPON_ID);
+        if (Math.abs(weaponModel.scale.x - bs) > 0.001) weaponModel.scale.setScalar(bs);
+        weaponModel.rotation.x = damp(weaponModel.rotation.x, 0, 12, dt);
+        weaponModel.rotation.y = damp(weaponModel.rotation.y, 0.05, 12, dt);
+        weaponModel.rotation.z = damp(weaponModel.rotation.z, 0, 12, dt);
+      }
+      const rp = SOV_REST_R.p, rr2 = SOV_REST_R.r;
+      rightHand.position.x = damp(rightHand.position.x, rp.x, 12, dt);
+      rightHand.position.y = damp(rightHand.position.y, rp.y, 12, dt);
+      rightHand.position.z = damp(rightHand.position.z, rp.z, 12, dt);
+      rightHand.rotation.x = damp(rightHand.rotation.x, rr2.x, 12, dt);
+      rightHand.rotation.y = damp(rightHand.rotation.y, rr2.y, 12, dt);
+      rightHand.rotation.z = damp(rightHand.rotation.z, rr2.z, 12, dt);
+    }
     if (weaponModel && weaponModel.userData.parts && weaponModel.userData.parts.mag) {
       const mg = weaponModel.userData.parts.mag;
       if (mg.userData.base) { mg.position.copy(mg.userData.base); }
@@ -7964,18 +8090,18 @@ function updatePlayer(dt) {
     weaponRig.rotation.y = damp(weaponRig.rotation.y, slideW * 0.2, 10, dt);
   }
   G.weaponBaseX = baseX;
-  // 어드민 캐논 — 회전 에너지 링 · 다중 총열 회전
+  // 어드민 캐논 — 회전 에너지 링 · 더스트 · 다중 총열 회전 (재장전 중엔 발광·회전이 강해진다)
   if (weaponModel && weaponModel.userData.parts) {
     const ap = weaponModel.userData.parts;
-    if (ap.rings) {
-      const tR = now();
-      ap.rings[0].rotation.z = tR * 0.95;
-      ap.rings[1].rotation.z = -tR * 1.35;
-      ap.rings[2].rotation.z = tR * 1.75;
-      ap.rings[1].rotation.x = Math.sin(tR * 0.9) * 0.2;
+    const isSov = !!(G.weapon && G.weapon.id === ADMIN_WEAPON_ID);
+    if (ap.rings || ap.dustParts) {
+      const ch = isSov && G.reloading ? clamp(G.reloadT / G.weapon.reload, 0, 1) : 0;
+      updateSovereignParts(ap, now(), dt, ch, isSov ? 1.4 + G.recoil * 24 : 0);
     }
-    if (ap.coreRing) ap.coreRing.rotation.z = now() * 1.5;
-    if (ap.spin && G.weapon && G.weapon.id === ADMIN_WEAPON_ID) ap.spin.rotation.z += dt * (1.4 + G.recoil * 24);
+    if (isSov) {
+      const litK = ap.litK === undefined ? 1 : clamp(ap.litK, 0, 1);
+      sovereignRigLight(G.reloading ? clamp(G.reloadT / G.weapon.reload, 0, 1) * litK : 0, now());
+    }
   }
   G.recoil = damp(G.recoil, 0, 9, dt);
   G.recoilKick = damp(G.recoilKick, 0, 9, dt);
@@ -7994,13 +8120,172 @@ function kf(k, pts) {
   }
   return pts[pts.length - 1][1];
 }
+/* ============================================================================
+   소버린 오메가 — 공중 부양 재장전 연출
+   ① 총신이 양손 위로 떠올라 부유(미세한 기울임·회전)
+   ② 3D 에너지 링 + 더스트가 강하게 발광하며 회전, 완료 직전 수렴·안정화
+   ③ 양손·팔이 총을 놓아주고 아래에서 받치며 호흡하다가 다시 총을 잡는다
+   ============================================================================ */
+const SOV_REST_R = { p: new THREE.Vector3(0.06, -0.21, 0.232), r: new THREE.Euler(1.02, 0.85, 0.04) };
+const TRAIN_HAND_REST = { p: new THREE.Vector3(0, -0.16, -0.26), r: new THREE.Euler(1.25, -0.5, 0.1) };
+const SOV_LIFT = { x: -0.055, y: 0.14, z: -0.90, rx: -0.08, ry: 0.62, rz: -0.1 };
+const SOV_TUNE = { scale: 0.72 };   // 공중 부양 시 총 모델 크기 배율
+/* 공중 부양 중 손: 총 아래·좌우에서 받치듯 떠 있는 자세 (리그 좌표) */
+const SOV_HAND_L = [-0.235, -0.415, -0.63];
+const SOV_HAND_R = [0.365, -0.425, -0.56];
+/* 전완(팔뚝)이 뻗는 방향 · 손바닥이 향하는 방향 */
+const SOV_FORE_L = [-0.5, -0.6, 0.62], SOV_PALM_L = [0.05, 0.9, 0.44];
+const SOV_FORE_R = [0.52, -0.6, 0.6], SOV_PALM_R = [0.02, 0.9, 0.42];
+
+/* 링 · 더스트 · 글로우 갱신 (charge 0~1) — 배틀/연습장 공용 */
+function updateSovereignParts(parts, t, dt, charge, spinRate) {
+  if (!parts) return;
+  const ch = clamp(charge || 0, 0, 1);
+  const conv = ch > 0 ? smoothstep(0.6, 0.9, ch) * (1 - smoothstep(0.92, 1, ch)) : 0;   // 완료 직전 수렴·안정화
+  const boost = 1 + ch * 2.6;
+  if (parts.rings) {
+    const speeds = [0.95, -1.35, 1.75];
+    parts.rings.forEach((rg, i) => {
+      rg.userData.spin = (rg.userData.spin || 0) + dt * speeds[i] * boost * (1 - conv * 0.5);
+      rg.rotation.z = rg.userData.spin;
+      if (i === 1) rg.rotation.x = Math.sin(t * 0.9 + ch * 5) * (0.2 + ch * 0.5);
+      const bz = rg.userData.baseZ === undefined ? rg.position.z : rg.userData.baseZ;
+      rg.position.z = bz * (1 - conv * 0.3);
+      rg.scale.setScalar(1 - conv * 0.36);
+    });
+  }
+  if (parts.coreRing) {
+    parts.coreRing.userData.spin = (parts.coreRing.userData.spin || 0) + dt * (1.5 + ch * 3.6);
+    parts.coreRing.rotation.z = parts.coreRing.userData.spin;
+    parts.coreRing.scale.setScalar(1 + ch * 0.4);
+  }
+  if (parts.core) parts.core.scale.setScalar(1 + ch * (0.3 + Math.sin(t * 9) * 0.06));
+  if (spinRate && parts.spin) parts.spin.rotation.z += dt * spinRate;
+  if (parts.glowMats) {
+    // 부양 높이(litK)에 맞춰 발광 — 총이 손으로 내려오면 빛도 같이 잦아든다
+    const lit = parts.litK === undefined ? 1 : clamp(parts.litK, 0, 1);
+    const pulse = 1 + ch * (0.3 + 0.7 * lit) * (1.6 + Math.sin(t * 12) * 0.35) + conv * 0.9 * lit;
+    parts.glowMats.forEach((g) => { g.m.emissiveIntensity = g.base * pulse; });
+  }
+  if (parts.dustParts) {
+    for (let i = 0; i < parts.dustParts.length; i++) {
+      const d = parts.dustParts[i], u = d.userData;
+      u.a += dt * u.sp * (0.55 + ch * 2.4);
+      const rr = u.r * (1 - conv * 0.55) * (1 + Math.sin(t * 3.1 + u.ph) * 0.05);
+      const lift = 0.24 * (1 - conv) + 0.02;
+      d.position.set(
+        Math.cos(u.a) * rr,
+        Math.sin(u.a) * rr * 0.65 + Math.sin(t * 2.2 + u.ph) * u.yb * 0.22 + lift,
+        u.z + Math.cos(u.a * 1.3 + u.ph) * 0.05
+      );
+      d.rotation.x += dt * (1.1 + ch * 5); d.rotation.y += dt * (1.4 + ch * 6);
+      d.scale.setScalar(u.sc * (0.5 + ch * 1.7 + Math.sin(t * 7 + u.ph) * (0.08 + ch * 0.16)));
+    }
+  }
+}
+
+/* 뷰모델 조명 — 재장전 중 링·더스트 발광에 맞춰 카메라 앞 빛을 밝힌다 */
+const SOV_LIGHT_BASE = new THREE.Color(0x38e8ff), SOV_LIGHT_HOT = new THREE.Color(0xff5df0);
+function sovereignRigLight(ch, t) {
+  const k = clamp(ch || 0, 0, 1);
+  if (!wpnRim || !wpnLight) return;
+  wpnRim.intensity = 7 + k * (5.5 + Math.sin(t * 11) * 1.8);
+  wpnLight.intensity = 6 + k * 3.2;
+  wpnRim.color.copy(SOV_LIGHT_BASE).lerp(SOV_LIGHT_HOT, k);
+}
+
+/* 손 모양 — 로컬 +z가 전완(팔뚝), -y가 손바닥 면. 그 두 방향으로 자세를 만든다 */
+const _hqM = new THREE.Matrix4(), _hqA = new THREE.Vector3(), _hqB = new THREE.Vector3(), _hqC = new THREE.Vector3();
+const _qRest = new THREE.Quaternion(), _qSup = new THREE.Quaternion(), _qMix = new THREE.Quaternion();
+function handBasisQuat(forearm, palm, out) {
+  const z = _hqA.set(forearm[0], forearm[1], forearm[2]).normalize();
+  const palmV = _hqB.set(palm[0], palm[1], palm[2]);
+  palmV.addScaledVector(z, -palmV.dot(z));
+  if (palmV.lengthSq() < 1e-6) palmV.set(0, 1, 0);
+  palmV.normalize();
+  const y = _hqC.copy(palmV).multiplyScalar(-1);            // 손바닥이 +palm 쪽을 보므로 로컬 +y는 반대
+  const x = new THREE.Vector3().crossVectors(y, z).normalize();
+  _hqM.makeBasis(x, y, z);
+  return out.setFromRotationMatrix(_hqM);
+}
+/* 한 손을 "받치기 자세"로 옮긴다 — rise 0이면 그립 자세, 1이면 부양 자세 */
+function poseSovHand(hand, restPos, restEuler, supPos, forearm, palm, rise, conv, dt, jx, jy) {
+  hand.position.x = damp(hand.position.x, lerp(restPos.x, supPos[0] + jx, rise) + conv * 0.03, 16, dt);
+  hand.position.y = damp(hand.position.y, lerp(restPos.y, supPos[1] + jy, rise) + conv * 0.08, 16, dt);
+  hand.position.z = damp(hand.position.z, lerp(restPos.z, supPos[2], rise), 16, dt);
+  _qRest.setFromEuler(restEuler);
+  handBasisQuat(forearm, palm, _qSup);
+  _qMix.copy(_qRest).slerp(_qSup, clamp(rise, 0, 1));
+  hand.quaternion.slerp(_qMix, 1 - Math.exp(-16 * dt));
+}
+
+/* 공중 부양 재장전 자세 — rig/양손을 k(0~1)에 맞춰 움직인다 */
+function updateSovereignReloadPose(k, dt, o) {
+  if (!o || !o.rig) return;
+  const t = now();
+  // 총이 먼저 떠오르고, 손은 살짝 늦게 따라가 풀린다 (돌아올 때도 손이 먼저 자리를 잡는다)
+  const rise = kf(k, [[0, 0], [0.03, 0.16], [0.14, 1], [0.70, 1], [0.82, 0.99], [0.92, 0.64], [0.98, 0.06], [1, 0]]);
+  const handRise = kf(k, [[0, 0], [0.07, 0.06], [0.22, 1], [0.70, 1], [0.82, 0.9], [0.93, 0.3], [0.98, 0], [1, 0]]);
+  const conv = smoothstep(0.6, 0.9, k) * (1 - smoothstep(0.92, 1, k));      // 링 수렴과 같은 박자
+  const rig = o.rig;
+  const model = o.model || null;
+  const bx = o.baseX === undefined ? 0.25 : o.baseX;
+  // 부유 — 느린 사인으로 미세하게 떠오르고 기운다
+  const bobY = Math.sin(t * 2.55) * 0.019 * rise;
+  const bobX = Math.sin(t * 1.85 + 1.1) * 0.013 * rise;
+  const tx = lerp(bx, SOV_LIFT.x, rise) + bobX;
+  const ty = lerp(-0.235, SOV_LIFT.y, rise) + bobY;
+  const tz = lerp(-0.66, SOV_LIFT.z, rise);
+  rig.position.x = damp(rig.position.x, tx, 15, dt);
+  rig.position.y = damp(rig.position.y, ty, 15, dt);
+  rig.position.z = damp(rig.position.z, tz, 15, dt);
+  /* 리그는 수평 유지 — 손이 리그에 붕어 있어 함께 기울면 굳은 자세가 된다.
+     기울임·회전·크기는 총 모델에만 준다. */
+  rig.rotation.x = damp(rig.rotation.x, 0, 13, dt);
+  rig.rotation.y = damp(rig.rotation.y, 0, 13, dt);
+  rig.rotation.z = damp(rig.rotation.z, 0, 13, dt);
+  if (model) {
+    const baseScale = (o.baseScale || 0.6) * lerp(1, SOV_TUNE.scale, rise);
+    model.scale.setScalar(baseScale);
+    if (model.userData && model.userData.parts) model.userData.parts.litK = rise;
+    model.rotation.x = damp(model.rotation.x, SOV_LIFT.rx * rise + Math.sin(t * 2.1) * 0.05 * rise, 13, dt);
+    model.rotation.y = damp(model.rotation.y, 0.05 + SOV_LIFT.ry * rise + Math.sin(t * 1.6 + 0.7) * 0.07 * rise, 13, dt);
+    model.rotation.z = damp(model.rotation.z, SOV_LIFT.rz * rise + Math.sin(t * 2.8 + 0.4) * 0.09 * rise, 13, dt);
+  }
+  // 왼손 — 총을 놓고 아래에서 받치며 에너지를 모으듯 호흡
+  if (o.leftHand) {
+    const lh = o.leftHand;
+    const br = Math.sin(t * 2.2) * 0.012;
+    const br2 = Math.cos(t * 1.75 + 0.5) * 0.011;
+    lh.visible = true;
+    poseSovHand(lh, o.restL || TRAIN_HAND_REST.p, o.rotL || TRAIN_HAND_REST.r,
+      SOV_HAND_L, SOV_FORE_L, SOV_PALM_L, handRise, conv, dt, br2 + Math.sin(t * 1.5) * 0.008, br);
+  }
+  // 오른손 — 그립을 놓고 총 아래쪽을 받친다
+  if (o.rightHand) {
+    const rh = o.rightHand;
+    const br = Math.cos(t * 2.0 + 1.2) * 0.012;
+    poseSovHand(rh, o.restR || SOV_REST_R.p, o.rotR || SOV_REST_R.r,
+      SOV_HAND_R, SOV_FORE_R, SOV_PALM_R, handRise, conv, dt, br, -br * 0.6);
+  }
+}
+
 function updateReloadAnim(dt) {
-  G.reloadT += dt;
+  if (G.reloadHold != null) G.reloadT = clamp(G.reloadHold, 0, 0.985) * G.weapon.reload;
+  else G.reloadT += dt;
   const dur = G.weapon.reload;
   const k = clamp(G.reloadT / dur, 0, 1);
   const parts = (weaponModel && weaponModel.userData.parts) || {};
   const rig = weaponRig;
   const baseX = (window.innerHeight > window.innerWidth * 1.05 ? 0.12 : 0.25);
+  const sov = !!G.weapon && G.weapon.id === ADMIN_WEAPON_ID;
+  if (sov) {
+    /* 소버린 오메가 — 총이 손 위로 떠올라 공중 부양하는 전용 재장전 모션 */
+    updateSovereignReloadPose(k, dt, {
+      rig, baseX: G.ads > 0.5 ? 0 : baseX, leftHand, rightHand, model: weaponModel, baseScale: modelScaleFor(ADMIN_WEAPON_ID),
+      restL: G.handRest, rotL: G.handRestRot, restR: SOV_REST_R.p, rotR: SOV_REST_R.r
+    });
+  } else {
   const tilt = kf(k, [[0, 0], [0.16, 0.34], [0.34, 0.5], [0.62, 0.46], [0.82, 0.2], [1, 0]]);
   const dip = kf(k, [[0, 0], [0.16, 0.06], [0.5, 0.08], [0.8, 0.04], [1, 0]]);
   const push = kf(k, [[0, 0], [0.1, 0.03], [0.3, 0.02], [0.5, 0.04], [0.72, 0.05], [0.9, 0.02], [1, 0]]);
@@ -8010,10 +8295,18 @@ function updateReloadAnim(dt) {
   rig.position.x = damp(rig.position.x, baseX + kf(k, [[0, 0], [0.3, 0.05], [0.6, 0.03], [1, 0]]), 14, dt);
   rig.position.y = damp(rig.position.y, -0.235 - dip, 14, dt);
   rig.position.z = damp(rig.position.z, -0.66 + push, 14, dt);
+  }
 
-  // ① 탄창이 아래로 빠짐
+  // ① 탄창이 아래로 빠짐 (소버린 오메가는 에너지 셀이 살짝 빠졌다가 다시 스며든다)
   const mag = parts.mag;
   if (mag && mag.userData.base) {
+    if (sov) {
+      const out = smoothstep(0.05, 0.26, k) * (1 - smoothstep(0.4, 0.58, k));
+      mag.visible = k < 0.3 || k > 0.45;
+      mag.position.copy(mag.userData.base);
+      mag.position.y -= out * 0.22;
+      mag.position.z -= out * 0.05;
+    } else {
     const drop = smoothstep(0.03, 0.22, k);
     const hide = k > 0.23 && k < 0.44;
     mag.visible = !hide;
@@ -8022,14 +8315,15 @@ function updateReloadAnim(dt) {
       mag.position.set(mag.userData.base.x, mag.userData.base.y - drop * 0.42 + (1 - insert) * (k > 0.43 ? 0.16 : 0) * 0, mag.userData.base.z - drop * 0.1);
       if (k > 0.43) mag.position.y = mag.userData.base.y + 0.16 * (1 - insert);
     }
+    }
   }
   // 탄창 해제 버튼 눌림
   if (parts.magRelease) parts.magRelease.position.x = (-0.055 - 0.018) + (k > 0.06 && k < 0.2 ? -0.008 : 0);
   // 셀렉터 레버: 재장전 중 살짝 돌아감
   if (parts.selector) parts.selector.rotation.z = kf(k, [[0, 0], [0.2, 0.35], [0.5, 0.9], [0.8, 0.2], [1, 0]]);
 
-  // ② 왼손(네모 손) — 받침 → 탄창 빼기 → 새 탄창 끼우기 → 볼트 당기기 → 다시 받침
-  if (leftHand) {
+  // ② 왼손(네모 손) — 받침 → 탄창 빼기 → 새 탄창 끼우기 → 볼트 당기기 → 다시 받침 (소버린은 공중 부양 자세를 따로 탄다)
+  if (leftHand && !sov) {
     leftHand.visible = true;
     const rest = G.handRest || new THREE.Vector3(0.008, -0.052, -0.19);
     const rr = G.handRestRot || new THREE.Euler(0.96, -0.66, 0.06);
@@ -8055,11 +8349,13 @@ function updateReloadAnim(dt) {
   }
   if (parts.boltArm) parts.boltArm.rotation.z = kf(k, [[0.6, 0], [0.66, 1.4], [0.74, 1.4], [0.8, 0], [1, 0]]);
 
-  // 단계별 사운드
+  // 단계별 사운드 (소버린은 전용 에너지 차지 사운드를 시작 시점에 통째로 깔아 둔다)
+  if (!sov) {
   if (G.reloadStage < 1 && k >= 0.2) { G.reloadStage = 1; Sound.magOut(); }
   if (G.reloadStage < 2 && k >= 0.5) { G.reloadStage = 2; Sound.magIn(); }
   if (G.reloadStage < 3 && k >= 0.62) { G.reloadStage = 3; Sound.magSeat(); }
   if (G.reloadStage < 4 && k >= 0.76) { G.reloadStage = 4; Sound.bolt(); }
+  }
   // ④ 탄약 갱신 (볼트 닫히는 타이밍)
   if (!G.ammoSet && k >= 0.8) { G.ammoSet = true; G.ammo = G.weapon.mag; updateAmmoHUD(); }
   if (G.reloadT >= dur) {
@@ -8182,6 +8478,7 @@ function fireOnce(w) {
 function startReload() {
   if (G.reloading || G.ammo >= G.weapon.mag || G.phase !== 'playing') return;
   G.reloading = true; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false;
+  if (G.weapon.id === ADMIN_WEAPON_ID) Sound.sovereignCharge(G.weapon.reload);
   Sound.reloadStart(); updateAmmoHUD();
 }
 /* v5.2 — 무기별 발사체 모델 (로켓 · 유탄 · 플라즈마) */
@@ -11076,7 +11373,7 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__fps = {
-  version: '5.0',
+  version: '5.4',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
@@ -11280,6 +11577,70 @@ window.__fps = {
     return { wave: g(w), big: g(b) };
   },
   reloadPose(k) { G.reloading = true; G.ammoSet = false; G.reloadStage = 0; G.reloadT = clamp(k, 0, 0.999) * G.weapon.reload; updateReloadAnim(0.0001); updateAmmoHUD(); return { k: +(G.reloadT / G.weapon.reload).toFixed(2), ammo: G.ammo }; },
+  /* 소버린 오메가 공중 부양 재장전 — k 지점에서 자세를 고정해 확인한다 */
+  sovDebug() {
+    const info = (o) => (o ? { p: o.position.toArray().map((v) => +v.toFixed(3)), r: o.rotation.toArray().slice(0, 3).map((v) => +(v || 0).toFixed(2)), v: o.visible } : null);
+    const parts = (weaponModel && weaponModel.userData.parts) || {};
+    return {
+      weapon: G.weapon ? G.weapon.id : null, reloading: G.reloading, k: +(G.reloadT / G.weapon.reload).toFixed(3),
+      rig: info(weaponRig), left: info(leftHand), right: info(rightHand),
+      leftParent: leftHand && leftHand.parent ? (leftHand.parent === weaponRig ? 'rig' : 'model') : null,
+      rightParent: rightHand && rightHand.parent ? (rightHand.parent === weaponRig ? 'rig' : 'model') : null,
+      dust: parts.dustParts ? parts.dustParts.length : 0,
+      dustFirst: parts.dustParts ? parts.dustParts[0].position.toArray().map((v) => +v.toFixed(3)) : null,
+      rings: parts.rings ? parts.rings.map((r) => ({ z: +r.position.z.toFixed(3), s: +r.scale.x.toFixed(3), rot: +r.rotation.z.toFixed(2) })) : [],
+      glow: parts.glowMats ? parts.glowMats.map((g) => +g.m.emissiveIntensity.toFixed(2)) : [],
+      rim: wpnRim ? +wpnRim.intensity.toFixed(2) : null
+    };
+  },
+  sovHandTest(lp, lr, rp, rr) {
+    const out = {};
+    if (leftHand) {
+      if (lp) leftHand.position.set(lp[0], lp[1], lp[2]);
+      if (lr) leftHand.rotation.set(lr[0], lr[1], lr[2]);
+      out.left = { p: leftHand.position.toArray().map((v) => +v.toFixed(3)), r: leftHand.rotation.toArray().slice(0, 3).map((v) => +(+v).toFixed(2)) };
+    }
+    if (rightHand) {
+      if (rp) rightHand.position.set(rp[0], rp[1], rp[2]);
+      if (rr) rightHand.rotation.set(rr[0], rr[1], rr[2]);
+      out.right = { p: rightHand.position.toArray().map((v) => +v.toFixed(3)), r: rightHand.rotation.toArray().slice(0, 3).map((v) => +(+v).toFixed(2)) };
+    }
+    return out;
+  },
+  sovLift(o) {
+    if (!o) return { x: SOV_LIFT.x, y: SOV_LIFT.y, z: SOV_LIFT.z, rx: SOV_LIFT.rx, ry: SOV_LIFT.ry, rz: SOV_LIFT.rz };
+    ['x', 'y', 'z', 'rx', 'ry', 'rz'].forEach((k) => { if (o[k] !== undefined) SOV_LIFT[k] = o[k]; });
+    if (o.scale !== undefined) SOV_TUNE.scale = o.scale;
+    return { x: SOV_LIFT.x, y: SOV_LIFT.y, z: SOV_LIFT.z, rx: SOV_LIFT.rx, ry: SOV_LIFT.ry, rz: SOV_LIFT.rz };
+  },
+  sovHandVec(side, fore, palm, pos) {
+    const f = side === 'L' ? SOV_FORE_L : SOV_FORE_R;
+    const p = side === 'L' ? SOV_PALM_L : SOV_PALM_R;
+    const at = side === 'L' ? SOV_HAND_L : SOV_HAND_R;
+    if (fore) for (let i = 0; i < 3; i++) f[i] = fore[i];
+    if (palm) for (let i = 0; i < 3; i++) p[i] = palm[i];
+    if (pos) for (let i = 0; i < 3; i++) at[i] = pos[i];
+    return { fore: f.slice(), palm: p.slice(), pos: at.slice() };
+  },
+  sovSettle(k, frames) {
+    G.reloading = true; G.ammoSet = false; G.reloadStage = 0;
+    G.reloadHold = clamp(k, 0, 0.985);
+    const n = frames || 90;
+    for (let i = 0; i < n; i++) updateReloadAnim(1 / 60);
+    return this.sovDebug();
+  },
+  sovRelease() { G.reloadHold = null; return true; },
+  sovReloadStart() { startReload(); return { reloading: G.reloading, k: +(G.reloadT / G.weapon.reload).toFixed(3) }; },
+  trainReloadStart() { trainReload(); return { reloadT: +TRAIN.reloadT.toFixed(2) }; },
+  trainSettle(k, frames) {
+    const w = weaponById(TRAIN.weapon || 'ar');
+    TRAIN.reloadHold = clamp(k, 0, 0.985);
+    TRAIN.reloadT = Math.max(0.0001, (1 - TRAIN.reloadHold) * (w.reload || 1));
+    const n = frames || 90;
+    for (let i = 0; i < n; i++) updateTraining(1 / 60);
+    return { k: +(1 - TRAIN.reloadT / (w.reload || 1)).toFixed(3), weapon: w.id };
+  },
+  trainRelease() { TRAIN.reloadHold = null; return true; },
   stepDeath(sec) { let left = Math.min(Number(sec) || 0, 10); const dt = 1 / 60; while (left > 0) { updateDeath(dt); left -= dt; } return this.state(); },
   freeAt(x, z) { return bodyFreeAt(x, z, G.player.radius, G.player.pos.y); },
   whyBlocked(x, z) { return whyBlocked(x, z, G.player.pos.y); },
