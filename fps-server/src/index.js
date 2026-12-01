@@ -1,16 +1,20 @@
-// 피클 FPS 실시간 서버 — Cloudflare Worker 입구.
+// 피클 FPS (Space FPS) 실시간 서버 — Cloudflare Worker 입구.
 //
 // GET  /health                  서버 생존 확인 (CORS 열림)
 // GET  /rooms/:code             방 접속자 목록
 // GET  /ws?room=CODE&nick=NAME  WebSocket 연결 (Durable Object GameRoom 으로 전달)
+// POST /feedback                플레이어 피드백 저장 (Durable Object FeedbackRoom)
+// GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
+// GET  /feedback/status         저장된 피드백 개수
 //
 // 무료 요금제에서 쓰려면 Durable Object 가 SQLite 기반이어야 합니다.
 // wrangler.jsonc 의 migrations.new_sqlite_classes 를 확인하세요.
 
 import { GameRoom } from './game-room.js';
+import { FeedbackRoom } from './feedback-room.js';
 import { SERVICE, VERSION, DEFAULT_ROOM, CORS_HEADERS, sanitizeRoom, jsonResponse } from './protocol.js';
 
-export { GameRoom };
+export { GameRoom, FeedbackRoom };
 
 export default {
   async fetch(request, env) {
@@ -35,9 +39,31 @@ export default {
         endpoints: {
           health: '/health',
           ws: '/ws?room=CODE&nick=NAME',
-          room: '/rooms/CODE'
+          room: '/rooms/CODE',
+          feedback: '/feedback'
         }
       });
+    }
+
+    // 피드백 저장/열람 — 인스턴스 하나('FEEDBACK')에 모읍니다.
+    if (path === '/feedback' || path === '/feedback/status') {
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, POST, OPTIONS' });
+      }
+      if (path === '/feedback/status' && method === 'POST') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+      }
+      if (!env || !env.FEEDBACK) {
+        return jsonResponse({ ok: false, error: 'feedback_unavailable' }, 503);
+      }
+      const stub = env.FEEDBACK.get(env.FEEDBACK.idFromName('FEEDBACK'));
+      const target = new URL('https://feedback.internal' + path);
+      url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+      return stub.fetch(new Request(target.toString(), {
+        method,
+        headers: request.headers,
+        body: method === 'POST' ? await request.text() : undefined
+      }));
     }
 
     // WebSocket 연결: 방 코드별 Durable Object 로 그대로 넘깁니다.

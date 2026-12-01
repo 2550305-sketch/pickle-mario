@@ -51,7 +51,7 @@ test('OPTIONS 는 204 + CORS 로 끝난다', async () => {
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/health', { method: 'OPTIONS' }), env, ctx);
   assert.equal(res.status, 204);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
-  assert.equal(res.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, OPTIONS');
+  assert.equal(res.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, POST, OPTIONS');
 });
 
 test('POST /health 는 405', async () => {
@@ -114,4 +114,79 @@ test('없는 경로는 404 + defaultRoom', async () => {
   const body = await res.json();
   assert.equal(body.error, 'not_found');
   assert.equal(body.defaultRoom, 'LOBBY');
+});
+
+/* ---------------- /feedback 라우팅 ---------------- */
+function makeFeedbackEnv() {
+  const calls = [];
+  const env = {
+    MAX_PLAYERS: '8',
+    FEEDBACK: {
+      idFromName(name) { calls.push({ kind: 'id', name }); return 'do:' + name; },
+      get(id) {
+        return {
+          async fetch(request) {
+            const req = request instanceof Request ? request : new Request(request);
+            const body = req.method === 'POST' ? await req.text() : null;
+            calls.push({ kind: 'fetch', id, method: req.method, url: req.url, body, headers: Object.fromEntries(req.headers) });
+            return new Response(JSON.stringify({ ok: true, routed: true, id }), { status: 201, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+          }
+        };
+      }
+    }
+  };
+  return { env, calls };
+}
+
+test('POST /feedback 는 본문을 그대로 FeedbackRoom 으로 넘긴다', async () => {
+  const { env, calls } = makeFeedbackEnv();
+  const payload = JSON.stringify({ rating: 5, category: 'bug', text: 'hello there', nick: '선우' });
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' },
+    body: payload
+  }), env, ctx);
+  assert.equal(res.status, 201);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.id, 'do:FEEDBACK');
+  assert.equal(routed.method, 'POST');
+  assert.equal(routed.url, 'https://feedback.internal/feedback');
+  assert.equal(routed.body, payload);
+  assert.equal(routed.headers['cf-connecting-ip'], '1.2.3.4');
+});
+
+test('GET /feedback 는 limit 을 그대로 전달한다', async () => {
+  const { env, calls } = makeFeedbackEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/feedback?limit=7'), env, ctx);
+  assert.equal(res.status, 201);
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.method, 'GET');
+  assert.equal(routed.url, 'https://feedback.internal/feedback?limit=7');
+});
+
+test('GET /feedback/status 와 허용되지 않는 메서드', async () => {
+  const { env, calls } = makeFeedbackEnv();
+  await worker.fetch(new Request('https://fps.example.workers.dev/feedback/status'), env, ctx);
+  assert.equal(calls.find((c) => c.kind === 'fetch').url, 'https://feedback.internal/feedback/status');
+
+  const put = await worker.fetch(new Request('https://fps.example.workers.dev/feedback', { method: 'PUT' }), env, ctx);
+  assert.equal(put.status, 405);
+  assert.match(put.headers.get('Allow'), /POST/);
+
+  const postStatus = await worker.fetch(new Request('https://fps.example.workers.dev/feedback/status', { method: 'POST' }), env, ctx);
+  assert.equal(postStatus.status, 405);
+});
+
+test('FEEDBACK 바인딩이 없으면 503', async () => {
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/feedback'), { MAX_PLAYERS: '8' }, ctx);
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'feedback_unavailable');
+});
+
+test('OPTIONS /feedback 는 204 + POST 허용', async () => {
+  const { env } = makeFeedbackEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/feedback', { method: 'OPTIONS' }), env, ctx);
+  assert.equal(res.status, 204);
+  assert.match(res.headers.get('Access-Control-Allow-Methods'), /POST/);
 });

@@ -1,5 +1,5 @@
 {
-  // 피클 FPS 실시간 서버 — Cloudflare Workers + Durable Objects (무료 요금제)
+  // Space FPS 실시간 서버 — Cloudflare Workers + Durable Objects (무료 요금제)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pickle-fps-server",
   "main": "src/index.js",
@@ -14,6 +14,10 @@
       {
         "name": "GAME_ROOM",
         "class_name": "GameRoom"
+      },
+      {
+        "name": "FEEDBACK",
+        "class_name": "FeedbackRoom"
       }
     ]
   },
@@ -24,6 +28,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["GameRoom"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["FeedbackRoom"]
     }
   ],
 

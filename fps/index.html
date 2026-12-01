@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en" data-lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v6.1 — 모바일·가로 화면 UI 수정 · 옷 상점(모자·상의·바지 20종씩 · 어드민 갑옷) · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
+<title>Space FPS — 3D Arena FPS</title>
+<script>(function(){try{var l=localStorage.getItem("spacefps.lang");if(l!=="ko")l="en";document.documentElement.lang=l;document.documentElement.setAttribute("data-lang",l);document.title=l==="ko"?"Space FPS — 3D 아레나 FPS":"Space FPS — 3D Arena FPS";}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d18'/%3E%3Cpath d='M6 20h20M9 20l2-9h10l2 9' stroke='%23ffc04d' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -681,6 +682,89 @@
   .netP .bot2{color:#9d7bff;font-size:9px;letter-spacing:.1em;}
   .netOpts{margin:6px 0 4px;}
   .netHint{font-size:9.5px;color:#7fa8c8;line-height:1.5;margin-top:6px;}
+  /* ================= 언어 전환 (EN / KO) ================= */
+  .langBtn{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:10px;border:1px solid rgba(56,232,255,.34);
+    background:rgba(8,16,30,.78);color:#bfe4ff;font-size:10.5px;font-weight:900;letter-spacing:.1em;cursor:pointer;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);line-height:1;}
+  .langBtn span{padding:2px 4px;border-radius:5px;transition:background .15s,color .15s;}
+  .langBtn span.on{color:#04121a;background:#38e8ff;box-shadow:0 0 14px rgba(56,232,255,.5);}
+  .langBtn i{opacity:.45;font-style:normal;}
+  .langBtn:active{transform:scale(.96);}
+  #langHome{position:absolute;top:-2px;right:0;z-index:2;}
+  .langBtn.wide{width:100%;justify-content:center;padding:10px 12px;margin-top:8px;font-size:12px;}
+
+  /* ================= 피드백 모달 ================= */
+  #feedback{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;
+    padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
+    background:rgba(3,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);}
+  #feedback.hidden{display:none !important;}
+  .fbBox{position:relative;width:min(560px,100%);max-height:calc(100dvh - 20px);display:flex;flex-direction:column;border-radius:18px;
+    border:1px solid rgba(56,232,255,.32);background:linear-gradient(160deg,rgba(13,28,48,.99),rgba(5,10,20,.995));
+    box-shadow:0 26px 80px rgba(0,0,0,.66),0 0 40px rgba(56,232,255,.08);overflow:hidden;}
+  .fbHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 17px 11px;
+    border-bottom:1px solid rgba(56,232,255,.16);background:linear-gradient(90deg,rgba(157,123,255,.14),transparent 70%);}
+  .fbTag{font-size:9.5px;letter-spacing:.36em;color:#9d7bff;font-weight:900;}
+  .fbTitle{font-size:19px;font-weight:900;line-height:1.15;margin-top:2px;}
+  .fbSub{font-size:11px;color:#9fc4e2;margin-top:3px;font-weight:600;}
+  #fbClose{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);
+    color:#dff3ff;font-size:15px;cursor:pointer;}
+  #fbClose:active{transform:scale(.94);}
+  .fbBody{padding:12px 17px 15px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .fbLabel{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10px;letter-spacing:.14em;
+    text-transform:uppercase;color:#8fb6d8;font-weight:900;margin:11px 0 6px;}
+  .fbLabel b{color:#cfe9ff;letter-spacing:.04em;font-size:10.5px;}
+  .fbStars{display:flex;gap:6px;}
+  .fbStar{flex:1;height:40px;border-radius:10px;border:1px solid rgba(56,232,255,.26);background:rgba(8,18,32,.8);
+    color:#3f5d78;font-size:20px;line-height:1;cursor:pointer;transition:transform .1s,color .12s,border-color .12s;}
+  .fbStar.on{color:#ffcf5c;border-color:rgba(255,207,92,.72);box-shadow:0 0 18px rgba(255,207,92,.22),inset 0 0 14px rgba(255,207,92,.1);}
+  .fbStar:active{transform:scale(.95);}
+  .fbCats{display:flex;flex-wrap:wrap;gap:6px;}
+  .fbCat{padding:7px 11px;border-radius:9px;border:1px solid rgba(56,232,255,.24);background:rgba(8,18,32,.72);
+    color:#bfe4ff;font-size:11.5px;font-weight:800;cursor:pointer;}
+  .fbCat.on{background:rgba(157,123,255,.26);border-color:rgba(157,123,255,.85);color:#fff;box-shadow:0 0 16px rgba(157,123,255,.3);}
+  #fbText{width:100%;min-height:92px;max-height:30vh;resize:vertical;padding:11px 12px;border-radius:11px;display:block;
+    border:1px solid rgba(56,232,255,.3);background:rgba(4,10,18,.82);color:#eafcff;font:inherit;font-size:13px;line-height:1.5;}
+  #fbText::placeholder{color:#6d8ba6;}
+  #fbText:focus{outline:none;border-color:rgba(56,232,255,.75);box-shadow:0 0 0 2px rgba(56,232,255,.14);}
+  .fbSendRow{display:flex;align-items:center;gap:10px;margin-top:13px;flex-wrap:wrap;}
+  #fbStatus{flex:1;min-width:130px;font-size:11.5px;font-weight:800;color:#8fb6d8;line-height:1.35;}
+  #fbStatus.good{color:#8dffc4;} #fbStatus.warn{color:#ffcf5c;} #fbStatus.bad{color:#ff8aa8;}
+  #fbSend{padding:11px 24px;border-radius:11px;border:1px solid rgba(157,123,255,.8);
+    background:linear-gradient(135deg,rgba(157,123,255,.5),rgba(56,120,200,.4));color:#fff;font-size:13.5px;font-weight:900;cursor:pointer;}
+  #fbSend:disabled{opacity:.55;cursor:default;}
+  #fbSend:active:not(:disabled){transform:scale(.97);}
+  #fbAdmin{margin-top:14px;border-top:1px dashed rgba(56,232,255,.25);padding-top:11px;}
+  .fbAdminHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+  .fbAdminHead b{font-size:10.5px;letter-spacing:.16em;color:#cfe9ff;}
+  #fbAdminList{display:flex;flex-direction:column;gap:8px;max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .fbItem{padding:9px 11px;border-radius:10px;border:1px solid rgba(56,232,255,.18);background:rgba(8,18,32,.72);}
+  .fbItemTop{display:flex;gap:8px;align-items:center;font-size:10.5px;font-weight:900;color:#9fc4e2;flex-wrap:wrap;}
+  .fbItemStars{color:#ffcf5c;letter-spacing:.08em;}
+  .fbItemText{font-size:12.5px;color:#eafcff;margin-top:4px;line-height:1.45;white-space:pre-wrap;word-break:break-word;}
+  .fbItemMeta{font-size:9.5px;color:#7fa8c8;margin-top:4px;letter-spacing:.03em;}
+  .fbEmpty{font-size:11.5px;color:#7fa8c8;font-weight:700;padding:6px 0;}
+  @media (max-height:540px){
+    .fbHead{padding:9px 13px 7px;} .fbTitle{font-size:15.5px;} .fbSub{display:none;}
+    .fbBody{padding:8px 13px 10px;} #fbText{min-height:58px;} .fbLabel{margin:7px 0 4px;} .fbStar{height:32px;font-size:17px;}
+    #fbAdminList{max-height:26vh;}
+  }
+  @media (max-width:420px){
+    .homeInner{padding-top:26px;}
+    #langHome{top:-24px;}
+  }
+  /* 좁은 화면: 대기장 상단 칩이 한 줄에 다 들어가도록 글자 대신 아이콘만 */
+  @media (max-width:620px){
+    .lobbyTop{gap:5px;padding-left:calc(6px + var(--sl));padding-right:calc(6px + var(--sr));}
+    .lobbyTop .topChip{padding:6px 9px;font-size:10px;}
+    .lobbyTop .topChip > span{display:none;}
+    .lobbyTop .accChip{padding:5px 8px;gap:6px;}
+    .lobbyTop .accChip .sw{display:none;}
+    #langLobby{padding:6px 8px;font-size:9.5px;letter-spacing:.06em;}
+  }
+  @media (max-width:470px){
+    #qualBtn{display:none;}
+  }
+
 </style>
 <style>
 /* ===================== v5 — 다중 방 대기장 UI ===================== */
@@ -987,6 +1071,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
 <!-- ================= HOME / ACCOUNTS ================= -->
 <div id="home" class="screen">
   <div class="homeInner">
+    <button class="langBtn" id="langHome" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     <div class="brand">◈ PICKLE ARCADE</div>
     <h1>피클 FPS</h1>
     <p class="tag">3D 아레나 · 계정 · 무기 상점 · 실시간 업그레이드</p>
@@ -1005,7 +1090,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
       <button id="createBtn">＋ 만들기</button>
     </div>
 
-    <div class="controls2">
+    <div class="controls2" data-i18n-html="homeControlsPc">
       <div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div>
       <div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div>
       <div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>
@@ -1029,6 +1114,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷장</span></button>
+    <button class="langBtn" id="langLobby" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     <button class="topChip" id="soundBtn"><i data-icon="speaker" data-size="14"></i></button>
     <button class="topChip" id="qualBtn">높음</button>
   </div>
@@ -1092,7 +1178,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
     <div class="startInfo">
       <div class="line1">출격 준비</div>
       <div class="line2" id="startDesc">배틀 · 네온 사이버 아레나 · 보통 · 펄스 돌격소총</div>
-      <div class="line3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b></div>
+      <div class="line3" data-i18n-html="lobbyLine3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b></div>
     </div>
     <button id="startBtn">출격 ▸</button>
   </div>
@@ -1165,6 +1251,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
     <div class="settings">
       <label>감도 <input id="sens2" type="range" min="0.4" max="2.2" step="0.1" value="1" /></label>
       <button id="soundBtn2" class="ghostBtn"><i data-icon="speaker" data-size="13"></i> 소리</button>
+      <button class="langBtn wide" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div class="stats" id="pauseStats"></div>
     <div class="rowBtns">
@@ -1229,13 +1316,13 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
           <button class="ghostBtn" id="netCodeCopyBtn">방 코드 복사</button>
         </div>
       </div>
-      <p style="margin-top:8px">친구는 <b>방 참가</b>에서 코드를 입력하거나, 초대 링크를 열면 자동으로 들어와요.</p>
+      <p style="margin-top:8px" data-i18n-html="netJoinNote">친구는 <b>방 참가</b>에서 코드를 입력하거나, 초대 링크를 열면 자동으로 들어와요.</p>
     </div>
     <div class="netPane hidden" id="netPaneJoin">
       <input id="netCodeInput" maxlength="6" placeholder="방 코드 5자리 (예: K7M2Q)" autocomplete="off"
         style="width:100%;padding:11px 12px;border-radius:11px;border:1px solid rgba(56,232,255,.3);background:rgba(4,10,18,.72);color:#eafcff;font-weight:900;font-size:16px;letter-spacing:.2em;text-align:center;text-transform:uppercase;" />
       <button class="primaryBtn" id="netJoinBtn" style="margin-top:8px">참가하기</button>
-      <p style="margin-top:8px">같은 와이파이가 아니어도 연결돼요. 다만 학교·회사 와이파이처럼 P2P가 막힌 곳에서는 연결이 안 될 수 있어요.</p>
+      <p style="margin-top:8px" data-i18n-html="netNetworkNote">같은 와이파이가 아니어도 연결돼요. 다만 학교·회사 와이파이처럼 P2P가 막힌 곳에서는 연결이 안 될 수 있어요.</p>
     </div>
     <div class="netStatus" id="netStatus">대기 중</div>
     <div class="netPlayers" id="netPlayers"></div>
@@ -1253,6 +1340,37 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
         <button class="ghostBtn" id="netLeaveBtn">나가기</button>
       </div>
       <div class="netHint">호스트가 방을 만들면 게임 규칙과 시작을 관리해요. 연결이 끊기면 대기실로 돌아옵니다.</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================= FEEDBACK ================= -->
+<div id="feedback" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+  <div class="fbBox">
+    <div class="fbHead">
+      <div>
+        <div class="fbTag">FEEDBACK</div>
+        <div class="fbTitle" id="fbTitle">피드백 보내기</div>
+        <div class="fbSub">이 게임을 더 좋게 만드는 데 도움이 됩니다</div>
+      </div>
+      <button id="fbClose" aria-label="닫기 (ESC)">✕</button>
+    </div>
+    <div class="fbBody">
+      <div class="fbLabel"><span>별점</span><b id="fbRatingVal">5 / 5</b></div>
+      <div class="fbStars" id="fbStars"></div>
+      <div class="fbLabel"><span>카테고리</span></div>
+      <div class="fbCats" id="fbCats"></div>
+      <div class="fbLabel"><span>내용</span><b id="fbCount">0 / 600</b></div>
+      <textarea id="fbText" maxlength="600" placeholder="의견을 적어 주세요 (600자까지)"></textarea>
+      <div class="fbSendRow">
+        <span id="fbStatus"></span>
+        <button id="fbSend">보내기</button>
+      </div>
+      <div id="fbAdmin" class="hidden">
+        <div class="fbAdminHead"><b>받은 피드백</b><button class="ghostBtn" id="fbAdminRefresh">새로고침</button></div>
+        <div id="fbAdminList"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1411,6 +1529,799 @@ const LS = {
   getJSON(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   setJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
+
+/* ============================================================
+   i18n — 영어(English) 기본 + EN / KO 전환
+   · 화면의 한국어 원문을 사전으로 영어로 바꿔 보여 줍니다(DOM 자동 번역).
+   · 3D 간판·카드처럼 캔버스에 그리는 글자는 T('한국어') 로 그릴 때 번역합니다.
+   · 선택 언어는 localStorage 'spacefps.lang' 에 저장됩니다.
+   ============================================================ */
+const LANG_KEY = 'spacefps.lang';
+const I18N = (() => {
+  const dict = Object.create(null);
+  const rules = [];
+  const nodeSrc = new WeakMap();     // textNode -> { src, out }
+  const attrSrc = new WeakMap();     // element -> { [attr]: { src, out } }
+  let lang = LS.get(LANG_KEY, 'en') === 'ko' ? 'ko' : 'en';
+  let applying = false;
+  let observer = null;
+
+  const add = (map) => { Object.keys(map).forEach((k) => { dict[k] = map[k]; }); };
+  const rule = (re, rep) => { rules.push([re, rep]); };
+
+  function translateRaw(src) {
+    if (typeof src !== 'string' || !src) return src;
+    const t = src.trim();
+    if (!t) return src;
+    if (dict[t] !== undefined) return src.replace(t, dict[t]);
+    for (let i = 0; i < rules.length; i++) {
+      const re = rules[i][0];
+      if (!re.test(t)) continue;
+      const rep = rules[i][1];
+      if (typeof rep === 'function') {
+        const m = re.exec(t);
+        return src.replace(t, String(rep(m)));
+      }
+      return src.replace(t, t.replace(re, rep));
+    }
+    return src;
+  }
+  /** 캔버스·3D 라벨용: 한국어 원문을 현재 언어로. */
+  const T = (s) => (lang === 'ko' ? s : translateRaw(s));
+  /** 두 언어를 직접 지정해야 할 때. */
+  const L = (ko, en) => (lang === 'ko' ? ko : en);
+
+  function translateText(node) {
+    const cur = node.nodeValue;
+    let e = nodeSrc.get(node);
+    if (!e || cur !== e.out) { e = { src: cur, out: cur }; nodeSrc.set(node, e); }
+    const want = lang === 'ko' ? e.src : translateRaw(e.src);
+    if (want !== e.out) { e.out = want; node.nodeValue = want; }
+  }
+
+  /* 통째로 바꿔야 하는 HTML 블록 (문장 안에 <b> 태그가 섞여 있어 텍스트 노드로는 못 바꾸는 것들) */
+  const HTML_I18N = {
+    homeControlsPc: {
+      ko: '<div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div><div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div><div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>',
+      en: '<div><b>PC</b> · Click to aim · <b>WASD</b> move · <b>Space</b> jump · <b>Shift/C</b> slide · <b>Left-click</b> fire · <b>R</b> reload · <b>1/2</b> upgrade · <b>Esc</b> pause</div><div><b>Mobile</b> · Left stick to move · drag the right side to look · <b>Jump</b>/<b>Slide</b>/<b>Fire</b>/<b>R</b> buttons · tap upgrade cards</div><div><b>Lobby</b> · Walk the 3D lobby and step on map, mode and difficulty pads · <b>E</b> to interact at shops and the deploy gate · on mobile use the <b>Menu/Shop</b> buttons at the top</div>'
+    },
+    lobbyLine3: {
+      ko: '3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b>',
+      en: 'Walk the 3D lobby to choose · <b>E</b> interact · <b>O</b> wardrobe · <b>Menu/Shop</b> on top'
+    },
+    netJoinNote: {
+      ko: '친구는 <b>방 참가</b>에서 코드를 입력하거나, 초대 링크를 열면 자동으로 들어와요.',
+      en: 'Friends enter the code in <b>Join room</b>, or open the invite link to join automatically.'
+    },
+    netNetworkNote: {
+      ko: '같은 와이파이가 아니어도 연결돼요. 다만 학교·회사 와이파이처럼 P2P가 막힌 곳에서는 연결이 안 될 수 있어요.',
+      en: 'You can connect from different networks. Some school or office networks may block the game server.'
+    }
+  };
+  function translateHtml(el) {
+    const key = el.getAttribute && el.getAttribute('data-i18n-html');
+    if (!key) return;
+    const pair = HTML_I18N[key];
+    if (!pair) return;
+    const want = lang === 'ko' ? pair.ko : pair.en;
+    if (el.__i18nHtml !== want) { el.innerHTML = want; el.__i18nHtml = want; }
+  }
+
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  function translateAttrs(el) {
+    if (el.nodeType !== 1 || !el.getAttribute) return;
+    let rec = attrSrc.get(el);
+    for (let i = 0; i < ATTRS.length; i++) {
+      const name = ATTRS[i];
+      if (!el.hasAttribute(name)) continue;
+      const cur = el.getAttribute(name);
+      if (!rec) { rec = {}; attrSrc.set(el, rec); }
+      let e = rec[name];
+      if (!e || cur !== e.out) { e = { src: cur, out: cur }; rec[name] = e; }
+      const want = lang === 'ko' ? e.src : translateRaw(e.src);
+      if (want !== e.out) { e.out = want; el.setAttribute(name, want); }
+    }
+  }
+
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { translateText(root); return; }
+    if (root.nodeType !== 1) return;
+    if (root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return;
+    translateAttrs(root);
+    translateHtml(root);
+    const doc = root.ownerDocument || document;
+    const tw = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode(n) {
+        if (n.nodeType === 1 && (n.tagName === 'SCRIPT' || n.tagName === 'STYLE')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let n = tw.nextNode();
+    while (n) {
+      if (n.nodeType === 3) translateText(n); else { translateAttrs(n); translateHtml(n); }
+      n = tw.nextNode();
+    }
+  }
+
+  function applyAll() {
+    applying = true;
+    try { walk(document.body); } catch (e) { console.warn('[i18n]', e); }
+    applying = false;
+  }
+
+  function observe() {
+    if (observer || !window.MutationObserver) return;
+    observer = new MutationObserver((list) => {
+      if (applying || lang === 'ko') return;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (m.type === 'characterData') translateText(m.target);
+        else if (m.type === 'childList') {
+          for (let k = 0; k < m.addedNodes.length; k++) walk(m.addedNodes[k]);
+        } else if (m.type === 'attributes' && m.target) translateAttrs(m.target);
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+
+  function updateButtons() {
+    document.querySelectorAll('[data-lang-toggle]').forEach((b) => {
+      const en = b.querySelector('[data-lang-en]');
+      const ko = b.querySelector('[data-lang-ko]');
+      if (en) en.classList.toggle('on', lang === 'en');
+      if (ko) ko.classList.toggle('on', lang === 'ko');
+      if (!en && !ko) b.textContent = lang === 'en' ? 'EN / KO' : 'EN / KO';
+      b.setAttribute('aria-label', lang === 'en' ? 'Language: English (click for Korean)' : '언어: 한국어 (클릭하면 English)');
+      b.title = b.getAttribute('aria-label');
+    });
+    document.documentElement.lang = lang;
+    document.documentElement.setAttribute('data-lang', lang);
+  }
+
+  function setLang(next, opts) {
+    const target = next === 'ko' ? 'ko' : 'en';
+    const changed = target !== lang;
+    lang = target;
+    LS.set(LANG_KEY, lang);
+    document.title = lang === 'ko' ? 'Space FPS — 3D 아레나 FPS' : 'Space FPS — 3D Arena FPS';
+    applying = true;
+    try { walk(document.body); } catch (e) {}
+    applying = false;
+    updateButtons();
+    if (changed || (opts && opts.force)) {
+      try { window.dispatchEvent(new CustomEvent('spacefps:lang', { detail: { lang } })); } catch (e) {}
+    }
+  }
+
+  function toggle() { setLang(lang === 'en' ? 'ko' : 'en'); }
+
+  function init() {
+    document.title = lang === 'ko' ? 'Space FPS — 3D 아레나 FPS' : 'Space FPS — 3D Arena FPS';
+    applyAll();
+    updateButtons();
+    observe();
+    document.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('[data-lang-toggle]') : null;
+      if (!b) return;
+      ev.preventDefault();
+      Sound && Sound.init && Sound.init();
+      Sound && Sound.ui && Sound.ui();
+      toggle();
+    }, true);
+  }
+
+  /* ---------------- 사전: 화면 문구 ---------------- */
+  add({
+    /* 브랜드 · 홈 */
+    '피클 FPS': 'SPACE FPS',
+    '◈ PICKLE ARCADE': '◈ SPACE ARCADE',
+    '3D 아레나 · 계정 · 무기 상점 · 실시간 업그레이드': '3D arena · Accounts · Weapon shop · Live upgrades',
+    '계정별 저장': 'Per-account saves',
+    '무기 14종': '14 weapons',
+    '맵 7종': '7 maps',
+    '경사로·점프': 'Ramps & jumps',
+    '실시간 강화': 'Live upgrades',
+    '계정 선택': 'Select account',
+    '아직 계정이 없어요.': 'No accounts yet.',
+    '아래에서 닉네임을 정해 첫 계정을 만들어 보세요.': 'Pick a nickname below to create your first account.',
+    '새 계정 만들기': 'Create new account',
+    '돈·총기·기록이 계정별로 저장돼요': 'Coins, weapons and records are saved per account',
+    '닉네임 (최대 10자)': 'Nickname (max 10 characters)',
+    '＋ 만들기': '+ Create',
+    '계정마다 보유 돈·장착 무기·모드별 최고 기록이 따로 저장됩니다': 'Each account keeps its own coins, equipped weapon and best records.',
+    'PC · 클릭 → 마우스 조준 · WASD 이동 · Space 점프 · Shift/C 슬라이드 · 좌클릭 사격 · R 재장전 · 1/2 업그레이드 · Esc 일시정지': 'PC · Click to lock aim · WASD move · Space jump · Shift/C slide · Left-click fire · R reload · 1/2 upgrade · Esc pause',
+    'PC': 'PC',
+    '모바일': 'Mobile',
+    '모바일 · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · 점프/슬라이드/발사/R 버튼 · 업그레이드 카드 터치': 'Mobile · Left stick to move · Drag right side to look · Jump/Slide/Fire/R buttons · Tap upgrade cards',
+    '대기장': 'Lobby',
+    '대기장 · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, E(상호작용) 상점·출격 게이트 · 모바일은 상단 메뉴/상점 버튼으로 패널 열기': 'Lobby · Walk the 3D lobby, step on map/mode/difficulty pads, E to interact at shops and the deploy gate · On mobile use the Menu/Shop buttons at the top',
+    '클릭 → 마우스 조준 · WASD 이동 · Space 점프 · Shift/C 슬라이드 · 좌클릭 사격 · R 재장전 · 1/2 업그레이드 · Esc 일시정지': 'Click to lock aim · WASD move · Space jump · Shift/C slide · Left-click fire · R reload · 1/2 upgrade · Esc pause',
+    '왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · 점프/슬라이드/발사/R 버튼 · 업그레이드 카드 터치': 'Left stick to move · Drag right side to look · Jump/Slide/Fire/R buttons · Tap upgrade cards',
+    '3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, E(상호작용) 상점·출격 게이트 · 모바일은 상단 메뉴/상점 버튼으로 패널 열기': 'Walk the 3D lobby, step on map/mode/difficulty pads, E to interact at shops and the deploy gate · On mobile use the Menu/Shop buttons at the top',
+    '3D 로비를 걸어 다니며 선택 · E 상호작용 · O 옷장 · 상단 메뉴/상점': 'Walk the 3D lobby to choose · E interact · O wardrobe · Menu/Shop on top',
+    '돈·총기·기록이 계정별로 저장됩니다': 'Coins, weapons and records are saved per account',
+
+    /* HUD */
+    '배틀': 'Battle',
+    '웨이브': 'Wave',
+    '남은 적 0': 'Enemies left 0',
+    '아레나': 'Arena',
+    '콤보 0': 'Combo 0',
+    '갑옷 +120': 'Armor +120',
+    '펄스 돌격소총': 'Pulse Rifle',
+    'R 재장전 · Space 점프 · 좌클릭 발사': 'R reload · Space jump · Left-click fire',
+    '총 업그레이드': 'Weapon upgrade',
+    '체력 업그레이드': 'Health upgrade',
+    '피해 +0%': 'Damage +0%',
+    '최대 HP +30': 'Max HP +30',
+    '보스': 'Boss',
+    '목표 10킬': 'Target: 10 kills',
+    '리스폰 대기': 'Respawning in',
+    '리스폰 대기 ': 'Respawning in ',
+    '발사': 'FIRE',
+    '점프': 'JUMP',
+    '슬라이드': 'SLIDE',
+    '줌': 'ZOOM',
+    '일시정지': 'Paused',
+    '일시정지 ': 'Paused ',
+
+    /* 로비 */
+    '전환 ▸': 'Switch ▸',
+    '플레이어': 'Player',
+    '메뉴': 'Menu',
+    '상점': 'Shop',
+    '옷장': 'Wardrobe',
+    '높음': 'High',
+    '보통': 'Normal',
+    '쉬움': 'Easy',
+    '어려움': 'Hard',
+    '낮음': 'Low',
+    '모드 · 맵 · 난이도': 'Mode · Map · Difficulty',
+    '모드': 'Mode',
+    '사격장': 'Shooting Range',
+    '60초 타임어택': '60s time attack',
+    '웨이브 · 보스': 'Waves · Boss',
+    '서바이벌': 'Survival',
+    '무한 웨이브': 'Endless waves',
+    '대전': 'Duel',
+    'AI 봇 1대1': 'AI Bot 1v1',
+    'AI 봇 대전': 'AI Bot Duel',
+    '혼자 바로 플레이': 'Play solo instantly',
+    '친구 온라인': 'Friends Online',
+    '초대 링크 · 1대1/2대2': 'Invite link · 1v1/2v2',
+    '1대1': '1v1',
+    '2대2': '2v2',
+    '3인 난투': '3-player FFA',
+    '4인 난투': '4-player FFA',
+    '맵': 'Map',
+    '난이도': 'Difficulty',
+    '무기 상점 · 기록': 'Weapon Shop · Records',
+    '무기 상점': 'Weapon Shop',
+    '배틀에서 번 돈으로 구매': 'Buy with coins earned in battle',
+    '계정 기록': 'Account Records',
+    '출격 준비': 'Ready to deploy',
+    '출격 ▸': 'Deploy ▸',
+    '사격 시작 ▸': 'Start shooting ▸',
+    '온라인 대기실 ▸': 'Online room ▸',
+    '친구 기다리는 중': 'Waiting for friends',
+    '대기실': 'Rooms',
+    '무기': 'Weapon',
+    '구매': 'Buy',
+    '장착': 'Equip',
+    '착용 중': 'Wearing',
+    '보유': 'Owned',
+    '장착 중': 'Equipped',
+    '사격 연습장 · 14종 체험': 'Firing range · Try all 14',
+    '공용 서버': 'Public server',
+    '메인 홀': 'Main Hall',
+    '대전 홀': 'Duels Hall',
+    '사격 연습장': 'Training Range',
+    '초': 's',
+    '골드': 'Gold',
+    '피드백 — E 로 의견을 보내 주세요': 'Feedback — press E to send your thoughts',
+    'E 로 피드백 보내기': 'Press E to send feedback',
+    '피드백 — E 로 의견 보내기': 'Feedback — press E to send feedback',
+    '안정': 'Stable',
+    '네온': 'Neon',
+    '블레이즈': 'Blaze',
+    '바이퍼': 'Viper',
+    '고스트': 'Ghost',
+    '주의': 'Caution',
+    '위험': 'Danger',
+    '심각': 'Severe',
+    '재앙': 'Calamity',
+    '지옥': 'Inferno',
+    '획득 골드': 'Gold earned',
+    '클릭하면 마우스 시선 고정': 'Click to lock the mouse',
+    '나가기': 'Leave',
+    '사격': 'Fire',
+    '출격': 'Deploy',
+    '출격!': 'GO!',
+    '사격 종료': 'Time up',
+    '사격 종료!': 'Time up!',
+    '생존하라!': 'Survive!',
+    '돌진 준비': 'Get ready',
+    '리셋 대기': 'Waiting for reset',
+    '승리': 'Victory',
+    '패배': 'Defeat',
+    '무승부': 'Draw',
+    '종료': 'Finished',
+    '친구': 'Friend',
+    '어드민': 'ADMIN',
+    '세트': 'SET',
+    '웃김': 'FUN',
+    '웃긴 옷': 'Funny outfits',
+    '마법사 세트': 'Wizard set',
+    '기사 세트': 'Knight set',
+    '사무라이 세트': 'Samurai set',
+    '어드민 갑옷': 'Admin armor',
+
+    /* 옷장 */
+    '옷 상점 · 옷장': 'Clothing Shop · Wardrobe',
+    '닫기 ESC': 'Close ESC',
+    '닫기': 'Close',
+    '모자': 'Hats',
+    '상의': 'Tops',
+    '바지': 'Pants',
+    '코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지': 'Buy with coins · Wear instantly · Wizard, knight and funny sets',
+    '착용: —': 'Wearing: —',
+    '세트 입기': 'Wear set',
+    '모두 벗기': 'Take all off',
+
+    /* 일시정지 · 결과 */
+    '잠시 숨 고르는 중': 'Take a breather',
+    '감도': 'Sensitivity',
+    '소리': 'Sound',
+    '계속하기': 'Resume',
+    '다시 하기': 'Play again',
+    '대기장으로': 'Back to lobby',
+    '결과': 'Results',
+    '신기록': 'New record',
+    '계정 전환': 'Switch account',
+    '계정을 삭제할까요?': 'Delete this account?',
+    '삭제': 'Delete',
+    '취소': 'Cancel',
+
+    /* 온라인 대전 방 */
+    '친구와 온라인 대전': 'Play Online with Friends',
+    '닫기 ✕': 'Close ✕',
+    '방 코드나 초대 링크를 보내면 바로 연결돼요 · 1대1 / 2대2': 'Send a room code or invite link to connect instantly · 1v1 / 2v2',
+    '방 만들기': 'Create room',
+    '방 참가': 'Join room',
+    '방 만들기 (코드 자동 생성)': 'Create room (auto code)',
+    '초대 링크 복사': 'Copy invite link',
+    '방 코드 복사': 'Copy room code',
+    '친구는 방 참가에서 코드를 입력하거나, 초대 링크를 열면 자동으로 들어와요.': 'Friends can enter the code in Join room, or open the invite link to join automatically.',
+    '방 코드 5자리 (예: K7M2Q)': 'Room code (e.g. K7M2Q)',
+    '참가하기': 'Join',
+    '같은 와이파이가 아니어도 연결돼요. 다만 학교·회사 와이파이처럼 P2P가 막힌 곳에서는 연결이 안 될 수 있어요.': 'You can connect from different networks. Some school or office networks may block the game server.',
+    '대기 중': 'Waiting',
+    '2명': '2 players',
+    '최대 4명 · 빈자리 봇': 'Up to 4 · bots fill empty slots',
+    '대전 시작': 'Start match',
+    '대기장에서 만나기': 'Meet in lobby',
+    '호스트가 방을 만들면 게임 규칙과 시작을 관리해요. 연결이 끊기면 대기실로 돌아옵니다.': 'The host controls the rules and the start. If the connection drops, you return to the lobby.',
+
+    /* 시스템 문구 */
+    '가로 화면에서 더 넓게 플레이할 수 있어요': 'Rotate to landscape for a wider view',
+    '아레나를 불러오는 중…': 'Loading arena…',
+    '게임을 시작할 수 없어요.': 'Could not start the game.',
+    '닉네임을 입력해 주세요.': 'Please enter a nickname.',
+    '계정은 최대 8개까지 만들 수 있어요.': 'You can create up to 8 accounts.',
+    '이미 같은 닉네임의 계정이 있어요. 다른 닉네임을 써 주세요.': 'An account with that nickname already exists. Please use another one.',
+    '계정을 삭제했어요': 'Account deleted',
+    '복사했어요!': 'Copied!',
+    '복사가 안 됐어요. 직접 입력해 주세요.': 'Copy failed. Please enter it manually.',
+    '복사할 내용이 없어요': 'Nothing to copy',
+    '내 자리를 찾지 못했어요': 'Could not find a free spawn spot',
+    '가까이 가서 상호작용하세요': 'Move closer to interact',
+    '화면이 복구됐어요': 'Display restored',
+    '그래픽이 잠시 끊겼어요 · 화면이 돌아오면 계속할 수 있어요': 'Graphics were interrupted · you can continue when the screen returns',
+    '3D 대기장으로 돌아왔어요': 'Back in the 3D lobby',
+    '3D 대기장에서 친구와 함께 걸어다닐 수 있어요': 'Walk around the 3D lobby with friends',
+    '소리를 껐어요': 'Sound off',
+    '소리를 켰어요': 'Sound on',
+    '무기를 구매할까요?': 'Buy this weapon?',
+    '옷을 구매할까요?': 'Buy this outfit?',
+    '이 옷은 세트가 아니에요': 'This outfit is not part of a set',
+    '세트 옷을 먼저 골라 주세요': 'Pick a set outfit first',
+    '아직 보유하지 않은 옷이에요': 'You do not own this outfit yet',
+    '옷을 모두 벗었어요': 'All outfits removed',
+    '돈이 부족해요 · ₵ ': 'Not enough coins · ₵ ',
+    '무기 Lv.': 'Weapon Lv.',
+    '체력 Lv.': 'Health Lv.',
+    '필요': 'needed',
+    '이미 장착 중이에요': 'Already equipped',
+    '장착!': 'Equipped!',
+    '착용 완료': 'Wearing',
+    '구매 완료!': 'Purchased!',
+    '구매 완료': 'Purchased',
+    ' 장착!': ' equipped!',
+    ' 보유': ' owned',
+    ' 장착': ' equip',
+    ' 종료': ' finished',
+    ' 필요': ' needed',
+    ' 구매 완료!': ' purchased!',
+    ' 대전 시작!': ' duel started!',
+    '클리어': 'Cleared',
+    ' 등장!': ' appeared!',
+    ' 선택됨': ' selected',
+    ' — 5초 서 있으면 출격': ' — stand 5s to deploy',
+    '초 후 출격': 's to deploy',
+    '명 접속 중': ' online',
+    '공용 서버 · ': 'Public server · ',
+    '내 방 ': 'My room ',
+    '친구 방 ': 'Friend room ',
+    '공용 서버 연결 중…': 'Connecting to public server…',
+    '서버에 연결하는 중…': 'Connecting to server…',
+    '서버에 연결됐어요. 방 정보를 받는 중…': 'Connected. Receiving room info…',
+    '서버 응답이 없어요. 잠시 후 다시 시도해 주세요.': 'No response from the server. Try again shortly.',
+    '서버와 연결이 끊겼어요. 다시 들어가 주세요.': 'Disconnected from the server. Please rejoin.',
+    '서버 주소가 올바르지 않아요.': 'The server address is not valid.',
+    '연결 중 오류가 났어요. 서버 주소를 확인해 주세요.': 'Connection error. Please check the server address.',
+    '메시지를 너무 빨리 보냈어요. 잠시 뒤 서버가 다시 연결됩니다.': 'You are sending messages too fast. The server will reconnect shortly.',
+    '방이 가득 찼어요. 다른 방 코드를 쓰거나 잠시 뒤 다시 시도해 주세요.': 'The room is full. Use another code or try again later.',
+    '방이 가득 찼거나 서버가 연결을 닫았어요.': 'The room is full or the server closed the connection.',
+    '방에 들어가지 못했어요. 서버가 잠시 꺼져 있거나 방이 가득 찼어요.': 'Could not join. The server may be down or the room full.',
+    '방 코드는 4~12자리예요.': 'Room codes are 4–12 characters.',
+    '방장만 시작할 수 있어요.': 'Only the host can start.',
+    '친구가 최소 1명은 들어와야 시작할 수 있어요.': 'At least one friend must join first.',
+    '방을 만들거나 친구 코드로 참가하세요.': 'Create a room or join with a friend code.',
+    '이미 사용 중인 닉네임입니다. 다른 닉네임으로 들어와 주세요.': 'That nickname is already in use. Please join with another nickname.',
+    '매치 룸으로 이동하는 중…': 'Moving to match room…',
+    '매치 룸에 들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.': 'Could not enter the match room. Try again shortly.',
+    '출격 준비… 같은 발판의 친구를 기다리는 중': 'Preparing deploy… waiting for friends on the same pad',
+    '같은 발판에 선 친구들과 함께 출격합니다!': 'Deploying with everyone on this pad!',
+    '방장에게 출격을 알렸어요 · 잠시만 기다려 주세요': 'The host has been notified · please wait',
+    '매치 준비 중… 잠시만 기다려 주세요': 'Preparing match… please wait',
+    '검증용 방에 접속하는 중…': 'Connecting to test room…',
+    '님이 들어왔어요 · ': ' joined · ',
+    '님이 나갔어요': ' left',
+    '내가 방장이 됐어요': 'You are now the host',
+    '방이 열렸어요! 친구에게 코드 ': 'Room opened! Send the code to friends: ',
+    ' 를 보내세요': '',
+    '번 사이 소시지 · 겨자 지그재그': 'Sausage in a bun · mustard zigzag',
+    '방장으로 접속했어요 · 방 코드 ': 'Connected as host · room code ',
+    '방장으로 접속 중 · 코드 ': 'Connecting as host · code ',
+    '친구 방에 접속 중 · ': 'Joining friend room · ',
+    '친구 방에 들어왔어요 · ': 'Joined friend room · ',
+    '공용 대기장에 접속하는 중…': 'Connecting to the public lobby…',
+    '공용 대기장에 접속했어요 · ': 'Joined the public lobby · ',
+    '방에 들어왔어요! 방장이 시작하길 기다리는 중…': 'Joined the room! Waiting for the host to start…',
+    '방에 들어가는 중…': 'Joining room…',
+    '방을 만드는 중…': 'Creating room…',
+    ' 로 접속합니다…': '',
+    '초대 코드 ': 'Invite code ',
+    ' 로 출격합니다!': '',
+    ' 가 출격을 요청했어요': ' requested a deploy',
+    '와 함께 ': ' with ',
+    '팀 ': 'Team ',
+    '나': 'You',
+    ' (나)': ' (you)',
+    '아직 아무도 없어요': 'No one here yet',
+    'BOT': 'BOT',
+
+    /* 맵 */
+    '네온 사이버 아레나': 'Neon Cyber Arena',
+    '보랏빛 네온 · 기둥과 2층 플랫폼': 'Violet neon · pillars and a second floor',
+    '사막 유적': 'Desert Ruins',
+    '사암 신전 · 오벨리스크·모래 언덕 경사로': 'Sandstone temple · obelisks and dune ramps',
+    '설원 기지': 'Snowfield Base',
+    '눈보라 기지 · 얼음 바위·벙커·전망대 경사로': 'Blizzard base · ice rocks, bunkers and lookout ramps',
+    '컨테이너 야드': 'Container Yard',
+    '노을빛 항만 · 컨테이너 미로와 상부 통로': 'Sunset docks · container maze and upper walkways',
+    '빌딩 옥상': 'Rooftop',
+    '야경 스카이라인 · 환기구·물탱크·고가 경사로': 'Night skyline · vents, water tanks and raised ramps',
+    '중세 성': 'Medieval Castle',
+    '황혼의 성벽 · 성탑·돌기둥·성벽 경사로': 'Twilight walls · towers, stone pillars and wall ramps',
+    '스페이스 코어': 'Space Core',
+    '심우주 정거장 · 중앙 에너지 코어와 환형 통로': 'Deep-space station · central energy core and ring corridor',
+    '사막': 'Desert',
+    '설원': 'Snowfield',
+    '옥상': 'Rooftop',
+    '야드': 'Yard',
+    '캐슬': 'Castle',
+    '코어': 'Core',
+
+    /* 무기 태그 · 설명 */
+    '기본': 'Standard',
+    '근접': 'Close range',
+    '연사': 'Rapid fire',
+    '저격': 'Sniper',
+    '에너지': 'Energy',
+    '화염': 'Flame',
+    '중화기': 'Heavy',
+    '폭발': 'Explosive',
+    '관통': 'Piercing',
+    '정밀': 'Precision',
+    '점사': 'Burst',
+    '냉동': 'Cryo',
+    '권총': 'Sidearm',
+    '균형형 주력 소총': 'Balanced all-round rifle',
+    '산탄 7발 · 근거리 폭발력': '7 pellets · devastating up close',
+    '초고속 연사 · 순간 화력': 'Ultra-fast fire · burst damage',
+    '고데미지 관통 · 줌 사격': 'High damage pierce · zoom shot',
+    '발광 탄환 · 폭발 피해': 'Glowing rounds · splash damage',
+    '짧은 사거리 · 지속 화염': 'Short range · sustained flame',
+    '초고속 연사 · 150발 드럼': 'Ultra-fast fire · 150-round drum',
+    '광역 폭발 · 4발': 'Wide blast · 4 rockets',
+    '적 전원 관통 · 빔 사격': 'Pierces every enemy · beam shot',
+    '곡사 폭발탄 · 6발': 'Arc lobbed grenades · 6 rounds',
+    '한 발 정밀 · 2관통': 'One precise bolt · pierces 2',
+    '세 발 점사 · 안정적': 'Three-round burst · stable',
+    '적 이동 둔화 · 냉기': 'Slows enemies · cryo',
+    '묵직한 6발 · 관통': 'Heavy 6 rounds · pierce',
+    '어드민 전용 초월 캐논 · 초고속 연사 · 전방위 관통': 'Admin-only transcendent cannon · ultra-fast fire · all-around pierce',
+    'ADMIN ONLY · 어드민 전용 초월 캐논': 'ADMIN ONLY · Transcendent Cannon',
+    '소버린 오메가': 'Sovereign Omega',
+
+    /* HUD · 결과 통계 조각 */
+    '점수': 'Score',
+    '점': 'pts',
+    '명중률': 'Accuracy',
+    '최고 콤보': 'Best combo',
+    '획득 돈': 'Coins earned',
+    '획득 골드': 'Gold earned',
+    '계정 잔액': 'Account balance',
+    '도달 웨이브': 'Wave reached',
+    '처치': 'Kills',
+    '생존 시간': 'Survival time',
+    '위험도': 'Threat level',
+    '내 킬': 'My kills',
+    '내 기록': 'My stats',
+    '남은 시간': 'Time left',
+    '킬': 'Kills',
+    '데스': 'Deaths',
+    '판': 'runs',
+    '단계': 'level',
+    '보너스': 'Bonus',
+    '총기': 'Gun',
+    '체력': 'HP',
+    '과녁': 'Targets',
+    '다운': 'Downed',
+    '피해': 'Damage',
+    '명중': 'Hits',
+    '킬 · ': 'kills · ',
+    '사격장 최고': 'Range best',
+    '배틀 최고 웨이브': 'Battle best wave',
+    '서바이벌 최고 생존': 'Survival best',
+    '보유 무기': 'Weapons owned',
+    '누적 처치': 'Total kills',
+    '플레이': 'Played',
+
+    /* 피드백 */
+    'FEEDBACK': 'FEEDBACK',
+    '피드백 보내기': 'Send feedback',
+    '피드백': 'Feedback',
+    '이 게임은 어땠나요?': 'How is Space FPS so far?',
+    '별점': 'Rating',
+    '카테고리': 'Category',
+    '버그': 'Bug',
+    '게임플레이': 'Gameplay',
+    '그래픽': 'Graphics',
+    '밸런스': 'Balance',
+    'UI': 'UI',
+    '사운드': 'Sound',
+    '기타': 'Other',
+    '내용': 'Your message',
+    '의견을 적어 주세요 (600자까지)': 'Tell us what you think (up to 600 characters)',
+    '보내기': 'Send',
+    '보내는 중…': 'Sending…',
+    '보냈어요. 고마워요!': 'Sent. Thank you!',
+    '지금은 서버에 보낼 수 없어요. 이 기기에 저장해 두었다가 나중에 보낼게요.': 'The server is unreachable right now. Saved on this device and we will retry later.',
+    '보낼 내용을 조금만 더 적어 주세요.': 'Please write a little more.',
+    '받은 피드백': 'Inbox',
+    '새로고침': 'Refresh',
+    '아직 받은 피드백이 없어요.': 'No feedback yet.',
+    '불러오는 중…': 'Loading…',
+    '불러오지 못했어요.': 'Could not load.',
+    '익명': 'Anonymous',
+    '평점': 'Rating',
+    '피드백 발판': 'Feedback booth',
+    'E 로 피드백 보내기': 'Press E to send feedback',
+    '의견을 들려주세요': 'Tell us what you think',
+    '이 게임을 더 좋게 만드는 데 도움이 됩니다': 'Helps us make the game better',
+    '닫기 (ESC)': 'Close (ESC)'
+  });
+
+  /* ---------------- 숫자·이름이 섞인 문장 규칙 ---------------- */
+  rule(/^\(쉬움 ([\d,]+) · 보통 ([\d,]+) · 어려움 ([\d,]+)\)$/, '(Easy $1 · Normal $2 · Hard $3)');
+  rule(/^(\d+)개 계정$/, '$1 accounts');
+  rule(/^(\d+)종$/, '$1');
+  rule(/^(\d+)\/(\d+) 보유$/, '$1/$2 owned');
+  rule(/^남은 적 (\d+)$/, 'Enemies left $1');
+  rule(/^웨이브 (\d+)$/, 'Wave $1');
+  rule(/^목표 (\d+)킬$/, 'Target: $1 kills');
+  rule(/^콤보 (\d+)$/, 'Combo $1');
+  rule(/^콤보 ×([\d.]+)$/, 'Combo ×$1');
+  rule(/^(\d+)킬$/, '$1 kills');
+  rule(/^(\d+)킬 · (\d+)데스$/, '$1 kills · $2 deaths');
+  rule(/^킬 · (\d+)데스$/, 'kills · $1 deaths');
+  rule(/^([\d,]+)점$/, '$1 pts');
+  rule(/^([\d,]+)점 · 웨이브 (\d+) · 서바이벌 (.+) · 무기 (\d+)\/(\d+)$/, (m) => `${m[1]} pts · Wave ${m[2]} · Survival ${m[3]} · Weapons ${m[4]}/${m[5]}`);
+  rule(/^처치 · 웨이브 (\d+)$/, 'Kills · Wave $1');
+  rule(/^처치 · 위험도 (\d+)$/, 'Kills · Threat $1');
+  rule(/^처치 · (.+)웨이브 (\d+)$/, 'Kills · Wave $2');
+  rule(/^리스폰 대기 ([\d.]+)초$/, 'Respawning in $1s');
+  rule(/^([\d.]+)초 후 출격$/, 'Deploy in $1s');
+  rule(/^(.+) · ([\d.]+)초 후 출격$/, (m) => `${translateRaw(m[1])} · Deploy in ${m[2]}s`);
+  rule(/^(.+) · ([\d.]+)초$/, (m) => `${translateRaw(m[1])} · ${m[2]}s`);
+  rule(/^(.+)명 접속 중$/, (m) => `${translateRaw(m[1])} online`);
+  rule(/^공용 서버 · (\d+)명 접속 중$/, 'Public server · $1 online');
+  rule(/^내 방 (.+) · (\d+)명$/, 'My room $1 · $2 online');
+  rule(/^친구 방 (.+) · (\d+)명$/, 'Friend room $1 · $2 online');
+  rule(/^공용 대기장에 접속했어요 · (\d+)명$/, 'Joined the public lobby · $1 online');
+  rule(/^방장으로 접속했어요 · 방 코드 (.+)$/, 'Connected as host · room code $1');
+  rule(/^친구 방에 들어왔어요 · (.+)$/, 'Joined friend room · $1');
+  rule(/^(.+)님이 들어왔어요 · (\d+)명$/, '$1 joined · $2 online');
+  rule(/^(.+)님이 나갔어요 · (\d+)명$/, '$1 left · $2 online');
+  rule(/^(.+)님이 나갔어요$/, '$1 left');
+  rule(/^(.+)가 출격을 요청했어요$/, '$1 is ready to deploy');
+  rule(/^(.+) 가 출격을 요청했어요$/, '$1 is ready to deploy');
+  rule(/^(.+) 로 출격합니다!$/, (m) => `Deploying to ${m[1]}!`);
+  rule(/^(.+) 로 접속합니다…$/, (m) => `Connecting with ${m[1]}…`);
+  rule(/^초대 코드 (.+)$/, 'Invite code $1');
+  rule(/^그래픽: (.+)$/, (m) => `Graphics: ${translateRaw(m[1])}`);
+  rule(/^그래픽 품질: (.+)$/, (m) => `Graphics quality: ${translateRaw(m[1])}`);
+  rule(/^소리 (꺼짐|켜짐)$/, (m) => `Sound ${m[1] === '켜짐' ? 'on' : 'off'}`);
+  rule(/^(.+) · 보상 ×([\d.]+)$/, (m) => `${translateRaw(m[1])} · Reward ×${m[2]}`);
+  rule(/^AI 봇 (.+)$/, (m) => `AI bot ${translateRaw(m[1])}`);
+  rule(/^온라인 (.+)$/, (m) => `Online ${translateRaw(m[1])}`);
+  rule(/^맵 · (.+) — 5초 서 있으면 출격$/, (m) => `Map · ${translateRaw(m[1])} — stand 5s to deploy`);
+  rule(/^모드 · (.+) 선택됨$/, (m) => `Mode · ${translateRaw(m[1])} selected`);
+  rule(/^난이도 · (.+) 선택됨$/, (m) => `Difficulty · ${translateRaw(m[1])} selected`);
+  rule(/^모드 · (.+)$/, (m) => `Mode · ${translateRaw(m[1])}`);
+  rule(/^난이도 · (.+)$/, (m) => `Difficulty · ${translateRaw(m[1])}`);
+  rule(/^맵 · (.+)$/, (m) => `Map · ${translateRaw(m[1])}`);
+  rule(/^(.+) — E 로 구매·장착$/, (m) => `${translateRaw(m[1])} — press E to buy or equip`);
+  rule(/^(.+) — E 로 구매·장착 · (.+)$/, (m) => `${translateRaw(m[1])} — press E to buy or equip · ${translateRaw(m[2])}`);
+  rule(/^옷장 — E 로 모자·상의·바지 구매·장착$/, 'Wardrobe — press E to buy and wear hats, tops and pants');
+  rule(/^(.+) · (\d+)\/(\d+)$/, (m) => `${translateRaw(m[1])} · ${m[2]}/${m[3]}`);
+  rule(/^(.+) 구매 완료 · 바로 장착했어요$/, (m) => `${translateRaw(m[1])} purchased · equipped`);
+  rule(/^(.+) 구매 완료 · 장착했어요$/, (m) => `${translateRaw(m[1])} purchased · equipped`);
+  rule(/^(.+) 구매 완료 · 바로 입었어요$/, (m) => `${translateRaw(m[1])} purchased · worn`);
+  rule(/^(.+) 구매 완료!$/, (m) => `${translateRaw(m[1])} purchased!`);
+  rule(/^(.+) 장착!$/, (m) => `${translateRaw(m[1])} equipped!`);
+  rule(/^(.+) 장착$/, (m) => `${translateRaw(m[1])} equipped`);
+  rule(/^(.+) 이미 장착 중이에요$/, (m) => `${translateRaw(m[1])} is already equipped`);
+  rule(/^(.+) 벗었어요$/, (m) => `${translateRaw(m[1])} removed`);
+  rule(/^(.+) 등장!$/, (m) => `${translateRaw(m[1])} incoming!`);
+  rule(/^(.+) 다운!$/, (m) => `${translateRaw(m[1])} down!`);
+  rule(/^(.+) 클리어$/, (m) => `${translateRaw(m[1])} cleared`);
+  rule(/^(.+) 종료$/, (m) => `${translateRaw(m[1])} finished`);
+  rule(/^생존 종료 · (.+)$/, (m) => `Survival over · ${translateRaw(m[1])}`);
+  rule(/^점수 · 명중 (\d+)$/, 'Score · Hits $1');
+  rule(/^피해 \+(\d+)%$/, 'Damage +$1%');
+  rule(/^최대 HP \+(\d+)$/, 'Max HP +$1');
+  rule(/^무기 Lv\.(\d+)$/, 'Weapon Lv.$1');
+  rule(/^(.+) Lv\.(\d+)$/, (m) => `${translateRaw(m[1])} Lv.${m[2]}`);
+  rule(/^팀 (\d+)$/, 'Team $1');
+  rule(/^(.+)점수.*$/, '$1score');
+  rule(/^(.+) 1위$/, (m) => `${translateRaw(m[1])} wins`);
+  rule(/^(\d+)\. (.+)$/, '$1. $2');
+  rule(/^메디킷 · HP \+(\d+)$/, 'Medkit · HP +$1');
+  rule(/^에너지 부족 — (.+)$/, (m) => `Not enough energy — ${translateRaw(m[1])}`);
+  rule(/^(.+) 보유$/, (m) => `${translateRaw(m[1])} owned`);
+  rule(/^서바이벌 ([\d:.]+)$/, 'Survival $1');
+  rule(/^킬 (\d+) · 데스 (\d+)$/, 'Kills $1 · Deaths $2');
+  rule(/^(.+)봇$/, (m) => translateRaw(m[1]) + ' bot');
+  rule(/^AI (1대1|2대2|3인 난투|4인 난투)$/, (m) => 'AI bot ' + translateRaw(m[1]));
+  rule(/^온라인 (1대1|2대2|3인 난투|4인 난투)$/, (m) => 'Online ' + translateRaw(m[1]));
+  rule(/^위험도 (\d+) · (.+) · 적 (\d+)$/, (m) => `Threat ${m[1]} · ${translateRaw(m[2])} · Enemies ${m[3]}`);
+  rule(/^팀 (\d+) : (\d+) · 목표 (\d+)$/, 'Team $1 : $2 · Target $3');
+  rule(/^(.+) · 목표 (\d+)$/, (m) => `${translateRaw(m[1])} · Target ${m[2]}`);
+  rule(/^(쉬움|보통|어려움) (\d+)$/, (m) => `${translateRaw(m[1])} ${m[2]}`);
+  rule(/^방장으로 접속 중 · 코드 (.+)$/, 'Connecting as host · code $1');
+  rule(/^내 방 · (.+)$/, 'My room · $1');
+  rule(/^무기 (\d+)\/(\d+)$/, 'Weapons $1/$2');
+  rule(/^착용: (.+)$/, (m) => 'Wearing: ' + translateRaw(m[1]));
+  rule(/^([^()]+)\(([^()]+)\)$/, (m) => `${translateRaw(m[1].trim())} (${translateRaw(m[2].trim())})`);
+  /* '모드 · 맵 · 난이도 · 무기' 처럼 점으로 이어진 문장: 각 조각을 따로 번역 */
+  rule(/^([^·]+?) · ([^·]+?) · ([^·]+?) · ([^·]+)$/, (m) => [m[1], m[2], m[3], m[4]].map((x) => translateRaw(x.trim())).join(' · '));
+  rule(/^([^·]+?) · ([^·]+?) · ([^·]+)$/, (m) => [m[1], m[2], m[3]].map((x) => translateRaw(x.trim())).join(' · '));
+  rule(/^([^·]+?) · ([^·]+)$/, (m) => [m[1], m[2]].map((x) => translateRaw(x.trim())).join(' · '));
+  rule(/^· (.+)$/, (m) => '· ' + translateRaw(m[1].trim()));
+  rule(/^보상 ×([\d.]+)$/, 'Reward ×$1');
+  rule(/^\(쉬움 (\d+) · 보통 (\d+) · 어려움 (\d+)\)$/, '(Easy $1 · Normal $2 · Hard $3)');
+  rule(/^· 플레이 (\d+)판$/, '· $1 runs');
+  rule(/^플레이 (\d+)판$/, '$1 runs');
+  rule(/^(.+)판$/, (m) => (/\d/.test(m[1]) ? translateRaw(m[1]) + ' runs' : m[0]));
+
+  /* ---------------- 데이터 이름 (무기·옷·맵) ---------------- */
+  const MAP_EN = {
+    neon: ['Neon Cyber Arena', 'Arena', 'Violet neon · pillars and a second floor'],
+    yard: ['Container Yard', 'Yard', 'Sunset docks · container maze and upper walkways'],
+    core: ['Space Core', 'Core', 'Deep-space station · central energy core and ring corridor'],
+    castle: ['Medieval Castle', 'Castle', 'Twilight walls · towers, stone pillars and wall ramps'],
+    desert: ['Desert Ruins', 'Desert', 'Sandstone temple · obelisks and dune ramps'],
+    snow: ['Snowfield Base', 'Snowfield', 'Blizzard base · ice rocks, bunkers and lookout ramps'],
+    rooftop: ['Rooftop', 'Rooftop', 'Night skyline · vents, water tanks and raised ramps']
+  };
+  const OUTFIT_SET_EN = {
+    '마법사 세트': 'Wizard set', '기사 세트': 'Knight set', '사무라이 세트': 'Samurai set',
+    '웃긴 옷': 'Funny outfit', '어드민 갑옷': 'Admin armor'
+  };
+  const OUTFIT_EN_DESC = {
+    hat_wizard: 'Pointed wizard hat · star-lit tip', hat_knight: 'Steel helm · glowing visor slit',
+    hat_tactical: 'Field cap · front brim · glowing patch', hat_combat: 'Combat helmet · ear pads · antenna',
+    hat_beanie: 'Fluffy beanie · top knob · folded band', hat_visor: 'Wraparound glowing visor · side arms',
+    hat_crown: 'Golden crown · ruby setting', hat_top: 'Silk top hat · satin band',
+    hat_ninja: 'Face-wrapping hood · eye slit', hat_kabuto: 'Kabuto · crescent crest · neck guard',
+    hat_halo: 'Ring of light floating overhead', hat_mohawk: 'Spiked hair · neon pink',
+    hat_gasmask: 'Twin filters · round lenses', hat_chef: 'Puffed white toque · ribbon band',
+    hat_pirate: 'Tricorn pirate hat · skull badge', hat_duck: 'Rubbery duck head · yellow bill',
+    hat_box: 'Cardboard box · tape · eye holes', hat_toilet: 'Toilet worn on the head · tank included',
+    hat_pickle: 'Green pickle mascot head · bumpy skin', hat_viking: 'Iron helm · twin horns · nose guard',
+    top_wizard: 'Long star-flowing robe · big collar', top_knight: 'Steel cuirass · shoulder armor · crest',
+    top_tactical: 'Three pouches · shoulder pads · straps', top_hoodie: 'Roomy hoodie · back hood · kangaroo pocket',
+    top_cyber: 'Long coat · glowing seams · high collar', top_denim: 'Denim jacket · metal buttons · chest pocket',
+    top_jersey: 'Number 51 · pinstripes', top_suit: 'Tailored jacket · lapels · tie',
+    top_puffer: 'Quilted 3-panel padding · puffy shoulders', top_leather: 'Asymmetric zip · studs · collar',
+    top_tank: 'Light tank top · shoulder straps', top_samurai: 'Three-lame armor · big shoulder plates · red cords',
+    top_neon: 'Skin-tight suit · neon wiring', top_banana: 'Banana wrapped around the body · brown tip',
+    top_hotdog: 'Sausage in a bun · mustard zigzag', top_frog: 'Round frog belly · white front · spots',
+    top_squid: 'Orange dress · black collar · tentacle hem', top_camo: 'Military camo · patches · straps',
+    top_lab: 'Long white coat · chest pocket · pen', top_pilot: 'Shearling collar · zip · patches',
+    bottom_wizard: 'Baggy robe pants · star-lit hem', bottom_knight: 'Steel greaves · knee armor · thigh plates',
+    bottom_tactical: 'Knee pads · cargo pockets · belt', bottom_jeans: 'Denim jeans · stitched seams',
+    bottom_cargo: 'Two side cargo pockets · elastic waist', bottom_shorts: 'Light shorts · hem lines',
+    bottom_track: 'Triple side stripes · jogger cuffs', bottom_cyber: 'Mechanical legs · glowing joint lines',
+    bottom_suit: 'Slim suit pants · crease line', bottom_samurai: 'Three-lame greaves · red cords',
+    bottom_ripped: 'Knee-ripped denim · two holes', bottom_skirt: 'Pleated skirt · waistband',
+    bottom_jogger: 'Tapered ankles · elastic waist', bottom_duck: 'Orange webbed feet · waddle ready',
+    bottom_pickle: 'Green pickle pants · bumpy texture', bottom_ninja: 'Ankle wraps · shin bandages',
+    bottom_leather: 'Glossy leather · rivet trim', bottom_puffer: 'Quilted 3-panel · insulated cuffs',
+    bottom_pilot: 'Khaki pilot pants · knee pockets', bottom_glow: 'Neon stripes that glow at night',
+    adm_helm: 'Armored Mewtwo-style angular helm · magenta visor',
+    adm_chest: 'Armored Mewtwo-style cuirass · energy core · spine tubes',
+    adm_greaves: 'Angular greaves · knee spikes · energy lines'
+  };
+
+  /** 무기·옷·맵 이름을 사전에 등록 (데이터 정의 뒤에서 호출). */
+  function learn() {
+    try {
+      WEAPONS.forEach((w) => { const en = weaponEn(w.id); if (en && en !== 'Weapon') dict[w.name] = en; });
+      OUTFITS.forEach((o) => {
+        if (o.en) dict[o.name] = o.en;
+        if (o.setLabel && OUTFIT_SET_EN[o.setLabel]) dict[o.setLabel] = OUTFIT_SET_EN[o.setLabel];
+        if (OUTFIT_EN_DESC[o.id]) dict[o.desc] = OUTFIT_EN_DESC[o.id];
+      });
+      MAP_DEFS.forEach((m) => {
+        const e = MAP_EN[m.id];
+        if (!e) return;
+        dict[m.name] = e[0];
+        if (m.short) dict[m.short] = e[1];
+        if (m.hint) dict[m.hint] = e[2];
+      });
+    } catch (e) { console.warn('[i18n] learn', e); }
+  }
+
+  function outfitDesc(o) {
+    if (!o) return '';
+    return lang === 'ko' ? o.desc : (OUTFIT_EN_DESC[o.id] || o.desc);
+  }
+  function outfitName(o) {
+    if (!o) return '';
+    return lang === 'ko' ? o.name : (o.en || o.name);
+  }
+  function mapName(m) { return m ? L(m.name, (MAP_EN[m.id] || [m.name])[0]) : ''; }
+  function mapShort(m) { return m ? L(m.short || m.name, (MAP_EN[m.id] || [m.name, m.short || m.name])[1]) : ''; }
+  function mapHint(m) { return m ? L(m.hint, (MAP_EN[m.id] || [m.name, '', m.hint])[2]) : ''; }
+
+  function debugText(el) {
+    const n = el && el.firstChild;
+    if (!n) return { none: true };
+    const e = nodeSrc.get(n);
+    return { value: n.nodeValue, src: e && e.src, out: e && e.out, want: e ? (lang === 'ko' ? e.src : translateRaw(e.src)) : null, lang };
+  }
+  return { get lang() { return lang; }, setLang, toggle, T, L, applyAll: applyAll, init, learn, dict, outfitDesc, outfitName, mapName, mapShort, mapHint, debugText };
+})();
+const T = I18N.T;
+const L = I18N.L;
+const langIs = (l) => I18N.lang === l;
+
+
 
 const seedRand = (seed) => {
   let s = seed >>> 0;
@@ -4858,6 +5769,7 @@ const MAP_DEFS = [
     spawnRing: 24, targetSpread: 16
   }
 ];
+I18N.learn();
 const mapById = (id) => MAP_DEFS.find((m) => m.id === id) || MAP_DEFS[0];
 
 /* ---------------- 장애물/충돌 ---------------- */
@@ -6241,8 +7153,375 @@ function askConfirm(title, text, onYes, yesLabel) {
 }
 let confirmCancel = null;
 function closeConfirm() { if (confirmCancel) confirmCancel(); else $('#confirm').classList.add('hidden'); }
+
+/* ============================================================================
+   FEEDBACK — 메인 홀 피드백 발판 · 실제 저장/열람
+   · POST https://pickle-mario.2550305.workers.dev/feedback  (Durable Object SQLite)
+   · 서버가 없으면 이 기기에 저장해 두었다가 다음에 다시 보냅니다.
+   · 어드민(우선김부터먹어) 계정은 같은 창에서 들어온 피드백 목록을 봅니다.
+   ============================================================================ */
+const FB_URL = 'https://pickle-mario.2550305.workers.dev/feedback';
+const FB_QUEUE_KEY = 'spacefps.feedback.queue';
+const FB_CATS = ['bug', 'gameplay', 'graphics', 'balance', 'ui', 'audio', 'other'];
+const FB_CAT_LABEL = { bug: '버그', gameplay: '게임플레이', graphics: '그래픽', balance: '밸런스', ui: 'UI', audio: '사운드', other: '기타' };
+const FB = {
+  open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true,
+  cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
+};
+const FB_VER = 'v6.2';
+
+/* ---------------- 발판(3D) ---------------- */
+let feedbackBooth = null;
+function feedbackBubbleTexture() {
+  const cv = mkCv(256, 256), c = cv.getContext('2d');
+  c.clearRect(0, 0, 256, 256);
+  c.shadowColor = '#9d7bff'; c.shadowBlur = 26;
+  c.fillStyle = 'rgba(157,123,255,.18)';
+  rr(c, 30, 44, 196, 140, 34); c.fill();
+  c.strokeStyle = '#b9a4ff'; c.lineWidth = 7; rr(c, 30, 44, 196, 140, 34); c.stroke();
+  c.beginPath(); c.moveTo(96, 182); c.lineTo(118, 224); c.lineTo(148, 182); c.closePath();
+  c.fillStyle = 'rgba(20,14,40,.9)'; c.fill(); c.stroke();
+  c.shadowBlur = 18; c.fillStyle = '#eaf6ff';
+  c.font = '900 92px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('!', 128, 118);
+  return texFrom(cv);
+}
+function feedbackScreenTexture() {
+  const cv = mkCv(1024, 512), c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#171033'); g.addColorStop(1, '#080a18');
+  c.fillStyle = g; c.fillRect(0, 0, 1024, 512);
+  c.strokeStyle = 'rgba(157,123,255,.75)'; c.lineWidth = 6; c.strokeRect(10, 10, 1004, 492);
+  c.strokeStyle = 'rgba(56,232,255,.16)'; c.lineWidth = 1;
+  for (let x = 0; x < 1024; x += 34) { c.beginPath(); c.moveTo(x, 24); c.lineTo(x, 488); c.stroke(); }
+  for (let y = 0; y < 512; y += 34) { c.beginPath(); c.moveTo(24, y); c.lineTo(1000, y); c.stroke(); }
+  /* 말풍선 아이콘 */
+  c.save();
+  c.translate(140, 190);
+  c.shadowColor = '#9d7bff'; c.shadowBlur = 26;
+  c.strokeStyle = '#c9b8ff'; c.lineWidth = 7;
+  rr(c, -58, -52, 116, 92, 26); c.stroke();
+  c.beginPath(); c.moveTo(-16, 40); c.lineTo(-2, 74); c.lineTo(22, 40); c.closePath(); c.stroke();
+  c.fillStyle = '#eaf6ff'; c.shadowBlur = 14;
+  [ -26, 0, 26 ].forEach((dx) => { c.beginPath(); c.arc(dx, -6, 7, 0, 6.3); c.fill(); });
+  c.restore();
+  /* 글자 */
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#9fc4e2'; c.font = '900 26px Arial, sans-serif';
+  c.fillText('SPACE FPS · FEEDBACK', 236, 108);
+  c.fillStyle = '#ffffff'; c.shadowColor = '#9d7bff'; c.shadowBlur = 22;
+  c.font = '900 54px "Arial Black", Arial, sans-serif';
+  c.fillText(T('의견을 들려주세요'), 236, 175);
+  c.shadowBlur = 0;
+  c.fillStyle = 'rgba(210,232,246,.86)'; c.font = '700 27px Arial, sans-serif';
+  c.fillText(T('이 게임을 더 좋게 만드는 데 도움이 됩니다'), 236, 232);
+  /* 별 5개 */
+  c.font = '900 56px Arial, sans-serif'; c.fillStyle = '#ffcf5c'; c.shadowColor = '#ffcf5c'; c.shadowBlur = 16;
+  c.fillText('★★★★★', 236, 315);
+  c.shadowBlur = 0;
+  c.fillStyle = 'rgba(157,123,255,.9)'; c.font = '900 30px Arial, sans-serif';
+  c.fillText(T('E 로 피드백 보내기'), 236, 392);
+  c.fillStyle = 'rgba(143,182,216,.75)'; c.font = '700 22px Arial, sans-serif';
+  c.fillText('BUG · GAMEPLAY · GRAPHICS · BALANCE · UI · SOUND', 236, 442);
+  return texFrom(cv);
+}
+function buildFeedbackBooth() {
+  const X = 7.2, Z = 9.6;
+  const grp = new THREE.Group();
+  grp.position.set(X, 0, Z);
+  grp.rotation.y = Math.PI;        // 패널이 출입구(남쪽 스폰)를 바라본다
+  LB.g.add(grp);
+  /* 발판 */
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 44), MAT.metal(0x1c2440, 0.5, 0.6, 0x9d7bff, 0.05));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; grp.add(disc);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 52), MAT.glow(0x9d7bff, 0.5));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.036; grp.add(ring);
+  const inner = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.0, 40), MAT.glow(0x38e8ff, 0.3));
+  inner.rotation.x = -Math.PI / 2; inner.position.y = 0.042; grp.add(inner);
+  /* 뒤편 패널 + 안내 화면 */
+  const back = boxMesh(4.6, 3.5, 0.22, MAT.metal(0x1b2130, 0.5, 0.5, 0x9d7bff, 0.07));
+  back.position.set(0, 1.75, 1.55); grp.add(back);
+  addCollider(LB.W.colliders, X, Z - 1.55, 4.6, 3.5, 0.22);
+  const scrMat = new THREE.MeshBasicMaterial({ map: feedbackScreenTexture() });
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.95), scrMat);
+  scr.position.set(0, 1.92, 1.42); scr.rotation.y = Math.PI; grp.add(scr);
+  const sign = neonSign('FEEDBACK', 0x9d7bff, { w: 4.2, size: 108, lightI: 20, lightD: 13 });
+  sign.position.set(0, 3.22, 1.4); sign.rotation.y = Math.PI; grp.add(sign);
+  /* 입력 콘솔 */
+  const post = boxMesh(0.95, 1.02, 0.6, MAT.metal(0x232c3c, 0.45, 0.5, 0x9d7bff, 0.05));
+  post.position.set(-2.0, 0.51, 0.72); grp.add(post);
+  addCollider(LB.W.colliders, X + 2.0, Z - 0.72, 0.95, 1.02, 0.6);
+  const kbd = boxMesh(0.82, 0.06, 0.34, MAT.dark(0x2a3340));
+  kbd.position.set(-2.0, 1.06, 0.72); grp.add(kbd);
+  const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), holoMaterial(0x38e8ff, { opacity: 0.85, scan: 26, speed: 2.2 }));
+  scr2.position.set(-2.0, 1.42, 0.66); scr2.rotation.x = -0.55; grp.add(scr2);
+  /* 떠 있는 말풍선 홀로그램 + 후광 */
+  const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: feedbackBubbleTexture(), transparent: true, depthWrite: false }));
+  bubble.scale.set(1.05, 1.05, 1); bubble.position.set(-2.0, 2.35, 0.55); grp.add(bubble);
+  const halo = glowSprite(0x9d7bff, 3.6, 0.22); halo.position.set(0, 1.9, 0.9); grp.add(halo);
+  const light = new THREE.PointLight(0x9d7bff, 50, 13, 2); light.position.set(0, 2.6, 1.0); grp.add(light);
+  const pad = { kind: 'feedback', id: 'feedback-pad', name: '피드백', x: X, z: Z, r: 1.85, grp, ring, inner, bubble, sign, light, halo, screen: scr };
+  lobbyPads.push(pad);
+  feedbackBooth = { grp, pad };
+  return feedbackBooth;
+}
+
+/* ---------------- 오프라인 큐 ---------------- */
+function fbQueueRead() {
+  const q = LS.getJSON(FB_QUEUE_KEY, []);
+  return Array.isArray(q) ? q.filter((x) => x && typeof x === 'object').slice(-20) : [];
+}
+function fbQueueWrite(list) { LS.setJSON(FB_QUEUE_KEY, list.slice(-20)); }
+function fbQueuePush(payload) {
+  const q = fbQueueRead();
+  q.push(Object.assign({}, payload, { at: Date.now() }));
+  fbQueueWrite(q);
+  return q.length;
+}
+
+/* ---------------- 네트워크 ---------------- */
+function fbTimeout(ms) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const id = setTimeout(() => { if (ctl) ctl.abort(); }, ms);
+  return { signal: ctl ? ctl.signal : undefined, done: () => clearTimeout(id) };
+}
+async function fbPost(payload) {
+  const t = fbTimeout(7000);
+  try {
+    const res = await fetch(FB_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: t.signal,
+      credentials: 'omit',
+      cache: 'no-store'
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) return { ok: false, status: res.status, error: (data && data.error) || 'http_' + res.status };
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: 'network' };
+  } finally { t.done(); }
+}
+let fbFlushing = false;
+async function flushFeedbackQueue(quiet) {
+  if (fbFlushing || !navigator.onLine) return;
+  let q = fbQueueRead();
+  if (!q.length) return;
+  fbFlushing = true;
+  try {
+    while (q.length) {
+      const r = await fbPost(q[0]);
+      if (r.ok) { q.shift(); fbQueueWrite(q); continue; }
+      break;   // 레이트리밋·오프라인: 다음 기회에 다시 시도
+    }
+  } finally { fbFlushing = false; }
+  if (!quiet) updateFbQueueNote();
+}
+
+/* ---------------- 화면 ---------------- */
+function initFeedbackUI() {
+  const stars = $('#fbStars');
+  if (stars) {
+    stars.innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button');
+      b.className = 'fbStar';
+      b.dataset.star = String(i);
+      b.type = 'button';
+      b.textContent = '★';
+      b.setAttribute('aria-label', i + ' / 5');
+      stars.appendChild(b);
+    }
+    stars.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.fbStar');
+      if (!b) return;
+      FB.rating = Number(b.dataset.star) || 5;
+      renderFeedbackForm(true);
+      Sound.init(); Sound.ui();
+    });
+  }
+  const cats = $('#fbCats');
+  if (cats) {
+    cats.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.fbCat');
+      if (!b) return;
+      FB.cat = b.dataset.cat || 'other';
+      renderFeedbackForm(true);
+      Sound.init(); Sound.ui();
+    });
+  }
+  const text = $('#fbText');
+  if (text) text.addEventListener('input', updateFbCount);
+  const send = $('#fbSend'); if (send) send.addEventListener('click', submitFeedback);
+  const close = $('#fbClose'); if (close) close.addEventListener('click', closeFeedback);
+  const box = $('#feedback');
+  if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeFeedback(); });
+  const ref = $('#fbAdminRefresh'); if (ref) ref.addEventListener('click', () => loadFeedbackInbox(true));
+  renderFeedbackForm(false);
+}
+
+function renderFeedbackForm(keepText) {
+  const stars = $('#fbStars');
+  if (stars) Array.from(stars.children).forEach((b, i) => b.classList.toggle('on', i < FB.rating));
+  const rv = $('#fbRatingVal'); if (rv) rv.textContent = FB.rating + ' / 5';
+  const cats = $('#fbCats');
+  if (cats) {
+    const sig = FB.cat + '|' + I18N.lang;
+    if (cats.dataset.sig !== sig) {
+      cats.dataset.sig = sig;
+      cats.innerHTML = FB_CATS.map((k) => `<button type="button" class="fbCat${k === FB.cat ? ' on' : ''}" data-cat="${k}">${FB_CAT_LABEL[k]}</button>`).join('');
+    } else {
+      Array.from(cats.children).forEach((b) => b.classList.toggle('on', b.dataset.cat === FB.cat));
+    }
+  }
+  if (!keepText) { /* 텍스트는 사용자가 입력한 값을 건드리지 않는다 */ }
+  updateFbCount();
+}
+function updateFbCount() {
+  const t = $('#fbText'), c = $('#fbCount'), v = $('#fbRatingVal');
+  if (c && t) c.textContent = Array.from(t.value || '').length + ' / 600';
+  if (v) v.textContent = FB.rating + ' / 5';
+}
+function setFbStatus(msg, kind) {
+  const el = $('#fbStatus');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = kind || '';
+}
+function updateFbQueueNote() {
+  const n = fbQueueRead().length;
+  if (!n) return;
+  setFbStatus('지금은 서버에 보낼 수 없어요. 이 기기에 저장해 두었다가 나중에 보낼게요.', 'warn');
+}
+
+function openFeedback(force) {
+  if (FB.open) return false;
+  if (!force && Date.now() < FB.cooldownUntil) return false;
+  if (!currentAccount()) return false;
+  FB.open = true;
+  FB.armed = false;
+  resetCountdown(true);
+  const box = $('#feedback');
+  if (box) box.classList.remove('hidden');
+  document.body.classList.add('feedbackOn');
+  renderFeedbackForm(true);
+  setFbStatus('');
+  const admin = isAdminAccount(currentAccount());
+  const adm = $('#fbAdmin');
+  if (adm) adm.classList.toggle('hidden', !admin);
+  if (admin) loadFeedbackInbox(false);
+  flushFeedbackQueue(true).then(() => { if (FB.open) updateFbQueueNote(); });
+  try { if (!TOUCH) $('#fbText').focus({ preventScroll: true }); } catch (_) {}
+  return true;
+}
+function closeFeedback() {
+  if (!FB.open) return;
+  FB.open = false;
+  FB.cooldownUntil = Date.now() + 1200;
+  document.body.classList.remove('feedbackOn');
+  const box = $('#feedback');
+  if (box) box.classList.add('hidden');
+  try { $('#fbText').blur(); } catch (_) {}
+}
+function feedbackPayload() {
+  const acc = currentAccount();
+  const text = ($('#fbText') || {}).value || '';
+  return {
+    rating: FB.rating,
+    category: FB.cat,
+    text: Array.from(String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, 600).join(''),
+    nick: acc ? acc.nick : 'Anonymous',
+    lang: I18N.lang,
+    ver: FB_VER
+  };
+}
+async function submitFeedback() {
+  if (FB.sending) return;
+  const payload = feedbackPayload();
+  if (Array.from(payload.text).length < 2) {
+    setFbStatus('보낼 내용을 조금만 더 적어 주세요.', 'warn');
+    try { $('#fbText').focus({ preventScroll: true }); } catch (_) {}
+    return;
+  }
+  FB.sending = true;
+  const btn = $('#fbSend');
+  if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+  setFbStatus('');
+  const r = await fbPost(payload);
+  FB.sending = false;
+  if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
+  if (r.ok) {
+    setFbStatus('보냈어요. 고마워요!', 'good');
+    Sound.init(); Sound.buy();
+    const t = $('#fbText'); if (t) t.value = '';
+    updateFbCount();
+    if (FB.inbox) loadFeedbackInbox(true);
+    setTimeout(() => { if (FB.open) closeFeedback(); }, 1100);
+    return;
+  }
+  if (r.error === 'rate_limited') {
+    setFbStatus('메시지를 너무 빨리 보냈어요. 잠시 뒤 서버가 다시 연결됩니다.', 'warn');
+    Sound.deny && Sound.deny();
+    return;
+  }
+  const n = fbQueuePush(payload);
+  setFbStatus('지금은 서버에 보낼 수 없어요. 이 기기에 저장해 두었다가 나중에 보낼게요.', 'warn');
+}
+
+/* ---------------- 어드민: 받은 피드백 ---------------- */
+async function loadFeedbackInbox(force) {
+  const list = $('#fbAdminList');
+  if (!list) return;
+  if (!isAdminAccount(currentAccount())) return;
+  if (!force && FB.inbox && Date.now() - FB.adminLoadedAt < 20000) { renderFeedbackInbox(); return; }
+  list.innerHTML = '<div class="fbEmpty">불러오는 중…</div>';
+  const t = fbTimeout(7000);
+  try {
+    const res = await fetch(FB_URL + '?limit=40&t=' + Date.now(), { cache: 'no-store', credentials: 'omit', signal: t.signal });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data && data.error || 'http ' + res.status);
+    FB.inbox = data;
+    FB.adminLoadedAt = Date.now();
+    renderFeedbackInbox();
+  } catch (e) {
+    list.innerHTML = '<div class="fbEmpty">불러오지 못했어요.</div>';
+  } finally { t.done(); }
+}
+function feedbackCategoryLabel(k) {
+  const ko = FB_CAT_LABEL[k] || k;
+  return I18N.lang === 'ko' ? ko : translateCat(k);
+}
+function translateCat(k) {
+  const en = { bug: 'Bug', gameplay: 'Gameplay', graphics: 'Graphics', balance: 'Balance', ui: 'UI', audio: 'Sound', other: 'Other' };
+  return en[k] || k;
+}
+function renderFeedbackInbox() {
+  const list = $('#fbAdminList');
+  if (!list) return;
+  const items = (FB.inbox && FB.inbox.items) || [];
+  if (!items.length) { list.innerHTML = '<div class="fbEmpty">아직 받은 피드백이 없어요.</div>'; return; }
+  list.innerHTML = items.map((it) => {
+    const stars = '★'.repeat(Math.max(0, Math.min(5, it.rating | 0))) + '☆'.repeat(5 - Math.max(0, Math.min(5, it.rating | 0)));
+    const when = fbWhen(it.at);
+    return '<div class="fbItem">'
+      + '<div class="fbItemTop"><span class="fbItemStars">' + stars + '</span><span>' + escapeHTML(feedbackCategoryLabel(it.category)) + '</span><span>' + escapeHTML(it.nick || '—') + '</span></div>'
+      + '<div class="fbItemText">' + escapeHTML(it.text || '') + '</div>'
+      + '<div class="fbItemMeta">' + escapeHTML(when) + ' · ' + escapeHTML((it.lang || '').toUpperCase()) + ' · ' + escapeHTML(it.ver || '') + ' · #' + it.id + '</div>'
+      + '</div>';
+  }).join('');
+}
+function fbWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (FB.open) { closeFeedback(); return true; }
   const cf = $('#confirm');
   if (cf && !cf.classList.contains('hidden')) { closeConfirm(); return true; }
   const nr = $('#netRoom');
@@ -6435,6 +7714,30 @@ function renderLobby() {
   sb.classList.toggle('battle', G.mode === 'battle');
   sb.classList.toggle('duel', isDuel());
 }
+
+/* ---------------- 언어 전환 시 화면·3D 간판 다시 그리기 ---------------- */
+function refreshLanguageUI() {
+  try { hydrateIcons(); } catch (e) {}
+  if (!currentAccount()) { renderHome(); return; }
+  if (G.phase === 'home') { renderHome(); return; }
+  if (G.phase === 'lobby') {
+    if (!TRAIN.inside && !INTRO.active) {
+      buildLobbyWorld();
+      lobbyPeers.clear();
+      if (netConnected()) syncLobbyPeers();
+      refreshLobbyWeapon();
+      updateLobbyStage();
+      refreshShowcaseCards();
+    }
+    renderLobby();
+    updateLobbyNetChip();
+    if (WR.open) renderWardrobe();
+    if (FB.open) { renderFeedbackForm(true); if (isAdminAccount(currentAccount())) renderFeedbackInbox(); }
+    return;
+  }
+  if (G.phase === 'paused' && typeof buildPauseStats === 'function') { try { buildPauseStats(); } catch (e) {} }
+}
+window.addEventListener('spacefps:lang', refreshLanguageUI);
 
 /* ---------------- LOBBY 3D STAGE (걸어다니는 로비 맵) ---------------- */
 const lobbyScene = new THREE.Scene();
@@ -6883,9 +8186,9 @@ function mapCardCanvas(map) {
   c.fillStyle = hexCol(map.pal.accent); c.fillRect(0, 262, 512, 4);
   c.textAlign = 'left'; c.textBaseline = 'middle';
   c.fillStyle = '#f0fbff'; c.font = '900 36px ' + NEON_FONT;
-  c.fillText(map.name, 18, 296);
+  c.fillText(T(map.name), 18, 296);
   c.fillStyle = hexCol(map.pal.accent); c.font = '700 21px Arial, sans-serif';
-  c.fillText(map.hint, 18, 326);
+  c.fillText(T(map.hint), 18, 326);
   return cv;
 }
 function applyPreviewToStands(id) {
@@ -6906,7 +8209,7 @@ function globeTitleCanvas() {
   c.clearRect(0, 0, 1024, 256);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   let size = 150;
-  const txt = 'PICKLE FPS';
+  const txt = 'SPACE FPS';
   c.font = 'italic 900 ' + size + 'px "Arial Black", Impact, Arial, sans-serif';
   while (c.measureText(txt).width > 900 && size > 60) {
     size -= 4; c.font = 'italic 900 ' + size + 'px "Arial Black", Impact, Arial, sans-serif';
@@ -7211,7 +8514,7 @@ function buildMainHall() {
   sW.position.set(R.x0 + 0.75, 6.5, 2); sW.rotation.y = Math.PI / 2; LB.g.add(sW);
   const sT = neonSign('TRAINING', 0x38e8ff, { w: 5.8 });
   sT.position.set(R.x1 - 0.75, 6.5, 2); sT.rotation.y = -Math.PI / 2; LB.g.add(sT);
-  const sP = neonSign('PICKLE FPS', 0x38e8ff, { w: 9.6, size: 118 });
+  const sP = neonSign('SPACE FPS', 0x38e8ff, { w: 9.6, size: 118 });
   sP.position.set(0, 6.6, R.z1 - 0.8); sP.rotation.y = Math.PI; LB.g.add(sP);
   // 중앙 홀로그램 지구본 + PICKLE FPS 타이틀
   LB.W.globe = buildHoloGlobe(0, 4.1, 2.2, 1.78);
@@ -7353,7 +8656,7 @@ function buildAdminShrine() {
   const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.014, 8, 40), MAT.glow(0xff3df0, 0.6));
   ringB.rotation.x = Math.PI / 2; ringB.position.y = 2.6; grp.add(ringB);
   // 필기체 이름 + 부제
-  const tag = scriptLabel(weaponEn(ADMIN_WEAPON_ID), w.color, 3.6, 'ADMIN ONLY · 어드민 전용 초월 캐논');
+  const tag = scriptLabel(weaponEn(ADMIN_WEAPON_ID), w.color, 3.6, T('ADMIN ONLY · 어드민 전용 초월 캐논'));
   tag.position.set(0, 3.75, 0.2); grp.add(tag);
   // 조명
   const lamp = new THREE.PointLight(0xffd166, 60, 16, 2);
@@ -7361,7 +8664,7 @@ function buildAdminShrine() {
   const lamp2 = new THREE.PointLight(0x22e8ff, 30, 12, 2);
   lamp2.position.set(0, 1.6, -1.2); grp.add(lamp2);
   // 홀로그램 카드
-  const cardMat = new THREE.MeshBasicMaterial({ map: holoCardTexture(weaponEn(ADMIN_WEAPON_ID), '보유', w.color, w.name), transparent: true, depthWrite: false });
+  const cardMat = new THREE.MeshBasicMaterial({ map: holoCardTexture(weaponEn(ADMIN_WEAPON_ID), T('보유'), w.color, T(w.name)), transparent: true, depthWrite: false });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), cardMat);
   card.position.set(0, 3.45, 0.95); card.rotation.y = Math.PI; grp.add(card);
   const pad = { kind: 'showcase', id: 'show-' + ADMIN_WEAPON_ID, weapon: ADMIN_WEAPON_ID, name: w.name, price: 0, x: X, z: Z, r: 2.4, grp, mdl, card, cardMat, color: w.color, spin: 0.5, near: 0, admin: true, mdlY: 2.15, cardY: 3.45 };
@@ -7415,7 +8718,7 @@ function buildWardrobeBooth() {
   scr.position.set(0, 2.42, 1.43); scr.rotation.y = Math.PI; grp.add(scr);
   const s = neonSign('WARDROBE', 0xffc04d, { w: 4.6, size: 120 });
   s.position.set(0, 3.02, 1.4); s.rotation.y = Math.PI; grp.add(s);
-  const sub = labelSprite('옷장 · E 로 열기', 0xffc04d, 2.6);
+  const sub = labelSprite(T('옷장 · E 로 열기'), 0xffc04d, 2.6);
   sub.scale.multiplyScalar(0.6); sub.position.set(0, 2.06, 1.34); sub.rotation.y = Math.PI; grp.add(sub);
   /* 마네킹 2대 — 모자·상의가 천천히 돌아간다 */
   const spin = [];
@@ -7452,7 +8755,7 @@ function buildWardrobeBooth() {
   });
   const lamp = new THREE.PointLight(0xffd166, 46, 14, 2);
   lamp.position.set(0, 3.0, 0.9); grp.add(lamp);
-  lobbyPads.push({ kind: 'wardrobe', id: 'wardrobe-pad', name: '옷장', x: X, z: Z, r: 2.1 });
+  lobbyPads.push({ kind: 'wardrobe', id: 'wardrobe-pad', name: T('옷장'), x: X, z: Z, r: 2.1 });
   LB.W.wardrobeSpin = spin;
   wardrobeBooth = { grp, ring };
   return wardrobeBooth;
@@ -7491,7 +8794,7 @@ function buildShowcase(ctx, x, z, rotY, wid, idx) {
   // 표시등
   const glow = glowSprite(w.color, 2.3, 0.36); glow.position.set(0, 1.7, 0); grp.add(glow);
   // 이름·가격 홀로그램 카드
-  const priceLabel = owned ? (acc && acc.equipped === wid ? '장착 중' : '보유') : '₵ ' + fmt(w.price);
+  const priceLabel = owned ? (acc && acc.equipped === wid ? T('장착 중') : T('보유')) : '₵ ' + fmt(w.price);
   const cardTex = holoCardTexture(weaponEn(wid), priceLabel, w.color, w.name);
   const cardMat = new THREE.MeshBasicMaterial({ map: cardTex, transparent: true, depthWrite: false });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.05), cardMat);
@@ -7624,24 +8927,24 @@ function buildDuelsHall() {
     addCollider(LB.W.colliders, R.x1 - 0.95, z, 1.15, 2.4, 2.5);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.25), holoMaterial(t.color, { opacity: 0.85, scan: 30, speed: 2.6 }));
     scr.position.set(R.x1 - 1.55, 2.7, z); scr.rotation.y = -Math.PI / 2; LB.g.add(scr);
-    const lbl = labelSprite(t.label, t.color, 1.9);
+    const lbl = labelSprite(T(t.label), t.color, 1.9);
     lbl.position.set(R.x1 - 1.6, 4.0, z); LB.g.add(lbl);
     const pad = boxMesh(2.6, 0.1, 2.3, new THREE.MeshStandardMaterial({ color: 0x14263a, metalness: 0.5, roughness: 0.4, emissive: t.color, emissiveIntensity: 0.3 }));
     pad.position.set(R.x1 - 2.9, 0.06, z); LB.g.add(pad);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 6, 30), MAT.glow(t.color, 0.8));
     ring.rotation.x = Math.PI / 2; ring.position.set(R.x1 - 2.9, 0.14, z); LB.g.add(ring);
-    lobbyPads.push({ kind: 'mode', id: 'mode-' + t.mode, mode: t.mode, x: R.x1 - 2.9, z, r: 1.5, color: t.color, text: t.label, ring });
+    lobbyPads.push({ kind: 'mode', id: 'mode-' + t.mode, mode: t.mode, x: R.x1 - 2.9, z, r: 1.5, color: t.color, text: T(t.label), ring });
   });
   // 난이도 패드 (서쪽 벽)
   [{ diff: 'easy', label: '쉬움', color: 0x4dff9e }, { diff: 'normal', label: '보통', color: 0x38e8ff }, { diff: 'hard', label: '어려움', color: 0xff5a3d }].forEach((t, i) => {
     const z = -18.4 - i * 3.0;
     const pad = boxMesh(2.5, 0.1, 2.2, new THREE.MeshStandardMaterial({ color: 0x14263a, metalness: 0.5, roughness: 0.4, emissive: t.color, emissiveIntensity: 0.3 }));
     pad.position.set(R.x0 + 2.6, 0.06, z); LB.g.add(pad);
-    const lbl = labelSprite(t.label, t.color, 1.8);
+    const lbl = labelSprite(T(t.label), t.color, 1.8);
     lbl.position.set(R.x0 + 2.6, 1.5, z); LB.g.add(lbl);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.04, 6, 28), MAT.glow(t.color, 0.75));
     ring.rotation.x = Math.PI / 2; ring.position.set(R.x0 + 2.6, 0.14, z); LB.g.add(ring);
-    lobbyPads.push({ kind: 'diff', id: 'diff-' + t.diff, diff: t.diff, x: R.x0 + 2.6, z, r: 1.45, color: t.color, text: t.label, ring });
+    lobbyPads.push({ kind: 'diff', id: 'diff-' + t.diff, diff: t.diff, x: R.x0 + 2.6, z, r: 1.45, color: t.color, text: T(t.label), ring });
   });
   // 조명
 }
@@ -7849,7 +9152,7 @@ function buildLobbyWorld() {
   W.colliders.length = 0; W.ramps.length = 0;
   W.def.bounds = { x: 50.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
-  lobbyPads = []; lobbyZone = null; adminShrine = null; wardrobeBooth = null;
+  lobbyPads = []; lobbyZone = null; adminShrine = null; wardrobeBooth = null; feedbackBooth = null;
   TRAIN.targets = []; TRAIN.dummies = []; TRAIN.frags = [];
   lobbyHeldId = null;
   LB.g = lobbyWorldGroup; LB.W = W;
@@ -7869,6 +9172,7 @@ function buildLobbyWorld() {
   lobbyGlowD.position.set(32, 7.8, 0); lobbyGlowD.color.setHex(0xffffff); lobbyGlowD.intensity = 260; lobbyGlowD.distance = 50;
   buildMainHall();
   buildWardrobeBooth();
+  buildFeedbackBooth();
   buildWeaponsRoom();
   buildDuelsHall();
   buildTrainingRoom();
@@ -8463,7 +9767,7 @@ function popCountEl(el) {
 }
 function updateLobbyCountdown(dt) {
   /* 옷장·상점/메뉴 패널·대기실 모달이 열려 있으면 발판 자동 출격을 멈춘다 */
-  const overlayOpen = WR.open || document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')
+  const overlayOpen = FB.open || WR.open || document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')
     || (($('#netRoom') || {}).classList ? !$('#netRoom').classList.contains('hidden') : false);
   if (overlayOpen) {
     if (LOBBY_CD.live) resetCountdown(true);
@@ -8701,6 +10005,7 @@ function lobbyInteract() {
   if (z.kind === 'map') { Sound.ui(); lobbyDeploy(z.map); return true; }
   if (z.kind === 'showcase') { Sound.ui(); showcaseAction(z); return true; }
   if (z.kind === 'wardrobe') { Sound.ui(); openWardrobe(); return true; }
+  if (z.kind === 'feedback') { Sound.ui(); openFeedback(true); return true; }
   if (z.kind === 'mode') { Sound.ui(); G.mode = z.mode; renderLobby(); updateLobbyStage(); toast('모드 · ' + z.text); return true; }
   if (z.kind === 'diff') { Sound.ui(); G.diff = z.diff; renderLobby(); updateLobbyStage(); toast('난이도 · ' + z.text); return true; }
   return false;
@@ -8738,7 +10043,7 @@ function refreshShowcaseCards() {
     const owned = acc.owned.includes(w.id);
     const label = owned ? (acc.equipped === w.id ? '장착 중' : '보유') : '₵ ' + fmt(w.price);
     if (p.cardMat.map) p.cardMat.map.dispose();
-    p.cardMat.map = holoCardTexture(weaponEn(w.id), label, w.color, w.name);
+    p.cardMat.map = holoCardTexture(weaponEn(w.id), label, w.color, T(w.name));
     p.cardMat.needsUpdate = true;
   });
 }
@@ -9125,7 +10430,7 @@ function updateLobbyAnim(dt, t) {
     lobbyRoom = room;
     const tag = $('#lobbyRoomTag');
     if (tag) {
-      tag.textContent = ROOM_LABEL[room];
+      tag.textContent = T(ROOM_LABEL[room]);
       tag.classList.add('show');
       clearTimeout(tag._t);
       tag._t = setTimeout(() => tag.classList.remove('show'), 1800);
@@ -9186,6 +10491,15 @@ function updateLobbyAnim(dt, t) {
   }
   const prevZone = lobbyZone;
   lobbyZone = best;
+  /* 피드백 발판: 서 있으면 잠시 뒤 창이 열리고, 닫은 뒤에는 발판에서 내려야 다시 열린다 */
+  if (best && best.kind === 'feedback') {
+    if (FB.standStart == null) FB.standStart = now();
+    FB.standT = now() - FB.standStart;   // 프레임레이트와 상관없이 실제로 서 있던 시간
+    if (FB.armed !== false && !FB.open && FB.standT > 0.9) openFeedback(true);
+  } else {
+    FB.standT = 0; FB.standStart = null;
+    if (!FB.open) FB.armed = true;
+  }
   if (best && best !== prevZone) {
     if (best.kind === 'mode' && best.mode !== G.mode) { G.mode = best.mode; Sound.ui(); renderLobby(); updateLobbyStage(); }
     else if (best.kind === 'diff' && best.diff !== G.diff) { G.diff = best.diff; Sound.ui(); renderLobby(); updateLobbyStage(); }
@@ -9199,13 +10513,14 @@ function updateLobbyAnim(dt, t) {
     else if (best.kind === 'diff') txt = '난이도 · ' + best.text + ' 선택됨';
     else if (best.kind === 'showcase') txt = best.name + ' — E 로 구매·장착';
     else if (best.kind === 'wardrobe') txt = '옷장 — E 로 모자·상의·바지 구매·장착';
+    else if (best.kind === 'feedback') txt = '피드백 — E 로 의견을 보내 주세요';
     const hint = $('#lobbyHint');
-    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'map'); }
+    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'map' || best.kind === 'feedback'); }
   } else {
     const hint = $('#lobbyHint'); if (hint) hint.classList.remove('show');
   }
   const act = $('#btnLobbyAct');
-  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'map' || best.kind === 'wardrobe'));
+  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'map' || best.kind === 'wardrobe' || best.kind === 'feedback'));
   if (lobbyRoom === 'duels' && !previewsDone && !previewsRunning) buildMapPreviews();
   updateWeaponCardUI();
   updateLobbyCountdown(dt);
@@ -9295,6 +10610,16 @@ function updateLobbyAnim(dt, t) {
         adminShrine.ringB.rotation.z -= dt * 0.42;
         adminShrine.halo.material.opacity = 0.2 + Math.abs(Math.sin(t * 1.4)) * 0.16;
       }
+    }
+    if (pad.kind === 'feedback') {
+      if (pad.ring) pad.ring.rotation.z += dt * 0.4;
+      if (pad.inner) pad.inner.rotation.z -= dt * 0.7;
+      if (pad.bubble) {
+        pad.bubble.position.y = 4.0 + Math.sin(t * 1.5) * 0.09;
+        pad.bubble.material.opacity = 0.72 + Math.abs(Math.sin(t * 1.2)) * 0.28;
+      }
+      if (pad.halo) pad.halo.material.opacity = 0.16 + Math.abs(Math.sin(t * 1.4)) * 0.14;
+      if (pad.light) pad.light.intensity = (lobbyZone === pad ? 62 : 44) + Math.sin(t * 3.4) * 8;
     }
     if (pad.kind === 'map') {
       if (pad.ring) pad.ring.rotation.z += dt * 0.35;
@@ -13320,8 +14645,11 @@ function initLobbyV5UI() {
 
 /* ---------------- BOOT ---------------- */
 function boot() {
+  I18N.init();
   applyQuality(SETTINGS.quality);
   hydrateIcons();
+  initFeedbackUI();
+  setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
   renderHome();
   buildLobbyWorld();
@@ -13361,8 +14689,9 @@ function boot() {
 }
 
 /* ---------------- TEST / DEBUG API ---------------- */
+window.__i18n = I18N;
 window.__fps = {
-  version: '6.1',
+  version: '6.2',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
@@ -13468,6 +14797,9 @@ window.__fps = {
     if (on === false) return closeWardrobe();
     return openWardrobe(slot);
   },
+  endRunNow(died) { finalizeRun(false, !!died); return G.phase; },
+  hurt(n) { damagePlayer(Number(n) || 10); return G.player.hp; },
+  toastMsg(msg) { toast(msg); return true; },
   start(mode) {
     if (mode) G.mode = mode;
     startGame();
@@ -13528,6 +14860,7 @@ window.__fps = {
     damageFighter(f, dmg, false, by);
     return Math.round(f.hp);
   },
+  renderNow(t) { if (G.phase === 'lobby') updateLobbyAnim(t || 0.016, now()); render(); return true; },
   step(sec) {
     let left = Math.min(Number(sec) || 0, 120);
     const dt = 1 / 60;
@@ -13768,6 +15101,19 @@ window.__fps = {
     setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })), 60);
   },
   lobbyInfo() { return lobbyInfo(); },
+  /* ---- 피드백 검증용 ---- */
+  feedback: {
+    open(force) { return openFeedback(force !== false); },
+    close() { return closeFeedback(); },
+    send() { return submitFeedback(); },
+    state() { return { open: FB.open, rating: FB.rating, cat: FB.cat, armed: FB.armed, standT: +(FB.standT || 0).toFixed(2), queue: fbQueueRead().length, inbox: FB.inbox ? (FB.inbox.items || []).length : null, status: ((document.getElementById('fbStatus') || {}).textContent || ''), booth: feedbackBooth ? { x: feedbackBooth.pad.x, z: feedbackBooth.pad.z, r: feedbackBooth.pad.r } : null, pads: lobbyPads.filter((p) => p.kind === 'feedback').length }; },
+    setRating(n) { FB.rating = Math.max(1, Math.min(5, Number(n) || 5)); renderFeedbackForm(true); },
+    setCat(c) { FB.cat = c; renderFeedbackForm(true); },
+    text(v) { const t = $('#fbText'); if (t) t.value = v; updateFbCount(); },
+    lang() { return I18N.lang; },
+    setLang(l) { I18N.setLang(l); },
+    inbox() { return loadFeedbackInbox(true); }
+  },
   lobbyTeleport(x, z) { const s = findFreeStart(x, z, lobbyPlayer.radius); lobbyPlayer.pos.set(s.x, 0, s.z); lobbyPlayer.pos.y = getGroundHeightAt(s.x, s.z, 4); lobbyPlayer.vy = 0; return { x: lobbyPlayer.pos.x, z: lobbyPlayer.pos.z }; },
   lobbyHold(keysObj, sec) {
     const dt = 1 / 60;

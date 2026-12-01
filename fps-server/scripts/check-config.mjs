@@ -29,14 +29,23 @@ assert.ok(migration, 'migrations 가 필요합니다');
 assert.deepEqual(migration.new_sqlite_classes, ['GameRoom'], '무료 요금제는 new_sqlite_classes 여야 합니다');
 assert.equal(migration.tag, 'v1');
 
+// 피드백 저장소(FeedbackRoom)도 SQLite 기반 클래스로 등록되어 있어야 합니다.
+const feedbackBinding = config.durable_objects?.bindings?.find((b) => b.name === 'FEEDBACK');
+assert.ok(feedbackBinding, 'FEEDBACK Durable Object 바인딩이 필요합니다');
+assert.equal(feedbackBinding.class_name, 'FeedbackRoom');
+const feedbackMigration = config.migrations?.find((m) => (m.new_sqlite_classes || []).includes('FeedbackRoom'));
+assert.ok(feedbackMigration, 'FeedbackRoom 은 new_sqlite_classes 마이그레이션에 있어야 합니다');
+assert.notEqual(feedbackMigration.tag, 'v1', 'FeedbackRoom 은 v1 이후의 새 마이그레이션 태그로 추가하세요');
+
 // main 파일이 실제로 GameRoom 을 내보내는지
 const mod = await import(resolve(root, config.main));
 assert.equal(typeof mod.default?.fetch, 'function', 'Worker 기본 내보내기에 fetch 가 있어야 합니다');
 assert.equal(typeof mod.GameRoom, 'function', 'GameRoom 클래스가 내보내져 있어야 합니다');
+assert.equal(typeof mod.FeedbackRoom, 'function', 'FeedbackRoom 클래스가 내보내져 있어야 합니다');
 
 console.log('wrangler.jsonc OK:', {
   name: config.name,
   compatibility_date: config.compatibility_date,
   maxPlayers: config.vars?.MAX_PLAYERS,
-  migration: migration.tag + '/new_sqlite_classes'
+  migration: config.migrations.map((m) => m.tag + '/new_sqlite_classes:' + (m.new_sqlite_classes || []).join(',')).join(' + ')
 });

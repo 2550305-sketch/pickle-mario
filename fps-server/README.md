@@ -1,4 +1,4 @@
-# 피클 FPS 실시간 서버
+# 피클 FPS / Space FPS 실시간 서버
 
 피클 FPS의 **친구 온라인 대전(1대1 · 2대2 · 난투)** 을 위한 실시간 서버입니다.
 Cloudflare Workers + Durable Objects로 돌아가고, **무료 요금제**에서도 쓸 수 있습니다.
@@ -173,3 +173,18 @@ fps-server/
 ├─ test/                   단위 테스트 + workerd 통합 테스트
 └─ PROTOCOL.md             메시지 규격과 게임 코드 연결 방법
 ```
+
+## 10. 피드백 API (v6.2)
+
+게임 메인 홀의 `FEEDBACK` 발판이 보내는 플레이어 의견을 저장합니다.
+
+| 경로 | 메서드 | 설명 |
+|---|---|---|
+| `/feedback` | `POST` | `{ rating(1~5), category, text(2~600자), nick, lang, ver }` 저장 → `201 {ok, id, count}` |
+| `/feedback` | `GET` | 최근 피드백 목록 `{ok, count, limit, items[]}` (`?limit=1~50`, 기본 50) |
+| `/feedback/status` | `GET` | 저장된 개수 |
+
+- 저장소는 `FeedbackRoom` Durable Object 의 **SQLite**(`ctx.storage.sql`, `feedback` 테이블)입니다. 무료 요금제에서도 동작합니다.
+- 방어: 카테고리 화이트리스트(`bug, gameplay, graphics, balance, ui, audio, other`) · 본문 600자 · **IP 해시 기준 15분에 5건** 레이트리밋 · 오래된 기록은 1,000건까지만 유지. IP 원문은 저장하지 않습니다.
+- `wrangler.jsonc` 에 `FEEDBACK` 바인딩과 `v2/new_sqlite_classes: ["FeedbackRoom"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
+- 테스트: `node --test test/feedback.test.mjs test/worker.test.mjs`
