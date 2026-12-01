@@ -56,14 +56,18 @@ export default {
       if (!env || !env.FEEDBACK) {
         return jsonResponse({ ok: false, error: 'feedback_unavailable' }, 503);
       }
-      const stub = env.FEEDBACK.get(env.FEEDBACK.idFromName('FEEDBACK'));
-      const target = new URL('https://feedback.internal' + path);
-      url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
-      return stub.fetch(new Request(target.toString(), {
-        method,
-        headers: request.headers,
-        body: method === 'POST' ? await request.text() : undefined
-      }));
+      try {
+        const stub = env.FEEDBACK.get(env.FEEDBACK.idFromName('FEEDBACK'));
+        const target = new URL('https://feedback.internal' + path);
+        url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+        return await stub.fetch(new Request(target.toString(), {
+          method,
+          headers: request.headers,
+          body: method === 'POST' ? await request.text() : undefined
+        }));
+      } catch (e) {
+        return jsonResponse({ ok: false, error: 'feedback_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
     }
 
     // WebSocket 연결: 방 코드별 Durable Object 로 그대로 넘깁니다.
