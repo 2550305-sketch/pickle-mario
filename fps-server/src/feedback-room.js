@@ -154,6 +154,7 @@ export class FeedbackRoom {
       return jsonResponse({ ok: false, error: parsed.error, categories: FEEDBACK_CATEGORIES, textMax: FEEDBACK_TEXT_MAX }, 400);
     }
     const v = parsed.value;
+    if (!v.country) v.country = String(request.headers.get('CF-IPCountry') || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
     const t = this.now();
     const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'anonymous';
     const ipHash = await hashIp(ip, this.env.FEEDBACK_SALT || 'space-fps');
