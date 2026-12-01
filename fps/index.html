@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v5.4 — 소버린 오메가 공중 부양 재장전 · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
+<title>피클 FPS v5.4.1 — 소버린 오메가 재장전 "팡!" 폭발 모션 · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&display=swap" rel="stylesheet" />
@@ -1627,8 +1627,9 @@ const Sound = (() => {
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.1, t + d * 0.45);
-      g.gain.exponentialRampToValueAtTime(0.14, t + d * 0.84);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(0.14, t + d * 0.78);
+      g.gain.exponentialRampToValueAtTime(0.045, t + d * 0.815);   // 팡! 직전 숨 고르기
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.86);
       o.connect(g); g.connect(master);
       o.start(t); o.stop(t + d + 0.05);
       for (let i = 0; i < 6; i++) {
@@ -1636,10 +1637,37 @@ const Sound = (() => {
         metalRing(1150 + i * 270, at, 0.16, 0.045 + i * 0.008, 2.2);
         metalBurst(0.05, at, 2500 + i * 420, 2.4, 0.08, 6200);
       }
-      metalRing(2380, t + d * 0.78, 0.22, 0.085, 0.55);
-      tone(860, 0.26, 0.09, 'sine', 1720, t + d * 0.8, 0.03);
+      metalRing(2380, t + d * 0.74, 0.2, 0.08, 0.5);
+      tone(860, 0.24, 0.09, 'sine', 1820, t + d * 0.76, 0.03);
+      tone(240, 0.22, 0.05, 'sawtooth', 1500, t + d * 0.64);        // 모이는 상승음 — 팡! 으로 이어진다
       noise(0.14, 0.12, 5200, 2.2, 'highpass', t + d * 0.18);
-      mechThump(t + d * 0.86, 0.2, 150, 62);
+    },
+    /* 소버린 오메가 — 재장전 완료 "팡!" 임팩트 (에너지가 터지는 한 방) */
+    sovereignBurst() {
+      if (!ctx || muted) return;
+      const t = ctx.currentTime;
+      // ① 저역 폭발 — 아래로 떨어지는 묵직한 '붐'
+      mechThump(t, 0.5, 160, 36);
+      tone(78, 0.42, 0.4, 'sine', 28, t);
+      // ② 공기를 쏘는 '팡' — 밝은 노이즈가 위에서 아래로 쓸고 지나간다
+      noise(0.5, 0.15, 2800, 0.9, 'bandpass', t);
+      noise(0.38, 0.34, 640, 0.5, 'lowpass', t);
+      metalBurst(0.55, t, 5600, 1.6, 0.09, 900);
+      // ③ 에너지 파열의 반짝임 — 한 번 튀어오른 뒤 사그라든다
+      tone(1180, 0.2, 0.15, 'triangle', 3200, t + 0.004);
+      metalRing(3000, t + 0.008, 0.24, 0.13, 1.8);
+      metalRing(1620, t + 0.02, 0.34, 0.1, 0.6);
+      // ④ 잔향 — 터진 뒤 짧게 남는 금속 울림
+      [0.08, 0.15, 0.23].forEach((dl, i) => metalRing(2300 - i * 360, t + dl, 0.17, 0.05 - i * 0.011, 0.7));
+    },
+    /* 소버린 오메가 — 터진 뒤 총이 제자리로 '착' 붙는 마무리 */
+    sovereignSettle() {
+      if (!ctx || muted) return;
+      const t = ctx.currentTime;
+      metalBurst(0.28, t, 2900, 2.4, 0.07, 1200);
+      metalRing(1240, t + 0.006, 0.17, 0.11, 0.8);
+      mechThump(t + 0.01, 0.2, 190, 76);
+      tone(720, 0.18, 0.06, 'sine', 1320, t + 0.01, 0.01);
     },
     /* ① 탄창 해제 버튼 — 짧은 '딸깍' + 스프링 튕김 */
     reloadStart() {
@@ -2474,6 +2502,8 @@ function buildWeaponModel(id) {
     }
     g.add(dustGrp); parts.dust = dustGrp; parts.dustParts = dustParts;
     parts.glowMats = [cyanG, magG, white].map((m) => ({ m, base: m.emissiveIntensity }));
+    /* v5.4.1 — 재장전 완료 "팡!" 폭발 연출 (충격파 링 · 플래시 · 더스트 버스트) */
+    parts.burst = buildSovBurst(g);
     // 날개 · 부유 오브
     [-1, 1].forEach((sgn) => {
       const wing = boxMesh(0.05, 0.2, 0.5, gold);
@@ -4786,7 +4816,7 @@ const G = {
   player: { pos: new THREE.Vector3(0, 0, 16), yaw: Math.PI, pitch: 0, hp: 120, maxHp: 120, radius: 0.42, speed: 5.2, bob: 0, bobT: 0, vy: 0, grounded: true },
   weapon: weaponById('ar'),
   ammo: 30,
-  reloading: false, reloadT: 0, ammoSet: false, reloadStage: 0, reloadHold: null,
+  reloading: false, reloadT: 0, ammoSet: false, reloadStage: 0, reloadHold: null, sovBurst: false,
   nextShot: 0, recoil: 0, recoilKick: 0, ads: 0,
   gold: 0, gunLv: 0, hpLv: 0,
   score: 0, kills: 0, shots: 0, hits: 0,
@@ -6485,6 +6515,7 @@ function buildLobbyTrainRig() {
   trainRig.add(trainMuzzle);
   const l = new THREE.PointLight(0xdff2ff, 4.0, 2.6, 2);
   l.position.set(0.35, 0.25, 0.1); trainRig.add(l);
+  TRAIN.rigLight = l;
 }
 
 function setTrainWeapon(id) {
@@ -6608,6 +6639,7 @@ function trainReload() {
   TRAIN.reloadT = w.reload;
   TRAIN.reloadStage = 0;
   if (w.id === ADMIN_WEAPON_ID) Sound.sovereignCharge(w.reload);
+  TRAIN.sovBurst = false;
   Sound.reloadStart();
 }
 function trainKick(w) {
@@ -6836,6 +6868,12 @@ function updateTraining(dt) {
     TRAIN.reloadT -= dt;
     if (TRAIN.reloadHold != null) TRAIN.reloadT = Math.max(0.0001, (1 - clamp(TRAIN.reloadHold, 0, 0.985)) * rdur);
     const rk = clamp(1 - TRAIN.reloadT / rdur, 0, 1);   // 재장전 모션과 같은 단계로 소리를 맞춘다
+    if (rw.id === ADMIN_WEAPON_ID && !TRAIN.sovBurst && rk >= SOV_BURST_CFG.at) {
+      /* v5.4.1 연습장 — 배틀과 똑같은 재장전 완료 "팡!" */
+      TRAIN.sovBurst = true;
+      const tbp = trainWeaponMesh && trainWeaponMesh.userData.parts;
+      if (sovBurstFire(tbp && tbp.burst)) Sound.sovereignBurst();
+    }
     if (rw.id !== ADMIN_WEAPON_ID) {
       if (TRAIN.reloadStage < 1 && rk >= 0.2) { TRAIN.reloadStage = 1; Sound.magOut(); }
       if (TRAIN.reloadStage < 2 && rk >= 0.5) { TRAIN.reloadStage = 2; Sound.magIn(); }
@@ -6843,7 +6881,9 @@ function updateTraining(dt) {
       if (TRAIN.reloadStage < 4 && rk >= 0.76) { TRAIN.reloadStage = 4; Sound.bolt(); }
     }
     if (TRAIN.reloadT <= 0) {
-      TRAIN.ammo = rw.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0; Sound.reloadEnd(); updateTrainingHud();
+      TRAIN.ammo = rw.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0; TRAIN.sovBurst = false;
+      if (rw.id === ADMIN_WEAPON_ID) Sound.sovereignSettle(); else Sound.reloadEnd();
+      updateTrainingHud();
     }
   }
   TRAIN.fireCd -= dt;
@@ -6905,6 +6945,8 @@ function updateTraining(dt) {
     if (tp.rings || tp.dustParts) {
       const ch = trainW.id === ADMIN_WEAPON_ID && TRAIN.reloadT > 0 ? trainK : 0;
       updateSovereignParts(tp, now(), dt, ch, trainW.id === ADMIN_WEAPON_ID ? 1.4 : 0);
+      /* v5.4.1 — "팡!" 순간 연습장 뷰모델 조명도 같이 번쩍인다 */
+      if (TRAIN.rigLight) TRAIN.rigLight.intensity = 4.0 + SOV_BURST_PULSE * 22;
     }
   }
   // 과녁 재생성
@@ -8137,12 +8179,158 @@ const SOV_HAND_R = [0.365, -0.425, -0.56];
 const SOV_FORE_L = [-0.5, -0.6, 0.62], SOV_PALM_L = [0.05, 0.9, 0.44];
 const SOV_FORE_R = [0.52, -0.6, 0.6], SOV_PALM_R = [0.02, 0.9, 0.42];
 
+/* ============================================================================
+   v5.4.1 — 소버린 오메가 재장전 완료 "팡!" 폭발 연출
+   ① 총기 중심에서 골드·시안·마젠타 충격파 링 3장이 한 번 빠르게 팽창하며 사그라든다
+   ② 중앙 플래시 스프라이트 + 뷰모델 조명 펄스
+   ③ 총을 감싸 돌던 에너지 더스트가 바깥으로 강하게 흩어졌다가 돌아온다
+   ④ 총기와 손이 반동으로 튕겼다가 '착' 원래 파지 위치로 돌아오는 스프링 펀치
+   ============================================================================ */
+const SOV_BURST_CFG = { at: 0.82, dur: 0.56, flash: 0.15, pulse: 0.24 };
+const SOV_PUNCH = { t: 99, z: 0, y: 0, rx: 0, rz: 0, k: 0 };
+let SOV_BURST_PULSE = 0;
+
+/* 총 모델 안에 폭발 연출 세트를 만들어 붙인다 (모델 좌표계) */
+function buildSovBurst(g) {
+  const grp = new THREE.Group();
+  grp.position.set(0, 0.06, -0.42);
+  grp.visible = false;
+  g.add(grp);
+  // ① 충격파 링 — 하얗게 타오르는 코어 링 1장 + 골드·시안·마젠타 에너지 링 3장
+  //    (밝은 배경에서도 색이 살아 있도록 색 링은 일반 블렌딩, 코어만 가산 발광)
+  const rings = [];
+  const ringSpec = [
+    { col: 0xfff0b8, tube: 0.024, max: 0.56, rx: 0, ry: 0, zo: 0, op: 1.0, life: 0.44, add: true, spin: 7.0 },
+    { col: 0xd97c00, tube: 0.058, max: 0.96, rx: 0.10, ry: 0.06, zo: 0, op: 1.0, life: 0.90, add: false, spin: 3.2 },
+    { col: 0x0092c8, tube: 0.050, max: 0.84, rx: 0.42, ry: 0.18, zo: -0.06, op: 0.97, life: 0.86, add: false, spin: -2.6 },
+    { col: 0xc8009a, tube: 0.044, max: 0.72, rx: -0.36, ry: -0.2, zo: 0.07, op: 0.95, life: 0.82, add: false, spin: -2.0 }
+  ];
+  ringSpec.forEach((sp) => {
+    const rg = new THREE.Mesh(new THREE.TorusGeometry(1, sp.tube, 8, 44),
+      new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+        blending: sp.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    rg.rotation.set(sp.rx, sp.ry, 0);
+    rg.position.z = sp.zo;
+    rg.scale.setScalar(0.001);
+    rg.visible = false;
+    rg.userData = { zo: sp.zo, op: sp.op, max: sp.max, life: sp.life, spin: sp.spin, add: sp.add };
+    /* 링 테두리에 얹는 가산 발광 — 어두운 맵에서는 빛나고 밝은 맵에서는 색이 살아난다 */
+    if (!sp.add) {
+      const gl = new THREE.Mesh(rg.geometry, new THREE.MeshBasicMaterial({
+        color: new THREE.Color(sp.col), transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      gl.scale.setScalar(0.999);
+      rg.add(gl);
+      rg.userData.glow = gl;
+    }
+    grp.add(rg);
+    rings.push(rg);
+  });
+  // ② 중앙 플래시 — 아주 짧고 밝게 터지는 빛덩이 + 마젠타 헤일로
+  const flash = glowSprite(0xffdd8e, 0.22, 0);
+  flash.material = flash.material.clone(); flash.material.opacity = 0; flash.visible = false;
+  grp.add(flash);
+  const halo = glowSprite(0xff42e0, 0.42, 0);
+  halo.material = halo.material.clone(); halo.material.opacity = 0; halo.visible = false;
+  grp.add(halo);
+  // ③ 더스트 버스트 — 바깥으로 한 번 강하게 흩어지는 에너지 파편
+  const dustMats = [0x1fd8ff, 0xff3de0, 0xffd45a].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false }));
+  const dGeo = new THREE.BoxGeometry(0.03, 0.03, 0.03);
+  const dust = [];
+  for (let i = 0; i < 44; i++) {
+    const d = new THREE.Mesh(dGeo, dustMats[i % 3]);
+    const a = rand(0, Math.PI * 2), u = rand(-1, 1), rr = Math.sqrt(1 - u * u);
+    d.userData = {
+      dir: new THREE.Vector3(Math.cos(a) * rr, u, Math.sin(a) * rr),
+      sp: rand(0.34, 0.95), s0: rand(0.5, 1.4), ph: rand(0, Math.PI * 2)
+    };
+    d.visible = false;
+    grp.add(d);
+    dust.push(d);
+  }
+  return { grp, rings, flash, halo, dust, dustMats, t: -1, dur: SOV_BURST_CFG.dur };
+}
+
+/* "팡!" 발동 — 재장전 진행 임계점에서 한 번만 */
+function sovBurstFire(b) {
+  if (!b) return false;
+  b.t = 0;
+  b.grp.visible = true;
+  b.grp.rotation.z = rand(0, Math.PI * 2);
+  SOV_PUNCH.t = 0;
+  return true;
+}
+/* 0(막 터짐) → 0(사그라듦) — 더스트 흩어짐·코어 번쩍임이 함께 쓴다 */
+function sovBurstBlast(b) {
+  if (!b || b.t < 0) return 0;
+  return Math.pow(Math.max(0, 1 - b.t / 0.42), 1.7);
+}
+function updateSovBurst(b, dt) {
+  if (!b || b.t < 0) return;
+  if (window.__FX_FREEZE) return;
+  b.t += dt;
+  const t = b.t;
+  if (t > b.dur) { b.t = -1; b.grp.visible = false; SOV_BURST_PULSE = 0; return; }
+  // 충격파 링 — 시차를 두고 빠르게 팽창하며 팡! 하고 이지러진다
+  b.rings.forEach((rg, i) => {
+    const u = rg.userData;
+    const dd = clamp((t - i * 0.022) / (b.dur * u.life), 0, 1);
+    const e = 1 - Math.pow(1 - dd, 2.6);                 // 확 빠졌다가 끝에서 감속
+    rg.visible = dd > 0 && dd < 1;
+    rg.scale.setScalar(0.08 + e * (u.max - 0.08));
+    const op = clamp((1 - dd) * 2.3, 0, 1) * u.op;
+    rg.material.opacity = op;
+    if (u.glow) u.glow.material.opacity = clamp((1 - dd) * 2.1, 0, 1) * 0.22;
+    rg.rotation.z += dt * u.spin;
+    rg.position.z = u.zo - e * 0.06 * (i - 1);
+  });
+  // 중앙 플래시 — 첫 순간에만 아주 밝게
+  const fl = Math.max(0, 1 - t / SOV_BURST_CFG.flash);
+  b.flash.visible = fl > 0;
+  b.flash.material.opacity = fl * 0.92;
+  b.flash.scale.setScalar(0.25 + (1 - fl) * 0.55);
+  const hl = Math.max(0, 1 - t / (SOV_BURST_CFG.flash * 1.5));
+  b.halo.visible = hl > 0;
+  b.halo.material.opacity = hl * 0.45;
+  b.halo.scale.setScalar(0.5 + (1 - hl) * 0.9);
+  // 뷰모델 조명 펄스 (광원을 늘리지 않고 기존 리그 조명을 밝힌다)
+  SOV_BURST_PULSE = Math.max(0, 1 - t / SOV_BURST_CFG.pulse);
+  // 더스트 버스트 — 바깥으로 강하게 흩어지며 작아진다
+  const fade = Math.max(0, 1 - t / (b.dur * 0.62));
+  b.dustMats.forEach((m) => { m.opacity = fade; });
+  b.dust.forEach((d) => {
+    const u = d.userData;
+    const dd = clamp((t - 0.012) / (b.dur * 0.72), 0, 1);
+    const e = 1 - Math.pow(1 - dd, 2.8);
+    d.visible = dd > 0 && dd < 1;
+    d.position.copy(u.dir).multiplyScalar(0.08 + e * u.sp);
+    d.rotation.set(u.ph + t * 9, u.ph * 2 + t * 7, t * 6);
+    d.scale.setScalar(u.s0 * (0.35 + 0.9 * e) * (0.35 + 0.65 * (1 - dd)));
+  });
+}
+/* 총기·손 반동 펀치 — 한 번 튕겼다가 빠르게 잦아드는 감쇠 진동 */
+function sovPunchStep(dt) {
+  if (SOV_PUNCH.t > 1.2) { SOV_PUNCH.z = SOV_PUNCH.y = SOV_PUNCH.rx = SOV_PUNCH.rz = 0; SOV_PUNCH.k = 0; return; }
+  SOV_PUNCH.t += dt;
+  const t = SOV_PUNCH.t;
+  const env = Math.exp(-t * 8.2);
+  const w = Math.cos(t * 32);
+  SOV_PUNCH.k = env;
+  SOV_PUNCH.z = 0.085 * env * w;                 // 카메라 쪽으로 튕겼다 돌아온다
+  SOV_PUNCH.y = 0.05 * env * (0.75 * w + 0.25);   // 살짝 위로 떠올랐다 내려온다
+  SOV_PUNCH.rx = -0.15 * env * w;                // 총구가 위로 꺾였다가 착 돌아온다
+  SOV_PUNCH.rz = 0.055 * env * Math.sin(t * 32);
+}
+
 /* 링 · 더스트 · 글로우 갱신 (charge 0~1) — 배틀/연습장 공용 */
 function updateSovereignParts(parts, t, dt, charge, spinRate) {
   if (!parts) return;
   const ch = clamp(charge || 0, 0, 1);
   const conv = ch > 0 ? smoothstep(0.6, 0.9, ch) * (1 - smoothstep(0.92, 1, ch)) : 0;   // 완료 직전 수렴·안정화
   const boost = 1 + ch * 2.6;
+  /* v5.4.1 — "팡!" 폭발 연출 진행 + 총기 반동 펀치 */
+  if (parts.burst) { updateSovBurst(parts.burst, dt); if (!window.__FX_FREEZE) sovPunchStep(dt); }
+  const blast = parts.burst ? sovBurstBlast(parts.burst) : 0;
   if (parts.rings) {
     const speeds = [0.95, -1.35, 1.75];
     parts.rings.forEach((rg, i) => {
@@ -8159,7 +8347,7 @@ function updateSovereignParts(parts, t, dt, charge, spinRate) {
     parts.coreRing.rotation.z = parts.coreRing.userData.spin;
     parts.coreRing.scale.setScalar(1 + ch * 0.4);
   }
-  if (parts.core) parts.core.scale.setScalar(1 + ch * (0.3 + Math.sin(t * 9) * 0.06));
+  if (parts.core) parts.core.scale.setScalar(1 + ch * (0.3 + Math.sin(t * 9) * 0.06) + blast * 0.85);
   if (spinRate && parts.spin) parts.spin.rotation.z += dt * spinRate;
   if (parts.glowMats) {
     // 부양 높이(litK)에 맞춰 발광 — 총이 손으로 내려오면 빛도 같이 잦아든다
@@ -8171,15 +8359,15 @@ function updateSovereignParts(parts, t, dt, charge, spinRate) {
     for (let i = 0; i < parts.dustParts.length; i++) {
       const d = parts.dustParts[i], u = d.userData;
       u.a += dt * u.sp * (0.55 + ch * 2.4);
-      const rr = u.r * (1 - conv * 0.55) * (1 + Math.sin(t * 3.1 + u.ph) * 0.05);
+      const rr = u.r * (1 - conv * 0.55) * (1 + Math.sin(t * 3.1 + u.ph) * 0.05) * (1 + blast * 1.15);
       const lift = 0.24 * (1 - conv) + 0.02;
       d.position.set(
         Math.cos(u.a) * rr,
-        Math.sin(u.a) * rr * 0.65 + Math.sin(t * 2.2 + u.ph) * u.yb * 0.22 + lift,
-        u.z + Math.cos(u.a * 1.3 + u.ph) * 0.05
+        Math.sin(u.a) * rr * 0.65 + Math.sin(t * 2.2 + u.ph) * u.yb * 0.22 + lift + blast * 0.06,
+        u.z * (1 + blast * 0.55) + Math.cos(u.a * 1.3 + u.ph) * 0.05
       );
       d.rotation.x += dt * (1.1 + ch * 5); d.rotation.y += dt * (1.4 + ch * 6);
-      d.scale.setScalar(u.sc * (0.5 + ch * 1.7 + Math.sin(t * 7 + u.ph) * (0.08 + ch * 0.16)));
+      d.scale.setScalar(u.sc * (0.5 + ch * 1.7 + Math.sin(t * 7 + u.ph) * (0.08 + ch * 0.16)) * (1 + blast * 1.1));
     }
   }
 }
@@ -8189,8 +8377,8 @@ const SOV_LIGHT_BASE = new THREE.Color(0x38e8ff), SOV_LIGHT_HOT = new THREE.Colo
 function sovereignRigLight(ch, t) {
   const k = clamp(ch || 0, 0, 1);
   if (!wpnRim || !wpnLight) return;
-  wpnRim.intensity = 7 + k * (5.5 + Math.sin(t * 11) * 1.8);
-  wpnLight.intensity = 6 + k * 3.2;
+  wpnRim.intensity = 7 + k * (5.5 + Math.sin(t * 11) * 1.8) + SOV_BURST_PULSE * 30;
+  wpnLight.intensity = 6 + k * 3.2 + SOV_BURST_PULSE * 18;
   wpnRim.color.copy(SOV_LIGHT_BASE).lerp(SOV_LIGHT_HOT, k);
 }
 
@@ -8236,19 +8424,21 @@ function updateSovereignReloadPose(k, dt, o) {
   const tx = lerp(bx, SOV_LIFT.x, rise) + bobX;
   const ty = lerp(-0.235, SOV_LIFT.y, rise) + bobY;
   const tz = lerp(-0.66, SOV_LIFT.z, rise);
-  rig.position.x = damp(rig.position.x, tx, 15, dt);
-  rig.position.y = damp(rig.position.y, ty, 15, dt);
-  rig.position.z = damp(rig.position.z, tz, 15, dt);
+  /* v5.4.1 — "팡!" 폭발 반동: 총기와 손이 한 번 튕겼다가 착 돌아온다 */
+  const pz = SOV_PUNCH.z, py = SOV_PUNCH.y;
+  rig.position.x = damp(rig.position.x, tx, 15, dt) + pz * 0.16;
+  rig.position.y = damp(rig.position.y, ty, 15, dt) + py;
+  rig.position.z = damp(rig.position.z, tz, 15, dt) + pz;
   /* 리그는 수평 유지 — 손이 리그에 붕어 있어 함께 기울면 굳은 자세가 된다.
-     기울임·회전·크기는 총 모델에만 준다. */
-  rig.rotation.x = damp(rig.rotation.x, 0, 13, dt);
+     기울임·회전·크기는 총 모델에만 주되, 폭발 반동만 리그에 조금 준다. */
+  rig.rotation.x = damp(rig.rotation.x, 0, 13, dt) + SOV_PUNCH.rx * 0.38;
   rig.rotation.y = damp(rig.rotation.y, 0, 13, dt);
-  rig.rotation.z = damp(rig.rotation.z, 0, 13, dt);
+  rig.rotation.z = damp(rig.rotation.z, 0, 13, dt) + SOV_PUNCH.rz * 0.4;
   if (model) {
     const baseScale = (o.baseScale || 0.6) * lerp(1, SOV_TUNE.scale, rise);
     model.scale.setScalar(baseScale);
     if (model.userData && model.userData.parts) model.userData.parts.litK = rise;
-    model.rotation.x = damp(model.rotation.x, SOV_LIFT.rx * rise + Math.sin(t * 2.1) * 0.05 * rise, 13, dt);
+    model.rotation.x = damp(model.rotation.x, SOV_LIFT.rx * rise + Math.sin(t * 2.1) * 0.05 * rise + SOV_PUNCH.rx * 0.3, 13, dt);
     model.rotation.y = damp(model.rotation.y, 0.05 + SOV_LIFT.ry * rise + Math.sin(t * 1.6 + 0.7) * 0.07 * rise, 13, dt);
     model.rotation.z = damp(model.rotation.z, SOV_LIFT.rz * rise + Math.sin(t * 2.8 + 0.4) * 0.09 * rise, 13, dt);
   }
@@ -8349,6 +8539,12 @@ function updateReloadAnim(dt) {
   }
   if (parts.boltArm) parts.boltArm.rotation.z = kf(k, [[0.6, 0], [0.66, 1.4], [0.74, 1.4], [0.8, 0], [1, 0]]);
 
+  // ③-1 v5.4.1 소버린 오메가 — 에너지 셀이 박히는 순간 한 번 "팡!" 터진다
+  if (sov && !G.sovBurst && k >= SOV_BURST_CFG.at) {
+    G.sovBurst = true;
+    if (sovBurstFire(parts.burst)) Sound.sovereignBurst();
+  }
+
   // 단계별 사운드 (소버린은 전용 에너지 차지 사운드를 시작 시점에 통째로 깔아 둔다)
   if (!sov) {
   if (G.reloadStage < 1 && k >= 0.2) { G.reloadStage = 1; Sound.magOut(); }
@@ -8359,8 +8555,8 @@ function updateReloadAnim(dt) {
   // ④ 탄약 갱신 (볼트 닫히는 타이밍)
   if (!G.ammoSet && k >= 0.8) { G.ammoSet = true; G.ammo = G.weapon.mag; updateAmmoHUD(); }
   if (G.reloadT >= dur) {
-    G.reloading = false; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false;
-    G.ammo = G.weapon.mag; Sound.reloadEnd(); updateAmmoHUD();
+    G.reloading = false; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false; G.sovBurst = false;
+    G.ammo = G.weapon.mag; if (sov) Sound.sovereignSettle(); else Sound.reloadEnd(); updateAmmoHUD();
     if (leftHand) leftHand.visible = false;
   }
 }
@@ -8477,7 +8673,7 @@ function fireOnce(w) {
 }
 function startReload() {
   if (G.reloading || G.ammo >= G.weapon.mag || G.phase !== 'playing') return;
-  G.reloading = true; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false;
+  G.reloading = true; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false; G.sovBurst = false;
   if (G.weapon.id === ADMIN_WEAPON_ID) Sound.sovereignCharge(G.weapon.reload);
   Sound.reloadStart(); updateAmmoHUD();
 }
@@ -11373,7 +11569,7 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__fps = {
-  version: '5.4',
+  version: '5.4.1',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
@@ -11630,6 +11826,24 @@ window.__fps = {
     return this.sovDebug();
   },
   sovRelease() { G.reloadHold = null; return true; },
+  /* v5.4.1 — 재장전 완료 "팡!" 폭발 연출 상태 (검증용) */
+  sovBurstDebug() {
+    const bp = (m) => {
+      const b = m && m.userData && m.userData.parts && m.userData.parts.burst;
+      if (!b) return null;
+      return {
+        t: +b.t.toFixed(3), dur: b.dur, live: b.t >= 0, grpVis: b.grp.visible,
+        rings: b.rings.map((r) => ({ vis: r.visible, s: +r.scale.x.toFixed(3), op: +r.material.opacity.toFixed(3) })),
+        flash: { vis: b.flash.visible, op: +b.flash.material.opacity.toFixed(2), s: +b.flash.scale.x.toFixed(2) },
+        dust: b.dust.filter((d) => d.visible).length,
+        dustOp: +b.dustMats[0].opacity.toFixed(2),
+        pulse: +SOV_BURST_PULSE.toFixed(3),
+        punch: { t: +SOV_PUNCH.t.toFixed(3), z: +SOV_PUNCH.z.toFixed(4), y: +SOV_PUNCH.y.toFixed(4), rx: +SOV_PUNCH.rx.toFixed(4) }
+      };
+    };
+    return { battle: bp(weaponModel), train: bp(trainWeaponMesh), frozen: !!window.__FX_FREEZE };
+  },
+  sovBurstNow() { const p = weaponModel && weaponModel.userData.parts; return sovBurstFire(p && p.burst); },
   sovReloadStart() { startReload(); return { reloading: G.reloading, k: +(G.reloadT / G.weapon.reload).toFixed(3) }; },
   trainReloadStart() { trainReload(); return { reloadT: +TRAIN.reloadT.toFixed(2) }; },
   trainSettle(k, frames) {
