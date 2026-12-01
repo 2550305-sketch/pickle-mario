@@ -2467,7 +2467,7 @@ function buildWeaponModel(id) {
         sc: 0.5 + Math.random() * 0.95,
         rx: Math.random() * 6, ry: Math.random() * 6
       };
-      d.position.set(0, 0, d.userData.z);
+      d.position.set(Math.cos(d.userData.a) * d.userData.r, Math.sin(d.userData.a) * d.userData.r * 0.65 + 0.06, d.userData.z);
       d.rotation.set(d.userData.rx, d.userData.ry, 0);
       d.scale.setScalar(d.userData.sc);
       dustGrp.add(d); dustParts.push(d);
