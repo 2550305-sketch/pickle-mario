@@ -1,0 +1,19 @@
+{
+  "name": "pickle-fps-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "피클 FPS 실시간 멀티플레이 서버 (Cloudflare Workers + Durable Objects, 무료 요금제)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --check src/index.js && node --check src/game-room.js && node --check src/protocol.js && node --check client/net-cloudflare.js && node --check scripts/check-config.mjs && node --check test/room.test.mjs && node --check test/worker.test.mjs && node --check test/client.test.mjs && node --check test/e2e.test.mjs && node --check test/serve-local.mjs",
+    "test": "node scripts/check-config.mjs && node --test test/room.test.mjs test/worker.test.mjs test/client.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs",
+    "dry-run": "wrangler deploy --dry-run --outdir=dist"
+  },
+  "devDependencies": {
+    "wrangler": "^4.86.0",
+    "ws": "^8.18.0"
+  }
+}

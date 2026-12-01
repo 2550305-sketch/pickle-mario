@@ -1,0 +1,175 @@
+# 피클 FPS 실시간 서버
+
+피클 FPS의 **친구 온라인 대전(1대1 · 2대2 · 난투)** 을 위한 실시간 서버입니다.
+Cloudflare Workers + Durable Objects로 돌아가고, **무료 요금제**에서도 쓸 수 있습니다.
+
+- WebSocket 주소: `wss://<내 워커 주소>/ws?room=<방코드>&nick=<닉네임>`
+- 상태 확인: `https://<내 워커 주소>/health`
+- 방에 누가 있는지: `https://<내 워커 주소>/rooms/<방코드>`
+
+방 코드 하나마다 Durable Object 하나가 붙고, 그 안에서 접속자 목록·상태·사격·피격·채팅을 중계합니다.
+서버는 게임 규칙을 판정하지 않고 **중계와 검증(사칭·도배·깨진 메시지 차단)** 만 합니다.
+
+---
+
+## 1. 준비물
+
+- Cloudflare 계정(무료 가입)
+- Node.js 18 이상 (배포 도구 `wrangler` 실행용)
+
+```bash
+cd fps-server
+npm install
+```
+
+> 이미 `node_modules`가 들어 있다면 `npm install`은 건너뛰어도 됩니다.
+
+---
+
+## 2. 배포하기
+
+### 방법 A — 명령어 한 줄 (가장 쉬움)
+
+```bash
+cd fps-server
+npx wrangler login      # 처음 한 번: 브라우저가 열리면 Cloudflare 로그인/허용
+npx wrangler deploy
+```
+
+배포가 끝나면 이런 주소가 나옵니다:
+
+```
+https://pickle-fps-server.<내-서브도메인>.workers.dev
+```
+
+### 방법 B — Cloudflare 대시보드에서 GitHub 연결
+
+1. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Import a repository**
+2. 이 저장소(`2550305-sketch/pickle-mario`)를 고릅니다.
+3. 설정에서 **Root directory(루트 디렉터리)** 를 `fps-server` 로 지정합니다.
+   - Build command(빌드 명령)는 비워 두고, Deploy command 는 `npx wrangler deploy` 그대로 둡니다.
+4. **Deploy** 를 누르면 `wrangler.jsonc` 설정대로 Durable Object까지 함께 만들어집니다.
+
+> 처음 한 번은 `workers.dev` 서브도메인을 정해야 합니다.
+> Workers & Pages → **Settings → Domains & Routes** 에서 `workers.dev` 주소를 켜면 됩니다.
+> (이미 다른 워커를 쓰고 있다면 그때 만든 서브도메인이 그대로 쓰입니다.)
+
+---
+
+## 3. 내 서버 주소 확인
+
+1. 브라우저에서 `https://pickle-fps-server.<내-서브도메인>.workers.dev/health` 열기
+2. 아래처럼 보이면 정상입니다.
+
+```json
+{"ok":true,"service":"pickle-fps-server","version":"1.0.0","time":"...","endpoints":{...}}
+```
+
+3. 게임에 넣을 주소는 `https` 를 `wss` 로 바꾼 것입니다.
+
+```
+wss://pickle-fps-server.<내-서브도메인>.workers.dev
+```
+
+게임 코드에서는 이 주소로 이렇게 붙습니다.
+
+```js
+const ws = new WebSocket(
+  'wss://pickle-fps-server.<내-서브도메인>.workers.dev/ws?room=K7M2Q&nick=' + encodeURIComponent('선우')
+);
+```
+
+연결하면 서버가 바로 `welcome` 을 보내 줍니다. (`id`, `roster`, `host`, `max` 포함)
+
+---
+
+## 4. 게임 파일과 합치기
+
+이 폴더는 **서버만** 담고 있습니다. 게임 화면(`fps/index.html`)은 기존 파일을 쓰고,
+그 안의 PeerJS 연결 부분만 WebSocket으로 바꾸면 됩니다.
+
+- 메시지 종류와 필드: [`PROTOCOL.md`](./PROTOCOL.md)
+- 바로 붙일 수 있는 클라이언트 도우미: [`client/net-cloudflare.js`](./client/net-cloudflare.js)
+
+```js
+import { CloudNet, makeRoomCode } from './net-cloudflare.js';
+
+const net = new CloudNet({ base: 'wss://pickle-fps-server.<내-서브도메인>.workers.dev', room: makeRoomCode(), nick: '선우' });
+net.on('message', netHandle);   // 기존 netHandle 그대로
+await net.connect();
+```
+
+---
+
+## 5. 방 코드와 인원
+
+| 항목 | 값 |
+|---|---|
+| 방 코드 | 영문 대문자·숫자 1~12자 (없으면 `LOBBY`) |
+| 방 하나 최대 인원 | 기본 8명 |
+| 닉네임 | 12글자까지 (제어문자·`<` `>` 제거) |
+| 채팅 | 80글자까지 |
+| 상태 전송 주기(권장) | 0.09초 (게임 코드 기본값) |
+
+최대 인원은 `wrangler.jsonc` 의 `vars.MAX_PLAYERS` 를 2~32 사이로 바꾸고 다시 배포하면 됩니다.
+
+---
+
+## 6. 무료 요금제에서 쓰는 방법 (이미 설정됨)
+
+- Durable Object는 **SQLite 기반**만 무료입니다.
+  `wrangler.jsonc` 의 `migrations.new_sqlite_classes: ["GameRoom"]` 이 그 설정입니다.
+  이걸 지우거나 `new_classes` 로 바꾸면 **유료 요금제 안내가 뜨며 배포가 막힙니다.**
+- **WebSocket Hibernation API** 를 씁니다. 접속자가 아무것도 안 보내는 동안 Durable Object가 잠들어서
+  무료 한도(하루 13,000 GB-s)를 거의 쓰지 않습니다.
+  - `{"t":"ping"}` 을 그대로 보내면 **Durable Object를 깨우지 않고** 서버가 `{"t":"pong"}` 을 돌려줍니다.
+  - 접속자 정보는 소켓 attachment에 저장해 두어, 잠들었다 깨어도 그대로 복구됩니다.
+- 요금이 걱정되면 Cloudflare 대시보드 → Workers & Pages → **Limits** 에서 하루 사용량을 볼 수 있습니다.
+
+---
+
+## 7. 로컬에서 확인하기
+
+```bash
+cd fps-server
+npm install
+npm test                       # 단위 테스트 58개 + 설정 검사 (외부 접속 없음)
+npm run check                  # 문법 검사(node --check)
+```
+
+실제 workerd에서 WebSocket까지 확인하려면:
+
+```bash
+node test/serve-local.mjs      # http://127.0.0.1:8792
+# 다른 터미널에서
+BASE_URL=http://127.0.0.1:8792 npm run test:e2e
+```
+
+`npx wrangler dev` 도 같은 일을 합니다(환경에 따라 시작이 느릴 수 있습니다).
+
+---
+
+## 8. 잘 안 될 때
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| 배포 시 "Durable Objects require a paid plan" | `wrangler.jsonc` 의 `new_sqlite_classes` 확인. 지웠다면 다시 넣고 배포 |
+| `/health` 가 404 | 주소 끝에 `/health` 를 붙였는지 확인. 워커 이름(`pickle-fps-server`)이 바뀌면 주소도 바뀝니다 |
+| 연결이 곧바로 끊김 (코드 1015) | 너무 자주 접속했을 때. 잠시 뒤 다시 시도 |
+| `room_full` | 방이 정원(기본 8명) 찼음. 다른 방 코드를 쓰거나 `MAX_PLAYERS` 조정 |
+| 게임에서 "연결이 끊겼어요" | `wss://` 인지, 주소에 `/ws?room=` 이 붙었는지 확인 |
+| 방 코드를 못 찾겠다 | 이 서버는 **방 코드를 미리 만들지 않습니다.** 먼저 들어간 사람이 방장이 되고, 같은 코드로 들어오면 같은 방이 됩니다 |
+
+## 9. 폴더 구성
+
+```
+fps-server/
+├─ wrangler.jsonc          배포 설정 (Durable Object · 무료 요금제 마이그레이션)
+├─ src/
+│  ├─ index.js             Worker 입구 (/health, /ws, /rooms/:code)
+│  ├─ game-room.js         GameRoom Durable Object (WebSocket Hibernation)
+│  └─ protocol.js          메시지 타입·검증·정리 도구
+├─ client/net-cloudflare.js  게임에 붙이는 클라이언트 도우미
+├─ test/                   단위 테스트 + workerd 통합 테스트
+└─ PROTOCOL.md             메시지 규격과 게임 코드 연결 방법
+```

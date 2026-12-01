@@ -1,0 +1,70 @@
+// 피클 FPS 실시간 서버 — Cloudflare Worker 입구.
+//
+// GET  /health                  서버 생존 확인 (CORS 열림)
+// GET  /rooms/:code             방 접속자 목록
+// GET  /ws?room=CODE&nick=NAME  WebSocket 연결 (Durable Object GameRoom 으로 전달)
+//
+// 무료 요금제에서 쓰려면 Durable Object 가 SQLite 기반이어야 합니다.
+// wrangler.jsonc 의 migrations.new_sqlite_classes 를 확인하세요.
+
+import { GameRoom } from './game-room.js';
+import { SERVICE, VERSION, DEFAULT_ROOM, CORS_HEADERS, sanitizeRoom, jsonResponse } from './protocol.js';
+
+export { GameRoom };
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    const method = request.method.toUpperCase();
+
+    if (method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // 서버 생존 확인 — 브라우저에서 열어 {"ok":true,...} 가 보이면 정상입니다.
+    if (path === '/health' || path === '/') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+      }
+      return jsonResponse({
+        ok: true,
+        service: SERVICE,
+        version: VERSION,
+        time: new Date().toISOString(),
+        endpoints: {
+          health: '/health',
+          ws: '/ws?room=CODE&nick=NAME',
+          room: '/rooms/CODE'
+        }
+      });
+    }
+
+    // WebSocket 연결: 방 코드별 Durable Object 로 그대로 넘깁니다.
+    if (path === '/ws') {
+      const room = sanitizeRoom(url.searchParams.get('room'));
+      const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(room));
+      return stub.fetch(request);
+    }
+
+    // 방 상태 조회
+    const roomMatch = path.match(/^\/rooms\/([A-Za-z0-9_-]{1,16})$/);
+    if (roomMatch) {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+      }
+      const room = sanitizeRoom(roomMatch[1]);
+      const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(room));
+      const target = new URL('https://room.internal/status');
+      target.searchParams.set('room', room);
+      return stub.fetch(target.toString());
+    }
+
+    return jsonResponse({
+      ok: false,
+      error: 'not_found',
+      message: '없는 경로예요.',
+      defaultRoom: DEFAULT_ROOM
+    }, 404);
+  }
+};

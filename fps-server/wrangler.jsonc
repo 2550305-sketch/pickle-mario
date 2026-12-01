@@ -1,0 +1,34 @@
+{
+  // 피클 FPS 실시간 서버 — Cloudflare Workers + Durable Objects (무료 요금제)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pickle-fps-server",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "observability": {
+    "enabled": true
+  },
+
+  // 방마다 Durable Object 인스턴스 하나
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GAME_ROOM",
+        "class_name": "GameRoom"
+      }
+    ]
+  },
+
+  // 무료 요금제는 SQLite 기반 Durable Object 만 됩니다.
+  // new_sqlite_classes 를 쓰지 않으면 배포가 유료 요금제 안내로 막힙니다.
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GameRoom"]
+    }
+  ],
+
+  // 방 하나에 동시에 들어갈 수 있는 인원 (2~32)
+  "vars": {
+    "MAX_PLAYERS": "8"
+  }
+}
