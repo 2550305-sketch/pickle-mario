@@ -8462,6 +8462,13 @@ function popCountEl(el) {
   el.classList.add('pop');
 }
 function updateLobbyCountdown(dt) {
+  /* 옷장·상점/메뉴 패널·대기실 모달이 열려 있으면 발판 자동 출격을 멈춘다 */
+  const overlayOpen = WR.open || document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')
+    || (($('#netRoom') || {}).classList ? !$('#netRoom').classList.contains('hidden') : false);
+  if (overlayOpen) {
+    if (LOBBY_CD.live) resetCountdown(true);
+    return;
+  }
   const pad = (lobbyZone && lobbyZone.kind === 'map') ? lobbyZone : null;
   if (!pad) {
     if (LOBBY_CD.live) resetCountdown();
@@ -8666,6 +8673,7 @@ function closeLobbyPanels() {
 }
 function openLobbyPanel(name) {
   if (WR.open) closeWardrobe();
+  resetCountdown(true);   // 패널을 열면 발판 자동 출격을 멈춘다
   document.body.classList.remove('panel-menu', 'panel-shop');
   document.body.classList.add('panel-' + name);
   updateLobbyToggleUI();
@@ -8676,6 +8684,7 @@ function openLobbyPanel(name) {
 function toggleLobbyPanel(name) {
   if (WR.open) closeWardrobe();
   const had = document.body.classList.contains('panel-' + name);
+  if (!had) resetCountdown(true);
   document.body.classList.remove('panel-menu', 'panel-shop');
   if (!had) document.body.classList.add('panel-' + name);
   updateLobbyToggleUI();
@@ -8906,6 +8915,7 @@ function openWardrobe(slot) {
   if (!currentAccount()) return false;
   if (slot && OUTFIT_SLOTS.some((s) => s.id === slot)) WR.slot = slot;
   WR.open = true;
+  resetCountdown(true);   // 발판 카운트다운 중 옷장을 열면 자동 출격을 멈춘다
   document.body.classList.add('wardrobeOn');
   closeLobbyPanels();
   renderWardrobe();
@@ -12222,6 +12232,7 @@ function openNetRoom() {
   NET.name = (currentAccount() || {}).nick || '나';
   netHomeMode = true;
   NET.homePhase = G.phase;
+  resetCountdown(true);
   showScreen(null);
   $('#netRoom').classList.remove('hidden');
   document.body.classList.add('netRoomOn');
@@ -12524,6 +12535,8 @@ function prepareArena(mapId) {
   G.deathT = 0; G.deathGlitch = false; G.burstLeft = 0; G.burstNext = 0;
   document.body.classList.remove('dying', 'glitchPeak', 'inLobby');
   closeLobbyPanels();
+  closeWardrobe();
+  resetCountdown(true);
   $('#deathFx').classList.remove('on');
   $('#gameOverText').classList.remove('go');
   clearMatchEntities();
