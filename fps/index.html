@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>피클 FPS v5.4.1 — 소버린 오메가 재장전 "팡!" 폭발 모션 · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
+<title>피클 FPS v6 — 옷 상점(모자·상의·바지 20종씩 · 어드민 갑옷) · 라이벌풍 다중 방 대기장 · 연습장 · 온라인 로비</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d18'/%3E%3Cpath d='M6 20h20M9 20l2-9h10l2 9' stroke='%23ffc04d' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&display=swap" rel="stylesheet" />
@@ -75,7 +76,10 @@
   #comboSub{font-size:10px;color:#cfe9ff;font-weight:800;letter-spacing:.08em;}
 
   #hpWrap{position:absolute;left:calc(12px + var(--sl));bottom:calc(18px + var(--sb));width:238px;padding:8px 12px 9px;}
-  .hpRow{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .hpRow{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;gap:4px;}
+  #hpMax{font-size:10.5px;color:#8fb6d8;font-weight:800;margin-right:auto;margin-left:4px;}
+  #hpArmor{display:none;font-size:9px;letter-spacing:.06em;padding:1px 5px;border-radius:5px;border:1px solid rgba(210,75,255,.7);background:rgba(210,75,255,.16);color:#f0d4ff;font-weight:900;}
+  #hpArmor.on{display:inline-block;}
   .hpIcon{filter:drop-shadow(0 0 8px rgba(255,61,127,.7));}
   .hpBar{height:7px;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:5px;}
   .hpBar i{display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#4dff9e,#38e8ff);transition:width .12s linear;box-shadow:0 0 12px rgba(56,232,255,.6);}
@@ -335,6 +339,37 @@
   body.panel-shop #lobbyShop .colBar{display:flex;position:sticky;top:0;z-index:3;}
   body.panel-shop #lobbyMenu{display:none !important;}
   body.panel-menu #lobbyShop{display:none !important;}
+
+  /* ---------- 옷장 (옷 상점) 오버레이 ---------- */
+  #wardrobe{position:fixed;inset:0;z-index:31;display:none;align-items:center;justify-content:center;
+    padding:calc(12px + var(--st)) 10px calc(12px + var(--sb));background:rgba(2,5,10,.74);backdrop-filter:blur(6px);}
+  body.wardrobeOn #wardrobe{display:flex;}
+  .wrBox{width:min(1080px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+    background:linear-gradient(165deg,rgba(12,22,38,.985),rgba(5,10,18,.99));border:1px solid rgba(255,192,61,.36);
+    box-shadow:0 26px 70px rgba(0,0,0,.72),inset 0 0 50px rgba(255,192,61,.05);}
+  .wrHead{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid rgba(255,192,61,.2);
+    background:linear-gradient(90deg,rgba(255,192,61,.13),transparent 62%);flex-wrap:wrap;}
+  .wrTag{font-size:9px;letter-spacing:.22em;font-weight:900;color:#ffcf5c;}
+  .wrTitle{font-size:13.5px;font-weight:900;color:#eafcff;}
+  .wrMoney{margin-left:auto;font-size:12px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums;}
+  #wrClose{padding:6px 11px;border-radius:9px;border:1px solid rgba(56,232,255,.3);background:rgba(56,232,255,.1);color:#dff3ff;font-size:11px;font-weight:900;cursor:pointer;}
+  .wrTabs{display:flex;gap:6px;padding:10px 13px 0;}
+  .wrTabs button{flex:1;padding:9px 6px;border-radius:11px;border:1px solid rgba(56,232,255,.2);background:rgba(255,255,255,.035);
+    color:#bcd6ea;font-size:12px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;}
+  .wrTabs button b{font-size:9px;padding:1px 5px;border-radius:5px;background:rgba(56,232,255,.16);color:#bff3ff;}
+  .wrTabs button.on{border-color:rgba(255,192,61,.82);background:linear-gradient(135deg,rgba(255,192,61,.24),rgba(120,70,10,.24));color:#fff;box-shadow:0 0 18px rgba(255,192,61,.16);}
+  .wrSub{padding:8px 15px 0;font-size:10.5px;color:#8fb6d8;font-weight:700;}
+  .wrGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:10px 13px 12px;align-content:start;overscroll-behavior:contain;}
+  @media (max-width:1060px){ .wrGrid{grid-template-columns:repeat(4,minmax(0,1fr));} }
+  @media (max-width:780px){ .wrGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;} }
+  @media (max-width:470px){ .wrGrid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  .wrCard .wThumb{aspect-ratio:5/4;}
+  .wrCard .tag2.adm{background:rgba(255,61,127,.22);color:#ffd2e0;}
+  .wrCard .wSub{display:block;font-size:8.5px;line-height:1.25;white-space:normal;overflow:hidden;max-height:22px;}
+  .wrFoot{display:flex;align-items:center;gap:8px;padding:9px 13px;border-top:1px solid rgba(56,232,255,.14);background:rgba(4,9,16,.7);}
+  .wrFoot span{flex:1;min-width:0;font-size:10.5px;font-weight:800;color:#a9c8e2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #wrClear{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,61,127,.45);background:rgba(255,61,127,.14);color:#ffdce5;font-size:10px;font-weight:900;cursor:pointer;}
+  #wrSetBtn{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,192,61,.6);background:rgba(255,192,61,.16);color:#ffe9b0;font-size:10px;font-weight:900;cursor:pointer;}
 
   .lobbyBottom{position:absolute;left:0;right:0;bottom:0;padding:0 calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));display:flex;align-items:center;gap:8px;z-index:3;
     background:linear-gradient(180deg,transparent,rgba(4,7,14,.9) 55%);}
@@ -619,7 +654,6 @@
   .netP .tm.t1{background:rgba(255,61,127,.22);color:#ffc2d4;}
   .netP .me2{color:#8ff3ff;font-size:9px;letter-spacing:.1em;}
   .netP .bot2{color:#9d7bff;font-size:9px;letter-spacing:.1em;}
-  #netManualLocal,#netManualRemote{width:100%;height:76px;border-radius:10px;border:1px solid rgba(56,232,255,.28);background:rgba(4,10,18,.7);color:#cfe9ff;font-family:ui-monospace,Menlo,monospace;font-size:9px;padding:7px;margin-bottom:6px;resize:none;}
   .netOpts{margin:6px 0 4px;}
   .netHint{font-size:9.5px;color:#7fa8c8;line-height:1.5;margin-top:6px;}
 </style>
@@ -761,7 +795,7 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
   <div id="comboWrap"><div id="comboVal">×1.0</div><div id="comboSub">콤보 0</div></div>
 
   <div id="hpWrap" class="panel">
-    <div class="hpRow"><span class="hpIcon" data-icon="shield" data-size="15"></span><span id="hpVal">120</span></div>
+    <div class="hpRow"><span class="hpIcon" data-icon="shield" data-size="15"></span><span id="hpVal">120</span><span id="hpMax">/ 120</span><span id="hpArmor">갑옷 +120</span></div>
     <div class="hpBar"><i id="hpFill"></i></div>
   </div>
 
@@ -871,6 +905,7 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
     <div class="topSpacer"></div>
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
+    <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷장</span></button>
     <button class="topChip" id="soundBtn"><i data-icon="speaker" data-size="14"></i></button>
     <button class="topChip" id="qualBtn">높음</button>
   </div>
@@ -975,6 +1010,30 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
   <button id="btnTrainFire">사격</button>
 </div>
 
+<!-- ================= 옷장 (옷 상점) ================= -->
+<div id="wardrobe">
+  <div class="wrBox">
+    <div class="wrHead">
+      <span class="wrTag">WARDROBE</span>
+      <span class="wrTitle">옷 상점 · 옷장</span>
+      <span class="wrMoney" id="wrMoney">₵ 0</span>
+      <button id="wrClose">닫기 ESC</button>
+    </div>
+    <div class="wrTabs" id="wrTabs">
+      <button data-wr="hat" class="on"><i data-icon="hat" data-size="13"></i> 모자 <b id="wrCntHat">20</b></button>
+      <button data-wr="top"><i data-icon="shirt" data-size="13"></i> 상의 <b id="wrCntTop">20</b></button>
+      <button data-wr="bottom"><i data-icon="pants" data-size="13"></i> 바지 <b id="wrCntBottom">20</b></button>
+    </div>
+    <div class="wrSub" id="wrSub">코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지</div>
+    <div class="wrGrid" id="wrGrid"></div>
+    <div class="wrFoot">
+      <span id="wrEqNow">착용: —</span>
+      <button id="wrSetBtn">세트 입기</button>
+      <button id="wrClear">모두 벗기</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= PAUSE ================= -->
 <div id="pause" class="screen hidden">
   <div class="sheet">
@@ -1033,7 +1092,6 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
     <div class="netTabs" id="netTabs">
       <button data-net="create" class="on">방 만들기</button>
       <button data-net="join">방 참가</button>
-      <button data-net="manual">수동 연결</button>
     </div>
     <div class="netPane" id="netPaneCreate">
       <button class="primaryBtn" id="netCreateBtn">방 만들기 (코드 자동 생성)</button>
@@ -1051,16 +1109,6 @@ body.introOn #lobbyCdBg, body.introOn #lobbyCountWrap, body.introOn #wpnCard, bo
         style="width:100%;padding:11px 12px;border-radius:11px;border:1px solid rgba(56,232,255,.3);background:rgba(4,10,18,.72);color:#eafcff;font-weight:900;font-size:16px;letter-spacing:.2em;text-align:center;text-transform:uppercase;" />
       <button class="primaryBtn" id="netJoinBtn" style="margin-top:8px">참가하기</button>
       <p style="margin-top:8px">같은 와이파이가 아니어도 연결돼요. 다만 학교·회사 와이파이처럼 P2P가 막힌 곳에서는 연결이 안 될 수 있어요.</p>
-    </div>
-    <div class="netPane hidden" id="netPaneManual">
-      <p>공용 서버가 막혔을 때 쓰는 백업 방법이에요. 아래 <b>내 연결 코드</b>를 복사해 메신저로 보내고, 친구 코드를 아래 칸에 붙여넣으세요.</p>
-      <textarea id="netManualLocal" readonly placeholder="내 연결 코드 (방장은 자동 생성)"></textarea>
-      <div class="rowBtns" style="margin-top:0">
-        <button class="ghostBtn" id="netManualCopyBtn">내 코드 복사</button>
-        <button class="ghostBtn" id="netManualMakeBtn">내 코드 만들기</button>
-      </div>
-      <textarea id="netManualRemote" placeholder="친구 연결 코드를 붙여넣기"></textarea>
-      <button class="primaryBtn" id="netManualBtn">연결하기</button>
     </div>
     <div class="netStatus" id="netStatus">대기 중</div>
     <div class="netPlayers" id="netPlayers"></div>
@@ -1179,6 +1227,9 @@ const ICONS = {
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/>',
   sliders: '<path d="M3.5 7.5h9.5M18.5 7.5h2M3.5 16.5h4.5M13.5 16.5h7"/><circle cx="16" cy="7.5" r="2.2"/><circle cx="11" cy="16.5" r="2.2"/>',
   store: '<path d="M3.6 9 5.2 4h13.6L20.4 9"/><path d="M4.6 9v10.4h14.8V9"/><path d="M3.6 9h16.8"/><path d="M9.6 19.4v-5.6h4.8v5.6"/>',
+  hat: '<path d="M4.4 14.6h15.2"/><path d="M7 14.6 8.3 7.8c.2-1 1-1.6 2-1.6h3.4c1 0 1.8.6 2 1.6L17 14.6"/><path d="M10.2 14.6V11h3.6v3.6"/>',
+  shirt: '<path d="M8.6 4.2 5 6.4v4l2.4.9V20h9.2v-8.7l2.4-.9v-4L15.4 4.2"/><path d="M8.6 4.2c0 1.9 1.5 3 3.4 3s3.4-1.1 3.4-3"/>',
+  pants: '<path d="M6.4 3.4h11.2v5.2l-1.5 11.9h-3.4L12 11.6l-.7 8.9H7.9L6.4 8.6z"/><path d="M6.4 8.6h11.2"/>',
   menu: '<path d="M3.5 7h17M3.5 12h17M3.5 17h11"/>',
   close: '<path d="M5.6 5.6 18.4 18.4M18.4 5.6 5.6 18.4"/>',
   speaker: '<path d="M4 9.6h3.2L12 5.6v12.8L7.2 14.4H4z"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8"/>',
@@ -1780,6 +1831,1138 @@ const modelScaleFor = (id) => (id === ADMIN_WEAPON_ID ? ADMIN_SCALE : 0.62);
 function visibleWeapons() { return isAdminAccount(currentAccount()) ? allWeapons() : WEAPONS.slice(); }
 
 /* ============================================================
+   옷 상점 — 모자 20 · 상의 20 · 바지 20
+   · 마법사·기사·사무라이 테마 세트, 웃긴 옷(오리·바나나·핫도그·상자·변기·오징어·개구리·피클) 포함
+   · 어드민 전용 갑옷 세트(아머드 뮤츠풍)는 '우선김부터먹어' 계정에서만 보인다
+   ============================================================ */
+const ADMIN_ARMOR_SET = ['adm_helm', 'adm_chest', 'adm_greaves'];
+const ADMIN_ARMOR_CHEST = 'adm_chest';
+const OUTFIT_SLOTS = [
+  { id: 'hat', label: '모자', en: 'HATS', icon: 'hat' },
+  { id: 'top', label: '상의', en: 'TOPS', icon: 'shirt' },
+  { id: 'bottom', label: '바지', en: 'PANTS', icon: 'pants' }
+];
+
+/* 기하 프리미티브:  t: b(상자) c(원기둥) k(원뿔) o(구) r(토러스)
+   s: 크기, p: 위치, r: 회전, c: 색상키(a·b·d·c) 또는 16진수, g: 발광, o: 투명도
+   좌표계 — 모자: 머리(목 축), 상의: 허리 축, 바지: 다리(엉덩이 축) */
+const OUTFITS = [
+  /* ---------------- 모자 20 ---------------- */
+  {
+    id: 'hat_wizard', slot: 'hat', name: '마법사 모자', en: 'Wizard Hat', price: 480, set: 'wizard', setLabel: '마법사 세트',
+    desc: '뾰족한 마법사 모자 · 별빛 끝장식', c: { a: 0x4a2a8f, b: 0x241046, c: 0xffe066, d: 0x6a44c8 },
+    geo: [
+      { t: 'c', p: [0, 0.40, 0], s: [0.38, 0.055, 0.38], c: 'b' },
+      { t: 'c', p: [0, 0.445, 0], s: [0.30, 0.05, 0.30], c: 'd' },
+      { t: 'k', p: [0, 0.70, 0], s: [0.235, 0.52], c: 'a' },
+      { t: 'k', p: [0, 0.95, 0.02], s: [0.125, 0.24], c: 'a', r: [0, 0, 0.18] },
+      { t: 'c', p: [0, 0.47, 0], s: [0.31, 0.05, 0.31], c: 'c' },
+      { t: 'o', p: [0, 1.09, 0.05], s: [0.05], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'hat_knight', slot: 'hat', name: '기사 투구', en: 'Knight Helm', price: 620, cover: true, set: 'knight', setLabel: '기사 세트',
+    desc: '강철 투구 · 발광 바이저 슬릿', c: { a: 0x9fb0c2, b: 0x5d6d80, c: 0xffd166, d: 0x2b3542 },
+    geo: [
+      { t: 'b', p: [0, 0.33, 0], s: [0.34, 0.27, 0.365], c: 'a' },
+      { t: 'b', p: [0, 0.45, -0.02], s: [0.31, 0.10, 0.32], c: 'a' },
+      { t: 'b', p: [0, 0.275, -0.185], s: [0.30, 0.055, 0.05], c: 'd' },
+      { t: 'b', p: [0, 0.255, -0.20], s: [0.235, 0.028, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, 0.545, 0.01], s: [0.035, 0.14, 0.30], c: 'c' },
+      { t: 'b', p: [0, 0.18, -0.10], s: [0.33, 0.11, 0.20], c: 'b' },
+      { t: 'b', p: [0.168, 0.30, 0], s: [0.03, 0.10, 0.26], c: 'b' },
+      { t: 'b', p: [-0.168, 0.30, 0], s: [0.03, 0.10, 0.26], c: 'b' }
+    ]
+  },
+  {
+    id: 'hat_tactical', slot: 'hat', name: '택티컬 캡', en: 'Tactical Cap', price: 180, set: 'tactical',
+    desc: '야전 모자 · 앞챙 · 발광 패치', c: { a: 0x2c3a48, b: 0x1a242e, c: 0x38e8ff },
+    geo: [
+      { t: 'c', p: [0, 0.39, 0], s: [0.158, 0.12, 0.165], c: 'a' },
+      { t: 'b', p: [0, 0.335, -0.02], s: [0.315, 0.05, 0.325], c: 'a' },
+      { t: 'b', p: [0, 0.328, -0.155], s: [0.30, 0.035, 0.16], c: 'a' },
+      { t: 'b', p: [0, 0.322, -0.232], s: [0.28, 0.026, 0.10], c: 'b' },
+      { t: 'b', p: [0, 0.362, -0.168], s: [0.085, 0.04, 0.02], c: 'c', g: 1 },
+      { t: 'o', p: [0, 0.455, 0], s: [0.026], c: 'b' }
+    ]
+  },
+  {
+    id: 'hat_combat', slot: 'hat', name: '전투 헬멧', en: 'Combat Helmet', price: 260, cover: true, set: 'tactical',
+    desc: '전술 헬멧 · 이어패드 · 안테나', c: { a: 0x3a4655, b: 0x1d2530, c: 0x38e8ff, d: 0x59677a },
+    geo: [
+      { t: 'b', p: [0, 0.36, 0], s: [0.335, 0.19, 0.35], c: 'a' },
+      { t: 'b', p: [0, 0.30, -0.155], s: [0.30, 0.06, 0.06], c: 'b' },
+      { t: 'b', p: [0, 0.283, -0.178], s: [0.22, 0.03, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.172, 0.28, -0.01], s: [0.055, 0.11, 0.13], c: 'd' },
+      { t: 'b', p: [-0.172, 0.28, -0.01], s: [0.055, 0.11, 0.13], c: 'd' },
+      { t: 'b', p: [0, 0.455, 0.03], s: [0.28, 0.035, 0.28], c: 'd' },
+      { t: 'c', p: [0.10, 0.53, 0.06], s: [0.012, 0.18, 0.012], c: 'b' },
+      { t: 'b', p: [0.10, 0.62, 0.06], s: [0.03, 0.03, 0.03], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'hat_beanie', slot: 'hat', name: '스트리트 비니', en: 'Street Beanie', price: 160, set: 'street',
+    desc: '보송한 비니 · 꼭지 · 접힌 밴드', c: { a: 0x8a3a5a, b: 0x5e2440, c: 0xff8ab0 },
+    geo: [
+      { t: 'c', p: [0, 0.41, 0], s: [0.155, 0.155, 0.168], c: 'a' },
+      { t: 'c', p: [0, 0.335, 0], s: [0.168, 0.062, 0.178], c: 'b' },
+      { t: 'o', p: [0, 0.505, 0], s: [0.05], c: 'b' },
+      { t: 'b', p: [0, 0.36, -0.172], s: [0.07, 0.03, 0.02], c: 'c', g: 0.8 }
+    ]
+  },
+  {
+    id: 'hat_visor', slot: 'hat', name: '사이버 바이저', en: 'Cyber Visor', price: 540, set: 'cyber',
+    desc: '가로로 감싸는 발광 바이저 · 측면 암', c: { a: 0x16202e, b: 0x0a1420, c: 0x38e8ff, d: 0x9d7bff },
+    geo: [
+      { t: 'b', p: [0, 0.34, -0.145], s: [0.34, 0.075, 0.07], c: 'a' },
+      { t: 'b', p: [0, 0.34, -0.182], s: [0.30, 0.045, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.168, 0.335, -0.05], s: [0.035, 0.05, 0.16], c: 'a' },
+      { t: 'b', p: [-0.168, 0.335, -0.05], s: [0.035, 0.05, 0.16], c: 'a' },
+      { t: 'b', p: [0, 0.43, 0.0], s: [0.28, 0.045, 0.30], c: 'b' },
+      { t: 'b', p: [0.155, 0.42, 0.10], s: [0.045, 0.045, 0.045], c: 'd', g: 1 },
+      { t: 'b', p: [-0.155, 0.42, 0.10], s: [0.045, 0.045, 0.045], c: 'd', g: 1 }
+    ]
+  },
+  {
+    id: 'hat_crown', slot: 'hat', name: '황금 왕관', en: 'Golden Crown', price: 900, set: 'royal',
+    desc: '황금 왕관 · 루비 장식', c: { a: 0xffc93d, b: 0xd49a1e, c: 0xff3d7f, d: 0xfff2b0 },
+    geo: [
+      { t: 'c', p: [0, 0.40, 0], s: [0.195, 0.10, 0.195], c: 'a' },
+      { t: 'c', p: [0, 0.40, 0], s: [0.205, 0.02, 0.205], c: 'd', g: 0.6 },
+      { t: 'k', p: [0, 0.52, -0.145], s: [0.06, 0.16], c: 'a' },
+      { t: 'k', p: [0, 0.52, 0.145], s: [0.06, 0.16], c: 'a' },
+      { t: 'k', p: [-0.145, 0.52, 0], s: [0.06, 0.16], c: 'a' },
+      { t: 'k', p: [0.145, 0.52, 0], s: [0.06, 0.16], c: 'a' },
+      { t: 'k', p: [-0.10, 0.51, -0.10], s: [0.05, 0.13], c: 'a' },
+      { t: 'k', p: [0.10, 0.51, -0.10], s: [0.05, 0.13], c: 'a' },
+      { t: 'o', p: [0, 0.40, -0.20], s: [0.035], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'hat_top', slot: 'hat', name: '신사 톱햇', en: 'Top Hat', price: 700, set: 'formal',
+    desc: '실크 톱햇 · 새틴 밴드', c: { a: 0x141a22, b: 0x2a3440, c: 0x9d7bff },
+    geo: [
+      { t: 'c', p: [0, 0.40, 0], s: [0.30, 0.03, 0.30], c: 'a' },
+      { t: 'c', p: [0, 0.56, 0], s: [0.155, 0.29, 0.155], c: 'a' },
+      { t: 'c', p: [0, 0.44, 0], s: [0.162, 0.05, 0.162], c: 'b' },
+      { t: 'c', p: [0, 0.56, 0], s: [0.158, 0.012, 0.158], c: 'c', g: 0.8 },
+      { t: 'b', p: [0.13, 0.60, -0.05], s: [0.02, 0.02, 0.09], c: 'c', g: 0.7 }
+    ]
+  },
+  {
+    id: 'hat_ninja', slot: 'hat', name: '닌자 후드', en: 'Ninja Hood', price: 380, cover: true, set: 'ninja',
+    desc: '얼굴을 감싸는 후드 · 눈 슬릿', c: { a: 0x1b2430, b: 0x0e141c, c: 0x4dff9e, d: 0x2b3a4a },
+    geo: [
+      { t: 'b', p: [0, 0.33, 0], s: [0.325, 0.30, 0.345], c: 'a' },
+      { t: 'b', p: [0, 0.34, -0.168], s: [0.28, 0.075, 0.04], c: 'b' },
+      { t: 'b', p: [0, 0.34, -0.188], s: [0.235, 0.032, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, 0.44, 0.02], s: [0.30, 0.05, 0.32], c: 'd' },
+      { t: 'b', p: [0, 0.22, 0.16], s: [0.20, 0.12, 0.05], c: 'a', r: [0.35, 0, 0] },
+      { t: 'b', p: [0, 0.27, 0.20], s: [0.08, 0.30, 0.03], c: 'c', g: 0.5, r: [0.5, 0, 0] }
+    ]
+  },
+  {
+    id: 'hat_kabuto', slot: 'hat', name: '사무라이 투구', en: 'Kabuto', price: 660, cover: true, set: 'samurai', setLabel: '사무라이 세트',
+    desc: '가부토 · 초승달 앞장식 · 목가리개', c: { a: 0x2a2f3c, b: 0x171b24, c: 0xffc93d, d: 0x6b2430 },
+    geo: [
+      { t: 'c', p: [0, 0.34, 0], s: [0.175, 0.20, 0.185], c: 'a' },
+      { t: 'c', p: [0, 0.415, 0], s: [0.185, 0.05, 0.195], c: 'a' },
+      { t: 'k', p: [0, 0.28, 0], s: [0.38, 0.16], c: 'b' },
+      { t: 'b', p: [0, 0.345, -0.20], s: [0.26, 0.05, 0.03], c: 'c', g: 0.7 },
+      { t: 'k', p: [-0.11, 0.50, -0.20], s: [0.035, 0.22], c: 'c', r: [0, 0, 1.15] },
+      { t: 'k', p: [0.11, 0.50, -0.20], s: [0.035, 0.22], c: 'c', r: [0, 0, -1.15] },
+      { t: 'b', p: [0, 0.22, 0.16], s: [0.30, 0.20, 0.10], c: 'd' },
+      { t: 'b', p: [0, 0.34, -0.185], s: [0.045, 0.14, 0.03], c: 'c' }
+    ]
+  },
+  {
+    id: 'hat_halo', slot: 'hat', name: '성광 후광', en: 'Halo', price: 450, set: 'angel',
+    desc: '머리 위에 떠 있는 빛의 고리', c: { a: 0xfff2b0, b: 0xffd166, c: 0xfff8d8 },
+    geo: [
+      { t: 'r', p: [0, 0.62, 0], s: [0.17, 0.022], c: 'a', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'r', p: [0, 0.62, 0], s: [0.20, 0.012], c: 'c', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'o', p: [0, 0.66, -0.17], s: [0.024], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'hat_mohawk', slot: 'hat', name: '모히칸', en: 'Mohawk', price: 300, set: 'punk',
+    desc: '세운 머리카락 · 형광 핑크', c: { a: 0xff3d7f, b: 0xc01e56, c: 0xff9dc0 },
+    geo: [
+      { t: 'b', p: [0, 0.345, -0.12], s: [0.05, 0.20, 0.06], c: 'a', r: [0.2, 0, 0] },
+      { t: 'b', p: [0, 0.385, -0.06], s: [0.055, 0.26, 0.07], c: 'a' },
+      { t: 'b', p: [0, 0.395, 0.0], s: [0.055, 0.28, 0.07], c: 'b' },
+      { t: 'b', p: [0, 0.385, 0.06], s: [0.055, 0.26, 0.07], c: 'a' },
+      { t: 'b', p: [0, 0.345, 0.12], s: [0.05, 0.20, 0.06], c: 'a', r: [-0.2, 0, 0] },
+      { t: 'b', p: [0, 0.33, 0], s: [0.30, 0.035, 0.30], c: 'c' }
+    ]
+  },
+  {
+    id: 'hat_gasmask', slot: 'hat', name: '방독면', en: 'Gas Mask', price: 420, cover: true, set: 'apocalypse',
+    desc: '이중 필터 · 둥근 렌즈', c: { a: 0x2f3a34, b: 0x1a211d, c: 0x9dff5c, d: 0x4a554c },
+    geo: [
+      { t: 'b', p: [0, 0.20, -0.155], s: [0.30, 0.24, 0.10], c: 'a' },
+      { t: 'c', p: [0.075, 0.245, -0.215], s: [0.055, 0.03, 0.055], c: 'c', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'c', p: [-0.075, 0.245, -0.215], s: [0.055, 0.03, 0.055], c: 'c', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'c', p: [0.145, 0.16, -0.13], s: [0.06, 0.10, 0.06], c: 'd', r: [0.2, 0, 0.4] },
+      { t: 'c', p: [-0.145, 0.16, -0.13], s: [0.06, 0.10, 0.06], c: 'd', r: [0.2, 0, -0.4] },
+      { t: 'b', p: [0, 0.075, -0.135], s: [0.16, 0.06, 0.08], c: 'd' },
+      { t: 'b', p: [0, 0.36, 0], s: [0.325, 0.10, 0.335], c: 'b' }
+    ]
+  },
+  {
+    id: 'hat_chef', slot: 'hat', name: '요리사 모자', en: 'Chef Hat', price: 340, set: 'chef',
+    desc: '부풀린 흰 모자 · 리본 밴드', c: { a: 0xf4f7fa, b: 0xd6dee6, c: 0xff8a3d },
+    geo: [
+      { t: 'c', p: [0, 0.365, 0], s: [0.185, 0.09, 0.185], c: 'a' },
+      { t: 'o', p: [0, 0.47, 0], s: [0.20], c: 'a' },
+      { t: 'o', p: [0.10, 0.50, -0.03], s: [0.115], c: 'a' },
+      { t: 'o', p: [-0.10, 0.50, -0.03], s: [0.115], c: 'a' },
+      { t: 'o', p: [0, 0.50, 0.10], s: [0.12], c: 'a' },
+      { t: 'c', p: [0, 0.365, 0], s: [0.19, 0.035, 0.19], c: 'c', g: 0.5 }
+    ]
+  },
+  {
+    id: 'hat_pirate', slot: 'hat', name: '해적 모자', en: 'Pirate Hat', price: 520, set: 'pirate',
+    desc: '삼각 해적 모자 · 해골 휘장', c: { a: 0x16121a, b: 0x2c2432, c: 0xf2ead6, d: 0xff3d7f },
+    geo: [
+      { t: 'k', p: [0, 0.40, 0], s: [0.40, 0.19], c: 'a' },
+      { t: 'c', p: [0, 0.36, 0], s: [0.30, 0.035, 0.30], c: 'a' },
+      { t: 'b', p: [0, 0.41, 0], s: [0.26, 0.05, 0.26], c: 'b' },
+      { t: 'o', p: [0, 0.40, -0.205], s: [0.055], c: 'c' },
+      { t: 'b', p: [0, 0.375, -0.205], s: [0.11, 0.035, 0.02], c: 'c' },
+      { t: 'b', p: [0, 0.33, -0.19], s: [0.16, 0.025, 0.02], c: 'd', g: 0.6 },
+      { t: 'b', p: [0.18, 0.33, 0.10], s: [0.05, 0.26, 0.04], c: 'd', r: [0, 0, 0.25] }
+    ]
+  },
+  {
+    id: 'hat_duck', slot: 'hat', name: '오리 머리', en: 'Duck Head', price: 420, cover: true, set: 'funny', setLabel: '웃긴 옷',
+    desc: '끈적한 오리 인형 머리 · 노란 부리', c: { a: 0xffd83d, b: 0xf0a800, c: 0xff8a1e, d: 0x1a1a1a },
+    geo: [
+      { t: 'o', p: [0, 0.40, 0.01], s: [0.245], c: 'a' },
+      { t: 'o', p: [0, 0.52, 0.0], s: [0.10], c: 'a' },
+      { t: 'k', p: [0, 0.35, -0.245], s: [0.095, 0.19], c: 'c', r: [-1.45, 0, 0] },
+      { t: 'b', p: [0, 0.315, -0.235], s: [0.13, 0.05, 0.10], c: 'c' },
+      { t: 'o', p: [0.10, 0.45, -0.185], s: [0.033], c: 'd' },
+      { t: 'o', p: [-0.10, 0.45, -0.185], s: [0.033], c: 'd' },
+      { t: 'o', p: [0.035, 0.45, -0.20], s: [0.012], c: 0xffffff, g: 1 },
+      { t: 'o', p: [-0.035, 0.45, -0.20], s: [0.012], c: 0xffffff, g: 1 }
+    ]
+  },
+  {
+    id: 'hat_box', slot: 'hat', name: '상자 머리', en: 'Box Head', price: 300, cover: true, set: 'funny', setLabel: '웃긴 옷',
+    desc: '골판지 상자 · 테이프 · 눈구멍', c: { a: 0xb98a52, b: 0x8a6135, c: 0xe8d9b5, d: 0xffe066 },
+    geo: [
+      { t: 'b', p: [0, 0.29, 0], s: [0.40, 0.40, 0.40], c: 'a' },
+      { t: 'b', p: [0, 0.49, 0], s: [0.41, 0.02, 0.41], c: 'b' },
+      { t: 'b', p: [0, 0.30, -0.202], s: [0.07, 0.40, 0.01], c: 'c' },
+      { t: 'b', p: [0.095, 0.335, -0.203], s: [0.075, 0.045, 0.01], c: 'd', g: 1 },
+      { t: 'b', p: [-0.095, 0.335, -0.203], s: [0.075, 0.045, 0.01], c: 'd', g: 1 },
+      { t: 'b', p: [0, 0.20, -0.203], s: [0.16, 0.03, 0.01], c: 'b' }
+    ]
+  },
+  {
+    id: 'hat_toilet', slot: 'hat', name: '변기 모자', en: 'Toilet Hat', price: 380, cover: true, set: 'funny', setLabel: '웃긴 옷',
+    desc: '머리에 뒤집어쓴 변기 · 물탱크까지', c: { a: 0xf2f6f8, b: 0xc9d4da, c: 0x38e8ff, d: 0x8fa0aa },
+    geo: [
+      { t: 'c', p: [0, 0.37, -0.02], s: [0.185, 0.20, 0.215], c: 'a' },
+      { t: 'r', p: [0, 0.475, -0.02], s: [0.185, 0.025], c: 'b', r: [Math.PI / 2, 0, 0] },
+      { t: 'b', p: [0, 0.50, 0.155], s: [0.24, 0.20, 0.13], c: 'a' },
+      { t: 'b', p: [0, 0.60, 0.155], s: [0.25, 0.03, 0.14], c: 'b' },
+      { t: 'b', p: [0, 0.45, 0.22], s: [0.06, 0.05, 0.03], c: 'd' },
+      { t: 'c', p: [0, 0.375, -0.02], s: [0.10, 0.02, 0.10], c: 'c', g: 0.8 }
+    ]
+  },
+  {
+    id: 'hat_pickle', slot: 'hat', name: '피클 인형 머리', en: 'Pickle Head', price: 460, cover: true, set: 'funny', setLabel: '웃긴 옷',
+    desc: '초록 피클 인형 탈 · 오돌토돌', c: { a: 0x5aa832, b: 0x3d7d1f, c: 0xd8ff8a, d: 0x1a1a1a },
+    geo: [
+      { t: 'c', p: [0, 0.34, 0], s: [0.195, 0.34, 0.175], c: 'a' },
+      { t: 'c', p: [0, 0.50, 0], s: [0.135, 0.05, 0.125], c: 'b' },
+      { t: 'o', p: [0.12, 0.40, -0.10], s: [0.045], c: 'b' },
+      { t: 'o', p: [-0.13, 0.33, -0.08], s: [0.04], c: 'b' },
+      { t: 'o', p: [0.05, 0.28, -0.15], s: [0.038], c: 'b' },
+      { t: 'o', p: [0.085, 0.38, -0.16], s: [0.033], c: 'd' },
+      { t: 'o', p: [-0.085, 0.38, -0.16], s: [0.033], c: 'd' },
+      { t: 'b', p: [0, 0.315, -0.165], s: [0.11, 0.03, 0.02], c: 'c', g: 0.8 }
+    ]
+  },
+  {
+    id: 'hat_viking', slot: 'hat', name: '바이킹 투구', en: 'Viking Helm', price: 560, cover: true, set: 'viking',
+    desc: '쇠 투구 · 좌우 뿔 · 코가리개', c: { a: 0x8a95a6, b: 0x5c6675, c: 0xf2ead6, d: 0xb08a5a },
+    geo: [
+      { t: 'c', p: [0, 0.36, 0], s: [0.185, 0.17, 0.19], c: 'a' },
+      { t: 'c', p: [0, 0.445, 0], s: [0.19, 0.035, 0.195], c: 'b' },
+      { t: 'k', p: [0.235, 0.50, 0], s: [0.055, 0.24], c: 'c', r: [0, 0, -0.75] },
+      { t: 'k', p: [-0.235, 0.50, 0], s: [0.055, 0.24], c: 'c', r: [0, 0, 0.75] },
+      { t: 'b', p: [0, 0.345, -0.195], s: [0.05, 0.17, 0.04], c: 'b' },
+      { t: 'b', p: [0, 0.28, -0.185], s: [0.26, 0.05, 0.05], c: 'd' }
+    ]
+  },
+
+  /* ---------------- 상의 20 ---------------- */
+  {
+    id: 'top_wizard', slot: 'top', name: '마법사 로브', en: 'Wizard Robe', price: 620, set: 'wizard', setLabel: '마법사 세트',
+    desc: '별이 흐르는 긴 로브 · 큰 깃', c: { a: 0x4a2a8f, b: 0x2a1450, c: 0xffe066, d: 0x6a44c8 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.34], c: 'a' },
+      { t: 'c', p: [0, 0.18, 0], s: [0.27, 0.34, 0.38], c: 'a' },
+      { t: 'c', p: [0, -0.02, 0], s: [0.40, 0.09, 0.40], c: 'b' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.34, 0.09, 0.30], c: 'd' },
+      { t: 'b', p: [0, 0.60, -0.16], s: [0.13, 0.16, 0.04], c: 'd', r: [0, 0, 0.3] },
+      { t: 'b', p: [0, 0.60, -0.16], s: [0.13, 0.16, 0.04], c: 'd' },
+      { t: 'b', p: [0, 0.455, -0.176], s: [0.035, 0.22, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.30, 0.58, 0], s: [0.12, 0.13, 0.28], c: 'd' },
+      { t: 'b', p: [-0.30, 0.58, 0], s: [0.12, 0.13, 0.28], c: 'd' },
+      { t: 'o', p: [0.16, 0.36, -0.175], s: [0.022], c: 'c', g: 1 },
+      { t: 'o', p: [-0.13, 0.18, -0.185], s: [0.018], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'top_knight', slot: 'top', name: '기사 흉갑', en: 'Knight Cuirass', price: 880, set: 'knight', setLabel: '기사 세트',
+    desc: '강철 흉갑 · 어깨 갑주 · 문장', c: { a: 0x9fb0c2, b: 0x5d6d80, c: 0xffd166, d: 0x2b3542 },
+    arms: [
+      { t: 'b', p: [0, -0.16, 0], s: [0.18, 0.26, 0.195], c: 'a' },
+      { t: 'b', p: [0, -0.31, 0], s: [0.175, 0.07, 0.19], c: 'b' },
+      { t: 'b', p: [0, -0.44, 0], s: [0.16, 0.24, 0.18], c: 'a' },
+      { t: 'b', p: [0, -0.545, 0], s: [0.17, 0.04, 0.19], c: 'c', g: 0.5 }
+    ],
+    geo: [
+      { t: 'b', p: [0, 0.48, 0], s: [0.50, 0.36, 0.35], c: 'a' },
+      { t: 'b', p: [0, 0.30, 0], s: [0.46, 0.10, 0.33], c: 'b' },
+      { t: 'b', p: [0, 0.47, -0.182], s: [0.10, 0.30, 0.03], c: 'b' },
+      { t: 'b', p: [0, 0.52, -0.19], s: [0.09, 0.10, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.275, 0.58, 0], s: [0.17, 0.14, 0.30], c: 'a', r: [0, 0, -0.22] },
+      { t: 'b', p: [-0.275, 0.58, 0], s: [0.17, 0.14, 0.30], c: 'a', r: [0, 0, 0.22] },
+      { t: 'b', p: [0.275, 0.655, 0], s: [0.15, 0.035, 0.26], c: 'c', g: 0.6, r: [0, 0, -0.22] },
+      { t: 'b', p: [-0.275, 0.655, 0], s: [0.15, 0.035, 0.26], c: 'c', g: 0.6, r: [0, 0, 0.22] },
+      { t: 'b', p: [0, 0.335, 0], s: [0.48, 0.05, 0.34], c: 'd' }
+    ]
+  },
+  {
+    id: 'top_tactical', slot: 'top', name: '택티컬 조끼', en: 'Tactical Vest', price: 320, set: 'tactical',
+    desc: '파우치 3칸 · 어깨 패드 · 스트랩', c: { a: 0x2c3a48, b: 0x1a242e, c: 0x38e8ff, d: 0x46586b },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.47, 0.34, 0.33], c: 'a' },
+      { t: 'b', p: [0.115, 0.375, -0.175], s: [0.115, 0.12, 0.05], c: 'b' },
+      { t: 'b', p: [-0.115, 0.375, -0.175], s: [0.115, 0.12, 0.05], c: 'b' },
+      { t: 'b', p: [0, 0.575, -0.172], s: [0.09, 0.09, 0.045], c: 'b' },
+      { t: 'b', p: [0.13, 0.545, -0.17], s: [0.06, 0.02, 0.03], c: 'c', g: 0.9 },
+      { t: 'b', p: [0, 0.62, -0.02], s: [0.44, 0.05, 0.31], c: 'd' },
+      { t: 'b', p: [0.275, 0.60, 0], s: [0.13, 0.10, 0.26], c: 'd' },
+      { t: 'b', p: [-0.275, 0.60, 0], s: [0.13, 0.10, 0.26], c: 'd' },
+      { t: 'b', p: [0.17, 0.47, -0.17], s: [0.05, 0.30, 0.02], c: 'b' },
+      { t: 'b', p: [-0.17, 0.47, -0.17], s: [0.05, 0.30, 0.02], c: 'b' }
+    ]
+  },
+  {
+    id: 'top_hoodie', slot: 'top', name: '스트리트 후디', en: 'Street Hoodie', price: 280, set: 'street',
+    desc: '넉넉한 후디 · 등 뒤 후드 · 캥거루 포켓', c: { a: 0x3b4a63, b: 0x27324a, c: 0xff8ab0 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.51, 0.36, 0.36], c: 'a' },
+      { t: 'b', p: [0, 0.20, 0], s: [0.53, 0.20, 0.37], c: 'a' },
+      { t: 'b', p: [0, 0.34, -0.19], s: [0.28, 0.14, 0.05], c: 'b' },
+      { t: 'b', p: [0, 0.66, 0.14], s: [0.34, 0.16, 0.16], c: 'b', r: [0.4, 0, 0] },
+      { t: 'b', p: [0, 0.70, 0.02], s: [0.40, 0.06, 0.30], c: 'a' },
+      { t: 'b', p: [0.06, 0.60, -0.185], s: [0.022, 0.14, 0.02], c: 'c' },
+      { t: 'b', p: [-0.06, 0.60, -0.185], s: [0.022, 0.14, 0.02], c: 'c' },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.12, 0.24, 0.24], c: 'b' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.24, 0.24], c: 'b' }
+    ]
+  },
+  {
+    id: 'top_cyber', slot: 'top', name: '사이버 코트', en: 'Cyber Coat', price: 640, set: 'cyber',
+    desc: '긴 코트 · 발광 이음선 · 높은 깃', c: { a: 0x161f2e, b: 0x0a1220, c: 0x38e8ff, d: 0x9d7bff },
+    arms: [
+      { t: 'b', p: [0, -0.17, 0], s: [0.17, 0.27, 0.185], c: 'a' },
+      { t: 'b', p: [0.085, -0.17, -0.05], s: [0.018, 0.22, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, -0.44, 0], s: [0.155, 0.24, 0.17], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.165, 0.04, 0.18], c: 'b' }
+    ],
+    geo: [
+      { t: 'b', p: [0, 0.48, 0], s: [0.48, 0.36, 0.33], c: 'a' },
+      { t: 'b', p: [0, 0.10, 0], s: [0.52, 0.42, 0.34], c: 'a' },
+      { t: 'b', p: [0, -0.14, 0], s: [0.56, 0.16, 0.36], c: 'b' },
+      { t: 'b', p: [0, 0.70, 0.02], s: [0.30, 0.14, 0.26], c: 'b' },
+      { t: 'b', p: [0, 0.46, -0.168], s: [0.035, 0.44, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.16, 0.46, -0.168], s: [0.022, 0.30, 0.02], c: 'd', g: 1 },
+      { t: 'b', p: [-0.16, 0.46, -0.168], s: [0.022, 0.30, 0.02], c: 'd', g: 1 },
+      { t: 'b', p: [0.29, 0.58, 0], s: [0.14, 0.12, 0.30], c: 'a', r: [0, 0, -0.2] },
+      { t: 'b', p: [-0.29, 0.58, 0], s: [0.14, 0.12, 0.30], c: 'a', r: [0, 0, 0.2] },
+      { t: 'b', p: [0.155, 0.60, -0.175], s: [0.05, 0.05, 0.03], c: 'c', g: 1 },
+      { t: 'b', p: [-0.155, 0.60, -0.175], s: [0.05, 0.05, 0.03], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'top_denim', slot: 'top', name: '데님 재킷', en: 'Denim Jacket', price: 260, set: 'street',
+    desc: '청 데님 재킷 · 금속 단추 · 가슴 포켓', c: { a: 0x3f6b9a, b: 0x2c4f75, c: 0xd8c090 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.345], c: 'a' },
+      { t: 'b', p: [0, 0.655, 0], s: [0.50, 0.06, 0.35], c: 'b' },
+      { t: 'b', p: [0.085, 0.60, -0.176], s: [0.14, 0.09, 0.03], c: 'b', r: [0, 0, 0.35] },
+      { t: 'b', p: [-0.085, 0.60, -0.176], s: [0.14, 0.09, 0.03], c: 'b', r: [0, 0, -0.35] },
+      { t: 'b', p: [0, 0.46, -0.176], s: [0.03, 0.30, 0.02], c: 'b' },
+      { t: 'b', p: [0.115, 0.385, -0.178], s: [0.12, 0.10, 0.03], c: 'b' },
+      { t: 'b', p: [-0.115, 0.385, -0.178], s: [0.12, 0.10, 0.03], c: 'b' },
+      { t: 'o', p: [0, 0.56, -0.19], s: [0.014], c: 'c', g: 0.7 },
+      { t: 'o', p: [0, 0.44, -0.19], s: [0.014], c: 'c', g: 0.7 },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_jersey', slot: 'top', name: '야구 유니폼', en: 'Baseball Jersey', price: 300, set: 'sport',
+    desc: '등번호 51 · 핀스트라이프', c: { a: 0xf2f5f8, b: 0x243b5e, c: 0xff3d5a },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.48, 0.35, 0.33], c: 'a' },
+      { t: 'b', p: [0, 0.20, 0], s: [0.49, 0.20, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.62, 0], s: [0.46, 0.07, 0.33], c: 'b' },
+      { t: 'b', p: [0, 0.48, -0.172], s: [0.09, 0.20, 0.02], c: 'b' },
+      { t: 'b', p: [0.06, 0.36, 0.175], s: [0.10, 0.14, 0.02], c: 'b' },
+      { t: 'b', p: [-0.06, 0.36, 0.175], s: [0.10, 0.14, 0.02], c: 'b' },
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.02, 0.335], c: 'c', o: 0.55 },
+      { t: 'b', p: [0.29, 0.55, 0], s: [0.11, 0.22, 0.23], c: 'a' },
+      { t: 'b', p: [-0.29, 0.55, 0], s: [0.11, 0.22, 0.23], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_suit', slot: 'top', name: '정장 재킷', en: 'Suit Blazer', price: 520, set: 'formal',
+    desc: '테일러드 재킷 · 라펠 · 넥타이', c: { a: 0x1d2430, b: 0x11161e, c: 0x8f1e2e, d: 0xe8eef6 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.48, 0.36, 0.335], c: 'a' },
+      { t: 'b', p: [0, 0.18, 0], s: [0.49, 0.22, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.50, -0.172], s: [0.13, 0.26, 0.02], c: 'd' },
+      { t: 'b', p: [0.10, 0.56, -0.178], s: [0.15, 0.16, 0.03], c: 'b', r: [0, 0, 0.34] },
+      { t: 'b', p: [-0.10, 0.56, -0.178], s: [0.15, 0.16, 0.03], c: 'b', r: [0, 0, -0.34] },
+      { t: 'b', p: [0, 0.47, -0.186], s: [0.045, 0.20, 0.02], c: 'c' },
+      { t: 'b', p: [0, 0.60, -0.186], s: [0.05, 0.05, 0.02], c: 'c' },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.11, 0.28, 0.23], c: 'a' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.11, 0.28, 0.23], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_puffer', slot: 'top', name: '패딩 재킷', en: 'Puffer Jacket', price: 420, set: 'winter',
+    desc: '퀼팅 3단 패딩 · 부푼 어깨', c: { a: 0xd8703d, b: 0xa8502a, c: 0xffd7a0 },
+    geo: [
+      { t: 'b', p: [0, 0.575, 0], s: [0.53, 0.13, 0.37], c: 'a' },
+      { t: 'b', p: [0, 0.44, 0], s: [0.545, 0.13, 0.38], c: 'a' },
+      { t: 'b', p: [0, 0.305, 0], s: [0.555, 0.14, 0.385], c: 'a' },
+      { t: 'b', p: [0, 0.18, 0], s: [0.52, 0.13, 0.36], c: 'b' },
+      { t: 'b', p: [0, 0.60, -0.19], s: [0.03, 0.24, 0.02], c: 'b' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.44, 0.09, 0.32], c: 'b' },
+      { t: 'b', p: [0.315, 0.55, 0], s: [0.15, 0.15, 0.30], c: 'a' },
+      { t: 'b', p: [-0.315, 0.55, 0], s: [0.15, 0.15, 0.30], c: 'a' },
+      { t: 'b', p: [0.155, 0.60, -0.195], s: [0.045, 0.045, 0.02], c: 'c', g: 0.8 },
+      { t: 'b', p: [-0.155, 0.60, -0.195], s: [0.045, 0.045, 0.02], c: 'c', g: 0.8 }
+    ]
+  },
+  {
+    id: 'top_leather', slot: 'top', name: '가죽 재킷', en: 'Leather Jacket', price: 400, set: 'punk',
+    desc: '비대칭 지퍼 · 스터드 · 칼라', c: { a: 0x1a1a20, b: 0x0d0d12, c: 0xc8d4e0 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.19, 0], s: [0.50, 0.16, 0.345], c: 'a' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.44, 0.08, 0.33], c: 'b' },
+      { t: 'b', p: [0.07, 0.47, -0.176], s: [0.022, 0.40, 0.02], c: 'c', r: [0, 0, 0.12] },
+      { t: 'b', p: [0.10, 0.60, -0.18], s: [0.11, 0.09, 0.03], c: 'b', r: [0, 0, 0.3] },
+      { t: 'b', p: [-0.10, 0.60, -0.18], s: [0.11, 0.09, 0.03], c: 'b', r: [0, 0, -0.3] },
+      { t: 'o', p: [0.19, 0.62, -0.17], s: [0.016], c: 'c' },
+      { t: 'o', p: [0.19, 0.56, -0.17], s: [0.016], c: 'c' },
+      { t: 'o', p: [-0.19, 0.62, -0.17], s: [0.016], c: 'c' },
+      { t: 'o', p: [-0.19, 0.56, -0.17], s: [0.016], c: 'c' },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_tank', slot: 'top', name: '민소매 탱크탑', en: 'Tank Top', price: 200, set: 'sport',
+    desc: '가벼운 민소매 · 어깨끈', c: { a: 0x4d6f57, b: 0x35503f, c: 0xd8ff8a },
+    geo: [
+      { t: 'b', p: [0, 0.45, 0], s: [0.44, 0.32, 0.30], c: 'a' },
+      { t: 'b', p: [0, 0.24, 0], s: [0.45, 0.16, 0.31], c: 'a' },
+      { t: 'b', p: [0.135, 0.615, 0], s: [0.07, 0.09, 0.24], c: 'b' },
+      { t: 'b', p: [-0.135, 0.615, 0], s: [0.07, 0.09, 0.24], c: 'b' },
+      { t: 'b', p: [0, 0.62, 0], s: [0.30, 0.04, 0.28], c: 'b' },
+      { t: 'b', p: [0, 0.38, -0.153], s: [0.20, 0.03, 0.02], c: 'c', g: 0.5 }
+    ]
+  },
+  {
+    id: 'top_samurai', slot: 'top', name: '사무라이 갑주', en: 'Samurai Armor', price: 820, set: 'samurai', setLabel: '사무라이 세트',
+    desc: '찰갑 3단 · 큰 어깨판 · 홍색 끈', c: { a: 0x2a2f3c, b: 0x171b24, c: 0xffc93d, d: 0x8f2433 },
+    arms: [
+      { t: 'b', p: [0, -0.16, 0], s: [0.185, 0.13, 0.20], c: 'a' },
+      { t: 'b', p: [0, -0.275, 0], s: [0.175, 0.10, 0.19], c: 'b' },
+      { t: 'b', p: [0, -0.385, 0], s: [0.17, 0.10, 0.185], c: 'a' },
+      { t: 'b', p: [0, -0.495, 0], s: [0.165, 0.10, 0.18], c: 'b' },
+      { t: 'b', p: [0, -0.555, 0], s: [0.17, 0.04, 0.185], c: 'c', g: 0.4 }
+    ],
+    geo: [
+      { t: 'b', p: [0, 0.50, 0], s: [0.48, 0.30, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.35, 0], s: [0.50, 0.09, 0.35], c: 'b' },
+      { t: 'b', p: [0, 0.255, 0], s: [0.51, 0.09, 0.36], c: 'a' },
+      { t: 'b', p: [0, 0.16, 0], s: [0.52, 0.09, 0.37], c: 'b' },
+      { t: 'b', p: [0, 0.50, -0.176], s: [0.44, 0.22, 0.02], c: 'd', o: 0.75 },
+      { t: 'b', p: [0.33, 0.55, 0], s: [0.22, 0.20, 0.32], c: 'a', r: [0, 0, -0.35] },
+      { t: 'b', p: [-0.33, 0.55, 0], s: [0.22, 0.20, 0.32], c: 'a', r: [0, 0, 0.35] },
+      { t: 'b', p: [0.36, 0.50, 0], s: [0.20, 0.04, 0.30], c: 'c', g: 0.5, r: [0, 0, -0.35] },
+      { t: 'b', p: [-0.36, 0.50, 0], s: [0.20, 0.04, 0.30], c: 'c', g: 0.5, r: [0, 0, 0.35] },
+      { t: 'b', p: [0, 0.64, 0], s: [0.36, 0.07, 0.30], c: 'b' }
+    ]
+  },
+  {
+    id: 'top_neon', slot: 'top', name: '네온 슈트', en: 'Neon Suit', price: 600, set: 'cyber',
+    desc: '몸에 붙는 슈트 · 네온 배선', c: { a: 0x101826, b: 0x0a1018, c: 0x4dff9e, d: 0xff3df0 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.455, 0.35, 0.32], c: 'a' },
+      { t: 'b', p: [0, 0.23, 0], s: [0.46, 0.19, 0.33], c: 'a' },
+      { t: 'b', p: [0.14, 0.47, -0.168], s: [0.022, 0.30, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [-0.14, 0.47, -0.168], s: [0.022, 0.30, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, 0.60, -0.163], s: [0.30, 0.02, 0.02], c: 'd', g: 1 },
+      { t: 'b', p: [0, 0.36, -0.168], s: [0.30, 0.02, 0.02], c: 'd', g: 1 },
+      { t: 'b', p: [0, 0.665, 0], s: [0.36, 0.05, 0.28], c: 'b' },
+      { t: 'b', p: [0.28, 0.55, 0], s: [0.12, 0.24, 0.23], c: 'a' },
+      { t: 'b', p: [-0.28, 0.55, 0], s: [0.12, 0.24, 0.23], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_banana', slot: 'top', name: '바나나 슈트', en: 'Banana Suit', price: 400, set: 'funny', setLabel: '웃긴 옷',
+    desc: '몸을 감싼 바나나 · 갈색 꼭지', c: { a: 0xffd83d, b: 0xe8b800, c: 0x7a5a20, d: 0xfff3a8 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.46, 0.36, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.21, 0], s: [0.48, 0.20, 0.35], c: 'a' },
+      { t: 'c', p: [0.105, 0.45, -0.178], s: [0.032, 0.50, 0.032], c: 'b' },
+      { t: 'c', p: [-0.105, 0.45, -0.178], s: [0.032, 0.50, 0.032], c: 'b' },
+      { t: 'c', p: [0, 0.45, -0.179], s: [0.024, 0.52, 0.024], c: 'd', o: 0.55 },
+      { t: 'k', p: [0.06, 0.70, -0.05], s: [0.045, 0.12], c: 'c' },
+      { t: 'b', p: [0, 0.47, 0], s: [0.47, 0.03, 0.345], c: 'd', o: 0.5 },
+      { t: 'b', p: [0.29, 0.55, 0], s: [0.13, 0.22, 0.24], c: 'a' },
+      { t: 'b', p: [-0.29, 0.55, 0], s: [0.13, 0.22, 0.24], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_hotdog', slot: 'top', name: '핫도그 슈트', en: 'Hotdog Suit', price: 400, set: 'funny', setLabel: '웃긴 옷',
+    desc: '번 사이 소시지 · 겨자 지그재그', c: { a: 0xd99a52, b: 0xa8692c, c: 0xffe066, d: 0xd8543a },
+    geo: [
+      { t: 'b', p: [0, 0.47, -0.05], s: [0.42, 0.36, 0.20], c: 'a' },
+      { t: 'c', p: [0, 0.47, -0.12], s: [0.115, 0.38, 0.115], c: 'd', r: [0, 0, Math.PI / 2] },
+      { t: 'b', p: [0, 0.30, -0.05], s: [0.44, 0.10, 0.21], c: 'b' },
+      { t: 'b', p: [0, 0.47, -0.155], s: [0.24, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, 0.5] },
+      { t: 'b', p: [0.09, 0.47, -0.155], s: [0.14, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, -0.5] },
+      { t: 'b', p: [0.30, 0.53, -0.03], s: [0.12, 0.22, 0.20], c: 'a' },
+      { t: 'b', p: [-0.30, 0.53, -0.03], s: [0.12, 0.22, 0.20], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_frog', slot: 'top', name: '개구리 인형탈', en: 'Frog Mascot', price: 440, set: 'funny', setLabel: '웃긴 옷',
+    desc: '둥근 개구리 배 · 흰 배 · 점무늬', c: { a: 0x4aa03a, b: 0x2f7526, c: 0xd8f0b8, d: 0x9dff5c },
+    geo: [
+      { t: 'o', p: [0, 0.44, 0], s: [0.30], c: 'a' },
+      { t: 'b', p: [0, 0.26, 0], s: [0.46, 0.18, 0.36], c: 'a' },
+      { t: 'o', p: [0.13, 0.40, -0.20], s: [0.115], c: 'c' },
+      { t: 'o', p: [-0.13, 0.40, -0.20], s: [0.115], c: 'c' },
+      { t: 'b', p: [0, 0.30, -0.185], s: [0.24, 0.20, 0.03], c: 'c' },
+      { t: 'o', p: [0.10, 0.58, -0.10], s: [0.05], c: 'd' },
+      { t: 'o', p: [-0.10, 0.55, -0.14], s: [0.04], c: 'd' },
+      { t: 'o', p: [0.28, 0.52, 0], s: [0.13], c: 'a' },
+      { t: 'o', p: [-0.28, 0.52, 0], s: [0.13], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_squid', slot: 'top', name: '오징어 슈트', en: 'Squid Suit', price: 440, set: 'funny', setLabel: '웃긴 옷',
+    desc: '주황 원피스 · 검은 깃 · 촉수 자락', c: { a: 0xe8701e, b: 0x1e1a18, c: 0xffd166, d: 0x9a4410 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.46, 0.35, 0.33], c: 'a' },
+      { t: 'b', p: [0, 0.19, 0], s: [0.52, 0.20, 0.36], c: 'a' },
+      { t: 'b', p: [0, 0.05, 0], s: [0.56, 0.10, 0.38], c: 'd' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.30, 0.07, 0.28], c: 'b' },
+      { t: 'b', p: [0, 0.60, -0.165], s: [0.22, 0.05, 0.02], c: 'c', g: 0.7 },
+      { t: 'b', p: [0.12, 0.10, -0.19], s: [0.06, 0.26, 0.02], c: 'd', r: [0, 0, 0.1] },
+      { t: 'b', p: [-0.12, 0.10, -0.19], s: [0.06, 0.26, 0.02], c: 'd', r: [0, 0, -0.1] },
+      { t: 'b', p: [0.29, 0.55, 0], s: [0.12, 0.24, 0.23], c: 'a' },
+      { t: 'b', p: [-0.29, 0.55, 0], s: [0.12, 0.24, 0.23], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_camo', slot: 'top', name: '카모 재킷', en: 'Camo Jacket', price: 340, set: 'tactical',
+    desc: '밀리터리 카모 · 패치 · 스트랩', c: { a: 0x4a5535, b: 0x2e3720, c: 0x8f9a5c, d: 0x1f2618 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.345], c: 'a' },
+      { t: 'b', p: [0.10, 0.55, -0.176], s: [0.14, 0.10, 0.02], c: 'c' },
+      { t: 'b', p: [-0.13, 0.40, -0.176], s: [0.10, 0.13, 0.02], c: 'b' },
+      { t: 'b', p: [0.05, 0.30, -0.178], s: [0.12, 0.08, 0.02], c: 'c' },
+      { t: 'b', p: [0, 0.47, 0.176], s: [0.20, 0.14, 0.02], c: 'b' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.40, 0.07, 0.31], c: 'd' },
+      { t: 'b', p: [0.19, 0.62, -0.17], s: [0.07, 0.04, 0.02], c: 'c', g: 0.4 },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_lab', slot: 'top', name: '연구원 가운', en: 'Lab Coat', price: 360, set: 'science',
+    desc: '긴 흰 가운 · 가슴 포켓 · 펜', c: { a: 0xeef3f8, b: 0xc7d3de, c: 0x38e8ff, d: 0x2c3a48 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.335], c: 'a' },
+      { t: 'b', p: [0, 0.10, 0], s: [0.51, 0.42, 0.345], c: 'a' },
+      { t: 'b', p: [0, 0.665, 0], s: [0.42, 0.06, 0.31], c: 'b' },
+      { t: 'b', p: [0, 0.47, -0.172], s: [0.03, 0.36, 0.02], c: 'b' },
+      { t: 'b', p: [0.13, 0.55, -0.176], s: [0.10, 0.09, 0.02], c: 'b' },
+      { t: 'b', p: [0.145, 0.60, -0.182], s: [0.014, 0.05, 0.02], c: 'c', g: 0.9 },
+      { t: 'b', p: [-0.13, 0.32, -0.176], s: [0.10, 0.10, 0.02], c: 'b' },
+      { t: 'b', p: [0.29, 0.52, 0], s: [0.12, 0.26, 0.23], c: 'a' },
+      { t: 'b', p: [-0.29, 0.52, 0], s: [0.12, 0.26, 0.23], c: 'a' }
+    ]
+  },
+  {
+    id: 'top_pilot', slot: 'top', name: '파일럿 재킷', en: 'Pilot Jacket', price: 460, set: 'aviation',
+    desc: '양털 칼라 · 지퍼 · 패치', c: { a: 0x5a3f2c, b: 0x3a2718, c: 0xf0e2c8, d: 0xc8a878 },
+    geo: [
+      { t: 'b', p: [0, 0.47, 0], s: [0.49, 0.36, 0.35], c: 'a' },
+      { t: 'b', p: [0, 0.18, 0], s: [0.50, 0.20, 0.355], c: 'a' },
+      { t: 'r', p: [0, 0.655, 0.03], s: [0.20, 0.045], c: 'c', r: [Math.PI / 2, 0, 0] },
+      { t: 'b', p: [0, 0.47, -0.178], s: [0.025, 0.32, 0.02], c: 'd' },
+      { t: 'b', p: [0.14, 0.55, -0.18], s: [0.09, 0.08, 0.02], c: 'd' },
+      { t: 'b', p: [-0.14, 0.38, -0.18], s: [0.08, 0.06, 0.02], c: 'c', g: 0.4 },
+      { t: 'b', p: [0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' },
+      { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' }
+    ]
+  },
+
+  /* ---------------- 바지 20 ---------------- */
+  {
+    id: 'bottom_wizard', slot: 'bottom', name: '마법사 바지', en: 'Wizard Pants', price: 420, set: 'wizard', setLabel: '마법사 세트',
+    desc: '헐렁한 로브 바지 · 별빛 밑단', c: { a: 0x4a2a8f, b: 0x2a1450, c: 0xffe066, d: 0x6a44c8 },
+    hip: [{ t: 'b', p: [0, 0.11, 0], s: [0.45, 0.13, 0.32], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.17, 0], s: [0.25, 0.36, 0.27], c: 'a' },
+      { t: 'b', p: [0, -0.40, 0], s: [0.26, 0.14, 0.28], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.24, 0.26, 0.25], c: 'a' },
+      { t: 'b', p: [0, -0.68, 0], s: [0.25, 0.05, 0.26], c: 'c', g: 0.5 },
+      { t: 'o', p: [0.075, -0.60, -0.12], s: [0.018], c: 'c', g: 1 }
+    ]
+  },
+  {
+    id: 'bottom_knight', slot: 'bottom', name: '기사 각반', en: 'Knight Greaves', price: 640, set: 'knight', setLabel: '기사 세트',
+    desc: '강철 각반 · 무릎 갑주 · 허벅지 판', c: { a: 0x9fb0c2, b: 0x5d6d80, c: 0xffd166, d: 0x2b3542 },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.46, 0.12, 0.32], c: 'd' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.25, 0.32, 0.26], c: 'a' },
+      { t: 'b', p: [0, -0.375, -0.03], s: [0.24, 0.10, 0.24], c: 'b' },
+      { t: 'k', p: [0, -0.40, -0.14], s: [0.06, 0.12], c: 'b', r: [-1.3, 0, 0] },
+      { t: 'b', p: [0, -0.55, 0], s: [0.235, 0.28, 0.235], c: 'a' },
+      { t: 'b', p: [0, -0.44, 0], s: [0.24, 0.03, 0.24], c: 'c', g: 0.5 },
+      { t: 'b', p: [0, -0.68, 0], s: [0.24, 0.04, 0.24], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_tactical', slot: 'bottom', name: '택티컬 팬츠', en: 'Tactical Pants', price: 260, set: 'tactical',
+    desc: '무릎 패드 · 카고 포켓 · 벨트', c: { a: 0x2c3a48, b: 0x1a242e, c: 0x38e8ff, d: 0x46586b },
+    hip: [
+      { t: 'b', p: [0, 0.12, 0], s: [0.45, 0.09, 0.31], c: 'b' },
+      { t: 'b', p: [0, 0.12, -0.16], s: [0.07, 0.05, 0.02], c: 'c', g: 1 }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0.13, -0.20, 0], s: [0.03, 0.16, 0.14], c: 'd' },
+      { t: 'b', p: [0, -0.375, -0.02], s: [0.235, 0.09, 0.24], c: 'd' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.21, 0.28, 0.22], c: 'a' },
+      { t: 'b', p: [0, -0.66, 0], s: [0.22, 0.04, 0.23], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_jeans', slot: 'bottom', name: '청바지', en: 'Blue Jeans', price: 200, set: 'street',
+    desc: '데님 청바지 · 스티치 라인', c: { a: 0x3f6b9a, b: 0x2c4f75, c: 0xd8c090 },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0.11, -0.18, 0], s: [0.012, 0.34, 0.02], c: 'c', o: 0.6 },
+      { t: 'b', p: [0, -0.55, 0], s: [0.21, 0.29, 0.22], c: 'a' },
+      { t: 'b', p: [0, -0.66, 0], s: [0.22, 0.05, 0.23], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_cargo', slot: 'bottom', name: '카고 팬츠', en: 'Cargo Pants', price: 240, set: 'tactical',
+    desc: '사이드 카고 포켓 2개 · 밴딩', c: { a: 0x5a5f3f, b: 0x3d4129, c: 0x9aa06a },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.45, 0.08, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.24, 0.34, 0.26], c: 'a' },
+      { t: 'b', p: [0.13, -0.26, 0], s: [0.035, 0.14, 0.18], c: 'b' },
+      { t: 'b', p: [0.13, -0.185, 0], s: [0.04, 0.03, 0.19], c: 'c' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.215, 0.29, 0.23], c: 'a' },
+      { t: 'b', p: [0, -0.66, 0], s: [0.225, 0.04, 0.24], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_shorts', slot: 'bottom', name: '반바지', en: 'Shorts', price: 150, set: 'sport',
+    desc: '가벼운 반바지 · 밑단 라인', c: { a: 0x2f4058, b: 0x1e2b3c, c: 0x4dff9e },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.43, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.10, 0], s: [0.25, 0.24, 0.27], c: 'a' },
+      { t: 'b', p: [0, -0.215, 0], s: [0.255, 0.03, 0.275], c: 'c', g: 0.5 }
+    ]
+  },
+  {
+    id: 'bottom_track', slot: 'bottom', name: '트레이닝 팬츠', en: 'Track Pants', price: 180, set: 'sport',
+    desc: '옆줄 3선 · 조거 밴드', c: { a: 0x22283a, b: 0x171b28, c: 0xff3d7f },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.09, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0.125, -0.18, 0], s: [0.012, 0.34, 0.03], c: 'c' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.21, 0.29, 0.22], c: 'a' },
+      { t: 'b', p: [0.115, -0.55, 0], s: [0.012, 0.29, 0.03], c: 'c' },
+      { t: 'b', p: [0, -0.665, 0], s: [0.20, 0.05, 0.21], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_cyber', slot: 'bottom', name: '사이버 레그', en: 'Cyber Legs', price: 380, set: 'cyber',
+    desc: '기계 다리 · 발광 관절선', c: { a: 0x161f2e, b: 0x0a1220, c: 0x38e8ff, d: 0x9d7bff },
+    hip: [
+      { t: 'b', p: [0, 0.12, 0], s: [0.44, 0.10, 0.31], c: 'b' },
+      { t: 'b', p: [0, 0.12, -0.16], s: [0.16, 0.03, 0.02], c: 'c', g: 1 }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.23, 0.34, 0.24], c: 'a' },
+      { t: 'b', p: [0.10, -0.18, -0.10], s: [0.02, 0.30, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, -0.375, 0], s: [0.20, 0.07, 0.21], c: 'b' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.20, 0.29, 0.21], c: 'a' },
+      { t: 'b', p: [0.075, -0.55, -0.095], s: [0.02, 0.24, 0.02], c: 'd', g: 1 },
+      { t: 'b', p: [0, -0.665, 0], s: [0.21, 0.05, 0.22], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_suit', slot: 'bottom', name: '정장 바지', en: 'Suit Pants', price: 300, set: 'formal',
+    desc: '슬림 정장 바지 · 크리스 라인', c: { a: 0x1d2430, b: 0x11161e, c: 0x3d4a5c },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.225, 0.34, 0.24], c: 'a' },
+      { t: 'b', p: [0, -0.18, -0.12], s: [0.012, 0.34, 0.02], c: 'c' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.20, 0.29, 0.21], c: 'a' },
+      { t: 'b', p: [0, -0.55, -0.105], s: [0.012, 0.29, 0.02], c: 'c' },
+      { t: 'b', p: [0, -0.67, 0], s: [0.205, 0.035, 0.215], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_samurai', slot: 'bottom', name: '사무라이 각반', en: 'Samurai Greaves', price: 560, set: 'samurai', setLabel: '사무라이 세트',
+    desc: '찰갑 3단 각반 · 홍색 끈', c: { a: 0x2a2f3c, b: 0x171b24, c: 0xffc93d, d: 0x8f2433 },
+    hip: [
+      { t: 'b', p: [0, 0.12, 0], s: [0.46, 0.11, 0.32], c: 'a' },
+      { t: 'b', p: [0, 0.06, -0.16], s: [0.30, 0.05, 0.03], c: 'd', o: 0.8 }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.17, 0], s: [0.25, 0.13, 0.26], c: 'a' },
+      { t: 'b', p: [0, -0.30, 0], s: [0.245, 0.12, 0.255], c: 'b' },
+      { t: 'b', p: [0, -0.43, 0], s: [0.24, 0.12, 0.25], c: 'a' },
+      { t: 'b', p: [0, -0.56, 0], s: [0.235, 0.12, 0.245], c: 'b' },
+      { t: 'b', p: [0, -0.66, 0], s: [0.23, 0.05, 0.24], c: 'c', g: 0.4 },
+      { t: 'b', p: [0.125, -0.35, 0], s: [0.02, 0.36, 0.20], c: 'd' }
+    ]
+  },
+  {
+    id: 'bottom_ripped', slot: 'bottom', name: '찢어진 청바지', en: 'Ripped Jeans', price: 220, set: 'punk',
+    desc: '무릎이 찢어진 데님 · 구멍 2개', c: { a: 0x46688f, b: 0x2c4260, c: 0xd8b08a },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0.055, -0.30, -0.125], s: [0.085, 0.06, 0.02], c: 'c' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.21, 0.29, 0.22], c: 'a' },
+      { t: 'b', p: [-0.05, -0.48, -0.11], s: [0.07, 0.05, 0.02], c: 'c' },
+      { t: 'b', p: [0, -0.665, 0], s: [0.22, 0.04, 0.23], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_skirt', slot: 'bottom', name: '플리츠 스커트', en: 'Pleated Skirt', price: 260, set: 'school',
+    desc: '주름 스커트 · 허리 밴드', c: { a: 0x8f2433, b: 0x6a1a26, c: 0xffd166 },
+    hip: [
+      { t: 'b', p: [0, 0.13, 0], s: [0.44, 0.08, 0.31], c: 'b' },
+      { t: 'c', p: [0, -0.04, 0], s: [0.245, 0.30, 0.40], c: 'a' },
+      { t: 'c', p: [0, -0.185, 0], s: [0.405, 0.03, 0.405], c: 'b' }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.16, 0], s: [0.20, 0.22, 0.21], c: 'c' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.19, 0.28, 0.20], c: 'c' }
+    ]
+  },
+  {
+    id: 'bottom_jogger', slot: 'bottom', name: '조거 팬츠', en: 'Joggers', price: 200, set: 'street',
+    desc: '발목 조임 · 밴딩 허리', c: { a: 0x37343f, b: 0x24222b, c: 0x9d7bff },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.09, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.24, 0.34, 0.255], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.215, 0.28, 0.225], c: 'a' },
+      { t: 'b', p: [0, -0.675, 0], s: [0.175, 0.06, 0.18], c: 'b' },
+      { t: 'b', p: [0.125, -0.40, 0], s: [0.012, 0.16, 0.03], c: 'c', g: 0.4 }
+    ]
+  },
+  {
+    id: 'bottom_duck', slot: 'bottom', name: '오리 발', en: 'Duck Feet', price: 300, set: 'funny', setLabel: '웃긴 옷',
+    desc: '주황 물갈퀴 발 · 뒤뚱뒤뚱', c: { a: 0xffc93d, b: 0xf0a800, c: 0xff8a1e },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.24, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.22, 0.29, 0.23], c: 'a' },
+      { t: 'b', p: [0, -0.79, -0.075], s: [0.30, 0.07, 0.42], c: 'c' },
+      { t: 'b', p: [0, -0.755, -0.02], s: [0.24, 0.05, 0.20], c: 'b' },
+      { t: 'k', p: [0, -0.79, -0.30], s: [0.13, 0.14], c: 'c', r: [-1.4, 0, 0] }
+    ]
+  },
+  {
+    id: 'bottom_pickle', slot: 'bottom', name: '피클 하의', en: 'Pickle Pants', price: 340, set: 'funny', setLabel: '웃긴 옷',
+    desc: '초록 피클 하의 · 오돌토돌 알갱이', c: { a: 0x5aa832, b: 0x3d7d1f, c: 0xd8ff8a },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.45, 0.09, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.25, 0.34, 0.26], c: 'a' },
+      { t: 'o', p: [0.10, -0.24, -0.12], s: [0.035], c: 'b' },
+      { t: 'o', p: [-0.08, -0.12, -0.13], s: [0.03], c: 'b' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.22, 0.29, 0.23], c: 'a' },
+      { t: 'o', p: [0.08, -0.60, -0.11], s: [0.028], c: 'b' },
+      { t: 'b', p: [0, -0.665, 0], s: [0.23, 0.04, 0.24], c: 'c', g: 0.3 }
+    ]
+  },
+  {
+    id: 'bottom_ninja', slot: 'bottom', name: '닌자 바지', en: 'Ninja Pants', price: 320, set: 'ninja',
+    desc: '발목 감기 · 정강이 붕대', c: { a: 0x1b2430, b: 0x0e141c, c: 0x4dff9e },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.09, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.215, 0.28, 0.225], c: 'a' },
+      { t: 'b', p: [0, -0.62, 0], s: [0.22, 0.04, 0.23], c: 'c', g: 0.35 },
+      { t: 'b', p: [0, -0.66, 0], s: [0.21, 0.04, 0.22], c: 'c', g: 0.35 }
+    ]
+  },
+  {
+    id: 'bottom_leather', slot: 'bottom', name: '가죽 팬츠', en: 'Leather Pants', price: 280, set: 'punk',
+    desc: '광택 가죽 · 리벳 장식', c: { a: 0x1a1a20, b: 0x0d0d12, c: 0xc8d4e0 },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.44, 0.08, 0.30], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.23, 0.34, 0.245], c: 'a' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.205, 0.29, 0.215], c: 'a' },
+      { t: 'o', p: [0.10, -0.10, -0.11], s: [0.014], c: 'c' },
+      { t: 'o', p: [0.10, -0.22, -0.11], s: [0.014], c: 'c' },
+      { t: 'b', p: [0, -0.665, 0], s: [0.215, 0.035, 0.225], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_puffer', slot: 'bottom', name: '패딩 바지', en: 'Puffer Pants', price: 340, set: 'winter',
+    desc: '퀼팅 3단 · 보온 밴드', c: { a: 0xd8703d, b: 0xa8502a, c: 0xffd7a0 },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.46, 0.11, 0.33], c: 'a' }],
+    geo: [
+      { t: 'b', p: [0, -0.14, 0], s: [0.26, 0.14, 0.27], c: 'a' },
+      { t: 'b', p: [0, -0.29, 0], s: [0.265, 0.14, 0.275], c: 'a' },
+      { t: 'b', p: [0, -0.45, 0], s: [0.255, 0.14, 0.265], c: 'a' },
+      { t: 'b', p: [0, -0.60, 0], s: [0.245, 0.13, 0.255], c: 'a' },
+      { t: 'b', p: [0, -0.675, 0], s: [0.235, 0.05, 0.245], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_pilot', slot: 'bottom', name: '파일럿 바지', en: 'Pilot Pants', price: 300, set: 'aviation',
+    desc: '카키 파일럿 팬츠 · 무릎 주머니', c: { a: 0x6b6244, b: 0x4b442c, c: 0xc8b884 },
+    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.45, 0.09, 0.31], c: 'b' }],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.24, 0.34, 0.255], c: 'a' },
+      { t: 'b', p: [0.115, -0.26, -0.02], s: [0.03, 0.12, 0.16], c: 'b' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.215, 0.29, 0.225], c: 'a' },
+      { t: 'b', p: [0.10, -0.55, -0.02], s: [0.025, 0.10, 0.14], c: 'b' },
+      { t: 'b', p: [0, -0.665, 0], s: [0.22, 0.04, 0.23], c: 'b' }
+    ]
+  },
+  {
+    id: 'bottom_glow', slot: 'bottom', name: '발광 트랙 팬츠', en: 'Glow Track Pants', price: 360, set: 'cyber',
+    desc: '밤에 빛나는 네온 스트라이프', c: { a: 0x1a1a26, b: 0x0f0f18, c: 0x38e8ff, d: 0xff3df0 },
+    hip: [
+      { t: 'b', p: [0, 0.12, 0], s: [0.44, 0.09, 0.31], c: 'b' },
+      { t: 'b', p: [0, 0.135, -0.16], s: [0.14, 0.03, 0.02], c: 'd', g: 1 }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.18, 0], s: [0.235, 0.34, 0.25], c: 'a' },
+      { t: 'b', p: [0.125, -0.18, 0], s: [0.014, 0.34, 0.035], c: 'c', g: 1 },
+      { t: 'b', p: [0, -0.55, 0], s: [0.21, 0.29, 0.22], c: 'a' },
+      { t: 'b', p: [0.115, -0.55, 0], s: [0.014, 0.29, 0.035], c: 'c', g: 1 },
+      { t: 'b', p: [0, -0.665, 0], s: [0.22, 0.05, 0.23], c: 'b' }
+    ]
+  },
+
+  /* ---------------- 어드민 전용 갑옷 세트 (아머드 뮤츠풍) ---------------- */
+  {
+    id: 'adm_helm', slot: 'hat', name: '어드민 사이버 투구', en: 'Admin Cyber Helm', price: 0, cover: true, adminOnly: true, set: 'admin', setLabel: '어드민 갑옷',
+    desc: '아머드 뮤츠풍 각진 헬름 · 마젠타 바이저', c: { a: 0x6a4bb8, b: 0x2a1a4e, c: 0xd24bff, d: 0xc8d4e6, e: 0x39e6ff },
+    geo: [
+      { t: 'b', p: [0, 0.36, 0.02], s: [0.335, 0.26, 0.35], c: 'a' },
+      { t: 'b', p: [0, 0.47, 0.03], s: [0.30, 0.07, 0.33], c: 'd' },
+      { t: 'b', p: [0, 0.49, 0], s: [0.22, 0.05, 0.30], c: 'a' },
+      { t: 'b', p: [0, 0.335, -0.155], s: [0.30, 0.11, 0.06], c: 'b', r: [0.18, 0, 0] },
+      { t: 'b', p: [0, 0.325, -0.19], s: [0.26, 0.035, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.065, 0.30, -0.20], s: [0.07, 0.055, 0.02], c: 'e', g: 1, r: [0, 0, -0.22] },
+      { t: 'b', p: [-0.065, 0.30, -0.20], s: [0.07, 0.055, 0.02], c: 'e', g: 1, r: [0, 0, 0.22] },
+      { t: 'b', p: [0, 0.245, -0.135], s: [0.19, 0.065, 0.09], c: 'a' },
+      { t: 'b', p: [0, 0.235, -0.168], s: [0.13, 0.045, 0.03], c: 'b' },
+      { t: 'c', p: [0, 0.12, 0], s: [0.085, 0.20, 0.09], c: 'd' },
+      { t: 'b', p: [0, 0.03, 0], s: [0.27, 0.07, 0.27], c: 'a' },
+      { t: 'b', p: [0, 0.03, -0.14], s: [0.10, 0.03, 0.02], c: 'e', g: 1 },
+      { t: 'k', p: [0.20, 0.52, 0.02], s: [0.045, 0.24], c: 'd', r: [0, 0, -0.5] },
+      { t: 'k', p: [-0.20, 0.52, 0.02], s: [0.045, 0.24], c: 'd', r: [0, 0, 0.5] },
+      { t: 'k', p: [0.245, 0.60, 0.02], s: [0.022, 0.14], c: 'c', g: 1, r: [0, 0, -0.62] },
+      { t: 'k', p: [-0.245, 0.60, 0.02], s: [0.022, 0.14], c: 'c', g: 1, r: [0, 0, 0.62] },
+      { t: 'b', p: [0.175, 0.31, 0], s: [0.05, 0.14, 0.20], c: 'a' },
+      { t: 'b', p: [-0.175, 0.31, 0], s: [0.05, 0.14, 0.20], c: 'a' },
+      { t: 'b', p: [0, 0.45, 0.22], s: [0.16, 0.10, 0.06], c: 'b' },
+      { t: 'b', p: [0, 0.45, 0.245], s: [0.10, 0.03, 0.02], c: 'e', g: 1 }
+    ]
+  },
+  {
+    id: 'adm_chest', slot: 'top', name: '어드민 흉갑', en: 'Admin Cuirass', price: 0, adminOnly: true, set: 'admin', setLabel: '어드민 갑옷',
+    desc: '아머드 뮤츠풍 흉갑 · 에너지 코어 · 등뼈 튜브', c: { a: 0x6a4bb8, b: 0x2a1a4e, c: 0xd24bff, d: 0xc8d4e6, e: 0x39e6ff },
+    arms: [
+      { t: 'b', p: [0, -0.16, 0], s: [0.19, 0.27, 0.205], c: 'a' },
+      { t: 'b', p: [0, -0.30, 0], s: [0.18, 0.075, 0.195], c: 'd' },
+      { t: 'k', p: [0, -0.315, -0.115], s: [0.05, 0.12], c: 'd', r: [-1.3, 0, 0] },
+      { t: 'b', p: [0, -0.44, 0], s: [0.17, 0.25, 0.19], c: 'a' },
+      { t: 'b', p: [0.095, -0.16, -0.065], s: [0.02, 0.22, 0.02], c: 'e', g: 1 },
+      { t: 'b', p: [0, -0.555, 0], s: [0.18, 0.05, 0.20], c: 'b' }
+    ],
+    geo: [
+      { t: 'b', p: [0, 0.50, 0], s: [0.47, 0.30, 0.35], c: 'a' },
+      { t: 'b', p: [0, 0.66, 0], s: [0.50, 0.07, 0.36], c: 'd' },
+      { t: 'b', p: [0, 0.63, -0.17], s: [0.30, 0.07, 0.03], c: 'b', r: [0.3, 0, 0] },
+      { t: 'b', p: [0, 0.52, -0.185], s: [0.16, 0.12, 0.04], c: 'b' },
+      { t: 'o', p: [0, 0.52, -0.215], s: [0.055], c: 'c', g: 1 },
+      { t: 'r', p: [0, 0.52, -0.215], s: [0.075, 0.012], c: 'e', g: 1 },
+      { t: 'b', p: [0, 0.35, 0], s: [0.50, 0.11, 0.36], c: 'a' },
+      { t: 'b', p: [0, 0.24, 0], s: [0.46, 0.11, 0.34], c: 'a' },
+      { t: 'b', p: [0.14, 0.35, -0.175], s: [0.02, 0.24, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [-0.14, 0.35, -0.175], s: [0.02, 0.24, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0.335, 0.60, -0.01], s: [0.20, 0.13, 0.36], c: 'a', r: [0, 0, -0.32] },
+      { t: 'b', p: [-0.335, 0.60, -0.01], s: [0.20, 0.13, 0.36], c: 'a', r: [0, 0, 0.32] },
+      { t: 'k', p: [0.40, 0.70, -0.01], s: [0.055, 0.22], c: 'd', r: [0, 0, -0.62] },
+      { t: 'k', p: [-0.40, 0.70, -0.01], s: [0.055, 0.22], c: 'd', r: [0, 0, 0.62] },
+      { t: 'b', p: [0.36, 0.655, -0.01], s: [0.17, 0.03, 0.30], c: 'e', g: 1, r: [0, 0, -0.32] },
+      { t: 'b', p: [-0.36, 0.655, -0.01], s: [0.17, 0.03, 0.30], c: 'e', g: 1, r: [0, 0, 0.32] },
+      { t: 'c', p: [0, 0.52, 0.21], s: [0.05, 0.42, 0.05], c: 'b' },
+      { t: 'r', p: [0, 0.40, 0.21], s: [0.065, 0.015], c: 'c', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'r', p: [0, 0.56, 0.21], s: [0.065, 0.015], c: 'c', g: 1, r: [Math.PI / 2, 0, 0] },
+      { t: 'c', p: [0.18, 0.62, 0.19], s: [0.028, 0.26, 0.028], c: 'a', r: [0.5, 0, -0.3] },
+      { t: 'c', p: [-0.18, 0.62, 0.19], s: [0.028, 0.26, 0.028], c: 'a', r: [0.5, 0, 0.3] }
+    ]
+  },
+  {
+    id: 'adm_greaves', slot: 'bottom', name: '어드민 각반', en: 'Admin Greaves', price: 0, adminOnly: true, set: 'admin', setLabel: '어드민 갑옷',
+    desc: '각진 각반 · 무릎 스파이크 · 에너지 라인', c: { a: 0x6a4bb8, b: 0x2a1a4e, c: 0xd24bff, d: 0xc8d4e6, e: 0x39e6ff },
+    hip: [
+      { t: 'b', p: [0, 0.13, 0], s: [0.47, 0.12, 0.33], c: 'a' },
+      { t: 'b', p: [0, 0.13, -0.168], s: [0.16, 0.05, 0.03], c: 'c', g: 1 }
+    ],
+    geo: [
+      { t: 'b', p: [0, -0.17, 0], s: [0.255, 0.32, 0.27], c: 'a' },
+      { t: 'b', p: [0.06, -0.17, -0.125], s: [0.02, 0.26, 0.02], c: 'e', g: 1 },
+      { t: 'b', p: [0, -0.375, 0], s: [0.24, 0.10, 0.25], c: 'd' },
+      { t: 'k', p: [0, -0.40, -0.155], s: [0.07, 0.15], c: 'd', r: [-1.35, 0, 0] },
+      { t: 'b', p: [0, -0.55, 0], s: [0.245, 0.28, 0.245], c: 'a' },
+      { t: 'b', p: [0, -0.48, -0.125], s: [0.16, 0.03, 0.02], c: 'c', g: 1 },
+      { t: 'b', p: [0, -0.665, 0], s: [0.25, 0.05, 0.25], c: 'b' },
+      { t: 'b', p: [0.135, -0.55, 0.02], s: [0.03, 0.24, 0.20], c: 'b' }
+    ]
+  }
+];
+const OUTFIT_BY_ID = {};
+OUTFITS.forEach((o) => { OUTFIT_BY_ID[o.id] = o; });
+const outfitById = (id) => (id && OUTFIT_BY_ID[id]) || null;
+const outfitsOfSlot = (slot) => OUTFITS.filter((o) => o.slot === slot);
+const outfitVisible = (acc, o) => !!o && (!o.adminOnly || isAdminAccount(acc));
+const isOutfitAdminSet = (id) => ADMIN_ARMOR_SET.indexOf(id) >= 0;
+
+/* 계정 옷장 — 어드민 계정만 어드민 갑옷을 자동 보유한다 */
+function accountOutfits(acc) {
+  if (!acc) return { hat: '', top: '', bottom: '' };
+  const o = acc.outfit || (acc.outfit = {});
+  return { hat: o.hat || '', top: o.top || '', bottom: o.bottom || '' };
+}
+function outfitOwned(acc, id) {
+  const o = outfitById(id);
+  if (!o) return false;
+  if (!outfitVisible(acc, o)) return false;
+  if (!acc) return false;
+  if (o.adminOnly) return isAdminAccount(acc);
+  return (acc.ownedOutfits || []).indexOf(id) >= 0;
+}
+function outfitNetOf(acc) {
+  const o = accountOutfits(acc);
+  return { hat: o.hat || '', top: o.top || '', bottom: o.bottom || '' };
+}
+/* 어드민 흉갑을 입으면 최대 체력 +120 */
+function armorHpBonusFor(acc) {
+  if (!isAdminAccount(acc)) return 0;
+  const o = accountOutfits(acc);
+  return o.top === ADMIN_ARMOR_CHEST ? 120 : 0;
+}
+const currentArmorBonus = () => armorHpBonusFor(currentAccount());
+
+/* ---------------- 옷 3D 파츠 ----------------
+   사람 모형 좌표계에 맞춰 상자·원기둥·원뿔을 조립한다 */
+const OUTFIT_MATS = new Map();
+function outfitMat(color, glow, opacity) {
+  const key = color + '|' + (glow ? 1 : 0) + '|' + (opacity === undefined ? 'n' : opacity);
+  const hit = OUTFIT_MATS.get(key);
+  if (hit) return hit;
+  let m;
+  if (glow) {
+    m = new THREE.MeshBasicMaterial({ color, transparent: opacity !== undefined, opacity: opacity === undefined ? 1 : opacity });
+  } else {
+    m = new THREE.MeshStandardMaterial({
+      color, metalness: 0.42, roughness: 0.5, flatShading: true,
+      emissive: color, emissiveIntensity: 0.2,
+      transparent: opacity !== undefined, opacity: opacity === undefined ? 1 : opacity
+    });
+  }
+  OUTFIT_MATS.set(key, m);
+  return m;
+}
+function outfitGeometry(spec) {
+  const s = spec.s || [0.1, 0.1, 0.1];
+  switch (spec.t) {
+    case 'c': return new THREE.CylinderGeometry(s[0], s[2] === undefined ? s[0] : s[2], s[1], 12);
+    case 'k': return new THREE.ConeGeometry(s[0], s[1], 12);
+    case 'o': return new THREE.IcosahedronGeometry(s[0], 1);
+    case 'r': return new THREE.TorusGeometry(s[0], s[1], 8, 22);
+    default: return new THREE.BoxGeometry(s[0], s[1], s[2]);
+  }
+}
+function buildOutfitParts(list, item, mirror) {
+  const g = new THREE.Group();
+  (list || []).forEach((spec) => {
+    const col = typeof spec.c === 'number' ? spec.c : ((item.c && item.c[spec.c]) || 0xcccccc);
+    const m = new THREE.Mesh(outfitGeometry(spec), outfitMat(col, !!spec.g, spec.o));
+    const px = (spec.p && spec.p[0]) || 0;
+    m.position.set(mirror ? -px : px, (spec.p && spec.p[1]) || 0, (spec.p && spec.p[2]) || 0);
+    if (spec.r) {
+      m.rotation.set(spec.r[0] || 0, (spec.r[1] || 0) * (mirror ? -1 : 1), (spec.r[2] || 0) * (mirror ? -1 : 1));
+    }
+    m.castShadow = false; m.receiveShadow = false;
+    g.add(m);
+  });
+  return g;
+}
+/* 한 벌을 (모자·상의·양다리) 덩어리로 만든다 — 사람 모형에 붙일 때와 썸네일에 같이 쓴다 */
+function buildOutfitNodes(item, s) {
+  const S = s || 1;
+  const out = { hat: null, top: null, hip: null, legL: null, legR: null, armL: null, armR: null };
+  if (!item) return out;
+  if (item.slot === 'hat') {
+    out.hat = buildOutfitParts(item.geo, item, false); out.hat.scale.setScalar(S);
+  } else if (item.slot === 'top') {
+    out.top = buildOutfitParts(item.geo, item, false); out.top.scale.setScalar(S);
+    if (item.arms) {
+      out.armL = buildOutfitParts(item.arms, item, true); out.armL.scale.setScalar(S);
+      out.armR = buildOutfitParts(item.arms, item, false); out.armR.scale.setScalar(S);
+    }
+  } else if (item.slot === 'bottom') {
+    if (item.hip) { out.hip = buildOutfitParts(item.hip, item, false); out.hip.scale.setScalar(S); }
+    out.legL = buildOutfitParts(item.geo, item, true); out.legL.scale.setScalar(S);
+    out.legR = buildOutfitParts(item.geo, item, false); out.legR.scale.setScalar(S);
+  }
+  return out;
+}
+/* 사람 모형(로비 아바타·인트로·전투원)에 옷을 입힌다 — 이전에 입힌 파츠는 지운다 */
+function applyOutfitToHumanoid(model, outfit) {
+  if (!model || !model.userData) return;
+  const parts = model.userData.parts;
+  if (!parts) return;
+  const prev = model.userData.outfitNodes;
+  if (prev && prev.length) {
+    prev.forEach((n) => { if (n.parent) n.parent.remove(n); disposeObject(n); });
+  }
+  model.userData.outfitNodes = [];
+  const s = model.userData.scale || 1;
+  const o = outfit || {};
+  const add = (node, parent) => {
+    if (!node || !parent) return;
+    parent.add(node);
+    model.userData.outfitNodes.push(node);
+  };
+  const hat = outfitById(o.hat);
+  if (hat && hat.slot === 'hat') add(buildOutfitNodes(hat, s).hat, parts.head);
+  const top = outfitById(o.top);
+  if (top && top.slot === 'top') {
+    const tn = buildOutfitNodes(top, s);
+    add(tn.top, parts.torso);
+    add(tn.armL, parts.armL);
+    add(tn.armR, parts.armR);
+  }
+  const bot = outfitById(o.bottom);
+  if (bot && bot.slot === 'bottom') {
+    const n = buildOutfitNodes(bot, s);
+    add(n.hip, parts.torso);
+    add(n.legL, parts.legL);
+    add(n.legR, parts.legR);
+  }
+  /* 상의를 입으면 조끼·파우치 같은 기본 앞판을 숨겨 몸과 옷이 겹치지 않게 한다 */
+  const wearTop = !!(top && top.slot === 'top');
+  const wearBottom = !!(bot && bot.slot === 'bottom');
+  const coverHead = !!(hat && hat.cover);
+  const wearHat = !!(hat && hat.slot === 'hat');
+  (model.userData.baseArmor || []).forEach((m) => { m.visible = !wearTop; });
+  (model.userData.baseLegArmor || []).forEach((m) => { m.visible = !wearBottom; });
+  (model.userData.baseHelmet || []).forEach((m) => { m.visible = !wearHat; });
+  (model.userData.baseFace || []).forEach((m) => { m.visible = !coverHead; });
+  model.userData.outfit = { hat: o.hat || '', top: o.top || '', bottom: o.bottom || '' };
+}
+
+/* 옷 썸네일 — 무기 썸네일과 같은 오프스크린 3D 렌더 (처음 옷장을 열 때 한 번) */
+const OUTFIT_THUMBS = {};
+let outfitThumbsBusy = false;
+function ensureOutfitThumbs(cb) {
+  if (OUTFIT_THUMBS.hat_wizard) { if (cb) cb(); return; }
+  if (outfitThumbsBusy) return;
+  outfitThumbsBusy = true;
+  let renderer = null;
+  try {
+    const W = 360, H = 240;
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1.4);
+    renderer.setSize(W, H, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+    const sc = new THREE.Scene();
+    sc.environment = ENV;
+    const cam = new THREE.PerspectiveCamera(30, W / H, 0.02, 40);
+    cam.position.set(1.85, 2.15, 3.6);
+    cam.lookAt(0, 0, 0);
+    const hemi = new THREE.HemisphereLight(0xd6ecff, 0x0a1420, 1.7); sc.add(hemi);
+    const key = new THREE.DirectionalLight(0xffffff, 3.2); key.position.set(2.4, 4.6, 3.6); sc.add(key);
+    const fill = new THREE.DirectionalLight(0xa8d8ff, 1.1); fill.position.set(-3.2, 1.2, 1.8); sc.add(fill);
+    const rimA = new THREE.PointLight(0x38e8ff, 16, 8, 2); rimA.position.set(-2.0, 0.8, 1.8); sc.add(rimA);
+    const rimB = new THREE.PointLight(0xff3d7f, 12, 7, 2); rimB.position.set(1.8, -1.0, -1.8); sc.add(rimB);
+    OUTFITS.forEach((item) => {
+      const nodes = buildOutfitNodes(item, 1);
+      const holder = new THREE.Group();
+      const pieces = [nodes.hat, nodes.top, nodes.hip, nodes.legL, nodes.legR, nodes.armR].filter(Boolean);
+      if (!pieces.length) return;
+      pieces.forEach((p) => holder.add(p));
+      const box = new THREE.Box3().setFromObject(holder);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const center = new THREE.Vector3(); box.getCenter(center);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      holder.position.sub(center);
+      const wrap = new THREE.Group();
+      wrap.add(holder);
+      wrap.scale.setScalar(1.55 / maxDim);
+      wrap.rotation.set(0.18, -0.62, 0.02);
+      sc.add(wrap);
+      renderer.render(sc, cam);
+      try { OUTFIT_THUMBS[item.id] = renderer.domElement.toDataURL('image/png'); } catch (e) {}
+      sc.remove(wrap);
+      pieces.forEach((p) => disposeObject(p));
+    });
+  } catch (e) {
+    console.warn('outfit thumb render failed', e);
+  } finally {
+    if (renderer) {
+      try { renderer.dispose(); } catch (e) {}
+      try { renderer.forceContextLoss && renderer.forceContextLoss(); } catch (e) {}
+    }
+    outfitThumbsBusy = false;
+    if (cb) cb();
+  }
+}
+
+/* ============================================================
    ACCOUNTS (localStorage)
    ============================================================ */
 const DB_KEY = 'picklefps.v2.db';
@@ -1802,6 +2985,20 @@ DB.accounts.forEach((a) => {
   a.best = a.best || {};
   a.best.range = a.best.range || { score: 0, acc: 0 };
   a.best.battle = a.best.battle || { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } };
+  /* 옷장 — 착용 중인 모자·상의·바지와 보유 목록 */
+  a.ownedOutfits = Array.isArray(a.ownedOutfits) ? a.ownedOutfits.filter((id) => !!outfitById(id)) : [];
+  if (!a.outfit || typeof a.outfit !== 'object') a.outfit = { hat: '', top: '', bottom: '' };
+  ['hat', 'top', 'bottom'].forEach((k) => {
+    const it = outfitById(a.outfit[k]);
+    if (!it || it.slot !== k || !outfitVisible(a, it)) a.outfit[k] = '';
+  });
+  /* 아드민 계정: 갑옷 세트 자동 해금 / 다른 계정: 완전히 제거 */
+  if (isAdminAccount(a)) {
+    ADMIN_ARMOR_SET.forEach((id) => { if (a.ownedOutfits.indexOf(id) < 0) a.ownedOutfits.push(id); });
+  } else {
+    a.ownedOutfits = a.ownedOutfits.filter((id) => !isOutfitAdminSet(id));
+    ['hat', 'top', 'bottom'].forEach((k) => { if (isOutfitAdminSet(a.outfit[k])) a.outfit[k] = ''; });
+  }
   ['easy', 'normal', 'hard'].forEach((d) => { a.best.battle[d] = a.best.battle[d] || { wave: 0 }; });
   a.kills = a.kills || 0;
   a.plays = a.plays || 0;
@@ -1817,7 +3014,8 @@ const accountById = (id) => DB.accounts.find((a) => a.id === id) || null;
 function createAccount(nick) {
   const name = String(nick || '').trim().replace(/\s+/g, ' ').slice(0, 10);
   if (!name) return { ok: false, error: '닉네임을 입력해 주세요.' };
-  if (DB.accounts.some((a) => a.nick.toLowerCase() === name.toLowerCase())) return { ok: false, error: '같은 닉네임의 계정이 이미 있어요.' };
+  const nickKey = (v) => String(v || '').replace(/\s+/g, '').toLowerCase();
+  if (DB.accounts.some((a) => nickKey(a.nick) === nickKey(name))) return { ok: false, error: '이미 같은 닉네임의 계정이 있어요. 다른 닉네임을 써 주세요.' };
   if (DB.accounts.length >= 8) return { ok: false, error: '계정은 최대 8개까지 만들 수 있어요.' };
   const admin = name === ADMIN_ACCOUNT_NAME;
   const acc = {
@@ -1825,6 +3023,8 @@ function createAccount(nick) {
     nick: name, money: 0,
     owned: admin ? ['ar', ADMIN_WEAPON_ID] : ['ar'],
     equipped: admin ? ADMIN_WEAPON_ID : 'ar',
+    ownedOutfits: admin ? ADMIN_ARMOR_SET.slice() : [],
+    outfit: { hat: '', top: '', bottom: '' },
     best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } },
     kills: 0, plays: 0, created: Date.now()
   };
@@ -2797,6 +3997,13 @@ function buildHumanoid(cfg) {
     P(0.06 * bulk, 0.30, 0.04, M.dark, 0.09 * bulk, 0.48, 0.135 * bulk, torso, false);
   }
 
+  /* 상의·바지를 입으면 가려지는 기본 아머·장식 파츠 (옷이 겹치지 않게) */
+  g.userData.baseArmor = torso.children.filter((m) => m.isMesh && m.position.z <= -0.11);
+  g.userData.baseLegArmor = [].concat(
+    legL.children.filter((m) => m.isMesh && m.position.z <= -0.10),
+    legR.children.filter((m) => m.isMesh && m.position.z <= -0.10)
+  );
+
   /* ---------- 머리 (목 피벗) ---------- */
   const head = new THREE.Group();
   head.position.y = 1.63 * s;
@@ -2815,6 +4022,9 @@ function buildHumanoid(cfg) {
   const lens = P(0.225, 0.075, 0.03, M.visor, 0, 0.20, -0.157, head, false);   // 바이저 렌즈
   Pc(0.03, 0.03, 0.03, M.accent, 0.125, 0.30, -0.155, head, false);             // 헬멧 표시등
   Pc(0.075, 0.045, 0.05, M.suit2, 0, 0.10, 0.15, head, false);                  // 목 뒤 보호대
+  /* 모자를 쓰면 숨기는 기본 헬멧 파츠(얼굴은 남긴다) · 투구형(cover)은 얼굴까지 가린다 */
+  g.userData.baseHelmet = head.children.filter((m) => m.isMesh && m.material !== M.skin);
+  g.userData.baseFace = head.children.filter((m) => m.isMesh && m.material === M.skin && m !== neck);
 
   /* ---------- 팔 (어깨 피벗) ---------- */
   const ARM_X = 0.268 * bulk;
@@ -6015,6 +7225,69 @@ function syncAdminShrine() {
   else removeAdminShrine();
 }
 
+/* ---------------- 옷 상점 부스 (WARDROBE) — 메인 홀에서 바로 보인다 ---------------- */
+let wardrobeBooth = null;
+function buildWardrobeBooth() {
+  const X = 10.4, Z = 5.0;
+  const grp = new THREE.Group();
+  grp.position.set(X, 0, Z);
+  LB.g.add(grp);
+  /* 바닥 원형 무대 */
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.42, 36), MAT.metal(0x1b2230, 0.5, 0.62, 0xffc04d, 0.03));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; grp.add(disc);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.9, 44), MAT.glow(0xffc04d, 0.44));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; grp.add(ring);
+  /* 뒤편 대형 패널 + 네온 간판 */
+  const back = boxMesh(4.9, 4.3, 0.22, MAT.metal(0x1a2130, 0.5, 0.5, 0xffc04d, 0.05));
+  back.position.set(0, 2.15, 1.55); grp.add(back);
+  addCollider(LB.W.colliders, X, Z + 1.55, 4.9, 4.3, 0.22);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.05), holoMaterial(0xffc04d, { opacity: 0.42, scan: 30, speed: 1.8 }));
+  scr.position.set(0, 2.95, 1.43); scr.rotation.y = Math.PI; grp.add(scr);
+  const s = neonSign('WARDROBE', 0xffc04d, { w: 4.6, size: 120 });
+  s.position.set(0, 3.85, 1.4); s.rotation.y = Math.PI; grp.add(s);
+  const sub = labelSprite('옷장 · E 로 열기', 0xffc04d, 2.6);
+  sub.scale.multiplyScalar(0.6); sub.position.set(0, 2.42, 1.34); sub.rotation.y = Math.PI; grp.add(sub);
+  /* 마네킹 2대 — 모자·상의가 천천히 돌아간다 */
+  const spin = [];
+  const hats = outfitsOfSlot('hat').filter((o) => ['hat_wizard', 'hat_duck'].indexOf(o.id) >= 0);
+  const tops = outfitsOfSlot('top').filter((o) => ['top_knight', 'top_frog'].indexOf(o.id) >= 0);
+  [[-1.25, hats], [1.25, tops]].forEach(([px, items], col) => {
+    const stand = cylMesh(0.42, 0.52, 0.55, MAT.metal(0x2b3442, 0.45, 0.6, 0xffc04d, 0.05), 14);
+    stand.position.set(px, 0.275, 0.45); grp.add(stand);
+    addCollider(LB.W.colliders, X + px, Z + 0.45, 0.9, 0.55, 0.9);
+    const pole = cylMesh(0.045, 0.045, 1.6, MAT.metal(0x3a4655, 0.4, 0.6), 8);
+    pole.position.set(px, 1.35, 0.45); grp.add(pole);
+    const body = boxMesh(0.34, 0.5, 0.2, MAT.metal(0x24303f, 0.55, 0.4));
+    body.position.set(px, 1.02, 0.45); grp.add(body);
+    const holder = new THREE.Group();
+    holder.position.set(px, 1.55, 0.45); grp.add(holder);
+    items.forEach((item, i) => {
+      const node = buildOutfitNodes(item, 1.15);
+      const wrap = new THREE.Group();
+      wrap.position.y = i * 0.52 - 0.1;
+      wrap.add(node.hat || node.top || node.legL);
+      holder.add(wrap);
+    });
+    spin.push(holder);
+    const glow = glowSprite(0xffc04d, 1.6, 0.18); glow.position.set(px, 1.5, 0.45); grp.add(glow);
+  });
+  /* 옷걸이 랙 */
+  const rail = boxMesh(2.4, 0.06, 0.06, MAT.metal(0xc8d4e6, 0.35, 0.8));
+  rail.position.set(-2.35, 1.85, 0.9); grp.add(rail);
+  [[-2.35, 0.9], [-2.35, 1.9]].forEach(([rx, rz]) => { const p = cylMesh(0.03, 0.03, 1.85, MAT.metal(0x3a4655, 0.4, 0.6), 8); p.position.set(rx, 0.93, rz); grp.add(p); });
+  ['top_leather', 'top_hoodie', 'top_puffer'].forEach((id, i) => {
+    const node = buildOutfitNodes(outfitById(id), 0.85);
+    node.top.position.set(-3.0 + i * 0.62, 1.42, 1.02);
+    grp.add(node.top);
+  });
+  const lamp = new THREE.PointLight(0xffd166, 46, 14, 2);
+  lamp.position.set(0, 3.0, 0.9); grp.add(lamp);
+  lobbyPads.push({ kind: 'wardrobe', id: 'wardrobe-pad', name: '옷장', x: X, z: Z, r: 2.1 });
+  LB.W.wardrobeSpin = spin;
+  wardrobeBooth = { grp, ring };
+  return wardrobeBooth;
+}
+
 function buildShowcase(ctx, x, z, rotY, wid, idx) {
   const w = weaponById(wid);
   const acc = currentAccount();
@@ -6406,7 +7679,7 @@ function buildLobbyWorld() {
   W.colliders.length = 0; W.ramps.length = 0;
   W.def.bounds = { x: 50.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
-  lobbyPads = []; lobbyZone = null; adminShrine = null;
+  lobbyPads = []; lobbyZone = null; adminShrine = null; wardrobeBooth = null;
   TRAIN.targets = []; TRAIN.dummies = []; TRAIN.frags = [];
   lobbyHeldId = null;
   LB.g = lobbyWorldGroup; LB.W = W;
@@ -6425,6 +7698,7 @@ function buildLobbyWorld() {
   lobbyGlowC.position.set(0, 7.4, -22); lobbyGlowC.color.setHex(0xc9b8ff); lobbyGlowC.intensity = 280; lobbyGlowC.distance = 46;
   lobbyGlowD.position.set(32, 7.8, 0); lobbyGlowD.color.setHex(0xffffff); lobbyGlowD.intensity = 260; lobbyGlowD.distance = 50;
   buildMainHall();
+  buildWardrobeBooth();
   buildWeaponsRoom();
   buildDuelsHall();
   buildTrainingRoom();
@@ -6434,6 +7708,7 @@ function buildLobbyWorld() {
   lobbyAvatarParts = lobbyAvatar.userData.parts;
   const acc = currentAccount();
   setLobbyHeldWeapon(acc ? acc.equipped : 'ar', true);
+  applyOutfitToHumanoid(lobbyAvatar, accountOutfits(acc));
   // 연습장 1인칭 뷰모델
   buildLobbyTrainRig();
   ensureRampLandings(LB.ctx, W.def);
@@ -7065,7 +8340,7 @@ function updateLobbyCountdown(dt) {
   }
 }
 function netLobbyCountdownMsg(pad, k) {
-  if (!NET.role || !NET.code || !NET.links.length) return;
+  if (!netConnected()) return;
   NET.cdAcc = (NET.cdAcc || 0) + 1 / 60;
   if (NET.cdAcc < 0.25) return;
   NET.cdAcc = 0;
@@ -7078,8 +8353,28 @@ function lobbyDeploy(map) {
   if (!acc) return enterHome();
   G.mapId = map;
   Sound.start();
-  const online = NET.role && NET.code && NET.links.length > 0;
-  if (online) {
+  const online = netConnected();
+  if (online && NET.mode === 'lobby') {
+    /* 공용 대기장 — 방 코드 없이 그 자리에서 매치 룸을 열고 함께 출격
+       (거의 동시에 여러 명이 출격해도 먼저 뜬 출격 신호에 합류한다) */
+    G.mode = 'online_duel';
+    const recent = NET.lastGo && (now() - NET.lastGo.at) < 2.2;
+    if (recent) { joinPublicMatch(NET.lastGo.room, NET.lastGo.map || map); return; }
+    if (NET.deployTimer) return;
+    netStatus('출격 준비… 같은 발판의 친구를 기다리는 중');
+    NET.deployTimer = setTimeout(() => {
+      NET.deployTimer = null;
+      if (!currentAccount()) return;
+      const again = NET.lastGo && (now() - NET.lastGo.at) < 2.2;
+      if (again) { joinPublicMatch(NET.lastGo.room, NET.lastGo.map || map); return; }
+      const code = 'M' + makeRoomCode().slice(0, 4);
+      netSend({ t: 'lbgo', map, room: code, name: NET.name });
+      toast('같은 발판에 선 친구들과 함께 출격합니다!', 'good');
+      joinPublicMatch(code, map);
+    }, 340);
+    return;
+  }
+  if (online && NET.mode === 'room') {
     if (NET.role === 'host') {
       G.mode = 'online_duel';
       const ok = netHostStart();
@@ -7092,6 +8387,47 @@ function lobbyDeploy(map) {
   }
   if (G.mode === 'online_duel') { G.mode = 'battle'; }
   startGame();
+}
+
+/* ---------------- 공용 대기장 → 자동 매치 룸 ----------------
+   방 코드를 직접 만들지 않아도, 같은 발판에서 출격하면
+   그 자리에서 매치 룸에 함께 접속해 바로 대전이 시작된다 */
+function joinPublicMatch(code, map) {
+  if (NET.joining) return;
+  NET.joining = true;
+  G.mode = 'online_duel';
+  netStatus('매치 룸으로 이동하는 중…');
+  const link = netConnect(code, { mode: 'room', status: '매치 룸으로 이동하는 중…' });
+  NET.pendingAutoStart = { map: map || G.mapId };   // netConnect 가 소켓을 새로 열며 초기화하므로 그 뒤에 세운다
+  link.then((ok) => {
+    NET.joining = false;
+    if (!ok) {
+      NET.pendingAutoStart = null;
+      toast('매치 룸에 들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'warn');
+      return;
+    }
+    NET.autoMatch = true;
+    if (NET.role === 'host') scheduleAutoStart();
+  });
+}
+function scheduleAutoStart() {
+  if (NET.startTimer) return;
+  const map = (NET.pendingAutoStart && NET.pendingAutoStart.map) || G.mapId;
+  netStatus('매치 준비 중… 잠시만 기다려 주세요', 'ok');
+  NET.startTimer = setTimeout(() => {
+    NET.startTimer = null;
+    if (!netConnected() || NET.role !== 'host' || !NET.pendingAutoStart) return;
+    const roster = NET.roster.filter((p) => !p.bot).slice(0, 4).map((p, i) => ({ id: p.id, name: p.name, team: i % 2 }));
+    while (roster.length < 2) {
+      const i = roster.length;
+      roster.push({ id: 'nbot' + i, name: BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length] + '봇', team: 1, bot: true, outfit: BOT_OUTFITS[0] });
+    }
+    const opt = roster.length >= 3 ? 'ffa4' : '1v1';
+    const cfg = { map, opt, roster, online: true };
+    netSend({ t: 'start', map: cfg.map, opt: cfg.opt, roster: cfg.roster, online: true });
+    NET.pendingAutoStart = null;
+    beginOnlineMatch(cfg, true);
+  }, 1800);
 }
 
 /* ---------------- 로비 UI 상태 ---------------- */
@@ -7149,15 +8485,17 @@ function lobbyInfo() {
 }
 function lobbyJump() { lobbyInput.jump = true; }
 function updateLobbyToggleUI() {
-  const m = $('#menuBtn'), s = $('#shopBtn');
+  const m = $('#menuBtn'), s = $('#shopBtn'), w = $('#wardrobeBtn');
   if (m) m.classList.toggle('on', document.body.classList.contains('panel-menu'));
   if (s) s.classList.toggle('on', document.body.classList.contains('panel-shop'));
+  if (w) w.classList.toggle('on', WR.open);
 }
 function closeLobbyPanels() {
   document.body.classList.remove('panel-menu', 'panel-shop');
   updateLobbyToggleUI();
 }
 function openLobbyPanel(name) {
+  if (WR.open) closeWardrobe();
   document.body.classList.remove('panel-menu', 'panel-shop');
   document.body.classList.add('panel-' + name);
   updateLobbyToggleUI();
@@ -7166,6 +8504,7 @@ function openLobbyPanel(name) {
   return true;
 }
 function toggleLobbyPanel(name) {
+  if (WR.open) closeWardrobe();
   const had = document.body.classList.contains('panel-' + name);
   document.body.classList.remove('panel-menu', 'panel-shop');
   if (!had) document.body.classList.add('panel-' + name);
@@ -7182,6 +8521,7 @@ function lobbyInteract() {
   if (!z) { toast('가까이 가서 상호작용하세요'); return false; }
   if (z.kind === 'map') { Sound.ui(); lobbyDeploy(z.map); return true; }
   if (z.kind === 'showcase') { Sound.ui(); showcaseAction(z); return true; }
+  if (z.kind === 'wardrobe') { Sound.ui(); openWardrobe(); return true; }
   if (z.kind === 'mode') { Sound.ui(); G.mode = z.mode; renderLobby(); updateLobbyStage(); toast('모드 · ' + z.text); return true; }
   if (z.kind === 'diff') { Sound.ui(); G.diff = z.diff; renderLobby(); updateLobbyStage(); toast('난이도 · ' + z.text); return true; }
   return false;
@@ -7250,6 +8590,189 @@ function updateWeaponCardUI() {
   if (sub) sub.textContent = w.desc + ' · ' + w.tag;
 }
 
+/* ============================================================================
+   v6 — 옷 상점 · 옷장 (모자 20 · 상의 20 · 바지 20 + 어드민 갑옷)
+   ============================================================================ */
+const WR = { open: false, slot: 'hat', lastId: null };
+
+function outfitSetIdsOf(acc, id) {
+  const it = outfitById(id);
+  if (!it || !it.set) return [];
+  return OUTFITS.filter((o) => o.set === it.set && outfitVisible(acc, o)).map((o) => o.id);
+}
+function refreshWornOutfits() {
+  const acc = currentAccount();
+  if (lobbyAvatar) applyOutfitToHumanoid(lobbyAvatar, accountOutfits(acc));
+  if (WR.open) renderWardrobe();
+  if (G.phase === 'game') updateHpHUD();
+}
+function equipOutfitPiece(id, silent) {
+  const acc = currentAccount();
+  const it = outfitById(id);
+  if (!acc || !it) return false;
+  if (!outfitOwned(acc, it.id)) { toast('아직 보유하지 않은 옷이에요', 'warn'); return false; }
+  const cur = accountOutfits(acc);
+  const same = cur[it.slot] === it.id;
+  acc.outfit[it.slot] = same ? '' : it.id;
+  saveDB();
+  refreshWornOutfits();
+  if (!silent) { try { Sound.ui(); } catch (e) {} }
+  if (!silent) toast(same ? (it.name + ' 벗었어요') : (it.name + ' 장착!'), same ? 'warn' : 'good');
+  return true;
+}
+/* 확인창 없이 바로 사고 입기 (검증·스크립트용) */
+function grantOutfit(id, equip) {
+  const acc = currentAccount();
+  const it = outfitById(id);
+  if (!acc || !it || !outfitVisible(acc, it)) return false;
+  if (!outfitOwned(acc, it.id)) {
+    if (acc.money < it.price) return false;
+    acc.money -= it.price;
+    acc.ownedOutfits.push(it.id);
+  }
+  if (equip !== false) acc.outfit[it.slot] = it.id;
+  saveDB();
+  refreshWornOutfits();
+  if (G.phase === 'lobby') renderLobby();
+  return true;
+}
+function buyOutfitPiece(id) {
+  const acc = currentAccount();
+  const it = outfitById(id);
+  if (!acc || !it) return false;
+  if (!outfitVisible(acc, it)) return false;
+  if (outfitOwned(acc, it.id)) return equipOutfitPiece(id);
+  if (acc.money < it.price) { Sound.deny(); toast('돈이 부족해요 · ₵ ' + fmt(it.price) + ' 필요', 'warn'); return false; }
+  askConfirm('옷을 구매할까요?', `${it.name} · ₵ ${fmt(it.price)} — 계정 돈에서 차감되고 옷장에 영구 보관됩니다.`, () => {
+    acc.money -= it.price;
+    acc.ownedOutfits.push(it.id);
+    acc.outfit[it.slot] = it.id;
+    saveDB();
+    Sound.buy();
+    toast(it.name + ' 구매 완료 · 바로 입었어요', 'good');
+    refreshWornOutfits();
+    renderLobby();
+  }, '구매');
+  return true;
+}
+function wearOutfitSet(id) {
+  const acc = currentAccount();
+  const it = outfitById(id);
+  if (!acc || !it || !it.set) { toast('세트 옷을 먼저 골라 주세요', 'warn'); return false; }
+  const ids = outfitSetIdsOf(acc, it.id);
+  const missing = ids.filter((x) => !outfitOwned(acc, x));
+  if (missing.length) {
+    const names = missing.map((x) => outfitById(x).name).join(' · ');
+    toast('세트를 모두 보유해야 입을 수 있어요 — ' + names, 'warn');
+    return false;
+  }
+  ids.forEach((x) => { const o = outfitById(x); acc.outfit[o.slot] = x; });
+  saveDB();
+  Sound.buy();
+  toast(it.setLabel || '세트' + ' 착용 완료', 'good');
+  refreshWornOutfits();
+  return true;
+}
+function clearOutfits() {
+  const acc = currentAccount();
+  if (!acc) return;
+  acc.outfit = { hat: '', top: '', bottom: '' };
+  saveDB();
+  Sound.ui();
+  toast('옷을 모두 벗었어요');
+  refreshWornOutfits();
+}
+function renderWardrobe() {
+  const acc = currentAccount();
+  const grid = $('#wrGrid');
+  if (!acc || !grid) return;
+  const money = $('#wrMoney'); if (money) money.textContent = '₵ ' + fmt(acc.money);
+  const worn = accountOutfits(acc);
+  const slot = WR.slot;
+  $$('#wrTabs button').forEach((b) => b.classList.toggle('on', b.dataset.wr === slot));
+  OUTFIT_SLOTS.forEach((s) => {
+    const el = $('#wrCnt' + s.id.charAt(0).toUpperCase() + s.id.slice(1));
+    if (el) el.textContent = String(outfitsOfSlot(s.id).filter((o) => outfitVisible(acc, o)).length);
+  });
+  const list = outfitsOfSlot(slot).filter((o) => outfitVisible(acc, o));
+  grid.innerHTML = '';
+  list.forEach((o) => {
+    const owned = outfitOwned(acc, o.id);
+    const eq = worn[o.slot] === o.id;
+    const card = document.createElement('div');
+    card.className = 'wCard wrCard' + (owned ? ' owned' : ' locked') + (eq ? ' equipped' : '');
+    card.dataset.outfit = o.id;
+    if (WR.lastId === o.id) card.style.borderColor = 'rgba(255,207,92,.9)';
+    const thumb = OUTFIT_THUMBS[o.id];
+    const tag = o.adminOnly ? '<span class="tag2 adm">어드민</span>' : (o.setLabel ? '<span class="tag2">' + (o.set === 'funny' ? '웃김' : '세트') + '</span>' : '');
+    card.innerHTML = `
+      <div class="wThumb">${thumb ? `<img src="${thumb}" alt="${o.name}" draggable="false" />` : `<span style="font-size:9px;color:#7fa8c8;font-weight:900;letter-spacing:.1em">${o.en.toUpperCase()}</span>`}</div>
+      <div class="wInfo">
+        <div class="wName">${o.name}${tag}</div>
+        <div class="wSub">${o.desc}</div>
+      </div>
+      <div class="wAct">
+        <div class="wPrice ${!owned && acc.money < o.price ? 'no' : ''}">${owned ? (eq ? '착용 중' : '보유') : '₵ ' + fmt(o.price)}</div>
+        <button class="wBtn ${eq ? 'on' : owned ? 'eq' : 'buy'}">${eq ? '착용 중' : owned ? '장착' : '구매'}</button>
+      </div>`;
+    card.addEventListener('click', () => { WR.lastId = o.id; renderWardrobe(); });
+    const btn = card.querySelector('.wBtn');
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      Sound.init();
+      WR.lastId = o.id;
+      if (owned) equipOutfitPiece(o.id); else buyOutfitPiece(o.id);
+    });
+    grid.appendChild(card);
+  });
+  const nm = (k) => { const it = outfitById(worn[k]); return it ? it.name : '—'; };
+  const eq = $('#wrEqNow');
+  if (eq) eq.textContent = '착용: ' + nm('hat') + ' · ' + nm('top') + ' · ' + nm('bottom');
+  if (!outfitThumbsBusy && !OUTFIT_THUMBS[list[0] && list[0].id]) {
+    setTimeout(() => ensureOutfitThumbs(() => { if (WR.open) renderWardrobe(); }), 40);
+  }
+}
+function openWardrobe(slot) {
+  if (!currentAccount()) return false;
+  if (slot && OUTFIT_SLOTS.some((s) => s.id === slot)) WR.slot = slot;
+  WR.open = true;
+  document.body.classList.add('wardrobeOn');
+  closeLobbyPanels();
+  renderWardrobe();
+  try { Sound.ui(); } catch (e) {}
+  setTimeout(() => ensureOutfitThumbs(() => { if (WR.open) renderWardrobe(); }), 30);
+  return true;
+}
+function closeWardrobe() {
+  if (!WR.open) return false;
+  WR.open = false;
+  document.body.classList.remove('wardrobeOn');
+  return true;
+}
+function toggleWardrobe() { return WR.open ? closeWardrobe() : openWardrobe(); }
+function bindWardrobeUI() {
+  const close = $('#wrClose');
+  if (close) close.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); closeWardrobe(); });
+  const tabWrap = $('#wrTabs');
+  if (tabWrap) tabWrap.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-wr]');
+    if (!b) return;
+    WR.slot = b.dataset.wr; Sound.ui(); renderWardrobe();
+  });
+  const setBtn = $('#wrSetBtn');
+  if (setBtn) setBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); Sound.init();
+    const acc = currentAccount();
+    if (!acc) return;
+    let target = WR.lastId || accountOutfits(acc)[WR.slot];
+    if (!target) { toast('세트 옷을 먼저 골라 주세요', 'warn'); return; }
+    if (!outfitById(target).set) { toast('이 옷은 세트가 아니에요', 'warn'); return; }
+    wearOutfitSet(target);
+  });
+  const clr = $('#wrClear');
+  if (clr) clr.addEventListener('click', (e) => { e.stopPropagation(); clearOutfits(); });
+}
+
 /* ---------------- 로비 네트워크 (친구 아바타) ---------------- */
 function peerColorFor(id) {
   let h = 0;
@@ -7267,11 +8790,13 @@ function ensureLobbyPeer(id, name) {
   });
   model.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
   lobbyWorldGroup.add(model);
+  const o0 = { hat: '', top: '', bottom: '' };
+  applyOutfitToHumanoid(model, o0);
   p = {
     id, name: name || '친구', model, parts: model.userData.parts,
     pos: new THREE.Vector3(0, 0, 14), tgt: new THREE.Vector3(0, 0, 14),
     yaw: 0, tyaw: 0, face: 0, walkT: 0, moving: false, air: false,
-    weaponId: null, weaponMesh: null, tag: null, last: now(), color: col
+    weaponId: null, weaponMesh: null, tag: null, last: now(), color: col, outfit: o0
   };
   lobbyPeers.set(id, p);
   setPeerTag(p);
@@ -7302,7 +8827,7 @@ function removeLobbyPeer(id) {
 }
 function clearLobbyPeers() { Array.from(lobbyPeers.keys()).forEach(removeLobbyPeer); }
 function syncLobbyPeers() {
-  if (!NET.role) { clearLobbyPeers(); return; }
+  if (!netConnected()) { clearLobbyPeers(); return; }
   const ids = new Set();
   NET.roster.forEach((r) => {
     if (r.id === NET.myId) return;
@@ -7315,16 +8840,19 @@ function syncLobbyPeers() {
 function updateLobbyNetChip() {
   const el = $('#lobbyNet');
   if (!el) return;
-  const n = lobbyPeers.size;
-  const on = !!(NET.role && NET.code);
+  const on = netConnected() || NET.connState === 'connecting';
   el.classList.toggle('show', on);
   if (!on) return;
   const nm = $('#lobbyNetTxt');
-  if (nm) nm.textContent = (n > 0 ? '친구 ' + n + '명과 함께' : '친구 기다리는 중') + ' · 방 ' + NET.code;
+  if (!nm) return;
+  if (!netConnected()) { nm.textContent = '공용 서버 연결 중…'; return; }
+  const n = lobbyPeers.size + 1;
+  if (NET.mode === 'lobby') nm.textContent = '공용 서버 · ' + n + '명 접속 중';
+  else nm.textContent = (NET.role === 'host' ? '내 방 ' : '친구 방 ') + NET.code + ' · ' + n + '명';
 }
 function netLobbyTick(dt) {
   updateLobbyNetChip();
-  if (G.phase !== 'lobby' || !NET.role || !NET.links.length) return;
+  if (G.phase !== 'lobby' || !netConnected()) return;
   lobbyNetAcc += dt;
   if (lobbyNetAcc < 0.1) return;
   lobbyNetAcc = 0;
@@ -7332,7 +8860,8 @@ function netLobbyTick(dt) {
     t: 'lb', id: NET.myId, name: NET.name,
     x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2),
     yaw: +lobbyCamYaw.toFixed(2), face: +lobbyPlayer.faceYaw.toFixed(2),
-    w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom
+    w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom,
+    hat: accountOutfits(currentAccount()).hat || '', top: accountOutfits(currentAccount()).top || '', bottom: accountOutfits(currentAccount()).bottom || ''
   });
 }
 function netLobbyState(msg) {
@@ -7344,6 +8873,11 @@ function netLobbyState(msg) {
   p.moving = !!msg.m; p.air = !!msg.j;
   p.last = now();
   if (msg.w && msg.w !== p.weaponId) { p.weaponId = msg.w; setPeerHeld(p); }
+  const of = { hat: msg.hat || '', top: msg.top || '', bottom: msg.bottom || '' };
+  if (of.hat !== p.outfit.hat || of.top !== p.outfit.top || of.bottom !== p.outfit.bottom) {
+    p.outfit = of;
+    applyOutfitToHumanoid(p.model, of);
+  }
 }
 function netLobbyCd(msg) {
   const pad = lobbyPads.find((p) => p.kind === 'map' && p.map === msg.map);
@@ -7359,6 +8893,9 @@ function netLobbyCd(msg) {
 /* ---------------- 대기장 프레임 ---------------- */
 function updateLobbyAnim(dt, t) {
   lobbyHoloTime = t;
+  /* 옷장 부스 마네킹 회전 */
+  if (LB.W && LB.W.wardrobeSpin) LB.W.wardrobeSpin.forEach((h, i) => { h.rotation.y = t * (0.42 + i * 0.12); });
+  if (wardrobeBooth && wardrobeBooth.ring) wardrobeBooth.ring.material.opacity = 0.34 + Math.abs(Math.sin(t * 1.6)) * 0.24;
   let mx = 0, mz = 0;
   if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
   if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -7479,13 +9016,14 @@ function updateLobbyAnim(dt, t) {
     else if (best.kind === 'mode') txt = '모드 · ' + best.text + ' 선택됨';
     else if (best.kind === 'diff') txt = '난이도 · ' + best.text + ' 선택됨';
     else if (best.kind === 'showcase') txt = best.name + ' — E 로 구매·장착';
+    else if (best.kind === 'wardrobe') txt = '옷장 — E 로 모자·상의·바지 구매·장착';
     const hint = $('#lobbyHint');
     if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'map'); }
   } else {
     const hint = $('#lobbyHint'); if (hint) hint.classList.remove('show');
   }
   const act = $('#btnLobbyAct');
-  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'map'));
+  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'map' || best.kind === 'wardrobe'));
   if (lobbyRoom === 'duels' && !previewsDone && !previewsRunning) buildMapPreviews();
   updateWeaponCardUI();
   updateLobbyCountdown(dt);
@@ -7618,6 +9156,7 @@ function startMatchIntro() {
     }
   });
   const wid = (G.weapon && G.weapon.id) || (acc && acc.equipped) || 'ar';
+  applyOutfitToHumanoid(g, accountOutfits(acc));
   const wm = buildWeaponModel(wid);
   wm.scale.setScalar(1.28);
   wm.position.set(0.03, -0.66, -0.14);
@@ -7802,6 +9341,13 @@ function enterLobby() {
   applyQuality(currentQuality);
   syncLobbyPeers();
   updateLobbyNetChip();
+  /* 자동 매치로 만들어진 룸은 경기가 끝나면 공용 대기장으로 돌아간다 */
+  if (NET.autoMatch && NET.mode === 'room') {
+    NET.autoMatch = false; NET.pendingAutoStart = null;
+    if (NET.startTimer) { clearTimeout(NET.startTimer); NET.startTimer = null; }
+    netCloseSocket(true);
+  }
+  if (!netConnected()) netEnterPublicLobby();
   const rt = $('#lobbyRoomTag');
   if (rt) { rt.textContent = '메인 홀'; rt.classList.add('show'); clearTimeout(rt._t); rt._t = setTimeout(() => rt.classList.remove('show'), 1600); }
   Sound.lobbyBgm(true);
@@ -7958,8 +9504,8 @@ function resetPlayer() {
   G.player.vy = 0; G.player.grounded = true;
   G.player.yaw = start.yaw;
   G.player.pitch = -0.02;
-  G.player.hp = 120 + G.hpLv * 30;
-  G.player.maxHp = 120 + G.hpLv * 30;
+  G.player.maxHp = 120 + G.hpLv * 30 + currentArmorBonus();
+  G.player.hp = G.player.maxHp;
   G.player.bob = 0; G.player.bobT = 0;
   G.ammo = G.weapon.mag;
   G.reloading = false; G.reloadT = 0; G.ammoSet = false; G.reloadStage = 0;
@@ -9579,8 +11125,8 @@ function survivalRiskLabel(w) {
 }
 function startSurvivalMode() {
   G.survT = 0; G.survRisk = 1; G.wave = 0; G.spawnCd = 0.6; G.medkitCd = 16;
-  G.player.hp = 120 + G.hpLv * 30;
-  G.player.maxHp = 120 + G.hpLv * 30;
+  G.player.maxHp = 120 + G.hpLv * 30 + currentArmorBonus();
+  G.player.hp = G.player.maxHp;
   bigMsg('무한 웨이브 — 최대한 오래 버텨라!', 1900);
   showBanner('서바이벌 시작');
   Sound.waveStart();
@@ -9623,6 +11169,13 @@ const DUEL_TARGET_KILLS = 10;
 const DUEL_TIME = 180;
 const DUEL_COLORS = [0x38e8ff, 0xff5a3d, 0x9d7bff, 0x4dff9e];
 const BOT_NAMES = ['네온', '블레이즈', '바이퍼', '고스트'];
+/* AI 봇이 입고 나오는 옷 — 봇마다 다른 코디로 등장 */
+const BOT_OUTFITS = [
+  { hat: 'hat_combat', top: 'top_tactical', bottom: 'bottom_tactical' },
+  { hat: 'hat_wizard', top: 'top_wizard', bottom: 'bottom_wizard' },
+  { hat: 'hat_duck', top: 'top_banana', bottom: 'bottom_duck' },
+  { hat: 'hat_knight', top: 'top_knight', bottom: 'bottom_knight' }
+];
 const hex6 = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
 
 function buildFighterModel(f) {
@@ -9632,6 +11185,7 @@ function buildFighterModel(f) {
     : { skin: 0xc0946a, suit: 0x123246, suit2: 0x0b2030, plate: 0x2a6a86, accent: f.color, glow: f.color, pants: 0x0d1a24, boot: 0x060f16, dark: 0x081219, visor: 0x06141c };
   const body = buildHumanoid({ scale: 1.0, bulk: 1.0, backpack: true, rifle: true, rifleScale: 1.0, fine: false, pal });
   g.add(body);
+  applyOutfitToHumanoid(body, f.outfit || null);
   const parts = body.userData.parts;
   parts.armR.rotation.x = -0.72; parts.armL.rotation.x = -0.96; parts.armL.rotation.y = 0.4;
   parts.base.armR = -0.72; parts.base.armL = -0.96; parts.carry = true;
@@ -9652,6 +11206,7 @@ function makeFighter(cfg) {
     kills: 0, deaths: 0, ammo: 26, reloadT: 0, shootCd: rand(0.4, 1.4),
     strafeDir: Math.random() < 0.5 ? 1 : -1, strafeT: rand(0.8, 2.2), jumpCd: rand(1.5, 4),
     walkT: rand(0, 6.28), walkAmp: 0, model: null, parts: null, targetId: null,
+    outfit: cfg.outfit || { hat: '', top: '', bottom: '' },
     skill: cfg.skill === undefined ? 0.55 : cfg.skill, hitFlash: 0, vy: 0, grounded: true, blockedT: 0
   };
   f.pos.y = getGroundHeightAt(f.pos.x, f.pos.z, 0.6);
@@ -9704,7 +11259,8 @@ function setupDuel(cfg) {
   G.duel.fighters.forEach((f) => { if (!f.isPlayer) placeFighter(f); });
   if (me) {
     G.player.pos.copy(me.pos);
-    G.player.hp = 100; G.player.maxHp = 100;
+    G.player.maxHp = 100 + currentArmorBonus(); G.player.hp = G.player.maxHp;
+    if (me) { me.maxHp = G.player.maxHp; me.hp = G.player.hp; }
     G.player.vy = 0; G.player.grounded = true;
     const cx = -G.player.pos.x, cz = -G.player.pos.z;
     G.player.yaw = Math.atan2(-cx, -cz); G.player.pitch = -0.02;
@@ -9731,7 +11287,8 @@ function startBotDuel() {
     fighters.push({
       id: 'bot' + i, name: BOT_NAMES[(i - 1) % BOT_NAMES.length],
       team: teamsOn ? Math.floor(i / 2) % 2 : i,
-      isBot: true, color: DUEL_COLORS[i % DUEL_COLORS.length], skill: skillBase + (i % 2 ? 0.06 : -0.04)
+      isBot: true, color: DUEL_COLORS[i % DUEL_COLORS.length], skill: skillBase + (i % 2 ? 0.06 : -0.04),
+      outfit: BOT_OUTFITS[(i - 1 + BOT_OUTFITS.length) % BOT_OUTFITS.length]
     });
   }
   setupDuel({ opt, fighters, myId: 'me' });
@@ -10031,14 +11588,17 @@ function endDuel(winner) {
 }
 
 /* ============================================================
-   v4 — 온라인 1대1 / 2대2 (WebRTC P2P · PeerJS + 수동 SDP 백업)
+   v6 — 온라인 대전 · 공용 대기장 (Cloudflare WebSocket 서버)
+   wss://pickle-mario.2550305.workers.dev/ws?room=<방코드>&nick=<닉네임>
+   fps-server/ 규격(PROTOCOL.md) — 서버가 방·로스터·중계를 맡는다
    ============================================================ */
+const NET_SERVER = 'wss://pickle-mario.2550305.workers.dev';
+const NET_LOBBY = 'LOBBY';
 const NET = {
-  role: null, code: '', myId: 'me', name: '', peer: null, links: [], roster: [],
-  opt: '1v1', started: false, fillBots: true, pc: null, stAcc: 0, lastErr: '',
-  connState: 'idle', manualHost: false
+  role: null, code: '', myId: null, name: '', ws: null, hostId: null,
+  roster: [], opt: '1v1', started: false, stAcc: 0, lastErr: '',
+  connState: 'idle', mode: null, links: [], latency: null, pingT: 0
 };
-const NET_PREFIX = 'picklefps4-';
 function netStatus(msg, cls) {
   NET.status = msg;
   const el = $('#netStatus');
@@ -10050,184 +11610,228 @@ function makeRoomCode() {
   for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)];
   return s;
 }
-function loadScript(src) {
-  return new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = src; s.async = true;
-    s.onload = () => res(true);
-    s.onerror = () => rej(new Error('load ' + src));
-    document.head.appendChild(s);
-  });
+function netUrl(room, nick) {
+  const base = String(NET_SERVER).replace(/^http/, 'ws').replace(/\/+$/, '');
+  return base + '/ws?room=' + encodeURIComponent(room || NET_LOBBY) + '&nick=' + encodeURIComponent(String(nick || '플레이어').slice(0, 12));
 }
-async function ensurePeerLib() {
-  if (window.Peer) return true;
-  const urls = [
-    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-    'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js'
-  ];
-  for (const u of urls) {
-    try { await loadScript(u); if (window.Peer) return true; } catch (e) {}
+const netConnected = () => !!(NET.ws && NET.ws.readyState === 1 && NET.myId);
+const netRoleOf = () => (!NET.myId ? null : (NET.myId === NET.hostId ? 'host' : 'guest'));
+function netSend(msg) {
+  if (!NET.ws || NET.ws.readyState !== 1) return false;
+  try { NET.ws.send(JSON.stringify(msg)); return true; } catch (e) { return false; }
+}
+const netBroadcast = (msg) => netSend(msg);   // 서버가 같은 방 전원에게 중계한다
+function netApplyRoster(list) {
+  if (Array.isArray(list)) {
+    NET.roster = list.map((p) => ({
+      id: p.id, name: p.name || '친구', team: p.team | 0, bot: !!p.bot, ready: !!p.ready, host: !!p.host
+    }));
   }
-  return false;
+  const mine = NET.roster.find((p) => p.id === NET.myId);
+  if (mine) NET.name = mine.name;
+  const host = NET.roster.find((p) => p.host);
+  if (host) NET.hostId = host.id;
+  NET.role = netRoleOf();
 }
-function newPeer(id) {
-  return new Promise((resolve, reject) => {
-    let done = false;
-    let peer = null;
-    try { peer = new window.Peer(id, { debug: 0 }); } catch (e) { return reject(e); }
-    peer.on('open', () => { if (done) return; done = true; NET.peer = peer; resolve(peer); });
-    peer.on('error', (err) => {
-      if (!done) { done = true; try { peer.destroy(); } catch (e) {} reject(err); }
-      else netPeerError(err);
-    });
-    setTimeout(() => { if (!done) { done = true; try { peer.destroy(); } catch (e) {} reject(new Error('timeout')); } }, 12000);
-  });
+function netSyncAll() {
+  renderNetRoom();
+  syncLobbyPeers();
+  updateLobbyNetChip();
 }
-function netPeerError(err) {
-  const type = (err && err.type) || 'error';
-  if (type === 'peer-unavailable') netStatus('그 방 코드를 찾지 못했어요. 코드를 다시 확인하거나, 방장이 아직 방을 안 열었을 수 있어요.', 'err');
-  else if (type === 'network' || type === 'server-error' || type === 'socket-error') netStatus('시그널링 서버 연결이 끊겼어요. 잠시 후 다시 시도하거나 수동 연결을 쓰세요.', 'err');
-  else if (type === 'unavailable-id') netStatus('방 코드가 이미 사용 중이에요. 다시 만들면 새 코드가 생겨요.', 'err');
-}
-function netLinkOpen(link) { NET.links.push(link); }
-function netLinkClose(link) {
-  const i = NET.links.indexOf(link);
-  if (i >= 0) NET.links.splice(i, 1);
-  if (link.playerId) {
-    NET.roster = NET.roster.filter((p) => p.id !== link.playerId);
-    removeLobbyPeer(link.playerId);
-    updateLobbyNetChip();
-    if (NET.role === 'host') netSend({ t: 'roster', roster: NET.roster });
-    renderNetRoom();
-    toast('플레이어가 나갔어요', 'warn');
+function netCloseSocket(silent) {
+  const ws = NET.ws;
+  NET.ws = null;
+  if (ws) {
+    try { ws.send(JSON.stringify({ t: 'leave' })); } catch (e) {}
+    try { ws.close(1000, 'bye'); } catch (e) {}
   }
+  NET.myId = null; NET.hostId = null; NET.role = null; NET.connState = 'idle';
+  NET.started = false; NET.roster = []; NET.stAcc = 0;
+  NET.pendingAutoStart = null;
+  if (NET.startTimer) { clearTimeout(NET.startTimer); NET.startTimer = null; }
+  clearLobbyPeers();
+  if (!silent) netSyncAll();
 }
-function netSend(msg, except) {
-  NET.links.forEach((l) => {
-    if (l === except) return;
-    try { l.send(msg); } catch (e) {}
-  });
-}
-const netBroadcast = (msg, except) => netSend(msg, except);
+function netReset() { netCloseSocket(); }
 
-/* ---- 방 만들기 / 참가 ---- */
-function netReset() {
-  NET.links.forEach((l) => { try { l.conn && l.conn.close && l.conn.close(); } catch (e) {} });
-  NET.links = [];
-  if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} }
-  if (NET.pc) { try { NET.pc.close(); } catch (e) {} }
-  NET.peer = null; NET.pc = null;
-  NET.role = null; NET.code = ''; NET.started = false; NET.roster = [];
-  NET.connState = 'idle';
+/* ---- 중복 닉네임 차단 (같은 이름으로 동시 접속 금지) ---- */
+const netNickKey = (v) => String(v || '').replace(/\s+/g, '').toLowerCase();
+function netDuplicateNick() {
+  const key = netNickKey(NET.name);
+  if (!key) return null;
+  return NET.roster.find((p) => p.id !== NET.myId && netNickKey(p.name) === key) || null;
 }
-async function netCreateRoom(forceCode) {
-  netReset();
-  NET.role = 'host'; NET.myId = 'host';
-  netStatus('시그널링 서버에 연결하는 중…');
-  const ok = await ensurePeerLib();
-  if (!ok) { netStatus('공용 시그널링 서버를 불러오지 못했어요. [수동 연결] 탭을 써 주세요.', 'err'); return false; }
-  let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const code = forceCode || makeRoomCode();
-    try {
-      const peer = await newPeer(NET_PREFIX + code);
-      NET.role = 'host'; NET.code = code;
-      NET.roster = [{ id: 'host', name: NET.name, team: 0 }];
-      peer.on('connection', (conn) => netHostAccept(conn));
-      peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-      netStatus('방이 열렸어요! 친구에게 코드 ' + code + ' 를 보내세요', 'ok');
-      renderNetRoom();
-      return true;
-    } catch (e) {
-      lastErr = e;
-      try { NET.peer && NET.peer.destroy(); } catch (_) {}
-      NET.peer = null;
+function netKickDuplicateNick() {
+  NET.dupNick = true;
+  netStatus('이미 사용 중인 닉네임입니다. 다른 닉네임으로 들어와 주세요.', 'err');
+  try { toast('이미 사용 중인 닉네임입니다. 다른 닉네임으로 들어와 주세요.', 'warn'); } catch (e) {}
+  netCloseSocket();
+}
+function netScheduleDupCheck() {
+  clearTimeout(NET.dupTimer);
+  NET.dupTimer = setTimeout(() => {
+    if (!netConnected() || NET.dupNick) return;
+    if (!netDuplicateNick()) return;
+    /* 새로고침으로 남은 이전 접속이 정리될 시간을 한 번 더 준다 */
+    NET.dupTimer = setTimeout(() => {
+      if (netConnected() && !NET.dupNick && netDuplicateNick()) netKickDuplicateNick();
+    }, 1200);
+  }, 800);
+}
+
+/* ---- 서버 접속 (공용 대기장 / 방 코드) ---- */
+function netConnect(room, opts) {
+  const o = opts || {};
+  const code = String(room || NET_LOBBY).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || NET_LOBBY;
+  if (!currentAccount()) return Promise.resolve(false);
+  NET.name = String((currentAccount() || {}).nick || '플레이어').slice(0, 12);
+  netCloseSocket(true);
+  return new Promise((resolve) => {
+    let ws;
+    try { ws = new WebSocket(netUrl(code, NET.name)); } catch (e) {
+      netStatus('서버 주소가 올바르지 않아요.', 'err');
+      return resolve(false);
     }
-  }
-  NET.role = null;
-  netStatus('방을 만들지 못했어요 (' + ((lastErr && (lastErr.type || lastErr.message)) || 'error') + '). 잠시 후 다시 시도하거나 수동 연결을 쓰세요.', 'err');
-  return false;
-}
-function netHostAccept(conn) {
-  const link = {
-    peerId: conn.peer, conn, playerId: null,
-    send(obj) { conn.send(obj); }
-  };
-  conn.on('open', () => {
-    NET.connState = 'open';
-    netStatus('친구가 들어오고 있어요…', 'ok');
-  });
-  conn.on('data', (msg) => netHandle(msg, link));
-  conn.on('close', () => netLinkClose(link));
-  conn.on('error', () => netLinkClose(link));
-}
-async function netJoinRoom(code) {
-  code = String(code || '').trim().toUpperCase();
-  if (code.length < 4) { netStatus('방 코드는 4~6자리예요.', 'err'); return false; }
-  netReset();
-  NET.role = 'guest';
-  netStatus('방을 찾는 중…');
-  const ok = await ensurePeerLib();
-  if (!ok) { netStatus('공용 시그널링 서버를 불러오지 못했어요. [수동 연결] 탭을 써 주세요.', 'err'); return false; }
-  try {
-    const peer = await newPeer(NET_PREFIX + 'g-' + Math.random().toString(36).slice(2, 9));
-    const conn = peer.connect(NET_PREFIX + code, { reliable: true });
-    const link = { peerId: conn.peer, conn, playerId: null, send(obj) { conn.send(obj); } };
-    NET.links = [link];
-    conn.on('open', () => {
+    NET.ws = ws; NET.code = code; NET.mode = o.mode || 'room'; NET.connState = 'connecting';
+    NET.dupNick = false;
+    netStatus(o.status || '서버에 연결하는 중…');
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { ws.close(); } catch (e) {}
+      if (NET.ws === ws) { NET.ws = null; NET.connState = 'idle'; }
+      netStatus('서버 응답이 없어요. 잠시 후 다시 시도해 주세요.', 'err');
+      resolve(false);
+    }, 12000);
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    ws.onopen = () => {
+      if (NET.ws !== ws) return;
       NET.connState = 'open';
-      netStatus('방에 연결됐어요. 방장이 시작하길 기다리는 중…', 'ok');
-      link.send({ t: 'hello', name: NET.name });
-    });
-    conn.on('data', (msg) => netHandle(msg, link));
-    conn.on('close', () => { netStatus('연결이 끊겼어요.', 'err'); netLinkClose(link); });
-    conn.on('error', () => { netStatus('연결 중 오류가 났어요.', 'err'); netLinkClose(link); });
-    NET.code = code;
-    setTimeout(() => {
-      if (NET.connState !== 'open') netStatus('방을 찾지 못했어요. 코드를 확인하거나, 서버가 막혔으면 [수동 연결]을 쓰세요.', 'err');
-    }, 9000);
+      netStatus('서버에 연결됐어요. 방 정보를 받는 중…');
+      try { ws.send(JSON.stringify({ t: 'hello', name: NET.name })); } catch (e) {}
+    };
+    ws.onmessage = (ev) => {
+      if (NET.ws !== ws) return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg || typeof msg !== 'object') return;
+      netHandle(msg);
+      if (msg.t === 'welcome') {
+        if (NET.dupNick) { finish(false); return; }
+        netScheduleDupCheck();
+        finish(true);
+      }
+      if (msg.t === 'error' && msg.code === 'room_full') finish(false);
+    };
+    ws.onerror = () => {
+      if (NET.ws !== ws) return;
+      netStatus('연결 중 오류가 났어요. 서버 주소를 확인해 주세요.', 'err');
+    };
+    ws.onclose = (ev) => {
+      const wasReady = !!NET.myId;
+      if (NET.ws === ws) {
+        NET.ws = null; NET.myId = null; NET.hostId = null; NET.role = null;
+        NET.connState = 'idle'; NET.roster = []; NET.started = false;
+        clearLobbyPeers();
+      }
+      netSyncAll();
+      if (NET.dupNick) {
+        netStatus('이미 사용 중인 닉네임입니다. 다른 닉네임으로 들어와 주세요.', 'err');
+      } else if (!settled) {
+        netStatus(ev && ev.code === 1008 ? '방이 가득 찼거나 서버가 연결을 닫았어요.' : '방에 들어가지 못했어요. 서버가 잠시 꺼져 있거나 방이 가득 찼어요.', 'err');
+      } else if (wasReady) {
+        netStatus('서버와 연결이 끊겼어요. 다시 들어가 주세요.', 'err');
+      }
+      if (!settled) finish(false);
+    };
+  });
+}
+function netCreateRoom(forceCode) {
+  return netConnect(forceCode || makeRoomCode(), { mode: 'room', status: '방을 만드는 중…' }).then((ok) => {
+    if (!ok) return false;
+    netStatus('방이 열렸어요! 친구에게 코드 ' + NET.code + ' 를 보내세요', 'ok');
+    renderNetRoom();
     return true;
-  } catch (e) {
-    netStatus('참가하지 못했어요: ' + (e.message || 'error'), 'err');
-    return false;
-  }
+  });
+}
+function netJoinRoom(code) {
+  const c = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length < 4) { netStatus('방 코드는 4~12자리예요.', 'err'); return Promise.resolve(false); }
+  return netConnect(c, { mode: 'room', status: '방에 들어가는 중…' }).then((ok) => {
+    if (!ok) return false;
+    netStatus('방에 들어왔어요! 방장이 시작하길 기다리는 중…', 'ok');
+    renderNetRoom();
+    return true;
+  });
+}
+/* 공용 3D 대기장 — 서버 LOBBY 방에 들어가면 다른 사람 아바타가 같은 로비에 보인다 */
+function netEnterPublicLobby() {
+  if (netConnected() && NET.mode === 'lobby') return Promise.resolve(true);
+  return netConnect(NET_LOBBY, { mode: 'lobby', status: '공용 대기장에 접속하는 중…' });
 }
 
 /* ---- 메시지 처리 ---- */
-const NET_RELAY = new Set(['roster', 'start', 'st', 'sh', 'hit', 'dead', 'rs', 'end', 'lb', 'lbcd', 'lbgo']);
-function netHandle(msg, link) {
+function netHandle(msg) {
   if (!msg || typeof msg !== 'object') return;
   switch (msg.t) {
-    case 'hello': {
-      if (NET.role !== 'host') return;
-      const id = 'p' + (NET.roster.length);
-      link.playerId = id;
-      if (!NET.links.includes(link)) netLinkOpen(link);
-      const p = { id, name: String(msg.name || '친구').slice(0, 10), team: NET.roster.length % 2 };
-      NET.roster.push(p);
-      link.send({ t: 'welcome', id, code: NET.code, opt: NET.opt, map: G.mapId, roster: NET.roster });
-      netSend({ t: 'roster', roster: NET.roster });
-      renderNetRoom();
-      syncLobbyPeers();
-      netStatus(NET.roster.length + '명 접속 · 친구가 들어왔어요', 'ok');
-      Sound.buy();
-      return;
-    }
+    /* ---- 서버가 보내는 방 정보 ---- */
     case 'welcome': {
-      NET.myId = msg.id; NET.code = msg.code || NET.code;
-      NET.opt = msg.opt || NET.opt; NET.roster = msg.roster || NET.roster;
+      NET.myId = msg.id || NET.myId;
+      if (msg.code) NET.code = msg.code;
+      if (msg.host) NET.hostId = msg.host;
+      if (msg.roster) netApplyRoster(msg.roster);
+      if (msg.opt === '2v2' || msg.opt === '1v1') NET.opt = msg.opt;
       NET.connState = 'open';
-      netStatus('방에 들어왔어요! 방이 열려 있으면 바로 3D 대기장에서 만날 수 있어요', 'ok');
-      renderNetRoom();
-      syncLobbyPeers();
+      NET.role = netRoleOf();
+      netSyncAll();
+      if (NET.mode === 'room' && NET.pendingAutoStart && NET.role === 'host') scheduleAutoStart();
+      if (NET.mode === 'lobby') {
+        netStatus('공용 대기장에 접속했어요 · ' + Math.max(1, NET.roster.length) + '명', 'ok');
+      } else {
+        netStatus((NET.role === 'host' ? '방장으로 접속했어요 · 방 코드 ' : '친구 방에 들어왔어요 · ') + NET.code, 'ok');
+      }
       return;
     }
     case 'roster':
-      NET.roster = msg.roster || [];
-      renderNetRoom();
-      syncLobbyPeers();
-      break;
+    case 'join':
+    case 'leave':
+    case 'host': {
+      const before = NET.roster.length;
+      if (msg.roster) netApplyRoster(msg.roster);
+      else if (msg.hostId) { NET.hostId = msg.hostId; NET.role = netRoleOf(); }
+      if (msg.t === 'join' && msg.id && msg.id !== NET.myId) {
+        removeLobbyPeer(msg.id);
+        netStatus((msg.name || '친구') + '님이 들어왔어요 · ' + Math.max(1, NET.roster.length) + '명', 'ok');
+        try { Sound.buy(); } catch (e) {}
+      } else if (msg.t === 'leave' && msg.id && msg.id !== NET.myId) {
+        removeLobbyPeer(msg.id);
+        netStatus((msg.name || '친구') + '님이 나갔어요', 'warn');
+      } else if (msg.t === 'host' && NET.hostId === NET.myId && before !== NET.roster.length) {
+        netStatus('내가 방장이 됐어요', 'ok');
+      }
+      netSyncAll();
+      return;
+    }
+    case 'bye':
+      NET.lastErr = 'bye';
+      return;
+    case 'pong':
+      if (NET.pingT) { NET.latency = Math.round(performance.now() - NET.pingT); NET.pingT = 0; }
+      return;
+    case 'error': {
+      NET.lastErr = msg.code || 'error';
+      if (msg.code === 'room_full') netStatus('방이 가득 찼어요. 다른 방 코드를 쓰거나 잠시 뒤 다시 시도해 주세요.', 'err');
+      else if (msg.code === 'rate_limited') netStatus('메시지를 너무 빨리 보냈어요. 잠시 뒤 서버가 다시 연결됩니다.', 'err');
+      else if (msg.code === 'not_host') netStatus('방장만 시작할 수 있어요.', 'warn');
+      return;
+    }
+    /* ---- 게임 메시지 (서버가 중계) ---- */
     case 'lb':
       netLobbyState(msg);
       break;
@@ -10235,14 +11839,26 @@ function netHandle(msg, link) {
       netLobbyCd(msg);
       break;
     case 'lbgo':
-      if (NET.role === 'host') {
+      if (msg.id === NET.myId) break;
+      if (NET.mode === 'room' && NET.role === 'host') {
         G.mapId = msg.map || G.mapId;
         G.mode = 'online_duel';
         toast((msg.name || '친구') + '가 출격을 요청했어요', 'good');
         netHostStart();
+      } else if (NET.mode === 'lobby' && msg.room) {
+        NET.lastGo = { room: msg.room, map: msg.map, at: now() };
+        const onPad = lobbyZone && lobbyZone.kind === 'map' && lobbyZone.map === msg.map;
+        if (onPad && !G.duel) {
+          toast((msg.name || '친구') + '와 함께 ' + mapById(msg.map).name + ' 로 출격합니다!', 'good');
+          G.mapId = msg.map || G.mapId;
+          joinPublicMatch(msg.room, msg.map);
+        } else if (!onPad) {
+          toast((msg.name || '친구') + '가 ' + mapById(msg.map).name + ' 로 출격했어요 · 같은 발판에 서면 함께 갑니다');
+        }
       }
       break;
     case 'start':
+      if (msg.by && msg.by === NET.myId) break;
       beginOnlineMatch(msg, false);
       break;
     case 'st':
@@ -10265,8 +11881,8 @@ function netHandle(msg, link) {
       break;
     default: break;
   }
-  if (NET.role === 'host' && NET_RELAY.has(msg.t)) netBroadcast(msg, link);
 }
+
 function netApplyState(msg) {
   if (!G.duel || !G.duel.online) return;
   const f = fighterById(msg.id);
@@ -10277,6 +11893,14 @@ function netApplyState(msg) {
   if (msg.alive === true && !f.alive) { f.alive = true; if (f.model) f.model.visible = true; }
   if (msg.kills !== undefined) f.kills = msg.kills;
   if (msg.deaths !== undefined) f.deaths = msg.deaths;
+  if (msg.hat !== undefined || msg.top !== undefined || msg.bottom !== undefined) {
+    const of = { hat: msg.hat || '', top: msg.top || '', bottom: msg.bottom || '' };
+    const cur = f.outfit || {};
+    if (of.hat !== cur.hat || of.top !== cur.top || of.bottom !== cur.bottom) {
+      f.outfit = of;
+      if (f.model) applyOutfitToHumanoid(f.model.userData.humanoid || f.model, of);
+    }
+  }
   if (f.model) {
     const moved = Math.hypot(msg.x - (f._rx || msg.x), msg.z - (f._rz || msg.z));
     f._rx = msg.x; f._rz = msg.z;
@@ -10329,7 +11953,7 @@ function netSendHit(targetId, dmg, head, by) {
 function netSendDeath(f, by) {
   if (!NET.role || !NET.code) return;
   const msg = { t: 'dead', id: f.id, name: f.name, byId: by ? by.id : null, byName: by ? by.name : '', deaths: f.deaths };
-  if (NET.role === 'host') netBroadcast(msg); else netSend(msg);
+  netSend(msg);
 }
 function netSendRespawn() {
   if (!NET.role || !NET.code) return;
@@ -10337,14 +11961,15 @@ function netSendRespawn() {
   netSend({ t: 'rs', id: me.id, x: G.player.pos.x, z: G.player.pos.z });
 }
 function netTick(dt) {
-  if (!G.duel || !G.duel.online || !NET.role) return;
+  if (!G.duel || !G.duel.online || !netConnected()) return;
   NET.stAcc = (NET.stAcc || 0) + dt;
   if (NET.stAcc < 0.09) return;
   NET.stAcc = 0;
   const me = localFighter();
   if (me) {
     netSend({ t: 'st', id: me.id, x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2),
-      yaw: +G.player.yaw.toFixed(2), hp: Math.round(G.player.hp), alive: !G.localDown, kills: me.kills, deaths: me.deaths });
+      yaw: +G.player.yaw.toFixed(2), hp: Math.round(G.player.hp), alive: !G.localDown, kills: me.kills, deaths: me.deaths,
+      hat: accountOutfits(currentAccount()).hat || '', top: accountOutfits(currentAccount()).top || '', bottom: accountOutfits(currentAccount()).bottom || '' });
   }
   if (NET.role === 'host') {
     G.duel.fighters.forEach((f) => {
@@ -10372,7 +11997,7 @@ function netHostStart() {
     bi++;
   }
   const cfg = { map: G.mapId, opt, roster, online: true };
-  netBroadcast({ t: 'start', map: cfg.map, opt: cfg.opt, roster: cfg.roster, online: true });
+  netSend({ t: 'start', map: cfg.map, opt: cfg.opt, roster: cfg.roster, online: true });
   beginOnlineMatch(cfg, true);
   return true;
 }
@@ -10391,81 +12016,13 @@ function beginOnlineMatch(cfg, isHost) {
     isPlayer: p.id === NET.myId,
     isBot: !!p.bot,
     remote: p.id !== NET.myId && (!p.bot || !isHost),
+    outfit: p.id === NET.myId ? accountOutfits(currentAccount()) : (p.outfit || (p.bot ? BOT_OUTFITS[i % BOT_OUTFITS.length] : null)),
     skill: 0.5
   }));
   const me = fighters.find((f) => f.isPlayer);
   if (!me) { toast('내 자리를 찾지 못했어요', 'warn'); }
   setupDuel({ opt: G.duelOpt, fighters, online: true, myId: NET.myId });
   $('#againBtn').textContent = '대기실로';
-}
-
-/* ---- 수동 SDP 백업 ---- */
-function b64enc(s) { try { return btoa(unescape(encodeURIComponent(s))); } catch (e) { return ''; } }
-function b64dec(s) { try { return decodeURIComponent(escape(atob(s))); } catch (e) { return ''; } }
-function waitIce(pc) {
-  return new Promise((res) => {
-    if (pc.iceGatheringState === 'complete') return res();
-    const done = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); res(); } };
-    pc.addEventListener('icegatheringstatechange', done);
-    setTimeout(res, 4000);
-  });
-}
-function bindManualChannel(dc, isHost) {
-  const link = { peerId: 'manual', playerId: null, send(obj) { try { dc.send(JSON.stringify(obj)); } catch (e) {} } };
-  dc.onopen = () => {
-    NET.connState = 'open';
-    if (isHost) {
-      NET.role = 'host'; NET.myId = 'host';
-      NET.roster = [{ id: 'host', name: NET.name, team: 0 }];
-      netLinkOpen(link);
-      netStatus('수동 연결 성공! 친구를 기다리는 중', 'ok');
-      renderNetRoom();
-    } else {
-      NET.role = 'guest';
-      netLinkOpen(link);
-      link.send({ t: 'hello', name: NET.name });
-      netStatus('수동 연결 성공! 방장이 시작하길 기다리는 중', 'ok');
-    }
-  };
-  dc.onmessage = (e) => { try { netHandle(JSON.parse(e.data), link); } catch (err) {} };
-  dc.onclose = () => netLinkClose(link);
-}
-async function netManualMake() {
-  netReset();
-  NET.manualHost = true;
-  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-  NET.pc = pc;
-  const dc = pc.createDataChannel('picklefps', { ordered: true });
-  bindManualChannel(dc, true);
-  netStatus('연결 코드를 만드는 중…');
-  try {
-    await pc.setLocalDescription(await pc.createOffer());
-    await waitIce(pc);
-    $('#netManualLocal').value = b64enc(pc.localDescription.sdp);
-    netStatus('내 연결 코드가 생겼어요. 복사해 친구에게 보내고, 친구 코드를 붙여넣으세요.', 'ok');
-  } catch (e) { netStatus('코드 생성 실패: ' + e.message, 'err'); }
-}
-async function netManualConnect() {
-  const raw = String($('#netManualRemote').value || '').trim();
-  const sdp = b64dec(raw) || raw;
-  if (!sdp || sdp.indexOf('v=') !== 0) { netStatus('친구 연결 코드를 정확히 붙여넣어 주세요.', 'err'); return; }
-  if (!NET.pc) {
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    NET.pc = pc; NET.manualHost = false;
-    pc.ondatachannel = (e) => bindManualChannel(e.channel, false);
-    try {
-      await pc.setRemoteDescription({ type: 'offer', sdp });
-      await pc.setLocalDescription(await pc.createAnswer());
-      await waitIce(pc);
-      $('#netManualLocal').value = b64enc(pc.localDescription.sdp);
-      netStatus('내 답장 코드가 생겼어요. 이 코드를 친구에게 보내면 연결됩니다.', 'ok');
-    } catch (e) { netStatus('연결 실패: ' + e.message, 'err'); }
-  } else {
-    try {
-      await NET.pc.setRemoteDescription({ type: 'answer', sdp });
-      netStatus('친구 코드를 적용했어요. 잠시 후 연결됩니다.', 'ok');
-    } catch (e) { netStatus('연결 실패: ' + e.message, 'err'); }
-  }
 }
 
 /* ---- 방 UI ---- */
@@ -10485,7 +12042,7 @@ function closeNetRoom() {
 }
 function setNetTab(name) {
   $$('#netTabs button').forEach((b) => b.classList.toggle('on', b.dataset.net === name));
-  ['create', 'join', 'manual'].forEach((k) => $('#netPane' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== name));
+  ['create', 'join'].forEach((k) => $('#netPane' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== name));
 }
 function renderNetRoom() {
   const el = $('#netPlayers');
@@ -10513,7 +12070,6 @@ function initNetUI() {
   $$('#netModeSeg .segBtn').forEach((b) => b.addEventListener('click', () => {
     NET.opt = b.dataset.netmode === '2v2' ? '2v2' : '1v1';
     G.duelOpt = NET.opt;
-    if (NET.role === 'host') netSend({ t: 'roster', roster: NET.roster });
     renderNetRoom();
   }));
   $('#netStartBtn').addEventListener('click', () => netHostStart());
@@ -10524,16 +12080,12 @@ function initNetUI() {
     toast('3D 대기장에서 친구와 함께 걸어다닐 수 있어요', 'good');
   });
   $('#netLeaveBtn').addEventListener('click', () => {
-    netSend({ t: 'bye' });
     netReset();
     closeNetRoom();
     enterLobby();
   });
   $('#netCopyBtn').addEventListener('click', () => copyInvite());
   $('#netCodeCopyBtn').addEventListener('click', () => copyText(NET.code));
-  $('#netManualMakeBtn').addEventListener('click', () => netManualMake());
-  $('#netManualBtn').addEventListener('click', () => netManualConnect());
-  $('#netManualCopyBtn').addEventListener('click', () => copyText($('#netManualLocal').value));
   setNetTab('create');
 }
 function copyText(t) {
@@ -10916,6 +12468,10 @@ function updateWalletHUD() {
 function updateHpHUD() {
   const pct = clamp(G.player.hp / G.player.maxHp, 0, 1) * 100;
   $('#hpVal').textContent = Math.ceil(G.player.hp);
+  const mx = $('#hpMax');
+  if (mx) mx.textContent = '/ ' + Math.round(G.player.maxHp);
+  const ar = $('#hpArmor');
+  if (ar) ar.classList.toggle('on', currentArmorBonus() > 0);
   $('#hpFill').style.width = pct + '%';
   $('#hpFill').classList.toggle('low', pct < 34);
 }
@@ -11082,6 +12638,11 @@ function bindInput() {
     keys[e.code] = true;
     const inp = G.input;
     if (G.phase === 'lobby') {
+      if (WR.open) {
+        if (e.code === 'Escape' || e.code === 'KeyO') { e.preventDefault(); closeWardrobe(); }
+        return;
+      }
+      if (e.code === 'KeyO') { e.preventDefault(); openWardrobe(); return; }
       if (e.code === 'Space') { e.preventDefault(); lobbyJump(); }
       if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); lobbyInteract(); }
       if (TRAIN.inside) {
@@ -11312,6 +12873,8 @@ function bindInput() {
   };
   bindTap($('#menuBtn'), () => toggleLobbyPanel('menu'));
   bindTap($('#shopBtn'), () => toggleLobbyPanel('shop'));
+  bindTap($('#wardrobeBtn'), () => toggleWardrobe());
+  bindWardrobeUI();
   $$('.colClose').forEach((b) => bindTap(b, () => closeLobbyPanels()));
   window.addEventListener('keydown', (e) => {
     if (G.phase !== 'lobby') return;
@@ -11569,14 +13132,15 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__fps = {
-  version: '5.4.1',
+  version: '6.0',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
     return {
       phase: G.phase, mode: G.mode, map: G.mapId, diff: G.diff,
       quality: currentQuality, touch: TOUCH,
-      account: acc ? { id: acc.id, nick: acc.nick, money: acc.money, owned: acc.owned.slice(), equipped: acc.equipped, best: JSON.parse(JSON.stringify(acc.best)) } : null,
+      account: acc ? { id: acc.id, nick: acc.nick, money: acc.money, owned: acc.owned.slice(), equipped: acc.equipped, outfit: accountOutfits(acc), ownedOutfits: (acc.ownedOutfits || []).slice(), best: JSON.parse(JSON.stringify(acc.best)) } : null,
+      outfit: acc ? accountOutfits(acc) : null, outfitNodes: lobbyAvatar && lobbyAvatar.userData.outfitNodes ? lobbyAvatar.userData.outfitNodes.length : 0, hpBonus: armorHpBonusFor(acc), outfitThumbs: Object.keys(OUTFIT_THUMBS).length,
       accounts: DB.accounts.map((a) => ({ id: a.id, nick: a.nick, money: a.money, owned: a.owned.slice(), equipped: a.equipped })),
       hp: G.player.hp, maxHp: G.player.maxHp, gold: G.gold, gunLv: G.gunLv, hpLv: G.hpLv,
       weapon: G.weapon.id, ammo: G.ammo, reloading: G.reloading, reloadK: +(G.reloading ? G.reloadT / G.weapon.reload : 0).toFixed(3),
@@ -11632,6 +13196,48 @@ window.__fps = {
     if (!canUseWeapon(a, weaponById(id))) return false;
     a.equipped = id; saveDB(); renderLobby(); updateLobbyStage(); refreshLobbyWeapon(); return true;
   },
+  /* ---- v6 옷 상점 · 옷장 ---- */
+  outfitCatalog(slot) {
+    const a = currentAccount();
+    return OUTFITS.filter((o) => (!slot || o.slot === slot) && outfitVisible(a, o)).map((o) => ({
+      id: o.id, slot: o.slot, name: o.name, en: o.en, price: o.price, set: o.set || '', adminOnly: !!o.adminOnly,
+      owned: a ? outfitOwned(a, o.id) : false, worn: a ? accountOutfits(a)[o.slot] === o.id : false
+    }));
+  },
+  outfitState() {
+    const a = currentAccount();
+    if (!a) return null;
+    const w = accountOutfits(a);
+    const nodes = lobbyAvatar && lobbyAvatar.userData.outfitNodes ? lobbyAvatar.userData.outfitNodes.length : 0;
+    return { worn: w, owned: (a.ownedOutfits || []).slice(), hpBonus: armorHpBonusFor(a), lobbyNodes: nodes, open: WR.open, slot: WR.slot, money: a.money, hiddenBase: lobbyAvatar && lobbyAvatar.userData.baseArmor ? lobbyAvatar.userData.baseArmor.filter((m) => !m.visible).length : -1, hiddenHead: lobbyAvatar && lobbyAvatar.userData.baseHelmet ? lobbyAvatar.userData.baseHelmet.filter((m) => !m.visible).length : -1, headParts: lobbyAvatar && lobbyAvatar.userData.baseHelmet ? lobbyAvatar.userData.baseHelmet.length : -1, hiddenLegs: lobbyAvatar && lobbyAvatar.userData.baseLegArmor ? lobbyAvatar.userData.baseLegArmor.filter((m) => !m.visible).length : -1, counts: { hat: outfitsOfSlot('hat').filter((o) => outfitVisible(a, o)).length, top: outfitsOfSlot('top').filter((o) => outfitVisible(a, o)).length, bottom: outfitsOfSlot('bottom').filter((o) => outfitVisible(a, o)).length } };
+  },
+  buyOutfit(id) { return grantOutfit(id, true) ? 'bought' : 'failed'; },
+  equipOutfit(id) { return equipOutfitPiece(id, true); },
+  wearSet(id) { return wearOutfitSet(id); },
+  clearOutfit() { clearOutfits(); return accountOutfits(currentAccount()); },
+  setOutfit(o) {
+    const a = currentAccount();
+    if (!a || !o) return null;
+    ['hat', 'top', 'bottom'].forEach((k) => {
+      if (o[k] === undefined) return;
+      const it = outfitById(o[k]);
+      if (!it) { a.outfit[k] = ''; return; }
+      if (it.slot !== k || !outfitOwned(a, it.id)) return;
+      a.outfit[k] = it.id;
+    });
+    saveDB(); refreshWornOutfits(); return accountOutfits(a);
+  },
+  giveMoney(n) {
+    const a = currentAccount();
+    if (!a) return 0;
+    a.money = Math.max(0, Math.round(a.money + (Number(n) || 0)));
+    saveDB(); if (G.phase === 'lobby') renderLobby(); if (WR.open) renderWardrobe();
+    return a.money;
+  },
+  wardrobe(on, slot) {
+    if (on === false) return closeWardrobe();
+    return openWardrobe(slot);
+  },
   start(mode) {
     if (mode) G.mode = mode;
     startGame();
@@ -11647,43 +13253,43 @@ window.__fps = {
     return { name: b.name, hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), x: +b.pos.x.toFixed(2), z: +b.pos.z.toFixed(2), charge: b.charge.state, hud: $('#bossHud').classList.contains('on') };
   },
   survivalState() { return { t: +G.survT.toFixed(2), wave: G.wave, risk: survivalRiskLabel(Math.max(1, G.wave)), enemies: G.enemies.filter((e) => e.alive).length }; },
+  /* 검증용 — 가장 가까운 봇을 바로 앞에 세워 옷을 확인한다 */
+  botSelfie(dist, idx) {
+    if (!G.duel) return null;
+    const bots = G.duel.fighters.filter((x) => !x.isPlayer && x.model && x.alive);
+    const f = bots[Math.max(0, Math.min(bots.length - 1, idx || 0))];
+    if (!f) return null;
+    const p = G.player.pos, yaw = G.player.yaw, d = dist || 3.1;
+    const bx = p.x - Math.sin(yaw) * d, bz = p.z - Math.cos(yaw) * d;
+    f.pos.set(bx, getGroundHeightAt(bx, bz, p.y + 0.6), bz);
+    f.model.position.copy(f.pos);
+    f.model.rotation.y = yaw + Math.PI;
+    return { id: f.id, name: f.name, outfit: f.outfit };
+  },
   duelState() {
     if (!G.duel) return null;
     return {
       label: G.duel.label, online: G.duel.online, opt: G.duel.opt, timeLeft: +G.duel.timeLeft.toFixed(1), over: G.duel.over,
       fighters: G.duel.fighters.map((f) => ({ id: f.id, name: f.name, team: f.team, bot: f.isBot, remote: f.remote, me: f.isPlayer,
-        hp: Math.round(f.hp), alive: f.alive, kills: f.kills, deaths: f.deaths, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2) })),
+        hp: Math.round(f.hp), alive: f.alive, kills: f.kills, deaths: f.deaths, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2),
+        outfit: f.outfit || null, outfitNodes: f.model && f.model.userData && f.model.userData.humanoid && f.model.userData.humanoid.userData.outfitNodes ? f.model.userData.humanoid.userData.outfitNodes.length : 0 })),
       feed: (G.duel.feed || []).map((f) => f.killer + '>' + f.victim), hudOn: $('#scorePanel').classList.contains('on')
     };
   },
   netState() {
-    return { role: NET.role, myId: NET.myId, code: NET.code, links: NET.links.length, conn: NET.connState,
-      roster: NET.roster.map((p) => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot })), started: NET.started, status: NET.status };
+    return { server: NET_SERVER, mode: NET.mode, role: NET.role, myId: NET.myId, hostId: NET.hostId, code: NET.code,
+      conn: NET.connState, connected: netConnected(), roster: NET.roster.map((p) => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot, host: !!p.host })),
+      started: NET.started, status: NET.status, lastError: NET.lastErr, latency: NET.latency, opt: NET.opt };
   },
-  async netCreate() { return netCreateRoom(); },
-  async netJoin(code) { return netJoinRoom(code); },
+  netCreate() { return netCreateRoom(); },
+  netJoin(code) { return netJoinRoom(code); },
+  netLobby() { return netEnterPublicLobby(); },
   netStart() { return netHostStart(); },
   openRoom() { openNetRoom(); return true; },
   closeRoom() { closeNetRoom(); return true; },
   netOpt(o) { NET.opt = o === '2v2' ? '2v2' : '1v1'; renderNetRoom(); return NET.opt; },
-  netTestLink(role) {
-    /* 진단용: 같은 브라우저 두 탭을 ICE 없이 BroadcastChannel로 연결해 프로토콜을 검증한다 */
-    const ch = new BroadcastChannel('picklefps-net-test');
-    const link = { peerId: 'test-' + role, playerId: null, send(obj) { ch.postMessage(obj); } };
-    ch.onmessage = (e) => netHandle(e.data, link);
-    NET.links = [link];
-    if (role === 'host') {
-      NET.role = 'host'; NET.myId = 'host'; NET.code = 'TEST';
-      NET.roster = [{ id: 'host', name: NET.name, team: 0 }];
-      netStatus('테스트 호스트 연결 (ICE 생략)', 'ok');
-    } else {
-      NET.role = 'guest';
-      setTimeout(() => link.send({ t: 'hello', name: NET.name }), 150);
-      netStatus('테스트 게스트 연결 (ICE 생략)', 'ok');
-    }
-    renderNetRoom();
-    return true;
-  },
+  netLeave() { netReset(); return true; },
+  netTestLink(role, room) { return netConnect(room || 'TESTRM', { mode: 'room', status: '검증용 방에 접속하는 중…' }); },
   botShootTest() { const b = G.duel && G.duel.fighters.find((f) => f.isBot && !f.remote); return !!b; },
   damageFighter(id, dmg, byId) {
     const f = fighterById(id);
@@ -12140,7 +13746,15 @@ window.__fps = {
   previewsDone() { return previewsDone; },
   previewDataURL(id) { return MAP_PREVIEW_CV[id] ? MAP_PREVIEW_CV[id].toDataURL('image/jpeg', 0.8) : null; },
   mapCardURL(id) { const m = mapById(id); return mapCardCanvas(m).toDataURL('image/jpeg', 0.82); },
-  lobbyPeers() { return Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), w: p.weaponId, tag: !!p.tag })); },
+  peerPlace(id, x, z) {
+    const p = lobbyPeers.get(id);
+    if (!p) return null;
+    p.pos.set(x, 0, z); p.tgt.set(x, 0, z);
+    p.model.position.copy(p.pos);
+    p.model.rotation.y = Math.PI;
+    return { id, x, z };
+  },
+  lobbyPeers() { return Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), w: p.weaponId, tag: !!p.tag, outfit: p.outfit || null, outfitNodes: p.model && p.model.userData.outfitNodes ? p.model.userData.outfitNodes.length : 0 })); },
   netLobbyLink(role) { return this.netTestLink(role); },
   introState() { return { active: INTRO.active, t: +INTRO.t.toFixed(2), shown: INTRO.shown, overlay: $('#introOverlay') ? $('#introOverlay').className : '', count: $('#introCount') ? $('#introCount').textContent : '', bg: $('#introOverlay') ? getComputedStyle($('#introOverlay')).backgroundColor : '', camY: INTRO.avatar ? +INTRO.avatar.position.y.toFixed(2) : null, avatarY: INTRO.avatar ? +INTRO.avatar.position.y.toFixed(2) : null, rigVisible: weaponRig ? weaponRig.visible : null, phase: G.phase }; },
   skipIntro() { INTRO.hold = false; while (INTRO.active) updateIntro(0.05); return true; },
