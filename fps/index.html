@@ -235,6 +235,24 @@
   .controls2 b{color:#dff3ff;}
   .homeFoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;}
   .homeFoot .hint{font-size:10.5px;color:#6f92b0;font-weight:700;}
+  /* 인게임 크레딧 배지 — 표지의 Coded by / Directed by / Made in Korea */
+  .creditBadge{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 6px;margin:13px auto 2px;padding:8px 12px 9px;border-radius:12px;max-width:100%;
+    border:1px solid rgba(56,232,255,.16);background:linear-gradient(180deg,rgba(56,232,255,.055),rgba(56,232,255,.02));
+    font-size:10px;font-weight:800;letter-spacing:.09em;color:#8db8d4;text-align:center;line-height:1.5;}
+  .creditBadge b{color:#d6f2ff;font-weight:900;letter-spacing:.1em;}
+  .creditBadge i{color:#3f708c;font-style:normal;font-weight:900;}
+  .creditBadge .cbTag{color:#5f9fbe;font-weight:900;letter-spacing:.16em;font-size:8.5px;text-transform:uppercase;}
+  /* 대기장 하단 바 '출격 준비' 줄 오른쪽의 크레딧 — 높이를 늘리지 않아 패널을 가리지 않는다 */
+  .startInfo .line1row{display:flex;align-items:baseline;gap:10px;min-width:0;}
+  .startInfo .line1row .line1{flex:none;}
+  .startInfo .creditLine{flex:0 1 auto;min-width:0;margin-left:auto;font-size:8.5px;font-weight:800;letter-spacing:.05em;
+    color:#5f93b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .startInfo .creditLine b{color:#9fd6f0;font-weight:900;}
+  .startInfo .creditLine i{color:#3a6278;font-style:normal;padding:0 2px;}
+  @media (max-width:560px){
+    .startInfo .line1row .line1{display:none;}
+    .startInfo .creditLine{margin-left:0;font-size:8px;white-space:normal;line-height:1.35;letter-spacing:.03em;}
+  }
 
   /* ---------- LOBBY ---------- */
   #lobby{background:linear-gradient(180deg,rgba(4,7,14,.72) 0%,rgba(4,7,14,.16) 22%,rgba(4,7,14,.16) 68%,rgba(4,7,14,.82) 100%);align-items:stretch;justify-content:flex-start;padding:0;overflow:hidden;}
@@ -897,6 +915,7 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
   .heroChips { display:none; }
   .controls2 { display:none; }
   .homeFoot { margin-top:8px; }
+  .creditBadge { margin-top:7px; padding:6px 8px; font-size:8.5px; letter-spacing:.06em; gap:1px 4px; }
   .accCard { padding:8px 10px; }
   .secRow { margin-top:8px; }
   .newAcc input, .newAcc button { height:40px; }
@@ -1099,6 +1118,12 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
       <div class="hint">계정마다 보유 돈·장착 무기·모드별 최고 기록이 따로 저장됩니다</div>
       <button class="ghostBtn" id="homeQualityBtn">그래픽: 높음</button>
     </div>
+    <div class="creditBadge" id="creditHome" aria-label="Credits">
+      <span class="cbTag">Credits</span>
+      <span>Coded by <b>Pickle AI</b></span><i>·</i>
+      <span>Directed by <b>Wosongimbutumugu</b></span><i>·</i>
+      <span>Made in <b>Korea</b></span>
+    </div>
   </div>
 </div>
 
@@ -1176,7 +1201,10 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
 
   <div class="lobbyBottom">
     <div class="startInfo">
-      <div class="line1">출격 준비</div>
+      <div class="line1row">
+        <div class="line1">출격 준비</div>
+        <div class="creditLine" id="creditLobby" aria-label="Credits">Coded by <b>Pickle AI</b><i>·</i>Directed by <b>Wosongimbutumugu</b><i>·</i>Made in <b>Korea</b></div>
+      </div>
       <div class="line2" id="startDesc">배틀 · 네온 사이버 아레나 · 보통 · 펄스 돌격소총</div>
       <div class="line3" data-i18n-html="lobbyLine3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b></div>
     </div>
@@ -5631,10 +5659,29 @@ function skyMaterial(top, mid, bot) {
   });
 }
 
-/* 경사로 상단이 빈 공중으로 끝나지 않도록 작은 착륙 발판을 보강한다 */
+/* 경사로를 만들기 전에 직접 배치한 소품(얼음바위·돌기둥 등)이 통로를 막고 있으면 걷어낸다 */
+function pruneRampBlockers(ctx) {
+  const cols = ctx.colliders;
+  for (let i = cols.length - 1; i >= 0; i--) {
+    const c = cols[i];
+    if (!c.meshRef) continue;
+    if (ctx.rampClear && ctx.rampClear(c.cx, c.cz, c.w, c.d)) continue;
+    const list = Array.isArray(c.meshRef) ? c.meshRef : [c.meshRef];
+    list.forEach((m) => { if (m && m.parent) m.parent.remove(m); });
+    cols.splice(i, 1);
+  }
+}
+function rampTopEdge(r) {
+  if (r.axis === 'x') return { x: r.dir > 0 ? r.visMaxX : r.visMinX, z: (r.visMinZ + r.visMaxZ) / 2 };
+  return { x: (r.visMinX + r.visMaxX) / 2, z: r.dir > 0 ? r.visMaxZ : r.visMinZ };
+}
+/* 경사로 상단이 빈 공중으로 끝나지 않도록 작은 착륙 발판을 보강한다
+   v6.3: 예전에는 상단 끝을 0.3m 안쪽에서 재서 "발판 없음"으로 오판해
+   경사로 충돌 범위를 2.4m 늘렸고, 그 구간이 보이지 않는 벽·바닥이 되어
+   스폰이 그 안에 끼었다. 이제는 경사로 상단 모서리 기준으로 판정하고,
+   틈이 있으면 눈에 보이는 착륙판을 깐다(보이지 않는 연장은 하지 않는다). */
 function ensureRampLandings(ctx, def) {
   const cols = ctx.colliders;
-  const accent = def && def.pal ? def.pal.accent : 0x38e8ff;
   /* 경사로 위에 놓인 얇은 기둥(발판 다리) 충돌은 제거해 오르막을 막지 않게 한다 */
   for (let i = cols.length - 1; i >= 0; i--) {
     const c = cols[i];
@@ -5642,18 +5689,43 @@ function ensureRampLandings(ctx, def) {
     const onRamp = ctx.ramps.some((r) => c.cx > r.minX - 0.1 && c.cx < r.maxX + 0.1 && c.cz > r.minZ - 0.1 && c.cz < r.maxZ + 0.1);
     if (onRamp) cols.splice(i, 1);
   }
+  const decks = () => cols.filter((c) => c.h <= 0.8 && c.maxY > 0.9);
   ctx.ramps.slice().forEach((r) => {
-    const e = rampEnds(r);
+    const e = rampTopEdge(r);
+    const tol = 0.28;
     let landed = false;
-    for (const c of cols) {
-      if (e.high.x < c.minX - 0.18 || e.high.x > c.maxX + 0.18 || e.high.z < c.minZ - 0.18 || e.high.z > c.maxZ + 0.18) continue;
-      if (Math.abs(c.maxY - r.hHigh) < 0.7) { landed = true; break; }
+    for (const c of decks()) {
+      if (Math.abs(c.maxY - r.hHigh) > 0.4) continue;
+      if (e.x < c.minX - tol || e.x > c.maxX + tol || e.z < c.minZ - tol || e.z > c.maxZ + tol) continue;
+      landed = true; break;
     }
     if (landed) return;
-    /* 상단에 발판이 없으면 경사로 충돌 범위를 바깥으로 연장해 평평한 착륙 구간을 만든다 */
-    const ext = 2.4;
-    if (r.axis === 'x') { if (r.dir > 0) r.maxX += ext; else r.minX -= ext; }
-    else { if (r.dir > 0) r.maxZ += ext; else r.minZ -= ext; }
+    /* 상단 모서리가 발판 밖: 같은 높이의 가까운 발판까지 눈에 보이는 착륙판을 깐다 */
+    const dirSign = r.dir > 0 ? 1 : -1;
+    let best = null, bestGap = 1e9;
+    for (const c of decks()) {
+      if (Math.abs(c.maxY - r.hHigh) > 0.4) continue;
+      let gap, along;
+      if (r.axis === 'x') {
+        gap = dirSign > 0 ? (c.minX - e.x) : (e.x - c.maxX);
+        along = e.z >= c.minZ - 0.1 && e.z <= c.maxZ + 0.1;
+      } else {
+        gap = dirSign > 0 ? (c.minZ - e.z) : (e.z - c.maxZ);
+        along = e.x >= c.minX - 0.1 && e.x <= c.maxX + 0.1;
+      }
+      if (!along || gap < -0.05 || gap > 3.6) continue;
+      if (gap < bestGap) { bestGap = gap; best = c; }
+    }
+    if (!best) return;
+    const len = Math.max(0.6, bestGap + 0.5);
+    const cx = r.axis === 'x' ? e.x + dirSign * (len / 2) : e.x;
+    const cz = r.axis === 'z' ? e.z + dirSign * (len / 2) : e.z;
+    addPlatform(ctx, {
+      x: cx, z: cz,
+      w: r.axis === 'x' ? len : r.width,
+      d: r.axis === 'x' ? r.width : len,
+      top: r.hHigh, kind: 'platform', legs: false
+    });
   });
 }
 
@@ -5921,9 +5993,8 @@ function resolveCircle(p, r, colliders, bounds, feetY) {
   }
 }
 /* 발밑 지면 높이: 바닥(0) · 경사로 · 올라가 있는 장애물 윗면 */
-function getGroundHeightAt(x, z, feetY) {
+function groundHeightIn(W, x, z, feetY) {
   const fy = feetY === undefined ? 0 : feetY;
-  const W = physWorldRef || world;
   if (!W) return 0;
   let h = 0;
   let rampH = 0;
@@ -5942,6 +6013,11 @@ function getGroundHeightAt(x, z, feetY) {
     if (c.maxY <= fy + STEP_UP + 0.16 && c.maxY > h) h = c.maxY;
   }
   return h;
+}
+function getGroundHeightAt(x, z, feetY) {
+  const W = physWorldRef || world;
+  if (!W) return 0;
+  return groundHeightIn(W, x, z, feetY);
 }
 function rayAABB(ox, oy, oz, dx, dy, dz, c, maxT) {
   let tmin = 0, tmax = maxT;
@@ -6230,27 +6306,24 @@ function buildMap(id) {
   const R = seedRand(def.id === 'neon' ? 101 : def.id === 'yard' ? 202 : def.id === 'core' ? 303 : def.id === 'castle' ? 404 : def.id === 'desert' ? 505 : def.id === 'snow' ? 606 : 707);
   const pile = [];
   const put = (o) => { pile.push(o); };
+  /* 경사로 통로(오르막·내리막 진입로·상단 착륙 지점)를 막는지 판정.
+     v6.3: 예전에는 상단 30%가 보호 대상에서 빠져 있고 직접 배치한 소품(얼음바위·돌기둥 등)은
+     검사도 하지 않아 경사로 입구를 막는 경우가 있었다. 이제 전체 통로를 막는다. */
+  const rampClear = (x, z, w, d) => !ramps.some((rp) => {
+    const pad = 0.5;
+    let minX = rp.visMinX - pad, maxX = rp.visMaxX + pad, minZ = rp.visMinZ - pad, maxZ = rp.visMaxZ + pad;
+    if (rp.axis === 'x') {
+      if (rp.dir > 0) { minX -= 2.2; maxX += 1.0; } else { minX -= 1.0; maxX += 2.2; }
+    } else {
+      if (rp.dir > 0) { minZ -= 2.2; maxZ += 1.0; } else { minZ -= 1.0; maxZ += 2.2; }
+    }
+    const oMinX = x - w / 2, oMaxX = x + w / 2, oMinZ = z - d / 2, oMaxZ = z + d / 2;
+    return oMaxX > minX && oMinX < maxX && oMaxZ > minZ && oMinZ < maxZ;
+  });
+  ctx.rampClear = rampClear;
   const flushPile = () => {
     pile.forEach((o) => {
-      // 경사로 진입로를 막는 소품은 배치하지 않는다 (상단 착륙 지점은 예외)
-      const clash = ramps.some((rp) => {
-        const pad = 0.55;
-        const axis = rp.axis, dir = rp.dir;
-        const lo = axis === 'x' ? rp.visMinX : rp.visMinZ;
-        const hi = axis === 'x' ? rp.visMaxX : rp.visMaxZ;
-        const len = hi - lo;
-        const keep = len * 0.3;
-        const cMin = dir > 0 ? lo - pad : lo + keep - pad;
-        const cMax = dir > 0 ? hi - keep + pad : hi + pad;
-        const oMin = axis === 'x' ? o.x - o.w / 2 : o.z - o.d / 2;
-        const oMax = axis === 'x' ? o.x + o.w / 2 : o.z + o.d / 2;
-        const crossMin = axis === 'x' ? rp.minZ - pad : rp.minX - pad;
-        const crossMax = axis === 'x' ? rp.maxZ + pad : rp.maxX + pad;
-        const oCrossMin = axis === 'x' ? o.z - o.d / 2 : o.x - o.w / 2;
-        const oCrossMax = axis === 'x' ? o.z + o.d / 2 : o.x + o.w / 2;
-        return (oMax > cMin) && (oMin < cMax) && (oCrossMax > crossMin) && (oCrossMin < crossMax);
-      });
-      if (clash) return;
+      if (!rampClear(o.x, o.z, o.w, o.d)) return;
       addPropVisual(ctx, o);
       addCollider(colliders, o.x, o.z, o.w, o.h, o.d);
       if (o.y) {
@@ -6310,6 +6383,8 @@ function buildMap(id) {
     addPlatform(ctx, { x: -6, z: -17, w: 12.4, d: 6.4, top: 5.9, kind: 'platform', legs: false, rail: true });
     addRamp(ctx, { x: -6, z: -10.5, len: 6.6, w: 3.2, h: 5.9, axis: 'z', dir: -1, hLow: 0.3 });
     addPlatform(ctx, { x: 17, z: 12, w: 6.4, d: 12.4, top: 5.6, kind: 'platform', legs: false, rail: true });
+    // 두 번째 상부 통로로 올라가는 경사로 (예전에는 발판만 있고 오르는 길이 없었다)
+    addRamp(ctx, { x: 24.0, z: 12, len: 8.0, w: 3.2, h: 5.6, axis: 'x', dir: -1 });
   } else if (def.id === 'core') {
     put({ x: 0, z: 0, w: 6, h: 1.2, d: 6, kind: 'block' });
     // central energy core visual
@@ -6391,9 +6466,9 @@ function buildMap(id) {
     addPlatform(ctx, { x: 0, z: -21.4, w: 30, d: 3.2, top: 3.7, kind: 'platform', legs: false, rail: false });
     addRamp(ctx, { x: -11, z: -16.5, len: 6.6, w: 3.0, h: 3.7, axis: 'z', dir: -1 });
     addRamp(ctx, { x: 11, z: -16.5, len: 6.6, w: 3.0, h: 3.7, axis: 'z', dir: -1 });
-    // 킵 위 2층 발판 + 경사로
+    // 킵 위 2층 발판 + 경사로 (상단이 발판 안쪽까지 닿도록)
     addPlatform(ctx, { x: 0, z: 0, w: 9.4, d: 9.4, top: 4.5, kind: 'platform', legs: false, rail: false });
-    addRamp(ctx, { x: 9.6, z: 0, len: 6.8, w: 2.6, h: 4.5, axis: 'x', dir: -1 });
+    addRamp(ctx, { x: 7.8, z: 0, len: 6.8, w: 2.6, h: 4.5, axis: 'x', dir: -1 });
     // 횃불
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.4;
@@ -6434,6 +6509,7 @@ function buildMap(id) {
       if (Math.hypot(x - 0, z - 18) < 9) { x += 8; z -= 6; }
       col.position.set(x, h / 2, z); group.add(col);
       addCollider(colliders, x, z, 1.4, h, 1.4);
+      colliders[colliders.length - 1].meshRef = col;
     }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.9;
@@ -6446,7 +6522,7 @@ function buildMap(id) {
     addPlatform(ctx, { x: -20, z: 8, w: 7, d: 7, top: 2.2, kind: 'platform' });
     addRamp(ctx, { x: -20, z: 14.5, len: 6, w: 4.4, h: 2.2, axis: 'z', dir: -1 });
     addPlatform(ctx, { x: 18, z: 10, w: 6, d: 6, top: 3.4, kind: 'platform' });
-    addRamp(ctx, { x: 18, z: 16.4, len: 6.6, w: 3.4, h: 3.4, axis: 'z', dir: -1 });
+    addRamp(ctx, { x: 18, z: 16.0, len: 6.6, w: 3.4, h: 3.4, axis: 'z', dir: -1 });
     ctx.sign = addHoloSign(group, 'SUN TEMPLE', 'DESERT RUINS · NOON', def.pal.accent, 0, 12, -5, 13, 5.4);
   } else if (def.id === 'snow') {
     // 눈 벙커(지그재그)
@@ -6465,6 +6541,7 @@ function buildMap(id) {
       rock.position.set(x, s * 0.72, z); rock.rotation.set(R(), R(), R());
       rock.castShadow = true; rock.receiveShadow = true; group.add(rock);
       addCollider(colliders, x, z, s * 1.5, s * 1.45, s * 1.5);
+      colliders[colliders.length - 1].meshRef = rock;
     }
     // 보급 상자
     for (let i = 0; i < 8; i++) {
@@ -6501,6 +6578,7 @@ function buildMap(id) {
     }
     // 물탱크 (다리 + 원통)
     for (const [tx, tz] of [[-16, 6], [14, -2], [4, 12]]) {
+      if (!rampClear(tx, tz, 4.0, 4.0)) continue;   // 경사로 통로를 막지 않게
       const legs = [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]];
       legs.forEach(([lx, lz]) => {
         const leg = boxMesh(0.24, 1.6, 0.24, MAT.metal(0x6a7684, 0.6, 0.6));
@@ -6520,11 +6598,11 @@ function buildMap(id) {
     }
     // 계단실
     put({ x: 20, z: 12, w: 6, h: 3.2, d: 6, kind: 'block', tint: 0x7c8796 });
-    // 고가 통로 + 경사로
+    // 고가 통로 + 경사로 (상단이 통로 위로 정확히 닿게)
     addPlatform(ctx, { x: 0, z: 0, w: 16, d: 3.2, top: 3.2, kind: 'platform' });
-    addRamp(ctx, { x: 0, z: 6.2, len: 6.6, w: 3.0, h: 3.2, axis: 'z', dir: -1 });
+    addRamp(ctx, { x: 0, z: 4.6, len: 6.6, w: 3.0, h: 3.2, axis: 'z', dir: -1 });
     addPlatform(ctx, { x: -18, z: -4, w: 6, d: 10, top: 2.4, kind: 'platform' });
-    addRamp(ctx, { x: -13.6, z: -4, len: 6, w: 3.0, h: 2.4, axis: 'x', dir: 1 });
+    addRamp(ctx, { x: -12.3, z: -4, len: 6, w: 3.0, h: 2.4, axis: 'x', dir: -1 });
     // 원경 스카이라인
     const sky = new THREE.Group();
     for (let i = 0; i < 20; i++) {
@@ -6639,21 +6717,24 @@ function buildMap(id) {
   }
 
   // spawn points & player start
+  pruneRampBlockers(ctx);
   ensureRampLandings(ctx, def);
+  /* 스폰 좌표 계산용 임시 월드 (buildMap 중에는 world가 아직 이 맵이 아니다) */
+  const spawnWorld = { def, colliders, ramps };
   const spawnPoints = [];
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + 0.2;
     const rr = def.spawnRing * (0.82 + (i % 3) * 0.06);
-    const p = { x: Math.cos(a) * rr, z: Math.sin(a) * rr };
-    resolveCircle(p, 0.9, colliders, def.bounds);
-    p.y = getGroundHeightAt(p.x, p.z, 0.4);
+    let p = { x: Math.cos(a) * rr, z: Math.sin(a) * rr };
+    p = findSpawnIn(spawnWorld, p.x, p.z, 0.9);
+    p.y = groundHeightIn(spawnWorld, p.x, p.z, 0.6);
     spawnPoints.push(p);
   }
   const startZ = def.id === 'yard' ? 12 : def.id === 'core' ? 18 : def.id === 'castle' ? 19 : def.id === 'desert' ? 18 : def.id === 'snow' ? 18 : def.id === 'rooftop' ? 16 : 16;
   const playerStart = { x: 0, z: startZ, yaw: 0 };
-  playerStart.y = getGroundHeightAt(playerStart.x, playerStart.z, 0.4);
-  resolveCircle(playerStart, 0.6, colliders, def.bounds);
-  playerStart.y = getGroundHeightAt(playerStart.x, playerStart.z, 0.4);
+  const safeStart = findSpawnIn(spawnWorld, playerStart.x, playerStart.z, 0.7);
+  playerStart.x = safeStart.x; playerStart.z = safeStart.z;
+  playerStart.y = groundHeightIn(spawnWorld, playerStart.x, playerStart.z, 0.6);
   // range targets spread ahead of player
   const targetSpots = [];
   for (let i = 0; i < 9; i++) {
@@ -6661,7 +6742,7 @@ function buildMap(id) {
     const r = 7 + (i % 3) * 5 + R() * 2;
     const p = { x: playerStart.x + Math.cos(a) * r, z: playerStart.z + Math.sin(a) * r };
     resolveCircle(p, 1.2, colliders, def.bounds);
-    targetSpots.push({ x: p.x, z: p.z, y: 1.2 + (i % 3) * 0.9, ground: getGroundHeightAt(p.x, p.z, 1.5) });
+    targetSpots.push({ x: p.x, z: p.z, y: 1.2 + (i % 3) * 0.9, ground: groundHeightIn(spawnWorld, p.x, p.z, 1.5) });
   }
 
   const rayColliders = colliders.concat(rayOnly);
@@ -7168,7 +7249,7 @@ const FB = {
   open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true,
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
-const FB_VER = 'v6.2';
+const FB_VER = 'v6.3';
 
 /* ---------------- 발판(3D) ---------------- */
 let feedbackBooth = null;
@@ -8255,6 +8336,34 @@ function buildGlobeTitle() {
   return g;
 }
 
+
+/* 메인 홀 크레딧 전광판 — 표지의 Coded by Pickle AI / Directed by Wosongimbutumugu / Made in Korea */
+const CREDIT_LINE = 'Coded by Pickle AI  \u00b7  Directed by Wosongimbutumugu  \u00b7  Made in Korea';
+function buildCreditBillboard(w) {
+  const W = 1408, H = 224;
+  const cv = mkCv(W, H), c = cv.getContext('2d');
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(5,11,20,.84)';
+  rr(c, 10, 12, W - 20, H - 24, 30); c.fill();
+  c.strokeStyle = 'rgba(56,232,255,.6)'; c.lineWidth = 4;
+  rr(c, 10, 12, W - 20, H - 24, 30); c.stroke();
+  c.strokeStyle = 'rgba(255,207,92,.32)'; c.lineWidth = 2;
+  rr(c, 26, 28, W - 52, H - 56, 22); c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  let size = 60;
+  const font = (sz) => '700 ' + sz + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+  c.font = font(size);
+  while (c.measureText(CREDIT_LINE).width > W - 130 && size > 20) { size -= 2; c.font = font(size); }
+  c.shadowColor = 'rgba(56,232,255,.85)'; c.shadowBlur = 20;
+  c.fillStyle = '#e6f8ff'; c.fillText(CREDIT_LINE, W / 2, H / 2 + 2);
+  c.shadowBlur = 0;
+  const tex = texFrom(cv);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * H / W), mat);
+  m.userData.credit = true;
+  return m;
+}
+
 function buildHoloGlobe(cx, cy, cz, R) {
   const root = new THREE.Group();
   root.position.set(cx, cy, cz);
@@ -8516,6 +8625,10 @@ function buildMainHall() {
   sT.position.set(R.x1 - 0.75, 6.5, 2); sT.rotation.y = -Math.PI / 2; LB.g.add(sT);
   const sP = neonSign('SPACE FPS', 0x38e8ff, { w: 9.6, size: 118 });
   sP.position.set(0, 6.6, R.z1 - 0.8); sP.rotation.y = Math.PI; LB.g.add(sP);
+  // 메인 홀 크레딧 전광판 (월면 'SPACE FPS' 네온사인 바로 아래)
+  const creditBB = buildCreditBillboard(8.4);
+  creditBB.position.set(0, 3.38, R.z1 - 0.84); creditBB.rotation.y = Math.PI; LB.g.add(creditBB);
+  LB.W.creditBB = creditBB;
   // 중앙 홀로그램 지구본 + PICKLE FPS 타이틀
   LB.W.globe = buildHoloGlobe(0, 4.1, 2.2, 1.78);
   LB.W.logo = null;
@@ -10951,8 +11064,8 @@ function clampToBounds(p, r) {
   }
 }
 /* (x,z)에 반경 r의 몸이 설 수 있는가 — 벽/장애물/경사로 측면/경기장 경계 */
-function bodyFreeAt(x, z, r, feetY) {
-  const W = physWorldRef || world;
+function bodyFreeIn(W, x, z, r, feetY) {
+  if (!W) return true;
   const b = W.def.bounds;
   if (b.circle) { if (Math.hypot(x, z) > b.circle - r) return false; }
   else if (Math.abs(x) > b.x - r || Math.abs(z) > b.z - r) return false;
@@ -10973,6 +11086,49 @@ function bodyFreeAt(x, z, r, feetY) {
     if (rampHeightAt(rp, x, z) > feetY + STEP_UP) return false;
   }
   return true;
+}
+function bodyFreeAt(x, z, r, feetY) {
+  const W = physWorldRef || world;
+  if (!W) return true;
+  return bodyFreeIn(W, x, z, r, feetY);
+}
+/* 스폰 전용: 경사로 발판(및 그 주변) 위를 피하고, 발높이가 맞는 빈 자리만 고른다 */
+function spawnClearIn(W, x, z, r) {
+  if (!W) return true;
+  const b = W.def.bounds;
+  if (b.circle) { if (Math.hypot(x, z) > b.circle - r - 0.35) return false; }
+  else if (Math.abs(x) > b.x - r - 0.35 || Math.abs(z) > b.z - r - 0.35) return false;
+  const ramps = W.ramps || [];
+  for (let i = 0; i < ramps.length; i++) {
+    const rp = ramps[i];
+    if (x > rp.minX - r && x < rp.maxX + r && z > rp.minZ - r && z < rp.maxZ + r) return false;
+  }
+  const gy = groundHeightIn(W, x, z, 0.6);
+  if (gy > 0.62) return false;   // 상자·발판 위가 아니라 바닥에서 스폰
+  /* 벽·상자에 붙어 스폰하지 않도록 한 몸 폭만큼 더 여유를 둔다 */
+  const rr = r + 0.8;
+  if (!bodyFreeIn(W, x, z, rr, gy + 0.02)) return false;
+  if (!bodyFreeIn(W, x, z, rr, gy + 0.4)) return false;
+  /* 머리 위를 덮는 구조물(2층 통로·쌓인 컨테이너) 바로 밑에서는 스폰하지 않는다 */
+  const cols = W.colliders || [];
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i];
+    if (c.minY < gy + 1.95) continue;
+    const m = r + 1.1;
+    if (x > c.minX - m && x < c.maxX + m && z > c.minZ - m && z < c.maxZ + m) return false;
+  }
+  return true;
+}
+function findSpawnIn(W, x, z, r) {
+  if (spawnClearIn(W, x, z, r)) return { x, z };
+  for (let ring = 1; ring <= 26; ring++) {
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + ring * 0.37;
+      const nx = x + Math.cos(a) * ring * 0.6, nz = z + Math.sin(a) * ring * 0.6;
+      if (spawnClearIn(W, nx, nz, r)) return { x: nx, z: nz };
+    }
+  }
+  return { x, z };
 }
 /* 작은 걸음으로 나눠 이동 + 축 분리 → 벽을 뚫지 않고 미끄러진다 */
 function moveBody(pos, dx, dz, r, feetY) {
@@ -12744,8 +12900,12 @@ function allyOf(f, o) { return !G.duel.freeForAll && f.team === o.team; }
 
 function duelSpawnPoint(f) {
   const pool = (world && world.spawnPoints && world.spawnPoints.length) ? world.spawnPoints : [{ x: 0, z: 8 }];
-  let best = pool[0], bestScore = -1e9;
-  for (const p of pool) {
+  const r = f.isPlayer ? G.player.radius : 0.42;
+  /* 실제로 설 수 있는 스폰만 후보로 쓴다(벽·경사로·발판 위 제외) */
+  const free = pool.filter((p) => bodyFreeAt(p.x, p.z, r, p.y !== undefined ? p.y + 0.02 : getGroundHeightAt(p.x, p.z, 0.6) + 0.02));
+  const use = free.length ? free : pool;
+  let best = use[0], bestScore = -1e9;
+  for (const p of use) {
     let minD = 999;
     for (const o of G.duel.fighters) {
       if (o === f || !o.alive) continue;
@@ -12757,10 +12917,33 @@ function duelSpawnPoint(f) {
   }
   return best;
 }
+/* 스폰 자리가 막혀 있으면 가까운 빈 자리로 밀어낸다 (경사로·벽 속 스폰 방지) */
+function safeSpawnPoint(x, z, r, hintY) {
+  const okAt = (px, pz) => {
+    const gy = getGroundHeightAt(px, pz, hintY === undefined ? 0.6 : hintY);
+    if (!bodyFreeAt(px, pz, r, gy + 0.02)) return false;
+    for (const rp of (world ? world.ramps : [])) {
+      if (px > rp.minX - r && px < rp.maxX + r && pz > rp.minZ - r && pz < rp.maxZ + r) return false;
+    }
+    return true;
+  };
+  if (okAt(x, z)) return { x, z, y: getGroundHeightAt(x, z, hintY === undefined ? 0.6 : hintY) };
+  for (let ring = 1; ring <= 24; ring++) {
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + ring * 0.41;
+      const nx = x + Math.cos(a) * ring * 0.6, nz = z + Math.sin(a) * ring * 0.6;
+      if (okAt(nx, nz)) return { x: nx, z: nz, y: getGroundHeightAt(nx, nz, hintY === undefined ? 0.6 : hintY) };
+    }
+  }
+  return { x, z, y: getGroundHeightAt(x, z, 0.6) };
+}
 function placeFighter(f, at) {
   const p = at || duelSpawnPoint(f);
-  f.pos.set(p.x, getGroundHeightAt(p.x, p.z, 0.6), p.z);
-  if (p.y !== undefined) f.pos.y = p.y;
+  const r = f.isPlayer ? G.player.radius : 0.42;
+  const baseY = p.y !== undefined ? p.y : getGroundHeightAt(p.x, p.z, 0.6);
+  const safe = safeSpawnPoint(p.x, p.z, r, baseY + 0.1);
+  f.pos.set(safe.x, safe.y, safe.z);
+  if (p.y !== undefined && Math.abs(p.y - safe.y) < 0.02 && safe.x === p.x && safe.z === p.z) f.pos.y = p.y;
   f.hp = f.maxHp; f.alive = true; f.respawnT = 0; f.invuln = 1.4; f.ammo = 26; f.reloadT = 0; f.vy = 0; f.grounded = true;
   if (f.model) { f.model.position.copy(f.pos); f.model.visible = true; }
 }
@@ -14691,7 +14874,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '6.2',
+  version: '6.3',
   get ready() { return true; },
   state() {
     const acc = currentAccount();
