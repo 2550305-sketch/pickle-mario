@@ -399,6 +399,19 @@
   .accChip .nm{font-size:12.5px;font-weight:900;line-height:1.15;}
   .accChip .mn{font-size:10.5px;color:var(--amber);font-weight:900;font-variant-numeric:tabular-nums;}
   .accChip .sw{font-size:9px;color:#7fa8c8;font-weight:800;margin-left:2px;}
+  /* v7.3 — 레벨 · XP */
+  .lvlRow{display:flex;align-items:center;gap:7px;margin-top:3px;max-width:100%;}
+  .lvlBadge{font-size:9.5px;font-weight:900;letter-spacing:.05em;padding:1px 6px;border-radius:5px;border:1px solid rgba(168,255,120,.55);background:rgba(88,196,72,.16);color:#c8ff9a;white-space:nowrap;}
+  .xpBar{flex:1;min-width:40px;max-width:150px;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;}
+  .xpBar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#58c448,#a8ff78);box-shadow:0 0 8px rgba(120,255,120,.55);transition:width .25s ease;}
+  .xpTxt{font-size:9px;color:#8fb6d8;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .accChip .xpMini{display:flex;align-items:center;gap:5px;margin-top:2px;}
+  .accChip .lvlMini{font-size:8.5px;font-weight:900;letter-spacing:.04em;color:#c8ff9a;white-space:nowrap;}
+  .accChip .xpm{width:54px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;}
+  .accChip .xpm b{display:block;height:100%;background:linear-gradient(90deg,#58c448,#a8ff78);transition:width .25s ease;}
+  .resultXp{margin-top:10px;font-size:12.5px;font-weight:900;color:#c8ff9a;text-align:center;letter-spacing:.02em;}
+  .resultXp b{color:#ffe066;}
+  .resultXp .up{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:rgba(88,196,72,.22);border:1px solid rgba(168,255,120,.6);color:#eaffd0;}
   .topSpacer{flex:1;}
   .topChip{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:11px;border:1px solid rgba(56,232,255,.2);background:rgba(8,16,30,.8);backdrop-filter:blur(10px);color:#dff3ff;font-size:11.5px;font-weight:900;cursor:pointer;}
   .topChip:active{transform:scale(.97);}
@@ -719,6 +732,8 @@
   body.touch .accChip .nm{font-size:11px;}
   body.touch .accChip .mn{font-size:9.5px;}
   body.touch .accChip .sw{display:none;}
+  body.touch .accChip .xpm{width:40px;}
+  body.touch .accChip .lvlMini{font-size:7.5px;}
   body.touch .topChip{font-size:10.5px;padding:8px 9px;min-height:36px;border-radius:9px;}
   @media (max-width: 420px){
     body.touch .lobbyToggle{font-size:9.5px;padding:8px 8px;gap:3px;min-height:36px;}
@@ -1022,6 +1037,9 @@
 #btnTrainFire { position:fixed; right:16px; bottom:132px; width:76px; height:76px; border-radius:50%; display:none; align-items:center; justify-content:center; z-index:42; border:2px solid rgba(255,106,106,.7); background:rgba(60,12,16,.82); color:#ffd6d6; font-weight:900; font-size:12px; letter-spacing:.04em; box-shadow:0 0 22px rgba(255,80,80,.35) }
 #btnTrainFire.show { display:flex }
 #btnTrainFire.on { background:rgba(150,30,36,.95); transform:scale(.96) }
+/* v7.3 — 대기장(로비·연습장)에서는 체력바·전투 HUD가 어떤 경로로도 보이지 않는다 */
+body.inLobby #hud, body.inTraining #hud { opacity:0 !important; visibility:hidden !important; }
+body.inLobby #hpWrap, body.inTraining #hpWrap { display:none !important; }
 body.inTraining #touchUI #btnJump { bottom:220px }
 body.inTraining .lobbyBottom, body.inTraining #lobbyHint, body.inTraining #lobbyRoomTag { display:none !important }
 /* v5.2 — 연습장에서는 대기장 좌우 패널·상단 바를 접어 1인칭 시야를 가리지 않는다 */
@@ -1775,7 +1793,8 @@ body.touch #closetBtn{padding:8px 12px}
   <div class="lobbyTop">
     <button class="accChip" id="accChip">
       <div class="avatar" id="lobbyAvatar">P</div>
-      <div><div class="nm" id="lobbyNick">플레이어</div><div class="mn" id="lobbyMoney">₵ 0</div></div>
+      <div><div class="nm" id="lobbyNick">플레이어</div><div class="mn" id="lobbyMoney">₵ 0</div>
+        <div class="xpMini"><span class="lvlMini" id="lobbyLv">LV.1</span><span class="xpm"><b id="lobbyXpFill" style="width:0%"></b></span></div></div>
       <span class="sw">전환 ▸</span>
     </button>
     <div class="topSpacer"></div>
@@ -1918,10 +1937,10 @@ body.touch #closetBtn{padding:8px 12px}
     </div>
     <div class="wrTabs" id="wrTabs">
       <button data-wr="hat" class="on"><i data-icon="hat" data-size="13"></i> 모자 <b id="wrCntHat">20</b></button>
-      <button data-wr="top"><i data-icon="shirt" data-size="13"></i> 상의 <b id="wrCntTop">20</b></button>
+      <button data-wr="top"><i data-icon="shirt" data-size="13"></i> 상의 <b id="wrCntTop">21</b></button>
       <button data-wr="bottom"><i data-icon="pants" data-size="13"></i> 바지 <b id="wrCntBottom">20</b></button>
       <button data-wr="pose"><i data-icon="rank" data-size="13"></i> <span id="wrPoseLbl">승리 포즈</span> <b id="wrCntPose">15</b></button>
-      <button data-wr="killfx"><i data-icon="bolt" data-size="13"></i> <span id="wrKfxLbl">폭파 모션</span> <b id="wrCntKfx">11</b></button>
+      <button data-wr="killfx"><i data-icon="bolt" data-size="13"></i> <span id="wrKfxLbl">폭파 모션</span> <b id="wrCntKfx">13</b></button>
     </div>
     <div class="wrSub" id="wrSub">코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지</div>
     <div class="wrGrid" id="wrGrid"></div>
@@ -2036,6 +2055,7 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="subT" id="resultSub"></div>
     <div class="stats" id="resultStats"></div>
     <div id="newBest" class="newBest hidden"><i data-icon="rank" data-size="13"></i> 신기록</div>
+    <div id="resultXp" class="resultXp"></div>
     <div class="rowBtns">
       <button class="primaryBtn" id="againBtn">다시 하기</button>
       <button class="ghostBtn" id="resultLobbyBtn">대기장으로</button>
@@ -3171,6 +3191,7 @@ const I18N = (() => {
     '하트가 사방으로 튄다': 'Hearts burst in every direction',
     '별가루가 반짝이며 퍼진다': 'Stardust sparkles outward',
     '화면이 지직이며 적이 분해된다': 'The screen glitches as the enemy disintegrates',
+    '초록 ㅍ 심볼이 팡 터지는 충격파': 'A green ㅍ symbol pops in a burst of shockwaves',
     '황금·자수정 마법진 + 천상 빛기둥 + 다중 룬 링이 회전하는 어드민 전용 폭발': 'Admin-only blast with gold and amethyst runes, a heavenly light pillar and spinning rune rings',
     '발밑에 황금 마법진이 돌고 손끝에서 자수정 구슬이 떠오르는 어드민 전용 승리 포즈': 'Admin-only victory pose — a golden sigil spins underfoot and amethyst orbs rise from your hands',
     '승리 포즈를 쓰지 않고 기본 자세로 승리': 'Win with the default stance — no pose',
@@ -3350,7 +3371,7 @@ const I18N = (() => {
   };
   const OUTFIT_SET_EN = {
     '마법사 세트': 'Wizard set', '기사 세트': 'Knight set', '사무라이 세트': 'Samurai set',
-    '웃긴 옷': 'Funny outfit', '어드민 갑옷': 'Admin armor'
+    '웃긴 옷': 'Funny outfit', '어드민 갑옷': 'Admin armor', '피클 세트': 'Pickle set'
   };
   const OUTFIT_EN_DESC = {
     hat_wizard: 'Pointed wizard hat · star-lit tip', hat_knight: 'Steel helm · glowing visor slit',
@@ -3362,7 +3383,7 @@ const I18N = (() => {
     hat_gasmask: 'Twin filters · round lenses', hat_chef: 'Puffed white toque · ribbon band',
     hat_pirate: 'Tricorn pirate hat · skull badge', hat_duck: 'Rubbery duck head · yellow bill',
     hat_box: 'Cardboard box · tape · eye holes', hat_toilet: 'Toilet worn on the head · tank included',
-    hat_pickle: 'Green pickle mascot head · bumpy skin', hat_viking: 'Iron helm · twin horns · nose guard',
+    hat_pickle: 'Vivid green block ㅍ mascot head · big cute eyes and a smile', hat_viking: 'Iron helm · twin horns · nose guard',
     top_wizard: 'Long star-flowing robe · big collar', top_knight: 'Steel cuirass · shoulder armor · crest',
     top_tactical: 'Three pouches · shoulder pads · straps', top_hoodie: 'Roomy hoodie · back hood · kangaroo pocket',
     top_cyber: 'Long coat · glowing seams · high collar', top_denim: 'Denim jacket · metal buttons · chest pocket',
@@ -3373,6 +3394,7 @@ const I18N = (() => {
     top_hotdog: 'Sausage in a bun · mustard zigzag', top_frog: 'Round frog belly · white front · spots',
     top_squid: 'Orange dress · black collar · tentacle hem', top_camo: 'Military camo · patches · straps',
     top_lab: 'Long white coat · chest pocket · pen', top_pilot: 'Shearling collar · zip · patches',
+    top_pickle: 'Fresh green pickle suit · mini ㅍ chest emblem',
     bottom_wizard: 'Baggy robe pants · star-lit hem', bottom_knight: 'Steel greaves · knee armor · thigh plates',
     bottom_tactical: 'Knee pads · cargo pockets · belt', bottom_jeans: 'Denim jeans · stitched seams',
     bottom_cargo: 'Two side cargo pockets · elastic waist', bottom_shorts: 'Light shorts · hem lines',
@@ -3380,7 +3402,7 @@ const I18N = (() => {
     bottom_suit: 'Slim suit pants · crease line', bottom_samurai: 'Three-lame greaves · red cords',
     bottom_ripped: 'Knee-ripped denim · two holes', bottom_skirt: 'Pleated skirt · waistband',
     bottom_jogger: 'Tapered ankles · elastic waist', bottom_duck: 'Orange webbed feet · waddle ready',
-    bottom_pickle: 'Green pickle pants · bumpy texture', bottom_ninja: 'Ankle wraps · shin bandages',
+    bottom_pickle: 'Green pickle pants · lime cuffs and side stripes', bottom_ninja: 'Ankle wraps · shin bandages',
     bottom_leather: 'Glossy leather · rivet trim', bottom_puffer: 'Quilted 3-panel · insulated cuffs',
     bottom_pilot: 'Khaki pilot pants · knee pockets', bottom_glow: 'Neon stripes that glow at night',
     adm_helm: 'Armored Mewtwo-style angular helm · magenta visor',
@@ -3428,6 +3450,8 @@ const I18N = (() => {
   return { get lang() { return lang; }, setLang, toggle, T, L, applyAll: applyAll, init, learn, dict, outfitDesc, outfitName, mapName, mapShort, mapHint, debugText };
 })();
 const T = I18N.T;
+/* v7.3 — 언어를 바꾸면 XP·레벨처럼 숫자가 섞인 동적 문구도 즉시 다시 그린다 */
+window.addEventListener('spacefps:lang', () => { try { renderResultXp(); } catch (e) {} });
 const L = I18N.L;
 const langIs = (l) => I18N.lang === l;
 
@@ -4318,17 +4342,40 @@ const OUTFITS = [
     ]
   },
   {
-    id: 'hat_pickle', slot: 'hat', name: '피클 인형 머리', en: 'Pickle Head', price: 460, cover: true, set: 'funny', setLabel: '웃긴 옷',
-    desc: '초록 피클 인형 탈 · 오돌토돌', c: { a: 0x5aa832, b: 0x3d7d1f, c: 0xd8ff8a, d: 0x1a1a1a },
+    id: 'hat_pickle', slot: 'hat', name: '피클 ㅍ 헤드', en: 'Pickle ㅍ Head', price: 1200, cover: true, thumbFlip: true, thumbTilt: -0.46, set: 'pickle', setLabel: '피클 세트',
+    desc: '풀빛 초록 ㅍ 블록 머리 · 큰 눈과 미소', c: { a: 0x58c448, b: 0x44a836, c: 0xa8ff78, d: 0x123a10 },
     geo: [
-      { t: 'c', p: [0, 0.34, 0], s: [0.195, 0.34, 0.175], c: 'a' },
-      { t: 'c', p: [0, 0.50, 0], s: [0.135, 0.05, 0.125], c: 'b' },
-      { t: 'o', p: [0.12, 0.40, -0.10], s: [0.045], c: 'b' },
-      { t: 'o', p: [-0.13, 0.33, -0.08], s: [0.04], c: 'b' },
-      { t: 'o', p: [0.05, 0.28, -0.15], s: [0.038], c: 'b' },
-      { t: 'o', p: [0.085, 0.38, -0.16], s: [0.033], c: 'd' },
-      { t: 'o', p: [-0.085, 0.38, -0.16], s: [0.033], c: 'd' },
-      { t: 'b', p: [0, 0.315, -0.165], s: [0.11, 0.03, 0.02], c: 'c', g: 0.8 }
+      /* 입체 ㅍ — 위 가로막대 · 양쪽 기둥 · 아래 받침 */
+      { t: 'b', p: [0, 0.385, 0], s: [0.54, 0.105, 0.335], c: 'a' },
+      { t: 'b', p: [0, 0.336, -0.169], s: [0.50, 0.014, 0.01], c: 'c', g: 0.55 },
+      { t: 'b', p: [-0.185, 0.19, 0], s: [0.11, 0.31, 0.32], c: 'a' },
+      { t: 'b', p: [0.185, 0.19, 0], s: [0.11, 0.31, 0.32], c: 'a' },
+      { t: 'b', p: [0, 0.045, 0], s: [0.54, 0.09, 0.335], c: 'b' },
+      { t: 'b', p: [0, 0.094, -0.169], s: [0.50, 0.012, 0.01], c: 'c', g: 0.45 },
+      /* 안쪽 얼굴판 — ㅍ의 빈 가운데를 대비되는 짙은 초록으로 채운다 */
+      { t: 'b', p: [0, 0.215, 0.025], s: [0.27, 0.25, 0.22], c: 0x2f7a2a },
+      /* 뒤통수에도 같은 ㅍ 표식 — 3인칭에서도 피클로 읽힌다 */
+      { t: 'b', p: [0, 0.385, 0.169], s: [0.40, 0.055, 0.012], c: 'c', g: 0.35 },
+      { t: 'b', p: [0, 0.065, 0.169], s: [0.40, 0.05, 0.012], c: 'c', g: 0.35 },
+      { t: 'b', p: [-0.12, 0.225, 0.169], s: [0.045, 0.26, 0.012], c: 'c', g: 0.35 },
+      { t: 'b', p: [0.12, 0.225, 0.169], s: [0.045, 0.26, 0.012], c: 'c', g: 0.35 },
+      /* 큰 눈 · 반짝임 */
+      { t: 'o', p: [-0.065, 0.245, -0.10], s: [0.057], c: 0xffffff },
+      { t: 'o', p: [0.065, 0.245, -0.10], s: [0.057], c: 0xffffff },
+      { t: 'o', p: [-0.068, 0.243, -0.152], s: [0.032], c: 'd' },
+      { t: 'o', p: [0.068, 0.243, -0.152], s: [0.032], c: 'd' },
+      { t: 'o', p: [-0.055, 0.268, -0.173], s: [0.014], c: 0xffffff, g: 1 },
+      { t: 'o', p: [0.055, 0.268, -0.173], s: [0.014], c: 0xffffff, g: 1 },
+      /* 미소 · 볼터치 */
+      { t: 'b', p: [0, 0.128, -0.118], s: [0.082, 0.021, 0.016], c: 'c', g: 0.6 },
+      { t: 'b', p: [-0.051, 0.145, -0.118], s: [0.05, 0.021, 0.016], c: 'c', g: 0.6, r: [0, 0, -0.55] },
+      { t: 'b', p: [0.051, 0.145, -0.118], s: [0.05, 0.021, 0.016], c: 'c', g: 0.6, r: [0, 0, 0.55] },
+      { t: 'o', p: [-0.10, 0.178, -0.095], s: [0.026], c: 0xff9ec4 },
+      { t: 'o', p: [0.10, 0.178, -0.095], s: [0.026], c: 0xff9ec4 },
+      /* 꼭지 잎 */
+      { t: 'c', p: [0, 0.455, 0.03], s: [0.02, 0.06, 0.02], c: 'b' },
+      { t: 'k', p: [-0.05, 0.475, 0.035], s: [0.042, 0.13], c: 0x9df06a, r: [0, 0, -0.55] },
+      { t: 'k', p: [0.05, 0.475, 0.035], s: [0.042, 0.13], c: 0x9df06a, r: [0, 0, 0.55] }
     ]
   },
   {
@@ -4670,6 +4717,38 @@ const OUTFITS = [
       { t: 'b', p: [-0.30, 0.52, 0], s: [0.12, 0.26, 0.24], c: 'a' }
     ]
   },
+  {
+    id: 'top_pickle', slot: 'top', name: '피클 바디 수트', en: 'Pickle Suit', price: 1000, thumbFlip: true, set: 'pickle', setLabel: '피클 세트',
+    desc: '상큼한 초록 피클 수트 · 가슴 ㅍ 엠블럼', c: { a: 0x58c448, b: 0x44a836, c: 0xa8ff78, d: 0x123a10 },
+    arms: [
+      { t: 'b', p: [0, 0, 0], s: [0.25, 0.205, 0.29], c: 'b' },
+      { t: 'b', p: [0, -0.16, 0], s: [0.165, 0.20, 0.18], c: 'a' },
+      { t: 'b', p: [0, -0.40, 0], s: [0.155, 0.19, 0.165], c: 'a' },
+      { t: 'b', p: [0, -0.505, 0], s: [0.172, 0.045, 0.182], c: 'c', g: 0.45 }
+    ],
+    geo: [
+      { t: 'b', p: [0, 0.49, 0], s: [0.455, 0.36, 0.325], c: 'a' },
+      { t: 'b', p: [0, 0.275, 0], s: [0.385, 0.22, 0.29], c: 'a' },
+      { t: 'b', p: [0, 0.11, 0], s: [0.425, 0.19, 0.305], c: 'b' },
+      { t: 'b', p: [0, 0.172, 0], s: [0.443, 0.042, 0.315], c: 'c', g: 0.4 },
+      { t: 'b', p: [0.275, 0.60, 0], s: [0.155, 0.13, 0.30], c: 'b' },
+      { t: 'b', p: [-0.275, 0.60, 0], s: [0.155, 0.13, 0.30], c: 'b' },
+      { t: 'b', p: [0, 0.666, 0], s: [0.47, 0.078, 0.305], c: 'b' },
+      { t: 'b', p: [0, 0.702, 0], s: [0.20, 0.028, 0.18], c: 'c', g: 0.5 },
+      /* 가슴 ㅍ 엠블럼 */
+      { t: 'c', p: [0, 0.505, -0.168], s: [0.098, 0.02, 0.098], c: 'b', r: [Math.PI / 2, 0, 0] },
+      { t: 'b', p: [0, 0.548, -0.182], s: [0.15, 0.024, 0.012], c: 'c', g: 0.9 },
+      { t: 'b', p: [0, 0.468, -0.182], s: [0.15, 0.024, 0.012], c: 'c', g: 0.9 },
+      { t: 'b', p: [-0.05, 0.508, -0.182], s: [0.024, 0.062, 0.012], c: 'c', g: 0.9 },
+      { t: 'b', p: [0.05, 0.508, -0.182], s: [0.024, 0.062, 0.012], c: 'c', g: 0.9 },
+      { t: 'b', p: [0, 0.31, -0.152], s: [0.016, 0.34, 0.012], c: 'c', g: 0.35 },
+      /* 등판 ㅍ 표식 */
+      { t: 'b', p: [0, 0.548, 0.166], s: [0.20, 0.03, 0.012], c: 'c', g: 0.5 },
+      { t: 'b', p: [0, 0.468, 0.166], s: [0.20, 0.03, 0.012], c: 'c', g: 0.5 },
+      { t: 'b', p: [-0.065, 0.508, 0.166], s: [0.03, 0.08, 0.012], c: 'c', g: 0.5 },
+      { t: 'b', p: [0.065, 0.508, 0.166], s: [0.03, 0.08, 0.012], c: 'c', g: 0.5 }
+    ]
+  },
 
   /* ---------------- 바지 20 ---------------- */
   {
@@ -4849,16 +4928,19 @@ const OUTFITS = [
     ]
   },
   {
-    id: 'bottom_pickle', slot: 'bottom', name: '피클 하의', en: 'Pickle Pants', price: 340, set: 'funny', setLabel: '웃긴 옷',
-    desc: '초록 피클 하의 · 오돌토돌 알갱이', c: { a: 0x5aa832, b: 0x3d7d1f, c: 0xd8ff8a },
-    hip: [{ t: 'b', p: [0, 0.12, 0], s: [0.45, 0.09, 0.31], c: 'b' }],
+    id: 'bottom_pickle', slot: 'bottom', name: '피클 팬츠', en: 'Pickle Pants', price: 800, thumbFlip: true, set: 'pickle', setLabel: '피클 세트',
+    desc: '초록·다크그린 피클 팬츠 · 라임 포인트', c: { a: 0x58c448, b: 0x2f7a2a, c: 0xa8ff78 },
+    hip: [
+      { t: 'b', p: [0, 0.10, 0], s: [0.43, 0.16, 0.30], c: 'b' },
+      { t: 'b', p: [0, 0.163, 0], s: [0.445, 0.038, 0.312], c: 'c', g: 0.35 }
+    ],
     geo: [
-      { t: 'b', p: [0, -0.18, 0], s: [0.25, 0.34, 0.26], c: 'a' },
-      { t: 'o', p: [0.10, -0.24, -0.12], s: [0.035], c: 'b' },
-      { t: 'o', p: [-0.08, -0.12, -0.13], s: [0.03], c: 'b' },
-      { t: 'b', p: [0, -0.55, 0], s: [0.22, 0.29, 0.23], c: 'a' },
-      { t: 'o', p: [0.08, -0.60, -0.11], s: [0.028], c: 'b' },
-      { t: 'b', p: [0, -0.665, 0], s: [0.23, 0.04, 0.24], c: 'c', g: 0.3 }
+      { t: 'b', p: [0, -0.18, 0], s: [0.245, 0.35, 0.255], c: 'a' },
+      { t: 'b', p: [0.115, -0.20, 0.015], s: [0.035, 0.135, 0.115], c: 'b' },
+      { t: 'b', p: [0, -0.38, 0], s: [0.255, 0.055, 0.265], c: 'b' },
+      { t: 'b', p: [0, -0.55, 0], s: [0.225, 0.28, 0.235], c: 'a' },
+      { t: 'b', p: [0.12, -0.44, -0.028], s: [0.018, 0.46, 0.02], c: 'c', g: 0.55 },
+      { t: 'b', p: [0, -0.665, 0], s: [0.24, 0.05, 0.25], c: 'c', g: 0.45 }
     ]
   },
   {
@@ -5038,6 +5120,60 @@ function armorHpBonusFor(acc) {
 }
 const currentArmorBonus = () => armorHpBonusFor(currentAccount());
 /* ============================================================
+   v7.3 — 레벨 · 경험치 (XP)
+   · 처치 +15 · 웨이브 클리어 +25 · 매치 완주 +30 · 승리 +80
+   · 필요 XP = 80 + (레벨-1)*40, 레벨업 시 보너스 코인 = 레벨*50
+   ============================================================ */
+const XP_KILL = 15, XP_WAVE = 25, XP_MATCH = 30, XP_WIN = 80;
+const xpNeedFor = (level) => 80 + (Math.max(1, Math.round(Number(level) || 1)) - 1) * 40;
+const accountLevel = (acc) => Math.max(1, Math.round(Number(acc && acc.level) || 1));
+const accountXp = (acc) => Math.max(0, Math.round(Number(acc && acc.xp) || 0));
+function accountXpInfo(acc) {
+  const level = accountLevel(acc);
+  const need = xpNeedFor(level);
+  const xp = Math.min(accountXp(acc), need);
+  return { level, xp, need, pct: Math.round((xp / need) * 100) };
+}
+function addXP(n) {
+  const acc = currentAccount();
+  const amt = Math.max(0, Math.round(Number(n) || 0));
+  if (!acc || !amt) return null;
+  acc.level = accountLevel(acc);
+  acc.xp = accountXp(acc) + amt;
+  if (G.phase !== 'lobby' && G.phase !== 'home') G.runXp = (G.runXp || 0) + amt;
+  let ups = 0;
+  while (acc.xp >= xpNeedFor(acc.level)) {
+    acc.xp -= xpNeedFor(acc.level);
+    acc.level += 1;
+    ups++;
+    const bonus = acc.level * 50;
+    acc.money += bonus;
+  }
+  saveDB();
+  if (ups) {
+    const msg = I18N.L('레벨 업! LV.' + acc.level, 'LEVEL UP! LV.' + acc.level) + ' · +₵ ' + fmt(acc.level * 50);
+    try { Sound.buy(); } catch (e) {}
+    try { bigMsg(msg, 2200); } catch (e) {}
+    try { toast(msg, 'good'); } catch (e) {}
+  }
+  if (G.phase === 'lobby') renderLobby();
+  else if (G.phase === 'home') renderHome();
+  return { xp: acc.xp, level: acc.level, ups };
+}
+function renderResultXp() {
+  const el = $('#resultXp');
+  if (!el) return;
+  const acc = currentAccount();
+  if (!acc) { el.textContent = ''; return; }
+  const gained = Math.max(0, Math.round(G.runXp || 0));
+  const info = accountXpInfo(acc);
+  const start = G.levelAtStart || info.level;
+  el.innerHTML = I18N.L('경험치 ', 'XP ') + '<b>+' + fmt(gained) + '</b>' +
+    I18N.L(' · LV.' + info.level, ' · LV.' + info.level) +
+    (info.level > start ? ' <span class="up">' + I18N.L('레벨 업!', 'LEVEL UP!') + '</span>' : '') +
+    ' <span style="opacity:.72;font-weight:800">(' + info.xp + ' / ' + info.need + ')</span>';
+}
+/* ============================================================
    v7 — 승리 포즈 15종 (옷 상점 4번째 탭)
    · 대전 5라운드 우승 연출에서 장착한 포즈를 취한다
    · 상점에서 누르면 회색 마네킹 아바타가 3D로 그 포즈를 보여준다
@@ -5102,7 +5238,8 @@ const KILLFX = [
   { id: 'kf_tornado', name: '회오리 승천', en: 'Tornado Rise', price: 950, key: 'tornado', color: 0x9dffcf, desc: '회오리가 적을 하늘로 들어올린다' },
   { id: 'kf_heart', name: '하트 폭발', en: 'Heart Burst', price: 650, key: 'heart', color: 0xff7fb0, desc: '하트가 사방으로 튄다' },
   { id: 'kf_star', name: '별빛 폭발', en: 'Starlight Burst', price: 850, key: 'star', color: 0xffe9ae, desc: '별가루가 반짝이며 퍼진다' },
-  { id: 'kf_glitch', name: '글리치 붕괴', en: 'Glitch Collapse', price: 1250, key: 'glitch', color: 0x4dff9e, desc: '화면이 지직이며 적이 분해된다' }
+  { id: 'kf_glitch', name: '글리치 붕괴', en: 'Glitch Collapse', price: 1250, key: 'glitch', color: 0x4dff9e, desc: '화면이 지직이며 적이 분해된다' },
+  { id: 'kf_picklepop', name: '피클 ㅍ 팝', en: 'Pickle Pop', price: 780, key: 'picklepop', color: 0x58c448, desc: '초록 ㅍ 심볼이 팡 터지는 충격파' }
 ];
 const KILLFX_ADMIN = { id: 'kf_admin', name: '아르카나 대폭발', en: 'Arcane Detonation', price: 0, key: 'arcane', adminOnly: true, color: 0xffd166, desc: '황금·자수정 마법진 + 천상 빛기둥 + 다중 룬 링이 회전하는 어드민 전용 폭발' };
 const KILLFX_ALL = KILLFX.concat([KILLFX_ADMIN]);
@@ -5403,7 +5540,7 @@ function applyOutfitToHumanoid(model, outfit) {
 const OUTFIT_THUMBS = {};
 let outfitThumbsBusy = false;
 function ensureOutfitThumbs(cb) {
-  if (OUTFIT_THUMBS.hat_wizard) { if (cb) cb(); return; }
+  if (OUTFIT_THUMBS.hat_wizard && !window.__thumbOne) { if (cb) cb(); return; }
   if (outfitThumbsBusy) return;
   outfitThumbsBusy = true;
   let renderer = null;
@@ -5426,7 +5563,11 @@ function ensureOutfitThumbs(cb) {
     const rimA = new THREE.PointLight(0x38e8ff, 16, 8, 2); rimA.position.set(-2.0, 0.8, 1.8); sc.add(rimA);
     const rimB = new THREE.PointLight(0xff3d7f, 12, 7, 2); rimB.position.set(1.8, -1.0, -1.8); sc.add(rimB);
     OUTFITS.forEach((item) => {
+      if (window.__thumbOne && item.id !== window.__thumbOne) return;
       const nodes = buildOutfitNodes(item, 1);
+      /* 다리 좌우를 벌려 두 다리가 겹쳐 한 짝처럼 보이지 않게 (썸네일 전용) */
+      if (nodes.legL) nodes.legL.position.x = -0.132;
+      if (nodes.legR) nodes.legR.position.x = 0.132;
       const holder = new THREE.Group();
       const pieces = [nodes.hat, nodes.top, nodes.hip, nodes.legL, nodes.legR, nodes.armR].filter(Boolean);
       if (!pieces.length) return;
@@ -5439,7 +5580,7 @@ function ensureOutfitThumbs(cb) {
       const wrap = new THREE.Group();
       wrap.add(holder);
       wrap.scale.setScalar(1.55 / maxDim);
-      wrap.rotation.set(0.18, -0.62, 0.02);
+      wrap.rotation.set(item.thumbTilt !== undefined ? item.thumbTilt : 0.18, item.thumbFlip ? 3.10 : -0.62, 0.02);
       sc.add(wrap);
       renderer.render(sc, cam);
       try { OUTFIT_THUMBS[item.id] = renderer.domElement.toDataURL('image/png'); } catch (e) {}
@@ -5520,6 +5661,9 @@ function normalizeAccountRecord(a, i) {
   });
   a.kills = a.kills || 0;
   a.plays = a.plays || 0;
+  /* v7.3 — 레벨 · 경험치 */
+  a.level = Math.max(1, Math.round(Number(a.level) || 1));
+  a.xp = Math.max(0, Math.round(Number(a.xp) || 0));
   a.created = a.created || Date.now();
   if (a.cloud && typeof a.cloud === 'object') {
     a.cloud.token = typeof a.cloud.token === 'string' ? a.cloud.token : '';
@@ -5591,7 +5735,7 @@ function createAccount(nick) {
     ownedOutfits: admin ? ADMIN_ARMOR_SET.slice() : [],
     outfit: { hat: '', top: '', bottom: '' },
     best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } },
-    kills: 0, plays: 0, created: Date.now()
+    kills: 0, plays: 0, xp: 0, level: 1, created: Date.now()
   };
   DB.accounts.push(acc);
   DB.lastId = acc.id;
@@ -5703,6 +5847,8 @@ function cloudAccountData(acc) {
     best: acc.best || {},
     kills: acc.kills || 0,
     plays: acc.plays || 0,
+    xp: accountXp(acc),
+    level: accountLevel(acc),
     created: acc.created || Date.now(),
     savedAt: Date.now()
   };
@@ -5717,6 +5863,15 @@ function cloudApplyData(acc, data) {
     ids.forEach((id) => { if (typeof id === 'string' && id && list.indexOf(id) < 0) list.push(id); });
   };
   if (num(data.money) !== null) acc.money = Math.max(acc.money || 0, Math.max(0, Math.round(data.money)));
+  /* v7.3 — 레벨·경험치는 더 높은 쪽으로 합친다 (다른 기기 진행 보존) */
+  if (num(data.level) !== null) {
+    const lv = Math.max(1, Math.round(data.level));
+    const xp = Math.max(0, Math.round(num(data.xp) || 0));
+    if (lv > accountLevel(acc) || (lv === accountLevel(acc) && xp > accountXp(acc))) {
+      acc.level = lv;
+      acc.xp = Math.min(xp, xpNeedFor(lv) - 1);
+    }
+  }
   addUnique(acc.owned, data.owned);
   if (typeof data.equipped === 'string' && (acc.owned || []).indexOf(data.equipped) >= 0) acc.equipped = data.equipped;
   addUnique(acc.ownedOutfits, data.ownedOutfits);
@@ -9122,6 +9277,8 @@ const FX = {
       if (u.fade) {
         if (o.material) o.material.opacity = Math.max(0, k) * (o.material.opacity > 1 ? 1 : 1);
         if (o.isSprite) o.material.opacity = Math.max(0, k);
+        /* v7.3 — 그룹(여러 파츠로 만든 ㅍ 심볼 등)의 자식 재질까지 함께 사라지게 */
+        if (!o.material && o.traverse) o.traverse((c) => { if (c.material && c.material.transparent !== undefined) c.material.opacity = Math.max(0, k); });
       }
       if (u.grow && o.scale) {
         const sc = 1 + (1 - k) * u.grow;
@@ -9162,7 +9319,7 @@ const G = {
   cut: null,
   timeLeft: 60, combo: 0, comboT: 0, bestCombo: 0,
   enemies: [], projectiles: [], targets: [],
-  runMoney: 0, runGold: 0,
+  runMoney: 0, runGold: 0, runXp: 0, levelAtStart: 1,
   input: { f: 0, b: 0, l: 0, r: 0, fire: false, firePressed: false, sprint: false, jump: false, slide: false, joyX: 0, joyZ: 0, look: { x: 0, y: 0 } },
   slideT: 0, slideCd: 0, slideK: 0, slideDirX: 0, slideDirZ: 0, eyeK: 0,
   god: false,
@@ -9652,11 +9809,13 @@ function renderHome() {
     const cloudLabel = cs === 'on' ? '☁ 서버 저장됨' : cs === 'err' ? '☁ 저장 실패 · 다시' : '☁ 서버에 저장';
     const card = document.createElement('div');
     card.className = 'accCard last';
+    const xpi = accountXpInfo(acc);
     card.innerHTML = `
       <div class="avatar">${avatarLetter(acc.nick)}</div>
       <div class="accInfo">
         <div class="nm">${escapeHTML(acc.nick)}</div>
         <div class="money">₵ ${fmt(acc.money)}</div>
+        <div class="lvlRow"><span class="lvlBadge">LV.${xpi.level}</span><div class="xpBar"><i style="width:${xpi.pct}%"></i></div><span class="xpTxt">${fmt(xpi.xp)} / ${fmt(xpi.need)} XP</span></div>
         <div class="rec">${bestLine(acc)}</div>
         <div class="accActs">
           <button class="accCloud ${cs}" title="${cs === 'on' ? '서버에 저장됨' : '서버에 저장'}${acc.cloud && acc.cloud.err === 'bad_token' ? ' · 다시 불러오기 필요' : ''}">${cloudLabel}</button>
@@ -9729,6 +9888,9 @@ function renderLobby() {
   $('#lobbyAvatar').textContent = avatarLetter(acc.nick);
   $('#lobbyMoney').textContent = '₵ ' + fmt(acc.money);
   $('#shopMoney').textContent = '₵ ' + fmt(acc.money);
+  const lxi = accountXpInfo(acc);
+  const llv = $('#lobbyLv'); if (llv) llv.textContent = 'LV.' + lxi.level;
+  const lxf = $('#lobbyXpFill'); if (lxf) lxf.style.width = lxi.pct + '%';
 
   $$('.segBtn[data-mode]').forEach((b) => {
     b.classList.toggle('on', b.dataset.mode === G.mode);
@@ -12611,6 +12773,8 @@ function enterTrainingRoom() {
   closeLobbyPanels();
   const hud = $('#trainHud'); if (hud) hud.classList.add('show');
   const cr = $('#trainCross'); if (cr) cr.classList.add('show');
+  /* v7.3 — 연습장에서도 체력바(전투 HUD)는 절대 표시하지 않는다 */
+  const hdT = $('#hud'); if (hdT) hdT.classList.remove('show', 'dim');
   // 1인칭 시선 — 대기장 3인칭 각도에서 넘어올 때 시선이 위/아래로 치우치지 않게 수평으로 맞춘다
   lobbyCamPitch = clamp(lobbyCamPitch, -0.25, 0.25) * 0.4;
   const kh = $('#trainKeyHint');
@@ -12638,6 +12802,7 @@ function exitTrainingRoom() {
   document.body.classList.remove('inTraining');
   const hud = $('#trainHud'); if (hud) hud.classList.remove('show');
   const cr = $('#trainCross'); if (cr) cr.classList.remove('show');
+  const hdOut = $('#hud'); if (hdOut) hdOut.classList.remove('show', 'dim');
   const acc = currentAccount();
   setLobbyHeldWeapon(acc ? acc.equipped : 'ar', true);
   TRAIN.weapon = null;
@@ -13793,6 +13958,16 @@ function kfxIconCanvas(k, W, H) {
     c.strokeStyle = 'rgba(56,232,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 42, 0, 6.3); c.stroke();
   } else if (shape === 'shock') {
     [18, 30, 42].forEach((r, i) => { c.strokeStyle = rgb(i === 1 ? 0x38e8ff : C, 0.95 - i * 0.2); c.lineWidth = 4 - i; c.beginPath(); c.arc(cx, cy, r, 0, 6.3); c.stroke(); });
+  } else if (shape === 'picklepop') {
+    /* 초록 충격파 링 + 연두 ㅍ + 큐브 파티클 */
+    [18, 30, 42].forEach((r, i) => { c.strokeStyle = rgb(i % 2 ? 0xa8ff78 : C, 0.95 - i * 0.22); c.lineWidth = 4 - i; c.beginPath(); c.arc(cx, cy, r, 0, 6.3); c.stroke(); });
+    [[-36, -30], [33, -27], [-32, 25], [30, 23]].forEach(([dx, dy]) => { c.fillStyle = rgb(0x58c448, 0.92); c.fillRect(cx + dx, cy + dy, 8, 8); });
+    c.fillStyle = rgb(0xa8ff78, 0.98);
+    c.fillRect(cx - 27, cy - 25, 54, 10);
+    c.fillRect(cx - 27, cy + 16, 54, 9);
+    c.fillRect(cx - 20, cy - 16, 9, 32);
+    c.fillRect(cx + 11, cy - 16, 9, 32);
+    c.fillStyle = rgb(0xffffff, 0.95); c.fillRect(cx - 20, cy - 20, 8, 3);
   } else if (shape === 'arcane') {
     [26, 38, 50].forEach((r, i) => { c.strokeStyle = rgb(i % 2 ? 0x9d5bff : 0xffd166, 0.95); c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, 6.3); c.stroke(); });
     c.fillStyle = 'rgba(255,240,184,.9)'; c.fillRect(cx - 5, 4, 10, H - 8);
@@ -13856,7 +14031,9 @@ function renderKillFxTab(acc, grid) {
 const KFXPV = { open: false, id: null, t: 0, raf: 0, parts: [], last: 0 };
 function kfxParticleSet(k) {
   const n = k.key === 'arcane' ? 64 : 40;
-  const cols = k.key === 'firework' ? [0xff8a3d, 0x38e8ff, 0xffe066, 0xff4d9e] : [k.color || 0x38e8ff, 0xffffff, (k.color || 0x38e8ff) ^ 0x336699];
+  const cols = k.key === 'firework' ? [0xff8a3d, 0x38e8ff, 0xffe066, 0xff4d9e]
+    : k.key === 'picklepop' ? [0x58c448, 0xa8ff78, 0xffffff, 0x2f7a2a]
+    : [k.color || 0x38e8ff, 0xffffff, (k.color || 0x38e8ff) ^ 0x336699];
   const arr = [];
   for (let i = 0; i < n; i++) {
     arr.push({ a: rand(0, 6.283), sp: rand(0.25, 1), r0: rand(0.03, 0.2), size: rand(1.8, 4.2), col: cols[i % cols.length], delay: rand(0, 0.28), grav: rand(0.2, 1.2), spin: rand(-6, 6) });
@@ -13942,6 +14119,25 @@ function drawKfxPreview(c, W, H, k, time, parts) {
     grad.addColorStop(0, 'rgba(255,240,184,0)'); grad.addColorStop(0.4, 'rgba(255,240,184,' + 0.35 * (1 - p) + ')'); grad.addColorStop(1, 'rgba(255,240,184,0)');
     c.fillStyle = grad; c.fillRect(cx - 26, 0, 52, H);
   }
+  if (k.key === 'picklepop') {
+    /* 초록 충격파 링이 바닥에서 연쇄로 퍼진다 */
+    for (let i = 0; i < 3; i++) {
+      const pp = (p + i * 0.16) % 1;
+      c.strokeStyle = rgb(i % 2 ? 0xa8ff78 : C, (1 - pp) * 0.85);
+      c.lineWidth = 3.4 - i * 0.7;
+      c.beginPath(); c.ellipse(cx, H * 0.80, 22 + pp * 122, 7 + pp * 31, 0, 0, 6.283); c.stroke();
+    }
+    /* 공중으로 솟는 입체 ㅍ */
+    const rise = Math.min(1, p / 0.78);
+    const yy = cy - rise * H * 0.30;
+    const ps = 1 - rise * 0.10;
+    c.save(); c.translate(cx, yy); c.scale(ps, ps);
+    c.fillStyle = rgb(0xa8ff78, Math.min(1, (1 - p) * 1.7));
+    c.fillRect(-27, -25, 54, 10); c.fillRect(-27, 16, 54, 9);
+    c.fillRect(-20, -16, 9, 32); c.fillRect(11, -16, 9, 32);
+    c.fillStyle = rgb(0xffffff, (1 - p) * 0.9); c.fillRect(-20, -20, 8, 3);
+    c.restore();
+  }
   /* 파티클 */
   parts.forEach((q, i) => {
     const lp = Math.max(0, Math.min(1, (p - q.delay) / (1 - q.delay)));
@@ -13962,7 +14158,7 @@ function drawKfxPreview(c, W, H, k, time, parts) {
       y = cy + Math.sin(q.a) * e * 120 * q.sp + e * e * 70 * q.grav;
     }
     c.fillStyle = rgb(q.col, alpha);
-    if (k.key === 'pixel' || k.key === 'glitch') { c.fillRect(x - q.size, y - q.size, q.size * 2, q.size * 2); }
+    if (k.key === 'pixel' || k.key === 'glitch' || k.key === 'picklepop') { c.fillRect(x - q.size, y - q.size, q.size * 2, q.size * 2); }
     else if (k.key === 'ice') { c.beginPath(); c.moveTo(x, y - q.size * 1.8); c.lineTo(x + q.size, y + q.size); c.lineTo(x - q.size, y + q.size); c.closePath(); c.fill(); }
     else if (k.key === 'heart') {
       c.beginPath(); c.moveTo(x, y + q.size); c.bezierCurveTo(x - q.size * 2.4, y - q.size, x - q.size, y - q.size * 2.6, x, y - q.size * 1.2); c.bezierCurveTo(x + q.size, y - q.size * 2.6, x + q.size * 2.4, y - q.size, x, y + q.size); c.fill();
@@ -15016,6 +15212,14 @@ function startMatchIntro() {
 }
 
 function endMatchIntro() {
+  /* v7.3 — 대기장으로 돌아간 뒤 늦게 도착한 인트로 종료가 체력바를 다시 켜지 않게 */
+  if (G.phase !== 'playing') {
+    INTRO.active = false;
+    document.body.classList.remove('introOn');
+    const ov0 = $('#introOverlay'); if (ov0) ov0.classList.remove('show', 'bright');
+    const hd0 = $('#hud'); if (hd0) hd0.classList.remove('show', 'dim');
+    return;
+  }
   INTRO.active = false;
   document.body.classList.remove('introOn');
   if (INTRO.avatar) { scene.remove(INTRO.avatar); disposeObject(INTRO.avatar); INTRO.avatar = null; INTRO.parts = null; }
@@ -16330,6 +16534,36 @@ function playKillFxAt(id, pos) {
         }
         FX.flash(at, 0x4dff9e); FX.ring(at, 0xff3df0, 3);
         break;
+      case 'picklepop': {
+        /* v7.3 — 피클 ㅍ 팝: 초록 충격파 링 + 공중으로 솟는 입체 ㅍ + 연두 큐브·스파크 */
+        const ground = new THREE.Vector3(pos.x, pos.y + 0.04, pos.z);
+        FX.ring(ground, 0x58c448, 7);
+        setTimeout(() => FX.ring(ground, 0xa8ff78, 10), 90);
+        setTimeout(() => FX.ring(ground, 0x2f7a2a, 13), 200);
+        FX.flash(at, 0x8cff62);
+        /* 입체 ㅍ — 위·아래 가로막대와 두 기둥을 조립한다 (막대가 기둥보다 넓게 뻗은 ㅍ 실루엣) */
+        const psiMat = new THREE.MeshBasicMaterial({ color: 0x44c93a, transparent: true, opacity: 1, depthWrite: false });
+        const psiGrp = new THREE.Group();
+        const psiPart = (w, h, px, py) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.18), psiMat);
+          m.position.set(px, py, 0); psiGrp.add(m); return m;
+        };
+        psiPart(1.06, 0.17, 0, 0.455);
+        psiPart(1.06, 0.17, 0, -0.455);
+        psiPart(0.17, 0.80, -0.30, 0);
+        psiPart(0.17, 0.80, 0.30, 0);
+        psiGrp.add(glowSprite(0x58c448, 0.95, 0.3));
+        psiGrp.position.set(at.x, at.y - 0.45, at.z);
+        psiGrp.scale.setScalar(0.62);
+        fxAdd(FX_CTX, psiGrp, { life: 1.15, max: 1.15, vel: new THREE.Vector3(0, 3.4, 0), grav: 3.4, fade: true, grow: 1.05, spin: [0, 2.8, 0] });
+        for (let i = 0; i < 20; i++) {
+          const col = i % 4 === 0 ? 0xffffff : (i % 2 ? 0xa8ff78 : 0x58c448);
+          kfMesh(new THREE.BoxGeometry(0.09 + R() * 0.11, 0.09 + R() * 0.11, 0.09 + R() * 0.11), col, at,
+            { life: 0.65 + R() * 0.4, vel: new THREE.Vector3(rand(-5.5, 5.5), rand(1.5, 7.5), rand(-5.5, 5.5)), grav: 12, spin: [rand(-9, 9), rand(-9, 9), rand(-9, 9)], normal: true });
+        }
+        FX.spark(at.clone().add(new THREE.Vector3(0, 0.5, 0)), { x: 0, y: 0.7, z: 0 }, 0xa8ff78, 16);
+        break;
+      }
       case 'arcane': {
         /* 어드민 — 황금·자수정 마법진 + 빛기둥 + 룬 링 + 별빛 입자 */
         const ground = new THREE.Vector3(pos.x, pos.y + 0.05, pos.z);
@@ -16378,6 +16612,7 @@ function killEnemy(e) {
   Sound.kill();
   hitmarker('kill');
   G.kills++;
+  try { addXP(XP_KILL); } catch (err) {}
   const d = diffNow();
   const money = Math.round((type.money + G.wave * 2) * d.money);
   const gold = Math.round((type.gold + G.wave) * 1);
@@ -16854,6 +17089,7 @@ function updateWave(dt) {
     showBanner('웨이브 ' + G.wave + ' 클리어');
     bigMsg('다음 웨이브 준비…', 1600);
     Sound.waveClear();
+    try { addXP(XP_WAVE); } catch (err) {}
     G.gold += 10 + G.wave * 5;
     G.runGold += 10 + G.wave * 5;
     FX.popup(playerEye().add(new THREE.Vector3(0, 0.6, 0)), '+' + (10 + G.wave * 5) + ' ◆ 보너스', 'gold');
@@ -18359,6 +18595,7 @@ function fighterDown(f, by) {
   /* 내가 처치했을 때 장착한 폭파 모션 */
   if (by && (by.isPlayer || by.id === 'me') && !f.isPlayer) {
     try { playKillFxAt(accountKillFx(currentAccount()), f.pos.clone()); } catch (err) {}
+    try { addXP(XP_KILL); } catch (err) {}
   }
   const killer = by ? (fighterById(by.id) || (by.id ? by : null)) : null;
   if (killer && killer.id !== f.id) {
@@ -18901,6 +19138,8 @@ function endDuel(winner) {
   if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
   const me = localFighter();
   const won = !!(me && D.finalWinnerTeam !== null && D.finalWinnerTeam !== undefined && (D.freeForAll ? me.team === D.finalWinnerTeam : me.team === D.finalWinnerTeam));
+  /* v7.3 — 대전 보상: 완주 +30, 승리 +80 */
+  try { addXP(XP_MATCH + (won ? XP_WIN : 0)); } catch (e) {}
   $('#hud').classList.remove('show', 'dim');
   $('#touchUI').classList.remove('show');
   $('#scorePanel').classList.remove('on');
@@ -18916,6 +19155,7 @@ function endDuel(winner) {
   $('#resultStats').innerHTML = rows + `<div class="stat wide"><div class="k">내 기록</div><div class="v">${me ? me.kills : 0}<small>킬 · ${me ? me.deaths : 0}데스</small></div></div>`;
   $('#newBest').classList.toggle('hidden', !won);
   $('#againBtn').textContent = D.online ? I18N.L('대기실로', 'ROOMS') : I18N.L('다시 하기', 'PLAY AGAIN');
+  renderResultXp();
   if (won) Sound.finish(); else Sound.gameOver();
   D.endedAt = now();
 }
@@ -19167,10 +19407,12 @@ function netHandle(msg) {
       } else if (msg.t === 'leave' && msg.id && msg.id !== NET.myId) {
         removeLobbyPeer(msg.id);
         netStatus((msg.name || '친구') + '님이 나갔어요', 'warn');
+        if (msg.id !== NET.myId) { try { netDuelOpponentLeft(msg.id, msg.name); } catch (e) {} }
       } else if (msg.t === 'host' && NET.hostId === NET.myId && before !== NET.roster.length) {
         netStatus('내가 방장이 됐어요', 'ok');
       }
       netSyncAll();
+      try { netDuelPruneRoster(); } catch (e) {}
       return;
     }
     case 'bye':
@@ -19314,6 +19556,50 @@ function netSendRespawn() {
   if (!NET.role || !NET.code) return;
   const me = localFighter(); if (!me) return;
   netSend({ t: 'rs', id: me.id, x: G.player.pos.x, z: G.player.pos.z });
+}
+/* ============================================================
+   v7.3 — 온라인 대전 중 상대가 나가면 남은 팀 자동 승리
+   ============================================================ */
+function netDuelOpponentLeft(id, name) {
+  const D = G.duel;
+  if (!D || !D.online || D.over || G.phase !== 'playing') return false;
+  const me = localFighter();
+  const f = D.fighters.find((x) => x.id === id);
+  if (!me || !f || f.isPlayer) return false;
+  if (!f.left) {
+    f.left = true; f.alive = false; f.hp = 0;
+    if (f.model) { scene.remove(f.model); disposeObject(f.model); f.model = null; }
+    addKillFeed(name || f.name, I18N.L('퇴장', 'LEFT'), false);
+    updateDuelHUD(0.2);
+  }
+  /* 적 팀에 남아 있는 사람이 한 명도 없으면 자동 승리 */
+  const humanFoes = D.fighters.filter((x) => x !== me && !allyOf(me, x) && !x.isBot);
+  if (!humanFoes.length || humanFoes.some((x) => !x.left)) return false;
+  return autoWinByForfeit();
+}
+function netDuelPruneRoster() {
+  const D = G.duel;
+  if (!D || !D.online || D.over || G.phase !== 'playing') return;
+  const ids = new Set((NET.roster || []).map((p) => p.id));
+  D.fighters.slice().forEach((f) => {
+    if (f.isPlayer || f.isBot || f.left) return;
+    if (!ids.has(f.id)) netDuelOpponentLeft(f.id, f.name);
+  });
+}
+function autoWinByForfeit() {
+  const D = G.duel;
+  const me = localFighter();
+  if (!D || !me || D.over) return false;
+  D.finished = true;
+  D.roundState = 'over';
+  D.finalWinnerTeam = me.team;
+  D.wins[me.team] = (D.wins[me.team] || 0) + 1;
+  const msg = I18N.L('상대가 나가서 승리했어요!', 'Opponent left — Victory!');
+  try { toast(msg, 'good'); } catch (e) {}
+  try { bigMsg(msg, 3200); } catch (e) {}
+  try { Sound.finish(); } catch (e) {}
+  startVictoryPose(me.team);
+  return true;
 }
 function netTick(dt) {
   if (!G.duel || !G.duel.online || !netConnected()) return;
@@ -19708,6 +19994,7 @@ function prepareArena(mapId) {
   }
   const acc = currentAccount();
   G.weapon = weaponById(acc ? acc.equipped : 'ar');
+  G.runXp = 0; G.levelAtStart = accountLevel(acc);
   G.gold = 0; G.gunLv = 0; G.hpLv = 0;
   G.kills = 0; G.score = 0; G.shots = 0; G.hits = 0;
   G.runMoney = 0; G.runGold = 0; G.combo = 0; G.bestCombo = 0; G.comboT = 0;
@@ -19822,13 +20109,14 @@ function finalizeRun(finished, died) {
   }
   acc.plays = (acc.plays || 0) + 1;
   acc.kills = (acc.kills || 0) + G.kills;
+  if (!died) { try { addXP(XP_MATCH); } catch (e) {} }
   saveDB();
   G.lastResult = {
     mode: G.mode, map: G.mapId, diff: G.diff, score: G.score, kills: G.kills, wave: G.wave,
     survT: Math.round(G.survT), money: G.runMoney, gold: G.runGold, shots: G.shots, hits: G.hits,
     best: newBest, finished, died: !!died
   };
-  $('#hud').classList.remove('show');
+  $('#hud').classList.remove('show', 'dim');
   $('#touchUI').classList.remove('show');
   $('#result').classList.remove('hidden');
   if (died) {
@@ -19862,6 +20150,7 @@ function finalizeRun(finished, died) {
     <div class="stat"><div class="k">획득 골드</div><div class="v" style="color:#ffe6a3">◆ ${fmt(G.runGold)}</div></div>
     <div class="stat wide"><div class="k">계정 잔액</div><div class="v">₵ ${fmt(acc.money)} <small>· 총기 Lv.${G.gunLv} · 체력 Lv.${G.hpLv}</small></div></div>`;
   $('#newBest').classList.toggle('hidden', !newBest);
+  renderResultXp();
   if (newBest) Sound.finish(); else if (!died) Sound.gameOver();
 }
 
@@ -20615,7 +20904,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.2',
+  version: '7.3',
   get ready() { return true; },
   /* v7.2 검증용 UI 헬퍼 — 화면을 실제로 열어 EN 문구·레이아웃을 점검한다 */
   ui: {
@@ -20797,9 +21086,9 @@ window.__fps = {
     return {
       phase: G.phase, mode: G.mode, map: G.mapId, diff: G.diff,
       quality: currentQuality, touch: TOUCH,
-      account: acc ? { id: acc.id, nick: acc.nick, money: acc.money, owned: acc.owned.slice(), equipped: acc.equipped, outfit: accountOutfits(acc), ownedOutfits: (acc.ownedOutfits || []).slice(), best: JSON.parse(JSON.stringify(acc.best)) } : null,
+      account: acc ? { id: acc.id, nick: acc.nick, money: acc.money, xp: accountXp(acc), level: accountLevel(acc), xpNeed: xpNeedFor(accountLevel(acc)), owned: acc.owned.slice(), equipped: acc.equipped, outfit: accountOutfits(acc), ownedOutfits: (acc.ownedOutfits || []).slice(), best: JSON.parse(JSON.stringify(acc.best)) } : null,
       outfit: acc ? accountOutfits(acc) : null, outfitNodes: lobbyAvatar && lobbyAvatar.userData.outfitNodes ? lobbyAvatar.userData.outfitNodes.length : 0, hpBonus: armorHpBonusFor(acc), outfitThumbs: Object.keys(OUTFIT_THUMBS).length,
-      accounts: DB.accounts.map((a) => ({ id: a.id, nick: a.nick, money: a.money, owned: a.owned.slice(), equipped: a.equipped })),
+      accounts: DB.accounts.map((a) => ({ id: a.id, nick: a.nick, money: a.money, level: accountLevel(a), xp: accountXp(a), owned: a.owned.slice(), equipped: a.equipped })),
       hp: G.player.hp, maxHp: G.player.maxHp, gold: G.gold, gunLv: G.gunLv, hpLv: G.hpLv,
       weapon: G.weapon.id, ammo: G.ammo, reloading: G.reloading, reloadK: +(G.reloading ? G.reloadT / G.weapon.reload : 0).toFixed(3),
       enemies: G.enemies.filter((e) => e.alive).map((e) => ({ type: e.type, hp: Math.round(e.hp), x: +e.pos.x.toFixed(2), z: +e.pos.z.toFixed(2), y: +e.pos.y.toFixed(2) })),
@@ -20838,6 +21127,12 @@ window.__fps = {
     };
   },
   cloudSaveNow() { return cloudSaveNow(currentAccount()); },
+  cloudData() { return cloudAccountData(currentAccount()); },
+  cloudXpCheck(data) {
+    const f = { money: 0, owned: ['ar'], ownedOutfits: [], ownedPoses: [], ownedKillFx: [], outfit: {}, best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } } };
+    cloudApplyData(f, data || cloudAccountData(currentAccount()));
+    return { level: accountLevel(f), xp: accountXp(f) };
+  },
   cloudOpen(mode) { openCloudDialog(mode || 'login'); return true; },
   cloudClose() { closeCloudDialog(); return true; },
   selectAccount(id) { return selectAccount(id); },
@@ -20872,6 +21167,14 @@ window.__fps = {
     a.equipped = id; saveDB(); renderLobby(); updateLobbyStage(); refreshLobbyWeapon(); return true;
   },
   /* ---- v6 옷 상점 · 옷장 ---- */
+  renderThumb(id) {
+    delete OUTFIT_THUMBS[id];
+    const had = !!OUTFIT_THUMBS[id];
+    const go = () => { window.__thumbOne = id; ensureOutfitThumbs(() => { window.__thumbOne = null; }); };
+    if (outfitThumbsBusy) setTimeout(go, 700); else go();
+    return { busy: outfitThumbsBusy, had, now: !!OUTFIT_THUMBS[id] };
+  },
+  outfitThumbURL(id) { return OUTFIT_THUMBS[id] || ''; },
   outfitCatalog(slot) {
     const a = currentAccount();
     return OUTFITS.filter((o) => (!slot || o.slot === slot) && outfitVisible(a, o)).map((o) => ({
@@ -20912,6 +21215,18 @@ window.__fps = {
   },
   killFxPreview(id) { openKillFxPreview(id); return { open: KFXPV.open, id: KFXPV.id, name: $('#kxName') ? $('#kxName').textContent : '', price: $('#kxPrice') ? $('#kxPrice').textContent : '', desc: $('#kxDesc') ? $('#kxDesc').textContent : '' }; },
   killFxClose() { closeKillFxPreview(); return { open: KFXPV.open }; },
+  killFxPreviewAt(sec) {
+    KFXPV.t = Number(sec) || 0;
+    const cv = $('#kxCanvas');
+    const k = killFxById(KFXPV.id);
+    if (cv && k) drawKfxPreview(cv.getContext('2d'), cv.width, cv.height, k, KFXPV.t, KFXPV.parts);
+    return KFXPV.t;
+  },
+  killFxPreviewStill(sec) {
+    const t = this.killFxPreviewAt(sec);
+    KFXPV.open = false;   /* 검증 스크린샷용 — 루프가 다시 그리지 않게 */
+    return t;
+  },
   killFxEquip(id) { equipKillFx(id); return this.killFxState(); },
   killFxDemo(id, dist) {
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(G.player.pitch || 0, G.player.yaw || 0, 0));
@@ -20955,6 +21270,7 @@ window.__fps = {
     saveDB(); if (G.phase === 'lobby') renderLobby(); if (WR.open) renderWardrobe();
     return a.money;
   },
+  addXp(n) { const r = addXP(n); return r || { xp: accountXp(currentAccount()), level: accountLevel(currentAccount()), ups: 0 }; },
   wardrobe(on, slot) {
     if (on === false) return closeWardrobe();
     return openWardrobe(slot);
@@ -20986,6 +21302,23 @@ window.__fps = {
   },
   setMode(mode) { G.mode = mode; renderLobby(); return G.mode; },
   duelOpt(o) { if (DUEL_OPTS[o]) G.duelOpt = o; renderLobby(); return G.duelOpt; },
+  /* v7.3 검증용 — 온라인 대전 상태를 로컬에서 재현하고 상대 퇴장을 시뮬레이션 */
+  duelOnlineSim() {
+    const acc = currentAccount(); if (!acc) return null;
+    NET.myId = 'me'; NET.hostId = 'me'; NET.role = 'host'; NET.code = 'TESTRM';
+    beginOnlineMatch({ map: G.mapId, opt: '1v1', roster: [
+      { id: 'me', name: acc.nick, team: 0, host: true },
+      { id: 'p2', name: '친구', team: 1 }
+    ] }, true);
+    return this.duelState();
+  },
+  duelOpponentLeave(id) { return netDuelOpponentLeft(id || 'p2', '친구'); },
+  victoryStep(sec) {
+    let l = Math.min(Number(sec) || 0, 12);
+    while (l > 0 && G.phase === 'victory') { updateVictory(1 / 60); l -= 1 / 60; }
+    return { phase: G.phase, t: +VICT.t.toFixed(2), result: !$('#result').classList.contains('hidden') };
+  },
+  netPrune() { netDuelPruneRoster(); return this.duelState(); },
   spawnBoss() { const b = spawnBoss(); return { name: b.name, hp: Math.round(b.maxHp) }; },
   forceWave(n) { beginWave(Number(n) || 1); return G.wave; },
   bossState() {
@@ -21148,6 +21481,7 @@ window.__fps = {
     while (left > 0) { updateGame(dt); left -= dt; }
     return this.state();
   },
+  skipIntro() { if (INTRO.active) endMatchIntro(); return { intro: INTRO.active, phase: G.phase, hud: $('#hud').className }; },
   /* 검증용 — 연사 속도 제한을 무시하고 n발을 시간 간격으로 연사 */
   autoBurst(n, dtEach) {
     const k = n || 5, d = dtEach || 0.04;
@@ -21585,6 +21919,11 @@ window.__fps = {
     return true;
   },
   fxCount() { return { game: FX.items.length, lobby: lobbyFx.items.length, projs: G.projectiles.length, trainProjs: TRAIN.projs.length }; },
+  fxStep(sec) {
+    let l = Math.min(Number(sec) || 0, 3);
+    while (l > 0) { FX.update(1 / 60); l -= 1 / 60; }
+    return this.fxCount();
+  },
   fxGameSample(size, color) {
     const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
     const at = camera.position.clone().addScaledVector(fwd, 5);
