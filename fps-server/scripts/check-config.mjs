@@ -37,11 +37,20 @@ const feedbackMigration = config.migrations?.find((m) => (m.new_sqlite_classes |
 assert.ok(feedbackMigration, 'FeedbackRoom 은 new_sqlite_classes 마이그레이션에 있어야 합니다');
 assert.notEqual(feedbackMigration.tag, 'v1', 'FeedbackRoom 은 v1 이후의 새 마이그레이션 태그로 추가하세요');
 
+// 닉네임 + 비밀번호 계정 저장소(AccountStore)도 SQLite 기반 클래스로 등록되어 있어야 합니다.
+const accountsBinding = config.durable_objects?.bindings?.find((b) => b.name === 'ACCOUNTS');
+assert.ok(accountsBinding, 'ACCOUNTS Durable Object 바인딩이 필요합니다');
+assert.equal(accountsBinding.class_name, 'AccountStore');
+const accountsMigration = config.migrations?.find((m) => (m.new_sqlite_classes || []).includes('AccountStore'));
+assert.ok(accountsMigration, 'AccountStore 는 new_sqlite_classes 마이그레이션에 있어야 합니다');
+assert.notEqual(accountsMigration.tag, 'v1', 'AccountStore 는 v1 이후의 새 마이그레이션 태그로 추가하세요');
+
 // main 파일이 실제로 GameRoom 을 내보내는지
 const mod = await import(resolve(root, config.main));
 assert.equal(typeof mod.default?.fetch, 'function', 'Worker 기본 내보내기에 fetch 가 있어야 합니다');
 assert.equal(typeof mod.GameRoom, 'function', 'GameRoom 클래스가 내보내져 있어야 합니다');
 assert.equal(typeof mod.FeedbackRoom, 'function', 'FeedbackRoom 클래스가 내보내져 있어야 합니다');
+assert.equal(typeof mod.AccountStore, 'function', 'AccountStore 클래스가 내보내져 있어야 합니다');
 
 console.log('wrangler.jsonc OK:', {
   name: config.name,

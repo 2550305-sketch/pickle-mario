@@ -295,6 +295,42 @@
   .newAcc input::placeholder{color:#5b7f9c;}
   .newAcc button{flex:none;padding:0 20px;border-radius:12px;border:1px solid rgba(77,255,158,.55);background:linear-gradient(135deg,rgba(77,255,158,.24),rgba(20,120,90,.3));color:#eafff5;font-size:14px;font-weight:900;cursor:pointer;}
   .newAcc button:active{transform:scale(.98);}
+  /* ---------- 서버 계정(닉네임 + 비밀번호) ---------- */
+  .newAcc{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-wrap:nowrap;margin-top:4px;width:100%;}
+  .newAcc input{flex:none;min-width:0;width:100%;}
+  .newAcc button{flex:none;grid-column:1 / -1;min-height:42px;white-space:nowrap;}
+  @media (min-width:560px){
+    .newAcc{grid-template-columns:1fr 1fr auto;}
+    .newAcc button{grid-column:auto;}
+  }
+  .cloudRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .cloudOpenBtn{font-size:11px;padding:7px 11px;border-color:rgba(56,232,255,.32);color:#cdefff;}
+  .cloudNote{font-size:10px;color:#7f9db8;font-weight:700;line-height:1.35;}
+  .accCloud{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:900;line-height:1.5;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#9fc4e2;cursor:pointer;font-family:inherit;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+  .accCloud.on{border-color:rgba(77,255,158,.5);background:rgba(77,255,158,.12);color:#a9ffd2;}
+  .accCloud.err{border-color:rgba(255,120,140,.55);background:rgba(255,61,127,.12);color:#ffb3c4;}
+  #cloudAcc{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;padding:10px;
+    background:rgba(2,6,12,.74);backdrop-filter:blur(6px);}
+  #cloudAcc.hidden{display:none !important;}
+  .cloudBox{width:min(430px,100%);max-height:calc(100dvh - 20px);overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:18px;
+    border:1px solid rgba(56,232,255,.35);background:linear-gradient(180deg,rgba(10,20,34,.98),rgba(6,12,22,.99));box-shadow:0 24px 70px rgba(0,0,0,.6);}
+  .cloudTag{font-size:9px;letter-spacing:.24em;color:#6fd8f0;font-weight:900;margin-bottom:2px;}
+  .cloudBody{padding:4px 17px 17px;display:flex;flex-direction:column;gap:10px;}
+  .cloudField{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:800;color:#9fc4e2;}
+  .cloudField input{padding:11px 12px;border-radius:11px;border:1px solid rgba(56,232,255,.3);background:rgba(4,10,18,.8);color:#eafcff;
+    font-size:15px;font-weight:800;font-family:inherit;outline:none;}
+  .cloudField input:focus{border-color:rgba(56,232,255,.8);box-shadow:0 0 0 2px rgba(56,232,255,.16);}
+  .cloudField input[readonly]{opacity:.72;}
+  .wideBtn{width:100%;padding:12px 16px;font-size:14px;}
+  #cloudMsg{margin:0;}
+  @media (max-height:560px){
+    .cloudBox .fbSub{display:none;}
+    .cloudBody{padding:2px 13px 12px;gap:7px;}
+    .cloudField input{padding:8px 10px;font-size:13.5px;}
+    .cloudRow .cloudNote{display:none;}
+    .accCloud{margin-top:2px;}
+  }
   .emptyAcc{padding:20px 16px;text-align:center;border:1px dashed rgba(56,232,255,.28);border-radius:16px;color:#9fc4e2;font-size:12.5px;line-height:1.6;}
   .controls2{margin-top:16px;display:grid;gap:6px;text-align:left;font-size:11.5px;color:#a9c8e2;line-height:1.55;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:11px 13px;}
   .controls2 b{color:#dff3ff;}
@@ -890,6 +926,8 @@
 #lobbyNet.show { display:flex }
 #lobbyNet i { width:8px; height:8px; border-radius:50%; background:#4dff9e; box-shadow:0 0 10px #4dff9e; flex:0 0 auto }
 #lobbyNet button { border:1px solid rgba(157,123,255,.5); background:rgba(157,123,255,.16); color:#efe8ff; font-weight:900; font-size:11px; border-radius:9px; padding:5px 9px; }
+#lobbyNet #lobbyPublicBtn { display:none; border-color:rgba(56,232,255,.6); background:rgba(56,232,255,.16); color:#dff8ff; }
+#lobbyNet #lobbyPublicBtn.show { display:inline-block; }
 #lobbyCountWrap { position:fixed; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; z-index:46 }
 #lobbyCountWrap.show { display:flex }
 #lobbyCount { font-style:italic; font-weight:900; font-family:"Arial Black", Impact, Arial, sans-serif; font-size:clamp(84px, 17vw, 168px); line-height:1; color:#ffffff; text-shadow:0 0 18px #38e8ff, 0 0 46px #38e8ff, 0 0 90px rgba(56,232,255,.8); transform-origin:center }
@@ -1292,8 +1330,13 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 
     <div class="secRow"><div class="secTitle">새 계정 만들기</div><div class="secNote">돈·총기·기록이 계정별로 저장돼요</div></div>
     <div class="newAcc">
-      <input id="newNick" maxlength="10" placeholder="닉네임 (최대 10자)" autocomplete="off" />
+      <input id="newNick" maxlength="10" placeholder="닉네임 (10자까지)" autocomplete="off" />
+      <input id="newPass" type="password" maxlength="64" placeholder="비밀번호 (4+)" autocomplete="new-password" />
       <button id="createBtn">＋ 만들기</button>
+    </div>
+    <div class="cloudRow">
+      <button class="ghostBtn cloudOpenBtn" id="cloudLoginBtn">☁ 다른 기기에서 계정 불러오기</button>
+      <span class="cloudNote" id="cloudNoteHome">닉네임 + 비밀번호로 서버에 저장돼요</span>
     </div>
 
     <div class="controls2" data-i18n-html="homeControlsPc">
@@ -1398,7 +1441,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
     <button id="startBtn">출격 ▸</button>
   </div>
   <div id="lobbyRoomTag"></div>
-  <div id="lobbyNet"><i></i><span id="lobbyNetTxt">친구 기다리는 중</span><button id="lobbyNetBtn">대기실</button></div>
+  <div id="lobbyNet"><i></i><span id="lobbyNetTxt">친구 기다리는 중</span><button id="lobbyNetBtn">대기실</button><button id="lobbyPublicBtn" title="공용 대기장으로 돌아가기">공용 대기장</button></div>
   <div id="lobbyCountWrap"><div id="lobbyCount">5</div></div>
   <div id="lobbyCdBg"><div class="track"><div id="lobbyCdBgFill"></div></div><span id="lobbyCdBgTxt"></span></div>
   <div id="wpnCard">
@@ -1582,6 +1625,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
       <div class="rowBtns">
         <button class="primaryBtn" id="netStartBtn">대전 시작</button>
         <button class="ghostBtn" id="netLobbyBtn">대기장에서 만나기</button>
+        <button class="ghostBtn" id="netPublicBtn">공용 대기장으로</button>
         <button class="ghostBtn" id="netLeaveBtn">나가기</button>
       </div>
       <div class="netHint">호스트가 방을 만들면 게임 규칙과 시작을 관리해요. 연결이 끊기면 대기실로 돌아옵니다.</div>
@@ -1589,6 +1633,31 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
   </div>
 </div>
 
+
+<!-- ================= CLOUD ACCOUNT (닉네임 + 비밀번호) ================= -->
+<div id="cloudAcc" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
+  <div class="cloudBox">
+    <div class="fbHead">
+      <div>
+        <div class="cloudTag">CLOUD SAVE</div>
+        <div class="fbTitle" id="cloudTitle">서버에서 계정 불러오기</div>
+        <div class="fbSub" id="cloudSub">닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요</div>
+      </div>
+      <button id="cloudClose" class="sheetClose" aria-label="닫기">닫기 <span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="cloudBody">
+      <label class="cloudField"><span>닉네임</span>
+        <input id="cloudNick" maxlength="10" autocomplete="username" placeholder="닉네임" />
+      </label>
+      <label class="cloudField"><span>비밀번호</span>
+        <input id="cloudPass" type="password" maxlength="64" autocomplete="current-password" placeholder="비밀번호 (4+)" />
+      </label>
+      <div class="netStatus" id="cloudMsg">대기 중</div>
+      <button class="primaryBtn wideBtn" id="cloudGo">불러오기</button>
+      <p class="pauseNote" id="cloudHint">게임을 하면서 코인·무기·옷·기록이 자동으로 서버에 저장돼요.</p>
+    </div>
+  </div>
+</div>
 
 <!-- ================= FEEDBACK ================= -->
 <div id="feedback" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
@@ -2444,12 +2513,66 @@ const I18N = (() => {
     '나가면 이번 판은 종료되고 지금까지 번 돈은 계정에 저장돼요': 'Leaving ends this run — the coins you earned are saved to your account',
     '일시정지 — 여기서 대기장으로 나가요': 'Pause — leave to the lobby from here',
     '일시정지 (Esc) — 대기장으로 나가기': 'Pause (Esc) — back to the lobby',
+    /* ---------- 서버 계정 — 닉네임 + 비밀번호 ---------- */
+    '비밀번호 (4자 이상)': 'Password (4+ characters)',
+    '비밀번호 (4+)': 'Password (4+)',
+    '닉네임 (10자까지)': 'Nickname (10 max)',
+    '☁ 다른 기기에서 계정 불러오기': '☁ Load my account from another device',
+    '닉네임 + 비밀번호로 서버에 저장돼요': 'Saved to the server with a nickname + password',
+    '☁ 서버에 저장': '☁ Save to server',
+    '☁ 서버 저장됨': '☁ Saved to server',
+    '☁ 저장 실패 · 다시': '☁ Save failed · retry',
+    '서버에서 계정 불러오기': 'Load account from server',
+    '서버에 계정 저장': 'Save account to server',
+    '닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요': 'Enter your nickname and password to continue anywhere',
+    '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요': 'Set a password to continue this account on other devices',
+    '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.': 'Your password is not stored on this device — it is only used when loading on another device.',
+    '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.': 'Coins, weapons, outfits and records are saved to the server automatically.',
+    '닉네임': 'Nickname',
+    '비밀번호': 'Password',
+    '불러오기': 'Load',
+    '서버에 저장': 'Save to server',
+    '연결 중…': 'Connecting…',
+    '서버에 연결하는 중…': 'Connecting to the server…',
+    '이 계정에 쓸 비밀번호를 정해 주세요.': 'Choose a password for this account.',
+    '닉네임과 비밀번호를 입력해 주세요.': 'Enter your nickname and password.',
+    '닉네임 또는 비밀번호가 맞지 않아요.': 'That nickname or password is not correct.',
+    '비밀번호는 4자 이상이어야 해요.': 'The password must be at least 4 characters.',
+    '비밀번호는 4자 이상으로 정해 주세요.': 'Choose a password of at least 4 characters.',
+    '비밀번호가 너무 길어요 (64자까지).': 'That password is too long (64 characters max).',
+    '닉네임을 다시 확인해 주세요.': 'Please check the nickname.',
+    '닉네임은 12자까지 쓸 수 있어요.': 'Nicknames can be up to 12 characters.',
+    '저장할 내용이 너무 커요.': 'That save is too large.',
+    '서버 저장 기능을 준비 중이에요. 잠시 뒤 다시 시도해 주세요.': 'Server saving is being prepared. Please try again in a moment.',
+    '저장 권한이 만료됐어요. 불러오기로 다시 들어와 주세요.': 'Your save permission expired. Please load the account again.',
+    '서버에 이 계정이 없어요.': 'That account is not on the server.',
+    '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.': 'Could not reach the server. Please try again in a moment.',
+    '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.': 'Could not save. Please try again in a moment.',
+    '이미 서버에 있는 닉네임이에요. 불러오기로 들어오거나 다른 닉네임을 써 주세요.': 'That nickname is already on the server. Load it, or choose another nickname.',
+    '서버에 연결하지 못해 이 기기에만 저장했어요. 계정 카드의 ☁ 버튼으로 나중에 저장할 수 있어요.': 'The server was unreachable, so this account is saved on this device only. Use the ☁ button on the account card to save it later.',
+    '서버에 저장했어요! 다른 기기에서도 이 계정으로 이어서 할 수 있어요.': 'Saved to the server! You can continue this account on other devices.',
+    '서버에 저장했어요': 'Saved to the server',
+    '서버에 다시 저장하는 중…': 'Saving to the server again…',
+    '이 기기에 없는 계정이에요.': 'That account is not on this device.',
+    '저장 중…': 'Saving…',
+    /* ---------- 친구 방 → 공용 대기장 ---------- */
+    '공용 대기장': 'Public lobby',
+    '공용 대기장으로': 'To public lobby',
+    '공용 대기장으로 돌아가기': 'Back to the public lobby',
+    '공용 대기장으로 돌아왔어요': 'Back in the public lobby',
+    '공용 대기장에 접속했어요': 'Joined the public lobby',
     'AIRLOCK OPENING · ENTERING LOBBY': 'AIRLOCK OPENING · ENTERING LOBBY'
   });
 
   /* ---------------- 숫자·이름이 섞인 문장 규칙 ---------------- */
   rule(/^\(쉬움 ([\d,]+) · 보통 ([\d,]+) · 어려움 ([\d,]+)\)$/, '(Easy $1 · Normal $2 · Hard $3)');
   rule(/^(\d+)개 계정$/, '$1 accounts');
+  rule(/^☁ (\d+)개 계정이 서버에 저장돼 있어요$/, (m) => `☁ ${m[1]} ${m[1] === '1' ? 'account' : 'accounts'} saved to the server`);
+  rule(/^☁ 서버 저장됨$/, '☁ Saved to server');
+  rule(/^서버에 저장돼 있어요 · (.+)$/, (m) => `Saved to the server · ${m[1]}`);
+  rule(/^불러왔어요! (.+) 계정으로 이어서 할 수 있어요\.$/, (m) => `Loaded! You can continue as ${m[1]}.`);
+  rule(/^계정을 불러왔어요: (.+)$/, (m) => `Account loaded: ${m[1]}`);
+  rule(/^환영합니다, (.+)님!$/, (m) => `Welcome, ${m[1]}!`);
   rule(/^(\d+)종$/, '$1');
   rule(/^(\d+)\/(\d+) 보유$/, '$1/$2 owned');
   rule(/^남은 적 (\d+)$/, 'Enemies left $1');
@@ -2475,6 +2598,7 @@ const I18N = (() => {
   rule(/^친구 방 (.+) · (\d+)명$/, 'Friend room $1 · $2 online');
   rule(/^공용 대기장에 접속했어요 · (\d+)명$/, 'Joined the public lobby · $1 online');
   rule(/^방장으로 접속했어요 · 방 코드 (.+)$/, 'Connected as host · room code $1');
+  rule(/^방이 열렸어요! 친구에게 코드 (.+) 를 보내세요$/, (m) => `Room opened! Send the code ${m[1]} to friends`);
   rule(/^친구 방에 들어왔어요 · (.+)$/, 'Joined friend room · $1');
   rule(/^(.+)님이 들어왔어요 · (\d+)명$/, '$1 joined · $2 online');
   rule(/^(.+)님이 나갔어요 · (\d+)명$/, '$1 left · $2 online');
@@ -4372,7 +4496,9 @@ DB.accounts = DB.accounts.filter((a) => {
   if (!ok) _repairedDB = true;
   return ok;
 });
-DB.accounts.forEach((a, i) => {
+DB.accounts.forEach(normalizeAccountRecord);
+function normalizeAccountRecord(a, i) {
+  i = i | 0;
   if (typeof a.id !== 'string' || !a.id) { a.id = 'a' + Date.now().toString(36) + i; _repairedDB = true; }
   if (typeof a.nick !== 'string' || !a.nick.trim()) { a.nick = '플레이어' + (i + 1); _repairedDB = true; }
   if (!a.best || typeof a.best !== 'object' || Array.isArray(a.best)) { a.best = {}; _repairedDB = true; }
@@ -4411,17 +4537,27 @@ DB.accounts.forEach((a, i) => {
   a.kills = a.kills || 0;
   a.plays = a.plays || 0;
   a.created = a.created || Date.now();
-});
+  if (a.cloud && typeof a.cloud === 'object') {
+    a.cloud.token = typeof a.cloud.token === 'string' ? a.cloud.token : '';
+    a.cloud.at = Number(a.cloud.at) || 0;
+  } else {
+    a.cloud = null;
+  }
+  return a;
+}
 const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1 }, LS.getJSON(SET_KEY, {}));
 if (!['low', 'medium', 'high'].includes(SETTINGS.quality)) SETTINGS.quality = TOUCH ? 'medium' : 'high';
 SETTINGS.sens = clamp(Number(SETTINGS.sens) || 1, 0.4, 2.2);
-const saveDB = () => {
+let CLOUD_READY = false;
+const saveDB = (opts) => {
   DB.savedAt = Date.now();
   const ok = LS.setJSON(DB_KEY, DB);
   if (!ok) window.__saveFailed = true;
   /* IndexedDB 이중 백업 (0.3초 모아서 한 번) */
   clearTimeout(window.__saveTimer);
   window.__saveTimer = setTimeout(() => { try { STORE.put('db', { at: DB.savedAt, db: DB }); } catch (e) {} }, 300);
+  /* 서버 계정이면 코인·무기·옷·기록이 바뀔 때마다 조용히 자동 저장 */
+  if (!(opts && opts.skipCloud)) { try { cloudScheduleSave(); } catch (e) {} }
   return ok;
 };
 if (_repairedDB) { try { LS.setJSON(DB_KEY, DB); } catch (e) {} }
@@ -4501,6 +4637,285 @@ function addMoney(n) {
   a.money = Math.max(0, Math.round(a.money + n));
   saveDB();
   return a.money;
+}
+
+/* ============================================================
+   CLOUD ACCOUNTS — 닉네임 + 비밀번호로 서버에 저장·불러오기
+   POST /account/register  /account/login  /account/save
+   · 기기에는 세션 토큰만 저장하고 비밀번호 원문은 남기지 않는다
+   ============================================================ */
+const CLOUD_BASE = 'https://pickle-mario.2550305.workers.dev';
+const CLOUD_PASS_MIN = 4;
+const CLOUD_TIMEOUT_MS = 9000;
+const CLOUD = { mode: 'login', busy: false, saving: false, timer: 0, closeTimer: 0 };
+const cloudNickKey = (v) => String(v || '').replace(/\s+/g, '').toLowerCase();
+
+function cloudErrorText(json, status) {
+  const code = (json && json.error) || '';
+  if (status === 0 || code === 'offline') return '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  switch (code) {
+    case 'nick_taken': return '이미 서버에 있는 닉네임이에요. 불러오기로 들어오거나 다른 닉네임을 써 주세요.';
+    case 'bad_credentials': return '닉네임 또는 비밀번호가 맞지 않아요.';
+    case 'password_too_short': return '비밀번호는 4자 이상이어야 해요.';
+    case 'password_too_long': return '비밀번호가 너무 길어요 (64자까지).';
+    case 'invalid_nick': return '닉네임을 다시 확인해 주세요.';
+    case 'nick_too_long': return '닉네임은 12자까지 쓸 수 있어요.';
+    case 'data_too_large': return '저장할 내용이 너무 커요.';
+    case 'accounts_unavailable': return '서버 저장 기능을 준비 중이에요. 잠시 뒤 다시 시도해 주세요.';
+    case 'bad_token': return '저장 권한이 만료됐어요. 불러오기로 다시 들어와 주세요.';
+    case 'no_account': return '서버에 이 계정이 없어요.';
+    default: return '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  }
+}
+
+async function cloudPOST(path, body) {
+  const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, CLOUD_TIMEOUT_MS);
+  try {
+    const res = await fetch(CLOUD_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      signal: ctrl ? ctrl.signal : undefined,
+      cache: 'no-store'
+    });
+    let json = {};
+    try { json = await res.json(); } catch (e) {}
+    return { ok: res.ok && !!(json && json.ok !== false), status: res.status, json: json || {} };
+  } catch (e) {
+    return { ok: false, status: 0, json: { error: 'offline' } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 서버에 보낼 계정 데이터 (기기 id 는 보내지 않는다) */
+function cloudAccountData(acc) {
+  if (!acc) return {};
+  return {
+    v: 2,
+    nick: acc.nick,
+    money: Math.max(0, Math.round(Number(acc.money) || 0)),
+    owned: (acc.owned || ['ar']).slice(0, 64),
+    equipped: acc.equipped || 'ar',
+    ownedOutfits: (acc.ownedOutfits || []).slice(0, 200),
+    outfit: { hat: (acc.outfit && acc.outfit.hat) || '', top: (acc.outfit && acc.outfit.top) || '', bottom: (acc.outfit && acc.outfit.bottom) || '' },
+    best: acc.best || {},
+    kills: acc.kills || 0,
+    plays: acc.plays || 0,
+    created: acc.created || Date.now(),
+    savedAt: Date.now()
+  };
+}
+
+/** 서버 데이터를 로컬 계정에 합친다 — 다른 기기에서 번 진행을 잃지 않게 큰 값/합집합으로. */
+function cloudApplyData(acc, data) {
+  if (!acc || !data || typeof data !== 'object') return acc;
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+  const addUnique = (list, ids) => {
+    if (!Array.isArray(ids) || !Array.isArray(list)) return;
+    ids.forEach((id) => { if (typeof id === 'string' && id && list.indexOf(id) < 0) list.push(id); });
+  };
+  if (num(data.money) !== null) acc.money = Math.max(acc.money || 0, Math.max(0, Math.round(data.money)));
+  addUnique(acc.owned, data.owned);
+  if (typeof data.equipped === 'string' && (acc.owned || []).indexOf(data.equipped) >= 0) acc.equipped = data.equipped;
+  addUnique(acc.ownedOutfits, data.ownedOutfits);
+  if (data.outfit && typeof data.outfit === 'object' && !Array.isArray(data.outfit)) {
+    ['hat', 'top', 'bottom'].forEach((k) => {
+      const id = data.outfit[k];
+      if (typeof id === 'string' && id && (!acc.outfit[k] || (acc.ownedOutfits || []).indexOf(id) >= 0)) acc.outfit[k] = id;
+    });
+  }
+  if (data.best && typeof data.best === 'object' && !Array.isArray(data.best)) {
+    const src = data.best;
+    if (src.range && typeof src.range === 'object') {
+      acc.best.range = acc.best.range || { score: 0, acc: 0 };
+      acc.best.range.score = Math.max(acc.best.range.score || 0, Number(src.range.score) || 0);
+      acc.best.range.acc = Math.max(acc.best.range.acc || 0, Number(src.range.acc) || 0);
+    }
+    if (src.battle && typeof src.battle === 'object') {
+      acc.best.battle = acc.best.battle || { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } };
+      ['easy', 'normal', 'hard'].forEach((d) => {
+        const w = src.battle[d] && Number(src.battle[d].wave);
+        if (Number.isFinite(w)) acc.best.battle[d] = { wave: Math.max((acc.best.battle[d] && acc.best.battle[d].wave) || 0, w) };
+      });
+    }
+    if (src.survival && typeof src.survival === 'object') {
+      acc.best.survival = acc.best.survival || {};
+      ['easy', 'normal', 'hard'].forEach((d) => {
+        const s = src.survival[d];
+        if (!s || typeof s !== 'object') return;
+        const cur = acc.best.survival[d] || { wave: 0, time: 0 };
+        acc.best.survival[d] = {
+          wave: Math.max(cur.wave || 0, Number(s.wave) || 0),
+          time: Math.max(cur.time || 0, Number(s.time) || 0)
+        };
+      });
+    }
+  }
+  if (num(data.kills) !== null) acc.kills = Math.max(acc.kills || 0, data.kills);
+  if (num(data.plays) !== null) acc.plays = Math.max(acc.plays || 0, data.plays);
+  return normalizeAccountRecord(acc, 0);
+}
+
+/** 로그인 결과를 로컬 계정으로 만들거나 업데이트한다. */
+function cloudUpsertAccount(nick, data, token, updatedAt) {
+  const key = cloudNickKey(nick);
+  let acc = DB.accounts.find((a) => cloudNickKey(a.nick) === key) || null;
+  if (!acc) {
+    if (DB.accounts.length >= 8) return { ok: false, error: '계정은 최대 8개까지 만들 수 있어요.' };
+    acc = {
+      id: 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
+      nick: String(nick || '').trim().slice(0, 10), money: 0, owned: ['ar'], equipped: 'ar',
+      ownedOutfits: [], outfit: { hat: '', top: '', bottom: '' },
+      best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } },
+      kills: 0, plays: 0, created: Date.now()
+    };
+    DB.accounts.push(acc);
+  }
+  cloudApplyData(acc, data);
+  acc.cloud = { token: token || '', at: Number(updatedAt) || Date.now(), state: 'ok', err: '' };
+  return { ok: true, account: acc };
+}
+
+function cloudStateOf(acc) {
+  if (!acc || !acc.cloud || !acc.cloud.token) return 'off';
+  return acc.cloud.state === 'err' ? 'err' : 'on';
+}
+
+function cloudScheduleSave() {
+  if (!CLOUD_READY) return;
+  const acc = currentAccount();
+  if (!acc || !acc.cloud || !acc.cloud.token) return;
+  clearTimeout(CLOUD.timer);
+  CLOUD.timer = setTimeout(() => { cloudSaveNow(acc); }, 2500);
+}
+
+async function cloudSaveNow(acc) {
+  const a = acc || currentAccount();
+  if (!a || !a.cloud || !a.cloud.token || CLOUD.saving) return false;
+  CLOUD.saving = true;
+  try {
+    const r = await cloudPOST('/account/save', { nick: a.nick, token: a.cloud.token, data: cloudAccountData(a) });
+    if (r.ok) {
+      a.cloud.state = 'ok'; a.cloud.err = ''; a.cloud.at = Number(r.json.updatedAt) || Date.now();
+    } else {
+      a.cloud.state = 'err'; a.cloud.err = (r.json && r.json.error) || 'error';
+    }
+    saveDB({ skipCloud: true });
+  } finally {
+    CLOUD.saving = false;
+  }
+  return true;
+}
+
+/* 앱을 닫거나 다른 앱으로 갈 때 마지막 변경을 서버에 밀어 넣는다 */
+function cloudFlush() {
+  const acc = currentAccount();
+  if (!acc || !acc.cloud || !acc.cloud.token) return;
+  clearTimeout(CLOUD.timer);
+  try {
+    fetch(CLOUD_BASE + '/account/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nick: acc.nick, token: acc.cloud.token, data: cloudAccountData(acc) }),
+      keepalive: true,
+      cache: 'no-store'
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function cloudMsg(text, cls) {
+  const el = $('#cloudMsg');
+  if (el) { el.textContent = text; el.className = 'netStatus ' + (cls || ''); }
+}
+
+function openCloudDialog(mode, acc) {
+  const box = $('#cloudAcc');
+  if (!box) return;
+  clearTimeout(CLOUD.closeTimer);
+  CLOUD.mode = mode === 'link' ? 'link' : 'login';
+  const link = CLOUD.mode === 'link';
+  box.classList.remove('hidden');
+  const title = $('#cloudTitle'), sub = $('#cloudSub'), go = $('#cloudGo'), hint = $('#cloudHint'), nick = $('#cloudNick'), pass = $('#cloudPass');
+  if (title) title.textContent = link ? '서버에 계정 저장' : '서버에서 계정 불러오기';
+  if (sub) sub.textContent = link ? '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요' : '닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요';
+  if (go) go.textContent = link ? '서버에 저장' : '불러오기';
+  if (hint) hint.textContent = link ? '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.' : '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.';
+  if (nick) { nick.value = link && acc ? acc.nick : ''; nick.readOnly = !!link; }
+  if (pass) pass.value = '';
+  cloudMsg(link ? '이 계정에 쓸 비밀번호를 정해 주세요.' : '닉네임과 비밀번호를 입력해 주세요.', '');
+  setTimeout(() => { try { (link ? pass : nick).focus(); } catch (e) {} }, 80);
+}
+
+function closeCloudDialog() {
+  clearTimeout(CLOUD.closeTimer);
+  const box = $('#cloudAcc');
+  if (box) box.classList.add('hidden');
+  CLOUD.busy = false;
+}
+
+async function cloudDialogGo() {
+  if (CLOUD.busy) return;
+  const nickEl = $('#cloudNick'), passEl = $('#cloudPass'), go = $('#cloudGo');
+  const nick = (nickEl && nickEl.value || '').trim();
+  const pass = (passEl && passEl.value) || '';
+  if (!nick) { cloudMsg('닉네임을 입력해 주세요.', 'err'); if (nickEl) nickEl.focus(); return; }
+  if (pass.length < CLOUD_PASS_MIN) { cloudMsg('비밀번호는 4자 이상이어야 해요.', 'err'); if (passEl) passEl.focus(); return; }
+  CLOUD.busy = true;
+  const old = go ? go.textContent : '';
+  if (go) { go.disabled = true; go.textContent = '연결 중…'; }
+  cloudMsg('서버에 연결하는 중…', '');
+  try {
+    if (CLOUD.mode === 'link') {
+      const acc = DB.accounts.find((a) => cloudNickKey(a.nick) === cloudNickKey(nick));
+      if (!acc) { cloudMsg('이 기기에 없는 계정이에요.', 'err'); return; }
+      const r = await cloudPOST('/account/register', { nick: acc.nick, password: pass, data: cloudAccountData(acc) });
+      if (!r.ok) { cloudMsg(cloudErrorText(r.json, r.status), 'err'); return; }
+      acc.cloud = { token: r.json.token || '', at: Number(r.json.updatedAt) || Date.now(), state: 'ok', err: '' };
+      cloudApplyData(acc, r.json.data);
+      saveDB({ skipCloud: true });
+      renderHome();
+      cloudMsg('서버에 저장했어요! 다른 기기에서도 이 계정으로 이어서 할 수 있어요.', 'ok');
+      toast('서버에 저장했어요', 'good');
+      Sound.buy();
+      CLOUD.closeTimer = setTimeout(closeCloudDialog, 1100);
+    } else {
+      const r = await cloudPOST('/account/login', { nick, password: pass });
+      if (!r.ok) { cloudMsg(cloudErrorText(r.json, r.status), 'err'); return; }
+      const res = cloudUpsertAccount(r.json.nick || nick, r.json.data, r.json.token, r.json.updatedAt);
+      if (!res.ok) { cloudMsg(res.error, 'err'); return; }
+      DB.lastId = res.account.id;
+      CURRENT_ID = res.account.id;
+      saveDB({ skipCloud: true });
+      renderHome();
+      cloudMsg('불러왔어요! ' + res.account.nick + ' 계정으로 이어서 할 수 있어요.', 'ok');
+      toast('계정을 불러왔어요: ' + res.account.nick, 'good');
+      Sound.buy();
+      CLOUD.closeTimer = setTimeout(closeCloudDialog, 1200);
+    }
+  } finally {
+    CLOUD.busy = false;
+    if (go) { go.disabled = false; go.textContent = old; }
+  }
+}
+
+function bindCloudUI() {
+  const open = $('#cloudLoginBtn');
+  if (open) open.addEventListener('click', () => { Sound.ui(); openCloudDialog('login'); });
+  const close = $('#cloudClose');
+  if (close) close.addEventListener('click', () => { Sound.ui(); closeCloudDialog(); });
+  const box = $('#cloudAcc');
+  if (box) box.addEventListener('click', (e) => { if (e.target === box) closeCloudDialog(); });
+  const go = $('#cloudGo');
+  if (go) go.addEventListener('click', cloudDialogGo);
+  const pass = $('#cloudPass');
+  if (pass) pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') cloudDialogGo(); });
+  const nick = $('#cloudNick');
+  if (nick) nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const p = $('#cloudPass'); if (p) p.focus(); } });
+  window.addEventListener('pagehide', cloudFlush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloudFlush(); });
+  CLOUD_READY = true;
 }
 
 /* ============================================================
@@ -7963,6 +8378,8 @@ function fbWhen(iso) {
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
   if (FB.open) { closeFeedback(); return true; }
+  const ca = $('#cloudAcc');
+  if (ca && !ca.classList.contains('hidden')) { closeCloudDialog(); return true; }
   const cf = $('#confirm');
   if (cf && !cf.classList.contains('hidden')) { closeConfirm(); return true; }
   const nr = $('#netRoom');
@@ -8016,12 +8433,15 @@ function renderHome() {
   DB.accounts.forEach((acc) => {
     const card = document.createElement('div');
     card.className = 'accCard' + (acc.id === CURRENT_ID ? ' last' : '');
+    const cs = cloudStateOf(acc);
+    const cloudLabel = cs === 'on' ? '☁ 서버 저장됨' : cs === 'err' ? '☁ 저장 실패 · 다시' : '☁ 서버에 저장';
     card.innerHTML = `
       <div class="avatar">${avatarLetter(acc.nick)}</div>
       <div class="accInfo">
         <div class="nm">${escapeHTML(acc.nick)}</div>
         <div class="money">₵ ${fmt(acc.money)}</div>
         <div class="rec">${bestLine(acc)}</div>
+        <button class="accCloud ${cs}" title="${cs === 'on' ? '서버에 저장됨' : '서버에 저장'}${acc.cloud && acc.cloud.err === 'bad_token' ? ' · 다시 불러오기 필요' : ''}">${cloudLabel}</button>
       </div>
       <button class="accDel" title="계정 삭제" aria-label="계정 삭제">${svgIcon('close', 12)}</button>`;
     card.addEventListener('click', (ev) => {
@@ -8039,8 +8459,21 @@ function renderHome() {
         toast('계정을 삭제했어요', 'warn');
       });
     });
+    const cloudBtn = card.querySelector('.accCloud');
+    if (cloudBtn) cloudBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      Sound.init(); Sound.ui();
+      if (cs === 'on') { toast('서버에 저장돼 있어요 · ' + acc.nick, 'good'); return; }
+      if (cs === 'err' && acc.cloud && acc.cloud.err !== 'bad_token') { cloudSaveNow(acc); toast('서버에 다시 저장하는 중…'); return; }
+      openCloudDialog('link', acc);
+    });
     list.appendChild(card);
   });
+  const note = $('#cloudNoteHome');
+  if (note) {
+    const linked = DB.accounts.filter((a) => a.cloud && a.cloud.token).length;
+    note.textContent = linked ? ('☁ ' + linked + '개 계정이 서버에 저장돼 있어요') : '닉네임 + 비밀번호로 서버에 저장돼요';
+  }
   $('#homeQualityBtn').textContent = '그래픽: ' + ({ low: '낮음', medium: '보통', high: '높음' }[currentQuality] || '높음');
   /* ▶ 게임 시작 버튼 상태 */
   const hasAcc = !!currentAccount();
@@ -10811,6 +11244,8 @@ function updateLobbyNetChip() {
   if (!el) return;
   const on = netConnected() || NET.connState === 'connecting';
   el.classList.toggle('show', on);
+  const pub = $('#lobbyPublicBtn');
+  if (pub) pub.classList.toggle('show', !!(NET.mode === 'room' && NET.code) && on);
   if (!on) return;
   const nm = $('#lobbyNetTxt');
   if (!nm) return;
@@ -14090,6 +14525,28 @@ function netEnterPublicLobby() {
   if (netConnected() && NET.mode === 'lobby') return Promise.resolve(true);
   return netConnect(NET_LOBBY, { mode: 'lobby', status: '공용 대기장에 접속하는 중…' });
 }
+/* 친구 방(사설 방)에서 한 번에 공용 대기장으로 돌아간다 — 방은 cleanly 나가고 LOBBY 로 재접속 */
+function netGoPublicLobby() {
+  const wasRoom = !!(NET.mode === 'room' && NET.code);
+  try { closeNetRoom(); } catch (e) {}
+  /* leave 메시지 + 소켓 닫기 → 서버가 방 사람들에게 leave 를 방송하고 방을 비워 준다 */
+  try { netReset(); } catch (e) {}
+  try { closeLobbyPanels(); } catch (e) {}
+  if (G.phase === 'lobby') {
+    showScreen('lobby');
+    syncLobbyPeers();
+    updateLobbyNetChip();
+    const ok = netEnterPublicLobby();
+    Promise.resolve(ok).then((done) => {
+      if (done) toast(wasRoom ? '공용 대기장으로 돌아왔어요' : '공용 대기장에 접속했어요', 'good');
+    });
+  } else {
+    /* 홈·결과 화면에서 부른 경우에도 대기장을 거침없이 복구한다 */
+    enterLobby();
+    toast(wasRoom ? '공용 대기장으로 돌아왔어요' : '공용 대기장에 접속했어요', 'good');
+  }
+  return true;
+}
 
 /* ---- 메시지 처리 ---- */
 function netHandle(msg) {
@@ -14408,11 +14865,14 @@ function initNetUI() {
   }));
   $('#netStartBtn').addEventListener('click', () => netHostStart());
   $('#netLobbyBtn').addEventListener('click', () => {
-    closeNetRoom();
-    if (G.phase === 'lobby') { syncLobbyPeers(); updateLobbyNetChip(); }
-    else enterLobby();
+    /* [버그] 대기장에서 대기실을 열었을 때 showScreen(null) 로 숨긴 메인 화면을
+       반드시 되살린다 — 그렇지 않으면 대기장으로 돌아와도 상·하단 버튼이 모두 사라졌다 */
+    closeNetRoomToLobby();
+    if (G.phase === 'lobby') { showScreen('lobby'); syncLobbyPeers(); updateLobbyNetChip(); }
     toast('3D 대기장에서 친구와 함께 걸어다닐 수 있어요', 'good');
   });
+  $('#netPublicBtn').addEventListener('click', () => { Sound.ui(); netGoPublicLobby(); });
+  $('#lobbyPublicBtn').addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); netGoPublicLobby(); });
   $('#netLeaveBtn').addEventListener('click', () => {
     netReset();
     closeNetRoom();
@@ -15264,11 +15724,13 @@ function bindInput() {
   $('#resultLobbyBtn').addEventListener('click', () => { $('#result').classList.add('hidden'); enterLobby(); });
   $('#resultAccountBtn').addEventListener('click', () => { $('#result').classList.add('hidden'); enterHome(); });
   $('#createBtn').addEventListener('click', doCreate);
+  bindCloudUI();
   const hp = $('#homePlayBtn'); if (hp) hp.addEventListener('click', () => playFromHome());
   /* 철문 연출은 화면을 탭하면 건너뛴다 */
   const gw = $('#gateWrap');
   if (gw) gw.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (GATE.active) GATE.finish(); }, { capture: true });
-  $('#newNick').addEventListener('keydown', (e) => { if (e.key === 'Enter') doCreate(); });
+  $('#newNick').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const p = $('#newPass'); if (p) p.focus(); } });
+  const np = $('#newPass'); if (np) np.addEventListener('keydown', (e) => { if (e.key === 'Enter') doCreate(); });
   $('#soundBtn').addEventListener('click', toggleSound);
   $('#soundBtn2').addEventListener('click', toggleSound);
   $('#qualBtn').addEventListener('click', cycleQuality);
@@ -15278,16 +15740,54 @@ function bindInput() {
   $('#sens2').addEventListener('input', (e) => { G.sens = parseFloat(e.target.value); SETTINGS.sens = G.sens; saveSettings(); });
   $('#sens2').value = G.sens;
 }
-function doCreate() {
+async function doCreate() {
   const input = $('#newNick');
+  const passEl = $('#newPass');
+  const btn = $('#createBtn');
   Sound.init();
-  const res = createAccount(input.value);
-  if (!res.ok) { toast(res.error, 'warn'); input.focus(); return; }
-  input.value = '';
-  Sound.buy();
-  toast('환영합니다, ' + res.account.nick + '님!', 'good');
-  renderHome();
-  playFromHome();
+  const nick = (input && input.value || '').trim();
+  const pass = (passEl && passEl.value) || '';
+  if (!nick) { toast('닉네임을 입력해 주세요.', 'warn'); if (input) input.focus(); return; }
+  if (pass.length < CLOUD_PASS_MIN) {
+    toast('비밀번호는 4자 이상으로 정해 주세요.', 'warn');
+    if (passEl) passEl.focus();
+    return;
+  }
+  if (CLOUD.busy) return;
+  CLOUD.busy = true;
+  if (btn) { btn.disabled = true; }
+  try {
+    const res = createAccount(nick);
+    if (!res.ok) { toast(res.error, 'warn'); if (input) input.focus(); return; }
+    const acc = res.account;
+    /* 서버에 같은 닉네임이 있으면 로컬 계정을 만들지 않는다 */
+    const r = await cloudPOST('/account/register', { nick: acc.nick, password: pass, data: cloudAccountData(acc) });
+    if (r.ok) {
+      acc.cloud = { token: r.json.token || '', at: Number(r.json.updatedAt) || Date.now(), state: 'ok', err: '' };
+      saveDB({ skipCloud: true });
+    } else if (r.json && r.json.error === 'nick_taken') {
+      deleteAccount(acc.id);
+      renderHome();
+      toast('이미 서버에 있는 닉네임이에요. 불러오기로 들어오거나 다른 닉네임을 써 주세요.', 'warn');
+      openCloudDialog('login');
+      const cn = $('#cloudNick'); if (cn) cn.value = nick;
+      return;
+    } else {
+      /* 서버가 잠시 안 되면 이 기기에만 저장하고 계속 플레이 */
+      acc.cloud = null;
+      saveDB({ skipCloud: true });
+      toast('서버에 연결하지 못해 이 기기에만 저장했어요. 계정 카드의 ☁ 버튼으로 나중에 저장할 수 있어요.', 'warn');
+    }
+    if (input) input.value = '';
+    if (passEl) passEl.value = '';
+    Sound.buy();
+    toast('환영합니다, ' + acc.nick + '님!', 'good');
+    renderHome();
+    playFromHome();
+  } finally {
+    CLOUD.busy = false;
+    if (btn) btn.disabled = false;
+  }
 }
 function toggleSound() {
   Sound.init();
@@ -15518,7 +16018,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '6.4',
+  version: '6.5',
   get ready() { return true; },
   /* 철문 출격 연출 검증용 */
   gate: {
@@ -15564,6 +16064,23 @@ window.__fps = {
     };
   },
   createAccount(n) { const r = createAccount(n); if (G.phase === 'home') renderHome(); return r; },
+  /* ---- 서버 계정(닉네임 + 비밀번호) 검증용 ---- */
+  cloudState() {
+    return {
+      ready: CLOUD_READY,
+      busy: CLOUD.busy,
+      note: ($('#cloudNoteHome') || {}).textContent || '',
+      dialogOpen: !!($('#cloudAcc') && !$('#cloudAcc').classList.contains('hidden')),
+      accounts: DB.accounts.map((a) => ({
+        id: a.id, nick: a.nick, money: a.money,
+        linked: !!(a.cloud && a.cloud.token), state: cloudStateOf(a),
+        at: a.cloud ? a.cloud.at : 0, err: a.cloud ? a.cloud.err : ''
+      }))
+    };
+  },
+  cloudSaveNow() { return cloudSaveNow(currentAccount()); },
+  cloudOpen(mode) { openCloudDialog(mode || 'login'); return true; },
+  cloudClose() { closeCloudDialog(); return true; },
   selectAccount(id) { return selectAccount(id); },
   deleteAccount(id) { const r = deleteAccount(id); if (G.phase === 'home') renderHome(); return r; },
   listAccounts() { return DB.accounts.map((a) => ({ id: a.id, nick: a.nick, money: a.money })); },
@@ -15691,6 +16208,7 @@ window.__fps = {
   closeRoom() { closeNetRoom(); return true; },
   netOpt(o) { NET.opt = o === '2v2' ? '2v2' : '1v1'; renderNetRoom(); return NET.opt; },
   netLeave() { netReset(); return true; },
+  netPublic() { return netGoPublicLobby(); },
   netTestLink(role, room) { return netConnect(room || 'TESTRM', { mode: 'room', status: '검증용 방에 접속하는 중…' }); },
   botShootTest() { const b = G.duel && G.duel.fighters.find((f) => f.isBot && !f.remote); return !!b; },
   damageFighter(id, dmg, byId) {

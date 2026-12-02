@@ -41,7 +41,7 @@ test('GET /health 는 ok/service 를 CORS 헤더와 함께 준다', async () => 
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'pickle-fps-server');
-  assert.equal(body.version, '1.0.0');
+  assert.equal(body.version, '1.1.0');
   assert.equal(typeof body.time, 'string');
   assert.equal(body.endpoints.ws, '/ws?room=CODE&nick=NAME');
 });
@@ -187,6 +187,70 @@ test('FEEDBACK 바인딩이 없으면 503', async () => {
 test('OPTIONS /feedback 는 204 + POST 허용', async () => {
   const { env } = makeFeedbackEnv();
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/feedback', { method: 'OPTIONS' }), env, ctx);
+  assert.equal(res.status, 204);
+  assert.match(res.headers.get('Access-Control-Allow-Methods'), /POST/);
+});
+
+/* ---------------- /account 라우팅 ---------------- */
+function makeAccountsEnv() {
+  const calls = [];
+  const env = {
+    MAX_PLAYERS: '8',
+    ACCOUNTS: {
+      idFromName(name) { calls.push({ kind: 'id', name }); return 'do:' + name; },
+      get(id) {
+        return {
+          async fetch(request) {
+            const req = request instanceof Request ? request : new Request(request);
+            const body = req.method === 'POST' ? await req.text() : null;
+            calls.push({ kind: 'fetch', id, method: req.method, url: req.url, body });
+            return new Response(JSON.stringify({ ok: true, routed: true, id }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+            });
+          }
+        };
+      }
+    }
+  };
+  return { env, calls };
+}
+
+test('POST /account/register 는 ACCOUNTS Durable Object 로 본문을 넘긴다', async () => {
+  const { env, calls } = makeAccountsEnv();
+  const payload = JSON.stringify({ nick: '선우', password: '1234', data: { money: 10 } });
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: payload
+  }), env, ctx);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.id, 'do:ACCOUNTS');
+  assert.equal(routed.method, 'POST');
+  assert.equal(routed.url, 'https://accounts.internal/account/register');
+  assert.equal(routed.body, payload);
+});
+
+test('GET /account/check 는 쿼리를 그대로 넘긴다', async () => {
+  const { env, calls } = makeAccountsEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/check?nick=%EC%84%A0%EC%9A%B0'), env, ctx);
+  assert.equal(res.status, 200);
+  assert.equal(calls.find((c) => c.kind === 'fetch').url, 'https://accounts.internal/account/check?nick=%EC%84%A0%EC%9A%B0');
+});
+
+test('ACCOUNTS 바인딩이 없으면 503 accounts_unavailable', async () => {
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+  }), { MAX_PLAYERS: '8' }, ctx);
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'accounts_unavailable');
+});
+
+test('OPTIONS /account/save 는 204 + POST 허용', async () => {
+  const { env } = makeAccountsEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/save', { method: 'OPTIONS' }), env, ctx);
   assert.equal(res.status, 204);
   assert.match(res.headers.get('Access-Control-Allow-Methods'), /POST/);
 });

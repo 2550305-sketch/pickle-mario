@@ -133,7 +133,7 @@ await net.connect();
 ```bash
 cd fps-server
 npm install
-npm test                       # 단위 테스트 58개 + 설정 검사 (외부 접속 없음)
+npm test                       # 단위 테스트 79개 + 설정 검사 (외부 접속 없음)
 npm run check                  # 문법 검사(node --check)
 ```
 
@@ -168,6 +168,8 @@ fps-server/
 ├─ src/
 │  ├─ index.js             Worker 입구 (/health, /ws, /rooms/:code)
 │  ├─ game-room.js         GameRoom Durable Object (WebSocket Hibernation)
+│  ├─ feedback-room.js     FeedbackRoom Durable Object (피드백 SQLite)
+│  ├─ accounts-room.js     AccountStore Durable Object (계정 SQLite)
 │  └─ protocol.js          메시지 타입·검증·정리 도구
 ├─ client/net-cloudflare.js  게임에 붙이는 클라이언트 도우미
 ├─ test/                   단위 테스트 + workerd 통합 테스트
@@ -188,3 +190,24 @@ fps-server/
 - 방어: 카테고리 화이트리스트(`bug, gameplay, graphics, balance, ui, audio, other`) · 본문 600자 · **IP 해시 기준 15분에 5건** 레이트리밋 · 오래된 기록은 1,000건까지만 유지. IP 원문은 저장하지 않습니다.
 - `wrangler.jsonc` 에 `FEEDBACK` 바인딩과 `v2/new_sqlite_classes: ["FeedbackRoom"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
 - 테스트: `node --test test/feedback.test.mjs test/worker.test.mjs`
+
+## 11. 계정 API (v6.5) — 닉네임 + 비밀번호 서버 저장
+
+기기 저장(localStorage)이 지워지거나 itch.io 임베드에서 저장이 막혀도, **닉네임 + 비밀번호**로
+코인·무기·옷·기록을 서버에서 그대로 불러옵니다.
+
+| 경로 | 메서드 | 설명 |
+|---|---|---|
+| `/account/register` | `POST` | `{ nick, password, data }` → `201 { ok, nick, token, data, updatedAt }`, 같은 닉네임이면 `409 nick_taken` |
+| `/account/login` | `POST` | `{ nick, password }` → `{ ok, nick, token, data, updatedAt }`, 틀리면 `401 bad_credentials` |
+| `/account/save` | `POST` | `{ nick, token, data }` → `{ ok, updatedAt }` (게임 중 자동 저장), 토큰이 다르면 `401 bad_token` |
+| `/account/check` | `GET` | `?nick=` → `{ ok, nick, available }` |
+| `/account/status` | `GET` | 저장된 계정 수 |
+
+- 저장소는 `AccountStore` Durable Object 의 SQLite(`accounts` 테이블: `nick_key` PK, `nick`, `pass_hash`, `salt`, `token`, `data_json`, `created_at`, `updated_at`).
+- 비밀번호는 계정마다 다른 **랜덤 salt + SHA-256(4회 스트레칭)** 으로만 저장하고 원문은 남기지 않습니다. 기기에는 세션 토큰만 보관합니다.
+- 닉네임은 공백·대소문자를 무시하고 중복을 막습니다. 로그인 실패는 닉네임이 없든 비밀번호가 틀리든 같은 `401 bad_credentials` 로 답합니다(계정 존재 여부 비노출).
+- 데이터는 JSON 객체 하나(최대 60,000바이트). 클라이언트는 2.5초 디바운스 + 앱을 닫을 때(`pagehide`) 자동 저장합니다.
+- 같은 기기에서 여러 계정(최대 8개)을 각각 서버 계정과 연결할 수 있습니다.
+- `wrangler.jsonc` 에 `ACCOUNTS` 바인딩과 `v3/new_sqlite_classes: ["AccountStore"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
+- 테스트: `node --test test/accounts.test.mjs test/worker.test.mjs`

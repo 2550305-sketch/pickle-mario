@@ -6,15 +6,20 @@
 // POST /feedback                플레이어 피드백 저장 (Durable Object FeedbackRoom)
 // GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
 // GET  /feedback/status         저장된 피드백 개수
+// POST /account/register        닉네임 + 비밀번호 계정 만들기 (Durable Object AccountStore)
+// POST /account/login           닉네임 + 비밀번호로 계정 불러오기
+// POST /account/save            토큰으로 계정 데이터 저장 (자동 동기화)
+// GET  /account/check?nick=     닉네임 사용 가능 여부
 //
 // 무료 요금제에서 쓰려면 Durable Object 가 SQLite 기반이어야 합니다.
 // wrangler.jsonc 의 migrations.new_sqlite_classes 를 확인하세요.
 
 import { GameRoom } from './game-room.js';
 import { FeedbackRoom } from './feedback-room.js';
+import { AccountStore } from './accounts-room.js';
 import { SERVICE, VERSION, DEFAULT_ROOM, CORS_HEADERS, sanitizeRoom, jsonResponse } from './protocol.js';
 
-export { GameRoom, FeedbackRoom };
+export { GameRoom, FeedbackRoom, AccountStore };
 
 export default {
   async fetch(request, env) {
@@ -40,7 +45,11 @@ export default {
           health: '/health',
           ws: '/ws?room=CODE&nick=NAME',
           room: '/rooms/CODE',
-          feedback: '/feedback'
+          feedback: '/feedback',
+          accountRegister: '/account/register',
+          accountLogin: '/account/login',
+          accountSave: '/account/save',
+          accountCheck: '/account/check?nick=NAME'
         }
       });
     }
@@ -67,6 +76,25 @@ export default {
         }));
       } catch (e) {
         return jsonResponse({ ok: false, error: 'feedback_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
+    }
+
+    // 서버 계정(닉네임 + 비밀번호) — 'ACCOUNTS' Durable Object 하나에 모읍니다.
+    if (path.indexOf('/account/') === 0) {
+      if (!env || !env.ACCOUNTS) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable' }, 503);
+      }
+      try {
+        const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('ACCOUNTS'));
+        const target = new URL('https://accounts.internal' + path);
+        url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+        return await stub.fetch(new Request(target.toString(), {
+          method,
+          headers: request.headers,
+          body: method === 'POST' ? await request.text() : undefined
+        }));
+      } catch (e) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable', detail: String((e && e.message) || e) }, 503);
       }
     }
 
