@@ -1210,7 +1210,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msQ{font-size:11px;font-weight:900;letter-spacing:.12em;color:#8fd6ee;margin:4px 4px 9px;display:flex;gap:8px;align-items:center}
 #matchSetup .msQ b{color:#fff;letter-spacing:.02em;font-size:12px}
 #matchSetup .msGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
-#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(232px,1fr))}
+#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(272px,1fr))}
 #matchSetup .msGrid.modes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 #matchSetup .msGrid.weapons{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
 #matchSetup .msCard{position:relative;border-radius:14px;border:1px solid rgba(110,190,220,.3);background:linear-gradient(160deg,rgba(18,32,48,.92),rgba(8,14,24,.94));overflow:hidden;cursor:pointer;text-align:left;color:#eaf8ff;padding:0;transition:border-color .18s,box-shadow .18s,transform .12s;will-change:transform}
@@ -10798,11 +10798,16 @@ function msDrawRoulette() {
     c.strokeStyle = 'rgba(4,10,16,.9)'; c.lineWidth = 3; c.stroke();
     // 라벨
     const mid = (a0 + a1) / 2;
-    c.save(); c.translate(cx + Math.cos(mid) * R * 0.66, cy + Math.sin(mid) * R * 0.66);
-    c.rotate(mid + Math.PI / 2 + ((mid > 0 && mid < Math.PI) ? Math.PI : 0));
+    c.save();
+    const lx = cx + Math.cos(mid) * R * 0.66, ly = cy + Math.sin(mid) * R * 0.66;
+    const txt = T(s.short) + ' ×' + s.w;
+    c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
+    const tw = c.measureText(txt).width;
+    c.fillStyle = 'rgba(6,12,20,.82)';
+    rr(c, lx - tw / 2 - 8, ly - 13, tw + 16, 26, 9); c.fill();
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(6,12,20,.86)'; c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
-    c.fillText(T(s.short) + ' ×' + s.w, 0, 0);
+    c.fillStyle = '#f2fbff';
+    c.fillText(txt, lx, ly + 1);
     c.restore();
     a0 = a1;
   });
