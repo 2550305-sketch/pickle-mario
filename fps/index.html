@@ -775,6 +775,15 @@
   .langBtn i{opacity:.45;font-style:normal;}
   .langBtn:active{transform:scale(.96);}
   #langHome{flex:none;position:relative;top:0;right:0;z-index:2;}
+  /* 저장이 막힌 환경 안내 */
+  #storeWarn{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;padding:9px 12px;border-radius:12px;
+    border:1px solid rgba(255,207,92,.55);background:rgba(60,40,6,.55);color:#ffe6b0;font-size:11px;font-weight:700;line-height:1.45;
+    box-shadow:0 0 18px rgba(255,207,92,.14);}
+  #storeWarn.hidden{display:none !important;}
+  #storeWarn b{font-size:11.5px;color:#ffd98a;font-weight:900;}
+  #storeWarn span{flex:1;min-width:180px;color:#e8d5ac;}
+  #storeWarn button{flex:none;padding:6px 10px;border-radius:9px;border:1px solid rgba(255,207,92,.7);background:rgba(255,207,92,.16);
+    color:#ffe6b0;font-size:10.5px;font-weight:900;cursor:pointer;}
   .langBtn.wide{width:100%;justify-content:center;padding:10px 12px;margin-top:8px;font-size:12px;}
 
   /* ================= 피드백 모달 ================= */
@@ -846,6 +855,30 @@
   }
   @media (max-width:470px){
     #qualBtn{display:none;}
+  }
+  @media (max-height: 460px) and (orientation: landscape){
+    /* 가로 모드 폰(높이 390~430): itch iframe 이 조금 잘려도 상·하단 버튼이 100% 안에 들어오게 */
+    body.touch .lobbyTop{padding:calc(4px + var(--st)) calc(26px + var(--sr)) 0 calc(8px + var(--sl));gap:5px;}
+    body.touch .lobbyTop .topChip{padding:6px 9px;font-size:10px;min-height:32px;border-radius:9px;}
+    body.touch .lobbyTop .topChip > span{display:none;}
+    body.touch .lobbyTop .accChip{padding:4px 7px 4px 5px;gap:5px;border-radius:10px;}
+    body.touch .lobbyTop .accChip .nm{font-size:10.5px;}
+    body.touch .lobbyTop .accChip .mn{font-size:9px;}
+    body.touch .lobbyTop .accChip .sw{display:none;}
+    body.touch .accChip .avatar{width:24px;height:24px;font-size:11px;border-radius:8px;}
+    body.touch #langLobby{padding:6px 7px;font-size:9px;letter-spacing:.04em;}
+    body.touch .lobbyBottom{padding:0 calc(24px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl));gap:6px;}
+    .startInfo .line1{font-size:9px;letter-spacing:.1em;}
+    .startInfo .line2{font-size:11.5px;}
+    .startInfo .line3{display:none;}
+    .startInfo .creditLine{display:none;}
+    #startBtn{padding:9px 18px;font-size:13px;border-radius:11px;}
+    #lobbyHint{bottom:calc(58px + var(--sb));}
+    #lobbyNet{top:calc(46px + var(--st));bottom:auto;right:calc(20px + var(--sr));}
+  }
+  @media (max-height: 400px) and (orientation: landscape){
+    body.touch #langLobby{padding:5px 6px;font-size:8.5px;}
+    #startBtn{padding:8px 14px;font-size:12px;}
   }
 
 </style>
@@ -1233,6 +1266,11 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
     <div class="homeTop">
       <div class="brand">◈ SPACE ARCADE</div>
       <button class="langBtn" id="langHome" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
+    </div>
+    <div id="storeWarn" class="hidden">
+      <b>⚠ 진행이 저장되지 않을 수 있어요</b>
+      <span id="storeWarnTxt">이 브라우저(임베드)에서 저장이 막혀 있어요. itch.io 페이지를 새 탭에서 열거나 브라우저의 사이트 데이터 차단을 풀어 주세요.</span>
+      <button id="storeRetry">저장 권한 다시 요청</button>
     </div>
     <h1>SPACE FPS</h1>
     <p class="tag">3D 아레나 · 계정 · 무기 상점 · 실시간 업그레이드</p>
@@ -1736,6 +1774,70 @@ const LS = {
   getJSON(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   setJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
+
+/* ============================================================
+   저장소 — localStorage + IndexedDB 이중 백업
+   · itch.io iframe(다른 도메인 안의 게임)이나 iPhone Safari 사생활 보호 모드처럼
+     localStorage 가 막힌 환경에서는 저장이 조용히 실패해 계정이 사라져 보인다고 함.
+   · 그래서 (1) localStorage 상태를 실제로 검사하고
+            (2) 같은 내용을 IndexedDB 에도 복사해 두었다가,
+            (3) 부팅 때 localStorage 가 비어 있으면 IndexedDB 에서 되살린다.
+   · 둘 다 막히면 홈 화면에 안내문을 보여 준다(조용한 실패 금지).
+   ============================================================ */
+const STORE = (() => {
+  let lsOK = false;
+  try {
+    const k = '__sfps_probe__';
+    window.localStorage.setItem(k, '1');
+    lsOK = window.localStorage.getItem(k) === '1';
+    window.localStorage.removeItem(k);
+  } catch (e) { lsOK = false; }
+  let db = null, pending = null;
+  const api = {
+    get lsOK() { return lsOK; },
+    get idbOK() { return !!db; },
+    get blocked() { return !lsOK && !db; },
+    open() {
+      if (!window.indexedDB) return;
+      try {
+        const req = window.indexedDB.open('spacefps', 1);
+        req.onupgradeneeded = () => { try { req.result.createObjectStore('kv'); } catch (e) {} };
+        req.onsuccess = () => { db = req.result; if (pending) { const p = pending; pending = null; try { p(); } catch (e) {} } };
+        req.onerror = () => {};
+      } catch (e) {}
+    },
+    put(key, val) {
+      if (!db) { pending = () => api.put(key, val); return; }
+      try {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(val, key);
+      } catch (e) {}
+    },
+    get(key) {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        const run = () => {
+          if (!db) return resolve(null);
+          try {
+            const req = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+            req.onsuccess = () => resolve(req.result == null ? null : req.result);
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        };
+        if (db) run(); else { pending = run; setTimeout(() => { if (!db) resolve(null); }, 2500); }
+      });
+    },
+    /* Safari 16.4+ / Chrome: 임베드 안에서 저장 권한을 요청(사용자 클릭 때만) */
+    requestAccess() {
+      try {
+        if (document.requestStorageAccess) return document.requestStorageAccess().then(() => true).catch(() => false);
+      } catch (e) {}
+      return Promise.resolve(false);
+    }
+  };
+  api.open();
+  return api;
+})();
 
 /* ============================================================
    i18n — 영어(English) 기본 + EN / KO 전환
@@ -4313,9 +4415,43 @@ DB.accounts.forEach((a, i) => {
 const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1 }, LS.getJSON(SET_KEY, {}));
 if (!['low', 'medium', 'high'].includes(SETTINGS.quality)) SETTINGS.quality = TOUCH ? 'medium' : 'high';
 SETTINGS.sens = clamp(Number(SETTINGS.sens) || 1, 0.4, 2.2);
-const saveDB = () => LS.setJSON(DB_KEY, DB);
+const saveDB = () => {
+  DB.savedAt = Date.now();
+  const ok = LS.setJSON(DB_KEY, DB);
+  if (!ok) window.__saveFailed = true;
+  /* IndexedDB 이중 백업 (0.3초 모아서 한 번) */
+  clearTimeout(window.__saveTimer);
+  window.__saveTimer = setTimeout(() => { try { STORE.put('db', { at: DB.savedAt, db: DB }); } catch (e) {} }, 300);
+  return ok;
+};
 if (_repairedDB) { try { LS.setJSON(DB_KEY, DB); } catch (e) {} }
-const saveSettings = () => LS.setJSON(SET_KEY, SETTINGS);
+const saveSettings = () => {
+  const ok = LS.setJSON(SET_KEY, SETTINGS);
+  clearTimeout(window.__setTimer);
+  window.__setTimer = setTimeout(() => { try { STORE.put('settings', SETTINGS); } catch (e) {} }, 300);
+  return ok;
+};
+/* 부팅 시: localStorage 가 비었거나 더 오래된 저장이면 IndexedDB 사본으로 되살린다 */
+function restoreFromIDB() {
+  return STORE.get('db').then((rec) => {
+    if (!rec || !rec.db || !Array.isArray(rec.db.accounts) || !rec.db.accounts.length) return false;
+    const localAt = Number(DB.savedAt) || 0;
+    if (DB.accounts.length && localAt >= (Number(rec.at) || 0)) return false;
+    DB.accounts = rec.db.accounts;
+    DB.lastId = rec.db.lastId || DB.lastId;
+    DB.savedAt = Number(rec.at) || Date.now();
+    CURRENT_ID = DB.lastId && DB.accounts.some((a) => a.id === DB.lastId) ? DB.lastId : (DB.accounts[0] ? DB.accounts[0].id : null);
+    try { saveDB(); } catch (e) {}
+    try { if (G.phase === 'home') renderHome(); } catch (e) {}
+    try { toast('이전에 저장된 계정을 복구했어요', 'good'); } catch (e) {}
+    return true;
+  }).catch(() => false);
+}
+const storageBlocked = () => STORE.blocked && !STORE.lsOK;
+function showStoreWarn() {
+  const el = $('#storeWarn');
+  if (el) el.classList.remove('hidden');
+}
 let CURRENT_ID = DB.lastId && DB.accounts.some((a) => a.id === DB.lastId) ? DB.lastId : (DB.accounts[0] ? DB.accounts[0].id : null);
 const currentAccount = () => DB.accounts.find((a) => a.id === CURRENT_ID) || null;
 const accountById = (id) => DB.accounts.find((a) => a.id === id) || null;
@@ -7530,10 +7666,11 @@ function feedbackScreenTexture() {
   return texFrom(cv);
 }
 function buildFeedbackBooth() {
-  const X = 7.2, Z = 9.6;
+  /* v6.4 — 옷장(WARDROBE)처럼 홀 서쪽 벽 끝으로 이동: 출입구 동선·시야를 가리지 않는다 */
+  const X = -13.0, Z = 8.9;
   const grp = new THREE.Group();
   grp.position.set(X, 0, Z);
-  grp.rotation.y = Math.PI;        // 패널이 출입구(남쪽 스폰)를 바라본다
+  grp.rotation.y = -Math.PI / 2;   // 로컬 +z(배면 패널) → -x(서쪽 벽)
   LB.g.add(grp);
   /* 발판 */
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 44), MAT.metal(0x1c2440, 0.5, 0.6, 0x9d7bff, 0.05));
@@ -7545,7 +7682,7 @@ function buildFeedbackBooth() {
   /* 뒤편 패널 + 안내 화면 */
   const back = boxMesh(4.6, 3.5, 0.22, MAT.metal(0x1b2130, 0.5, 0.5, 0x9d7bff, 0.07));
   back.position.set(0, 1.75, 1.55); grp.add(back);
-  addCollider(LB.W.colliders, X, Z - 1.55, 4.6, 3.5, 0.22);
+  addCollider(LB.W.colliders, X - 1.55, Z, 0.22, 3.5, 4.6);
   const scrMat = new THREE.MeshBasicMaterial({ map: feedbackScreenTexture() });
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.95), scrMat);
   scr.position.set(0, 1.92, 1.42); scr.rotation.y = Math.PI; grp.add(scr);
@@ -7554,7 +7691,7 @@ function buildFeedbackBooth() {
   /* 입력 콘솔 */
   const post = boxMesh(0.95, 1.02, 0.6, MAT.metal(0x232c3c, 0.45, 0.5, 0x9d7bff, 0.05));
   post.position.set(-2.0, 0.51, 0.72); grp.add(post);
-  addCollider(LB.W.colliders, X + 2.0, Z - 0.72, 0.95, 1.02, 0.6);
+  addCollider(LB.W.colliders, X - 0.72, Z - 2.0, 0.6, 1.02, 0.95);
   const kbd = boxMesh(0.82, 0.06, 0.34, MAT.dark(0x2a3340));
   kbd.position.set(-2.0, 1.06, 0.72); grp.add(kbd);
   const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), holoMaterial(0x38e8ff, { opacity: 0.85, scan: 26, speed: 2.2 }));
@@ -10692,13 +10829,41 @@ function netLobbyTick(dt) {
     t: 'lb', id: NET.myId, name: NET.name,
     x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2),
     yaw: +lobbyCamYaw.toFixed(2), face: +lobbyPlayer.faceYaw.toFixed(2),
-    w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom,
+    w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom, hide: 0,
     hat: accountOutfits(currentAccount()).hat || '', top: accountOutfits(currentAccount()).top || '', bottom: accountOutfits(currentAccount()).bottom || ''
   });
+}
+/* 대기장을 떠날 때(매치 시작·홈으로) 다른 사람 화면에서 내 아바타를 바로 지운다.
+   · 공용 대기장(LOBBY)은 소켓을 닫아 서버가 leave 를 방송하게 한다(즉시 사라짐)
+   · 친구 방(room)은 소켓을 유지해야 하므로 'match(hide:1)' 신호를 보낸다 */
+function lobbyPresenceLeave() {
+  if (!netConnected() && !NET.ws) return;
+  if (NET.mode === 'lobby') {
+    const ws = NET.ws;
+    if (ws) {
+      try { ws.send(JSON.stringify({ t: 'leave', reason: 'match_start' })); } catch (e) {}
+      try { ws.close(1000, 'match_start'); } catch (e) {}
+    }
+    NET.ws = null; NET.myId = null; NET.hostId = null; NET.role = null;
+    NET.connState = 'idle'; NET.started = false; NET.roster = []; NET.stAcc = 0;
+    NET.pendingAutoStart = null;
+    if (NET.startTimer) { clearTimeout(NET.startTimer); NET.startTimer = null; }
+    try { clearLobbyPeers(); } catch (e) {}
+    try { updateLobbyNetChip(); } catch (e) {}
+    return;
+  }
+  try {
+    netSend({
+      t: 'lb', id: NET.myId, name: NET.name,
+      x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2),
+      yaw: +lobbyCamYaw.toFixed(2), face: +lobbyPlayer.faceYaw.toFixed(2), w: '', m: 0, j: 0, hide: 1
+    });
+  } catch (e) {}
 }
 function netLobbyState(msg) {
   const p = ensureLobbyPeer(msg.id, msg.name);
   if (!p) return;
+  p.inMatch = !!msg.hide;
   p.tgt.set(msg.x, msg.y, msg.z);
   p.tyaw = msg.yaw || 0;
   p.face = msg.face || 0;
@@ -11004,6 +11169,13 @@ function updateLobbyAnim(dt, t) {
 
   // 친구 아바타 보간
   lobbyPeers.forEach((pp) => {
+    /* 매치 중인 사람은 대기장에서 숨긴다 —
+       ① 상대가 'in match' 신호를 보냈거나 ② 8초 넘게 대기장 위치(lb) 신호가 없으면 숨김 */
+    const stale = pp.last && (now() - pp.last) > 8;
+    const hide = !!pp.inMatch || stale;
+    if (pp.model) pp.model.visible = !hide;
+    if (pp.tag) pp.tag.visible = !hide;
+    if (hide) return;
     const k = 1 - Math.exp(-10 * dt);
     pp.pos.lerp(pp.tgt, k);
     pp.model.position.copy(pp.pos);
@@ -11342,6 +11514,8 @@ function updateIntro(dt) {
 /* ---------------- STATE CHANGES ---------------- */
 function enterHome() {
   G.phase = 'home';
+  /* 홈으로 나가도 다른 사람 대기장에 내 아바타가 남지 않게 */
+  try { lobbyPresenceLeave(); } catch (e) {}
   physWorldRef = lobbyWorld;
   clearIntroState();
   closeNetRoom();
@@ -14516,6 +14690,8 @@ function startGame() {
   if (!acc) return enterHome();
   Sound.init();
   if (G.mode === 'online_duel') { openNetRoom(); return; }
+  /* 매치에 들어가면 공용 대기장에서 내 아바타를 즉시 내린다(다른 사람 화면에 남지 않게) */
+  try { lobbyPresenceLeave(); } catch (e) {}
   prepareArena(G.mapId);
   if (G.mode === 'range') {
     G.timeLeft = 60;
@@ -15284,6 +15460,17 @@ function boot() {
   bindInput();
   initNetUI();
   initLobbyV5UI();
+  /* 저장소 점검: localStorage 가 막혔으면 IndexedDB 사본으로 되살리고, 둘 다 막혔으면 안내 */
+  restoreFromIDB().then(() => { if (STORE.blocked) showStoreWarn(); });
+  const storeBtn = $('#storeRetry');
+  if (storeBtn) storeBtn.addEventListener('click', () => {
+    Sound.init(); Sound.ui();
+    Promise.resolve(STORE.requestAccess()).then((ok) => {
+      if (ok) { try { location.reload(); } catch (e) {} return; }
+      toast(I18N.L('저장 권한을 얻지 못했어요. 새 탭에서 열어 주세요', 'Could not get storage permission — try opening the game in a new tab'), 'warn');
+      if (STORE.blocked) showStoreWarn();
+    });
+  });
   const roomCode = new URLSearchParams(location.search).get('room');
   if (roomCode) { G.mode = 'online_duel'; NET.opt = '1v1'; G.duelOpt = '1v1'; }
   setIcon($('#soundBtn'), Sound.muted ? 'speakerOff' : 'speaker', 14);
