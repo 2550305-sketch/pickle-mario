@@ -1197,7 +1197,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup{position:fixed;inset:0;z-index:78;display:none;flex-direction:column;background:radial-gradient(120% 90% at 50% 0%,rgba(10,26,40,.86),rgba(3,6,12,.96) 70%);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#eaf8ff;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:hidden}
 #matchSetup.show{display:flex;animation:msIn .28s ease both}
 @keyframes msIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
-#matchSetup .msTop{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;flex:0 0 auto}
+#matchSetup .msTop{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;flex:0 0 auto;width:100%;max-width:1280px;margin:0 auto}
 #matchSetup .msTitle{font-size:13px;font-weight:900;letter-spacing:.18em;color:#9fe9ff;text-shadow:0 0 18px rgba(56,232,255,.6)}
 #matchSetup .msSub{font-size:10.5px;color:#8fb4cc;font-weight:700;letter-spacing:.04em}
 #matchSetup .msStep{display:flex;gap:6px;margin-left:auto;align-items:center}
@@ -1206,7 +1206,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msTimer{margin-left:auto;font-size:12px;font-weight:900;color:#ffd166;border:1px solid rgba(255,209,102,.45);background:rgba(40,30,8,.45);border-radius:999px;padding:4px 11px;min-width:58px;text-align:center}
 #matchSetup .msTimer.warn{color:#ff7a5c;border-color:rgba(255,122,92,.6);animation:msPulse .6s infinite alternate}
 @keyframes msPulse{to{transform:scale(1.07)}}
-#matchSetup .msBody{flex:1 1 auto;overflow-y:auto;padding:2px 2px 12px;min-height:0;-webkit-overflow-scrolling:touch}
+#matchSetup .msBody{flex:1 1 auto;overflow-y:auto;padding:2px 2px 12px;min-height:0;width:100%;max-width:1280px;margin:0 auto;-webkit-overflow-scrolling:touch}
 #matchSetup .msQ{font-size:11px;font-weight:900;letter-spacing:.12em;color:#8fd6ee;margin:4px 4px 9px;display:flex;gap:8px;align-items:center}
 #matchSetup .msQ b{color:#fff;letter-spacing:.02em;font-size:12px}
 #matchSetup .msGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
@@ -1234,7 +1234,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msVoteRow{display:flex;gap:5px;flex-wrap:wrap;margin:2px 4px 10px;min-height:20px}
 #matchSetup .msVoteChip{font-size:9.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid rgba(120,235,255,.4);background:rgba(10,30,44,.8);color:#c9f2ff}
 #matchSetup .msVoteChip.me{border-color:#ffd166;color:#ffe9ae;background:rgba(50,38,8,.7)}
-#matchSetup .msFoot{flex:0 0 auto;display:flex;gap:9px;align-items:center;padding:9px 4px 2px}
+#matchSetup .msFoot{flex:0 0 auto;display:flex;gap:9px;align-items:center;padding:9px 4px 2px;width:100%;max-width:1280px;margin:0 auto}
 #matchSetup .msBtn{border:1px solid rgba(120,235,255,.5);background:linear-gradient(180deg,rgba(20,54,74,.95),rgba(9,24,38,.95));color:#dff8ff;font-weight:900;font-size:12px;letter-spacing:.06em;border-radius:11px;padding:11px 16px;cursor:pointer}
 #matchSetup .msBtn.primary{background:linear-gradient(180deg,#1b7f9e,#0d4a66);border-color:#7df0ff;box-shadow:0 0 22px rgba(56,232,255,.35)}
 #matchSetup .msBtn:disabled{opacity:.42;cursor:default;box-shadow:none}
@@ -10252,10 +10252,28 @@ const MS_MODE_CARDS = [
 function msMapThumb(id) {
   if (!MS._thumbs) MS._thumbs = {};
   if (MS._thumbs[id]) return MS._thumbs[id];
-  const cv = MAP_PREVIEW_CV[id];
+  const cv0 = MAP_PREVIEW_CV[id];
+  if (cv0) {
+    let url = '';
+    try { url = cv0.toDataURL('image/jpeg', 0.72); } catch (e) { url = ''; }
+    MS._thumbs[id] = url;
+    return url;
+  }
+  // 프리뷰가 아직 없을 때: 글자 없는 컨셉 그라데이션
+  const def = mapById(id);
+  const cv = mkCv(320, 180), c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 180);
+  g.addColorStop(0, hexCol(def.sky.top)); g.addColorStop(0.58, hexCol(def.sky.mid)); g.addColorStop(1, hexCol(def.sky.bot));
+  c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+  c.fillStyle = 'rgba(0,0,0,.42)';
+  for (let i = 0; i < 14; i++) {
+    const bw = 12 + Math.random() * 30, bh = 24 + Math.random() * 90;
+    c.fillRect(i * 23 - 6, 180 - bh, bw * 0.6, bh);
+  }
+  c.strokeStyle = hexCol(def.pal.accent); c.lineWidth = 3; c.strokeRect(2, 2, 316, 176);
   let url = '';
-  try { url = cv ? cv.toDataURL('image/jpeg', 0.72) : mapCardCanvas(mapById(id)).toDataURL('image/jpeg', 0.7); } catch (e) { url = ''; }
-  MS._thumbs[id] = url;
+  try { url = cv.toDataURL('image/jpeg', 0.7); } catch (e) {}
+  if (previewsDone) MS._thumbs[id] = url;
   return url;
 }
 function msWeaponIds() {
@@ -10310,8 +10328,10 @@ function openMatchSetup(pad) {
     });
   }
   MS.timer = 0; MS.timerMax = 0;
+  MS._thumbRefreshed = false;
   $('#matchSetup').classList.add('show');
   document.body.classList.add('msOn');
+  try { buildMapPreviews(); } catch (e) {}
   try { Sound.ui(); } catch (e) {}
   msRender();
   return true;
@@ -10388,7 +10408,8 @@ function msRender() {
   if (tEl) {
     const showTimer = MS.timerMax > 0 && kind !== 'roulette';
     tEl.style.display = showTimer ? '' : 'none';
-    if (showTimer) { tEl.textContent = Math.ceil(MS.timer); tEl.classList.toggle('warn', MS.timer <= 3.2); }
+    tEl.textContent = showTimer ? String(Math.ceil(MS.timer)) : '';
+    if (showTimer) tEl.classList.toggle('warn', MS.timer <= 3.2);
   }
   const stepKo = { map: '1단계 · 맵', mode: '2단계 · 모드', weapon: '3단계 · 무기', vote: '1단계 · 맵 투표', roulette: '맵 뽑기' }[kind];
   const stepEn = { map: 'Step 1 · Map', mode: 'Step 2 · Mode', weapon: 'Step 3 · Weapon', vote: 'Step 1 · Map vote', roulette: 'Map roulette' }[kind];
@@ -10539,6 +10560,10 @@ function msUpdateRoulette(dt) {
 function updateMatchSetup(dt) {
   if (!MS.open) return;
   MS.t += dt;
+  // 프리뷰 렌더가 끝나면 카드 썸네일을 한 번 다시 그린다
+  if (!MS._thumbRefreshed && previewsDone && MS.steps[MS.step] === 'map') {
+    MS._thumbRefreshed = true; MS._thumbs = {}; msRender();
+  }
   if (MS.pad) drawPadBillboard(MS.pad);
   const kind = MS.steps[MS.step];
   if (kind === 'roulette') { msUpdateRoulette(dt); return; }
