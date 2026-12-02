@@ -10288,11 +10288,6 @@ function buildDuelsHall() {
   sS.position.set(-18.2, 4.6, -18.9); sS.rotation.y = Math.PI / 2; LB.g.add(sS);
   const sT = neonSign('TEAM', 0xff8a3d, { w: 2.6, size: 96, plate: false, underline: false });
   sT.position.set(-18.2, 4.6, -28.9); sT.rotation.y = Math.PI / 2; LB.g.add(sT);
-  // 구역 안내 라벨
-  const soloLbl = labelSprite(I18N.L('솔로 발판 · 맵 → 모드 → 무기', 'SOLO PADS · MAP → MODE → WEAPON'), 0x38e8ff, 4.4);
-  soloLbl.position.set(0, 6.3, -16.2); soloLbl.scale.multiplyScalar(0.5); LB.g.add(soloLbl);
-  const teamLbl = labelSprite(I18N.L('다인용 발판 · 맵 투표 → 무기 (10초)', 'TEAM PADS · MAP VOTE → WEAPON (10s)'), 0xff8a3d, 4.4);
-  teamLbl.position.set(0, 6.3, -24.3); teamLbl.scale.multiplyScalar(0.5); LB.g.add(teamLbl);
 
   SOLO_PAD_POS.forEach((p, i) => buildSoloPad(i, p.x, p.z));
   MULTI_PAD_POS.forEach((p, i) => buildMultiPad(i, p.x, p.z, p.mode));
