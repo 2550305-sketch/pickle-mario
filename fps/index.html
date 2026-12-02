@@ -14804,6 +14804,8 @@ function updateLobbyAnim(dt, t) {
   }
   const act = $('#btnLobbyAct');
   if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'wardrobe' || best.kind === 'feedback'));
+  /* v7.2 — 대전 홀에 들어서면(또는 입구 가까이 오면) 맵 프리뷰를 미리 렌더해
+     룰렛에 진짜 맵 3D 이미지가 뜨게 한다. 옷장 등 다른 3D 화면과는 겹치지 않게 그 방에서만. */
   if (lobbyRoom === 'duels' && !previewsDone && !previewsRunning) buildMapPreviews();
   updateWeaponCardUI();
   updateLobbyCountdown(dt);
@@ -15203,9 +15205,6 @@ function enterLobby() {
   const rt = $('#lobbyRoomTag');
   if (rt) { rt.textContent = '메인 홀'; rt.classList.add('show'); clearTimeout(rt._t); rt._t = setTimeout(() => rt.classList.remove('show'), 1600); }
   if (GATE.active) GATE.bgmAfter = true; else Sound.lobbyBgm(true);
-  /* v7.2 — 룰렛이 가짜 그라데이션 대신 진짜 맵 3D 이미지를 보여 주도록,
-     대기장에 들어오면 미리 맵 프리뷰 렌더를 시작한다(경기 시작 시 자동 중단). */
-  if (!previewsDone && !previewsRunning) setTimeout(() => { try { buildMapPreviews(); } catch (e) {} }, 900);
 }
 
 /* ---------------- VIEWMODEL / WEAPON / HANDS ---------------- */
