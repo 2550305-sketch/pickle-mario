@@ -16530,6 +16530,20 @@ function duelFinishMatch() {
   startVictoryPose(winnerTeam);
 }
 /* ---- 우승 팀 승리 포즈 (맵 위 3D 연출) ---- */
+function victorySpot() {
+  const w = world;
+  const cands = [{ x: 0, z: 0 }].concat((w && w.spawnPoints) ? w.spawnPoints : []);
+  for (const c of cands) {
+    const gy = getGroundHeightAt(c.x, c.z, 0.6);
+    let ok = true;
+    for (const off of [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.5], [0, -1.5]]) {
+      if (!bodyFreeAt(c.x + off[0], c.z + off[1], 0.55, gy + 0.15)) { ok = false; break; }
+    }
+    if (ok) return { x: c.x, y: gy, z: c.z };
+  }
+  const sp = (w && w.spawnPoints && w.spawnPoints[0]) || { x: 0, z: 0 };
+  return { x: sp.x, y: getGroundHeightAt(sp.x, sp.z, 0.6), z: sp.z };
+}
 const VICT = { active: false, t: 0, group: null, dur: 6.0, team: null, models: [], camA: 0 };
 function startVictoryPose(team) {
   const D = G.duel; if (!D) return;
@@ -16551,9 +16565,8 @@ function startVictoryPose(team) {
     ' · ' + sc[0] + ' : ' + sc[1];
   $('#victoryBanner').classList.add('on');
   const grp = new THREE.Group();
-  const center = world ? { x: 0, z: 0 } : { x: 0, z: 0 };
-  const sp = (world && world.spawnPoints && world.spawnPoints[0]) ? world.spawnPoints[0] : center;
-  grp.position.set(sp.x, getGroundHeightAt(sp.x, sp.z, 0.6), sp.z);
+  const spot = victorySpot();
+  grp.position.set(spot.x, spot.y, spot.z);
   scene.add(grp);
   VICT.group = grp;
   const members = D.fighters.filter((f) => f.team === team || team === null);
@@ -16579,6 +16592,13 @@ function startVictoryPose(team) {
     VICT.models.push({ g, parts: g.userData.parts, pose: f.isPlayer ? accountPose(acc) : FUTURE_POSE[i % FUTURE_POSE.length] });
   });
   VICT.camA = 0;
+  VICT.angle0 = 0.6;
+  for (let k = 0; k < 14; k++) {
+    const a = k * 0.45;
+    const cx2 = grp.position.x + Math.sin(a) * 5.0, cz2 = grp.position.z + Math.cos(a) * 5.0, cy2 = grp.position.y + 1.9;
+    const inside = world.colliders.some((col) => cx2 > col.minX - 0.3 && cx2 < col.maxX + 0.3 && cz2 > col.minZ - 0.3 && cz2 < col.maxZ + 0.3 && cy2 > col.minY && cy2 < col.maxY);
+    if (!inside && cineRayClear(cx2, cy2, cz2, grp.position.x, grp.position.y + 1.1, grp.position.z)) { VICT.angle0 = a; break; }
+  }
   // 폭죽/조명
   try {
     const c = new THREE.PointLight(0xffd166, 80, 30, 2); c.position.set(0, 6, 2); grp.add(c);
@@ -16594,9 +16614,9 @@ function updateVictory(dt) {
   const grp = VICT.group;
   if (grp) {
     const R = 5.0;
-    const a = VICT.camA;
-    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 1.95 + Math.sin(VICT.t * 0.8) * 0.12, grp.position.z + Math.cos(a) * R);
-    camera.lookAt(grp.position.x, grp.position.y + 1.25, grp.position.z);
+    const a = (VICT.angle0 || 0) + Math.sin(VICT.camA * 0.6) * 0.55;
+    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 1.9 + Math.sin(VICT.t * 0.8) * 0.1, grp.position.z + Math.cos(a) * R);
+    camera.lookAt(grp.position.x, grp.position.y + 1.2, grp.position.z);
     camera.fov = 48; camera.updateProjectionMatrix();
     VICT.models.forEach((m, i) => {
       applyPoseToParts(m.parts, m.pose, VICT.t + i * 0.7);
