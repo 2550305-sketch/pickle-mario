@@ -1258,7 +1258,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #kcTxt b{color:#ffb35c;font-size:14px}
 #kcTxt .kcGunName{color:#9fe9ff;font-weight:900}
 #kcTxt .kcSub{display:block;font-size:10px;color:#c8a6b6;font-weight:700;margin-top:2px;letter-spacing:.04em}
-#kcTag{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);font-size:11px;font-weight:900;letter-spacing:.32em;color:#ff7f9c;text-shadow:0 0 16px rgba(255,60,100,.7);padding:5px 14px;border-radius:999px;border:1px solid rgba(255,80,110,.5);background:rgba(20,4,10,.8)}
+#kcTag{position:absolute;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);font-size:11px;font-weight:900;letter-spacing:.32em;color:#ff7f9c;text-shadow:0 0 16px rgba(255,60,100,.7);padding:5px 14px;border-radius:999px;border:1px solid rgba(255,80,110,.5);background:rgba(20,4,10,.8)}
 #spectate{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:44;display:none;align-items:center;gap:10px;padding:9px 13px;border-radius:13px;background:rgba(6,14,24,.88);border:1px solid rgba(120,235,255,.4);color:#dff8ff;font-size:11.5px;font-weight:800;pointer-events:auto;max-width:94vw}
 #spectate.on{display:flex}
 #spectate .spName{color:#7df0ff;font-weight:900}
@@ -16353,11 +16353,15 @@ function updateSpectator(dt) {
     const victim = s.victimPos || G.player.pos;
     // 킬러의 눈으로, 시체 쪽을 내려다본다
     const yaw = Math.atan2(-(victim.x - kpos.x), -(victim.z - kpos.z));
-    eye.set(kpos.x, kpos.y + 1.6, kpos.z);
+    // 킬러 어깨 뒤 살짝 위에서 시체를 내려다보는 킬캠 (벽에 끼지 않게)
+    let bx = kpos.x + Math.sin(yaw) * 1.7, bz = kpos.z + Math.cos(yaw) * 1.7;
+    const blocked = world && world.colliders.some((c) => bx > c.minX - 0.25 && bx < c.maxX + 0.25 && bz > c.minZ - 0.25 && bz < c.maxZ + 0.25 && kpos.y + 2.0 > c.minY && kpos.y + 2.0 < c.maxY);
+    if (blocked) { bx = kpos.x; bz = kpos.z; }
+    eye.set(bx, kpos.y + 2.05, bz);
     const dx = victim.x - eye.x, dz = victim.z - eye.z, dy = (victim.y + 0.9) - eye.y;
     const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.2, 0.6);
     camera.position.lerp(eye, 1 - Math.exp(-8 * dt));
-    camera.rotation.set(lerp(camera.rotation.x, pitch, 1 - Math.exp(-6 * dt)), yaw, 0);
+    camera.lookAt(victim.x, victim.y + 0.8, victim.z);
     if (s.t >= 3.0) {
       const mates = duelAliveMates();
       const enemies = duelAliveEnemies();
