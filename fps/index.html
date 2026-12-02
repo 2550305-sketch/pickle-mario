@@ -10326,13 +10326,13 @@ function buildSoloPad(idx, x, z) {
   nc.fillText(String(idx + 1), 128, 138);
   const numTex = texFrom(numCv);
   const numSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: numTex, transparent: true, depthWrite: false }));
-  numSprite.scale.set(2.0, 2.0, 1); numSprite.position.set(0, 3.0, 0); grp.add(numSprite);
+  numSprite.scale.set(1.15, 1.15, 1); numSprite.position.set(0, 1.45, 0); grp.add(numSprite);
   const lbl = labelSprite(I18N.L('솔로 매치', 'SOLO MATCH'), color, 2.4);
   lbl.position.set(0, 1.15, 0); lbl.scale.multiplyScalar(0.5); grp.add(lbl);
   // 카운트다운 스프라이트
   const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
   const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
-  cdSprite.scale.set(2.6, 2.6, 1); cdSprite.position.set(0, 4.15, 0); cdSprite.visible = false; grp.add(cdSprite);
+  cdSprite.scale.set(2.6, 2.6, 1); cdSprite.position.set(0, 3.5, 0); cdSprite.visible = false; grp.add(cdSprite);
   const light = new THREE.PointLight(color, 18, 9, 2); light.position.set(0, 1.1, 0); grp.add(light);
   lobbyPads.push({
     kind: 'solo', id: 'solo-' + (idx + 1), idx, x, z, r: 1.6, color, text: I18N.L('솔로 발판 ' + (idx + 1), 'Solo pad ' + (idx + 1)),
@@ -13039,7 +13039,7 @@ function updateLobbyAnim(dt, t) {
         pad.pad.material.emissiveIntensity = damp(pad.pad.material.emissiveIntensity, active ? 1.8 : hot ? 1.1 : 0.4, 7, dt);
         pad.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.4)) * 0.3 + (active ? 0.25 : 0);
         if (pad.disc && !active) pad.disc.material.opacity = damp(pad.disc.material.opacity, hot ? 0.08 : 0, 6, dt);
-        if (pad.numSprite) pad.numSprite.position.y = 3.0 + Math.sin(t * 1.5 + pad.x) * 0.06;
+        if (pad.numSprite) pad.numSprite.position.y = 1.45 + Math.sin(t * 1.5 + pad.x) * 0.03;
         if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 2.35 + Math.sin(t * 6) * 0.06;
         if (pad.light) pad.light.intensity = (active ? 46 : hot ? 30 : 18) + Math.sin(t * 3.1) * 5;
       } else {
