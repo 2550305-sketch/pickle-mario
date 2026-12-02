@@ -17270,6 +17270,70 @@ window.__fps = {
     setLang(l) { I18N.setLang(l); },
     inbox() { return loadFeedbackInbox(true); }
   },
+  /* ---- v7 매치 발판 · 설정 화면 검증용 ---- */
+  pads() {
+    return {
+      solo: lobbyPads.filter((p) => p.kind === 'solo').map((p) => ({ id: p.id, x: p.x, z: p.z, r: p.r, idx: p.idx })),
+      multi: lobbyPads.filter((p) => p.kind === 'multi').map((p) => ({ id: p.id, x: p.x, z: p.z, mode: p.mode, slots: p.slots.map((s) => ({ x: s.x, z: s.z, r: s.r })), occ: (p.occ || []).map((o) => o.name) })),
+      padCount: lobbyPads.length,
+      removedMapStands: lobbyPads.filter((p) => p.kind === 'map').length,
+      removedModePads: lobbyPads.filter((p) => p.kind === 'mode' || p.kind === 'diff').length,
+      feedback: lobbyPads.filter((p) => p.kind === 'feedback').map((p) => ({ x: p.x, z: p.z, r: p.r })),
+      boothPropsNear: (() => {
+        const fb = lobbyPads.find((p) => p.kind === 'feedback');
+        if (!fb) return [];
+        return lobbyWorld.colliders.filter((c) => Math.hypot(c.cx - fb.x, c.cz - fb.z) < 4.6)
+          .map((c) => ({ x: +c.cx.toFixed(2), z: +c.cz.toFixed(2), w: +c.w.toFixed(2), d: +c.d.toFixed(2), h: +c.h.toFixed(2) }));
+      })()
+    };
+  },
+  padBillboard(idx) {
+    const p = lobbyPads.filter((x) => x.kind === 'multi')[idx || 0];
+    if (!p) return null;
+    return { id: p.id, mode: p.mode, occ: (p.occ || []).map((o) => ({ name: o.name, slot: o.slot, me: o.me, vote: o.vote })), key: p.billKey, hasTexture: !!p.billTex };
+  },
+  ms: {
+    open(n, kind) {
+      const list = lobbyPads.filter((p) => p.kind === (kind || 'solo'));
+      const pad = list[n || 0];
+      if (!pad) return null;
+      const s = findFreeStart(pad.slots ? pad.slots[0].x : pad.x, pad.slots ? pad.slots[0].z : pad.z, lobbyPlayer.radius);
+      lobbyPlayer.pos.set(s.x, 0, s.z); lobbyPlayer.pos.y = getGroundHeightAt(s.x, s.z, 4);
+      lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
+      updateLobbyAnim(1 / 60, now());
+      updateLobbyCountdown(5.2);
+      return this.state();
+    },
+    openPad(id) {
+      const pad = lobbyPads.find((p) => p.id === id);
+      if (!pad) return null;
+      openMatchSetup(pad);
+      return this.state();
+    },
+    close() { closeMatchSetup(); return this.state(); },
+    next() { msNext(); return this.state(); },
+    back() { msBack(); return this.state(); },
+    pick(field, value) { msPick(field, value, null); return this.state(); },
+    vote(map) { msPick('vote', map, null); return this.state(); },
+    spin() { msSetStep(MS.steps.indexOf('roulette')); return this.state(); },
+    rouletteDone() {
+      const r = MS.roulette;
+      if (!r) return null;
+      while (!r.done) { updateMatchSetup(0.05); }
+      return this.state();
+    },
+    finish() { msFinish(); return { phase: G.phase, mode: G.mode, map: G.mapId, weapon: (currentAccount() || {}).equipped }; },
+    step(sec) { let left = Math.min(sec || 0, 40), dt = 1 / 60; while (left > 0) { updateMatchSetup(dt); left -= dt; } return this.state(); },
+    state() {
+      return {
+        open: MS.open, kind: MS.kind, pad: MS.pad ? MS.pad.id : null, step: MS.steps[MS.step], stepIdx: MS.step,
+        steps: MS.steps.slice(), map: MS.map, mode: MS.mode, weapon: MS.weapon, opt: MS.opt, timer: +MS.timer.toFixed(2),
+        voters: MS.voters.map((v) => ({ name: v.name, me: !!v.me, bot: !!v.bot, vote: v.vote })),
+        roulette: MS.roulette ? { winner: MS.roulette.winner, done: MS.roulette.done, segs: MS.roulette.segs.map((s) => s.id + ':' + s.w), angle: +MS.roulette.angle.toFixed(3) } : null,
+        dom: { show: $('#matchSetup').classList.contains('show'), cards: $$('#msBody .msCard').length, bounce: $$('#msBody .msCard.bounce').length, timer: $('#msTimer').textContent, next: $('#msNext').textContent, nextDisabled: $('#msNext').disabled, title: $('#msSub').textContent }
+      };
+    }
+  },
   lobbyTeleport(x, z) { const s = findFreeStart(x, z, lobbyPlayer.radius); lobbyPlayer.pos.set(s.x, 0, s.z); lobbyPlayer.pos.y = getGroundHeightAt(s.x, s.z, 4); lobbyPlayer.vy = 0; return { x: lobbyPlayer.pos.x, z: lobbyPlayer.pos.z }; },
   lobbyHold(keysObj, sec) {
     const dt = 1 / 60;
