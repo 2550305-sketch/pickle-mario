@@ -11756,6 +11756,7 @@ function updateLobbyCountdown(dt) {
     if (LOBBY_CD.pad && LOBBY_CD.pad.cdSprite) LOBBY_CD.pad.cdSprite.visible = false;
     LOBBY_CD.pad = pad; LOBBY_CD.t = 0; LOBBY_CD.live = true; LOBBY_CD.map = null;
     pad.cdShown = -1;
+    lobbyPads.forEach((p2) => { if (p2 !== pad && p2.cdSprite) p2.cdSprite.visible = false; });
     Sound.tick();
   }
   LOBBY_CD.t += dt;
