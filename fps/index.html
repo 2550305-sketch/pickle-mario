@@ -15692,33 +15692,31 @@ function updateAllForReviveTest(dt) {
 function updateReviveProgress(dt) {
   const S = G.survState;
   if (!S || S.phase !== 'down') return;
-  const t = now();
   const matesNear = (G.survMates || []).filter((m) => m.alive && Math.hypot(m.pos.x - G.player.pos.x, m.pos.z - G.player.pos.z) < 2.2);
   let holding = false, byName = null;
   if (matesNear.length) { holding = true; byName = matesNear[0].name; }
   if (!holding && G.input.use) { holding = true; byName = I18N.L('나', 'YOU'); }
   if (holding) {
-    if (S.reviveT > 0 && S.lastHold && t - S.lastHold > REVIVE_GRACE) S.reviveT = 0;   // 2초 넘게 끊기면 리셋
-    S.reviveT = Math.min(REVIVE_TIME, S.reviveT + dt);
-    S.lastHold = t;
+    S.gap = 0;
+    S.reviveT = Math.min(REVIVE_TIME, (S.reviveT || 0) + dt);
     S.holding = true; S.byName = byName;
   } else {
     S.holding = false;
-    if (S.reviveT > 0 && S.lastHold && t - S.lastHold > REVIVE_GRACE) S.reviveT = 0;
+    S.gap = (S.gap || 0) + dt;
+    if (S.gap >= REVIVE_GRACE) S.reviveT = 0;    // 2초 넘게 끊기면 처음(0%)으로
   }
-  const pct = clamp(S.reviveT / REVIVE_TIME, 0, 1) * 100;
+  const pct = clamp((S.reviveT || 0) / REVIVE_TIME, 0, 1) * 100;
   const bar = $('#reviveUi');
   if (bar) bar.classList.add('on');
   const fill = $('#rvFill');
-  if (fill) { fill.style.width = pct.toFixed(1) + '%'; fill.classList.toggle('reset', !holding && S.reviveT <= 0.01); }
+  if (fill) { fill.style.width = pct.toFixed(1) + '%'; fill.classList.toggle('reset', !holding && (S.reviveT || 0) <= 0.01); }
   const lbl = $('#rvLbl');
   if (lbl) lbl.textContent = holding
     ? I18N.L((S.byName || '팀원') + ' 부활 중… 꾹 유지', (S.byName || 'Teammate') + ' reviving… hold it')
     : I18N.L('부활 대기 — 꾹 눌러 주세요 (2초 끊기면 0%)', 'HOLD TO REVIVE (2s gap resets)');
   const tm = $('#rvTime');
-  if (tm) tm.textContent = S.reviveT.toFixed(1) + ' / ' + REVIVE_TIME.toFixed(1) + 's';
-  if (G.input.use && S.reviveT <= 0) { /* 시작 */ }
-  if (S.reviveT >= REVIVE_TIME) survivalRevive();
+  if (tm) tm.textContent = (S.reviveT || 0).toFixed(1) + ' / ' + REVIVE_TIME.toFixed(1) + 's';
+  if ((S.reviveT || 0) >= REVIVE_TIME) survivalRevive();
 }
 function survivalDown() {
   if (G.survState && G.survState.phase !== 'live') return;
