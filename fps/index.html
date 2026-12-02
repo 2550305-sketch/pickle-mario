@@ -17863,6 +17863,8 @@ function bindInput() {
         return;
       }
       if (e.code === 'KeyO') { e.preventDefault(); openWardrobe(); return; }
+      const cfEl = $('#confirm');
+      if (cfEl && !cfEl.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'NumpadEnter')) return;   // 확인창의 버튼이 Enter 를 받게
       if (e.code === 'Space') { e.preventDefault(); lobbyJump(); }
       if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); lobbyInteract(); }
       if (TRAIN.inside) {
