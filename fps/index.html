@@ -10324,8 +10324,6 @@ function buildSoloPad(idx, x, z) {
   const numTex = texFrom(numCv);
   const numSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: numTex, transparent: true, depthWrite: false }));
   numSprite.scale.set(1.15, 1.15, 1); numSprite.position.set(0, 1.45, 0); grp.add(numSprite);
-  const lbl = labelSprite(I18N.L('솔로 매치', 'SOLO MATCH'), color, 2.4);
-  lbl.position.set(0, 1.15, 0); lbl.scale.multiplyScalar(0.5); grp.add(lbl);
   // 카운트다운 스프라이트
   const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
   const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
@@ -11769,7 +11767,7 @@ function updateLobbyCountdown(dt) {
     const el = $('#lobbyCount');
     if (el) el.textContent = String(n);
     const wrap = $('#lobbyCountWrap');
-    if (wrap) wrap.classList.add('show');
+    if (wrap) wrap.classList.remove('show');
     popCountEl(el);
     Sound.tick();
   }
