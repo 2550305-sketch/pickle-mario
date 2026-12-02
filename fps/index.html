@@ -10332,8 +10332,9 @@ function openMatchSetup(pad) {
   $('#matchSetup').classList.add('show');
   document.body.classList.add('msOn');
   try { buildMapPreviews(); } catch (e) {}
+  try { updatePadBillboard(pad); } catch (e) {}
   try { Sound.ui(); } catch (e) {}
-  msRender();
+  msSetStep(0);
   return true;
 }
 function MSrandPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
