@@ -1251,8 +1251,9 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #killcam .kcBot{position:absolute;left:0;right:0;bottom:0;height:15vh;background:linear-gradient(0deg,rgba(6,2,8,.92),rgba(6,2,8,0))}
 #killcam .kcVig{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(255,30,70,.34)}
 #kcBar{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(10,6,14,.86);border:1px solid rgba(255,80,110,.45);box-shadow:0 10px 40px rgba(0,0,0,.6);max-width:94vw}
-#kcGun{width:88px;height:62px;flex:0 0 auto;border-radius:9px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
-#kcGun img{max-width:110%;max-height:110%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,180,120,.35))}
+#kcGun{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:18vh;width:150px;height:104px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+#kcGun img{max-width:118%;max-height:112%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,180,120,.35))}
+#kcGun .kcGunTag{position:absolute;left:8px;top:6px;font-size:8px;font-weight:900;letter-spacing:.2em;color:#ffb3c4;opacity:.85}
 #kcTxt{font-size:12.5px;font-weight:800;line-height:1.4;color:#ffeaf0}
 #kcTxt b{color:#ffb35c;font-size:14px}
 #kcTxt .kcGunName{color:#9fe9ff;font-weight:900}
@@ -1470,8 +1471,8 @@ body.downed #crosshair,body.downed #ammoWrap{opacity:0;visibility:hidden;transit
 <div id="killcam">
   <div class="kcTop"></div><div class="kcBot"></div><div class="kcVig"></div>
   <div id="kcTag">KILLCAM</div>
+  <div id="kcGun"><span class="kcGunTag">WEAPON</span></div>
   <div id="kcBar">
-    <div id="kcGun"></div>
     <div id="kcTxt"><b id="kcKiller">—</b> <span data-kc-verb>killed you</span><br><span class="kcGunName" id="kcGunName">—</span><span class="kcSub" id="kcSub"></span></div>
   </div>
 </div>
