@@ -1311,6 +1311,7 @@ body.touch #btnReviveHold{display:block}
 #biName{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(26px,6.4vw,58px);font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 0 22px rgba(255,255,255,.6),0 0 60px rgba(255,120,60,.65);line-height:1.02;text-align:center;padding:0 10px}
 #biSub{font-size:clamp(9px,1.5vw,11.5px);font-weight:800;letter-spacing:.38em;color:#cfe8f6;opacity:.9;text-align:center}
 body.cutOn #hud,body.cutOn #touchUI,body.cutOn #lobbyHint{opacity:0 !important;visibility:hidden !important}
+body.downed #crosshair,body.downed #ammoWrap{opacity:0;visibility:hidden;transition:opacity .2s}
 #biSkip{position:absolute;right:14px;bottom:calc(11vh + 10px);z-index:4;pointer-events:auto;cursor:pointer;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#8fb4cc;border:1px solid rgba(140,180,210,.35);border-radius:999px;padding:5px 10px;background:rgba(4,10,18,.55)}
 #victoryBanner{position:fixed;inset:0;z-index:50;display:none;pointer-events:none;align-items:center;justify-content:flex-start;flex-direction:column;gap:4px;padding-top:7vh;background:linear-gradient(180deg,rgba(2,5,10,.55),rgba(2,5,10,0) 38%)}
 #victoryBanner.on{display:flex}
@@ -15822,6 +15823,7 @@ function survivalDown() {
     G.localDown = true;
     S.phase = 'down';
     S.t = 0;
+    document.body.classList.add('downed');
     S.reviveT = 0;
     S.lastHold = now();
     updateLifeHud();
@@ -15859,8 +15861,8 @@ function updateSurvivalPlayerState(dt) {
     if (weaponRig) weaponRig.visible = false;
     const p = G.player.pos;
     const fwd = new THREE.Vector3(-Math.sin(G.player.yaw), 0, -Math.cos(G.player.yaw));
-    camera.position.set(p.x - fwd.x * 1.9, p.y + 1.15, p.z - fwd.z * 1.9);
-    camera.lookAt(p.x, p.y + 0.4, p.z);
+    camera.position.set(p.x - fwd.x * 3.4, p.y + 2.35, p.z - fwd.z * 3.4);
+    camera.lookAt(p.x, p.y + 0.5, p.z);
     updateReviveProgress(dt);
   }
 }
@@ -15869,6 +15871,7 @@ function survivalRevive() {
   const wasDown = S.phase === 'down';
   S.phase = 'live';
   S.reviveT = 0;
+  try { document.body.classList.remove('downed'); } catch (e) {}
   G.downed = false;
   G.localDown = false;
   const sp = safeSpawnPoint(G.player.pos.x, G.player.pos.z, G.player.radius, G.player.pos.y + 0.4);
@@ -17491,6 +17494,7 @@ function clearMatchEntities() {
   try { $('#bossIntro').classList.remove('on'); $('#biWrap').classList.remove('show'); } catch (e) {}
   try {
     ['#killcam', '#spectate', '#roundHud', '#downUi', '#reviveUi', '#victoryBanner'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('on'); });
+    document.body.classList.remove('downed');
     $('#hud').classList.remove('dim');
     if (weaponRig) weaponRig.visible = true;
   } catch (e) {}
