@@ -16585,7 +16585,7 @@ function startVictoryPose(team) {
     wm.position.set(0.02, -0.72, -0.1);
     g.userData.parts.armR.add(wm);
     g.userData.parts.carry = true;
-    const x = (i - (list.length - 1) / 2) * 1.7;
+    const x = (i - (list.length - 1) / 2) * 2.25;
     g.position.set(x, 0, 0);
     g.rotation.y = Math.PI;   // 카메라 쪽을 바라본다
     grp.add(g);
@@ -16595,7 +16595,7 @@ function startVictoryPose(team) {
   VICT.angle0 = 0.6;
   for (let k = 0; k < 14; k++) {
     const a = k * 0.45;
-    const cx2 = grp.position.x + Math.sin(a) * 5.0, cz2 = grp.position.z + Math.cos(a) * 5.0, cy2 = grp.position.y + 1.9;
+    const cx2 = grp.position.x + Math.sin(a) * 6.4, cz2 = grp.position.z + Math.cos(a) * 6.4, cy2 = grp.position.y + 2.15;
     const inside = world.colliders.some((col) => cx2 > col.minX - 0.3 && cx2 < col.maxX + 0.3 && cz2 > col.minZ - 0.3 && cz2 < col.maxZ + 0.3 && cy2 > col.minY && cy2 < col.maxY);
     if (!inside && cineRayClear(cx2, cy2, cz2, grp.position.x, grp.position.y + 1.1, grp.position.z)) { VICT.angle0 = a; break; }
   }
@@ -16613,9 +16613,9 @@ function updateVictory(dt) {
   VICT.camA += dt * 0.34;
   const grp = VICT.group;
   if (grp) {
-    const R = 5.0;
-    const a = (VICT.angle0 || 0) + Math.sin(VICT.camA * 0.6) * 0.55;
-    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 1.9 + Math.sin(VICT.t * 0.8) * 0.1, grp.position.z + Math.cos(a) * R);
+    const R = 6.4;
+    const a = (VICT.angle0 || 0) + Math.sin(VICT.camA * 0.6) * 0.5;
+    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 2.15 + Math.sin(VICT.t * 0.8) * 0.1, grp.position.z + Math.cos(a) * R);
     camera.lookAt(grp.position.x, grp.position.y + 1.2, grp.position.z);
     camera.fov = 48; camera.updateProjectionMatrix();
     VICT.models.forEach((m, i) => {
