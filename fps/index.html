@@ -1314,6 +1314,28 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #victoryBanner .vbTeam{font-size:13px;font-weight:900;letter-spacing:.24em;color:#9fe9ff}
 [data-lang="ko"] #matchSetup .msName,[data-lang="ko"] #kcTxt{letter-spacing:0}
 @media (max-height:520px){#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}#matchSetup .msCard .msThumb{aspect-ratio:2/1}#kcGun{width:60px;height:42px}#biWrap{bottom:12vh}}
+/* ===== v7 — 승리 포즈 3D 미리보기 ===== */
+#poseView{position:fixed;inset:0;z-index:82;display:none;align-items:center;justify-content:center;background:rgba(2,5,10,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:12px}
+#poseView.show{display:flex}
+.pvBox{width:min(720px,96vw);max-height:94vh;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid rgba(120,235,255,.38);background:linear-gradient(170deg,rgba(14,26,38,.98),rgba(6,10,18,.99));box-shadow:0 26px 80px rgba(0,0,0,.7)}
+.pvHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(120,190,220,.2)}
+.pvTag{font-size:9px;font-weight:900;letter-spacing:.28em;color:#7df0ff}
+.pvName{font-size:15px;font-weight:900;color:#fff}
+.pvHead button{margin-left:auto;border:1px solid rgba(140,180,210,.35);background:rgba(16,26,36,.9);color:#dff8ff;border-radius:9px;width:32px;height:28px;font-weight:900;cursor:pointer}
+.pvStage{position:relative;flex:1 1 auto;min-height:240px;background:radial-gradient(70% 80% at 50% 20%,rgba(56,140,190,.22),rgba(4,8,14,0) 70%),linear-gradient(180deg,rgba(10,18,28,.6),rgba(4,8,14,.9))}
+.pvStage canvas{display:block;width:100%;height:100%;min-height:240px}
+.pvBadge{position:absolute;left:10px;top:10px;font-size:8.5px;font-weight:900;letter-spacing:.16em;color:#9fe9ff;border:1px solid rgba(120,235,255,.4);background:rgba(4,10,18,.6);border-radius:999px;padding:4px 9px}
+.pvInfo{padding:10px 14px 12px;border-top:1px solid rgba(120,190,220,.18)}
+.pvDesc{font-size:11px;color:#b9d4e6;line-height:1.5;min-height:16px}
+.pvRow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.pvPrice{font-size:12px;font-weight:900;color:#ffd166;margin-right:auto}
+.pvBtn{border:1px solid rgba(120,235,255,.5);background:linear-gradient(180deg,rgba(20,54,74,.95),rgba(9,24,38,.95));color:#dff8ff;font-weight:900;font-size:12px;border-radius:10px;padding:9px 15px;cursor:pointer}
+.pvBtn.primary{background:linear-gradient(180deg,#1b7f9e,#0d4a66);border-color:#7df0ff}
+.pvBtn:disabled{opacity:.45;cursor:default}
+.pvNote{font-size:9.5px;color:#7fa8c8;margin-top:7px;line-height:1.45}
+.poseThumb{display:flex;align-items:center;justify-content:center;background:radial-gradient(60% 60% at 50% 40%,rgba(120,190,220,.18),rgba(6,12,20,.8))}
+.poseThumb img{width:100%;height:100%;object-fit:contain}
+.poseGlyph{color:#9fc4e2;opacity:.8}
 </style>
 
 </head>
@@ -1670,6 +1692,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
       <button data-wr="hat" class="on"><i data-icon="hat" data-size="13"></i> 모자 <b id="wrCntHat">20</b></button>
       <button data-wr="top"><i data-icon="shirt" data-size="13"></i> 상의 <b id="wrCntTop">20</b></button>
       <button data-wr="bottom"><i data-icon="pants" data-size="13"></i> 바지 <b id="wrCntBottom">20</b></button>
+      <button data-wr="pose"><i data-icon="rank" data-size="13"></i> 승리 포즈 <b id="wrCntPose">15</b></button>
     </div>
     <div class="wrSub" id="wrSub">코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지</div>
     <div class="wrGrid" id="wrGrid"></div>
@@ -1677,6 +1700,30 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
       <span id="wrEqNow">착용: —</span>
       <button id="wrSetBtn">세트 입기</button>
       <button id="wrClear">모두 벗기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7: 승리 포즈 3D 미리보기 (회색 마네킹) ================= -->
+<div id="poseView">
+  <div class="pvBox">
+    <div class="pvHead">
+      <span class="pvTag">POSE PREVIEW</span>
+      <span class="pvName" id="pvName">—</span>
+      <button id="pvClose" aria-label="close">✕</button>
+    </div>
+    <div class="pvStage">
+      <canvas id="pvCanvas"></canvas>
+      <div class="pvBadge">GRAY MANNEQUIN · 3D</div>
+    </div>
+    <div class="pvInfo">
+      <div class="pvDesc" id="pvDesc"></div>
+      <div class="pvRow">
+        <span class="pvPrice" id="pvPrice">—</span>
+        <button class="pvBtn" id="pvBuy">구매</button>
+        <button class="pvBtn primary" id="pvEquip">장착</button>
+      </div>
+      <div class="pvNote" id="pvNote">회색 마네킹이 포즈를 대신 보여줍니다 · 대전 5라운드 우승 때 이 포즈를 취해요</div>
     </div>
   </div>
 </div>
@@ -3538,7 +3585,8 @@ const ADMIN_ARMOR_CHEST = 'adm_chest';
 const OUTFIT_SLOTS = [
   { id: 'hat', label: '모자', en: 'HATS', icon: 'hat' },
   { id: 'top', label: '상의', en: 'TOPS', icon: 'shirt' },
-  { id: 'bottom', label: '바지', en: 'PANTS', icon: 'pants' }
+  { id: 'bottom', label: '바지', en: 'PANTS', icon: 'pants' },
+  { id: 'pose', label: '승리 포즈', en: 'POSES', icon: 'rank' }
 ];
 
 /* 기하 프리미티브:  t: b(상자) c(원기둥) k(원뿔) o(구) r(토러스)
@@ -4490,6 +4538,169 @@ function armorHpBonusFor(acc) {
   return o.top === ADMIN_ARMOR_CHEST ? 120 : 0;
 }
 const currentArmorBonus = () => armorHpBonusFor(currentAccount());
+/* ============================================================
+   v7 — 승리 포즈 15종 (옷 상점 4번째 탭)
+   · 대전 5라운드 우승 연출에서 장착한 포즈를 취한다
+   · 상점에서 누르면 회색 마네킹 아바타가 3D로 그 포즈를 보여준다
+   ============================================================ */
+const POSES = [
+  { id: 'pose_salute', name: '경례', en: 'Salute', price: 700, desc: '똑바로 선 채 오른손을 관자놀이로 · 위엄 있는 마무리', key: 'salute' },
+  { id: 'pose_shoulder', name: '어깨 총', en: 'Shoulder Carry', price: 650, desc: '총을 어깨에 걸치고 한 손은 허리에', key: 'shoulder' },
+  { id: 'pose_airfire', name: '공중 발사', en: 'Air Fire', price: 900, desc: '뛰어오르며 양손으로 하늘에 갈기는 사격', key: 'airfire' },
+  { id: 'pose_gladiator', name: '검투사', en: 'Gladiator', price: 850, desc: '다리를 벌리고 양팔을 치켜든 투기장 포즈', key: 'gladiator' },
+  { id: 'pose_dance', name: '승리 댄스', en: 'Victory Dance', price: 1100, desc: '리듬 타는 힙과 번갈아 드는 팔', key: 'dance' },
+  { id: 'pose_crouchaim', name: '웅크려 조준', en: 'Crouch Aim', price: 700, desc: '낮게 앉아 정면을 겨누는 준비 자세', key: 'crouchaim' },
+  { id: 'pose_flip', name: '공중제비 착지', en: 'Backflip Landing', price: 1200, desc: '한 바퀴 돌아 착지하며 무릎을 굽히는 포즈', key: 'flip' },
+  { id: 'pose_vjump', name: '만세 점프', en: 'Victory Jump', price: 800, desc: '두 팔을 번쩍 들고 제자리 점프', key: 'vjump' },
+  { id: 'pose_flex', name: '근육 자랑', en: 'Flex', price: 750, desc: '양팔을 구부려 이두근을 과시', key: 'flex' },
+  { id: 'pose_kneel', name: '한쪽 무릎', en: 'Knee Slide', price: 950, desc: '한쪽 무릎을 꿇고 총을 바닥에 짚는 포즈', key: 'kneel' },
+  { id: 'pose_twirl', name: '권총 돌리기', en: 'Pistol Twirl', price: 1000, desc: '손가락 위에서 총을 돌리는 묘기', key: 'twirl' },
+  { id: 'pose_taunt', name: '도발 손짓', en: 'Taunt', price: 600, desc: '손바닥을 위로 젖혀 “덤벼” 하는 도발', key: 'taunt' },
+  { id: 'pose_cross', name: '팔짱', en: 'Cross Arms', price: 600, desc: '팔을 척척 껴서 여유 있게 서기', key: 'cross' },
+  { id: 'pose_point', name: '적 지목', en: 'Point', price: 650, desc: '정면을 손가락으로 가리키며 압박', key: 'point' },
+  { id: 'pose_cheer', name: '만세 환호', en: 'Cheer', price: 850, desc: '양팔 만세 + 통통 튀는 환호', key: 'cheer' }
+];
+const POSE_BY_ID = {};
+POSES.forEach((p) => { POSE_BY_ID[p.id] = p; });
+const poseById = (id) => (id && POSE_BY_ID[id]) || null;
+const FUTURE_POSE = ['pose_shoulder', 'pose_cheer', 'pose_cross', 'pose_salute', 'pose_gladiator', 'pose_vjump'];
+const POSE_DESC_EN = {
+  salute: 'Stand tall and snap a hand to the temple', shoulder: 'Rifle over the shoulder, hand on the hip',
+  airfire: 'Leap and empty the mag into the sky', gladiator: 'Wide stance, both arms raised like an arena champion',
+  dance: 'Hip-swaying victory groove', crouchaim: 'Low crouch, aiming straight ahead',
+  flip: 'A full backflip into a knee-bent landing', vjump: 'Both arms up in a victory jump',
+  flex: 'Double-biceps flex', kneel: 'One knee down, rifle planted on the floor',
+  twirl: 'Spin the rifle on one hand', taunt: 'Curl a hand: “bring it”',
+  cross: 'Arms crossed, cool and calm', point: 'Point straight at the enemy', cheer: 'Both arms up, bouncing cheers'
+};
+function accountPose(acc) {
+  const o = (acc && acc.outfit) || {};
+  return poseById(o.pose) ? o.pose : 'pose_shoulder';
+}
+function poseOwned(acc, id) {
+  if (!acc) return false;
+  if (isAdminAccount(acc)) return true;
+  return (acc.ownedPoses || []).indexOf(id) >= 0;
+}
+/* 포즈를 휴머노이드 파츠에 적용한다. 리턴값 = 루트 높이 보정/회전 */
+function applyPoseToParts(p, id, t) {
+  const out = { lift: 0, spin: 0, yaw: 0 };
+  if (!p) return out;
+  poseHumanoid(p, 0, 0, { carry: true });
+  const b = p.base || {};
+  const pose = poseById(id) || POSE_BY_ID[typeof id === 'string' && id.indexOf('pose_') === 0 ? id : 'pose_shoulder'];
+  const k = pose ? pose.key : 'shoulder';
+  const T0 = t || 0;
+  const wave = Math.sin(T0 * 2.2);
+  const reset = () => {
+    p.legL.rotation.set(b.legL || 0, 0, 0);
+    p.legR.rotation.set(b.legR || 0, 0, 0);
+    p.armL.rotation.set(b.armL || 0, 0, b.armLz || 0);
+    p.armR.rotation.set(b.armR || 0, 0, b.armRz || 0);
+    p.torso.rotation.set(0, 0, 0);
+    p.head.rotation.set(0, Math.sin(T0 * 0.7) * 0.06, 0);
+  };
+  reset();
+  switch (k) {
+    case 'salute':
+      p.armR.rotation.x = -0.55; p.armR.rotation.z = -1.95;
+      p.armL.rotation.x = -0.06; p.armL.rotation.z = 0.08;
+      p.torso.rotation.x = -0.03;
+      break;
+    case 'shoulder':
+      p.armR.rotation.x = -1.22; p.armR.rotation.z = -0.42;
+      p.armL.rotation.x = -0.34; p.armL.rotation.z = 0.82;
+      p.torso.rotation.z = 0.04;
+      out.lift = 0.02 + wave * 0.01;
+      break;
+    case 'airfire':
+      out.lift = 0.42 + Math.abs(Math.sin(T0 * 2)) * 0.12;
+      p.armL.rotation.x = -2.5; p.armL.rotation.z = 0.38;
+      p.armR.rotation.x = -2.5; p.armR.rotation.z = -0.38;
+      p.legL.rotation.x = 0.9; p.legR.rotation.x = -0.55;
+      p.torso.rotation.x = -0.16;
+      break;
+    case 'gladiator':
+      p.armL.rotation.x = -0.6; p.armL.rotation.z = 1.55;
+      p.armR.rotation.x = -0.6; p.armR.rotation.z = -1.55;
+      p.legL.rotation.z = 0.2; p.legR.rotation.z = -0.2;
+      p.torso.rotation.x = -0.08;
+      break;
+    case 'dance':
+      p.armL.rotation.x = -2.1 + Math.sin(T0 * 4) * 0.5; p.armL.rotation.z = 0.5;
+      p.armR.rotation.x = -2.1 - Math.sin(T0 * 4) * 0.5; p.armR.rotation.z = -0.5;
+      p.torso.rotation.z = Math.sin(T0 * 4) * 0.18;
+      p.torso.rotation.y = Math.sin(T0 * 4) * 0.14;
+      out.lift = Math.abs(Math.sin(T0 * 4)) * 0.09;
+      p.legL.rotation.x = Math.sin(T0 * 4) * 0.3; p.legR.rotation.x = -Math.sin(T0 * 4) * 0.3;
+      break;
+    case 'crouchaim':
+      out.lift = -0.3;
+      p.legL.rotation.x = 1.15; p.legR.rotation.x = 0.55; p.legL.rotation.z = 0.16; p.legR.rotation.z = -0.16;
+      p.torso.rotation.x = 0.3;
+      p.armR.rotation.x = -1.5; p.armL.rotation.x = -1.62; p.armL.rotation.z = 0.34;
+      break;
+    case 'flip': {
+      const cyc = (T0 % 2.4) / 2.4;
+      const spinK = clamp(cyc / 0.62, 0, 1);
+      out.spin = -Math.PI * 2 * (1 - Math.pow(1 - spinK, 2));
+      out.lift = Math.sin(clamp(cyc / 0.62, 0, 1) * Math.PI) * 0.55;
+      if (cyc < 0.62) { p.legL.rotation.x = 1.3; p.legR.rotation.x = 1.3; p.armL.rotation.x = -1.2; p.armR.rotation.x = -1.2; }
+      else { out.lift = -0.16; p.legL.rotation.x = 0.9; p.legR.rotation.x = 0.4; p.torso.rotation.x = 0.28; p.armL.rotation.x = -0.9; p.armR.rotation.x = -0.5; }
+      break;
+    }
+    case 'vjump':
+      out.lift = Math.abs(Math.sin(T0 * 2.6)) * 0.34;
+      p.armL.rotation.x = -2.6; p.armL.rotation.z = 0.42;
+      p.armR.rotation.x = -2.6; p.armR.rotation.z = -0.42;
+      p.legL.rotation.x = -0.2; p.legR.rotation.x = 0.2;
+      break;
+    case 'flex':
+      p.armL.rotation.x = -1.55; p.armL.rotation.z = 1.0;
+      p.armR.rotation.x = -1.55; p.armR.rotation.z = -1.0;
+      p.torso.rotation.x = -0.1;
+      out.lift = 0.02;
+      break;
+    case 'kneel':
+      out.lift = -0.36;
+      p.legL.rotation.x = 1.4; p.legR.rotation.x = -0.35;
+      p.torso.rotation.x = 0.16;
+      p.armR.rotation.x = -0.55; p.armL.rotation.x = -0.2;
+      break;
+    case 'twirl':
+      p.armR.rotation.x = -1.5; p.armR.rotation.z = -0.18;
+      p.armL.rotation.x = -0.3; p.armL.rotation.z = 0.86;
+      p.armR.rotation.y = T0 * 7;
+      p.head.rotation.x = 0.16;
+      break;
+    case 'taunt':
+      p.armR.rotation.x = -1.7 + Math.sin(T0 * 6) * 0.22;
+      p.armR.rotation.z = -0.2;
+      p.armL.rotation.z = 0.75;
+      p.torso.rotation.z = 0.08;
+      p.head.rotation.x = -0.08;
+      break;
+    case 'cross':
+      p.armL.rotation.x = -1.05; p.armL.rotation.z = 1.02;
+      p.armR.rotation.x = -1.05; p.armR.rotation.z = -1.02;
+      p.torso.rotation.x = 0.04;
+      break;
+    case 'point':
+      p.armR.rotation.x = -1.62; p.armR.rotation.z = -0.1;
+      p.armL.rotation.z = 0.8;
+      p.torso.rotation.y = 0.14;
+      p.head.rotation.y = 0.12;
+      break;
+    case 'cheer':
+      out.lift = Math.abs(Math.sin(T0 * 3)) * 0.2;
+      p.armL.rotation.x = -2.7; p.armL.rotation.z = 0.7;
+      p.armR.rotation.x = -2.7; p.armR.rotation.z = -0.7;
+      break;
+    default: break;
+  }
+  return out;
+}
+
 
 /* ---------------- 옷 3D 파츠 ----------------
    사람 모형 좌표계에 맞춰 상자·원기둥·원뿔을 조립한다 */
@@ -8135,6 +8346,8 @@ const G = {
   wave: 0, waveState: 'idle', waveTimer: 0, pendingSpawns: [], waveKills: 0,
   survT: 0, survRisk: 1, spawnCd: 0, bossWave: 0, medkitCd: 0, pickups: [],
   duelOpt: '1v1', duel: null, respawnT: 0, localDown: false, invuln: 0,
+  spec: null, survLives: 3, survMates: [], downed: false, revive: null, survMatesWanted: 0, padMode: 'solo',
+  cut: null,
   timeLeft: 60, combo: 0, comboT: 0, bestCombo: 0,
   enemies: [], projectiles: [], targets: [],
   runMoney: 0, runGold: 0,
@@ -8557,6 +8770,7 @@ function fbWhen(iso) {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (PV.open) { closePosePreview(); return true; }
   if (MS.open) { closeMatchSetup(); return true; }
   if (FB.open) { closeFeedback(); return true; }
   const ca = $('#cloudAcc');
@@ -10512,6 +10726,8 @@ function msDrawRoulette() {
   c.fillText(r.done ? 'MAP' : 'MAP', cx, cy + 1);
 }
 function msStartRoulette() {
+  // 아직 투표하지 않은 참가자(봇)는 이 순간 무작위로 한 표를 낸다
+  MS.voters.forEach((v) => { if (!v.vote) v.vote = MS.randMap(); });
   const tally = {};
   MS.voters.forEach((v) => { if (v.vote) tally[v.vote] = (tally[v.vote] || 0) + 1; });
   let ids = Object.keys(tally);
@@ -11818,6 +12034,201 @@ function clearOutfits() {
   toast('옷을 모두 벗었어요');
   refreshWornOutfits();
 }
+/* ---- 승리 포즈 탭 · 회색 마네킹 3D 미리보기 ---- */
+const PV = { open: false, id: null, raf: 0, t: 0 };
+const POSE_THUMBS = {};
+let POSE3D = null;
+function ensurePose3D() {
+  if (POSE3D) return POSE3D;
+  let r = null;
+  try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
+  cam.position.set(0, 1.35, 4.2); cam.lookAt(0, 1.05, 0);
+  const hemi = new THREE.HemisphereLight(0xdfe9f5, 0x1a2230, 1.35); sc.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(Math.cos(0.8) * 4, 5, Math.sin(0.8) * 4); sc.add(key);
+  const rim = new THREE.DirectionalLight(0x8fc8ff, 1.2); rim.position.set(-3, 2.5, -3); sc.add(rim);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.06, 40), new THREE.MeshStandardMaterial({ color: 0x2a3240, metalness: 0.5, roughness: 0.5 }));
+  disc.position.y = 0.03; sc.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.02, 6, 40), new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.55 }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.07; sc.add(ring);
+  // 회색 마네킹 (기본 회색 아바타)
+  const gray = {
+    skin: 0x9aa0a8, suit: 0x8c929b, suit2: 0x767c85, plate: 0xa3a9b2, pants: 0x81878f,
+    boot: 0x5d636b, dark: 0x4d535a, accent: 0xc8ced6, glow: 0xd6dce4, visor: 0x3a4048
+  };
+  const body = buildHumanoid({ scale: 1.02, bulk: 1.0, backpack: false, pistol: false, rifle: false, fine: true, pal: gray });
+  const wm = buildWeaponModel('ar');
+  wm.scale.setScalar(1.1);
+  wm.position.set(0.02, -0.72, -0.1);
+  const parts = body.userData.parts;
+  parts.armR.add(wm);
+  parts.carry = true;
+  sc.add(body);
+  POSE3D = { r, sc, cam, body, parts, wm, t: 0 };
+  return POSE3D;
+}
+function renderPoseFrame(t) {
+  const P = ensurePose3D();
+  if (!P) return;
+  const id = PV.id || 'pose_shoulder';
+  const pose = applyPoseToParts(P.parts, id, t);
+  P.body.position.y = pose.lift;
+  P.body.rotation.y = Math.PI + Math.sin(t * 0.35) * 0.22;
+  P.body.rotation.x = 0;
+  if (pose.spin) P.body.rotation.x = pose.spin;
+  const size = P.r.domElement;
+  P.r.render(P.sc, P.cam);
+}
+function poseViewLoop() {
+  if (!PV.open) return;
+  const P = ensurePose3D();
+  if (!P) return;
+  PV.t += 1 / 60;
+  renderPoseFrame(PV.t);
+  PV.raf = requestAnimationFrame(poseViewLoop);
+}
+function openPosePreview(id) {
+  const acc = currentAccount();
+  const pose = poseById(id);
+  if (!acc || !pose) return false;
+  PV.open = true; PV.id = id; PV.t = 0;
+  $('#poseView').classList.add('show');
+  document.body.classList.add('poseOn');
+  $('#pvName').textContent = I18N.L(pose.name, pose.en);
+  $('#pvDesc').textContent = I18N.L(pose.desc, POSE_DESC_EN[pose.key] || pose.en + ' victory pose');
+  const note = $('#pvNote');
+  if (note) note.textContent = I18N.L('회색 마네킹이 포즈를 대신 보여줍니다 · 대전 5라운드 우승 때 이 포즈를 취해요', 'A gray mannequin shows the motion · your team strikes this pose when it wins 5 rounds');
+  const owned = poseOwned(acc, id);
+  const worn = accountPose(acc) === id;
+  $('#pvPrice').textContent = owned ? (worn ? I18N.L('장착 중', 'EQUIPPED') : I18N.L('보유', 'OWNED')) : '₵ ' + fmt(pose.price);
+  const buy = $('#pvBuy'), eq = $('#pvEquip');
+  if (buy) { buy.style.display = owned ? 'none' : ''; buy.disabled = acc.money < pose.price; buy.textContent = I18N.L('구매 ₵ ' + fmt(pose.price), 'BUY ₵ ' + fmt(pose.price)); }
+  if (eq) { eq.style.display = owned ? '' : 'none'; eq.textContent = worn ? I18N.L('장착 중', 'EQUIPPED') : I18N.L('장착', 'EQUIP'); eq.disabled = worn; }
+  const P = ensurePose3D();
+  if (P) {
+    const cv = $('#pvCanvas');
+    if (cv) { P.r.setSize(cv.clientWidth || 360, cv.clientHeight || 460, false); P.r.domElement.style.width = '100%'; P.r.domElement.style.height = '100%'; }
+  }
+  setTimeout(() => {
+    const P2 = ensurePose3D();
+    if (!P2) return;
+    const cv = $('#pvCanvas');
+    if (cv) { P2.r.setSize(cv.clientWidth || 360, cv.clientHeight || 460, false); P2.cam.aspect = (cv.clientWidth || 360) / (cv.clientHeight || 460); P2.cam.updateProjectionMatrix(); }
+    if (cv && P2.r.domElement.parentNode !== cv.parentNode) { cv.replaceWith(P2.r.domElement); P2.r.domElement.id = 'pvCanvas'; P2.r.domElement.style.width = '100%'; P2.r.domElement.style.height = '100%'; P2.r.domElement.style.display = 'block'; }
+  }, 30);
+  cancelAnimationFrame(PV.raf);
+  poseViewLoop();
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closePosePreview() {
+  if (!PV.open) return;
+  PV.open = false;
+  cancelAnimationFrame(PV.raf);
+  $('#poseView').classList.remove('show');
+  document.body.classList.remove('poseOn');
+  if (WR.open) renderWardrobe();
+}
+function buyPose(id) {
+  const acc = currentAccount();
+  const pose = poseById(id);
+  if (!acc || !pose) return false;
+  if (poseOwned(acc, id)) return equipPose(id);
+  if (acc.money < pose.price) { Sound.deny(); toast(I18N.L('돈이 부족해요', 'Not enough coins') + ' · ₵ ' + fmt(pose.price), 'warn'); return false; }
+  askConfirm(I18N.L('승리 포즈를 살까요?', 'Buy this victory pose?'), `${I18N.L(pose.name, pose.en)} · ₵ ${fmt(pose.price)}` + I18N.L(' — 계정에 영구 보관되고 대전 우승 연출에서 사용됩니다.', ' — stored on your account and used when your team wins.'), () => {
+    acc.money -= pose.price;
+    acc.ownedPoses = acc.ownedPoses || [];
+    acc.ownedPoses.push(id);
+    acc.outfit = acc.outfit || {};
+    acc.outfit.pose = id;
+    saveDB();
+    Sound.buy();
+    toast(I18N.L(pose.name + ' 구매 완료 · 장착했어요', pose.en + ' purchased · equipped'), 'good');
+    renderWardrobe();
+    if (PV.open) openPosePreview(id);
+  }, I18N.L('구매', 'BUY'));
+  return true;
+}
+function equipPose(id) {
+  const acc = currentAccount();
+  const pose = poseById(id);
+  if (!acc || !pose) return false;
+  if (!poseOwned(acc, id)) return buyPose(id);
+  acc.outfit = acc.outfit || {};
+  const same = acc.outfit.pose === id;
+  acc.outfit.pose = same ? '' : id;
+  saveDB();
+  Sound.ui();
+  toast(same ? I18N.L(pose.name + ' 포즈 해제', pose.en + ' unequipped') : I18N.L(pose.name + ' 포즈 장착!', pose.en + ' equipped!'), same ? 'warn' : 'good');
+  if (WR.open) renderWardrobe();
+  if (PV.open) openPosePreview(id);
+  return true;
+}
+function renderPoseTab(acc, grid, worn) {
+  grid.innerHTML = '';
+  POSES.forEach((pose) => {
+    const owned = poseOwned(acc, pose.id);
+    const eq = worn.pose === pose.id;
+    const card = document.createElement('div');
+    card.className = 'wCard wrCard poseCard' + (owned ? ' owned' : ' locked') + (eq ? ' equipped' : '');
+    card.dataset.pose = pose.id;
+    const thumb = POSE_THUMBS[pose.id];
+    card.innerHTML = `
+      <div class="wThumb poseThumb">${thumb ? `<img src="${thumb}" alt="${pose.en}" draggable="false" />` : `<span class="poseGlyph">${svgIcon('rank', 26)}</span>`}</div>
+      <div class="wInfo">
+        <div class="wName">${I18N.L(pose.name, pose.en)}<span class="tag2">${I18N.L('포즈', 'POSE')}</span></div>
+        <div class="wSub">${pose.desc}</div>
+      </div>
+      <div class="wAct">
+        <div class="wPrice ${!owned && acc.money < pose.price ? 'no' : ''}">${owned ? (eq ? I18N.L('장착 중', 'EQUIPPED') : I18N.L('보유', 'OWNED')) : '₵ ' + fmt(pose.price)}</div>
+        <button class="wBtn ${eq ? 'on' : owned ? 'eq' : 'buy'}">${eq ? I18N.L('장착 중', 'EQUIPPED') : owned ? I18N.L('장착', 'EQUIP') : I18N.L('보기 · 구매', 'PREVIEW')}</button>
+      </div>`;
+    card.addEventListener('click', (ev) => { ev.stopPropagation(); openPosePreview(pose.id); });
+    const btn = card.querySelector('.wBtn');
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openPosePreview(pose.id); });
+    grid.appendChild(card);
+  });
+  const eq = $('#wrEqNow');
+  const cur = poseById(worn.pose) || poseById('pose_shoulder');
+  if (eq) eq.textContent = I18N.L('장착 포즈: ', 'POSE: ') + I18N.L(cur.name, cur.en);
+  setTimeout(ensurePoseThumbs, 40);
+}
+function ensurePoseThumbs() {
+  if (ensurePoseThumbs.busy) return;
+  ensurePoseThumbs.busy = true;
+  const P = ensurePose3D();
+  if (!P) { ensurePoseThumbs.busy = false; return; }
+  const list = POSES.filter((p) => !POSE_THUMBS[p.id]);
+  if (!list.length) { ensurePoseThumbs.busy = false; return; }
+  const i = list[0];
+  const prevW = P.r.domElement.width, prevH = P.r.domElement.height;
+  try {
+    P.r.setSize(180, 250, false);
+    P.cam.aspect = 180 / 250; P.cam.updateProjectionMatrix();
+    PV.id = i.id;
+    const pose = applyPoseToParts(P.parts, i.id, 1.1);
+    P.body.position.y = pose.lift; P.body.rotation.x = pose.spin || 0; P.body.rotation.y = Math.PI;
+    P.r.render(P.sc, P.cam);
+    POSE_THUMBS[i.id] = P.r.domElement.toDataURL('image/png');
+  } catch (e) {}
+  ensurePoseThumbs.busy = false;
+  if (WR.open && WR.slot === 'pose') renderWardrobe();
+  if (POSES.some((p) => !POSE_THUMBS[p.id])) setTimeout(ensurePoseThumbs, 30);
+}
+function bindPoseUI() {
+  const close = $('#pvClose');
+  if (close) close.addEventListener('click', (e) => { e.stopPropagation(); closePosePreview(); });
+  const el = $('#poseView');
+  if (el) el.addEventListener('click', (e) => { if (e.target === el) closePosePreview(); });
+  const buy = $('#pvBuy');
+  if (buy) buy.addEventListener('click', (e) => { e.stopPropagation(); if (PV.id) buyPose(PV.id); });
+  const eq = $('#pvEquip');
+  if (eq) eq.addEventListener('click', (e) => { e.stopPropagation(); if (PV.id) equipPose(PV.id); });
+}
+
 function renderWardrobe() {
   const acc = currentAccount();
   const grid = $('#wrGrid');
@@ -11828,8 +12239,9 @@ function renderWardrobe() {
   $$('#wrTabs button').forEach((b) => b.classList.toggle('on', b.dataset.wr === slot));
   OUTFIT_SLOTS.forEach((s) => {
     const el = $('#wrCnt' + s.id.charAt(0).toUpperCase() + s.id.slice(1));
-    if (el) el.textContent = String(outfitsOfSlot(s.id).filter((o) => outfitVisible(acc, o)).length);
+    if (el) el.textContent = String(s.id === 'pose' ? POSES.length : outfitsOfSlot(s.id).filter((o) => outfitVisible(acc, o)).length);
   });
+  if (slot === 'pose') { renderPoseTab(acc, grid, worn); return; }
   const list = outfitsOfSlot(slot).filter((o) => outfitVisible(acc, o));
   grid.innerHTML = '';
   list.forEach((o) => {
@@ -14796,10 +15208,13 @@ function setupDuel(cfg) {
     label: (DUEL_OPTS[cfg.opt] ? DUEL_OPTS[cfg.opt].label : '1대1'),
     freeForAll: !(DUEL_OPTS[cfg.opt] && DUEL_OPTS[cfg.opt].teams),
     fighters: [], feed: [], timeLeft: DUEL_TIME, target: DUEL_TARGET_KILLS,
-    over: false, hudT: 0, online: !!cfg.online, myId: cfg.myId || null
+    over: false, hudT: 0, online: !!cfg.online, myId: cfg.myId || null,
+    round: 1, totalRounds: 5, roundSeconds: 90, roundTime: 90, roundState: 'live',
+    roundWinner: null, roundEndT: 0, wins: [0, 0], finished: false, finalWinnerTeam: null
   };
   (cfg.fighters || []).forEach((c, i) => {
     const f = makeFighter(Object.assign({}, c, { color: c.color === undefined ? DUEL_COLORS[i % 4] : c.color }));
+    f.wid = c.wid || (f.isPlayer ? (G.weapon ? G.weapon.id : 'ar') : ['ar', 'smg', 'shotgun', 'sniper'][i % 4]);
     G.duel.fighters.push(f);
     if (f.model) scene.add(f.model);
   });
@@ -14815,16 +15230,26 @@ function setupDuel(cfg) {
     G.player.yaw = Math.atan2(-cx, -cz); G.player.pitch = -0.02;
   }
   G.localDown = false; G.respawnT = 0; G.invuln = 1.6;
+  G.spec = null;
   $('#scorePanel').classList.add('on');
   $('#killFeed').classList.add('on');
-  $('#sbTitle').textContent = '목표 ' + DUEL_TARGET_KILLS + '킬';
-  $('#sbTime').textContent = fmtTime(DUEL_TIME);
+  $('#roundHud').classList.add('on');
+  $('#sbTitle').textContent = I18N.L('라운드 1/5', 'ROUND 1/5');
+  $('#sbTime').textContent = fmtTime(90);
   updateDuelHUD(0.3);
-  bigMsg((cfg.online ? '온라인 ' : 'AI 봇 ') + G.duel.label + ' 대전 시작!', 1700);
-  showBanner(G.duel.label + ' · ' + G.duel.target + '킬');
+  bigMsg((cfg.online ? I18N.L('온라인 ', 'Online ') : I18N.L('AI 봇 ', 'AI bot ')) + G.duel.label + I18N.L(' 대전 시작!', ' duel started!'), 1700);
+  showBanner(G.duel.label + I18N.L(' · 5라운드', ' · 5 rounds'));
   Sound.waveStart();
 }
 
+function duelSyncRound() {
+  /* 라운드 상태는 사망/리스폰 중계로 각 클라이언트가 같은 시점에 판정한다.
+     호스트가 라운드를 넘길 때 HUD 를 즉시 갱신하기 위한 훅. */
+  const D = G.duel; if (!D) return;
+  const rv = $('#rVal'); if (rv) rv.textContent = D.round + ' / ' + D.totalRounds;
+  const sc = duelTeamScore();
+  const rs = $('#rScore'); if (rs) rs.textContent = sc[0] + ' : ' + sc[1];
+}
 function startBotDuel() {
   const opt = DUEL_OPTS[G.duelOpt] ? G.duelOpt : '1v1';
   const n = DUEL_OPTS[opt].n;
@@ -14965,7 +15390,7 @@ function updateBotFighter(b, dt) {
   }
 }
 
-/* ---- 피해 · 사망 · 리스폰 ---- */
+/* ---- 피해 · 사망 · 라운드 (v7 — 대전은 라운드 내 부활 없음) ---- */
 function damageFighter(f, dmg, head, by) {
   if (!f || !f.alive || G.phase !== 'playing') return;
   if (f.invuln > 0) return;
@@ -14991,28 +15416,151 @@ function damageFighter(f, dmg, head, by) {
 function fighterDown(f, by) {
   if (!f.alive) return;
   f.alive = false; f.hp = 0; f.deaths++;
-  f.respawnT = 2.5;
+  f.diedAt = now();
+  f.respawnT = 0;
   if (f.model) {
     f.model.visible = false;
     FX.explode(new THREE.Vector3(f.pos.x, f.pos.y + 1.1, f.pos.z), f.color);
   }
-  if (by && by.id !== f.id) {
-    const killer = fighterById(by.id);
-    if (killer) killer.kills++;
+  const killer = by ? (fighterById(by.id) || (by.id ? by : null)) : null;
+  if (killer && killer.id !== f.id) {
+    const kf = fighterById(killer.id);
+    if (kf) kf.kills++;
   }
   addKillFeed(by ? by.name : '환경', f.name, !!(by && by.isPlayer));
   Sound.kill();
-  if (f.isPlayer) {
-    G.localDown = true; G.respawnT = 2.5;
-    G.input.fire = false;
-    if (G.ammo > 0) G.ammo = Math.max(0, G.ammo);
-    $('#respawnMsg').classList.add('on');
-    $('#respawnMsg').innerHTML = '다운! 리스폰 대기 <b id="respNum">2.5</b>초';
-    G.shake = 1;
-  }
+  if (f.isPlayer) duelLocalDeath(by || null);
   if (G.duel && G.duel.online) netSendDeath(f, by);
   updateDuelHUD(0.2);
-  checkDuelEnd();
+  duelCheckRoundEnd();
+}
+/* 플레이어가 대전에서 죽었을 때 — 1초 뒤 킬캠 → 팀 관전 */
+function duelLocalDeath(by) {
+  const D = G.duel; if (!D) return;
+  G.localDown = true;
+  G.input.fire = false;
+  G.spec = { phase: 'fall', t: 0, killerId: by && by.id ? by.id : null, killerName: (by && by.name) || '—', killerWid: (by && by.wid) || null, mateIdx: 0, camYaw: G.player.yaw, camPitch: G.player.pitch };
+  const me = localFighter();
+  if (me) G.spec.victimPos = me.pos.clone();
+  $('#kcKiller').textContent = (by && by.name) || I18N.L('환경', 'THE ARENA');
+  const wid = (by && by.wid) || 'ar';
+  const w = weaponById(wid) || weaponById('ar');
+  $('#kcGunName').textContent = I18N.L(w.name, weaponEn(wid) || w.name);
+  $('#kcSub').textContent = I18N.L('무기 · ' + w.name, 'Weapon · ' + weaponEn(wid));
+  const img = WEAPON_THUMBS[wid];
+  $('#kcGun').innerHTML = img ? `<img src="${img}" alt="">` : '';
+  $('#kcGun').style.borderColor = hex6(w.color);
+  $('#killcam').classList.remove('on');
+  $('#spectate').classList.remove('on');
+  if (weaponRig) weaponRig.visible = false;
+  $('#hud').classList.add('dim');
+  G.shake = 1;
+}
+function duelKillerFighter() {
+  const D = G.duel, s = G.spec;
+  if (!D || !s) return null;
+  return D.fighters.find((f) => f.id === s.killerId) || null;
+}
+function duelAliveMates() {
+  const D = G.duel; if (!D) return [];
+  const me = localFighter(); if (!me) return [];
+  return D.fighters.filter((f) => f !== me && f.alive && (D.freeForAll ? false : f.team === me.team));
+}
+function duelAliveEnemies() {
+  const D = G.duel; if (!D) return [];
+  const me = localFighter(); if (!me) return [];
+  return D.fighters.filter((f) => f !== me && f.alive && (D.freeForAll ? true : f.team !== me.team));
+}
+function updateSpectator(dt) {
+  const s = G.spec;
+  if (!s || !G.duel) return;
+  s.t += dt;
+  const D = G.duel;
+  const me = localFighter();
+  const eye = new THREE.Vector3();
+  if (s.phase === 'fall') {
+    // 쓰러지는 시점 (1초)
+    const k = clamp(s.t / 1.0, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    const p = (me && me.pos) || G.player.pos;
+    camera.position.set(p.x, p.y + lerp(1.68, 0.4, e), p.z);
+    camera.rotation.set(lerp(G.player.pitch, -0.5, e), G.player.yaw, lerp(0, 1.1, e));
+    if (s.t >= 1.0) {
+      s.phase = 'kill'; s.t = 0;
+      const kf = duelKillerFighter();
+      s.killerPos = kf ? kf.pos.clone() : null;
+      s.killerYaw = kf ? kf.yaw : G.player.yaw;
+      $('#killcam').classList.add('on');
+      showBanner(I18N.L('킬캠', 'KILLCAM'));
+    }
+    return;
+  }
+  if (s.phase === 'kill') {
+    const kf = duelKillerFighter();
+    const kpos = kf ? kf.pos : (s.killerPos || G.player.pos);
+    const victim = s.victimPos || G.player.pos;
+    // 킬러의 눈으로, 시체 쪽을 내려다본다
+    const yaw = Math.atan2(-(victim.x - kpos.x), -(victim.z - kpos.z));
+    eye.set(kpos.x, kpos.y + 1.6, kpos.z);
+    const dx = victim.x - eye.x, dz = victim.z - eye.z, dy = (victim.y + 0.9) - eye.y;
+    const pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.2, 0.6);
+    camera.position.lerp(eye, 1 - Math.exp(-8 * dt));
+    camera.rotation.set(lerp(camera.rotation.x, pitch, 1 - Math.exp(-6 * dt)), yaw, 0);
+    if (s.t >= 3.0) {
+      const mates = duelAliveMates();
+      const enemies = duelAliveEnemies();
+      const targets = mates.length ? mates : enemies;
+      if (targets.length) {
+        s.phase = 'mate'; s.t = 0; s.mateIdx = 0;
+        $('#killcam').classList.remove('on');
+        $('#spectate').classList.add('on');
+        showSpectateBar(targets);
+      } else {
+        s.phase = 'wait'; s.t = 0;
+        $('#killcam').classList.remove('on');
+      }
+    }
+    return;
+  }
+  if (s.phase === 'mate' || s.phase === 'wait') {
+    const list = duelAliveMates().length ? duelAliveMates() : duelAliveEnemies();
+    if (!list.length) return;
+    const i = clamp(s.mateIdx, 0, list.length - 1);
+    const f = list[i];
+    // 어깨 뒤 3인칭 관전
+    const fwd = new THREE.Vector3(-Math.sin(f.yaw), 0, -Math.cos(f.yaw));
+    const want = new THREE.Vector3(f.pos.x - fwd.x * 3.0, f.pos.y + 2.05, f.pos.z - fwd.z * 3.0);
+    camera.position.lerp(want, 1 - Math.exp(-7 * dt));
+    camera.lookAt(f.pos.x + fwd.x * 3.2, f.pos.y + 1.45, f.pos.z + fwd.z * 3.2);
+    if (s.phase === 'mate') showSpectateBar(list);
+  }
+}
+function showSpectateBar(list) {
+  const s = G.spec;
+  const el = $('#spectate');
+  if (!el) return;
+  const f = list[clamp(s.mateIdx, 0, list.length - 1)];
+  const nm = $('#spName');
+  if (nm) nm.textContent = f ? f.name : '—';
+  const tx = $('#spTxt');
+  if (tx) tx.textContent = list.length > 1 ? I18N.L('관전 · ' + (s.mateIdx + 1) + '/' + list.length, 'SPECTATING · ' + (s.mateIdx + 1) + '/' + list.length) : I18N.L('관전', 'SPECTATING');
+  $('#spPrev').style.display = list.length > 1 ? '' : 'none';
+  $('#spNext').style.display = list.length > 1 ? '' : 'none';
+}
+function spectateNext(dir) {
+  const s = G.spec; if (!s) return;
+  const list = duelAliveMates().length ? duelAliveMates() : duelAliveEnemies();
+  if (list.length < 2) return;
+  s.mateIdx = (s.mateIdx + (dir || 1) + list.length) % list.length;
+  showSpectateBar(list);
+  try { Sound.tick(); } catch (e) {}
+}
+function clearSpectate() {
+  G.spec = null;
+  $('#killcam').classList.remove('on');
+  $('#spectate').classList.remove('on');
+  $('#hud').classList.remove('dim');
+  if (weaponRig) weaponRig.visible = true;
 }
 function respawnLocal() {
   const me = localFighter(); if (!me) return;
@@ -15026,22 +15574,218 @@ function respawnLocal() {
   G.localDown = false; G.respawnT = 0;
   G.ammo = G.weapon.mag; G.reloading = false; G.ammoSet = false;
   $('#respawnMsg').classList.remove('on');
-  $('#respawnMsg').innerHTML = '리스폰 대기 <b id="respNum">3</b>초';
+  clearSpectate();
   updateHpHUD();
   if (G.duel && G.duel.online) netSendRespawn();
 }
-function checkDuelEnd() {
-  const D = G.duel; if (!D || D.over) return;
-  let leader = null;
-  for (const f of D.fighters) {
-    if (!leader || f.kills > leader.kills || (f.kills === leader.kills && f.deaths < leader.deaths)) leader = f;
-    if (f.kills >= D.target) { endDuel(f); return; }
+/* ---- 라운드 진행 ---- */
+function duelTeamScore() {
+  const D = G.duel;
+  if (!D) return [0, 0];
+  return [D.wins[0] || 0, D.wins[1] || 0];
+}
+function duelRoundLabel() {
+  const D = G.duel; if (!D) return '';
+  return I18N.L('라운드 ', 'ROUND ') + D.round + ' / ' + D.totalRounds;
+}
+function duelStartRound(n) {
+  const D = G.duel; if (!D) return;
+  D.round = clamp(n, 1, D.totalRounds);
+  D.roundState = 'live';
+  D.roundT = 0;
+  D.roundTime = D.roundSeconds;
+  D.feed = [];
+  D.roundWinner = null;
+  G.localDown = false; G.respawnT = 0; G.invuln = 1.4;
+  clearSpectate();
+  D.fighters.forEach((f) => {
+    f.alive = true; f.hp = f.maxHp; f.ammo = 26; f.reloadT = 0; f.invuln = 1.2; f.shootCd = rand(0.5, 1.6);
+    if (!f.isPlayer) { placeFighter(f); }
+  });
+  const me = localFighter();
+  if (me) {
+    placeFighter(me);
+    G.player.pos.copy(me.pos);
+    G.player.vy = 0; G.player.grounded = true;
+    G.player.hp = me.maxHp;
+    const cx = -G.player.pos.x, cz = -G.player.pos.z;
+    G.player.yaw = Math.atan2(-cx, -cz); G.player.pitch = -0.02;
+    G.ammo = G.weapon.mag; G.reloading = false; G.ammoSet = false;
   }
-  if (D.timeLeft <= 0) endDuel(leader);
+  if (weaponRig) weaponRig.visible = true;
+  updateHpHUD();
+  updateAmmoHUD();
+  $('#hud').classList.remove('dim');
+  renderKillFeed();
+  updateDuelHUD(0.3);
+  const sc = duelTeamScore();
+  roundBanner(I18N.L('라운드 ' + D.round, 'ROUND ' + D.round), I18N.L('팀 ' + sc[0] + ' : ' + sc[1], 'TEAM ' + sc[0] + ' : ' + sc[1]), '');
+  Sound.waveStart();
+  duelSyncRound();
+}
+function roundBanner(big, sub, cls) {
+  const el = $('#roundBanner');
+  if (!el) return;
+  $('#rbBig').textContent = big;
+  $('#rbSub').textContent = sub || '';
+  el.className = 'on ' + (cls || '');
+  clearTimeout(roundBanner._t);
+  roundBanner._t = setTimeout(() => el.classList.remove('on'), 1700);
+}
+function duelCheckRoundEnd() {
+  const D = G.duel; if (!D || D.roundState !== 'live') return;
+  const alive = D.fighters.filter((f) => f.alive);
+  let ended = false, winner = null;
+  if (!D.freeForAll) {
+    const a0 = alive.some((f) => f.team === 0), a1 = alive.some((f) => f.team === 1);
+    if (!a0 || !a1) { ended = true; winner = a0 ? 0 : a1 ? 1 : null; }
+  } else if (alive.length <= 1) {
+    ended = true; winner = alive.length ? alive[0].team : null;
+  }
+  if (!ended && D.roundTime <= 0) {
+    ended = true;
+    const k0 = D.fighters.filter((f) => f.team === 0).reduce((n, f) => n + f.kills, 0);
+    const k1 = D.fighters.filter((f) => f.team === 1).reduce((n, f) => n + f.kills, 0);
+    winner = k0 === k1 ? null : (k0 > k1 ? 0 : 1);
+  }
+  if (ended) duelEndRound(winner);
+}
+function duelEndRound(winnerTeam) {
+  const D = G.duel; if (!D || D.roundState !== 'live') return;
+  D.roundState = 'over';
+  D.roundWinner = winnerTeam;
+  if (winnerTeam === 0 || winnerTeam === 1) D.wins[winnerTeam] = (D.wins[winnerTeam] || 0) + 1;
+  const me = localFighter();
+  const myTeam = me ? me.team : 0;
+  const won = !D.freeForAll ? winnerTeam === myTeam : !!(me && me.alive && me.team === winnerTeam);
+  const sc = duelTeamScore();
+  roundBanner(
+    won ? I18N.L('라운드 승리', 'ROUND WON') : (winnerTeam === null ? I18N.L('무승부', 'DRAW') : I18N.L('라운드 패배', 'ROUND LOST')),
+    I18N.L('팀 ' + sc[0] + ' : ' + sc[1] + ' · 다음 라운드 준비', 'TEAM ' + sc[0] + ' : ' + sc[1] + ' · next round'),
+    won ? 'win' : (winnerTeam === null ? '' : 'lose')
+  );
+  if (won) Sound.finish(); else Sound.gameOver();
+  D.roundEndT = 2.8;
+  duelSyncRound();
+}
+function duelAfterRound(dt) {
+  const D = G.duel; if (!D || D.roundState !== 'over') return;
+  D.roundEndT -= dt;
+  if (D.roundEndT > 0) return;
+  if (D.round >= D.totalRounds) { duelFinishMatch(); return; }
+  duelStartRound(D.round + 1);
+}
+function duelFinishMatch() {
+  const D = G.duel; if (!D || D.finished) return;
+  D.finished = true;
+  const sc = duelTeamScore();
+  let winnerTeam = null;
+  if (sc[0] > sc[1]) winnerTeam = 0;
+  else if (sc[1] > sc[0]) winnerTeam = 1;
+  if (winnerTeam === null) {
+    // 동점이면 마지막 라운드 승자, 그마저 없으면 킬 수
+    winnerTeam = D.roundWinner;
+  }
+  D.finalWinnerTeam = winnerTeam;
+  startVictoryPose(winnerTeam);
+}
+/* ---- 우승 팀 승리 포즈 (맵 위 3D 연출) ---- */
+const VICT = { active: false, t: 0, group: null, dur: 6.0, team: null, models: [], camA: 0 };
+function startVictoryPose(team) {
+  const D = G.duel; if (!D) return;
+  G.phase = 'victory';
+  VICT.active = true; VICT.t = 0; VICT.team = team;
+  VICT.models = [];
+  if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
+  $('#hud').classList.remove('show');
+  $('#touchUI').classList.remove('show');
+  $('#killcam').classList.remove('on');
+  $('#spectate').classList.remove('on');
+  $('#roundHud').classList.remove('on');
+  if (weaponRig) weaponRig.visible = false;
+  const sc = duelTeamScore();
+  const won = !!(localFighter() && (D.freeForAll ? localFighter().team === team : localFighter().team === team));
+  $('#vbTag').textContent = won ? I18N.L('승리', 'VICTORY') : I18N.L('경기 종료', 'MATCH OVER');
+  $('#vbMain').textContent = won ? I18N.L('WINNER', 'WINNER') : I18N.L('패배', 'DEFEAT');
+  $('#vbTeam').textContent = (team === 0 ? I18N.L('블루 팀', 'BLUE TEAM') : team === 1 ? I18N.L('레드 팀', 'RED TEAM') : I18N.L('무승부', 'DRAW')) +
+    ' · ' + sc[0] + ' : ' + sc[1];
+  $('#victoryBanner').classList.add('on');
+  const grp = new THREE.Group();
+  const center = world ? { x: 0, z: 0 } : { x: 0, z: 0 };
+  const sp = (world && world.spawnPoints && world.spawnPoints[0]) ? world.spawnPoints[0] : center;
+  grp.position.set(sp.x, getGroundHeightAt(sp.x, sp.z, 0.6), sp.z);
+  scene.add(grp);
+  VICT.group = grp;
+  const members = D.fighters.filter((f) => f.team === team || team === null);
+  const list = members.length ? members : D.fighters.slice();
+  const acc = currentAccount();
+  list.forEach((f, i) => {
+    const g = buildHumanoid({
+      scale: 1.05, bulk: 1.0, backpack: true, rifle: true, rifleScale: 1.05, fine: false,
+      pal: f.team === 1
+        ? { skin: 0xc08a63, suit: 0x3a1420, suit2: 0x24080f, plate: 0x7a1e2a, pants: 0x1d0a10, boot: 0x12060a, dark: 0x14060a, accent: 0xff3d7f, glow: 0xff3d7f, visor: 0x24060c }
+        : { skin: 0xc0946a, suit: 0x123246, suit2: 0x0b2030, plate: 0x2a6a86, pants: 0x0d1a24, boot: 0x060f16, dark: 0x081219, accent: 0x38e8ff, glow: 0x38e8ff, visor: 0x06141c }
+    });
+    applyOutfitToHumanoid(g, f.isPlayer && acc ? accountOutfits(acc) : (f.outfit || null));
+    const wm = buildWeaponModel((f.isPlayer && G.weapon) ? G.weapon.id : (f.wid || 'ar'));
+    wm.scale.setScalar(1.15);
+    wm.position.set(0.02, -0.72, -0.1);
+    g.userData.parts.armR.add(wm);
+    g.userData.parts.carry = true;
+    const x = (i - (list.length - 1) / 2) * 1.7;
+    g.position.set(x, 0, 0);
+    g.rotation.y = Math.PI;   // 카메라 쪽을 바라본다
+    grp.add(g);
+    VICT.models.push({ g, parts: g.userData.parts, pose: f.isPlayer ? accountPose(acc) : FUTURE_POSE[i % FUTURE_POSE.length] });
+  });
+  VICT.camA = 0;
+  // 폭죽/조명
+  try {
+    const c = new THREE.PointLight(0xffd166, 80, 30, 2); c.position.set(0, 6, 2); grp.add(c);
+    for (let i = 0; i < 3; i++) FX.ring(new THREE.Vector3(sp.x, getGroundHeightAt(sp.x, sp.z, 0.6) + 0.1, sp.z), [0xffd166, 0x38e8ff, 0xff3d7f][i], 8 + i * 2);
+  } catch (e) {}
+  Sound.finish();
+  VICT.winner = list.find((f) => f.isPlayer) || list[0];
+}
+function updateVictory(dt) {
+  if (!VICT.active) return;
+  VICT.t += dt;
+  VICT.camA += dt * 0.34;
+  const grp = VICT.group;
+  if (grp) {
+    const R = 6.8;
+    const a = VICT.camA;
+    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 2.6 + Math.sin(VICT.t * 0.8) * 0.18, grp.position.z + Math.cos(a) * R);
+    camera.lookAt(grp.position.x, grp.position.y + 1.45, grp.position.z);
+    camera.fov = 52; camera.updateProjectionMatrix();
+    VICT.models.forEach((m, i) => {
+      applyPoseToParts(m.parts, m.pose, VICT.t + i * 0.7);
+      m.g.position.y = Math.abs(Math.sin(VICT.t * 2 + i)) * 0.02;
+    });
+    if (Math.random() < dt * 6) {
+      const p = new THREE.Vector3(grp.position.x + rand(-4, 4), grp.position.y + rand(2.5, 4.5), grp.position.z + rand(-3, 3));
+      FX.spark(p, [0xffd166, 0x38e8ff, 0xff3d7f, 0x4dff9e][randi(0, 3)], 2);
+    }
+  }
+  if (VICT.t >= VICT.dur) {
+    VICT.active = false;
+    if (VICT.group) { scene.remove(VICT.group); disposeObject(VICT.group); VICT.group = null; }
+    $('#victoryBanner').classList.remove('on');
+    camera.fov = 78; camera.updateProjectionMatrix();
+    const D = G.duel;
+    let w = null;
+    if (D) {
+      const t = VICT.team;
+      w = D.fighters.find((f) => f.team === t) || D.fighters[0];
+    }
+    G.phase = 'playing';
+    endDuel(w);
+  }
 }
 function updateDuel(dt) {
   const D = G.duel; if (!D || D.over) return;
-  D.timeLeft = Math.max(0, D.timeLeft - dt);
+  if (D.roundState === 'over') { duelAfterRound(dt); return; }
+  D.roundTime = Math.max(0, D.roundTime - dt);
   const me = localFighter();
   if (me) {
     me.pos.copy(G.player.pos);
@@ -15051,14 +15795,10 @@ function updateDuel(dt) {
     if (G.invuln > 0) G.invuln = Math.max(0, G.invuln - dt);
   }
   for (const f of D.fighters) {
-    if (f.isBot && !f.remote) updateBotFighter(f, dt);
+    if (f.isBot && !f.remote && f.alive) updateBotFighter(f, dt);
   }
   for (const f of D.fighters) {
-    if (f.isPlayer) {
-      if (G.invuln > 0) G.invuln = Math.max(0, G.invuln - dt);
-      continue;
-    }
-    if (f.remote && !f.alive) { f.respawnT -= dt; }
+    if (f.isPlayer) continue;
     if (f.model) {
       f.model.position.x = damp(f.model.position.x, f.pos.x, 16, dt);
       f.model.position.y = damp(f.model.position.y, f.pos.y, 16, dt);
@@ -15068,13 +15808,9 @@ function updateDuel(dt) {
       if (f.walkAmp !== undefined) poseHumanoid(f.parts, f.walkT, 0.5 * (f.walkAmp || 0), { carry: true });
     }
   }
-  if (G.localDown) {
-    G.respawnT -= dt;
-    const n = $('#respNum'); if (n) n.textContent = Math.max(0, G.respawnT).toFixed(1);
-    if (G.respawnT <= 0) respawnLocal();
-  }
+  if (G.localDown) updateSpectator(dt);
   updateDuelHUD(dt);
-  checkDuelEnd();
+  duelCheckRoundEnd();
 }
 function addKillFeed(killer, victim, isMe) {
   const D = G.duel; if (!D) return;
@@ -15095,14 +15831,15 @@ function updateDuelHUD(dt) {
   if (D.hudT < 0.12) return;
   D.hudT = 0;
   const sb = $('#sbTitle'), st = $('#sbTime');
+  const sc = duelTeamScore();
   if (sb) {
-    if (!D.freeForAll) {
-      const k0 = D.fighters.filter((f) => f.team === 0).reduce((n, f) => n + f.kills, 0);
-      const k1 = D.fighters.filter((f) => f.team === 1).reduce((n, f) => n + f.kills, 0);
-      sb.textContent = '팀 ' + k0 + ' : ' + k1 + ' · 목표 ' + D.target;
-    } else sb.textContent = '목표 ' + D.target + '킬 · ' + D.label;
+    if (!D.freeForAll) sb.textContent = I18N.L('라운드 ', 'ROUND ') + D.round + '/' + D.totalRounds + ' · ' + sc[0] + ' : ' + sc[1];
+    else sb.textContent = I18N.L('라운드 ', 'ROUND ') + D.round + '/' + D.totalRounds + ' · ' + D.label;
   }
-  if (st) st.textContent = fmtTime(D.timeLeft);
+  if (st) st.textContent = fmtTime(D.roundTime);
+  const rv = $('#rVal'), rs = $('#rScore');
+  if (rv) rv.textContent = D.round + ' / ' + D.totalRounds;
+  if (rs) rs.textContent = sc[0] + ' : ' + sc[1];
   const rows = D.fighters.slice().sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
   const rw = $('#sbRows');
   if (rw) rw.innerHTML = rows.map((f) =>
@@ -15115,23 +15852,29 @@ function updateDuelHUD(dt) {
 function endDuel(winner) {
   const D = G.duel; if (!D || D.over) return;
   D.over = true;
+  VICT.active = false;
+  if (VICT.group) { scene.remove(VICT.group); disposeObject(VICT.group); VICT.group = null; }
+  $('#victoryBanner').classList.remove('on');
   G.phase = 'result';
+  clearSpectate();
   if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
   const me = localFighter();
-  const won = !!(me && winner && (D.freeForAll ? winner.id === me.id : winner.team === me.team));
-  $('#hud').classList.remove('show');
+  const won = !!(me && D.finalWinnerTeam !== null && D.finalWinnerTeam !== undefined && (D.freeForAll ? me.team === D.finalWinnerTeam : me.team === D.finalWinnerTeam));
+  $('#hud').classList.remove('show', 'dim');
   $('#touchUI').classList.remove('show');
   $('#scorePanel').classList.remove('on');
   $('#killFeed').classList.remove('on');
   $('#respawnMsg').classList.remove('on');
+  $('#roundHud').classList.remove('on');
   $('#result').classList.remove('hidden');
-  $('#resultTitle').textContent = won ? '승리' : '패배';
-  $('#resultSub').textContent = `${G.duel.label} · ${mapById(G.mapId).name} · ${winner ? escapeHTML(winner.name) : '무승부'} 1위`;
+  $('#resultTitle').textContent = won ? I18N.L('승리', 'VICTORY') : I18N.L('패배', 'DEFEAT');
+  const sc = duelTeamScore();
+  $('#resultSub').textContent = `${G.duel.label} · ${T(mapById(G.mapId).name)} · ${I18N.L('라운드 ' + sc[0] + ' : ' + sc[1], 'rounds ' + sc[0] + ' : ' + sc[1])}`;
   const rows = D.fighters.slice().sort((a, b) => b.kills - a.kills).map((f) =>
     `<div class="stat"><div class="k">${escapeHTML(f.name)}${f.isPlayer ? ' (나)' : ''}</div><div class="v">${f.kills}<small>킬 · ${f.deaths}데스</small></div></div>`).join('');
   $('#resultStats').innerHTML = rows + `<div class="stat wide"><div class="k">내 기록</div><div class="v">${me ? me.kills : 0}<small>킬 · ${me ? me.deaths : 0}데스</small></div></div>`;
   $('#newBest').classList.toggle('hidden', !won);
-  $('#againBtn').textContent = D.online ? '대기실로' : '다시 하기';
+  $('#againBtn').textContent = D.online ? I18N.L('대기실로', 'ROOMS') : I18N.L('다시 하기', 'PLAY AGAIN');
   if (won) Sound.finish(); else Sound.gameOver();
   D.endedAt = now();
 }
@@ -16709,6 +17452,7 @@ function frame(ts) {
     else updateGame(dt);
   }
   else if (G.phase === 'dying') updateDeath(dt);
+  else if (G.phase === 'victory') updateVictory(dt);
   else if (G.phase === 'lobby') updateLobbyAnim(dt, t);
   render();
 }
@@ -16775,6 +17519,7 @@ function boot() {
   applyQuality(SETTINGS.quality);
   hydrateIcons();
   initFeedbackUI();
+  bindPoseUI();
   setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
   renderHome();
@@ -16952,6 +17697,26 @@ window.__fps = {
     return { worn: w, owned: (a.ownedOutfits || []).slice(), hpBonus: armorHpBonusFor(a), lobbyNodes: nodes, open: WR.open, slot: WR.slot, money: a.money, hiddenBase: lobbyAvatar && lobbyAvatar.userData.baseArmor ? lobbyAvatar.userData.baseArmor.filter((m) => !m.visible).length : -1, hiddenHead: lobbyAvatar && lobbyAvatar.userData.baseHelmet ? lobbyAvatar.userData.baseHelmet.filter((m) => !m.visible).length : -1, headParts: lobbyAvatar && lobbyAvatar.userData.baseHelmet ? lobbyAvatar.userData.baseHelmet.length : -1, hiddenLegs: lobbyAvatar && lobbyAvatar.userData.baseLegArmor ? lobbyAvatar.userData.baseLegArmor.filter((m) => !m.visible).length : -1, counts: { hat: outfitsOfSlot('hat').filter((o) => outfitVisible(a, o)).length, top: outfitsOfSlot('top').filter((o) => outfitVisible(a, o)).length, bottom: outfitsOfSlot('bottom').filter((o) => outfitVisible(a, o)).length } };
   },
   buyOutfit(id) { return grantOutfit(id, true) ? 'bought' : 'failed'; },
+  /* ---- v7 승리 포즈 ---- */
+  poseCatalog() {
+    const a = currentAccount();
+    return POSES.map((p) => ({ id: p.id, name: p.name, en: p.en, price: p.price, owned: poseOwned(a, p.id), worn: a ? accountPose(a) === p.id : false }));
+  },
+  poseOpen(id) { const ok = openPosePreview(id); return { ok, state: this.poseState() }; },
+  poseClose() { closePosePreview(); return this.poseState(); },
+  poseBuy(id) { buyPose(id); return this.poseState(); },
+  poseEquip(id) { equipPose(id); return this.poseState(); },
+  poseTab() { openWardrobe('pose'); setTimeout(ensurePoseThumbs, 20); return this.poseState(); },
+  poseState() {
+    const a = currentAccount();
+    return {
+      open: PV.open, id: PV.id, worn: a ? accountPose(a) : null, owned: a ? (a.ownedPoses || []).slice() : [],
+      tab: WR.slot, cards: $$('#wrGrid .wrCard').length, thumbs: Object.keys(POSE_THUMBS).length,
+      canvas: !!$('#pvCanvas'), canvasW: $('#pvCanvas') ? $('#pvCanvas').width : 0, canvasH: $('#pvCanvas') ? $('#pvCanvas').height : 0,
+      name: $('#pvName') ? $('#pvName').textContent : '', price: $('#pvPrice') ? $('#pvPrice').textContent : '',
+      parts: POSE3D ? { armR: +POSE3D.parts.armR.rotation.x.toFixed(2), armL: +POSE3D.parts.armL.rotation.x.toFixed(2), legL: +POSE3D.parts.legL.rotation.x.toFixed(2) } : null
+    };
+  },
   equipOutfit(id) { return equipOutfitPiece(id, true); },
   wearSet(id) { return wearOutfitSet(id); },
   clearOutfit() { clearOutfits(); return accountOutfits(currentAccount()); },
@@ -17013,8 +17778,14 @@ window.__fps = {
     if (!G.duel) return null;
     return {
       label: G.duel.label, online: G.duel.online, opt: G.duel.opt, timeLeft: +G.duel.timeLeft.toFixed(1), over: G.duel.over,
+      round: G.duel.round, rounds: G.duel.totalRounds, roundState: G.duel.roundState, roundTime: +G.duel.roundTime.toFixed(1), wins: (G.duel.wins || []).slice(),
+      spec: G.spec ? { phase: G.spec.phase, t: +G.spec.t.toFixed(2), killer: G.spec.killerName, killerWid: G.spec.killerWid, mateIdx: G.spec.mateIdx } : null,
+      killcamOn: $('#killcam').classList.contains('on'), killcamGun: $('#kcGun').querySelector('img') ? $('#kcGun').querySelector('img').src.slice(0, 24) : null,
+      killcamText: $('#kcTxt') ? $('#kcTxt').textContent.replace(/\s+/g, ' ').trim() : '',
+      spectateOn: $('#spectate').classList.contains('on'), spectateName: $('#spName') ? $('#spName').textContent : '',
+      victory: { active: VICT.active, t: +VICT.t.toFixed(2), team: VICT.team, models: VICT.models.length, banner: $('#victoryBanner').classList.contains('on'), pose: VICT.models[0] ? VICT.models[0].pose : null },
       fighters: G.duel.fighters.map((f) => ({ id: f.id, name: f.name, team: f.team, bot: f.isBot, remote: f.remote, me: f.isPlayer,
-        hp: Math.round(f.hp), alive: f.alive, kills: f.kills, deaths: f.deaths, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2),
+        hp: Math.round(f.hp), alive: f.alive, kills: f.kills, deaths: f.deaths, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2), wid: f.wid,
         outfit: f.outfit || null, outfitNodes: f.model && f.model.userData && f.model.userData.humanoid && f.model.userData.humanoid.userData.outfitNodes ? f.model.userData.humanoid.userData.outfitNodes.length : 0 })),
       feed: (G.duel.feed || []).map((f) => f.killer + '>' + f.victim), hudOn: $('#scorePanel').classList.contains('on')
     };
@@ -17349,6 +18120,19 @@ window.__fps = {
       return this.state();
     },
     finish() { msFinish(); return { phase: G.phase, mode: G.mode, map: G.mapId, weapon: (currentAccount() || {}).equipped }; },
+    rouletteSim(votes, runs) {
+      const keep = MS.voters.slice();
+      const counts = {};
+      const n = Math.max(1, runs || 300);
+      for (let i = 0; i < n; i++) {
+        MS.voters = (votes || []).map((r, k) => ({ id: 'v' + k, name: 'v' + k, vote: r.map, w: r.w }));
+        msStartRoulette();
+        const win = MS.roulette.winner;
+        counts[win] = (counts[win] || 0) + 1;
+      }
+      MS.voters = keep; MS.roulette = null;
+      return { runs: n, counts };
+    },
     step(sec) { let left = Math.min(sec || 0, 40), dt = 1 / 60; while (left > 0) { updateMatchSetup(dt); left -= dt; } return this.state(); },
     state() {
       return {
