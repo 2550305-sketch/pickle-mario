@@ -1210,7 +1210,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msQ{font-size:11px;font-weight:900;letter-spacing:.12em;color:#8fd6ee;margin:4px 4px 9px;display:flex;gap:8px;align-items:center}
 #matchSetup .msQ b{color:#fff;letter-spacing:.02em;font-size:12px}
 #matchSetup .msGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
-#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(232px,1fr))}
 #matchSetup .msGrid.modes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 #matchSetup .msGrid.weapons{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
 #matchSetup .msCard{position:relative;border-radius:14px;border:1px solid rgba(110,190,220,.3);background:linear-gradient(160deg,rgba(18,32,48,.92),rgba(8,14,24,.94));overflow:hidden;cursor:pointer;text-align:left;color:#eaf8ff;padding:0;transition:border-color .18s,box-shadow .18s,transform .12s;will-change:transform}
@@ -10652,9 +10652,31 @@ function msBounce(el) {
   void el.offsetWidth;
   el.classList.add('bounce');
 }
+function msRefreshSelection() {
+  const kind = MS.steps[MS.step];
+  const selId = kind === 'map' ? MS.map : kind === 'vote' ? MS.myVote : kind === 'mode' ? MS.mode : MS.weapon;
+  $$('#msBody .msCard').forEach((c) => c.classList.toggle('sel', c.dataset.id === selId));
+  const next = $('#msNext');
+  if (next && kind !== 'roulette') next.disabled = !selId;
+  msRefreshChips();
+}
+function msRefreshChips() {
+  const row = $('#msBody .msVoteRow');
+  if (row) row.innerHTML = MS.voters.map((v) => {
+    const m = v.vote ? mapById(v.vote) : null;
+    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(v.name)}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
+  }).join('');
+  // 카드의 표 배지도 갱신
+  if (MS.steps[MS.step] === 'vote') {
+    $$('#msBody .msCard').forEach((c) => {
+      const n = MS.voters.filter((v) => v.vote === c.dataset.id).length;
+      const pin = c.querySelector('.msPin');
+      if (pin && n) pin.textContent = n + I18N.L('표', 'v');
+      else if (pin) pin.textContent = 'MAP ' + (MAP_DEFS.findIndex((m) => m.id === c.dataset.id) + 1);
+    });
+  }
+}
 function msPick(field, value, el) {
-  msBounce(el);
-  try { Sound.ui(); } catch (e) {}
   if (field === 'map') MS.map = value;
   if (field === 'mode') MS.mode = value;
   if (field === 'weapon') MS.weapon = value;
@@ -10665,7 +10687,9 @@ function msPick(field, value, el) {
     const pad = MS.pad;
     if (pad) drawPadBillboard(pad);
   }
-  msRender();
+  msBounce(el);
+  try { Sound.ui(); } catch (e) {}
+  msRefreshSelection();
 }
 function msChipRow() {
   if (!MS.voters.length) return '';
@@ -10883,14 +10907,14 @@ function updateMatchSetup(dt) {
     MS.botPlan.forEach((bp) => {
       if (bp.done) return;
       bp.t += dt;
-      if (bp.t >= bp.at) { bp.done = true; bp.voter.vote = bp.map; const el = $('#msBody'); msRender(); }
+      if (bp.t >= bp.at) { bp.done = true; bp.voter.vote = bp.map; msRefreshChips(); }
     });
     // 친구 투표 수신 반영
     MS.voters.forEach((v) => {
       if (!v.remote) return;
       const pad = MS.pad;
       const pv = pad && pad.peerVotes[v.id];
-      if (pv && pv.map && v.vote !== pv.map) { v.vote = pv.map; msRender(); }
+      if (pv && pv.map && v.vote !== pv.map) { v.vote = pv.map; msRefreshChips(); }
     });
   }
   if (MS.timerMax > 0) {
