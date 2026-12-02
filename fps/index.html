@@ -9878,6 +9878,11 @@ function escapeHTML(s) {
 }
 function showScreen(name) {
   ['home', 'lobby', 'pause', 'result'].forEach((n) => $('#' + n).classList.toggle('hidden', n !== name));
+  /* v7.3 — 대기장 화면이 뜨는 모든 경로에서 체력바(전투 HUD)를 확실히 걷어낸다 */
+  if (name === 'lobby') {
+    document.body.classList.add('inLobby');
+    const hd = $('#hud'); if (hd) hd.classList.remove('show', 'dim');
+  }
 }
 
 /* ---------------- LOBBY UI ---------------- */
