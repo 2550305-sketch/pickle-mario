@@ -1307,7 +1307,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #biWrap.show{opacity:1;transform:none}
 #biTitle{font-size:clamp(9px,1.5vw,11px);font-weight:900;letter-spacing:.45em;color:#ffb35c;text-shadow:0 0 16px rgba(255,140,60,.8)}
 #biName{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(26px,6.4vw,58px);font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 0 22px rgba(255,255,255,.6),0 0 60px rgba(255,120,60,.65);line-height:1.02;text-align:center;padding:0 10px}
-#biSub{font-size:clamp(9px,1.5vw,11.5px);font-weight:800;letter-spacing:.2em;color:#cfe8f6;opacity:.9;text-align:center}
+#biSub{font-size:clamp(9px,1.5vw,11.5px);font-weight:800;letter-spacing:.38em;color:#cfe8f6;opacity:.9;text-align:center}
 body.cutOn #hud,body.cutOn #touchUI,body.cutOn #lobbyHint{opacity:0 !important;visibility:hidden !important}
 #biSkip{position:absolute;right:14px;bottom:calc(11vh + 10px);z-index:4;pointer-events:auto;cursor:pointer;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#8fb4cc;border:1px solid rgba(140,180,210,.35);border-radius:999px;padding:5px 10px;background:rgba(4,10,18,.55)}
 #victoryBanner{position:fixed;inset:0;z-index:50;display:none;pointer-events:none;align-items:center;justify-content:flex-start;flex-direction:column;gap:4px;padding-top:7vh;background:linear-gradient(180deg,rgba(2,5,10,.55),rgba(2,5,10,0) 38%)}
@@ -14850,37 +14850,37 @@ const MAP_BOSSES = {
   neon: {
     name: 'NEON SHOGUN', ko: '네온 쇼군', title: 'HOLOGRAM BLADE', style: 'hologram', pattern: 'blink',
     accent: 0x38e8ff, glow: 0xff3df0, core: 0xd8ffff, suit: 0x14203a, plate: 0x1f5a7a, pants: 0x0d1626,
-    intro: { kind: 'holo', dur: 3.6, sub: 'H O L O G R A M   D E S C E N T', tag: 'HOLOGRAM BOSS' }
+    intro: { kind: 'holo', dur: 3.6, sub: 'HOLOGRAM DESCENT', tag: 'HOLOGRAM BOSS' }
   },
   yard: {
     name: 'CRANE TITAN', ko: '크레인 타이탄', title: 'CONTAINER COLOSSUS', style: 'crate', pattern: 'slam',
     accent: 0xffb35c, glow: 0xff6a2d, core: 0xffd166, suit: 0x3a2a1a, plate: 0x6b4a26, pants: 0x241a10,
-    intro: { kind: 'drop', dur: 3.8, sub: 'C O N T A I N E R   D R O P', tag: 'HEAVY BOSS' }
+    intro: { kind: 'drop', dur: 3.8, sub: 'CONTAINER DROP', tag: 'HEAVY BOSS' }
   },
   core: {
     name: 'VOID WARDEN', ko: '보이드 워든', title: 'CORE GUARDIAN', style: 'orbit', pattern: 'pull',
     accent: 0x9d7bff, glow: 0x38e8ff, core: 0x9dffff, suit: 0x181430, plate: 0x3a2a6a, pants: 0x100c20,
-    intro: { kind: 'portal', dur: 3.5, sub: 'V O I D   G A T E   O P E N', tag: 'CORE BOSS' }
+    intro: { kind: 'portal', dur: 3.5, sub: 'VOID GATE OPEN', tag: 'CORE BOSS' }
   },
   castle: {
     name: 'NECRO LORD', ko: '네크로 로드', title: 'CURSED SOVEREIGN', style: 'robe', pattern: 'summon',
     accent: 0xb46bff, glow: 0x6dffb0, core: 0xd6ff8a, suit: 0x1a1424, plate: 0x2e2440, pants: 0x120d1a,
-    intro: { kind: 'magic', dur: 3.9, sub: 'C U R S E D   R I T U A L', tag: 'UNDEAD BOSS' }
+    intro: { kind: 'magic', dur: 3.9, sub: 'CURSED RITUAL', tag: 'UNDEAD BOSS' }
   },
   desert: {
     name: 'DUNE PHARAOH', ko: '던 파라오', title: 'SAND EMPEROR', style: 'sand', pattern: 'sandstorm',
     accent: 0xffd25c, glow: 0xff9a2d, core: 0xfff0a8, suit: 0x6b5432, plate: 0xc9a271, pants: 0x4a3a22,
-    intro: { kind: 'sand', dur: 3.7, sub: 'S A N D S T O R M   A W A K E N S', tag: 'DESERT BOSS' }
+    intro: { kind: 'sand', dur: 3.7, sub: 'SANDSTORM AWAKENS', tag: 'DESERT BOSS' }
   },
   snow: {
     name: 'FROST BEHEMOTH', ko: '프로스트 베히모스', title: 'GLACIER TERROR', style: 'ice', pattern: 'breath',
     accent: 0x9fe3ff, glow: 0x4d9fff, core: 0xe8fbff, suit: 0x2a4054, plate: 0x6d90ab, pants: 0x16242f,
-    intro: { kind: 'ice', dur: 3.7, sub: 'G L A C I E R   B R E A K', tag: 'FROST BOSS' }
+    intro: { kind: 'ice', dur: 3.7, sub: 'GLACIER BREAK', tag: 'FROST BOSS' }
   },
   rooftop: {
     name: 'SKY REAPER', ko: '스카이 리퍼', title: 'NIGHT PREDATOR', style: 'wing', pattern: 'dive',
     accent: 0xff3d7f, glow: 0xff9a3d, core: 0xffe0a0, suit: 0x241018, plate: 0x4a2230, pants: 0x140a0e,
-    intro: { kind: 'swoop', dur: 3.6, sub: 'N I G H T   S T R I K E', tag: 'AERIAL BOSS' }
+    intro: { kind: 'swoop', dur: 3.6, sub: 'NIGHT STRIKE', tag: 'AERIAL BOSS' }
   }
 };
 const bossForMap = (id) => MAP_BOSSES[id] || MAP_BOSSES.neon;
@@ -18426,7 +18426,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '6.5',
+  version: '7.0',
   get ready() { return true; },
   /* 철문 출격 연출 검증용 */
   gate: {
