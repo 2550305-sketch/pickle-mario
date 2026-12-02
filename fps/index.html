@@ -1641,7 +1641,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
       <div>
         <div class="cloudTag">CLOUD SAVE</div>
         <div class="fbTitle" id="cloudTitle">서버에서 계정 불러오기</div>
-        <div class="fbSub" id="cloudSub">닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요</div>
+        <div class="fbSub" id="cloudSub">닉네임 + 비밀번호로 어디서든 이어서 해요</div>
       </div>
       <button id="cloudClose" class="sheetClose" aria-label="닫기">닫기 <span aria-hidden="true">✕</span></button>
     </div>
@@ -2524,7 +2524,7 @@ const I18N = (() => {
     '☁ 저장 실패 · 다시': '☁ Save failed · retry',
     '서버에서 계정 불러오기': 'Load account from server',
     '서버에 계정 저장': 'Save account to server',
-    '닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요': 'Enter your nickname and password to continue anywhere',
+    '닉네임 + 비밀번호로 어디서든 이어서 해요': 'Continue anywhere with your nickname + password',
     '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요': 'Set a password to continue this account on other devices',
     '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.': 'Your password is not stored on this device — it is only used when loading on another device.',
     '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.': 'Coins, weapons, outfits and records are saved to the server automatically.',
@@ -4839,7 +4839,7 @@ function openCloudDialog(mode, acc) {
   box.classList.remove('hidden');
   const title = $('#cloudTitle'), sub = $('#cloudSub'), go = $('#cloudGo'), hint = $('#cloudHint'), nick = $('#cloudNick'), pass = $('#cloudPass');
   if (title) title.textContent = link ? '서버에 계정 저장' : '서버에서 계정 불러오기';
-  if (sub) sub.textContent = link ? '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요' : '닉네임과 비밀번호를 입력하면 어디서든 이어서 할 수 있어요';
+  if (sub) sub.textContent = link ? '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요' : '닉네임 + 비밀번호로 어디서든 이어서 해요';
   if (go) go.textContent = link ? '서버에 저장' : '불러오기';
   if (hint) hint.textContent = link ? '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.' : '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.';
   if (nick) { nick.value = link && acc ? acc.nick : ''; nick.readOnly = !!link; }
@@ -15745,7 +15745,7 @@ async function doCreate() {
   const passEl = $('#newPass');
   const btn = $('#createBtn');
   Sound.init();
-  const nick = (input && input.value || '').trim();
+  const nick = (input && input.value || '').trim().replace(/[<>]/g, '');
   const pass = (passEl && passEl.value) || '';
   if (!nick) { toast('닉네임을 입력해 주세요.', 'warn'); if (input) input.focus(); return; }
   if (pass.length < CLOUD_PASS_MIN) {
@@ -15773,6 +15773,15 @@ async function doCreate() {
       const cn = $('#cloudNick'); if (cn) cn.value = nick;
       return;
     } else {
+      const code = (r.json && r.json.error) || '';
+      if (code && code !== 'offline' && code !== 'accounts_unavailable') {
+        /* 서버가 규칙상 거절한 경우(닉네임 문자 등) — 로컬 계정도 만들지 않는다 */
+        deleteAccount(acc.id);
+        renderHome();
+        toast(cloudErrorText(r.json, r.status), 'warn');
+        if (input) { input.value = nick; input.focus(); }
+        return;
+      }
       /* 서버가 잠시 안 되면 이 기기에만 저장하고 계속 플레이 */
       acc.cloud = null;
       saveDB({ skipCloud: true });
