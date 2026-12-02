@@ -10525,10 +10525,10 @@ const MS = {
 };
 const MS_STEP_LABEL = { map: 'MAP', mode: 'MODE', weapon: 'WEAPON', vote: 'MAP VOTE', roulette: 'ROULETTE' };
 const MS_MODE_CARDS = [
-  { id: 'range', label: '사격장', en: 'Shooting Range', desc: '60초 타임어택', icon: 'aim', color: '#38e8ff' },
-  { id: 'battle', label: '배틀', en: 'Battle', desc: '웨이브 · 5웨이브 보스', icon: 'wave', color: '#ff3d7f' },
-  { id: 'survival', label: '서바이벌', en: 'Survival', desc: '무한 웨이브 · 목숨 3', icon: 'hazard', color: '#ff8a3d' },
-  { id: 'bot_duel', label: 'AI 봇 대전', en: 'AI Duel', desc: '1대1 · 5라운드', icon: 'drone', color: '#4dff9e' }
+  { id: 'range', label: '사격장', en: 'Shooting Range', desc: '60초 타임어택', enDesc: '60s time attack', icon: 'aim', color: '#38e8ff' },
+  { id: 'battle', label: '배틀', en: 'Battle', desc: '웨이브 · 5웨이브 보스', enDesc: 'Waves · boss every 5', icon: 'wave', color: '#ff3d7f' },
+  { id: 'survival', label: '서바이벌', en: 'Survival', desc: '무한 웨이브 · 목숨 3', enDesc: 'Endless · 3 lives', icon: 'hazard', color: '#ff8a3d' },
+  { id: 'bot_duel', label: 'AI 봇 대전', en: 'AI Duel', desc: '5라운드 · 킬캠', enDesc: '5 rounds · killcam', icon: 'drone', color: '#4dff9e' }
 ];
 function msMapThumb(id) {
   if (!MS._thumbs) MS._thumbs = {};
@@ -10651,6 +10651,7 @@ function msBounce(el) {
   el.classList.remove('bounce');
   void el.offsetWidth;
   el.classList.add('bounce');
+  el.addEventListener('animationend', () => el.classList.remove('bounce'), { once: true });
 }
 function msRefreshSelection() {
   const kind = MS.steps[MS.step];
@@ -10738,7 +10739,7 @@ function msRender() {
     MS_MODE_CARDS.forEach((m) => {
       html += `<button class="msCard modeCard${MS.mode === m.id ? ' sel' : ''}" data-ms="mode" data-id="${m.id}">
         <div class="msIcon" style="color:${m.color}">${svgIcon(m.icon, 26)}</div>
-        <div><div class="msName">${I18N.L(m.label, m.en)}</div><div class="msHint">${I18N.L(m.desc, '')}</div></div>
+        <div><div class="msName">${I18N.L(m.label, m.en)}</div><div class="msHint">${I18N.L(m.desc, m.enDesc || '')}</div></div>
       </button>`;
     });
     html += `</div>`;
@@ -10778,7 +10779,11 @@ function msRender() {
   const note = $('#msNote');
   if (note) {
     if (kind === 'vote') note.innerHTML = I18N.L('표가 많은 맵이 룰렛에서 더 잘 뽑혀요<br>10초 안에 투표', 'More votes = higher odds on the roulette<br>Vote within 10s');
-    else if (kind === 'weapon') note.innerHTML = I18N.L('10초 안에 고르세요 · 시간이 지나면 자동 선택', 'Pick within 10s · auto-select on timeout');
+    else if (kind === 'weapon') {
+      const n = msWeaponIds().length;
+      note.innerHTML = I18N.L('10초 안에 고르세요 · 시간이 지나면 자동 선택' + (n < 3 ? '<br>무기는 상점에서 더 살 수 있어요' : ''),
+        'Pick within 10s · auto-select on timeout' + (n < 3 ? '<br>Buy more weapons in the shop' : ''));
+    }
     else note.textContent = '';
   }
   if (kind === 'roulette') msDrawRoulette();
@@ -19025,6 +19030,12 @@ window.__fps = {
     pick(field, value) { msPick(field, value, null); return this.state(); },
     vote(map) { msPick('vote', map, null); return this.state(); },
     spin() { msSetStep(MS.steps.indexOf('roulette')); return this.state(); },
+    voterVote(nameOrIdx, map) {
+      const v = typeof nameOrIdx === 'number' ? MS.voters[nameOrIdx] : MS.voters.find((x) => x.name === nameOrIdx);
+      if (v) v.vote = map;
+      msRefreshChips();
+      return this.state();
+    },
     rouletteDone() {
       const r = MS.roulette;
       if (!r) return null;
