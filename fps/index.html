@@ -1310,10 +1310,10 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #biSub{font-size:clamp(9px,1.5vw,11.5px);font-weight:800;letter-spacing:.2em;color:#cfe8f6;opacity:.9;text-align:center}
 body.cutOn #hud,body.cutOn #touchUI,body.cutOn #lobbyHint{opacity:0 !important;visibility:hidden !important}
 #biSkip{position:absolute;right:14px;bottom:calc(11vh + 10px);z-index:4;pointer-events:auto;cursor:pointer;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#8fb4cc;border:1px solid rgba(140,180,210,.35);border-radius:999px;padding:5px 10px;background:rgba(4,10,18,.55)}
-#victoryBanner{position:fixed;inset:0;z-index:50;display:none;pointer-events:none;align-items:center;justify-content:center;flex-direction:column;gap:6px}
+#victoryBanner{position:fixed;inset:0;z-index:50;display:none;pointer-events:none;align-items:center;justify-content:flex-start;flex-direction:column;gap:4px;padding-top:7vh;background:linear-gradient(180deg,rgba(2,5,10,.55),rgba(2,5,10,0) 38%)}
 #victoryBanner.on{display:flex}
 #victoryBanner .vbTag{font-size:11px;font-weight:900;letter-spacing:.5em;color:#ffe9ae;text-shadow:0 0 18px rgba(255,209,102,.8)}
-#victoryBanner .vbMain{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(36px,10vw,92px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 28px rgba(255,209,102,.9),0 0 70px rgba(255,140,40,.5);animation:vbIn .6s cubic-bezier(.2,1.5,.4,1) both}
+#victoryBanner .vbMain{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(30px,7vw,66px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 28px rgba(255,209,102,.9),0 0 70px rgba(255,140,40,.5);animation:vbIn .6s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes vbIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
 #victoryBanner .vbTeam{font-size:13px;font-weight:900;letter-spacing:.24em;color:#9fe9ff}
 [data-lang="ko"] #matchSetup .msName,[data-lang="ko"] #kcTxt{letter-spacing:0}
@@ -16511,11 +16511,11 @@ function updateVictory(dt) {
   VICT.camA += dt * 0.34;
   const grp = VICT.group;
   if (grp) {
-    const R = 6.8;
+    const R = 5.0;
     const a = VICT.camA;
-    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 2.6 + Math.sin(VICT.t * 0.8) * 0.18, grp.position.z + Math.cos(a) * R);
-    camera.lookAt(grp.position.x, grp.position.y + 1.45, grp.position.z);
-    camera.fov = 52; camera.updateProjectionMatrix();
+    camera.position.set(grp.position.x + Math.sin(a) * R, grp.position.y + 1.95 + Math.sin(VICT.t * 0.8) * 0.12, grp.position.z + Math.cos(a) * R);
+    camera.lookAt(grp.position.x, grp.position.y + 1.25, grp.position.z);
+    camera.fov = 48; camera.updateProjectionMatrix();
     VICT.models.forEach((m, i) => {
       applyPoseToParts(m.parts, m.pose, VICT.t + i * 0.7);
       m.g.position.y = Math.abs(Math.sin(VICT.t * 2 + i)) * 0.02;
