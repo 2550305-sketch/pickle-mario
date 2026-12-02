@@ -15407,6 +15407,7 @@ function bossSpecial(e, dt, dist, nx, nz) {
     return;
   }
   if (e.specialCd > 0) return;
+  e.specialUsed = (e.specialUsed || 0) + 1;
   const from = new THREE.Vector3(e.pos.x, e.pos.y + 3.2, e.pos.z);
   switch (e.pattern) {
     case 'blink': {
@@ -18643,7 +18644,7 @@ window.__fps = {
     if (!b) return null;
     return { name: b.name, themeName: b.theme.name, style: b.style, pattern: b.pattern, title: b.title,
       hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), x: +b.pos.x.toFixed(2), z: +b.pos.z.toFixed(2), y: +b.pos.y.toFixed(2),
-      charge: b.charge.state, special: b.specialState, hud: $('#bossHud').classList.contains('on'),
+      charge: b.charge.state, special: b.specialState, specialUsed: b.specialUsed || 0, hud: $('#bossHud').classList.contains('on'),
       parts: b.model ? b.model.children.length : 0, extras: b.model && b.model.userData.extra ? b.model.userData.extra.children.length : 0 };
   },
   bossCatalog() { return MAP_DEFS.map((m) => { const d = bossForMap(m.id); return { map: m.id, name: d.name, ko: d.ko, style: d.style, pattern: d.pattern, intro: d.intro.kind, dur: d.intro.dur }; }); },
