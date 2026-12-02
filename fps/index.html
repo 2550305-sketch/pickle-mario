@@ -1251,7 +1251,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #killcam .kcBot{position:absolute;left:0;right:0;bottom:0;height:15vh;background:linear-gradient(0deg,rgba(6,2,8,.92),rgba(6,2,8,0))}
 #killcam .kcVig{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(255,30,70,.34)}
 #kcBar{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(10,6,14,.86);border:1px solid rgba(255,80,110,.45);box-shadow:0 10px 40px rgba(0,0,0,.6);max-width:94vw}
-#kcGun{width:74px;height:52px;flex:0 0 auto;border-radius:9px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+#kcGun{width:88px;height:62px;flex:0 0 auto;border-radius:9px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
 #kcGun img{max-width:110%;max-height:110%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,180,120,.35))}
 #kcTxt{font-size:12.5px;font-weight:800;line-height:1.4;color:#ffeaf0}
 #kcTxt b{color:#ffb35c;font-size:14px}
@@ -1262,7 +1262,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #spectate.on{display:flex}
 #spectate .spName{color:#7df0ff;font-weight:900}
 #spectate button.netBtnSm{border:1px solid rgba(120,235,255,.45);background:rgba(16,40,56,.9);color:#dff8ff;border-radius:8px;padding:6px 10px;font-size:10.5px;font-weight:900;cursor:pointer}
-#roundHud{position:fixed;right:14px;top:76px;z-index:12;display:none;flex-direction:column;align-items:flex-end;gap:4px;padding:8px 12px;border-radius:12px;background:rgba(6,12,20,.8);border:1px solid rgba(157,123,255,.4);color:#e8f4ff;font-weight:900}
+#roundHud{position:fixed;right:14px;top:118px;z-index:12;display:none;flex-direction:column;align-items:flex-end;gap:4px;padding:8px 12px;border-radius:12px;background:rgba(6,12,20,.8);border:1px solid rgba(157,123,255,.4);color:#e8f4ff;font-weight:900}
 #roundHud.on{display:flex}
 #roundHud .rTag{font-size:9px;letter-spacing:.22em;color:#b79dff}
 #roundHud .rVal{font-size:15px;letter-spacing:.02em}
@@ -10805,7 +10805,7 @@ function msDrawRoulette() {
     // 라벨
     const mid = (a0 + a1) / 2;
     c.save(); c.translate(cx + Math.cos(mid) * R * 0.66, cy + Math.sin(mid) * R * 0.66);
-    c.rotate(mid + Math.PI / 2);
+    c.rotate(mid + Math.PI / 2 + ((mid > 0 && mid < Math.PI) ? Math.PI : 0));
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(6,12,20,.86)'; c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
     c.fillText(T(s.short) + ' ×' + s.w, 0, 0);
@@ -17510,6 +17510,9 @@ function prepareArena(mapId) {
   resetCountdown(true);
   $('#deathFx').classList.remove('on');
   $('#gameOverText').classList.remove('go');
+  ['#lobbyHint', '#btnLobbyAct', '#lobbyCountWrap', '#lobbyCdBg', '#wpnCard', '#biWrap'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('show'); });
+  const bm = $('#bigMsg'); if (bm) bm.classList.remove('on');
+  const wb = $('#waveBanner'); if (wb) wb.classList.remove('on');
   clearMatchEntities();
   if (mapId) G.mapId = mapId;
   world = buildMap(G.mapId);
