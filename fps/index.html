@@ -15785,15 +15785,14 @@ function updateSurvivalPlayerState(dt) {
 }
 function survivalRevive() {
   const S = G.survState = G.survState || { phase: 'live' };
+  const wasDown = S.phase === 'down';
   S.phase = 'live';
   S.reviveT = 0;
   G.downed = false;
   G.localDown = false;
-  G.survLives = Math.max(1, G.survLives);
   const sp = safeSpawnPoint(G.player.pos.x, G.player.pos.z, G.player.radius, G.player.pos.y + 0.4);
   G.player.pos.set(sp.x, sp.y, sp.z);
   G.player.vy = 0; G.player.grounded = true;
-  G.player.hp = Math.round(G.player.maxHp * (G.downed ? 1 : 1));
   G.player.hp = G.player.maxHp;
   G.invuln = 2.2;
   G.ammo = G.weapon.mag; G.reloading = false;
