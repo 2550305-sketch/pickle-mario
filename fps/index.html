@@ -10288,9 +10288,9 @@ function buildDuelsHall() {
   sT.position.set(-18.2, 4.6, -28.9); sT.rotation.y = Math.PI / 2; LB.g.add(sT);
   // 구역 안내 라벨
   const soloLbl = labelSprite(I18N.L('솔로 발판 · 맵 → 모드 → 무기', 'SOLO PADS · MAP → MODE → WEAPON'), 0x38e8ff, 4.4);
-  soloLbl.position.set(0, 3.1, -16.2); soloLbl.scale.multiplyScalar(0.72); LB.g.add(soloLbl);
+  soloLbl.position.set(0, 6.3, -16.2); soloLbl.scale.multiplyScalar(0.5); LB.g.add(soloLbl);
   const teamLbl = labelSprite(I18N.L('다인용 발판 · 맵 투표 → 무기 (10초)', 'TEAM PADS · MAP VOTE → WEAPON (10s)'), 0xff8a3d, 4.4);
-  teamLbl.position.set(0, 3.15, -24.3); teamLbl.scale.multiplyScalar(0.72); LB.g.add(teamLbl);
+  teamLbl.position.set(0, 6.3, -24.3); teamLbl.scale.multiplyScalar(0.5); LB.g.add(teamLbl);
 
   SOLO_PAD_POS.forEach((p, i) => buildSoloPad(i, p.x, p.z));
   MULTI_PAD_POS.forEach((p, i) => buildMultiPad(i, p.x, p.z, p.mode));
@@ -10383,7 +10383,7 @@ function buildMultiPad(idx, x, z, mode) {
   // 카운트다운 스프라이트
   const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
   const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
-  cdSprite.scale.set(3.0, 3.0, 1); cdSprite.position.set(0, 4.15, 0); cdSprite.visible = false; grp.add(cdSprite);
+  cdSprite.scale.set(2.4, 2.4, 1); cdSprite.position.set(0, 2.35, 1.7); cdSprite.visible = false; grp.add(cdSprite);
   const light = new THREE.PointLight(color, 26, 13, 2); light.position.set(0, 2.4, 0.4); grp.add(light);
   const pad = {
     kind: 'multi', mode, id: 'multi-' + (idx + 1), idx, x, z, r: 4.4, color,
@@ -13040,7 +13040,7 @@ function updateLobbyAnim(dt, t) {
         pad.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.4)) * 0.3 + (active ? 0.25 : 0);
         if (pad.disc && !active) pad.disc.material.opacity = damp(pad.disc.material.opacity, hot ? 0.08 : 0, 6, dt);
         if (pad.numSprite) pad.numSprite.position.y = 3.0 + Math.sin(t * 1.5 + pad.x) * 0.06;
-        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 4.15 + Math.sin(t * 6) * 0.06;
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 2.35 + Math.sin(t * 6) * 0.06;
         if (pad.light) pad.light.intensity = (active ? 46 : hot ? 30 : 18) + Math.sin(t * 3.1) * 5;
       } else {
         pad.stage.material.emissiveIntensity = damp(pad.stage.material.emissiveIntensity, active ? 0.5 : 0.16, 6, dt);
@@ -13050,7 +13050,7 @@ function updateLobbyAnim(dt, t) {
           sl.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.2 + si)) * 0.3 + (mine ? 0.25 : 0);
           if (sl.disc && !active) sl.disc.material.opacity = damp(sl.disc.material.opacity, mine ? 0.1 : 0, 6, dt);
         });
-        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 4.15 + Math.sin(t * 6) * 0.06;
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 2.35 + Math.sin(t * 6) * 0.06;
         if (pad.light) pad.light.intensity = (active ? 60 : 26) + Math.sin(t * 2.7) * 7;
         pad.billKey = pad.billKey || '';
         pad._billT = (pad._billT || 0) + dt;
