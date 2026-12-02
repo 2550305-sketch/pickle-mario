@@ -1116,7 +1116,8 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
 /* 연출 중 대기장 UI 는 숨겼다가 천천히 나타난다 */
 #lobby .lobbyTop,#lobby .lobbyBody,#lobby .lobbyBottom,#lobby #lobbyHint,#lobby #lobbyNet{transition:opacity .45s ease,transform .45s ease;}
 body.gateOn #lobby .lobbyTop,body.gateOn #lobby .lobbyBody,body.gateOn #lobby .lobbyBottom,
-body.gateOn #lobby #lobbyHint,body.gateOn #lobby #lobbyNet,body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transform:translateY(10px);}
+body.gateOn #lobby #lobbyHint,body.gateOn #lobby #lobbyNet,body.gateOn #lobbyRoomTag,
+body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transform:translateY(10px);}
 @media (prefers-reduced-motion: reduce){
   #gateWrap .gScene{display:none;}
   .gateCopy .gcMain{filter:drop-shadow(0 0 14px rgba(120,235,255,.7));}
