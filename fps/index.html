@@ -16606,6 +16606,8 @@ function startVictoryPose(team) {
   // 폭죽/조명
   try {
     const c = new THREE.PointLight(0xffd166, 80, 30, 2); c.position.set(0, 6, 2); grp.add(c);
+    const front = new THREE.PointLight(0xbfeaff, 55, 22, 2); front.position.set(0, 2.4, 5.5); grp.add(front);
+    const keyL = new THREE.DirectionalLight(0xffffff, 1.6); keyL.position.set(2, 4, 6); grp.add(keyL);
     for (let i = 0; i < 3; i++) FX.ring(new THREE.Vector3(sp.x, getGroundHeightAt(sp.x, sp.z, 0.6) + 0.1, sp.z), [0xffd166, 0x38e8ff, 0xff3d7f][i], 8 + i * 2);
   } catch (e) {}
   Sound.finish();
@@ -16623,6 +16625,7 @@ function updateVictory(dt) {
     camera.lookAt(grp.position.x, grp.position.y + 1.2, grp.position.z);
     camera.fov = 48; camera.updateProjectionMatrix();
     VICT.models.forEach((m, i) => {
+      m.g.rotation.y = a;
       applyPoseToParts(m.parts, m.pose, VICT.t + i * 0.7);
       m.g.position.y = Math.abs(Math.sin(VICT.t * 2 + i)) * 0.02;
     });
