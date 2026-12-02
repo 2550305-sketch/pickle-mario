@@ -10378,7 +10378,7 @@ function buildMultiPad(idx, x, z, mode) {
   // 카운트다운 스프라이트
   const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
   const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
-  cdSprite.scale.set(2.2, 2.2, 1); cdSprite.position.set(0, 3.95, 2.2); cdSprite.visible = false; grp.add(cdSprite);
+  cdSprite.scale.set(1.9, 1.9, 1); cdSprite.position.set(2.95, 3.35, 1.45); cdSprite.visible = false; grp.add(cdSprite);
   const light = new THREE.PointLight(color, 26, 13, 2); light.position.set(0, 2.4, 0.4); grp.add(light);
   const pad = {
     kind: 'multi', mode, id: 'multi-' + (idx + 1), idx, x, z, r: 4.4, color,
@@ -13094,7 +13094,7 @@ function updateLobbyAnim(dt, t) {
         pad.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.4)) * 0.3 + (active ? 0.25 : 0);
         if (pad.disc && !active) pad.disc.material.opacity = damp(pad.disc.material.opacity, hot ? 0.08 : 0, 6, dt);
         if (pad.numSprite) pad.numSprite.position.y = 1.45 + Math.sin(t * 1.5 + pad.x) * 0.03;
-        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 3.95 + Math.sin(t * 6) * 0.06;
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 3.35 + Math.sin(t * 6) * 0.06;
         if (pad.light) pad.light.intensity = (active ? 46 : hot ? 30 : 18) + Math.sin(t * 3.1) * 5;
       } else {
         pad.stage.material.emissiveIntensity = damp(pad.stage.material.emissiveIntensity, active ? 0.5 : 0.16, 6, dt);
@@ -13104,7 +13104,7 @@ function updateLobbyAnim(dt, t) {
           sl.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.2 + si)) * 0.3 + (mine ? 0.25 : 0);
           if (sl.disc && !active) sl.disc.material.opacity = damp(sl.disc.material.opacity, mine ? 0.1 : 0, 6, dt);
         });
-        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 3.95 + Math.sin(t * 6) * 0.06;
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 3.35 + Math.sin(t * 6) * 0.06;
         if (pad.light) pad.light.intensity = (active ? 60 : 26) + Math.sin(t * 2.7) * 7;
         pad.billKey = pad.billKey || '';
         pad._billT = (pad._billT || 0) + dt;
