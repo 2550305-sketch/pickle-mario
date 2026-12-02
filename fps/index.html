@@ -1193,6 +1193,127 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
   #gateWrap .gScene{display:none;}
   .gateCopy .gcMain{filter:drop-shadow(0 0 14px rgba(120,235,255,.7));}
 }
+/* ===== v7 — 매치 발판 선택 화면 (맵 → 모드 → 무기 / 투표 → 무기) ===== */
+#matchSetup{position:fixed;inset:0;z-index:78;display:none;flex-direction:column;background:radial-gradient(120% 90% at 50% 0%,rgba(10,26,40,.86),rgba(3,6,12,.96) 70%);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#eaf8ff;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:hidden}
+#matchSetup.show{display:flex;animation:msIn .28s ease both}
+@keyframes msIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+#matchSetup .msTop{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;flex:0 0 auto}
+#matchSetup .msTitle{font-size:13px;font-weight:900;letter-spacing:.18em;color:#9fe9ff;text-shadow:0 0 18px rgba(56,232,255,.6)}
+#matchSetup .msSub{font-size:10.5px;color:#8fb4cc;font-weight:700;letter-spacing:.04em}
+#matchSetup .msStep{display:flex;gap:6px;margin-left:auto;align-items:center}
+#matchSetup .msDot{width:26px;height:4px;border-radius:3px;background:rgba(120,170,200,.25)}
+#matchSetup .msDot.on{background:linear-gradient(90deg,#38e8ff,#9d7bff);box-shadow:0 0 12px rgba(56,232,255,.7)}
+#matchSetup .msTimer{margin-left:auto;font-size:12px;font-weight:900;color:#ffd166;border:1px solid rgba(255,209,102,.45);background:rgba(40,30,8,.45);border-radius:999px;padding:4px 11px;min-width:58px;text-align:center}
+#matchSetup .msTimer.warn{color:#ff7a5c;border-color:rgba(255,122,92,.6);animation:msPulse .6s infinite alternate}
+@keyframes msPulse{to{transform:scale(1.07)}}
+#matchSetup .msBody{flex:1 1 auto;overflow-y:auto;padding:2px 2px 12px;min-height:0;-webkit-overflow-scrolling:touch}
+#matchSetup .msQ{font-size:11px;font-weight:900;letter-spacing:.12em;color:#8fd6ee;margin:4px 4px 9px;display:flex;gap:8px;align-items:center}
+#matchSetup .msQ b{color:#fff;letter-spacing:.02em;font-size:12px}
+#matchSetup .msGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+#matchSetup .msGrid.modes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#matchSetup .msGrid.weapons{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+#matchSetup .msCard{position:relative;border-radius:14px;border:1px solid rgba(110,190,220,.3);background:linear-gradient(160deg,rgba(18,32,48,.92),rgba(8,14,24,.94));overflow:hidden;cursor:pointer;text-align:left;color:#eaf8ff;padding:0;transition:border-color .18s,box-shadow .18s,transform .12s;will-change:transform}
+#matchSetup .msCard:hover{border-color:rgba(120,235,255,.66);box-shadow:0 0 0 1px rgba(56,232,255,.22),0 10px 26px rgba(0,0,0,.45)}
+#matchSetup .msCard.sel{border-color:#7df0ff;box-shadow:0 0 0 2px rgba(56,232,255,.4),0 0 26px rgba(56,232,255,.35)}
+#matchSetup .msCard.bounce{animation:msBounce .42s cubic-bezier(.22,1.4,.36,1) both}
+@keyframes msBounce{0%{transform:scale(.9)}38%{transform:scale(1.075)}62%{transform:scale(.972)}82%{transform:scale(1.018)}100%{transform:scale(1)}}
+#matchSetup .msCard .msThumb{position:relative;width:100%;aspect-ratio:16/9;background:#0b1320 center/cover no-repeat;border-bottom:1px solid rgba(120,190,220,.18)}
+#matchSetup .msCard .msThumb .msPin{position:absolute;left:8px;top:8px;font-size:9px;font-weight:900;letter-spacing:.08em;padding:3px 7px;border-radius:6px;background:rgba(4,10,18,.78);border:1px solid rgba(56,232,255,.4);color:#9feaff}
+#matchSetup .msMeta{padding:8px 10px 10px}
+#matchSetup .msName{font-size:12.5px;font-weight:900;line-height:1.25}
+#matchSetup .msHint{font-size:9.5px;color:#8fb4cc;margin-top:3px;line-height:1.35}
+#matchSetup .msIcon{display:flex;align-items:center;justify-content:center;height:64px;font-size:30px;color:#7de8ff}
+#matchSetup .msCard.modeCard{padding:10px 10px 11px;display:flex;gap:10px;align-items:center}
+#matchSetup .msCard.modeCard .msIcon{height:auto;font-size:24px;width:34px;flex:0 0 auto}
+#matchSetup .msCard.weaponCard{padding:0}
+#matchSetup .msCard.weaponCard .msWThumb{height:66px;display:flex;align-items:center;justify-content:center;background:rgba(4,9,16,.7)}
+#matchSetup .msCard.weaponCard img{max-width:94%;max-height:62px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+#matchSetup .msCard.weaponCard .msMeta{padding:6px 8px 8px}
+#matchSetup .msCard.weaponCard .msName{font-size:11px}
+#matchSetup .msVoteRow{display:flex;gap:5px;flex-wrap:wrap;margin:2px 4px 10px;min-height:20px}
+#matchSetup .msVoteChip{font-size:9.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid rgba(120,235,255,.4);background:rgba(10,30,44,.8);color:#c9f2ff}
+#matchSetup .msVoteChip.me{border-color:#ffd166;color:#ffe9ae;background:rgba(50,38,8,.7)}
+#matchSetup .msFoot{flex:0 0 auto;display:flex;gap:9px;align-items:center;padding:9px 4px 2px}
+#matchSetup .msBtn{border:1px solid rgba(120,235,255,.5);background:linear-gradient(180deg,rgba(20,54,74,.95),rgba(9,24,38,.95));color:#dff8ff;font-weight:900;font-size:12px;letter-spacing:.06em;border-radius:11px;padding:11px 16px;cursor:pointer}
+#matchSetup .msBtn.primary{background:linear-gradient(180deg,#1b7f9e,#0d4a66);border-color:#7df0ff;box-shadow:0 0 22px rgba(56,232,255,.35)}
+#matchSetup .msBtn:disabled{opacity:.42;cursor:default;box-shadow:none}
+#matchSetup .msNote{margin-left:auto;font-size:10px;color:#8fb4cc;font-weight:700;text-align:right;line-height:1.4}
+#msRoulette{display:none;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}
+#msRoulette.show{display:flex}
+#msRoulette canvas{width:min(300px,64vw);height:min(300px,64vw);filter:drop-shadow(0 0 22px rgba(56,232,255,.35))}
+#msRoulette .msRl{font-size:13px;font-weight:900;letter-spacing:.06em;color:#ffe9ae;text-shadow:0 0 16px rgba(255,209,102,.5)}
+/* ===== v7 — 대전 킬캠 · 관전 · 라운드 ===== */
+#killcam{position:fixed;inset:0;z-index:45;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s}
+#killcam.on{opacity:1;visibility:visible}
+#killcam .kcTop{position:absolute;left:0;right:0;top:0;height:11vh;background:linear-gradient(180deg,rgba(6,2,8,.9),rgba(6,2,8,0))}
+#killcam .kcBot{position:absolute;left:0;right:0;bottom:0;height:15vh;background:linear-gradient(0deg,rgba(6,2,8,.92),rgba(6,2,8,0))}
+#killcam .kcVig{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(255,30,70,.34)}
+#kcBar{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(10,6,14,.86);border:1px solid rgba(255,80,110,.45);box-shadow:0 10px 40px rgba(0,0,0,.6);max-width:94vw}
+#kcGun{width:74px;height:52px;flex:0 0 auto;border-radius:9px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+#kcGun img{max-width:110%;max-height:110%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,180,120,.35))}
+#kcTxt{font-size:12.5px;font-weight:800;line-height:1.4;color:#ffeaf0}
+#kcTxt b{color:#ffb35c;font-size:14px}
+#kcTxt .kcGunName{color:#9fe9ff;font-weight:900}
+#kcTxt .kcSub{display:block;font-size:10px;color:#c8a6b6;font-weight:700;margin-top:2px;letter-spacing:.04em}
+#kcTag{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);font-size:11px;font-weight:900;letter-spacing:.32em;color:#ff7f9c;text-shadow:0 0 16px rgba(255,60,100,.7);padding:5px 14px;border-radius:999px;border:1px solid rgba(255,80,110,.5);background:rgba(20,4,10,.8)}
+#spectate{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:44;display:none;align-items:center;gap:10px;padding:9px 13px;border-radius:13px;background:rgba(6,14,24,.88);border:1px solid rgba(120,235,255,.4);color:#dff8ff;font-size:11.5px;font-weight:800;pointer-events:auto;max-width:94vw}
+#spectate.on{display:flex}
+#spectate .spName{color:#7df0ff;font-weight:900}
+#spectate button.netBtnSm{border:1px solid rgba(120,235,255,.45);background:rgba(16,40,56,.9);color:#dff8ff;border-radius:8px;padding:6px 10px;font-size:10.5px;font-weight:900;cursor:pointer}
+#roundHud{position:fixed;right:14px;top:76px;z-index:12;display:none;flex-direction:column;align-items:flex-end;gap:4px;padding:8px 12px;border-radius:12px;background:rgba(6,12,20,.8);border:1px solid rgba(157,123,255,.4);color:#e8f4ff;font-weight:900}
+#roundHud.on{display:flex}
+#roundHud .rTag{font-size:9px;letter-spacing:.22em;color:#b79dff}
+#roundHud .rVal{font-size:15px;letter-spacing:.02em}
+#roundHud .rScore{font-size:10.5px;color:#9fc4e2;font-weight:800}
+#roundBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);z-index:46;pointer-events:none;opacity:0;text-align:center;transition:opacity .22s,transform .22s}
+#roundBanner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#roundBanner .rbBig{font-family:"Arial Black",Arial,sans-serif;font-size:clamp(28px,7vw,58px);font-weight:900;letter-spacing:.1em;color:#fff;text-shadow:0 0 26px rgba(56,232,255,.8)}
+#roundBanner .rbSub{font-size:12px;font-weight:900;letter-spacing:.2em;color:#9fe9ff;margin-top:4px}
+#roundBanner.win .rbBig{color:#ffe9ae;text-shadow:0 0 30px rgba(255,209,102,.9)}
+#roundBanner.lose .rbBig{color:#ff9aae;text-shadow:0 0 30px rgba(255,60,100,.85)}
+/* ===== v7 — 서바이벌 목숨 · 15초 관전 · 다운/부활 게이지 ===== */
+#lifeHud{position:fixed;left:14px;top:76px;z-index:12;display:none;gap:5px;align-items:center;padding:7px 11px;border-radius:12px;background:rgba(6,12,20,.8);border:1px solid rgba(255,138,61,.4)}
+#lifeHud.on{display:flex}
+#lifeHud .lhTag{font-size:9px;letter-spacing:.18em;color:#ffb98a;font-weight:900;margin-right:2px}
+#lifeHud i{width:13px;height:13px;border-radius:4px;display:block;background:linear-gradient(180deg,#ffb35c,#ff5d3d);box-shadow:0 0 10px rgba(255,120,60,.65)}
+#lifeHud i.used{background:rgba(90,60,50,.5);box-shadow:none;outline:1px solid rgba(255,140,90,.35)}
+#downUi{position:fixed;inset:0;z-index:43;display:none;pointer-events:none}
+#downUi.on{display:block}
+#downUi .dnVig{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(90,10,10,.7);background:radial-gradient(120% 80% at 50% 100%,rgba(60,0,0,.45),rgba(0,0,0,0))}
+#downUi .dnTxt{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);text-align:center;color:#ffd0c0;font-weight:900;font-size:15px;letter-spacing:.06em;text-shadow:0 0 18px rgba(255,60,40,.7)}
+#downUi .dnTxt small{display:block;font-size:10.5px;color:#ffab8a;letter-spacing:.04em;margin-top:3px}
+#reviveUi{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 90px));transform:translateX(-50%);z-index:44;display:none;flex-direction:column;align-items:center;gap:6px;width:min(330px,84vw);pointer-events:none}
+#reviveUi.on{display:flex}
+#reviveUi .rvLbl{font-size:11px;font-weight:900;letter-spacing:.05em;color:#ffe9ae;text-shadow:0 0 12px rgba(0,0,0,.9)}
+#reviveUi .rvBar{width:100%;height:14px;border-radius:999px;background:rgba(10,10,14,.8);border:1px solid rgba(120,235,255,.45);overflow:hidden}
+#reviveUi .rvBar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#38e8ff,#4dff9e);box-shadow:0 0 16px rgba(77,255,158,.7);transition:width .06s linear}
+#reviveUi .rvBar i.reset{background:linear-gradient(90deg,#ff5d3d,#ffb35c)}
+#reviveUi .rvTime{font-size:10px;color:#9fd4e8;font-weight:800}
+/* ===== v7 — 보스 등장 컷신 (맵마다 다른 연출) ===== */
+#bossIntro{position:fixed;inset:0;z-index:52;pointer-events:none;display:none;overflow:hidden}
+#bossIntro.on{display:block}
+#bossIntro .biBar{position:absolute;left:0;right:0;height:0;background:#02040a;transition:height .5s cubic-bezier(.3,.9,.3,1);z-index:2}
+#bossIntro .biBar.t{top:0}
+#bossIntro .biBar.b{bottom:0}
+#bossIntro.on .biBar{height:9vh}
+#bossIntro .biFlash{position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,rgba(255,255,255,.95),rgba(255,255,255,0) 62%);opacity:0;z-index:1}
+#bossIntro .biFlash.go{animation:biFlash .62s ease-out both}
+@keyframes biFlash{0%{opacity:0}14%{opacity:.9}100%{opacity:0}}
+#biWrap{position:absolute;left:0;right:0;bottom:11vh;z-index:3;display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;transform:translateY(16px);transition:opacity .45s,transform .6s cubic-bezier(.2,1,.3,1)}
+#biWrap.show{opacity:1;transform:none}
+#biTitle{font-size:clamp(9px,1.5vw,11px);font-weight:900;letter-spacing:.45em;color:#ffb35c;text-shadow:0 0 16px rgba(255,140,60,.8)}
+#biName{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(26px,6.4vw,58px);font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 0 22px rgba(255,255,255,.6),0 0 60px rgba(255,120,60,.65);line-height:1.02;text-align:center;padding:0 10px}
+#biSub{font-size:clamp(9px,1.5vw,11.5px);font-weight:800;letter-spacing:.2em;color:#cfe8f6;opacity:.9;text-align:center}
+#biSkip{position:absolute;right:14px;bottom:calc(11vh + 10px);z-index:4;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#8fb4cc;border:1px solid rgba(140,180,210,.35);border-radius:999px;padding:5px 10px;background:rgba(4,10,18,.55)}
+#victoryBanner{position:fixed;inset:0;z-index:50;display:none;pointer-events:none;align-items:center;justify-content:center;flex-direction:column;gap:6px}
+#victoryBanner.on{display:flex}
+#victoryBanner .vbTag{font-size:11px;font-weight:900;letter-spacing:.5em;color:#ffe9ae;text-shadow:0 0 18px rgba(255,209,102,.8)}
+#victoryBanner .vbMain{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:clamp(36px,10vw,92px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 28px rgba(255,209,102,.9),0 0 70px rgba(255,140,40,.5);animation:vbIn .6s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes vbIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+#victoryBanner .vbTeam{font-size:13px;font-weight:900;letter-spacing:.24em;color:#9fe9ff}
+[data-lang="ko"] #matchSetup .msName,[data-lang="ko"] #kcTxt{letter-spacing:0}
+@media (max-height:520px){#matchSetup .msGrid.maps{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}#matchSetup .msCard .msThumb{aspect-ratio:2/1}#kcGun{width:60px;height:42px}#biWrap{bottom:12vh}}
 </style>
 
 </head>
@@ -1298,6 +1419,56 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 <div id="lobbyHint"></div>
 <div id="btnLobbyAct">E</div>
 
+<!-- ================= v7: MATCH PAD SETUP ================= -->
+<div id="matchSetup" aria-label="Match setup">
+  <div class="msTop">
+    <div>
+      <div class="msTitle">MATCH SETUP</div>
+      <div class="msSub" id="msSub">SOLO PAD 1</div>
+    </div>
+    <div class="msStep" id="msSteps"></div>
+    <div class="msTimer" id="msTimer" style="display:none">5</div>
+  </div>
+  <div class="msBody" id="msBody"></div>
+  <div class="msFoot">
+    <button class="msBtn" id="msBack">BACK</button>
+    <button class="msBtn primary" id="msNext" disabled>NEXT</button>
+    <div class="msNote" id="msNote"></div>
+  </div>
+</div>
+
+<!-- ================= v7: DUEL KILLCAM / SPECTATE / ROUNDS ================= -->
+<div id="killcam">
+  <div class="kcTop"></div><div class="kcBot"></div><div class="kcVig"></div>
+  <div id="kcTag">KILLCAM</div>
+  <div id="kcBar">
+    <div id="kcGun"></div>
+    <div id="kcTxt"><b id="kcKiller">—</b> <span data-kc-verb>killed you</span><br><span class="kcGunName" id="kcGunName">—</span><span class="kcSub" id="kcSub"></span></div>
+  </div>
+</div>
+<div id="spectate">
+  <span id="spTxt">SPECTATING</span>
+  <b class="spName" id="spName">—</b>
+  <button class="netBtnSm" id="spPrev">◀</button>
+  <button class="netBtnSm" id="spNext">▶</button>
+</div>
+<div id="roundHud"><div class="rTag">ROUND</div><div class="rVal" id="rVal">1 / 5</div><div class="rScore" id="rScore">0 : 0</div></div>
+<div id="roundBanner"><div class="rbBig" id="rbBig"></div><div class="rbSub" id="rbSub"></div></div>
+<div id="victoryBanner"><div class="vbTag" id="vbTag">VICTORY</div><div class="vbMain" id="vbMain">WINNER</div><div class="vbTeam" id="vbTeam"></div></div>
+
+<!-- ================= v7: SURVIVAL LIVES / DOWN / REVIVE ================= -->
+<div id="lifeHud"><span class="lhTag">LIVES</span><i></i><i></i><i></i></div>
+<div id="downUi"><div class="dnVig"></div><div class="dnTxt" id="dnTxt">DOWN</div></div>
+<div id="reviveUi"><div class="rvLbl" id="rvLbl">REVIVING…</div><div class="rvBar"><i id="rvFill"></i></div><div class="rvTime" id="rvTime">0.0 / 20.0s</div></div>
+
+<!-- ================= v7: BOSS INTRO CUTSCENE ================= -->
+<div id="bossIntro">
+  <div class="biBar t"></div><div class="biBar b"></div>
+  <div class="biFlash" id="biFlash"></div>
+  <div id="biWrap"><div id="biTitle">BOSS</div><div id="biName">BOSS</div><div id="biSub"></div></div>
+  <div id="biSkip">TAP TO SKIP</div>
+</div>
+
 <!-- ================= HOME / ACCOUNTS ================= -->
 <div id="home" class="screen">
   <div class="homeInner">
@@ -1379,6 +1550,15 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
       <div class="colBar"><span>모드 · 맵 · 난이도</span><button class="colClose" data-close="menu"><i data-icon="close" data-size="13"></i></button></div>
       <div class="mobileStage"></div>
       <div class="card">
+        <div class="cardHead"><div class="t">매치 발판</div><div class="v" id="padValue">DUELS 홀</div></div>
+        <div style="font-size:11px;line-height:1.65;color:#a9c8e2;margin:2px 0 8px">
+          <div>· <b style="color:#7df0ff">솔로 발판 5개</b> — 5초 뒤 <b>맵 → 모드 → 무기</b></div>
+          <div>· <b style="color:#ffb98a">다인용 발판 5개</b> — 5초 뒤 <b>맵 투표</b> → 무기 <b>10초</b></div>
+          <div>· 원 위에 서면 전광판에 내 이름이 뜹니다</div>
+        </div>
+        <button class="segBtn" id="padGoBtn" style="width:100%;justify-content:center"><i data-icon="gate" data-size="13"></i> 대전 홀 발판으로 가기</button>
+      </div>
+      <div class="card" style="display:none">
         <div class="cardHead"><div class="t">모드</div><div class="v" id="modeValue">배틀</div></div>
         <div class="seg three">
           <button class="segBtn" data-mode="range"><i data-icon="aim" data-size="13"></i> 사격장<small>60초 타임어택</small></button>
@@ -1386,7 +1566,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
           <button class="segBtn" data-mode="survival"><i data-icon="hazard" data-size="13"></i> 서바이벌<small>무한 웨이브</small></button>
         </div>
       </div>
-      <div class="card">
+      <div class="card" style="display:none">
         <div class="cardHead"><div class="t">대전</div><div class="v" id="duelValue">AI 봇 1대1</div></div>
         <div class="seg two">
           <button class="segBtn" data-mode="bot_duel"><i data-icon="drone" data-size="13"></i> AI 봇 대전<small>혼자 바로 플레이</small></button>
@@ -1399,7 +1579,7 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
           <button class="segBtn" data-duelopt="ffa4">4인 난투</button>
         </div>
       </div>
-      <div class="card">
+      <div class="card" style="display:none">
         <div class="cardHead"><div class="t">맵</div><div class="v" id="mapValue">네온 사이버 아레나</div></div>
         <div class="mapList" id="mapList"></div>
       </div>
@@ -8377,6 +8557,7 @@ function fbWhen(iso) {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (MS.open) { closeMatchSetup(); return true; }
   if (FB.open) { closeFeedback(); return true; }
   const ca = $('#cloudAcc');
   if (ca && !ca.classList.contains('hidden')) { closeCloudDialog(); return true; }
@@ -8645,7 +8826,7 @@ const lobbyWorld = {
   def: { pal: { wall: 0x1f3a56, crate: 0x22374f, accent: 0x38e8ff, accent2: 0xff3d7f, metal: 0x3a566f }, style: 'neon', bounds: { x: 21, z: 21 } },
   colliders: [], ramps: [], rayColliders: [], group: lobbyWorldGroup
 };
-let lobbyPads = [], lobbyZone = null, lobbyDrag = null;
+let lobbyPads = [], lobbyZone = null, lobbyDrag = null, lobbyZoneSlot = -1;
 let lobbyCamYaw = 0, lobbyCamPitch = 0.16;
 let freeCam = null;   // 검증용 자유 카메라 (__fps.camOrbit) — 게임 플레이에서는 항상 null
 /* 1인칭(연습장)에서는 위·아래로 훨씬 넓게 볼 수 있어야 한다 — 3인칭은 궤도 카메라 한계 유지 */
@@ -9788,13 +9969,17 @@ function buildCheckout(x, z) {
   s.position.set(0, 3.5, 0.2); grp.add(s);
 }
 
-/* ---------------- 대전 홀 (맵 선택) ---------------- */
-const MAP_PAD_LAYOUT = [
-  { x: -9.5, z: -19.6 }, { x: 9.5, z: -19.6 },
-  { x: -14.0, z: -25.0 }, { x: 14.0, z: -25.0 },
-  { x: -9.5, z: -29.6 }, { x: 9.5, z: -29.6 },
-  { x: 0, z: -31.4 }
+/* ---------------- v7 매치 발판 (솔로 5 · 다인용 5) ---------------- */
+const SOLO_PAD_POS = [
+  { x: -13.4, z: -18.9 }, { x: -6.7, z: -18.9 }, { x: 0, z: -18.9 }, { x: 6.7, z: -18.9 }, { x: 13.4, z: -18.9 }
 ];
+const MULTI_PAD_POS = [
+  { x: -15.2, z: -28.9, mode: 'duel' }, { x: -7.6, z: -28.9, mode: 'duel' },
+  { x: 0, z: -28.9, mode: 'survival' }, { x: 7.6, z: -28.9, mode: 'duel' }, { x: 15.2, z: -28.9, mode: 'survival' }
+];
+const PAD_MODE_LABEL = { duel: 'DUEL', survival: 'SURVIVAL' };
+const padModeColor = (m) => (m === 'survival' ? 0xff8a3d : 0x9d7bff);
+
 function buildDuelsHall() {
   const R = ROOM.duels;
   lbFloor(R.x0, R.z0, R.x1, R.z1, duelsFloorTex(), { glow: 0.3 });
@@ -9813,105 +9998,616 @@ function buildDuelsHall() {
   // 중앙 활주로 조명
   for (let i = 0; i < 6; i++) lbLightStrip(0, 0.012, -17.2 - i * 2.6, 1.3, 0.05, 0x0e3641);
   // 네온 간판
-  const sD = neonSign('DUELS', 0x9d7bff, { w: 12, size: 152 });
-  sD.position.set(0, 7.6, R.z0 + 0.85); LB.g.add(sD);
-  const sM = neonSign('MAP SELECT', 0x38e8ff, { w: 5.6, size: 92, lightI: 16, lightD: 12 });
-  sM.position.set(0, 6.7, R.z1 - 0.8); sM.rotation.y = Math.PI; LB.g.add(sM);
-  const sS = neonSign('SURVIVAL', 0xff8a3d, { w: 4.6, size: 96, lightI: 20, lightD: 14 });
-  sS.position.set(R.x1 - 0.8, 6.0, -28.5); sS.rotation.y = -Math.PI / 2; LB.g.add(sS);
-  const sB = neonSign('BATTLE', 0xff3d7f, { w: 4.2, size: 96, lightI: 18, lightD: 12 });
-  sB.position.set(R.x0 + 0.8, 6.0, -28.5); sB.rotation.y = Math.PI / 2; LB.g.add(sB);
+  const sD = neonSign('DUELS', 0x9d7bff, { w: 10, size: 140 });
+  sD.position.set(0, 7.4, R.z0 + 0.85); LB.g.add(sD);
+  const sM = neonSign('MATCH PADS', 0x38e8ff, { w: 5.2, size: 84, lightI: 16, lightD: 12 });
+  sM.position.set(0, 6.95, R.z1 - 0.8); sM.rotation.y = Math.PI; LB.g.add(sM);
+  const sS = neonSign('SOLO', 0x38e8ff, { w: 2.6, size: 96, plate: false, underline: false });
+  sS.position.set(-18.2, 4.6, -18.9); sS.rotation.y = Math.PI / 2; LB.g.add(sS);
+  const sT = neonSign('TEAM', 0xff8a3d, { w: 2.6, size: 96, plate: false, underline: false });
+  sT.position.set(-18.2, 4.6, -28.9); sT.rotation.y = Math.PI / 2; LB.g.add(sT);
+  // 구역 안내 라벨
+  const soloLbl = labelSprite(I18N.L('솔로 발판 · 맵 → 모드 → 무기', 'SOLO PADS · MAP → MODE → WEAPON'), 0x38e8ff, 4.4);
+  soloLbl.position.set(0, 3.1, -16.2); soloLbl.scale.multiplyScalar(0.72); LB.g.add(soloLbl);
+  const teamLbl = labelSprite(I18N.L('다인용 발판 · 맵 투표 → 무기 (10초)', 'TEAM PADS · MAP VOTE → WEAPON (10s)'), 0xff8a3d, 4.4);
+  teamLbl.position.set(0, 3.15, -24.3); teamLbl.scale.multiplyScalar(0.72); LB.g.add(teamLbl);
 
-  // 맵 발판 7개 (양옆 대칭)
-  MAP_DEFS.forEach((m, i) => {
-    const lay = MAP_PAD_LAYOUT[i] || MAP_PAD_LAYOUT[MAP_PAD_LAYOUT.length - 1];
-    buildMapStand(lay.x, lay.z, m, i);
-  });
-  // 모드 터미널 (동쪽 벽)
-  const modes = [
-    { mode: 'range', label: '사격장', color: 0x38e8ff, icon: 'aim' },
-    { mode: 'battle', label: '배틀', color: 0xff3d7f, icon: 'wave' },
-    { mode: 'survival', label: '서바이벌', color: 0xff8a3d, icon: 'hazard' },
-    { mode: 'bot_duel', label: '봇 대전', color: 0x4dff9e, icon: 'drone' },
-    { mode: 'online_duel', label: '온라인', color: 0x9d7bff, icon: 'network' }
-  ];
-  modes.forEach((t, i) => {
-    const z = -17.6 - i * 3.3;
-    const base = boxMesh(1.15, 2.4, 2.5, MAT.metal(0x1c2430, 0.5, 0.5, t.color, 0.07));
-    base.position.set(R.x1 - 0.95, 1.2, z); LB.g.add(base);
-    addCollider(LB.W.colliders, R.x1 - 0.95, z, 1.15, 2.4, 2.5);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.25), holoMaterial(t.color, { opacity: 0.85, scan: 30, speed: 2.6 }));
-    scr.position.set(R.x1 - 1.55, 2.7, z); scr.rotation.y = -Math.PI / 2; LB.g.add(scr);
-    const lbl = labelSprite(T(t.label), t.color, 1.9);
-    lbl.position.set(R.x1 - 1.6, 4.0, z); LB.g.add(lbl);
-    const pad = boxMesh(2.6, 0.1, 2.3, new THREE.MeshStandardMaterial({ color: 0x14263a, metalness: 0.5, roughness: 0.4, emissive: t.color, emissiveIntensity: 0.3 }));
-    pad.position.set(R.x1 - 2.9, 0.06, z); LB.g.add(pad);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 6, 30), MAT.glow(t.color, 0.8));
-    ring.rotation.x = Math.PI / 2; ring.position.set(R.x1 - 2.9, 0.14, z); LB.g.add(ring);
-    lobbyPads.push({ kind: 'mode', id: 'mode-' + t.mode, mode: t.mode, x: R.x1 - 2.9, z, r: 1.5, color: t.color, text: T(t.label), ring });
-  });
-  // 난이도 패드 (서쪽 벽)
-  [{ diff: 'easy', label: '쉬움', color: 0x4dff9e }, { diff: 'normal', label: '보통', color: 0x38e8ff }, { diff: 'hard', label: '어려움', color: 0xff5a3d }].forEach((t, i) => {
-    const z = -18.4 - i * 3.0;
-    const pad = boxMesh(2.5, 0.1, 2.2, new THREE.MeshStandardMaterial({ color: 0x14263a, metalness: 0.5, roughness: 0.4, emissive: t.color, emissiveIntensity: 0.3 }));
-    pad.position.set(R.x0 + 2.6, 0.06, z); LB.g.add(pad);
-    const lbl = labelSprite(T(t.label), t.color, 1.8);
-    lbl.position.set(R.x0 + 2.6, 1.5, z); LB.g.add(lbl);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.04, 6, 28), MAT.glow(t.color, 0.75));
-    ring.rotation.x = Math.PI / 2; ring.position.set(R.x0 + 2.6, 0.14, z); LB.g.add(ring);
-    lobbyPads.push({ kind: 'diff', id: 'diff-' + t.diff, diff: t.diff, x: R.x0 + 2.6, z, r: 1.45, color: t.color, text: T(t.label), ring });
-  });
-  // 조명
+  SOLO_PAD_POS.forEach((p, i) => buildSoloPad(i, p.x, p.z));
+  MULTI_PAD_POS.forEach((p, i) => buildMultiPad(i, p.x, p.z, p.mode));
 }
 
-function buildMapStand(x, z, map, idx) {
+/* ---- 솔로 발판: 원 1개 · 5초 뒤 맵→모드→무기 선택 ---- */
+function buildSoloPad(idx, x, z) {
+  const color = 0x38e8ff;
   const grp = new THREE.Group();
   grp.position.set(x, 0, z);
   LB.g.add(grp);
-  // 받침대 (화면)
-  const wallMounted = Math.abs(z - ROOM.duels.z0) < 3;
-  const screenZ = wallMounted ? -1.4 : -1.85;
-  const base = boxMesh(3.0, 0.55, 0.5, MAT.metal(0x1b2430, 0.45, 0.5, map.pal.accent, 0.08));
-  base.position.set(0, 0.28, screenZ); grp.add(base);
-  addCollider(LB.W.colliders, x, z + screenZ, 3.0, 0.55, 0.5);
-  const frame = boxMesh(3.15, 2.0, 0.16, MAT.metal(0x141b24, 0.4, 0.55, map.pal.accent, 0.1));
-  frame.position.set(0, 1.95, screenZ - 0.05); grp.add(frame);
-  const scrTex = texFrom(mapCardCanvas(map));
-  const scrMat = new THREE.MeshBasicMaterial({ map: scrTex, transparent: false });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.86), scrMat);
-  screen.position.set(0, 1.95, screenZ + 0.05); grp.add(screen);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.07, 0.2), MAT.glow(map.pal.accent, 0.8));
-  edge.position.set(0, 2.99, screenZ); grp.add(edge);
-  const halo = glowSprite(map.pal.accent, 4.2, 0.22); halo.position.set(0, 2.0, screenZ + 0.2); grp.add(halo);
-  // 발판
-  const padMat = new THREE.MeshStandardMaterial({ color: 0x121e2c, metalness: 0.55, roughness: 0.35, emissive: map.pal.accent, emissiveIntensity: 0.35 });
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.65, 0.16, 40), padMat);
-  pad.position.set(0, 0.09, 0); grp.add(pad);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.055, 8, 44), MAT.glow(map.pal.accent, 0.85));
-  ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.18, 0); grp.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.36, 40),
-    new THREE.MeshBasicMaterial({ color: map.pal.accent, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2; disc.position.set(0, 0.185, 0); grp.add(disc);
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x121e2c, metalness: 0.6, roughness: 0.34, emissive: color, emissiveIntensity: 0.4 });
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.62, 0.16, 44), padMat);
+  pad.position.y = 0.08; grp.add(pad);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.055, 8, 48), MAT.glow(color, 0.85));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.17; grp.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 40),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.175; grp.add(disc);
   const ticks = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.26), MAT.glow(map.pal.accent, 0.3));
-    t.position.set(Math.cos(a) * 1.08, 0.2, Math.sin(a) * 1.08);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), MAT.glow(color, 0.3));
+    t.position.set(Math.cos(a) * 1.02, 0.19, Math.sin(a) * 1.02);
     grp.add(t); ticks.push(t);
   }
-  // 숫자 스프라이트 (카운트다운)
-  const cdCv = mkCv(256, 256);
-  const cdTex = texFrom(cdCv);
+  // 바닥 숫자
+  const numCv = mkCv(256, 256), nc = numCv.getContext('2d');
+  nc.clearRect(0, 0, 256, 256);
+  nc.textAlign = 'center'; nc.textBaseline = 'middle';
+  nc.shadowColor = '#38e8ff'; nc.shadowBlur = 30;
+  nc.fillStyle = '#eafcff'; nc.font = '900 150px ' + NEON_FONT;
+  nc.fillText(String(idx + 1), 128, 138);
+  const numTex = texFrom(numCv);
+  const numSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: numTex, transparent: true, depthWrite: false }));
+  numSprite.scale.set(2.0, 2.0, 1); numSprite.position.set(0, 3.0, 0); grp.add(numSprite);
+  const lbl = labelSprite(I18N.L('솔로 매치', 'SOLO MATCH'), color, 2.4);
+  lbl.position.set(0, 1.15, 0); lbl.scale.multiplyScalar(0.5); grp.add(lbl);
+  // 카운트다운 스프라이트
+  const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
   const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
-  cdSprite.scale.set(2.4, 2.4, 1);
-  cdSprite.position.set(0, 3.7, 0);
-  cdSprite.visible = false;
-  grp.add(cdSprite);
+  cdSprite.scale.set(2.6, 2.6, 1); cdSprite.position.set(0, 4.15, 0); cdSprite.visible = false; grp.add(cdSprite);
+  const light = new THREE.PointLight(color, 18, 9, 2); light.position.set(0, 1.1, 0); grp.add(light);
   lobbyPads.push({
-    kind: 'map', id: 'map-' + map.id, map: map.id, x, z, r: 1.75, color: map.pal.accent,
-    text: map.name, grp, pad, ring, disc, ticks, screen, scrMat, cardTex: scrTex,
-    cdSprite, cdTex, cdCv, cdShown: -1, screenZ, spin: idx % 2 ? -1 : 1
+    kind: 'solo', id: 'solo-' + (idx + 1), idx, x, z, r: 1.6, color, text: I18N.L('솔로 발판 ' + (idx + 1), 'Solo pad ' + (idx + 1)),
+    grp, pad, ring, disc, ticks, cdSprite, cdTex, cdCv, cdShown: -1, numSprite, light, stage: 'idle'
   });
+}
+
+/* ---- 다인용 발판: 원 2개 · 5초 뒤 맵 투표 → 무기 (10초) ---- */
+function buildMultiPad(idx, x, z, mode) {
+  const duel = mode === 'duel';
+  const color = padModeColor(mode);
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  LB.g.add(grp);
+  const stage = boxMesh(5.9, 0.14, 3.5, new THREE.MeshStandardMaterial({ color: 0x101a26, metalness: 0.55, roughness: 0.4, emissive: color, emissiveIntensity: 0.16 }));
+  stage.position.y = 0.07; grp.add(stage);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.05, 0.09), MAT.glow(color, 0.75));
+  edge.position.set(0, 0.145, -1.72); grp.add(edge);
+  const slots = [];
+  [-1.42, 1.42].forEach((dx, si) => {
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x121e2c, metalness: 0.6, roughness: 0.34, emissive: color, emissiveIntensity: 0.42 });
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.12, 0.14, 36), padMat);
+    p.position.set(dx, 0.21, 0); grp.add(p);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.045, 8, 40), MAT.glow(color, 0.85));
+    ring.rotation.x = Math.PI / 2; ring.position.set(dx, 0.29, 0); grp.add(ring);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.88, 32),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(dx, 0.285, 0); grp.add(disc);
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.2), MAT.glow(color, 0.4));
+    tick.position.set(dx, 0.3, -0.86); grp.add(tick);
+    slots.push({ dx, x: x + dx, z, r: 1.05, pad: p, ring, disc });
+  });
+  // 간판
+  const s = neonSign(duel ? ('DUEL ' + (idx + 1)) : ('SURVIVAL ' + (idx + 1)), color, { w: 3.4, size: 92, plate: true, underline: true });
+  s.position.set(0, 3.25, -1.3); grp.add(s);
+  // 전광판 (이름 · 투표)
+  const billCv = mkCv(1024, 384);
+  const billTex = texFrom(billCv);
+  const billMat = new THREE.MeshBasicMaterial({ map: billTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const bill = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.06), billMat);
+  bill.position.set(0, 5.25, -1.28); grp.add(bill);
+  const frame = boxMesh(5.75, 2.3, 0.1, MAT.metal(0x121a24, 0.45, 0.55, color, 0.12));
+  frame.position.set(0, 5.25, -1.35); grp.add(frame);
+  [-2.68, 2.68].forEach((px) => {
+    const post = cylMesh(0.08, 0.1, 5.2, MAT.metal(0x2a3644, 0.4, 0.6), 8);
+    post.position.set(px, 2.6, -1.34); grp.add(post);
+  });
+  // 카운트다운 스프라이트
+  const cdCv = mkCv(256, 256), cdTex = texFrom(cdCv);
+  const cdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cdTex, transparent: true, depthWrite: false }));
+  cdSprite.scale.set(3.0, 3.0, 1); cdSprite.position.set(0, 4.15, 0); cdSprite.visible = false; grp.add(cdSprite);
+  const light = new THREE.PointLight(color, 26, 13, 2); light.position.set(0, 2.4, 0.4); grp.add(light);
+  const pad = {
+    kind: 'multi', mode, id: 'multi-' + (idx + 1), idx, x, z, r: 4.4, color,
+    text: (duel ? I18N.L('대전 발판 ', 'Duel pad ') : I18N.L('서바이벌 발판 ', 'Survival pad ')) + (idx + 1),
+    grp, slots, stage, bill, billMat, billCv, billTex, cdSprite, cdTex, cdCv, cdShown: -1,
+    occ: [], peerVotes: {}, billKey: '', light, stageState: 'idle'
+  };
+  slots.forEach((sl, si) => { sl.cdCv = mkCv(128, 128); });
+  lobbyPads.push(pad);
+  drawPadBillboard(pad);
+}
+
+/* ---- 전광판 그리기: 올라간 사람 이름 · 투표 · 카운트다운 ---- */
+function padOccupants(pad) {
+  const list = [];
+  const p = lobbyPlayer.pos;
+  pad.slots.forEach((sl, si) => {
+    if (Math.hypot(p.x - sl.x, p.z - sl.z) < sl.r) {
+      const acc = currentAccount();
+      list.push({ id: 'me', name: (acc && acc.nick) || 'YOU', me: true, slot: si, vote: (MS.open && MS.pad === pad) ? MS.myVote : null });
+    }
+  });
+  lobbyPeers.forEach((pp) => {
+    if (pp.inMatch) return;
+    pad.slots.forEach((sl, si) => {
+      if (Math.hypot(pp.pos.x - sl.x, pp.pos.z - sl.z) < sl.r) {
+        const pv = pad.peerVotes[pp.id];
+        list.push({ id: pp.id, name: pp.name, me: false, slot: si, vote: pv ? pv.map : null });
+      }
+    });
+  });
+  return list;
+}
+function drawPadBillboard(pad) {
+  if (!pad.billCv) return;
+  const occ = pad.occ || [];
+  const votes = occ.map((o) => o.vote).filter(Boolean);
+  const key = pad.mode + '|' + occ.map((o) => o.slot + ':' + o.name + ':' + (o.vote || '')).join(',') + '|' + (LOBBY_CD.pad === pad ? Math.ceil(LOBBY_CD.dur - LOBBY_CD.t) : '') + '|' + (MS.open && MS.pad === pad ? 'open' : '');
+  if (key === pad.billKey) return;
+  pad.billKey = key;
+  const cv = pad.billCv, c = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const col = hexCol(pad.color);
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(4,9,16,.94)';
+  rr(c, 6, 6, W - 12, H - 12, 26); c.fill();
+  c.strokeStyle = col; c.lineWidth = 5; c.globalAlpha = 0.85;
+  rr(c, 6, 6, W - 12, H - 12, 26); c.stroke(); c.globalAlpha = 1;
+  // 제목
+  c.textBaseline = 'middle'; c.textAlign = 'left';
+  c.fillStyle = col; c.font = '900 46px ' + NEON_FONT;
+  c.shadowColor = col; c.shadowBlur = 18;
+  c.fillText(pad.mode === 'duel' ? 'DUEL' : 'SURVIVAL', 34, 58);
+  c.shadowBlur = 0;
+  c.textAlign = 'right';
+  c.fillStyle = 'rgba(220,240,255,.75)'; c.font = '800 30px Arial, sans-serif';
+  c.fillText('PAD ' + (pad.idx + 1), W - 34, 58);
+  c.strokeStyle = 'rgba(120,200,230,.28)'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(30, 92); c.lineTo(W - 30, 92); c.stroke();
+  // 슬롯 이름
+  let any = false;
+  [0, 1].forEach((si) => {
+    const o = occ.find((x) => x.slot === si);
+    const x0 = 34 + si * ((W - 60) / 2);
+    const bw = (W - 74) / 2;
+    c.fillStyle = o ? 'rgba(20,46,64,.85)' : 'rgba(14,20,30,.7)';
+    rr(c, x0, 108, bw, 108, 16); c.fill();
+    c.strokeStyle = o ? 'rgba(125,240,255,.55)' : 'rgba(90,120,140,.25)'; c.lineWidth = 2;
+    rr(c, x0, 108, bw, 108, 16); c.stroke();
+    c.textAlign = 'left';
+    c.fillStyle = 'rgba(150,200,225,.7)'; c.font = '900 22px Arial, sans-serif';
+    c.fillText('P' + (si + 1), x0 + 16, 132);
+    c.fillStyle = o ? (o.me ? '#ffe9ae' : '#eafcff') : 'rgba(140,170,190,.5)';
+    c.font = '900 40px Arial, "Noto Sans KR", sans-serif';
+    const nm = o ? o.name : (pad.mode === 'survival' ? 'OPEN' : 'OPEN');
+    let size = 40;
+    c.font = '900 ' + size + 'px Arial, "Noto Sans KR", sans-serif';
+    while (c.measureText(nm).width > bw - 34 && size > 18) { size -= 2; c.font = '900 ' + size + 'px Arial, "Noto Sans KR", sans-serif'; }
+    c.fillText(nm, x0 + 16, 176);
+    if (o) any = true;
+  });
+  // 투표 표시
+  const y = 246;
+  c.textAlign = 'left';
+  c.fillStyle = 'rgba(150,200,225,.72)'; c.font = '800 24px Arial, sans-serif';
+  c.fillText('MAP VOTE', 34, y + 4);
+  if (!votes.length) {
+    c.fillStyle = 'rgba(140,170,190,.45)'; c.font = '800 24px Arial, sans-serif';
+    c.fillText(any ? 'waiting…' : 'step on a circle', 190, y + 4);
+  } else {
+    let vx = 190;
+    const tally = {};
+    votes.forEach((v) => { tally[v] = (tally[v] || 0) + 1; });
+    Object.keys(tally).forEach((mid) => {
+      const m = mapById(mid);
+      const txt = T(m.short) + ' ×' + tally[mid];
+      c.font = '900 24px Arial, "Noto Sans KR", sans-serif';
+      const tw = c.measureText(txt).width + 26;
+      if (vx + tw > W - 30) { vx = 190; }
+      c.fillStyle = 'rgba(58,120,80,.45)';
+      c.strokeStyle = 'rgba(125,240,200,.6)';
+      rr(c, vx, y - 22, tw, 44, 12); c.fill(); c.stroke();
+      c.fillStyle = '#d8ffe9'; c.fillText(txt, vx + 13, y + 2);
+      vx += tw + 10;
+    });
+  }
+  // 카운트다운 / 상태
+  if (LOBBY_CD.pad === pad && LOBBY_CD.live) {
+    const n = Math.max(1, Math.ceil(LOBBY_CD.dur - LOBBY_CD.t));
+    c.textAlign = 'right';
+    c.fillStyle = '#ffe9ae'; c.font = '900 52px ' + NEON_FONT;
+    c.shadowColor = '#ffd166'; c.shadowBlur = 18;
+    c.fillText(String(n), W - 40, H - 56);
+    c.shadowBlur = 0;
+    c.font = '900 22px Arial, sans-serif'; c.fillStyle = 'rgba(255,220,150,.8)';
+    c.fillText('MATCH IN', W - 40 - 52 - 12, H - 56);
+  } else if (MS.open && MS.pad === pad) {
+    c.textAlign = 'right'; c.fillStyle = '#9fe9ff'; c.font = '900 28px Arial, sans-serif';
+    c.fillText(MS.step === 0 && pad.kind === 'multi' ? 'VOTING' : 'SETUP', W - 40, H - 56);
+  }
+  pad.billTex.needsUpdate = true;
+  pad.billKey = key;
+}
+function updatePadBillboard(pad) {
+  pad.occ = padOccupants(pad);
+  drawPadBillboard(pad);
+}
+
+/* ============================================================================
+   v7 — 매치 설정 (솔로: 맵 → 모드 → 무기 · 다인용: 맵 투표 → 무기 10초)
+   · 카드를 누를 때마다 한 번씩 튀는 바운스 연출
+   · 다인용: 표 수에 비례한 가중치 룰렛으로 맵 결정 (2표:1표 = 2/3 : 1/3)
+   ============================================================================ */
+const MS = {
+  open: false, kind: null, pad: null, step: 0, steps: [], map: null, mode: null, weapon: null,
+  opt: '1v1', voters: [], myVote: null, botPlan: [], roulette: null, timer: 0, timerMax: 0,
+  t: 0, note: '', finished: false, remoteHumans: 0, lastSec: -1
+};
+const MS_STEP_LABEL = { map: 'MAP', mode: 'MODE', weapon: 'WEAPON', vote: 'MAP VOTE', roulette: 'ROULETTE' };
+const MS_MODE_CARDS = [
+  { id: 'range', label: '사격장', en: 'Shooting Range', desc: '60초 타임어택', icon: 'aim', color: '#38e8ff' },
+  { id: 'battle', label: '배틀', en: 'Battle', desc: '웨이브 · 5웨이브 보스', icon: 'wave', color: '#ff3d7f' },
+  { id: 'survival', label: '서바이벌', en: 'Survival', desc: '무한 웨이브 · 목숨 3', icon: 'hazard', color: '#ff8a3d' },
+  { id: 'bot_duel', label: 'AI 봇 대전', en: 'AI Duel', desc: '1대1 · 5라운드', icon: 'drone', color: '#4dff9e' }
+];
+function msMapThumb(id) {
+  if (!MS._thumbs) MS._thumbs = {};
+  if (MS._thumbs[id]) return MS._thumbs[id];
+  const cv = MAP_PREVIEW_CV[id];
+  let url = '';
+  try { url = cv ? cv.toDataURL('image/jpeg', 0.72) : mapCardCanvas(mapById(id)).toDataURL('image/jpeg', 0.7); } catch (e) { url = ''; }
+  MS._thumbs[id] = url;
+  return url;
+}
+function msWeaponIds() {
+  const acc = currentAccount();
+  const ids = (acc && acc.owned && acc.owned.length) ? acc.owned.filter((id) => canUseWeapon(acc, weaponById(id))) : ['ar'];
+  return ids.length ? ids : ['ar'];
+}
+function msVotersFor(pad) {
+  const acc = currentAccount();
+  const list = [{ id: 'me', name: (acc && acc.nick) || 'YOU', me: true, human: true, vote: null }];
+  // 같은 발판에 서 있는 친구 (온라인 공용 대기장)
+  lobbyPeers.forEach((pp) => {
+    if (pp.inMatch) return;
+    const onPad = pad.slots.some((sl) => Math.hypot(pp.pos.x - sl.x, pp.pos.z - sl.z) < sl.r + 0.35);
+    if (onPad) list.push({ id: pp.id, name: pp.name, human: true, remote: true, vote: null });
+  });
+  const humans = list.length;
+  MS.remoteHumans = humans - 1;
+  const bots = [];
+  if (pad.mode === 'duel') {
+    const want = humans <= 1 ? 2 : humans >= 3 ? 4 : 4;
+    for (let i = humans; i < want; i++) bots.push({ id: 'nbot' + i, name: BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length], bot: true, vote: null });
+  } else {
+    const want = humans <= 1 ? 3 : humans + 1;
+    for (let i = humans; i < want; i++) bots.push({ id: 'mate' + i, name: BOT_NAMES[(i + 1) % BOT_NAMES.length], bot: true, vote: null });
+  }
+  const all = list.concat(bots);
+  if (pad.kind === 'multi') {
+    MS.opt = pad.mode === 'duel'
+      ? (all.length <= 2 ? '1v1' : all.length === 3 ? 'ffa3' : (humans === 2 ? '2v2' : 'ffa4'))
+      : '1v1';
+  }
+  return all;
+}
+function openMatchSetup(pad) {
+  if (MS.open || !pad) return false;
+  const acc = currentAccount();
+  if (!acc) return false;
+  resetCountdown(true);
+  MS.open = true; MS.kind = pad.kind; MS.pad = pad;
+  MS.map = G.mapId; MS.weapon = acc.equipped || (acc.owned && acc.owned[0]) || 'ar';
+  MS.mode = pad.kind === 'solo' ? (['range', 'battle', 'survival', 'bot_duel'].indexOf(G.mode) >= 0 ? G.mode : 'battle')
+    : (pad.mode === 'duel' ? 'bot_duel' : 'survival');
+  MS.steps = pad.kind === 'solo' ? ['map', 'mode', 'weapon'] : ['vote', 'roulette', 'weapon'];
+  MS.step = 0; MS.myVote = null; MS.roulette = null; MS.finished = false; MS.t = 0; MS.lastSec = -1;
+  MS.voters = pad.kind === 'multi' ? msVotersFor(pad) : [{ id: 'me', name: acc.nick, me: true, human: true, vote: null }];
+  MS.botPlan = [];
+  if (pad.kind === 'multi') {
+    const bots = MS.voters.filter((v) => v.bot);
+    bots.forEach((b, i) => {
+      MS.botPlan.push({ at: 1.4 + i * 0.9 + Math.random() * 1.6, voter: b, map: MS.randMap() });
+    });
+  }
+  MS.timer = 0; MS.timerMax = 0;
+  $('#matchSetup').classList.add('show');
+  document.body.classList.add('msOn');
+  try { Sound.ui(); } catch (e) {}
+  msRender();
+  return true;
+}
+function MSrandPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+MS.randMap = function () {
+  // 봇은 맵 7종 중 하나를 고른다 (가끔 현재 맵에 몰린다)
+  if (Math.random() < 0.34) return G.mapId;
+  return MSrandPick(MAP_DEFS).id;
+};
+function closeMatchSetup() {
+  if (!MS.open) return;
+  MS.open = false;
+  $('#matchSetup').classList.remove('show');
+  document.body.classList.remove('msOn');
+  MS.pad = null;
+  resetCountdown(true);
+}
+function msStepIndex() { return MS.step; }
+function msSetStep(i) {
+  MS.step = clamp(i, 0, MS.steps.length - 1);
+  MS.timer = 0; MS.lastSec = -1;
+  const kind = MS.steps[MS.step];
+  MS.timerMax = (kind === 'vote' || kind === 'weapon') ? 10 : 0;
+  MS.timer = MS.timerMax;
+  if (kind === 'roulette') { msStartRoulette(); return; }
+  msRender();
+  // 봇 투표는 투표 단계에서만
+  if (kind === 'vote' && MS.botPlan.length) {
+    MS.botPlan.forEach((bp) => { bp.t = 0; bp.done = false; });
+  }
+}
+function msBounce(el) {
+  if (!el) return;
+  el.classList.remove('bounce');
+  void el.offsetWidth;
+  el.classList.add('bounce');
+}
+function msPick(field, value, el) {
+  msBounce(el);
+  try { Sound.ui(); } catch (e) {}
+  if (field === 'map') MS.map = value;
+  if (field === 'mode') MS.mode = value;
+  if (field === 'weapon') MS.weapon = value;
+  if (field === 'vote') {
+    MS.myVote = value;
+    const me = MS.voters.find((v) => v.me);
+    if (me) me.vote = value;
+    const pad = MS.pad;
+    if (pad) drawPadBillboard(pad);
+  }
+  msRender();
+}
+function msChipRow() {
+  if (!MS.voters.length) return '';
+  const chips = MS.voters.map((v) => {
+    const m = v.vote ? mapById(v.vote) : null;
+    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(v.name)}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
+  }).join('');
+  return `<div class="msVoteRow">${chips}</div>`;
+}
+function msRender() {
+  const kind = MS.steps[MS.step];
+  const body = $('#msBody');
+  const pad = MS.pad;
+  if (!body || !pad) return;
+  const acc = currentAccount();
+  const isMulti = pad.kind === 'multi';
+  $('#msSub').textContent = isMulti
+    ? (pad.mode === 'duel' ? 'DUEL PAD ' : 'SURVIVAL PAD ') + (pad.idx + 1) + ' · ' + MS.voters.length + I18N.L('명', ' players')
+    : I18N.L('솔로 발판 ', 'SOLO PAD ') + (pad.idx + 1);
+  $('#msSteps').innerHTML = MS.steps.map((s, i) => `<span class="msDot${i <= MS.step ? ' on' : ''}"></span>`).join('');
+  const tEl = $('#msTimer');
+  if (tEl) {
+    const showTimer = MS.timerMax > 0 && kind !== 'roulette';
+    tEl.style.display = showTimer ? '' : 'none';
+    if (showTimer) { tEl.textContent = Math.ceil(MS.timer); tEl.classList.toggle('warn', MS.timer <= 3.2); }
+  }
+  const stepKo = { map: '1단계 · 맵', mode: '2단계 · 모드', weapon: '3단계 · 무기', vote: '1단계 · 맵 투표', roulette: '맵 뽑기' }[kind];
+  const stepEn = { map: 'Step 1 · Map', mode: 'Step 2 · Mode', weapon: 'Step 3 · Weapon', vote: 'Step 1 · Map vote', roulette: 'Map roulette' }[kind];
+  let html = `<div class="msQ">${svgIcon(kind === 'weapon' ? 'bullet' : kind === 'mode' ? 'grid' : 'check', 12)}<b>${I18N.L(stepKo, stepEn)}</b></div>`;
+
+  if (kind === 'map' || kind === 'vote') {
+    if (kind === 'vote') html += msChipRow();
+    html += `<div class="msGrid maps">`;
+    MAP_DEFS.forEach((m, i) => {
+      const sel = (kind === 'map' ? MS.map : MS.myVote) === m.id;
+      const votes = MS.voters.filter((v) => v.vote === m.id).length;
+      html += `<button class="msCard${sel ? ' sel' : ''}" data-ms="map" data-id="${m.id}">
+        <div class="msThumb" style="background-image:url('${msMapThumb(m.id)}')"><span class="msPin">${pad && pad.kind === 'multi' && kind === 'vote' && votes ? votes + I18N.L('표', 'v') : 'MAP ' + (i + 1)}</span></div>
+        <div class="msMeta"><div class="msName">${escapeHTML(m.name)}</div><div class="msHint">${escapeHTML(m.hint)}</div></div>
+      </button>`;
+    });
+    html += `</div>`;
+  } else if (kind === 'mode') {
+    html += `<div class="msGrid modes">`;
+    MS_MODE_CARDS.forEach((m) => {
+      html += `<button class="msCard modeCard${MS.mode === m.id ? ' sel' : ''}" data-ms="mode" data-id="${m.id}">
+        <div class="msIcon" style="color:${m.color}">${svgIcon(m.icon, 26)}</div>
+        <div><div class="msName">${I18N.L(m.label, m.en)}</div><div class="msHint">${I18N.L(m.desc, '')}</div></div>
+      </button>`;
+    });
+    html += `</div>`;
+  } else if (kind === 'weapon') {
+    const ids = msWeaponIds();
+    html += `<div class="msGrid weapons">`;
+    ids.forEach((id) => {
+      const w = weaponById(id);
+      if (!w) return;
+      html += `<button class="msCard weaponCard${MS.weapon === id ? ' sel' : ''}" data-ms="weapon" data-id="${id}">
+        <div class="msWThumb">${WEAPON_THUMBS[id] ? `<img src="${WEAPON_THUMBS[id]}" alt="">` : ''}</div>
+        <div class="msMeta"><div class="msName">${escapeHTML(w.name)}</div><div class="msHint">${escapeHTML(w.tag || '')}</div></div>
+      </button>`;
+    });
+    html += `</div>`;
+  } else if (kind === 'roulette') {
+    html += `<div id="msRoulette" class="show"><canvas id="msRlCv" width="320" height="320"></canvas><div class="msRl" id="msRlTxt">…</div></div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('[data-ms]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.ms, id = btn.dataset.id;
+      if (f === 'map') msPick(MS.steps[MS.step] === 'vote' ? 'vote' : 'map', id, btn);
+      else msPick(f, id, btn);
+    });
+  });
+  // 하단 버튼 상태
+  const next = $('#msNext'), back = $('#msBack');
+  const canNext = kind === 'map' ? !!MS.map : kind === 'mode' ? !!MS.mode : kind === 'weapon' ? !!MS.weapon
+    : kind === 'vote' ? !!MS.myVote : !!MS.roulette && MS.roulette.done;
+  if (next) {
+    next.disabled = !canNext;
+    next.textContent = kind === 'weapon' ? I18N.L('출격', 'DEPLOY') : kind === 'vote' ? I18N.L('투표 확정', 'LOCK VOTE')
+      : kind === 'roulette' ? I18N.L('무기 선택', 'WEAPONS') : I18N.L('다음', 'NEXT');
+  }
+  if (back) back.textContent = MS.step === 0 ? I18N.L('취소', 'CANCEL') : I18N.L('뒤로', 'BACK');
+  const note = $('#msNote');
+  if (note) {
+    if (kind === 'vote') note.innerHTML = I18N.L('표가 많은 맵이 룰렛에서 더 잘 뽑혀요<br>10초 안에 투표', 'More votes = higher odds on the roulette<br>Vote within 10s');
+    else if (kind === 'weapon') note.innerHTML = I18N.L('10초 안에 고르세요 · 시간이 지나면 자동 선택', 'Pick within 10s · auto-select on timeout');
+    else note.textContent = '';
+  }
+  if (kind === 'roulette') msDrawRoulette();
+}
+function msDrawRoulette() {
+  const cv = $('#msRlCv');
+  if (!cv || !MS.roulette) return;
+  const c = cv.getContext('2d');
+  const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = W * 0.46;
+  const r = MS.roulette;
+  c.clearRect(0, 0, W, H);
+  const total = r.segs.reduce((n, s) => n + s.w, 0) || 1;
+  let a0 = r.angle;
+  r.segs.forEach((s) => {
+    const a1 = a0 + (s.w / total) * Math.PI * 2;
+    c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a1); c.closePath();
+    c.fillStyle = s.color; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(4,10,16,.9)'; c.lineWidth = 3; c.stroke();
+    // 라벨
+    const mid = (a0 + a1) / 2;
+    c.save(); c.translate(cx + Math.cos(mid) * R * 0.66, cy + Math.sin(mid) * R * 0.66);
+    c.rotate(mid + Math.PI / 2);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(6,12,20,.86)'; c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
+    c.fillText(T(s.short) + ' ×' + s.w, 0, 0);
+    c.restore();
+    a0 = a1;
+  });
+  // 테두리 · 포인터
+  c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.strokeStyle = 'rgba(125,240,255,.85)'; c.lineWidth = 5; c.stroke();
+  c.beginPath(); c.moveTo(cx, cy - R + 2); c.lineTo(cx - 13, cy - R - 25); c.lineTo(cx + 13, cy - R - 25); c.closePath();
+  c.fillStyle = '#ffe9ae'; c.fill(); c.strokeStyle = '#7a5a10'; c.lineWidth = 2; c.stroke();
+  c.beginPath(); c.arc(cx, cy, 26, 0, Math.PI * 2); c.fillStyle = 'rgba(6,14,24,.92)'; c.fill();
+  c.strokeStyle = 'rgba(125,240,255,.6)'; c.lineWidth = 2; c.stroke();
+  c.fillStyle = '#9fe9ff'; c.font = '900 14px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(r.done ? 'MAP' : 'MAP', cx, cy + 1);
+}
+function msStartRoulette() {
+  const tally = {};
+  MS.voters.forEach((v) => { if (v.vote) tally[v.vote] = (tally[v.vote] || 0) + 1; });
+  let ids = Object.keys(tally);
+  if (!ids.length) { ids = [MS.map || G.mapId]; tally[ids[0]] = 1; }
+  // 가중치 룰렛 — 표 수에 정확히 비례
+  let pick = Math.random() * ids.reduce((n, id) => n + tally[id], 0);
+  let winner = ids[0];
+  for (const id of ids) { pick -= tally[id]; if (pick <= 0) { winner = id; break; } }
+  const segs = ids.map((id) => {
+    const m = mapById(id);
+    return { id, short: m.short, w: tally[id], color: hexCol(m.pal.accent) };
+  });
+  const total = segs.reduce((n, s) => n + s.w, 0);
+  // 포인터(-90°)에 당첨 칸 중심이 오도록 최종 각도 계산
+  let acc = 0, targetMid = 0;
+  segs.forEach((s) => {
+    const span = (s.w / total) * Math.PI * 2;
+    if (s.id === winner) targetMid = acc + span / 2;
+    acc += span;
+  });
+  const start = Math.random() * Math.PI * 2;
+  const end = start + Math.PI * 2 * 5 + ((-Math.PI / 2 - start - targetMid) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  MS.roulette = { segs, winner, angle: start, from: start, to: end, t: 0, dur: 2.7, done: false };
+  MS.map = winner;
+  msRender();
+}
+function msUpdateRoulette(dt) {
+  const r = MS.roulette;
+  if (!r) return;
+  r.t += dt;
+  const k = clamp(r.t / r.dur, 0, 1);
+  const e = 1 - Math.pow(1 - k, 3);
+  r.angle = r.from + (r.to - r.from) * e;
+  const lbl = $('#msRlTxt');
+  if (k < 1 && lbl) lbl.textContent = I18N.L('룰렛 돌리는 중…', 'Spinning…');
+  if (k >= 1 && !r.done) {
+    r.done = true;
+    r.angle = r.to;
+    const m = mapById(r.winner);
+    if (lbl) lbl.innerHTML = I18N.L('결정! ', 'CHOSEN! ') + '<b style="color:#fff">' + escapeHTML(m.name) + '</b>';
+    try { Sound.win(); } catch (e) { try { Sound.finish(); } catch (_) {} }
+    try { FX.ring(new THREE.Vector3(lobbyPlayer.pos.x, lobbyPlayer.pos.y + 0.1, lobbyPlayer.pos.z), m.pal.accent, 5); } catch (e) {}
+    msRender();
+  }
+  msDrawRoulette();
+}
+function updateMatchSetup(dt) {
+  if (!MS.open) return;
+  MS.t += dt;
+  if (MS.pad) drawPadBillboard(MS.pad);
+  const kind = MS.steps[MS.step];
+  if (kind === 'roulette') { msUpdateRoulette(dt); return; }
+  // 봇 투표
+  if (kind === 'vote') {
+    MS.botPlan.forEach((bp) => {
+      if (bp.done) return;
+      bp.t += dt;
+      if (bp.t >= bp.at) { bp.done = true; bp.voter.vote = bp.map; const el = $('#msBody'); msRender(); }
+    });
+    // 친구 투표 수신 반영
+    MS.voters.forEach((v) => {
+      if (!v.remote) return;
+      const pad = MS.pad;
+      const pv = pad && pad.peerVotes[v.id];
+      if (pv && pv.map && v.vote !== pv.map) { v.vote = pv.map; msRender(); }
+    });
+  }
+  if (MS.timerMax > 0) {
+    MS.timer = Math.max(0, MS.timer - dt);
+    const tEl = $('#msTimer');
+    if (tEl) { tEl.textContent = Math.ceil(MS.timer); tEl.classList.toggle('warn', MS.timer <= 3.2); }
+    const sec = Math.ceil(MS.timer);
+    if (sec !== MS.lastSec) { MS.lastSec = sec; if (sec <= 3 && sec > 0) { try { Sound.tick(); } catch (e) {} } }
+    if (MS.timer <= 0) {
+      if (kind === 'vote') { if (!MS.myVote) { MS.myVote = MS.randMap(); const me = MS.voters.find((v) => v.me); if (me) me.vote = MS.myVote; } msSetStep(MS.step + 1); }
+      else if (kind === 'weapon') { if (!MS.weapon) MS.weapon = msWeaponIds()[0]; msFinish(); }
+    }
+  }
+}
+function msNext() {
+  if (!MS.open) return;
+  const kind = MS.steps[MS.step];
+  if (kind === 'map' && MS.map) return msSetStep(MS.step + 1);
+  if (kind === 'mode' && MS.mode) return msSetStep(MS.step + 1);
+  if (kind === 'vote' && MS.myVote) { msSetStep(MS.step + 1); return; }
+  if (kind === 'roulette' && MS.roulette && MS.roulette.done) { msSetStep(MS.step + 1); return; }
+  if (kind === 'weapon' && MS.weapon) { msFinish(); return; }
+}
+function msBack() {
+  if (!MS.open) return;
+  if (MS.step === 0) { closeMatchSetup(); return; }
+  if (MS.steps[MS.step] === 'weapon' && MS.steps.indexOf('roulette') >= 0) { MS.step = MS.steps.indexOf('roulette') - 1; }
+  else MS.step--;
+  MS.timer = 0; MS.timerMax = 0;
+  msSetStep(MS.step);
+}
+function msFinish() {
+  if (!MS.open || MS.finished) return;
+  MS.finished = true;
+  const acc = currentAccount();
+  const pad = MS.pad;
+  if (!acc) { closeMatchSetup(); return; }
+  acc.equipped = MS.weapon; saveDB();
+  G.mapId = MS.map || G.mapId;
+  G.mode = MS.mode;
+  if (G.mode === 'bot_duel') G.duelOpt = MS.opt || '1v1';
+  G.padMode = pad ? (pad.mode || 'solo') : 'solo';
+  G.survMatesWanted = (G.mode === 'survival' && pad && pad.kind === 'multi') ? 2 : 0;
+  G.padVoters = MS.voters.map((v) => ({ id: v.id, name: v.name, me: !!v.me, bot: !!v.bot, vote: v.vote }));
+  const online = netConnected() && NET.mode === 'lobby';
+  closeMatchSetup();
+  try { Sound.start(); } catch (e) {}
+  if (online && pad && pad.kind === 'multi' && pad.mode === 'duel' && MS.remoteHumans > 0) {
+    G.mode = 'online_duel';
+    lobbyDeploy(G.mapId);
+    return;
+  }
+  startGame();
 }
 
 /* ---------------- 사격 연습장 ---------------- */
@@ -10669,6 +11365,7 @@ function resetCountdown(quiet) {
     if (pad.cdSprite) pad.cdSprite.visible = false;
     if (pad.disc) pad.disc.material.opacity = 0;
     if (pad.ticks) pad.ticks.forEach((t) => t.material.opacity = 0.3);
+    if (pad.slots) pad.slots.forEach((sl) => { if (sl.disc) sl.disc.material.opacity = 0; });
     pad.cdShown = -1;
   }
   const wrap = $('#lobbyCountWrap'); if (wrap) wrap.classList.remove('show');
@@ -10681,21 +11378,22 @@ function popCountEl(el) {
   el.classList.add('pop');
 }
 function updateLobbyCountdown(dt) {
-  /* 옷장·상점/메뉴 패널·대기실 모달이 열려 있으면 발판 자동 출격을 멈춘다 */
+  /* 옷장·상점/메뉴 패널·대기실 모달·매치 설정 화면이 열려 있으면 발판 자동 출격을 멈춘다 */
+  if (MS.open) { if (LOBBY_CD.live) resetCountdown(true); return; }
   const overlayOpen = FB.open || WR.open || document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')
     || (($('#netRoom') || {}).classList ? !$('#netRoom').classList.contains('hidden') : false);
   if (overlayOpen) {
     if (LOBBY_CD.live) resetCountdown(true);
     return;
   }
-  const pad = (lobbyZone && lobbyZone.kind === 'map') ? lobbyZone : null;
+  const pad = (lobbyZone && (lobbyZone.kind === 'solo' || lobbyZone.kind === 'multi')) ? lobbyZone : null;
   if (!pad) {
     if (LOBBY_CD.live) resetCountdown();
     return;
   }
   if (LOBBY_CD.pad !== pad) {
     if (LOBBY_CD.pad && LOBBY_CD.pad.cdSprite) LOBBY_CD.pad.cdSprite.visible = false;
-    LOBBY_CD.pad = pad; LOBBY_CD.t = 0; LOBBY_CD.live = true; LOBBY_CD.map = pad.map;
+    LOBBY_CD.pad = pad; LOBBY_CD.t = 0; LOBBY_CD.live = true; LOBBY_CD.map = null;
     pad.cdShown = -1;
     Sound.tick();
   }
@@ -10714,25 +11412,28 @@ function updateLobbyCountdown(dt) {
     Sound.tick();
   }
   // 발판이 강하게 빛난다 + 링/게이지 채움
-  pad.disc.material.opacity = 0.12 + k * 0.5;
-  pad.disc.scale.setScalar(0.35 + k * 0.65);
-  pad.pad.material.emissiveIntensity = 0.4 + k * 2.4;
-  pad.ring.material.opacity = 0.55 + k * 0.45;
-  pad.ticks.forEach((t, i) => { t.material.opacity = k * 5 > i ? 1 : 0.28; });
+  if (pad.disc) { pad.disc.material.opacity = 0.12 + k * 0.5; pad.disc.scale.setScalar(0.35 + k * 0.65); }
+  if (pad.slots) pad.slots.forEach((sl) => { if (sl.disc) { sl.disc.material.opacity = 0.12 + k * 0.5; sl.disc.scale.setScalar(0.35 + k * 0.65); } });
+  if (pad.pad) pad.pad.material.emissiveIntensity = 0.4 + k * 2.4;
+  if (pad.ring) pad.ring.material.opacity = 0.55 + k * 0.45;
+  if (pad.ticks) pad.ticks.forEach((t, i) => { t.material.opacity = k * 5 > i ? 1 : 0.28; });
   const bar = $('#lobbyCdBg');
   if (bar) {
     bar.classList.add('show');
     const fill = $('#lobbyCdBgFill');
     if (fill) fill.style.width = (k * 100).toFixed(1) + '%';
     const lbl = $('#lobbyCdBgTxt');
-    if (lbl) lbl.textContent = mapById(pad.map).name + ' · ' + Math.max(0, Math.ceil(remain)) + '초 후 출격';
+    if (lbl) {
+      const nm = pad.kind === 'solo' ? I18N.L('솔로 발판 ' + (pad.idx + 1), 'Solo pad ' + (pad.idx + 1))
+        : (pad.mode === 'duel' ? 'DUEL PAD ' + (pad.idx + 1) : 'SURVIVAL PAD ' + (pad.idx + 1));
+      lbl.textContent = nm + ' · ' + Math.max(0, Math.ceil(remain)) + I18N.L('초 후 매치 설정', 's to match setup');
+    }
   }
   // 친구에게 카운트다운 공유
   netLobbyCountdownMsg(pad, k);
   if (LOBBY_CD.t >= LOBBY_CD.dur) {
-    const map = pad.map;
     resetCountdown();
-    lobbyDeploy(map);
+    openMatchSetup(pad);
   }
 }
 function netLobbyCountdownMsg(pad, k) {
@@ -10740,7 +11441,7 @@ function netLobbyCountdownMsg(pad, k) {
   NET.cdAcc = (NET.cdAcc || 0) + 1 / 60;
   if (NET.cdAcc < 0.25) return;
   NET.cdAcc = 0;
-  netSend({ t: 'lbcd', id: NET.myId, map: pad.map, k: +k.toFixed(2), name: NET.name });
+  netSend({ t: 'lbcd', id: NET.myId, map: (MS.open && MS.myVote) ? MS.myVote : (pad.map || G.mapId), k: +k.toFixed(2), name: NET.name, pad: pad.id, mode: pad.mode || pad.kind });
 }
 
 /* ---------------- 출격 ---------------- */
@@ -10830,6 +11531,8 @@ function scheduleAutoStart() {
 function updateLobbyStage() {
   const acc = currentAccount();
   lobbyPads.forEach((p) => {
+    if (p.kind === 'solo' && p.ring) p.ring.material.opacity = 0.55;
+    if (p.kind === 'multi' && p.slots) p.slots.forEach((sl) => { sl.ring.material.opacity = 0.55; });
     if (p.kind === 'map') {
       const on = p.map === G.mapId;
       if (p.pad) p.pad.material.emissiveIntensity = on ? 1.5 : 0.35;
@@ -10869,6 +11572,11 @@ function lobbyInfo() {
     room: lobbyRoom,
     pads: lobbyPads.length,
     mapPads: lobbyPads.filter((p) => p.kind === 'map').length,
+    soloPads: lobbyPads.filter((p) => p.kind === 'solo').length,
+    multiPads: lobbyPads.filter((p) => p.kind === 'multi').length,
+    multiPadModes: lobbyPads.filter((p) => p.kind === 'multi').map((p) => p.mode),
+    padOcc: lobbyPads.filter((p) => p.kind === 'multi').map((p) => (p.occ || []).map((o) => o.name)),
+    setup: MS.open ? { step: MS.steps[MS.step], map: MS.map, mode: MS.mode, weapon: MS.weapon, voters: MS.voters.length, timer: +MS.timer.toFixed(1), roulette: MS.roulette ? { winner: MS.roulette.winner, done: MS.roulette.done, segs: MS.roulette.segs.map((s) => s.id + ':' + s.w) } : null } : null,
     showcases: lobbyPads.filter((p) => p.kind === 'showcase').length,
     colliders: lobbyWorld.colliders.length,
     ramps: lobbyWorld.ramps.length,
@@ -10910,6 +11618,8 @@ function toggleLobbyPanel(name) {
 }
 const LOBBY_ZONE_HINT = {
   map: '발판 위에 5초 서 있으면 그 맵으로 출격 (벗어나면 취소)',
+  solo: '솔로 발판 — 5초 뒤 맵 → 모드 → 무기 선택',
+  multi: '다인용 발판 — 5초 뒤 맵 투표 → 무기 (10초)',
   mode: '밟으면 모드 선택',
   diff: '밟으면 난이도 선택',
   showcase: 'E 또는 카드 버튼으로 구매·장착'
@@ -10918,6 +11628,7 @@ function lobbyInteract() {
   const z = lobbyZone;
   if (!z) { toast('가까이 가서 상호작용하세요'); return false; }
   if (z.kind === 'map') { Sound.ui(); lobbyDeploy(z.map); return true; }
+  if (z.kind === 'solo' || z.kind === 'multi') { Sound.ui(); openMatchSetup(z); return true; }
   if (z.kind === 'showcase') { Sound.ui(); showcaseAction(z); return true; }
   if (z.kind === 'wardrobe') { Sound.ui(); openWardrobe(); return true; }
   if (z.kind === 'feedback') { Sound.ui(); openFeedback(true); return true; }
@@ -11267,6 +11978,15 @@ function netLobbyTick(dt) {
     w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom, hide: 0,
     hat: accountOutfits(currentAccount()).hat || '', top: accountOutfits(currentAccount()).top || '', bottom: accountOutfits(currentAccount()).bottom || ''
   });
+  /* v7 — 다인용 발판 위에서는 내 모드·투표를 전광판/친구 화면에 공유한다 */
+  if (lobbyZone && lobbyZone.kind === 'multi') {
+    NET.padAcc = (NET.padAcc || 0) + 0.1;
+    if (NET.padAcc >= 0.5) {
+      NET.padAcc = 0;
+      netSend({ t: 'lbcd', id: NET.myId, name: NET.name, pad: lobbyZone.id, mode: lobbyZone.mode,
+        map: (MS.open && MS.pad === lobbyZone && MS.myVote) ? MS.myVote : (G.mapId || 'neon'), k: 0 });
+    }
+  }
 }
 /* 대기장을 떠날 때(매치 시작·홈으로) 다른 사람 화면에서 내 아바타를 바로 지운다.
    · 공용 대기장(LOBBY)은 소켓을 닫아 서버가 leave 를 방송하게 한다(즉시 사라짐)
@@ -11312,6 +12032,18 @@ function netLobbyState(msg) {
   }
 }
 function netLobbyCd(msg) {
+  if (msg.pad) {
+    const mp = lobbyPads.find((p) => p.kind === 'multi' && p.id === msg.pad);
+    if (mp) {
+      mp.peerVotes[msg.id] = { name: msg.name || '친구', map: msg.map || null, at: now(), mode: msg.mode || null };
+      if (MS.open && MS.pad === mp) {
+        const v = MS.voters.find((x) => x.id === msg.id);
+        if (v && msg.map) v.vote = msg.map;
+      }
+      drawPadBillboard(mp);
+      return;
+    }
+  }
   const pad = lobbyPads.find((p) => p.kind === 'map' && p.map === msg.map);
   if (!pad) return;
   pad.peerCd = { k: msg.k, name: msg.name || '친구', at: now() };
@@ -11509,6 +12241,7 @@ function playFromHome() {
 
 function updateLobbyAnim(dt, t) {
   lobbyHoloTime = t;
+  if (MS.open) updateMatchSetup(dt);
   /* 옷장 부스 마네킹 회전 */
   if (LB.W && LB.W.wardrobeSpin) LB.W.wardrobeSpin.forEach((h, i) => { h.rotation.y = t * (0.42 + i * 0.12); });
   if (wardrobeBooth && wardrobeBooth.ring) wardrobeBooth.ring.material.opacity = 0.34 + Math.abs(Math.sin(t * 1.6)) * 0.24;
@@ -11522,6 +12255,7 @@ function updateLobbyAnim(dt, t) {
   mx = len0 > 1 ? mx / len0 : mx; mz = len0 > 1 ? mz / len0 : mz;
   /* 철문 연출 중에는 이동·점프 입력을 잠근다 */
   if (GATE.active) { mx = 0; mz = 0; lobbyInput.jump = false; }
+  if (MS.open) { mx = 0; mz = 0; lobbyInput.jump = false; }
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   const p = lobbyPlayer;
@@ -11621,16 +12355,24 @@ function updateLobbyAnim(dt, t) {
     if (pp.tag) pp.tag.position.y = 2.35 + Math.sin(t * 1.6 + pp.pos.x) * 0.03;
   });
 
-  // 존 판정
-  let best = null, bestD = 1e9;
+  // 존 판정 (v7 — 솔로/다인용 발판은 원 칸 단위로 판정)
+  let best = null, bestD = 1e9, bestSlot = -1;
   for (const pad of lobbyPads) {
     if (!pad.r) continue;
     if (pad.kind === 'showcase' && TRAIN.inside) continue;
+    if (pad.kind === 'multi' && pad.slots) {
+      pad.slots.forEach((sl, si) => {
+        const d = Math.hypot(p.pos.x - sl.x, p.pos.z - sl.z);
+        if (d < sl.r && d < bestD) { best = pad; bestD = d; bestSlot = si; }
+      });
+      continue;
+    }
     const d = Math.hypot(p.pos.x - pad.x, p.pos.z - pad.z);
-    if (d < pad.r && d < bestD) { best = pad; bestD = d; }
+    if (d < pad.r && d < bestD) { best = pad; bestD = d; bestSlot = 0; }
   }
   const prevZone = lobbyZone;
   lobbyZone = best;
+  lobbyZoneSlot = bestSlot;
   /* 피드백 발판: 서 있으면 잠시 뒤 창이 열리고, 닫은 뒤에는 발판에서 내려야 다시 열린다 */
   if (best && best.kind === 'feedback') {
     if (FB.standStart == null) FB.standStart = now();
@@ -11651,16 +12393,20 @@ function updateLobbyAnim(dt, t) {
     if (best.kind === 'map') txt = '맵 · ' + best.text + ' — 5초 서 있으면 출격';
     else if (best.kind === 'mode') txt = '모드 · ' + best.text + ' 선택됨';
     else if (best.kind === 'diff') txt = '난이도 · ' + best.text + ' 선택됨';
+    if (best.kind === 'solo') txt = MS.open ? '' : I18N.L('솔로 발판 ' + (best.idx + 1) + ' — 5초 서 있으면 맵 → 모드 → 무기 선택', 'Solo pad ' + (best.idx + 1) + ' — stand 5s for map → mode → weapon');
+    else if (best.kind === 'multi') txt = MS.open ? '' : (best.mode === 'duel'
+      ? I18N.L('대전 발판 ' + (best.idx + 1) + ' — 5초 뒤 맵 투표 · 무기 10초', 'Duel pad ' + (best.idx + 1) + ' — map vote in 5s · weapon 10s')
+      : I18N.L('서바이벌 발판 ' + (best.idx + 1) + ' — 5초 뒤 맵 투표 · 무기 10초', 'Survival pad ' + (best.idx + 1) + ' — map vote in 5s · weapon 10s'));
     else if (best.kind === 'showcase') txt = best.name + ' — E 로 구매·장착';
     else if (best.kind === 'wardrobe') txt = '옷장 — E 로 모자·상의·바지 구매·장착';
     else if (best.kind === 'feedback') txt = '피드백 — E 로 의견을 보내 주세요';
     const hint = $('#lobbyHint');
-    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'map' || best.kind === 'feedback'); }
+    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'feedback'); }
   } else {
     const hint = $('#lobbyHint'); if (hint) hint.classList.remove('show');
   }
   const act = $('#btnLobbyAct');
-  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'map' || best.kind === 'wardrobe' || best.kind === 'feedback'));
+  if (act) act.classList.toggle('show', !!best && (best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'wardrobe' || best.kind === 'feedback'));
   if (lobbyRoom === 'duels' && !previewsDone && !previewsRunning) buildMapPreviews();
   updateWeaponCardUI();
   updateLobbyCountdown(dt);
@@ -11777,6 +12523,33 @@ function updateLobbyAnim(dt, t) {
         pad.peerCd = null;
         pad.cdSprite.visible = false;
         pad.disc.material.opacity = pad.map === G.mapId ? 0.1 : 0;
+      }
+    }
+    if (pad.kind === 'solo' || pad.kind === 'multi') {
+      const active = LOBBY_CD.pad === pad;
+      const hot = lobbyZone === pad;
+      if (pad.ring) pad.ring.rotation.z += dt * 0.4;
+      if (pad.kind === 'solo') {
+        pad.pad.material.emissiveIntensity = damp(pad.pad.material.emissiveIntensity, active ? 1.8 : hot ? 1.1 : 0.4, 7, dt);
+        pad.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.4)) * 0.3 + (active ? 0.25 : 0);
+        if (pad.disc && !active) pad.disc.material.opacity = damp(pad.disc.material.opacity, hot ? 0.08 : 0, 6, dt);
+        if (pad.numSprite) pad.numSprite.position.y = 3.0 + Math.sin(t * 1.5 + pad.x) * 0.06;
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 4.15 + Math.sin(t * 6) * 0.06;
+        if (pad.light) pad.light.intensity = (active ? 46 : hot ? 30 : 18) + Math.sin(t * 3.1) * 5;
+      } else {
+        pad.stage.material.emissiveIntensity = damp(pad.stage.material.emissiveIntensity, active ? 0.5 : 0.16, 6, dt);
+        pad.slots.forEach((sl, si) => {
+          const mine = hot && lobbyZoneSlot === si;
+          sl.pad.material.emissiveIntensity = damp(sl.pad.material.emissiveIntensity, active ? 1.6 : mine ? 1.2 : 0.42, 7, dt);
+          sl.ring.material.opacity = 0.5 + Math.abs(Math.sin(t * 2.2 + si)) * 0.3 + (mine ? 0.25 : 0);
+          if (sl.disc && !active) sl.disc.material.opacity = damp(sl.disc.material.opacity, mine ? 0.1 : 0, 6, dt);
+        });
+        if (pad.cdSprite && pad.cdSprite.visible) pad.cdSprite.position.y = 4.15 + Math.sin(t * 6) * 0.06;
+        if (pad.light) pad.light.intensity = (active ? 60 : 26) + Math.sin(t * 2.7) * 7;
+        pad.billKey = pad.billKey || '';
+        pad._billT = (pad._billT || 0) + dt;
+        if (pad._billT > 0.16) { pad._billT = 0; updatePadBillboard(pad); }
+        if (pad.bill) pad.bill.material.opacity = 0.92 + Math.sin(t * 1.8) * 0.06;
       }
     }
     if (pad.kind === 'mode' || pad.kind === 'diff') {
@@ -15443,6 +16216,12 @@ function bindInput() {
     }
     const inp = G.input;
     if (G.phase === 'lobby') {
+      if (MS.open) {
+        if (e.code === 'Escape') { e.preventDefault(); closeMatchSetup(); }
+        else if (e.code === 'Enter') { e.preventDefault(); msNext(); }
+        else if (e.code === 'Backspace') { e.preventDefault(); msBack(); }
+        return;
+      }
       if (WR.open) {
         if (e.code === 'Escape' || e.code === 'KeyO') { e.preventDefault(); closeWardrobe(); }
         return;
@@ -15941,6 +16720,16 @@ function initLobbyV5UI() {
   tap('#wpnEquip', wpnCardEquip);
   tap('#wpnShop', () => openLobbyPanel('shop'));
   tap('#lobbyNetBtn', () => { openNetRoom(); });
+  tap('#msNext', () => { msNext(); });
+  tap('#msBack', () => { msBack(); });
+  tap('#padGoBtn', () => {
+    closeLobbyPanels();
+    const s = findFreeStart(0, -22, lobbyPlayer.radius);
+    lobbyPlayer.pos.set(s.x, 0, s.z); lobbyPlayer.pos.y = getGroundHeightAt(s.x, s.z, 4);
+    lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
+    lobbyCamYaw = Math.PI;
+    toast(I18N.L('대전 홀 — 원 위에 서면 5초 뒤 매치 설정이 열려요', 'Duels hall — stand on a circle, match setup opens in 5s'), 'good');
+  });
   const fire = $('#btnTrainFire');
   if (fire) {
     const on = (e) => { e.preventDefault(); e.stopPropagation(); Sound.init(); TRAIN.firing = true; fire.classList.add('on'); };
