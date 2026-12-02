@@ -3554,6 +3554,11 @@ const Sound = (() => {
       if (!ctx) return; const t = ctx.currentTime;
       [392, 523, 659, 880].forEach((f, i) => tone(f, 0.14, 0.13, 'triangle', f, t + i * 0.06));
     },
+    win() {
+      if (!ctx) return; const t = ctx.currentTime;
+      [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 0.14, 'triangle', f, t + i * 0.07));
+      metalRing(1600, t + 0.1, 0.4, 0.06, 1.4);
+    },
     /* v7 — 보스 등장 컷신 사운드 (맵마다 다름) */
     bossIntro(kind) {
       if (!ctx || muted) return;
@@ -15808,6 +15813,8 @@ function startSurvivalMode() {
   $('#downUi').classList.remove('on');
   $('#reviveUi').classList.remove('on');
   updateLifeHud();
+  const rvh = $('#btnReviveHold');
+  if (rvh) rvh.textContent = I18N.L('꾸욱 눌러 부활 (20초)', 'HOLD TO REVIVE (20s)');
   spawnSurvMates(Math.max(0, Math.min(2, G.survMatesWanted || 0)));
   bigMsg(I18N.L('무한 웨이브 — 최대한 오래 버텨라!', 'Endless waves — survive as long as you can!'), 1900);
   showBanner(I18N.L('서바이벌 시작', 'SURVIVAL START'));
@@ -18569,6 +18576,9 @@ window.__fps = {
     };
   },
   survHold(sec) { G.touchUse = true; let left = Math.min(sec || 0, 30), dt = 1 / 60; while (left > 0) { updateGame(dt); left -= dt; } G.touchUse = false; return this.survMode(); },
+  survSetLives(n) { G.survLives = Math.max(0, Math.min(3, Number(n) || 0)); updateLifeHud(); return this.survMode(); },
+  survSpawnMates(n) { spawnSurvMates(Math.max(0, Math.min(3, Number(n) || 0))); return this.survMode(); },
+  survKillMates() { (G.survMates || []).forEach((m) => { m.alive = false; }); return this.survMode(); },
   survRelease() { G.touchUse = false; return this.survMode(); },
   survReviveSim(holds, gaps) {
     // 게이지 검증: holds=[초...] gaps=[초...] 순서대로 누름/놓음
