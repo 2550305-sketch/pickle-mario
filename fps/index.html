@@ -508,7 +508,7 @@
   .wrTabs button b{font-size:9px;padding:1px 5px;border-radius:5px;background:rgba(56,232,255,.16);color:#bff3ff;}
   .wrTabs button.on{border-color:rgba(255,192,61,.82);background:linear-gradient(135deg,rgba(255,192,61,.24),rgba(120,70,10,.24));color:#fff;box-shadow:0 0 18px rgba(255,192,61,.16);}
   .wrSub{padding:8px 15px 0;font-size:10.5px;color:#8fb6d8;font-weight:700;}
-  .wrGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:10px 13px 12px;align-content:start;overscroll-behavior:contain;}
+  .wrGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:10px 13px 12px;align-content:start;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;}
   @media (max-width:1060px){ .wrGrid{grid-template-columns:repeat(4,minmax(0,1fr));} }
   @media (max-width:780px){ .wrGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;} }
   @media (max-width:470px){ .wrGrid{grid-template-columns:repeat(2,minmax(0,1fr));} }
@@ -1290,8 +1290,25 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msNote{margin-left:auto;font-size:10px;color:#8fb4cc;font-weight:700;text-align:right;line-height:1.4}
 #msRoulette{display:none;flex-direction:column;align-items:center;gap:8px;padding:6px 0 2px}
 #msRoulette.show{display:flex}
-#msRoulette canvas{width:min(300px,64vw);height:min(300px,64vw);filter:drop-shadow(0 0 22px rgba(56,232,255,.35))}
+#msRoulette canvas{width:min(420px,74vw);height:min(420px,74vw);filter:drop-shadow(0 0 24px rgba(56,232,255,.4))}
 #msRoulette .msRl{font-size:13px;font-weight:900;letter-spacing:.06em;color:#ffe9ae;text-shadow:0 0 16px rgba(255,209,102,.5)}
+/* v7.2 — 룰렛 당첨 카드: 맵 이미지를 크고 선명하게 */
+.msRlWin{display:none;width:min(430px,86vw);margin-top:2px;border-radius:14px;overflow:hidden;
+  border:1px solid rgba(125,240,255,.5);background:rgba(4,10,18,.92);box-shadow:0 10px 34px rgba(0,0,0,.6)}
+.msRlWin.on{display:block;animation:msPop .28s ease}
+.msRlWinImg{position:relative;width:100%;aspect-ratio:16/9;background-size:cover;background-position:center;background-repeat:no-repeat}
+.msRlWinTag{position:absolute;left:9px;top:8px;font-size:9px;font-weight:900;letter-spacing:.22em;color:#2a1c04;background:linear-gradient(180deg,#ffe9ae,#ffcf5c);border-radius:6px;padding:3px 7px;box-shadow:0 2px 10px rgba(255,207,92,.45)}
+.msRlWinMeta{display:flex;align-items:baseline;gap:8px;padding:7px 11px 8px;background:linear-gradient(90deg,rgba(56,232,255,.16),rgba(4,10,18,.2))}
+.msRlWinMeta b{font-size:14px;font-weight:900;color:#eafcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msRlWinMeta span{font-size:10px;font-weight:800;color:#8fb6d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (orientation:landscape) and (max-height:560px){
+  #msRoulette{flex-direction:row;align-items:center;justify-content:center;gap:16px;padding:0}
+  #msRoulette canvas{width:min(300px,68vh);height:min(300px,68vh)}
+  #msRoulette .msRl{display:none}
+  .msRlWin{width:min(360px,42vw);margin-top:0}
+  .msRlWinMeta{padding:5px 9px}
+  .msRlWinMeta b{font-size:12px} .msRlWinMeta span{font-size:9px}
+}
 /* ===== v7 — 대전 킬캠 · 관전 · 라운드 ===== */
 #killcam{position:fixed;inset:0;z-index:45;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s}
 #killcam.on{opacity:1;visibility:visible}
@@ -1329,13 +1346,17 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #lifeHud{position:fixed;left:14px;top:132px;z-index:12;display:none;gap:5px;align-items:center;padding:7px 11px;border-radius:12px;background:rgba(6,12,20,.8);border:1px solid rgba(255,138,61,.4)}
 #lifeHud.on{display:flex}
 #lifeHud .lhTag{font-size:9px;letter-spacing:.18em;color:#ffb98a;font-weight:900;margin-right:2px}
-#lifeHud i{width:13px;height:13px;border-radius:4px;display:block;background:linear-gradient(180deg,#ffb35c,#ff5d3d);box-shadow:0 0 10px rgba(255,120,60,.65)}
-#lifeHud i.used{background:rgba(90,60,50,.5);box-shadow:none;outline:1px solid rgba(255,140,90,.35)}
+/* v7.2 — 목숨 표시를 이모지 대신 SVG 하트 3개로 (꽉 찬 하트 / 잃은 하트) */
+#lifeHud .heart{width:17px;height:17px;display:block;flex:none}
+#lifeHud .heart svg{display:block;width:100%;height:100%;overflow:visible}
+#lifeHud .heart svg path{fill:#ff5d3d;stroke:rgba(255,190,160,.85);stroke-width:.7;stroke-linejoin:round;
+  filter:drop-shadow(0 0 5px rgba(255,92,61,.95));transition:fill .2s,stroke .2s,filter .2s}
+#lifeHud .heart.used svg path{fill:rgba(60,30,28,.62);stroke:rgba(255,140,90,.55);stroke-width:1.1;filter:none}
 #downUi{position:fixed;inset:0;z-index:43;display:none;pointer-events:none}
 #downUi.on{display:block}
 #downUi .dnVig{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(90,10,10,.7);background:radial-gradient(120% 80% at 50% 100%,rgba(60,0,0,.45),rgba(0,0,0,0))}
-#downUi .dnTxt{position:absolute;left:50%;bottom:40%;transform:translateX(-50%);text-align:center;color:#ffd0c0;font-weight:900;font-size:15px;letter-spacing:.06em;text-shadow:0 0 18px rgba(255,60,40,.7)}
-#downUi .dnTxt{position:absolute;left:50%;bottom:40%;transform:translateX(-50%);text-align:center;color:#ffd0c0;font-weight:900;font-size:15px;letter-spacing:.06em;text-shadow:0 0 18px rgba(255,60,40,.7)}
+#downUi .dnTxt{position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;color:#ffd0c0;font-weight:900;font-size:15px;letter-spacing:.06em;text-shadow:0 0 18px rgba(255,60,40,.7)}
+#downUi .dnTxt{position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;color:#ffd0c0;font-weight:900;font-size:15px;letter-spacing:.06em;text-shadow:0 0 18px rgba(255,60,40,.7)}
 #downUi .dnTxt small{display:block;font-size:10.5px;color:#ffab8a;letter-spacing:.04em;margin-top:3px}
 #btnReviveHold{display:none;position:absolute;left:50%;bottom:34%;transform:translateX(-50%);pointer-events:auto;border:1px solid rgba(125,240,255,.6);background:linear-gradient(180deg,rgba(24,70,90,.95),rgba(8,26,38,.95));color:#dffcff;font-weight:900;font-size:13px;border-radius:12px;padding:12px 22px;letter-spacing:.06em;box-shadow:0 0 24px rgba(56,232,255,.35);cursor:pointer;touch-action:none}
 body.touch #btnReviveHold{display:block}
@@ -1449,7 +1470,7 @@ body.closetOn #myCloset{display:flex}
 .mcTabs button{flex:1 1 auto;min-width:64px;padding:8px 9px;border-radius:10px;border:1px solid rgba(120,180,220,.26);background:rgba(10,20,32,.9);color:#cfe6f4;font-size:11px;font-weight:900;cursor:pointer}
 .mcTabs button.on{border-color:#ffd166;color:#2a1c04;background:linear-gradient(180deg,#ffd166,#e0a93c);box-shadow:0 0 18px rgba(255,209,102,.35)}
 .mcSub{font-size:10px;color:#8fb4cc;font-weight:700;margin:0 2px 8px}
-.mcGrid{flex:1 1 auto;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;align-content:start;-webkit-overflow-scrolling:touch;padding-right:2px}
+.mcGrid{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;align-content:start;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding-right:2px;padding-bottom:6px}
 .mcCard{position:relative;border-radius:12px;border:1px solid rgba(120,180,220,.24);background:linear-gradient(160deg,rgba(18,30,44,.94),rgba(8,14,24,.96));padding:6px;cursor:pointer;color:#eaf8ff;text-align:left}
 .mcCard:hover{border-color:rgba(255,209,102,.6)}
 .mcCard.eq{border-color:#ffd166;box-shadow:0 0 0 1px rgba(255,209,102,.35),0 0 20px rgba(255,209,102,.2)}
@@ -1461,6 +1482,43 @@ body.closetOn #myCloset{display:flex}
 .mcCard .mcState{margin-left:auto;font-weight:900;color:#ffd166}
 .mcEmpty{grid-column:1/-1;padding:26px 10px;text-align:center;font-size:11px;color:#8fb4cc;font-weight:700;line-height:1.6}
 @media (max-width:760px){.mcBody{flex-direction:column}.mcStage{flex:0 0 38%;min-height:190px;border-right:0;border-bottom:1px solid rgba(120,190,220,.16)}.mcBox{height:min(92vh,100%)}}
+/* v7.2 — 가로 모드(844×390 등)에서 옷장·내 옷장 목록이 잘리지 않고
+   손가락으로 부드럽게 스크롤되도록 카드를 작고 촘촘하게 재배치한다. */
+@media (orientation:landscape) and (max-height:560px){
+  .wrHead{padding:7px 12px;gap:7px}
+  .wrTitle{font-size:12px}
+  .wrTag{font-size:8px}
+  #wrClose{padding:4px 9px;font-size:10px}
+  .wrTabs{padding:6px 10px 0;gap:5px}
+  .wrTabs button{padding:6px 4px;font-size:10.5px;border-radius:9px;gap:3px}
+  .wrTabs button b{font-size:8px;padding:0 4px}
+  .wrSub{display:none}
+  .wrGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:7px 10px 16px}
+  .wrCard{padding:5px;gap:3px;border-radius:10px}
+  .wrCard .wThumb{aspect-ratio:5/3;border-radius:7px}
+  .wrCard .wSub{display:none}
+  .wrName{font-size:10px}
+  .wBtn{padding:3px 7px;font-size:9px}
+  .wPrice{font-size:9px}
+  .wrFoot{padding:6px 10px}
+  .wrFoot span{font-size:9.5px}
+  .wrBox{height:100%}
+  .mcBox{height:100%;max-height:100%}
+  .mcHead{padding:7px 12px;gap:7px}
+  .mcTitle{font-size:12px}
+  #mcClose{padding:4px 9px;font-size:10px}
+  .mcStage{flex:0 0 31%;min-width:180px}
+  .mcPanel{padding:7px 10px 8px}
+  .mcTabs{gap:4px;margin-bottom:5px}
+  .mcTabs button{padding:6px 5px;font-size:10px;min-width:48px;border-radius:8px}
+  .mcSub{display:none}
+  .mcGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;padding-bottom:10px}
+  .mcCard .mcThumb{height:44px}
+  .mcCard .mcName{font-size:9.5px;margin-top:4px}
+  .mcCard .mcMeta{font-size:8px}
+  .mcStageName{font-size:10px;bottom:6px}
+  .mcStageName small{font-size:8px}
+}
 body.touch #closetBtn{padding:8px 12px}
 @media (max-width:560px){
   .lobbyBottom .startInfo .line3,.lobbyBottom .creditLine{display:none}
@@ -1471,19 +1529,28 @@ body.touch #closetBtn{padding:8px 12px}
   #closetBtn .cbTxt b{font-size:11px}
 }
   /* v7.1 — iPhone 가로 모드: 노치·둥근 모서리 안전영역 안쪽으로 여백을 더 준다 (Deploy·status·server chip 잘림 방지) */
+  /* v7.2 — 아이폰 가로 모드: 노치·둥근 모서리·임베드 흰 테두리가 버튼을 갉아먹지 않도록
+     좌우 여백을 44px(+safe-area)까지 넉넉히 확보한다. */
   @media (orientation:landscape) and (max-height:560px){
-    html body.touch .lobbyTop{padding-left:calc(22px + var(--sl));padding-right:calc(22px + var(--sr));}
-    html body.touch .lobbyBottom{padding-left:calc(22px + var(--sl));padding-right:calc(22px + var(--sr));}
+    html{--edge-l:max(44px, calc(22px + var(--sl)));--edge-r:max(44px, calc(22px + var(--sr)));}
+    html body.touch .lobbyTop{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    html body.touch .lobbyBottom{padding-left:var(--edge-l);padding-right:var(--edge-r);}
     html body.touch .lobbyBottom .startInfo{padding-left:2px;}
-    html .homeInner{padding-left:calc(16px + var(--sl));padding-right:calc(16px + var(--sr));}
-    html .lobbyTop{padding-left:calc(28px + var(--sl));padding-right:calc(28px + var(--sr));}
-    html .lobbyBottom{padding-left:calc(28px + var(--sl));padding-right:calc(28px + var(--sr));padding-bottom:calc(10px + var(--sb));}
-    html .lobbyBody{padding-left:calc(20px + var(--sl));padding-right:calc(20px + var(--sr));}
-    html .topbar{top:calc(8px + var(--st));left:calc(18px + var(--sl));right:calc(18px + var(--sr));}
-    html #hpWrap{left:calc(18px + var(--sl));}
-    html #ammoWrap{right:calc(18px + var(--sr));}
-    html #lobbyHint{left:calc(24px + var(--sl));}
-    html #btnLobbyAct{right:calc(24px + var(--sr));}
+    html .homeInner{padding-left:var(--edge-l);padding-right:var(--edge-r);padding-bottom:calc(30px + var(--sb));}
+    html .lobbyTop{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    html .lobbyBottom{padding-left:var(--edge-l);padding-right:var(--edge-r);padding-bottom:calc(10px + var(--sb));}
+    html .lobbyBody{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    html .topbar{top:calc(8px + var(--st));left:var(--edge-l);right:var(--edge-r);}
+    html #hpWrap{left:var(--edge-l);}
+    html #ammoWrap{right:var(--edge-r);}
+    html #lobbyHint{left:var(--edge-l);}
+    html #btnLobbyAct{right:var(--edge-r);}
+    html #lifeHud{left:calc(var(--edge-l) - 6px);top:calc(96px + var(--st));}
+    html #killcam .kcBar{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
+    html #padNote{left:calc(var(--edge-l) + 4px);right:calc(var(--edge-r) + 4px);}
+    html #wardrobe{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    html #myCloset{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    html #result .resBox,html #pause .box{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
     #startBtn{flex:none;}
   }
 
@@ -1630,9 +1697,9 @@ body.touch #closetBtn{padding:8px 12px}
 <div id="victoryBanner"><div class="vbTag" id="vbTag">VICTORY</div><div class="vbMain" id="vbMain">WINNER</div><div class="vbTeam" id="vbTeam"></div></div>
 
 <!-- ================= v7: SURVIVAL LIVES / DOWN / REVIVE ================= -->
-<div id="lifeHud"><span class="lhTag">LIVES</span><i></i><i></i><i></i></div>
+<div id="lifeHud"><span class="lhTag">LIVES</span><span class="heart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7S3.9 15.9 2.2 11.6C.7 7.9 3 4.4 6.5 4.4c2.1 0 3.6 1.2 4.4 2.4h2.2c.8-1.2 2.3-2.4 4.4-2.4 3.5 0 5.8 3.5 4.3 7.2C20.1 15.9 12 20.7 12 20.7z"/></svg></span><span class="heart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7S3.9 15.9 2.2 11.6C.7 7.9 3 4.4 6.5 4.4c2.1 0 3.6 1.2 4.4 2.4h2.2c.8-1.2 2.3-2.4 4.4-2.4 3.5 0 5.8 3.5 4.3 7.2C20.1 15.9 12 20.7 12 20.7z"/></svg></span><span class="heart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7S3.9 15.9 2.2 11.6C.7 7.9 3 4.4 6.5 4.4c2.1 0 3.6 1.2 4.4 2.4h2.2c.8-1.2 2.3-2.4 4.4-2.4 3.5 0 5.8 3.5 4.3 7.2C20.1 15.9 12 20.7 12 20.7z"/></svg></span></div>
 <div id="downUi"><div class="dnVig"></div><div class="dnTxt" id="dnTxt">DOWN</div><button id="btnReviveHold">HOLD TO REVIVE</button></div>
-<div id="reviveUi"><div class="rvLbl" id="rvLbl">REVIVING…</div><div class="rvBar"><i id="rvFill"></i></div><div class="rvTime" id="rvTime">0.0 / 20.0s</div></div>
+<div id="reviveUi"><div class="rvLbl" id="rvLbl">Waiting for a teammate…</div><div class="rvBar"><i id="rvFill"></i></div><div class="rvTime" id="rvTime">0.0 / 20.0s</div></div>
 
 <!-- ================= v7: BOSS INTRO CUTSCENE ================= -->
 <div id="bossIntro">
@@ -1727,8 +1794,8 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="card">
         <div class="cardHead"><div class="t" id="padCardTitle">매치 발판</div><div class="v" id="padValue">DUELS 홀</div></div>
         <div id="padCardBody" style="font-size:11px;line-height:1.65;color:#a9c8e2;margin:2px 0 8px">
-          <div>· <b style="color:#7df0ff">솔로 발판 5개</b> — 5초 뒤 <b>맵 → 모드 → 무기</b></div>
-          <div>· <b style="color:#ffb98a">다인용 발판 5개</b> — 20초 뒤 <b>맵 투표</b> → 난이도 → 무기 <b>10초</b></div>
+          <div>· <b style="color:#7df0ff">솔로 발판 4개</b> — 5초 뒤 <b>맵 → 모드 → 무기</b></div>
+          <div>· <b style="color:#ffb98a">다인용 발판 4개</b> — 20초 뒤 <b>맵 투표</b> → 난이도 → 무기 <b>10초</b></div>
           <div>· 서바이벌 발판은 <b>2명 이상</b> 모여야 시작 · 마지막 <b>5초</b>만 카운트다운 표시</div>
           <div>· 원 위에 서면 전광판에 내 이름이 뜹니다</div>
         </div>
@@ -1911,6 +1978,7 @@ body.touch #closetBtn{padding:8px 12px}
           <button data-mc="top">상의</button>
           <button data-mc="bottom">바지</button>
           <button data-mc="pose">승리 포즈</button>
+          <button data-mc="killfx">폭파 모션</button>
           <button data-mc="weapon">무기</button>
         </div>
         <div class="mcSub" id="mcSub">내가 보유한 것만 보여요 · 눌러서 바로 착용/해제</div>
@@ -3012,11 +3080,156 @@ const I18N = (() => {
     '공용 대기장으로 돌아가기': 'Back to the public lobby',
     '공용 대기장으로 돌아왔어요': 'Back in the public lobby',
     '공용 대기장에 접속했어요': 'Joined the public lobby',
-    'AIRLOCK OPENING · ENTERING LOBBY': 'AIRLOCK OPENING · ENTERING LOBBY'
+    'AIRLOCK OPENING · ENTERING LOBBY': 'AIRLOCK OPENING · ENTERING LOBBY',
+
+    /* ========== v7.2 — 홈·로그인·옷장·처치 모션 등 남아 있던 한국어 ========== */
+    '내 계정': 'My account',
+    '로그인 전': 'Not signed in',
+    '로그인됨': 'Signed in',
+    '로그아웃': 'Sign out',
+    '로그인': 'Sign in',
+    '로그인하면 내 돈·무기·기록을 그대로 이어서 할 수 있어요.': 'Sign in to continue with your coins, weapons and records.',
+    '닉네임 + 비밀번호로 계정 불러오기': 'Load your account with nickname + password',
+    '처음이에요?': 'New here?',
+    '로그인하면 바로 게임을 시작할 수 있어요': 'Sign in to start playing right away',
+    '닉네임 + 비밀번호로 어느 기기에서든 이어서 해요': 'Continue on any device with your nickname + password',
+    '닉네임 + 비밀번호로 서버에 저장돼요': 'Saved to the server with your nickname + password',
+    '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요': 'Coins, weapons, outfits and records auto-save to the server',
+    '☁ 서버 저장됨': '☁ Saved to server',
+    '☁ 저장 실패 · 다시': '☁ Save failed · retry',
+    '☁ 서버에 저장': '☁ Save to server',
+    '서버에 저장됨': 'Saved to server',
+    '서버에 저장': 'Save to server',
+    '다시 불러오기 필요': 'reload needed',
+    '로그아웃하고 로그인 화면으로': 'Sign out and return to the sign-in screen',
+    '계정 삭제': 'Delete account',
+    '그래픽: 낮음': 'Graphics: Low',
+    '그래픽: 보통': 'Graphics: Normal',
+    '그래픽: 높음': 'Graphics: High',
+    '그래픽: ': 'Graphics: ',
+    '먼저 로그인해 주세요': 'Please sign in first',
+    '서버에서 계정 불러오기': 'Load account from server',
+    '닉네임 + 비밀번호로 어디서든 이어서 해요': 'Continue on any device with your nickname + password',
+    '닫기': 'Close',
+    '비밀번호 (4+)': 'Password (4+)',
+    '새 계정': 'New account',
+    '서버에 계정 저장': 'Save account to server',
+    '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요': 'Set a password to continue this account on other devices',
+    '쓸 닉네임과 비밀번호를 정하면 어느 기기에서든 이어서 할 수 있어요': 'Choose a nickname and password to continue on any device',
+    '계정 만들기': 'Create account',
+    '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.': 'Your password is not stored on this device — it is only used when loading on another device.',
+    '만든 계정은 서버에 저장돼요. 비밀번호는 다른 기기에서 로그인할 때 써요.': 'The account is saved on the server. Use the password when signing in on another device.',
+    '이 계정에 쓸 비밀번호를 정해 주세요.': 'Choose a password for this account.',
+    '새로 쓸 닉네임과 비밀번호를 입력해 주세요.': 'Enter a new nickname and password.',
+    '게임을 하면서 코인·무기·옷·기록이 자동으로 서버에 저장돼요.': 'Coins, weapons, outfits and records save to the server automatically while you play.',
+    '서버에 저장돼 있어요': 'Saved to the server',
+    '서버에 다시 저장하는 중…': 'Saving to the server again…',
+    '내 옷장': 'My wardrobe',
+    '옷 상점': 'Clothing shop',
+    '폭파 모션': 'Kill FX',
+    '처치 폭파 모션': 'Kill FX',
+    '승리 포즈': 'Victory pose',
+    '모자': 'Hats',
+    '상의': 'Tops',
+    '바지': 'Bottoms',
+    '무기': 'Weapons',
+    '착용 중': 'Worn',
+    '없음': 'None',
+    '기본': 'Default',
+    '기본 자세': 'Default',
+    '포즈': 'Pose',
+    '세트': 'Set',
+    '옷': 'Cloth',
+    '내 아바타': 'MY AVATAR',
+    '닫기 ESC': 'Close ESC',
+    '세트 입기': 'Wear set',
+    '모두 벗기': 'Remove all',
+    '착용: ': 'Worn: ',
+    '장착 포즈: ': 'Pose: ',
+    '구매': 'Buy',
+    '장착': 'Equip',
+    '사용 중': 'In use',
+    '선택': 'Use',
+    '무료': 'FREE',
+    '보기 · 구매': 'Preview · Buy',
+    '회색 마네킹이 포즈를 대신 보여줍니다 · 대전 5라운드 우승 때 이 포즈를 취해요': 'The gray mannequin shows the pose · you strike it when you win a 5-round duel',
+    '적을 처치할 때마다 이 모션이 터집니다 · 상점에서 구매하고 하단 옷장에서 바꿀 수 있어요': 'This effect plays whenever you kill an enemy · buy it in the shop and change it in My Wardrobe',
+    '옷장 · E 로 열기': 'Wardrobe · press E',
+    '봇': 'Bot',
+    '네온': 'Neon',
+    '블레이즈': 'Blaze',
+    '바이퍼': 'Viper',
+    '고스트': 'Ghost',
+    /* 처치 폭파 모션 설명 */
+    '몸이 네모 조각으로 튀며 흩어진다': 'The body bursts into square shards',
+    '작은 블랙홀이 주변을 빨아들인다': 'A mini black hole swallows everything nearby',
+    '하늘에서 번개가 내리꽂힌다': 'Lightning strikes down from the sky',
+    '네온 링이 연쇄로 퍼진다': 'Neon rings ripple out in a chain',
+    '얼음 결정이 깨져 파편이 된다': 'Ice crystals shatter into fragments',
+    '다채로운 폭죽이 터진다': 'Colorful fireworks go off',
+    '회오리가 적을 하늘로 들어올린다': 'A tornado lifts the enemy into the sky',
+    '하트가 사방으로 튄다': 'Hearts burst in every direction',
+    '별가루가 반짝이며 퍼진다': 'Stardust sparkles outward',
+    '화면이 지직이며 적이 분해된다': 'The screen glitches as the enemy disintegrates',
+    '황금·자수정 마법진 + 천상 빛기둥 + 다중 룬 링이 회전하는 어드민 전용 폭발': 'Admin-only blast with gold and amethyst runes, a heavenly light pillar and spinning rune rings',
+    '발밑에 황금 마법진이 돌고 손끝에서 자수정 구슬이 떠오르는 어드민 전용 승리 포즈': 'Admin-only victory pose — a golden sigil spins underfoot and amethyst orbs rise from your hands',
+    '승리 포즈를 쓰지 않고 기본 자세로 승리': 'Win with the default stance — no pose',
+    '아직 산 아이템이 없어요.\n상점에서 구매하면 여기에 모입니다.': 'Nothing bought yet.\nItems you buy in the shop show up here.',
+    '보유한 무기가 없어요.': 'No weapons owned yet.',
+    /* 결과·서바이벌 */
+    '생존 종료': 'Survival over',
+    '사격 종료': 'Range over',
+    '사격 종료!': 'Range complete!',
+    '마지막 목숨': 'LAST LIFE',
+    '목숨 -1': 'LIFE -1',
+    '팀원의 부활을 기다리는 중…': 'Waiting for a teammate to revive you…',
+    '팀원의 부활을 기다리세요': 'Waiting for a teammate to revive you…',
+    '쓰러졌다': 'DOWNED',
+    '킬캠': 'KILLCAM',
+    '적': 'ENEMY',
+    /* 무기 태그·설명 */
+    '근접': 'Close range',
+    '연사': 'Rapid fire',
+    '저격': 'Sniper',
+    '에너지': 'Energy',
+    '화염': 'Fire',
+    '중화기': 'Heavy',
+    '폭발': 'Explosive',
+    '관통': 'Piercing',
+    '정밀': 'Precision',
+    '점사': 'Burst',
+    '냉동': 'Cryo',
+    '권총': 'Pistol',
+    '균형형 주력 소총': 'Balanced all-round rifle',
+    '산탄 7발 · 근거리 폭발력': '7 pellets · devastating up close',
+    '초고속 연사 · 순간 화력': 'Blazing fire rate · burst damage',
+    '고데미지 관통 · 줌 사격': 'High damage pierce · zoom shot',
+    '발광 탄환 · 폭발 피해': 'Glowing rounds · splash damage',
+    '짧은 사거리 · 지속 화염': 'Short range · sustained flame',
+    '초고속 연사 · 150발 드럼': 'Blazing fire rate · 150-round drum',
+    '광역 폭발 · 4발': 'Area blast · 4 rockets',
+    '적 전원 관통 · 빔 사격': 'Pierces every enemy · beam shot',
+    '곡사 폭발탄 · 6발': 'Arcing grenades · 6 rounds',
+    '한 발 정밀 · 2관통': 'Precision shot · pierces 2',
+    '세 발 점사 · 안정적': 'Three-round burst · stable',
+    '적 이동 둔화 · 냉기': 'Slows enemies · freezing',
+    '묵직한 6발 · 관통': 'Heavy 6 rounds · pierce'
   });
 
   /* ---------------- 숫자·이름이 섞인 문장 규칙 ---------------- */
   rule(/^\(쉬움 ([\d,]+) · 보통 ([\d,]+) · 어려움 ([\d,]+)\)$/, '(Easy $1 · Normal $2 · Hard $3)');
+  /* v7.2 — 숫자·이름이 섞인 화면 문구 */
+  rule(/^(.+) 계정의 돈, 보유 무기, 최고 기록이 모두 사라져요\. 되돌릴 수 없어요\.$/, (m) => `All coins, weapons and records for “${m[1]}” will be lost. This cannot be undone.`);
+  rule(/^(.*) · 생존 ([\d:]+)$/, '$1 · Survived $2');
+  rule(/^생존 종료 · ([\d:]+)$/, 'Survival over · $1');
+  rule(/^웨이브 (\d+) 종료$/, 'Wave $1 over');
+  rule(/^위험도 (\d+) · (.+)$/, (m) => `Threat ${m[1]} · ${translateRaw(m[2])}`);
+  rule(/^(.+) 다운 — 22초 뒤 복귀$/, (m) => `${translateRaw(m[1])} down — back in 22s`);
+  rule(/^(.+) 복귀$/, (m) => `${translateRaw(m[1])} is back`);
+  rule(/^(.+) 부활 중…$/, (m) => `${translateRaw(m[1])} reviving…`);
+  rule(/^(\d+)표$/, '$1 votes');
+  rule(/^(.+) → (.+)$/, (m) => `${translateRaw(m[1])} → ${translateRaw(m[2])}`);
+  rule(/^(.+) 봇$/, (m) => `${translateRaw(m[1])} Bot`);
   rule(/^(\d+)개 계정$/, '$1 accounts');
   rule(/^☁ (\d+)개 계정이 서버에 저장돼 있어요$/, (m) => `☁ ${m[1]} ${m[1] === '1' ? 'account' : 'accounts'} saved to the server`);
   rule(/^☁ 서버 저장됨$/, '☁ Saved to server');
@@ -4868,7 +5081,10 @@ function accountPose(acc) {
 function poseOwned(acc, id) {
   if (!acc) return false;
   if (id === 'none' || id === '') return true;
-  if (isAdminAccount(acc)) return true;
+  /* v7.2 — 어드민 전용 '아케인 소환'만 자동 해금. 일반 구매 포즈 15종은
+     어드민 계정도 실제로 코인을 내고 산 것만 보유로 친다. */
+  const p = poseById(id);
+  if (p && p.adminOnly) return isAdminAccount(acc);
   return (acc.ownedPoses || []).indexOf(id) >= 0;
 }
 /* ============================================================
@@ -5638,13 +5854,13 @@ function openCloudDialog(mode, acc) {
     tabs.classList.toggle('hidden', link);
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cloudtab === (signup ? 'signup' : 'login')));
   }
-  if (title) title.textContent = link ? '서버에 계정 저장' : signup ? '새 계정 만들기' : '로그인';
-  if (sub) sub.textContent = link ? '비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요' : signup ? '쓸 닉네임과 비밀번호를 정하면 어느 기기에서든 이어서 할 수 있어요' : '닉네임 + 비밀번호로 어디서든 이어서 해요';
-  if (go) go.textContent = link ? '서버에 저장' : signup ? '계정 만들기' : '로그인';
-  if (hint) hint.textContent = link ? '비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.' : signup ? '만든 계정은 서버에 저장돼요. 비밀번호는 다른 기기에서 로그인할 때 써요.' : '코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.';
+  if (title) title.textContent = link ? L('서버에 계정 저장', 'Save account to server') : signup ? L('새 계정 만들기', 'Create new account') : L('로그인', 'Sign in');
+  if (sub) sub.textContent = link ? L('비밀번호를 정하면 다른 기기에서도 이 계정으로 이어서 할 수 있어요', 'Set a password to continue this account on other devices') : signup ? L('쓸 닉네임과 비밀번호를 정하면 어느 기기에서든 이어서 할 수 있어요', 'Choose a nickname and password to continue on any device') : L('닉네임 + 비밀번호로 어디서든 이어서 해요', 'Continue on any device with your nickname + password');
+  if (go) go.textContent = link ? L('서버에 저장', 'Save to server') : signup ? L('계정 만들기', 'Create account') : L('로그인', 'Sign in');
+  if (hint) hint.textContent = link ? L('비밀번호는 이 기기에 저장되지 않고, 다른 기기에서 불러올 때만 쓰여요.', 'Your password is not stored on this device — it is only used when loading on another device.') : signup ? L('만든 계정은 서버에 저장돼요. 비밀번호는 다른 기기에서 로그인할 때 써요.', 'The account is saved on the server. Use the password when signing in on another device.') : L('코인·무기·옷·기록이 바뀔 때마다 서버에 자동 저장돼요.', 'Coins, weapons, outfits and records save to the server automatically.');
   if (nick) { nick.value = link && acc ? acc.nick : ''; nick.readOnly = !!link; }
   if (pass) { pass.value = ''; pass.setAttribute('autocomplete', signup ? 'new-password' : 'current-password'); }
-  cloudMsg(link ? '이 계정에 쓸 비밀번호를 정해 주세요.' : signup ? '새로 쓸 닉네임과 비밀번호를 입력해 주세요.' : '닉네임과 비밀번호를 입력해 주세요.', '');
+  cloudMsg(link ? L('이 계정에 쓸 비밀번호를 정해 주세요.', 'Choose a password for this account.') : signup ? L('새로 쓸 닉네임과 비밀번호를 입력해 주세요.', 'Enter a new nickname and password.') : L('닉네임과 비밀번호를 입력해 주세요.', 'Enter your nickname and password.'), '');
   setTimeout(() => { try { (link ? pass : nick).focus(); } catch (e) {} }, 80);
 }
 
@@ -9448,10 +9664,11 @@ function renderHome() {
         </div>
       </div>
       <button class="accDel" title="계정 삭제" aria-label="계정 삭제">${svgIcon('close', 12)}</button>`;
+    /* v7.2 — 계정 카드를 눌러도 계정이 바뀌거나 게임이 시작되지 않는다(단일 계정 홈).
+       게임 시작은 아래 '게임 시작' 버튼으로만 한다. */
     card.addEventListener('click', (ev) => {
       if (ev.target.closest('.accDel') || ev.target.closest('.accLogout') || ev.target.closest('.accCloud')) return;
       Sound.init(); Sound.ui();
-      playFromHome();
     });
     card.querySelector('.accLogout').addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -9528,8 +9745,8 @@ function renderLobby() {
   const padV = $('#padValue'); if (padV) padV.textContent = I18N.L('DUELS 홀', 'DUELS HALL');
   const padB = $('#padCardBody');
   if (padB) padB.innerHTML = I18N.L(
-    '<div>· <b style="color:#7df0ff">솔로 발판 5개</b> — 5초 뒤 <b>맵 → 모드 → 난이도 → 무기</b></div><div>· <b style="color:#ffb98a">다인용 발판 5개</b> — 20초 뒤 <b>맵 투표</b> → 난이도 → 무기 <b>10초</b></div><div>· 서바이벌 발판은 <b>2명 이상</b> 모여야 시작 · 마지막 <b>5초</b>만 표시</div>',
-    '<div>· <b style="color:#7df0ff">5 solo pads</b> — after 5s <b>map → mode → difficulty → weapon</b></div><div>· <b style="color:#ffb98a">5 team pads</b> — after 20s <b>map vote</b> → difficulty → weapon <b>10s</b></div><div>· Survival pads need <b>2+ players</b> · only the last <b>5s</b> is shown</div>');
+    '<div>· <b style="color:#7df0ff">솔로 발판 4개</b> — 5초 뒤 <b>맵 → 모드 → 난이도 → 무기</b></div><div>· <b style="color:#ffb98a">다인용 발판 4개</b> — 20초 뒤 <b>맵 투표</b> → 난이도 → 무기 <b>10초</b></div><div>· 서바이벌 발판은 <b>2명 이상</b> 모여야 시작 · 마지막 <b>5초</b>만 표시</div>',
+    '<div>· <b style="color:#7df0ff">4 solo pads</b> — after 5s <b>map → mode → difficulty → weapon</b></div><div>· <b style="color:#ffb98a">4 team pads</b> — after 20s <b>map vote</b> → difficulty → weapon <b>10s</b></div><div>· Survival pads need <b>2+ players</b> · only the last <b>5s</b> is shown</div>');
   const padG = $('#padGoLbl'); if (padG) padG.textContent = I18N.L('대전 홀 발판으로 가기', 'Go to the pad hall');
   const mapList = $('#mapList');
   mapList.innerHTML = '';
@@ -10008,6 +10225,10 @@ function neonSign(text, color, opts) {
 
 /* 무기 진열대 정보 카드(3D) */
 function holoCardTexture(title, sub, color, koName) {
+  /* v7.2 — EN 모드에서 카드 안 한국어(무기 한글명·'장착 중')가 남지 않도록 번역 */
+  title = T(title);
+  sub = T(sub);
+  const koLine = koName ? T(koName) : '';
   const cv = mkCv(512, 280), c = cv.getContext('2d');
   c.fillStyle = 'rgba(6,11,18,.9)'; rr(c, 6, 6, 500, 248, 18); c.fill();
   c.strokeStyle = hexCol(color); c.lineWidth = 4; c.globalAlpha = 0.9; rr(c, 6, 6, 500, 248, 18); c.stroke(); c.globalAlpha = 1;
@@ -10021,7 +10242,7 @@ function holoCardTexture(title, sub, color, koName) {
   c.strokeText(title, 256, 108); c.strokeText(title, 256, 108);
   c.shadowBlur = 8; c.fillStyle = '#ffffff'; c.fillText(title, 256, 108);
   c.shadowBlur = 0;
-  if (koName) { c.fillStyle = 'rgba(210,232,246,.8)'; c.font = '700 30px Arial, sans-serif'; c.fillText(koName, 256, 172); }
+  if (koLine && koLine !== title) { c.fillStyle = 'rgba(210,232,246,.8)'; c.font = '700 30px Arial, sans-serif'; c.fillText(koLine, 256, 172); }
   c.fillStyle = hexCol(color); c.font = '900 40px Arial, sans-serif';
   c.fillText(sub, 256, 222);
   return texFrom(cv);
@@ -10060,6 +10281,12 @@ function buildMapPreviews() {
   /* v7.1 — 게임을 시작하면 남은 미리보기 렌더를 즉시 중단한다.
      (대기장을 빨리 벗어나면 미리보기가 게임과 동시에 맵을 만들며 GPU를 죽였다) */
   const step = () => {
+    /* v7.2 — 옷장·포즈·처치 모션 미리보기처럼 또 다른 3D 화면이 열려 있으면
+       맵 프리뷰 렌더를 잠시 멈춘다(동시에 여러 WebGL 화면을 만들지 않게). */
+    if (typeof WR !== 'undefined' && WR.open) { setTimeout(step, 500); return; }
+    if (typeof CLOSET !== 'undefined' && CLOSET.open) { setTimeout(step, 500); return; }
+    if (typeof PV !== 'undefined' && PV.open) { setTimeout(step, 500); return; }
+    if (typeof KFXPV !== 'undefined' && KFXPV.open) { setTimeout(step, 500); return; }
     if (previewsAbort) {
       try { pr.dispose(); pr.forceContextLoss && pr.forceContextLoss(); } catch (e) {}
       previewsRunning = false; return;
@@ -10682,7 +10909,7 @@ function buildWardrobeBooth() {
   scr.position.set(0, 2.42, 1.43); scr.rotation.y = Math.PI; grp.add(scr);
   const s = neonSign('WARDROBE', 0xffc04d, { w: 4.6, size: 120 });
   s.position.set(0, 3.02, 1.4); s.rotation.y = Math.PI; grp.add(s);
-  const sub = labelSprite(T('옷장 · E 로 열기'), 0xffc04d, 2.6);
+  const sub = labelSprite(L('옷장 · E 로 열기', 'Wardrobe · press E'), 0xffc04d, 2.6);
   sub.scale.multiplyScalar(0.6); sub.position.set(0, 2.06, 1.34); sub.rotation.y = Math.PI; grp.add(sub);
   /* 마네킹 2대 — 모자·상의가 천천히 돌아간다 */
   const spin = [];
@@ -10758,7 +10985,7 @@ function buildShowcase(ctx, x, z, rotY, wid, idx) {
   // 표시등
   const glow = glowSprite(w.color, 2.3, 0.36); glow.position.set(0, 1.7, 0); grp.add(glow);
   // 이름·가격 홀로그램 카드
-  const priceLabel = owned ? (acc && acc.equipped === wid ? T('장착 중') : T('보유')) : '₵ ' + fmt(w.price);
+  const priceLabel = owned ? (acc && acc.equipped === wid ? L('장착 중', 'EQUIPPED') : L('보유', 'OWNED')) : '₵ ' + fmt(w.price);
   const cardTex = holoCardTexture(weaponEn(wid), priceLabel, w.color, w.name);
   const cardMat = new THREE.MeshBasicMaterial({ map: cardTex, transparent: true, depthWrite: false });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.05), cardMat);
@@ -10838,12 +11065,16 @@ function buildCheckout(x, z) {
 }
 
 /* ---------------- v7 매치 발판 (솔로 5 · 다인용 5) ---------------- */
+/* v7.2 — 대전 홀 입구 정면(x=0)에 있던 3번 솔로 발판을 완전히 삭제했다(사용자 지시).
+   그 발판의 메쉬·숫자 스프라이트·칸막이·콜라이더·상호작용 판정까지 함께 사라지고,
+   입구에서 안쪽까지 가운데 통로가 그대로 트인다. */
 const SOLO_PAD_POS = [
-  { x: -13.4, z: -18.9 }, { x: -6.7, z: -18.9 }, { x: 0, z: -18.9 }, { x: 6.7, z: -18.9 }, { x: 13.4, z: -18.9 }
+  { x: -13.4, z: -18.9 }, { x: -6.7, z: -18.9 }, { x: 6.7, z: -18.9 }, { x: 13.4, z: -18.9 }
 ];
+/* v7.2 — 다인용도 가운데를 비워 입구에서 뒤벽까지 통로가 트이게 재배치 (2 duel + 2 survival 대칭) */
 const MULTI_PAD_POS = [
-  { x: -15.2, z: -28.9, mode: 'duel' }, { x: -7.6, z: -28.9, mode: 'duel' },
-  { x: 0, z: -28.9, mode: 'survival' }, { x: 7.6, z: -28.9, mode: 'duel' }, { x: 15.2, z: -28.9, mode: 'survival' }
+  { x: -15.2, z: -28.9, mode: 'duel' }, { x: -7.6, z: -28.9, mode: 'survival' },
+  { x: 7.6, z: -28.9, mode: 'survival' }, { x: 15.2, z: -28.9, mode: 'duel' }
 ];
 const PAD_MODE_LABEL = { duel: 'DUEL', survival: 'SURVIVAL' };
 const padModeColor = (m) => (m === 'survival' ? 0xff8a3d : 0x9d7bff);
@@ -11308,7 +11539,7 @@ function msRefreshChips() {
   const row = $('#msBody .msVoteRow');
   if (row && MS.steps[MS.step] === 'vote') row.innerHTML = MS.voters.map((v) => {
     const m = v.vote ? mapById(v.vote) : null;
-    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(v.name)}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
+    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(T(v.name))}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
   }).join('');
   // 카드의 표 배지도 갱신
   if (MS.steps[MS.step] === 'vote') {
@@ -11351,7 +11582,7 @@ function msDiffChipHTML() {
     const d = DIFF_INFO[v.diff] ? v.diff : null;
     const label = d ? I18N.L(MS_DIFF_LABEL[d], DIFF_INFO[d].en) : '…';
     const col = d ? DIFF_INFO[d].color : '#7f9db4';
-    return `<span class="msVoteChip msDiffChip${v.me ? ' me' : ''}"><img src="${msAvatarURL(v)}" alt=""><b>${escapeHTML(v.name)}</b><i style="color:${col}">${escapeHTML(label)}</i></span>`;
+    return `<span class="msVoteChip msDiffChip${v.me ? ' me' : ''}"><img src="${msAvatarURL(v)}" alt=""><b>${escapeHTML(T(v.name))}</b><i style="color:${col}">${escapeHTML(label)}</i></span>`;
   }).join('');
 }
 function msPick(field, value, el) {
@@ -11386,7 +11617,7 @@ function msChipRow() {
   if (!MS.voters.length) return '';
   const chips = MS.voters.map((v) => {
     const m = v.vote ? mapById(v.vote) : null;
-    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(v.name)}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
+    return `<span class="msVoteChip${v.me ? ' me' : ''}">${escapeHTML(T(v.name))}${m ? ' → ' + escapeHTML(T(m.short)) : ' …'}</span>`;
   }).join('');
   return `<div class="msVoteRow">${chips}</div>`;
 }
@@ -11462,7 +11693,7 @@ function msRender() {
     });
     html += `</div>`;
   } else if (kind === 'roulette') {
-    html += `<div id="msRoulette" class="show"><canvas id="msRlCv" width="320" height="320"></canvas><div class="msRl" id="msRlTxt">…</div></div>`;
+    html += `<div id="msRoulette" class="show"><canvas id="msRlCv" width="560" height="560"></canvas><div class="msRl" id="msRlTxt">…</div><div class="msRlWin" id="msRlWin"></div></div>`;
   }
   body.innerHTML = html;
   body.querySelectorAll('[data-ms]').forEach((btn) => {
@@ -11499,43 +11730,109 @@ function msRender() {
   }
   if (kind === 'roulette') msDrawRoulette();
 }
+function msRlImg(id) {
+  MS._imgs = MS._imgs || {};
+  const hit = MS._imgs[id];
+  if (hit && hit.ok) return hit.img;
+  if (hit) return null;
+  const url = msMapThumb(id);
+  const img = new Image();
+  const rec = { img, ok: false };
+  MS._imgs[id] = rec;
+  img.onload = () => { rec.ok = true; try { msDrawRoulette(); } catch (e) {} };
+  img.src = url;
+  return img.complete && img.naturalWidth ? img : null;
+}
 function msDrawRoulette() {
   const cv = $('#msRlCv');
   if (!cv || !MS.roulette) return;
   const c = cv.getContext('2d');
-  const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = W * 0.46;
+  const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = W * 0.455;
   const r = MS.roulette;
   c.clearRect(0, 0, W, H);
   const total = r.segs.reduce((n, s) => n + s.w, 0) || 1;
+  const n = r.segs.length;
+  /* v7.2 — 각 칸: 색 띠 + 칸 한가운데에 맵 프리뷰를 큰 썸네일로 얹는다.
+     칸이 몇 개든 썸네일이 커서 어느 맵인지 한눈에 보인다. */
   let a0 = r.angle;
+  const cards = [];
   r.segs.forEach((s) => {
     const a1 = a0 + (s.w / total) * Math.PI * 2;
+    const win = r.done && s.id === r.winner;
     c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a1); c.closePath();
-    c.fillStyle = s.color; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1;
-    c.strokeStyle = 'rgba(4,10,16,.9)'; c.lineWidth = 3; c.stroke();
-    // 라벨
-    const mid = (a0 + a1) / 2;
-    c.save();
-    const lx = cx + Math.cos(mid) * R * 0.66, ly = cy + Math.sin(mid) * R * 0.66;
-    const txt = T(s.short) + ' ×' + s.w;
-    c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
-    const tw = c.measureText(txt).width;
-    c.fillStyle = 'rgba(6,12,20,.82)';
-    rr(c, lx - tw / 2 - 8, ly - 13, tw + 16, 26, 9); c.fill();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = '#f2fbff';
-    c.fillText(txt, lx, ly + 1);
-    c.restore();
+    const grd = c.createRadialGradient(cx, cy, R * 0.12, cx, cy, R);
+    grd.addColorStop(0, 'rgba(8,14,22,.96)');
+    grd.addColorStop(0.55, hexToRgba(s.color, win ? 0.5 : 0.36));
+    grd.addColorStop(1, hexToRgba(s.color, win ? 0.85 : 0.62));
+    c.fillStyle = grd; c.fill();
+    c.strokeStyle = win ? 'rgba(255,228,150,1)' : 'rgba(6,12,20,.92)'; c.lineWidth = win ? 5 : 3; c.stroke();
+    cards.push({ s, win, mid: (a0 + a1) / 2, span: a1 - a0 });
     a0 = a1;
   });
-  // 테두리 · 포인터
-  c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.strokeStyle = 'rgba(125,240,255,.85)'; c.lineWidth = 5; c.stroke();
-  c.beginPath(); c.moveTo(cx, cy - R + 2); c.lineTo(cx - 13, cy - R - 25); c.lineTo(cx + 13, cy - R - 25); c.closePath();
+  // 썸네일 카드 — 겹치지 않게 반지름/크기를 칸 수에 맞춘다
+  const cw = Math.min(n <= 2 ? 215 : n === 3 ? 185 : 150, (R * 1.62) / Math.max(1, Math.min(n, 2))), ch = cw * 0.58;
+  cards.forEach(({ s, win, mid }) => {
+    const lx = cx + Math.cos(mid) * R * 0.63, ly = cy + Math.sin(mid) * R * 0.63;
+    c.save();
+    c.translate(lx, ly);
+    if (win) { c.shadowColor = 'rgba(255,220,130,.95)'; c.shadowBlur = 22; }
+    c.fillStyle = 'rgba(4,9,15,.95)';
+    rr(c, -cw / 2 - 3, -ch / 2 - 3, cw + 6, ch + 6, 10); c.fill();
+    c.shadowBlur = 0;
+    const img = msRlImg(s.id);
+    c.save();
+    rr(c, -cw / 2, -ch / 2, cw, ch, 8); c.clip();
+    if (img) {
+      const iw = img.naturalWidth || 320, ih = img.naturalHeight || 180;
+      const sc = Math.max(cw / iw, ch / ih);
+      c.drawImage(img, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+      c.fillStyle = 'rgba(2,6,12,.12)'; c.fillRect(-cw / 2, -ch / 2, cw, ch);
+    } else {
+      c.fillStyle = hexToRgba(s.color, 0.35); c.fillRect(-cw / 2, -ch / 2, cw, ch);
+    }
+    c.restore();
+    c.strokeStyle = win ? 'rgba(255,230,150,1)' : hexToRgba(s.color, 0.95); c.lineWidth = win ? 3 : 2;
+    rr(c, -cw / 2, -ch / 2, cw, ch, 8); c.stroke();
+    // 이름 + 표 수
+    const txt = T(s.short) + ' ×' + s.w;
+    c.font = '900 17px Arial, "Noto Sans KR", sans-serif';
+    const tw = Math.min(cw + 40, c.measureText(txt).width + 18);
+    c.fillStyle = win ? 'rgba(52,40,10,.95)' : 'rgba(4,9,15,.94)';
+    c.strokeStyle = win ? 'rgba(255,228,150,1)' : hexToRgba(s.color, 0.9); c.lineWidth = 1.6;
+    rr(c, -tw / 2, ch / 2 - 2, tw, 24, 7); c.fill(); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = win ? '#fff3c4' : '#f2fbff';
+    c.fillText(txt, 0, ch / 2 + 10);
+    c.restore();
+  });
+  // 테두리 · 포인터 · 중심
+  c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.strokeStyle = 'rgba(125,240,255,.9)'; c.lineWidth = 5; c.stroke();
+  c.beginPath(); c.moveTo(cx, cy - R + 2); c.lineTo(cx - 15, cy - R - 28); c.lineTo(cx + 15, cy - R - 28); c.closePath();
   c.fillStyle = '#ffe9ae'; c.fill(); c.strokeStyle = '#7a5a10'; c.lineWidth = 2; c.stroke();
-  c.beginPath(); c.arc(cx, cy, 26, 0, Math.PI * 2); c.fillStyle = 'rgba(6,14,24,.92)'; c.fill();
-  c.strokeStyle = 'rgba(125,240,255,.6)'; c.lineWidth = 2; c.stroke();
-  c.fillStyle = '#9fe9ff'; c.font = '900 14px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(r.done ? 'MAP' : 'MAP', cx, cy + 1);
+  c.beginPath(); c.arc(cx, cy, 30, 0, Math.PI * 2); c.fillStyle = 'rgba(6,14,24,.96)'; c.fill();
+  c.strokeStyle = 'rgba(125,240,255,.7)'; c.lineWidth = 2; c.stroke();
+  c.fillStyle = '#9fe9ff'; c.font = '900 15px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('MAP', cx, cy + 1);
+  /* 당첨 카드 */
+  const win = $('#msRlWin');
+  if (win) {
+    if (r.done) {
+      if (win.dataset.map !== r.winner) {
+        win.dataset.map = r.winner;
+        const m = mapById(r.winner);
+        const votes = MS.voters.filter((v) => v.vote === r.winner).length;
+        win.innerHTML = `<div class="msRlWinImg" style="background-image:url('${msMapThumb(r.winner)}')"><span class="msRlWinTag">WINNER</span></div>` +
+          `<div class="msRlWinMeta"><b>${escapeHTML(I18N.mapName(m))}</b><span>${escapeHTML(I18N.mapHint(m))}</span><span style="margin-left:auto;color:#ffe9ae">${votes}${I18N.L('표', 'v')}</span></div>`;
+      }
+      win.classList.add('on');
+    } else { win.classList.remove('on'); win.dataset.map = ''; }
+  }
+}
+function hexToRgba(hex, a) {
+  const h = String(hex || '#38e8ff').replace('#', '');
+  const v = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
+  const n = parseInt(v, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 function mulberry32(a) {
   return function () {
@@ -11599,6 +11896,8 @@ function msUpdateRoulette(dt) {
     try { Sound.win(); } catch (e) { try { Sound.finish(); } catch (_) {} }
     try { FX.ring(new THREE.Vector3(lobbyPlayer.pos.x, lobbyPlayer.pos.y + 0.1, lobbyPlayer.pos.z), m.pal.accent, 5); } catch (e) {}
     msRender();
+    msDrawRoulette();
+    return;
   }
   msDrawRoulette();
 }
@@ -11927,27 +12226,210 @@ function decoBanner(text, x, y, z, rotY, color, w) {
   const s = neonSign(text, color, { w: w || 5.2, size: 110 });
   s.position.set(x, y, z); s.rotation.y = rotY || 0; LB.g.add(s);
 }
+/* ===== v7.2 — 방마다 크게 늘린 장식들 ===== */
+function decoTrophyCase(x, z, rotY, color) {
+  color = color || 0xffc04d;
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const frame = decoMat('tcFrame', 0x2a3440, { metal: 0.5, rough: 0.45, emissive: color, ei: 0.06 });
+  /* 앞이 트인 진열장 — 받침·기둥·상판·뒷판만 두고 안쪽 트로피가 보이게 한다 */
+  const plinth = boxMesh(2.06, 0.22, 0.56, frame); plinth.position.y = 0.11; g.add(plinth);
+  const top = boxMesh(2.06, 0.16, 0.56, frame); top.position.y = 2.26; g.add(top);
+  [-0.97, 0.97].forEach((dx) => { const pil = boxMesh(0.1, 2.0, 0.52, frame); pil.position.set(dx, 1.2, 0); g.add(pil); });
+  const backPanel = boxMesh(1.9, 1.95, 0.04, decoMat('tcBack', 0x0b1219, { metal: 0.25, rough: 0.85, emissive: 0x1a2a36, ei: 0.4 }));
+  backPanel.position.set(0, 1.2, -0.25); g.add(backPanel);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.84, 1.86), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.07, metalness: 0.3, roughness: 0.05, depthWrite: false }));
+  glass.position.set(0, 1.2, 0.27); g.add(glass);
+  [0.62, 1.18, 1.74].forEach((y) => { const sh = boxMesh(1.86, 0.04, 0.46, decoMat('tcShelf', 0x1d2632, { metal: 0.55, rough: 0.4 })); sh.position.set(0, y, -0.02); g.add(sh); });
+  const gold = decoMat('gold', 0xffcf5c, { metal: 0.75, rough: 0.22, emissive: 0xffb020, ei: 1.0 });
+  const silver = decoMat('silver', 0xc8d6e4, { metal: 0.75, rough: 0.28, emissive: 0x8fa8c0, ei: 0.4 });
+  [0.62, 1.18, 1.74].forEach((y, r) => {
+    [-0.62, 0, 0.62].forEach((dx, c) => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.26, 12), (r + c) % 2 ? gold : silver);
+      cup.position.set(dx, y + 0.16, 0.02); g.add(cup);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), gold);
+      bowl.position.set(dx, y + 0.32, 0.02); g.add(bowl);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.22), frame);
+      base.position.set(dx, y + 0.03, 0.02); g.add(base);
+    });
+  });
+  /* 내부를 밝히는 작은 발광 (조명 개수는 늘리지 않는다) */
+  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.05), MAT.glow(0xfff0cf, 0.85));
+  lampBar.position.set(0, 2.12, 0.12); g.add(lampBar);
+  const glow = glowSprite(color, 1.5, 0.16); glow.position.set(0, 1.25, -0.05); g.add(glow);
+  addCollider(LB.W.colliders, x, z, Math.cos(rotY || 0) * 2.1 + Math.sin(rotY || 0) * 0.6, 2.3, Math.sin(rotY || 0) * 2.1 + Math.cos(rotY || 0) * 0.6);
+}
+function decoSofa(x, z, rotY, color) {
+  color = color || 0x38e8ff;
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const fab = decoMat('sofaFab', 0x263a4d, { metal: 0.1, rough: 0.85, emissive: color, ei: 0.05 });
+  const seat = boxMesh(2.5, 0.34, 0.95, fab); seat.position.y = 0.5; g.add(seat);
+  const back = boxMesh(2.5, 0.7, 0.22, fab); back.position.set(0, 0.9, -0.36); g.add(back);
+  [-1.3, 1.3].forEach((dx) => { const arm = boxMesh(0.22, 0.55, 0.95, fab); arm.position.set(dx, 0.62, 0); g.add(arm); });
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.03, 0.06), MAT.glow(color, 0.55)); trim.position.set(0, 0.69, 0.44); g.add(trim);
+  for (let i = 0; i < 2; i++) {
+    const cush = boxMesh(0.7, 0.12, 0.6, decoMat('sofaCush', 0x31536e, { metal: 0.05, rough: 0.9 }));
+    cush.position.set(-0.55 + i * 1.1, 0.7, 0.02); g.add(cush);
+  }
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 20), decoMat('tableTop', 0x3a4655, { metal: 0.5, rough: 0.4 }));
+  t.position.set(0, 0.5, 1.2); g.add(t); const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 10), MAT.metal(0x2b3742, 0.6, 0.45)); tp.position.set(0, 0.25, 1.2); g.add(tp);
+  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2.7 + Math.abs(Math.sin(rotY || 0)) * 1.0, 1.5, Math.abs(Math.sin(rotY || 0)) * 2.7 + Math.abs(Math.cos(rotY || 0)) * 1.0);
+}
+function decoCrates(x, z, n, scale) {
+  scale = scale || 1;
+  const mat = new THREE.MeshStandardMaterial({ map: crateTexture('deco'), color: 0xffffff, metalness: 0.15, roughness: 0.85 });
+  n = n || 2;
+  for (let i = 0; i < n; i++) {
+    const s = (0.75 + ((i * 37) % 3) * 0.12) * scale;
+    const cr = boxMesh(s, s, s, mat);
+    const ox = (i % 2) * (s * 0.85), oz = Math.floor(i / 2) * (s * 0.8);
+    cr.position.set(x + ox, s / 2 + (i === 2 ? s : 0), z + oz); cr.rotation.y = (i % 3) * 0.3; LB.g.add(cr);
+    addCollider(LB.W.colliders, x + ox, z + oz, s, s, s);
+  }
+}
+function decoWeaponStand(x, z, rotY, ids) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const base = boxMesh(1.9, 0.18, 0.55, decoMat('wsBase', 0x222d38, { metal: 0.55, rough: 0.45, emissive: 0xffc04d, ei: 0.08 })); base.position.y = 0.09; g.add(base);
+  const rail = boxMesh(1.9, 0.06, 0.06, MAT.glow(0xffcf5c, 0.6)); rail.position.set(0, 0.16, 0.22); g.add(rail);
+  (ids || ['ar', 'sniper', 'shotgun']).slice(0, 3).forEach((id, i) => {
+    const m = buildWeaponModel(id);
+    m.scale.setScalar(0.62);
+    m.position.set(-0.6 + i * 0.6, 0.42, 0);
+    m.rotation.set(0.1, -0.5, 0.06);
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    g.add(m);
+  });
+  const glow = glowSprite(0xffcf5c, 1.5, 0.18); glow.position.set(0, 0.5, 0); g.add(glow);
+  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.0, Math.abs(Math.sin(rotY || 0)) * 2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
+}
+function decoPoster(x, y, z, rotY, color, text) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const frame = boxMesh(1.7, 1.15, 0.07, decoMat('posterFrame', 0x1b2530, { metal: 0.5, rough: 0.5, emissive: color, ei: 0.12 })); g.add(frame);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), holoMaterial(color, { opacity: 0.72, scan: 30, speed: 1.7 }));
+  face.position.z = 0.05; g.add(face);
+  const lbl = labelSprite(text, color, 1.5); lbl.scale.multiplyScalar(0.46); lbl.position.set(0, 0.02, 0.09); g.add(lbl);
+  const glow = glowSprite(color, 1.4, 0.2); glow.position.set(0, 0, 0.08); g.add(glow);
+}
+function decoHoloPod(x, z, color, kind) {
+  color = color || 0x38e8ff;
+  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.5, 18), decoMat('hpBase', 0x232f3b, { metal: 0.55, rough: 0.4, emissive: color, ei: 0.12 }));
+  base.position.y = 0.25; g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 8, 40), MAT.glow(color, 0.8));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.53; g.add(ring);
+  const inner = new THREE.Group(); inner.position.y = 1.25; g.add(inner);
+  const geo = kind === 'cube' ? new THREE.BoxGeometry(0.36, 0.36, 0.36) : kind === 'diamond' ? new THREE.OctahedronGeometry(0.3, 0) : new THREE.IcosahedronGeometry(0.3, 0);
+  const orb = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x0e2230, metalness: 0.7, roughness: 0.2, emissive: color, emissiveIntensity: 0.85, transparent: true, opacity: 0.9 }));
+  inner.add(orb);
+  const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0.5 }));
+  wire.scale.setScalar(1.18); inner.add(wire);
+  const glow = glowSprite(color, 2.0, 0.3); glow.position.y = 1.25; g.add(glow);
+  const light = new THREE.PointLight(color, 12, 7, 2); light.position.y = 1.2; g.add(light);
+  LB.decoSpin = LB.decoSpin || []; LB.decoSpin.push({ obj: inner, spd: 0.6 + (x % 5) * 0.05, y0: 1.25, off: x });
+  addCollider(LB.W.colliders, x, z, 1.0, 1.0, 1.0);
+}
+function decoWaterCooler(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const body = boxMesh(0.6, 1.1, 0.5, decoMat('wcBody', 0x334655, { metal: 0.4, rough: 0.5 })); body.position.y = 0.55; g.add(body);
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.55, metalness: 0.2, roughness: 0.1 }));
+  bottle.position.y = 1.4; g.add(bottle);
+  const tap = boxMesh(0.14, 0.08, 0.12, MAT.glow(0x38e8ff, 0.6)); tap.position.set(0, 0.82, 0.28); g.add(tap);
+  addCollider(LB.W.colliders, x, z, 0.7, 1.7, 0.6);
+}
+function decoCone(x, z, color) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const base = boxMesh(0.34, 0.05, 0.34, decoMat('coneBase', 0x2a2f36, { metal: 0.2, rough: 0.8 })); base.position.y = 0.03; g.add(base);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.5, 12), decoMat('cone', color || 0xff8a3d, { metal: 0.1, rough: 0.7, emissive: color || 0xff8a3d, ei: 0.25 }));
+  cone.position.y = 0.3; g.add(cone);
+}
+function decoCeilingRing(x, y, z, r, color) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 56), MAT.glow(color, 0.4));
+  ring.rotation.x = Math.PI / 2; ring.position.set(x, y, z); LB.g.add(ring);
+}
 function buildRoomDecor() {
-  /* 메인 홀 */
+  LB.decoSpin = [];
+  /* ================= 메인 홀 ================= */
   decoPlant(-13.6, -11.6); decoPlant(13.6, -11.6, 1.1);
   decoPlant(-13.6, 16.2); decoPlant(13.6, 16.2, 0.95);
+  decoPlant(-7.4, -11.9, 0.9); decoPlant(7.4, -11.9, 0.9);
+  decoPlant(-4.4, 16.3, 0.85); decoPlant(4.4, 16.3, 0.85);
   decoGlobe(-13.7, 6.4);
   decoBench(-13.2, 13.6, Math.PI / 2);
   decoLamp(-13.9, 9.9);
-  /* 무기 상점 */
+  /* 트로피 진열장 · 소파 라운지 · 탄약 상자 */
+  decoTrophyCase(-14.3, -6.0, Math.PI / 2, 0xffc04d);
+  decoTrophyCase(14.3, -6.0, -Math.PI / 2, 0x38e8ff);
+  decoSofa(-9.6, 15.4, Math.PI, 0x38e8ff);
+  decoWaterCooler(-11.2, 6.9);
+  decoWeaponStand(11.6, -9.4, -Math.PI / 2, ['ar', 'sniper', 'shotgun']);
+  decoCrates(12.5, -12.0, 3, 0.95);
+  decoCrates(-12.2, -8.6, 2, 0.8);
+  decoLamp(11.5, 11.9); decoLamp(-11.5, 11.9);
+  decoHoloPod(-5.6, -11.2, 0x38e8ff, 'globe');
+  decoHoloPod(5.6, -11.2, 0xff2d55, 'diamond');
+  decoPoster(-14.72, 2.7, 6.2, Math.PI / 2, 0x38e8ff, 'RULES');
+  decoPoster(14.72, 2.7, 6.2, -Math.PI / 2, 0xffcf5c, 'TIPS');
+  decoBanner('SEASON 07', -14.4, 6.2, -9.4, Math.PI / 2, 0x38e8ff, 3.8);
+  decoBanner('RANKED', 14.4, 6.2, -9.4, -Math.PI / 2, 0xff2d55, 3.4);
+  decoCeilingRing(0, 6.9, 2.5, 7.2, 0x38e8ff);
+  /* 바닥 유도선 — 중앙에서 세 출입구로 */
+  lbLightStrip(0, 0.028, 8.4, 0.14, 10.5, 0x1d5d72);
+  lbLightStrip(0, 0.028, -6.6, 0.14, 9.2, 0x1d5d72);
+  /* ================= 무기 상점 ================= */
   decoPlant(-42.7, -9.1); decoPlant(-42.7, 10.7, 1.1);
   decoPlant(-17.4, -9.1, 0.9); decoPlant(-17.4, 10.7);
+  decoPlant(-16.9, -1.4, 0.85); decoPlant(-16.9, 5.9, 0.85);
   decoGlobe(-17.5, 8.6);
   decoBanner('ARMORY', -30, 4.7, -9.7, 0, 0xffc04d, 5.6);
   decoBench(-30, 10.9, Math.PI);
-  /* 대전 홀 */
+  decoTrophyCase(-43.2, -6.4, Math.PI / 2, 0xffc04d);
+  decoTrophyCase(-43.2, 7.2, Math.PI / 2, 0xff8a3d);
+  decoSofa(-34.4, 10.7, Math.PI, 0xffc04d);
+  decoWeaponStand(-43.0, 0.6, Math.PI / 2, ['minigun', 'rocket', 'rail']);
+  decoCrates(-41.6, 11.1, 3, 1.0);
+  decoCrates(-37.4, 11.2, 2, 0.85);
+  decoLamp(-42.0, -8.6); decoLamp(-18.2, -8.6);
+  decoHoloPod(-42.6, -1.6, 0x38e8ff, 'cube');
+  decoHoloPod(-20.4, -8.4, 0xff8a3d, 'diamond');
+  decoBanner('BUY · EQUIP', -30, 5.0, 11.6, Math.PI, 0xffc04d, 4.6);
+  decoCeilingRing(-30, 6.2, 0.4, 6.4, 0xffc04d);
+  /* ================= 대전 홀 ================= */
   decoPlant(-18.7, -32.7); decoPlant(18.7, -32.7, 1.1);
   decoPlant(-18.7, -16.4, 0.95); decoPlant(18.7, -16.4);
   decoBanner('DUELS HALL', 0, 5.2, -33.7, 0, 0x9d7bff, 6.4);
-  /* 연습장 */
+  decoBench(-18.9, -23.4, Math.PI / 2); decoBench(18.9, -23.4, -Math.PI / 2);
+  decoTrophyCase(-18.5, -32.6, Math.PI / 2, 0xffc04d);
+  decoTrophyCase(18.5, -32.6, -Math.PI / 2, 0x9d7bff);
+  decoCrates(-17.6, -30.4, 3, 0.9); decoCrates(17.6, -30.4, 2, 0.9);
+  decoLamp(-17.6, -18.4); decoLamp(17.6, -18.4);
+  decoHoloPod(-17.7, -20.7, 0x38e8ff, 'diamond');
+  decoHoloPod(17.7, -20.7, 0xff8a3d, 'globe');
+  decoBanner('CHAMPIONS', 0, 7.0, -33.6, 0, 0xffcf5c, 5.0);
+  /* 뒤벽 — 입구에서 바로 보이는 트로피 진열장과 화분 */
+  decoTrophyCase(-5.6, -33.15, 0, 0xffcf5c);
+  decoTrophyCase(5.6, -33.15, 0, 0x9d7bff);
+  decoPlant(-10.6, -32.6, 1.0); decoPlant(10.6, -32.6, 1.0);
+  decoCrates(-12.6, -31.6, 2, 0.8); decoCrates(12.6, -31.6, 2, 0.8);
+  decoLamp(-3.0, -32.4); decoLamp(3.0, -32.4);
+  /* 뒤벽 트로피 진열장을 비추는 스포트(2개만 — 성능 부담 최소) */
+  [[-5.6, 0xffd9a0], [5.6, 0xd8c4ff]].forEach(([lx, lc]) => {
+    const pl = new THREE.PointLight(lc, 26, 9, 2); pl.position.set(lx, 3.2, -31.9); LB.g.add(pl);
+  });
+  decoCeilingRing(0, 7.2, -27.0, 8.2, 0x9d7bff);
+  decoCone(-4.6, -16.6); decoCone(4.6, -16.6);
+  /* ================= 연습장 ================= */
   decoPlant(17.4, -14.7); decoPlant(46.6, -14.7, 1.1);
-  decoPlant(46.6, 14.7, 0.95);
+  decoPlant(46.6, 14.7, 0.95); decoPlant(17.4, 14.7, 0.9);
   decoBanner('TRAINING', 47.6, 4.5, 0, -Math.PI / 2, 0x4dff9e, 5.0);
+  decoBench(17.9, 8.6, Math.PI / 2);
+  decoTrophyCase(47.2, 0.2, -Math.PI / 2, 0xffcf5c);
+  decoWeaponStand(19.2, -14.2, 0, ['ar', 'smg', 'shotgun']);
+  decoCrates(19.4, 14.3, 3, 0.9); decoCrates(22.6, 14.6, 2, 0.8);
+  decoLamp(19.0, 12.0); decoLamp(45.8, -13.4);
+  decoHoloPod(30.2, 13.6, 0x4dff9e, 'cube');
+  decoPoster(33.0, 3.4, 15.55, Math.PI, 0x38e8ff, 'LIVE FIRE');
+  decoPoster(39.0, 3.4, 15.55, Math.PI, 0xffcf5c, 'SCORE');
+  decoCone(23.2, -5.6); decoCone(23.2, 9.8);
+  decoCeilingRing(32, 7.4, 0.5, 7.0, 0x4dff9e);
 }
 
 function buildLobbyWorld() {
@@ -12770,7 +13252,7 @@ function scheduleAutoStart() {
     const roster = NET.roster.filter((p) => !p.bot).slice(0, 4).map((p, i) => ({ id: p.id, name: p.name, team: i % 2 }));
     while (roster.length < 2) {
       const i = roster.length;
-      roster.push({ id: 'nbot' + i, name: BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length] + '봇', team: 1, bot: true, outfit: BOT_OUTFITS[0] });
+      roster.push({ id: 'nbot' + i, name: BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length], team: 1, bot: true, outfit: BOT_OUTFITS[0] });
     }
     const opt = roster.length >= 3 ? 'ffa4' : '1v1';
     const cfg = { map, opt, roster, online: true };
@@ -12938,19 +13420,19 @@ function updateWeaponCardUI() {
   card.classList.add('show');
   const en = $('#wpnEn');
   if (en) { en.textContent = weaponEn(w.id); en.style.color = hexCol(w.color); en.style.textShadow = '0 0 16px ' + hexCol(w.color) + ', 0 0 34px ' + hexCol(w.color); }
-  const nm = $('#wpnKo'); if (nm) { nm.textContent = w.name + ' · ' + w.tag; nm.style.color = '#eaf6ff'; }
+  const nm = $('#wpnKo'); if (nm) { nm.textContent = T(w.name) + ' · ' + T(w.tag); nm.style.color = '#eaf6ff'; }
   const st = $('#wpnStats'); if (st && st.dataset.w !== w.id) { st.innerHTML = statBars(w.id); st.dataset.w = w.id; }
   const pr = $('#wpnPrice');
-  if (pr) pr.textContent = owned ? (eq ? '장착 중' : '보유') : '₵ ' + fmt(w.price);
+  if (pr) pr.textContent = owned ? (eq ? L('장착 중', 'EQUIPPED') : L('보유', 'OWNED')) : '₵ ' + fmt(w.price);
   const bBuy = $('#wpnBuy'), bEq = $('#wpnEquip');
   if (bBuy) {
     bBuy.style.display = owned ? 'none' : '';
-    bBuy.textContent = '구매 ₵ ' + fmt(w.price);
+    bBuy.textContent = L('구매', 'BUY') + ' ₵ ' + fmt(w.price);
     bBuy.disabled = acc ? acc.money < w.price : true;
   }
-  if (bEq) { bEq.style.display = owned ? '' : 'none'; bEq.textContent = eq ? '장착 중' : '장착'; bEq.disabled = !!eq; }
+  if (bEq) { bEq.style.display = owned ? '' : 'none'; bEq.textContent = eq ? L('장착 중', 'EQUIPPED') : L('장착', 'EQUIP'); bEq.disabled = !!eq; }
   const sub = $('#wpnSub');
-  if (sub) sub.textContent = w.desc + ' · ' + w.tag;
+  if (sub) sub.textContent = T(w.desc) + ' · ' + T(w.tag);
 }
 
 /* ============================================================================
@@ -13696,7 +14178,7 @@ function closetCard(g, o) {
   el.className = 'mcCard' + (o.eq ? ' eq' : '');
   el.innerHTML = `<div class="mcThumb">${o.img ? `<img src="${o.img}" alt="" draggable="false">` : `<span class="noneGlyph">${o.glyph || '—'}</span>`}</div>
     <div class="mcName">${escapeHTML(o.name)}</div>
-    <div class="mcMeta"><span>${escapeHTML(o.meta || '')}</span><span class="mcState">${o.eq ? I18N.L('착용 중', 'WORN') : I18N.L('보유', 'OWNED')}</span></div>`;
+    <div class="mcMeta"><span>${escapeHTML(o.meta || '')}</span><span class="mcState">${o.eq ? (o.eqLabel || I18N.L('착용 중', 'WORN')) : (o.offLabel || I18N.L('보유', 'OWNED'))}</span></div>`;
   el.addEventListener('click', (ev) => { ev.stopPropagation(); Sound.init(); o.onClick(); });
   g.appendChild(el);
 }
@@ -13723,7 +14205,7 @@ function renderCloset() {
     setTimeout(() => ensurePoseThumbs(), 40);
   } else if (CLOSET.tab === 'killfx') {
     const kf = accountKillFx(acc);
-    closetCard(grid, { name: I18N.L('없음', 'None'), meta: I18N.L('기본', 'Default'), glyph: '—', eq: !kf, onClick: () => { equipKillFx('none'); closetRebuild(); renderCloset(); } });
+    closetCard(grid, { name: I18N.L('없음', 'None'), meta: I18N.L('기본', 'Default'), eqLabel: I18N.L('사용 중', 'IN USE'), offLabel: I18N.L('해제', 'OFF'), glyph: '—', eq: !kf, onClick: () => { equipKillFx('none'); closetRebuild(); renderCloset(); } });
     n++;
     KILLFX_ALL.filter((k) => killFxOwned(acc, k.id)).forEach((k) => {
       closetCard(grid, { name: I18N.L(k.name, k.en), meta: 'KILL FX', img: kfxThumb(k), eq: kf === k.id, onClick: () => { equipKillFx(k.id); closetRebuild(); renderCloset(); } });
@@ -13737,7 +14219,7 @@ function renderCloset() {
       n++;
     });
   } else {
-    closetCard(grid, { name: I18N.L('없음', 'None'), meta: I18N.L('기본', 'Default'), glyph: '—', eq: !worn[CLOSET.tab], onClick: () => { acc.outfit = acc.outfit || {}; acc.outfit[CLOSET.tab] = ''; saveDB(); refreshWornOutfits(); closetRebuild(); renderCloset(); } });
+    closetCard(grid, { name: I18N.L('없음', 'None'), meta: I18N.L('기본', 'Default'), eqLabel: I18N.L('착용 중', 'WORN'), glyph: '—', eq: !worn[CLOSET.tab], onClick: () => { acc.outfit = acc.outfit || {}; acc.outfit[CLOSET.tab] = ''; saveDB(); refreshWornOutfits(); closetRebuild(); renderCloset(); } });
     n++;
     outfitsOfSlot(CLOSET.tab).filter((o) => outfitOwned(acc, o.id) && outfitVisible(acc, o)).forEach((o) => {
       closetCard(grid, { name: I18N.L(o.name, o.en), meta: o.setLabel ? I18N.L('세트', 'SET') : I18N.L('옷', 'CLOTH'), img: OUTFIT_THUMBS[o.id] || '', eq: worn[o.slot] === o.id, onClick: () => { equipOutfitPiece(o.id, true); closetRebuild(); renderCloset(); } });
@@ -13824,7 +14306,7 @@ function ensureLobbyPeer(id, name) {
 }
 function setPeerTag(p) {
   if (p.tag) { p.model.remove(p.tag); if (p.tag.material.map) p.tag.material.map.dispose(); p.tag = null; }
-  const tag = labelSprite(p.name, p.color, 2.4);
+  const tag = labelSprite(T(p.name), p.color, 2.4);
   tag.scale.multiplyScalar(0.55);
   tag.position.set(0, 2.35, 0);
   p.model.add(tag);
@@ -14158,6 +14640,8 @@ function updateLobbyAnim(dt, t) {
   /* 옷장 부스 마네킹 회전 */
   if (LB.W && LB.W.wardrobeSpin) LB.W.wardrobeSpin.forEach((h, i) => { h.rotation.y = t * (0.42 + i * 0.12); });
   if (wardrobeBooth && wardrobeBooth.ring) wardrobeBooth.ring.material.opacity = 0.34 + Math.abs(Math.sin(t * 1.6)) * 0.24;
+  /* v7.2 — 홀로그램 장식이 천천히 돌고 떠 있는다 */
+  if (LB.decoSpin) LB.decoSpin.forEach((d) => { d.obj.rotation.y = t * d.spd + (d.off || 0); d.obj.position.y = (d.y0 || 1.25) + Math.sin(t * 1.25 + (d.off || 0)) * 0.07; });
   let mx = 0, mz = 0;
   if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
   if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -14719,6 +15203,9 @@ function enterLobby() {
   const rt = $('#lobbyRoomTag');
   if (rt) { rt.textContent = '메인 홀'; rt.classList.add('show'); clearTimeout(rt._t); rt._t = setTimeout(() => rt.classList.remove('show'), 1600); }
   if (GATE.active) GATE.bgmAfter = true; else Sound.lobbyBgm(true);
+  /* v7.2 — 룰렛이 가짜 그라데이션 대신 진짜 맵 3D 이미지를 보여 주도록,
+     대기장에 들어오면 미리 맵 프리뷰 렌더를 시작한다(경기 시작 시 자동 중단). */
+  if (!previewsDone && !previewsRunning) setTimeout(() => { try { buildMapPreviews(); } catch (e) {} }, 900);
 }
 
 /* ---------------- VIEWMODEL / WEAPON / HANDS ---------------- */
@@ -17175,7 +17662,7 @@ function updateLifeHud() {
   if (!el) return;
   const on = G.mode === 'survival' && (G.phase === 'playing' || G.phase === 'dying');
   el.classList.toggle('on', !!on);
-  $$('#lifeHud i').forEach((n, i) => n.classList.toggle('used', i >= Math.max(0, G.survLives)));
+  $$('#lifeHud .heart').forEach((n, i) => n.classList.toggle('used', i >= Math.max(0, G.survLives)));
 }
 function spawnSurvMates(n) {
   clearSurvMates();
@@ -17297,9 +17784,10 @@ function updateReviveProgress(dt) {
   const S = G.survState;
   if (!S || S.phase !== 'down') return;
   const matesNear = (G.survMates || []).filter((m) => m.alive && Math.hypot(m.pos.x - G.player.pos.x, m.pos.z - G.player.pos.z) < 2.2);
+  /* v7.2 — 다인 서바이벌에서는 내가 혼자 꾹 눌러 일어나는 self-revive 를 없앴다.
+     팀원이 곁에 와서 부활시켜 주기만 기다린다. */
   let holding = false, byName = null;
   if (matesNear.length) { holding = true; byName = matesNear[0].name; }
-  if (!holding && G.input.use) { holding = true; byName = I18N.L('나', 'YOU'); }
   if (holding) {
     S.gap = 0;
     S.reviveT = Math.min(REVIVE_TIME, (S.reviveT || 0) + dt);
@@ -17316,8 +17804,8 @@ function updateReviveProgress(dt) {
   if (fill) { fill.style.width = pct.toFixed(1) + '%'; fill.classList.toggle('reset', !holding && (S.reviveT || 0) <= 0.01); }
   const lbl = $('#rvLbl');
   if (lbl) lbl.textContent = holding
-    ? I18N.L((S.byName || '팀원') + ' 부활 중… 꾹 유지', (S.byName || 'Teammate') + ' reviving… hold it')
-    : I18N.L('부활 대기 — 꾹 눌러 주세요 (2초 끊기면 0%)', 'HOLD TO REVIVE (2s gap resets)');
+    ? I18N.L((S.byName || '팀원') + ' 부활 중…', (S.byName || 'Teammate') + ' reviving…')
+    : I18N.L('팀원의 부활을 기다리는 중…', 'Waiting for a teammate to revive you…');
   const tm = $('#rvTime');
   if (tm) tm.textContent = (S.reviveT || 0).toFixed(1) + ' / ' + REVIVE_TIME.toFixed(1) + 's';
   if ((S.reviveT || 0) >= REVIVE_TIME) survivalRevive();
@@ -17339,6 +17827,20 @@ function survivalDown() {
   const by = G.lastHitBy || null;
   G.input.fire = false;
   G.player.hp = 0;
+  /* v7.2 — 솔로 서바이벌: 목숨 3개를 다 쓰면 그 자리에서 GAME OVER.
+     (예전에는 팀원이 없는 솔로에서도 다운 상태로 남아 시간만 흘렀다) */
+  const hasMates = (G.survMates || []).length > 0;
+  if (!hasMates && G.survLives <= 1) {
+    G.survLives = 0;
+    updateLifeHud();
+    G.localDown = false; G.downed = false;
+    S.phase = 'over'; S.t = 0; S.reviveT = 0; S.killT = 0;
+    try { $('#downUi').classList.remove('on'); $('#reviveUi').classList.remove('on'); $('#killcam').classList.remove('on'); document.body.classList.remove('downed'); } catch (e) {}
+    if (weaponRig) weaponRig.visible = false;
+    showBanner(I18N.L('마지막 목숨', 'LAST LIFE'));
+    startDeath();
+    return;
+  }
   if (G.survLives > 0) {
     G.survLives--;
     G.localDown = true;
@@ -17368,7 +17870,7 @@ function survivalDown() {
     updateLifeHud();
     $('#downUi').classList.add('on');
     const dn = $('#dnTxt');
-    if (dn) dn.innerHTML = I18N.L('쓰러졌다 <small>팀원이 20초 꾹 눌러 부활 · 혼자면 E 를 20초 꾹</small>', 'DOWNED<small>a teammate must hold 20s · solo: hold E for 20s</small>');
+    if (dn) dn.innerHTML = I18N.L('쓰러졌다 <small>팀원의 부활을 기다리세요</small>', 'DOWNED<small>Waiting for a teammate to revive you…</small>');
     if (weaponRig) weaponRig.visible = false;
     Sound.gameOver();
   }
@@ -17397,10 +17899,12 @@ function updateSurvivalPlayerState(dt) {
       camera.position.set(p.x + Math.sin(t) * 5.2, p.y + 5.4, p.z + Math.cos(t) * 5.2);
       camera.lookAt(p.x, p.y + 0.6, p.z);
     }
+    const dn0 = $('#dnTxt');
+    if (dn0) dn0.innerHTML = S.phase === 'spectate'
+      ? I18N.L('킬캠 <small>' + Math.max(0, Math.ceil(S.killT)) + '초 · 그 뒤 팀원 시점</small>', 'KILLCAM<small>' + Math.max(0, Math.ceil(S.killT)) + 's · then teammate view</small>')
+      : I18N.L('킬캠 <small>' + Math.max(0, Math.ceil(S.killT)) + '초 뒤 다운</small>', 'KILLCAM<small>downed in ' + Math.max(0, Math.ceil(S.killT)) + 's</small>');
     if (S.phase === 'spectate') {
       S.t -= dt;
-      const dn = $('#dnTxt');
-      if (dn) dn.innerHTML = I18N.L('킬캠 <small>' + Math.max(0, Math.ceil(S.killT)) + '초 · 그 뒤 팀원 시점</small>', 'KILLCAM<small>' + Math.max(0, Math.ceil(S.killT)) + 's · then teammate view</small>');
       if (S.t <= 0) survivalRevive();
     }
     return;
@@ -17478,7 +17982,7 @@ function startSurvivalMode() {
   $('#reviveUi').classList.remove('on');
   updateLifeHud();
   const rvh = $('#btnReviveHold');
-  if (rvh) rvh.textContent = I18N.L('꾸욱 눌러 부활 (20초)', 'HOLD TO REVIVE (20s)');
+  if (rvh) { rvh.textContent = I18N.L('꾸욱 눌러 부활 (20초)', 'HOLD TO REVIVE (20s)'); rvh.style.display = 'none'; }
   spawnSurvMates(Math.max(0, Math.min(2, G.survMatesWanted || 0)));
   bigMsg(I18N.L('무한 웨이브 — 최대한 오래 버텨라!', 'Endless waves — survive as long as you can!'), 1900);
   showBanner(I18N.L('서바이벌 시작', 'SURVIVAL START'));
@@ -17522,6 +18026,9 @@ const DUEL_TARGET_KILLS = 10;
 const DUEL_TIME = 180;
 const DUEL_COLORS = [0x38e8ff, 0xff5a3d, 0x9d7bff, 0x4dff9e];
 const BOT_NAMES = ['네온', '블레이즈', '바이퍼', '고스트'];
+const BOT_NAMES_EN = ['Neon', 'Blaze', 'Viper', 'Ghost'];
+const botName = (i) => L(BOT_NAMES[i % BOT_NAMES.length], BOT_NAMES_EN[i % BOT_NAMES_EN.length]);
+const botNameOf = (n) => { const i = BOT_NAMES.indexOf(n); return i < 0 ? n : L(n, BOT_NAMES_EN[i]); };
 /* AI 봇이 입고 나오는 옷 — 봇마다 다른 코디로 등장 */
 const BOT_OUTFITS = [
   { hat: 'hat_combat', top: 'top_tactical', bottom: 'bottom_tactical' },
@@ -17542,7 +18049,7 @@ function buildFighterModel(f) {
   const parts = body.userData.parts;
   parts.armR.rotation.x = -0.72; parts.armL.rotation.x = -0.96; parts.armL.rotation.y = 0.4;
   parts.base.armR = -0.72; parts.base.armL = -0.96; parts.carry = true;
-  const label = labelSprite(f.name, f.team === 1 ? 0xff6b95 : f.color, 1.55);
+  const label = labelSprite(T(f.name), f.team === 1 ? 0xff6b95 : f.color, 1.55);
   label.position.y = 2.5; g.add(label);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.6, 22), new THREE.MeshBasicMaterial({ color: f.team === 1 ? 0xff3d7f : f.color, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
@@ -18836,7 +19343,7 @@ function netHostStart() {
   let bi = 0;
   while (roster.length < need) {
     const teamSlot = roster.length;
-    roster.push({ id: 'nbot' + (bi + 1), name: BOT_NAMES[bi % BOT_NAMES.length] + '봇', team: opt === '2v2' ? teamSlot % 2 : teamSlot, bot: true });
+    roster.push({ id: 'nbot' + (bi + 1), name: BOT_NAMES[bi % BOT_NAMES.length], team: opt === '2v2' ? teamSlot % 2 : teamSlot, bot: true });
     bi++;
   }
   const cfg = { map: G.mapId, opt, roster, online: true };
@@ -19329,7 +19836,7 @@ function finalizeRun(finished, died) {
     $('#resultTitle').textContent = G.wave > 0 ? '웨이브 ' + G.wave + ' 종료' : '종료';
   }
   $('#resultSub').textContent = `${mapById(G.mapId).name} · ${diffNow().label} · ${G.weapon.name}` +
-    (died ? (G.mode === 'survival' ? ' · 생존 ' + fmtTime(G.survT) : ' · 웨이브 ' + G.wave) : '');
+    (died ? (G.mode === 'survival' ? I18N.L(' · 생존 ', ' · Survived ') + fmtTime(G.survT) : I18N.L(' · 웨이브 ', ' · Wave ') + G.wave) : '');
   $('#againBtn').textContent = '다시 하기';
   const acc2 = G.hits && G.shots ? Math.round((G.hits / G.shots) * 100) : 0;
   $('#resultStats').innerHTML = G.mode === 'range' ? `
@@ -20103,8 +20610,170 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.1',
+  version: '7.2',
   get ready() { return true; },
+  /* v7.2 검증용 UI 헬퍼 — 화면을 실제로 열어 EN 문구·레이아웃을 점검한다 */
+  ui: {
+    feedback(force) { openFeedback(force); return true; },
+    closeFeedback() { closeFeedback(); return true; },
+    match(idx) { openMatchSetup(lobbyPads.filter((p) => p.kind === 'multi')[idx || 0]); return { open: MS.open, step: MS.step, kind: MS.steps[MS.step] }; },
+    msStep(i) { msSetStep(i); return { step: MS.step, kind: MS.steps[MS.step] }; },
+    msClose() { closeMatchSetup(); return MS.open; },
+    msState() { return { open: MS.open, steps: MS.steps.slice(), step: MS.step, map: MS.map, mode: MS.mode, weapon: MS.weapon, diff: MS.diff, roulette: MS.roulette ? { done: MS.roulette.done, segs: MS.roulette.segs.length, winner: MS.roulette.winner } : null }; },
+    msRoulette(winner) { if (winner) MS.myVote = winner; msStartRoulette(); return this.msState(); },
+    msVote(id) { MS.myVote = id || MS.myVote || G.mapId; msNext(); return this.msState(); },
+    msNext() { msNext(); return this.msState(); },
+    msTick(sec) { let left = Math.min(Number(sec) || 0, 20); while (left > 0) { msUpdateRoulette(1 / 60); left -= 1 / 60; } if (MS.roulette) msDrawRoulette(); return this.msState(); },
+    train(on) { if (on === false) exitTrainingRoom(); else enterTrainingRoom(); return true; },
+    closetTab(t) { CLOSET.tab = t; renderCloset(); return CLOSET.tab; },
+    panel(name) { openLobbyPanel(name); return name; },
+    closePanels() { closeLobbyPanels(); return true; },
+    home() { return { loginBtn: (() => { const b = $('#homeLoginBtn'); if (!b) return null; const r = b.getBoundingClientRect(); return { hidden: b.classList.contains('hidden'), display: getComputedStyle(b).display, w: Math.round(r.width), h: Math.round(r.height) }; })(), signupRow: (() => { const b = $('#homeSignupRow'); if (!b) return null; return { hidden: b.classList.contains('hidden'), display: getComputedStyle(b).display }; })() }; },
+    hearts() { return $$('#lifeHud .heart').map((n) => ({ used: n.classList.contains('used'), w: Math.round(n.getBoundingClientRect().width), h: Math.round(n.getBoundingClientRect().height) })); },
+    pads() { return lobbyPads.map((p) => ({ kind: p.kind, idx: p.idx, id: p.id, x: p.x, z: p.z, mode: p.mode, r: p.r, name: p.text || p.name || '' })); },
+    walkable(x, z) { return whyBlocked(x, z, 0.1); }
+  },
+  launch(map, mode, diff, o) {
+    o = o || {};
+    if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
+    G.mapId = map || G.mapId; G.mode = mode || G.mode; G.diff = diff || G.diff;
+    if (G.mode === 'bot_duel') G.duelOpt = o.duelOpt || '1v1';
+    G.survMatesWanted = G.mode === 'survival' ? (o.mates || 0) : 0;
+    G.padMode = o.mates ? 'multi' : 'solo';
+    startGame();
+    return { phase: G.phase, map: G.mapId, mode: G.mode, diff: G.diff, mates: G.survMates.length };
+  },
+  deaths() { const S = G.survState || {}; return { lives: G.survLives, phase: S.phase || null, downed: !!G.downed, localDown: !!G.localDown, phaseG: G.phase, hearts: this.ui.hearts() }; },
+  /* v7.2 — 105조합 자동 검증: 한 조합을 실제로 시작·진행·종료하며 이상 징후를 모은다 */
+  simRun(map, mode, diff, o) {
+    o = o || {};
+    const issues = [], notes = {};
+    const errAt = window.__fpsErrors.length;
+    try {
+      if (G.phase !== 'lobby') enterLobby();
+      if (INTRO.active) { INTRO.hold = false; let g = 0; while (INTRO.active && g < 600) { updateIntro(0.05); g++; } }
+      G.mapId = map; G.mode = mode; G.diff = diff;
+      G.survMatesWanted = (mode === 'survival' && o.mates) ? 2 : 0;
+      if (mode === 'bot_duel') G.duelOpt = o.duelOpt || '1v1';
+      G.padMode = o.mates ? 'multi' : 'solo';
+      startGame();
+      if (INTRO.active) { INTRO.hold = false; let g = 0; while (INTRO.active && g < 600) { updateIntro(0.05); g++; } }
+      if (G.phase !== 'playing') issues.push('start-phase:' + G.phase);
+      if (!world || !world.colliders.length) issues.push('no-world');
+      notes.colliders = world ? world.colliders.length : 0;
+      notes.ramps = world ? world.ramps.length : 0;
+      const p = G.player.pos, r = G.player.radius;
+      notes.spawn = [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
+      if (![p.x, p.y, p.z].every(Number.isFinite)) issues.push('spawn-nan');
+      else {
+        if (!bodyFreeIn(world, p.x, p.z, r, p.y + 0.15)) issues.push('spawn-blocked');
+        const gh = getGroundHeightAt(p.x, p.z, p.y + 0.6);
+        if (Math.abs(p.y - gh) > 0.9) issues.push('spawn-ground-gap:' + (p.y - gh).toFixed(2));
+        let freeDirs = 0;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { if (bodyFreeIn(world, p.x + dx * 1.3, p.z + dz * 1.3, r, p.y + 0.15)) freeDirs++; });
+        notes.freeDirs = freeDirs;
+        if (freeDirs === 0) issues.push('spawn-enclosed');
+        /* 실제로 한 방향으로 걸어가지는지 (스폰 끼임 검사) */
+        if (freeDirs) {
+          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          const dd = dirs.find(([dx, dz]) => bodyFreeIn(world, p.x + dx * 1.3, p.z + dz * 1.3, r, p.y + 0.15)) || [1, 0];
+          const bx = p.x, bz = p.z;
+          for (let i = 0; i < 10; i++) moveBody(p, dd[0] * 0.12, dd[1] * 0.12, r, p.y);
+          notes.moved = +Math.hypot(p.x - bx, p.z - bz).toFixed(2);
+          if (notes.moved < 0.4) issues.push('move-stuck:' + notes.moved);
+        }
+      }
+      /* 경사로 상단 착지면 검사 */
+      if (world && world.ramps && world.ramps.length) {
+        const rp = world.ramps[0];
+        const te = rampTopEdge(rp);
+        const topH = rp.hHigh != null ? rp.hHigh : 0;
+        const gy = getGroundHeightAt(te.x, te.z, topH + 1.2);
+        notes.rampTop = { want: +topH.toFixed(2), got: +gy.toFixed(2) };
+        if (Math.abs(gy - topH) > 0.75) issues.push('ramp-top-gap:' + (gy - topH).toFixed(2));
+      }
+      let ticks = 0;
+      const run = (sec) => { let l = Math.min(sec, 12); while (l > 0 && (G.phase === 'playing' || G.phase === 'dying')) { if (G.phase === 'playing') updateGame(1 / 60); else updateDeath(1 / 60); l -= 1 / 60; ticks++; } };
+      run(1.0);
+      if (!Number.isFinite(G.player.pos.y)) issues.push('y-nan-after-run');
+      if (mode === 'range') {
+        try { this.aimNearestTarget(); } catch (e) {}
+        G.nextShot = 0; tryFire(); run(0.4);
+        notes.shots = G.shots;
+        if (!(G.score >= 0)) issues.push('range-score-nan');
+        endRun(false);
+        run(0.2);
+        if (G.phase !== 'result') issues.push('range-end:' + G.phase);
+      } else if (mode === 'battle') {
+        beginWave(2); run(1.2);
+        notes.enemies = G.enemies.filter((e) => e.alive).length;
+        if (!G.enemies.length) issues.push('no-enemies');
+        spawnBoss(); run(0.4);
+        if (G.cut && G.cut.active) finishBossCutscene();
+        run(0.6);
+        notes.boss = this.bossState();
+        if (!notes.boss) issues.push('no-boss');
+        damagePlayer(99999);
+        if (G.phase !== 'dying') issues.push('death-not-dying:' + G.phase);
+        run(2.5);
+        if (G.phase !== 'result') issues.push('death-no-result:' + G.phase);
+        notes.resultTitle = $('#resultTitle').textContent;
+      } else if (mode === 'survival') {
+        spawnEnemy('scout', { x: G.player.pos.x + 2, z: G.player.pos.z + 0.4 }); run(0.4);
+        if (o.mates) {
+          notes.mates = G.survMates.length;
+          if (!notes.mates) issues.push('no-surv-mates');
+          run(0.4);
+          G.survLives = 0; if (G.survState) G.survState.phase = 'live';
+          survivalDown();
+          run(0.3);
+          notes.down = { phase: G.survState && G.survState.phase, dn: ($('#dnTxt') || {}).innerText || '' };
+          if (!(G.survState && G.survState.phase === 'down')) issues.push('multi-not-down:' + (G.survState && G.survState.phase));
+          survivalRevive();
+          run(0.3);
+          if (G.phase !== 'playing') issues.push('multi-revive-phase:' + G.phase);
+        } else {
+          for (let i = 0; i < 3; i++) {
+            if (G.survState) G.survState.phase = 'live';
+            survivalDown();
+            run(0.2);
+            if (i < 2) { survivalRevive(); run(0.2); }
+          }
+          notes.lives = G.survLives;
+          if (G.phase !== 'dying' && G.phase !== 'result') issues.push('solo-not-gameover:' + G.phase);
+          run(2.5);
+          if (G.phase !== 'result') issues.push('solo-no-result:' + G.phase);
+          notes.resultTitle = $('#resultTitle').textContent;
+        }
+      } else if (mode === 'bot_duel') {
+        run(0.8);
+        notes.fighters = G.duel ? G.duel.fighters.length : 0;
+        if (!G.duel || notes.fighters < 2) issues.push('no-duel');
+        else {
+          const bot = G.duel.fighters.find((f) => f.isBot);
+          damageFighter(localFighter(), 9999, false, bot);
+          run(2.6);
+          notes.killcam = $('#killcam').classList.contains('on');
+          notes.spec = G.spec ? G.spec.phase : null;
+          if (!notes.killcam && !(G.spec && G.spec.phase)) issues.push('no-killcam');
+        }
+      }
+      notes.phaseEnd = G.phase;
+      notes.ticks = ticks;
+      notes.playerY = +G.player.pos.y.toFixed(2);
+      if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
+    } catch (e) {
+      issues.push('exception:' + (e && e.message ? e.message : String(e)));
+    }
+    const newErrs = window.__fpsErrors.slice(errAt);
+    if (newErrs.length) issues.push('errors:' + newErrs.map((x) => String(x).slice(0, 70)).join(' | '));
+    try { if (G.phase !== 'lobby') { closeMatchSetup(); enterHome(); enterLobby(); } } catch (e) {}
+    return { map, mode, diff, issues, notes };
+  },
+  survRevive() { survivalRevive(); return this.deaths(); },
+  survDownNow() { const S = G.survState; if (S) S.phase = 'live'; G.survLives = 0; survivalDown(); return this.deaths(); },
+  deathState() { return { phase: G.phase, t: +(G.deathT || 0).toFixed(2), go: !!$('#gameOverText'), cls: $('#gameOverText') ? $('#gameOverText').className : null, fx: $('#deathFx').className }; },
+  deathStep(sec) { let left = Math.min(Number(sec) || 0, 10); while (left > 0 && G.phase === 'dying') { updateDeath(1 / 60); left -= 1 / 60; } return this.deathState(); },
   /* 철문 출격 연출 검증용 */
   gate: {
     start() { return playFromHome(); },
@@ -20804,6 +21473,7 @@ window.__fps = {
       };
     }
   },
+  previewState() { return { done: previewsDone, running: previewsRunning, abort: previewsAbort, n: Object.keys(MAP_PREVIEW_CV).length, thumbs: Object.keys(MS._thumbs || {}).length }; },
   lobbyTeleport(x, z) { const s = findFreeStart(x, z, lobbyPlayer.radius); lobbyPlayer.pos.set(s.x, 0, s.z); lobbyPlayer.pos.y = getGroundHeightAt(s.x, s.z, 4); lobbyPlayer.vy = 0; return { x: lobbyPlayer.pos.x, z: lobbyPlayer.pos.z }; },
   lobbyHold(keysObj, sec) {
     const dt = 1 / 60;
