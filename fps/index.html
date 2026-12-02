@@ -15145,6 +15145,31 @@ function startBossCutscene(e) {
     m.scale.setScalar(0.35); m.visible = true;
   }
 }
+function cineRayClear(x, y, z, tx, ty, tz) {
+  const dx = tx - x, dy = ty - y, dz = tz - z;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  for (const c of world.colliders) {
+    if (c.maxY < Math.min(y, ty) - 0.1) continue;
+    const t = rayAABB(x, y, z, dx / len, dy / len, dz / len, c, len);
+    if (t > 0.35 && t < len - 0.25) return false;
+  }
+  return true;
+}
+/* 보스 컷신 카메라 — 가림막(컨테이너·벽)을 피해 보스가 보이는 자리를 고른다 */
+function cineCam(c, ang, dist, h, lookY) {
+  const bx = c.start.x, bz = c.start.z, gy = c.start.y;
+  const ty = gy + (lookY === undefined ? 2.6 : lookY);
+  for (let k = 0; k < 12; k++) {
+    const a = ang + k * 0.524;
+    const d = dist * (1 + (k % 3) * 0.12);
+    const x = bx + Math.sin(a) * d, z = bz + Math.cos(a) * d;
+    const y = gy + h;
+    const inside = world.colliders.some((col) => x > col.minX - 0.3 && x < col.maxX + 0.3 && z > col.minZ - 0.3 && z < col.maxZ + 0.3 && y > col.minY && y < col.maxY);
+    if (inside) continue;
+    if (cineRayClear(x, y, z, bx, ty, bz)) return new THREE.Vector3(x, y, z);
+  }
+  return new THREE.Vector3(bx + Math.sin(ang) * dist, gy + Math.max(h, 5.2), bz + Math.cos(ang) * dist);
+}
 function updateBossCutscene(dt) {
   const c = G.cut;
   if (!c || !c.active) return;
@@ -15162,8 +15187,7 @@ function updateBossCutscene(dt) {
   let camPos, camLook;
   switch (c.kind) {
     case 'holo': {
-      const a = 0.9 + k * 0.9;
-      camPos = new THREE.Vector3(c.start.x + Math.sin(a) * (9 - k * 3), gy + 2.2 + k * 1.2, c.start.z + Math.cos(a) * (9 - k * 3));
+      camPos = cineCam(c, 0.9 + k * 0.9, 9 - k * 3, 2.2 + k * 1.2, 2.6 + k * 0.6);
       camLook = new THREE.Vector3(c.start.x, gy + 2.6 + k * 0.6, c.start.z);
       m.scale.setScalar(0.05 + ease * 0.95);
       const ringUp = T * 1.6;
@@ -15180,7 +15204,7 @@ function updateBossCutscene(dt) {
       const fallT = clamp(T / 2.4, 0, 1);
       const y = gy + 26 * (1 - fallT * fallT);
       e.pos.y = y; m.position.set(c.start.x, y, c.start.z);
-      camPos = new THREE.Vector3(c.start.x + 5.5, gy + 2.0, c.start.z + 6.2);
+      camPos = cineCam(c, 0.7, 11, 2.4, (1 - fallT) * 8 + 2.0);
       camLook = new THREE.Vector3(c.start.x, gy + 2.0 + (1 - fallT) * 8, c.start.z);
       if (T >= 2.4 && !c.landed) {
         c.landed = true;
@@ -15188,13 +15212,12 @@ function updateBossCutscene(dt) {
         FX.spark(new THREE.Vector3(c.start.x, gy + 0.4, c.start.z), { x: 0, y: 1, z: 0 }, 0xffc87a, 18);
         G.shake = 1;
         try { Sound.land(); } catch (err) {}
-        camPos = new THREE.Vector3(c.start.x + 2.2, gy + 1.1, c.start.z + 3.0);
+        camPos = cineCam(c, 0.7, 6.5, 1.6, 2.4);
       }
       break;
     }
     case 'portal': {
-      const a = T * 0.5;
-      camPos = new THREE.Vector3(c.start.x + Math.sin(a) * 8, gy + 2.4, c.start.z + Math.cos(a) * 8);
+      camPos = cineCam(c, T * 0.5, 8, 2.4, 2.8);
       camLook = new THREE.Vector3(c.start.x, gy + 2.8, c.start.z);
       m.scale.setScalar(0.01 + ease * 0.99);
       m.rotation.y = Math.PI * (1 - ease);
@@ -15203,8 +15226,7 @@ function updateBossCutscene(dt) {
       break;
     }
     case 'magic': {
-      const a = 2.2 + T * 0.75;
-      camPos = new THREE.Vector3(c.start.x + Math.sin(a) * 7.5, gy + 1.6, c.start.z + Math.cos(a) * 7.5);
+      camPos = cineCam(c, 2.2 + T * 0.75, 7.5, 1.7, 2.6);
       camLook = new THREE.Vector3(c.start.x, gy + 2.6, c.start.z);
       const rise = clamp((T - 0.6) / 1.8, 0, 1);
       m.position.y = gy - 3.2 + rise * 3.2;
@@ -15214,8 +15236,7 @@ function updateBossCutscene(dt) {
       break;
     }
     case 'sand': {
-      const a = 1.4 + T * 0.45;
-      camPos = new THREE.Vector3(c.start.x + Math.sin(a) * 9, gy + 1.3, c.start.z + Math.cos(a) * 9);
+      camPos = cineCam(c, 1.4 + T * 0.45, 9, 1.5, 2.4);
       camLook = new THREE.Vector3(c.start.x, gy + 2.4, c.start.z);
       const rise = clamp((T - 0.8) / 1.8, 0, 1);
       m.position.y = gy - 2.6 + rise * 2.6;
@@ -15223,8 +15244,7 @@ function updateBossCutscene(dt) {
       break;
     }
     case 'ice': {
-      const a = -1.2 + T * 0.55;
-      camPos = new THREE.Vector3(c.start.x + Math.sin(a) * 7.5, gy + 1.0, c.start.z + Math.cos(a) * 7.5);
+      camPos = cineCam(c, -1.2 + T * 0.55, 7.5, 1.2, 3.0);
       camLook = new THREE.Vector3(c.start.x, gy + 3.0, c.start.z);
       m.scale.setScalar(0.35 + ease * 0.65);
       if (Math.random() < dt * 14) FX.spark(new THREE.Vector3(c.start.x + rand(-2.5, 2.5), gy + rand(0.2, 3.5), c.start.z + rand(-2.5, 2.5)), 0xbfeaff, 1);
@@ -15235,7 +15255,7 @@ function updateBossCutscene(dt) {
       const dive = clamp(T / 2.2, 0, 1);
       const y = gy + 18 * (1 - dive * dive);
       e.pos.y = y; m.position.set(c.start.x, y, c.start.z);
-      camPos = new THREE.Vector3(c.start.x + 6.5, gy + 1.4, c.start.z + 6.5);
+      camPos = cineCam(c, 0.8, 10, 1.6, (y - gy) * 0.55 + 2.0);
       camLook = new THREE.Vector3(c.start.x, y + 2, c.start.z);
       if (T >= 2.2 && !c.landed) {
         c.landed = true; G.shake = 1;
