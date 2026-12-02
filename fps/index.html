@@ -1697,7 +1697,7 @@ body.cutOn #hud,body.cutOn #touchUI,body.cutOn #lobbyHint{opacity:0 !important;v
       <button data-wr="hat" class="on"><i data-icon="hat" data-size="13"></i> 모자 <b id="wrCntHat">20</b></button>
       <button data-wr="top"><i data-icon="shirt" data-size="13"></i> 상의 <b id="wrCntTop">20</b></button>
       <button data-wr="bottom"><i data-icon="pants" data-size="13"></i> 바지 <b id="wrCntBottom">20</b></button>
-      <button data-wr="pose"><i data-icon="rank" data-size="13"></i> 승리 포즈 <b id="wrCntPose">15</b></button>
+      <button data-wr="pose"><i data-icon="rank" data-size="13"></i> <span id="wrPoseLbl">승리 포즈</span> <b id="wrCntPose">15</b></button>
     </div>
     <div class="wrSub" id="wrSub">코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지</div>
     <div class="wrGrid" id="wrGrid"></div>
@@ -12276,7 +12276,7 @@ function renderPoseTab(acc, grid, worn) {
       <div class="wThumb poseThumb">${thumb ? `<img src="${thumb}" alt="${pose.en}" draggable="false" />` : `<span class="poseGlyph">${svgIcon('rank', 26)}</span>`}</div>
       <div class="wInfo">
         <div class="wName">${I18N.L(pose.name, pose.en)}<span class="tag2">${I18N.L('포즈', 'POSE')}</span></div>
-        <div class="wSub">${pose.desc}</div>
+        <div class="wSub">${I18N.L(pose.desc, POSE_DESC_EN[pose.key] || pose.en)}</div>
       </div>
       <div class="wAct">
         <div class="wPrice ${!owned && acc.money < pose.price ? 'no' : ''}">${owned ? (eq ? I18N.L('장착 중', 'EQUIPPED') : I18N.L('보유', 'OWNED')) : '₵ ' + fmt(pose.price)}</div>
@@ -12333,6 +12333,8 @@ function renderWardrobe() {
   const worn = accountOutfits(acc);
   const slot = WR.slot;
   $$('#wrTabs button').forEach((b) => b.classList.toggle('on', b.dataset.wr === slot));
+  const plbl = $('#wrPoseLbl');
+  if (plbl) plbl.textContent = I18N.L('승리 포즈', 'Victory Poses');
   OUTFIT_SLOTS.forEach((s) => {
     const el = $('#wrCnt' + s.id.charAt(0).toUpperCase() + s.id.slice(1));
     if (el) el.textContent = String(s.id === 'pose' ? POSES.length : outfitsOfSlot(s.id).filter((o) => outfitVisible(acc, o)).length);
