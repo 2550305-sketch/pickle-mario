@@ -1579,13 +1579,13 @@ body.downed #crosshair,body.downed #ammoWrap{opacity:0;visibility:hidden;transit
       <div class="colBar"><span>모드 · 맵 · 난이도</span><button class="colClose" data-close="menu"><i data-icon="close" data-size="13"></i></button></div>
       <div class="mobileStage"></div>
       <div class="card">
-        <div class="cardHead"><div class="t">매치 발판</div><div class="v" id="padValue">DUELS 홀</div></div>
-        <div style="font-size:11px;line-height:1.65;color:#a9c8e2;margin:2px 0 8px">
+        <div class="cardHead"><div class="t" id="padCardTitle">매치 발판</div><div class="v" id="padValue">DUELS 홀</div></div>
+        <div id="padCardBody" style="font-size:11px;line-height:1.65;color:#a9c8e2;margin:2px 0 8px">
           <div>· <b style="color:#7df0ff">솔로 발판 5개</b> — 5초 뒤 <b>맵 → 모드 → 무기</b></div>
           <div>· <b style="color:#ffb98a">다인용 발판 5개</b> — 5초 뒤 <b>맵 투표</b> → 무기 <b>10초</b></div>
           <div>· 원 위에 서면 전광판에 내 이름이 뜹니다</div>
         </div>
-        <button class="segBtn" id="padGoBtn" style="width:100%;justify-content:center"><i data-icon="gate" data-size="13"></i> 대전 홀 발판으로 가기</button>
+        <button class="segBtn" id="padGoBtn" style="width:100%;justify-content:center"><i data-icon="gate" data-size="13"></i> <span id="padGoLbl">대전 홀 발판으로 가기</span></button>
       </div>
       <div class="card" style="display:none">
         <div class="cardHead"><div class="t">모드</div><div class="v" id="modeValue">배틀</div></div>
@@ -8976,6 +8976,13 @@ function renderLobby() {
   $('#duelValue').textContent = G.mode === 'online_duel' ? ('온라인 ' + dopt.label) : ('AI 봇 ' + dopt.label);
   $('#duelOptSeg').style.opacity = isDuel() || G.mode === 'battle' ? '1' : '.72';
 
+  const padT = $('#padCardTitle'); if (padT) padT.textContent = I18N.L('매치 발판', 'Match pads');
+  const padV = $('#padValue'); if (padV) padV.textContent = I18N.L('DUELS 홀', 'DUELS HALL');
+  const padB = $('#padCardBody');
+  if (padB) padB.innerHTML = I18N.L(
+    '<div>· <b style="color:#7df0ff">솔로 발판 5개</b> — 5초 뒤 <b>맵 → 모드 → 무기</b></div><div>· <b style="color:#ffb98a">다인용 발판 5개</b> — 5초 뒤 <b>맵 투표</b> → 무기 <b>10초</b></div><div>· 원 위에 서면 전광판에 내 이름이 뜨는</div>',
+    '<div>· <b style="color:#7df0ff">5 solo pads</b> — after 5s <b>map → mode → weapon</b></div><div>· <b style="color:#ffb98a">5 team pads</b> — after 5s <b>map vote</b> → weapon <b>10s</b></div><div>· stand on a circle and your name shows on the board</div>');
+  const padG = $('#padGoLbl'); if (padG) padG.textContent = I18N.L('대전 홀 발판으로 가기', 'Go to the pad hall');
   const mapList = $('#mapList');
   mapList.innerHTML = '';
   MAP_DEFS.forEach((m, i) => {
