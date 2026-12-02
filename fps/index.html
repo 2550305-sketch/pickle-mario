@@ -15858,8 +15858,9 @@ function updateSurvivalPlayerState(dt) {
   if (S.phase === 'down') {
     if (weaponRig) weaponRig.visible = false;
     const p = G.player.pos;
-    camera.position.set(p.x, p.y + 0.5, p.z);
-    camera.rotation.set(-0.16, G.player.yaw, 1.15);
+    const fwd = new THREE.Vector3(-Math.sin(G.player.yaw), 0, -Math.cos(G.player.yaw));
+    camera.position.set(p.x - fwd.x * 1.9, p.y + 1.15, p.z - fwd.z * 1.9);
+    camera.lookAt(p.x, p.y + 0.4, p.z);
     updateReviveProgress(dt);
   }
 }
