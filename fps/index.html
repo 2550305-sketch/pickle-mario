@@ -1470,7 +1470,7 @@ body.downed #crosshair,body.downed #ammoWrap{opacity:0;visibility:hidden;transit
 #closetBtn:hover{box-shadow:0 0 0 1px rgba(255,192,61,.5),0 10px 28px rgba(0,0,0,.55),0 0 34px rgba(255,192,61,.38)}
 @keyframes closetBounce{0%,100%{transform:translateY(0)}45%{transform:translateY(-5px) scale(1.025)}60%{transform:translateY(-2px) scale(1.01)}}
 #closetBtn .cbIco{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:rgba(255,192,61,.16);color:#ffd166}
-#closetBtn .cbTxt{display:flex;flex-direction:column;line-height:1.05;text-align:left}
+#closetBtn .cbTxt{display:flex;flex-direction:column;line-height:1.06;gap:2px;text-align:left}
 #closetBtn .cbTxt b{font-size:12.5px;font-weight:900;letter-spacing:.02em}
 #closetBtn .cbTxt small{font-size:7.5px;letter-spacing:.22em;font-weight:900;color:#c9a45f}
 #myCloset{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:calc(12px + var(--st)) 10px calc(12px + var(--sb));background:rgba(2,5,10,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -9141,18 +9141,18 @@ function buildMap(id) {
     for (const [tx, tz] of [[-16, 6], [14, -2], [4, 12]]) {
       if (!rampClear(tx, tz, 4.0, 4.0)) continue;   // 경사로 통로를 막지 않게
       const legs = [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]];
+      /* v7.5 — 다리 사이로 실제로 지나갈 수 있게 다리를 2.0m로 올리고 몸통을 그 위에 얹는다
+         (예전엔 몸통 바닥이 1.7m라 머리 높이 1.72m인 몸이 걸려 '보이는데 못 지나가는' 벽이었다) */
       legs.forEach(([lx, lz]) => {
-        const leg = boxMesh(0.24, 1.6, 0.24, MAT.metal(0x6a7684, 0.6, 0.6));
-        leg.position.set(tx + lx, 0.8, tz + lz); group.add(leg);
+        const leg = boxMesh(0.24, 2.0, 0.24, MAT.metal(0x6a7684, 0.6, 0.6));
+        leg.position.set(tx + lx, 1.0, tz + lz); group.add(leg);
       });
       const tank = cylMesh(2.0, 2.0, 2.6, MAT.metal(0x8f9aa8, 0.5, 0.65, 0xffa04d, 0.05), 16);
-      tank.position.set(tx, 3.0, tz); group.add(tank);
+      tank.position.set(tx, 3.4, tz); group.add(tank);
       const top = cylMesh(2.05, 1.6, 0.6, MAT.metal(0x7c8796, 0.5, 0.6), 16);
-      top.position.set(tx, 4.1, tz); group.add(top);
-      /* v7.5 — 다리 사이(1.7m 아래)는 눈으로 보이는 대로 걸어 다닐 수 있게:
-         탱크 몸통만 위쪽에서 막고, 다리는 얇은 기둥으로 따로 막는다 */
-      addCollider(colliders, tx, tz, 4.0, 2.7, 4.0, 1.7);
-      legs.forEach(([lx, lz]) => addCollider(colliders, tx + lx, tz + lz, 0.24, 1.6, 0.24));
+      top.position.set(tx, 4.5, tz); group.add(top);
+      addCollider(colliders, tx, tz, 4.0, 2.6, 4.0, 2.0);
+      legs.forEach(([lx, lz]) => addCollider(colliders, tx + lx, tz + lz, 0.24, 2.0, 0.24));
       if (tx < 0) { const lamp = new THREE.PointLight(0xffa04d, 14, 14, 2); lamp.position.set(tx, 4.6, tz); group.add(lamp); }
       const tg = glowSprite(0xffa04d, 3.4, 0.45); tg.position.set(tx, 4.4, tz); group.add(tg);
     }
@@ -22281,8 +22281,8 @@ window.__fps = {
   },
   trainRelease() { TRAIN.reloadHold = null; return true; },
   stepDeath(sec) { let left = Math.min(Number(sec) || 0, 10); const dt = 1 / 60; while (left > 0) { updateDeath(dt); left -= dt; } return this.state(); },
-  freeAt(x, z) { return bodyFreeAt(x, z, G.player.radius, G.player.pos.y); },
-  whyBlocked(x, z) { return whyBlocked(x, z, G.player.pos.y); },
+  freeAt(x, z, feet) { return bodyFreeAt(x, z, G.player.radius, feet === undefined ? G.player.pos.y : feet); },
+  whyBlocked(x, z, feet) { return whyBlocked(x, z, feet === undefined ? G.player.pos.y : feet); },
   playerY() { return G.player.pos.y; },
   weaponCount() { return WEAPONS.length; },
   weaponIds() { return WEAPONS.map((w) => w.id); },
