@@ -2297,15 +2297,24 @@ const ZoomGuard = (() => {
 })();
 window.__zoomGuard = ZoomGuard;
 
+/* 부팅 전에도 언어를 알 수 있게 직접 읽는다(이 화면은 I18N 이 만들어지기 전에 뜰 수 있다) */
+const bootLang = () => { try { return localStorage.getItem('spacefps.lang') === 'ko' ? 'ko' : 'en'; } catch (e) { return 'en'; } };
+const bootL = (ko, en) => (bootLang() === 'ko' ? ko : en);
 const fatal = (msg) => {
   const el = document.getElementById('fatal');
   if (!el) return;
   el.style.display = 'block';
-  el.textContent = '게임을 시작할 수 없어요.\n\n' + msg;
+  el.textContent = bootL('게임을 시작할 수 없어요.\n\n', 'Could not start the game.\n\n') + msg;
   document.getElementById('loading').classList.add('off');
   window.__fpsError = msg;
 };
-if (!THREE) { fatal('3D 라이브러리(Three.js)를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.'); throw new Error('three load failed'); }
+if (!THREE) {
+  fatal(bootL(
+    '3D 라이브러리(Three.js)를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.',
+    'Could not load the 3D library (Three.js). Check your connection and refresh the page.'
+  ));
+  throw new Error('three load failed');
+}
 
 /* ---------- utils ---------- */
 const $ = (s) => document.querySelector(s);
@@ -3053,6 +3062,12 @@ const I18N = (() => {
     '일시정지 — 여기서 대기장으로 나가요': 'Pause — leave to the lobby from here',
     '일시정지 (Esc) — 대기장으로 나가기': 'Pause (Esc) — back to the lobby',
     /* ---------- 서버 계정 — 닉네임 + 비밀번호 ---------- */
+    '⚠ 진행이 저장되지 않을 수 있어요': '⚠ Your progress may not be saved',
+    '이 브라우저(임베드)에서 저장이 막혀 있어요. itch.io 페이지를 새 탭에서 열거나 브라우저의 사이트 데이터 차단을 풀어 주세요.': 'Saving is blocked in this browser (embed). Open the itch.io page in a new tab, or allow site data in your browser settings.',
+    '저장 권한 다시 요청': 'Request storage access again',
+    '이 기기에 같은 닉네임의 계정이 있어요. 위의 로그인 탭에서 불러와 주세요.': 'An account with that nickname is already on this device. Load it from the sign-in tab above.',
+    '이전에 저장된 계정을 복구했어요': 'Restored the account saved on this device',
+    '로그아웃했어요': 'Signed out',
     '비밀번호 (4자 이상)': 'Password (4+ characters)',
     '비밀번호 (4+)': 'Password (4+)',
     '닉네임 (10자까지)': 'Nickname (10 max)',
@@ -3451,7 +3466,12 @@ const I18N = (() => {
 })();
 const T = I18N.T;
 /* v7.3 — 언어를 바꾸면 XP·레벨처럼 숫자가 섞인 동적 문구도 즉시 다시 그린다 */
-window.addEventListener('spacefps:lang', () => { try { renderResultXp(); } catch (e) {} });
+window.addEventListener('spacefps:lang', () => {
+  try { renderResultXp(); } catch (e) {}
+  /* v7.4 — 대기실 이름표(본인·친구)도 현재 언어로 다시 그린다 */
+  try { setSelfTag(); } catch (e) {}
+  try { if (lobbyPeers) lobbyPeers.forEach((p) => setPeerTag(p)); } catch (e) {}
+});
 const L = I18N.L;
 const langIs = (l) => I18N.lang === l;
 
@@ -6082,7 +6102,7 @@ async function cloudDialogGo() {
       DB.lastId = acc.id;
       saveDB({ skipCloud: true });
       renderHome();
-      cloudMsg('환영합니다, ' + acc.nick + '님! 이제 게임을 시작할 수 있어요.', 'ok');
+      cloudMsg(L('환영합니다, ' + acc.nick + '님! 이제 게임을 시작할 수 있어요.', 'Welcome, ' + acc.nick + '! You can start playing now.'), 'ok');
       toast('환영합니다, ' + acc.nick + '님!', 'good');
       Sound.buy();
       CLOUD.closeTimer = setTimeout(closeCloudDialog, 1100);
@@ -9896,6 +9916,7 @@ function renderLobby() {
   const lxi = accountXpInfo(acc);
   const llv = $('#lobbyLv'); if (llv) llv.textContent = 'LV.' + lxi.level;
   const lxf = $('#lobbyXpFill'); if (lxf) lxf.style.width = lxi.pct + '%';
+  setSelfTag();
 
   $$('.segBtn[data-mode]').forEach((b) => {
     b.classList.toggle('on', b.dataset.mode === G.mode);
@@ -10060,8 +10081,8 @@ const lobbyPlayer = { pos: new THREE.Vector3(0, 0, 15.4), yaw: 0, faceYaw: 0, vy
 let lobbyAvatar = null, lobbyAvatarParts = null, lobbyWeaponModel = null, lobbyWeaponHolder = null;
 let lobbyHoloTime = 0;
 
-/* 라벨 스프라이트 */
-function labelSprite(text, color, w) {
+/* 라벨 스프라이트 — 이름 뒤에 그 사람의 레벨을 붙여 그린다: `이름 · LV.3` */
+function labelSprite(text, color, w, level) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
   const c = cv.getContext('2d');
   c.fillStyle = 'rgba(5,12,22,.74)';
@@ -10070,14 +10091,46 @@ function labelSprite(text, color, w) {
   c.moveTo(r, 6); c.lineTo(512 - r, 6); c.quadraticCurveTo(506, 6, 506, r); c.lineTo(506, 154 - r);
   c.quadraticCurveTo(506, 154, 512 - r, 154); c.lineTo(r, 154); c.quadraticCurveTo(6, 154, 6, 154 - r);
   c.lineTo(6, r); c.quadraticCurveTo(6, 6, r, 6); c.closePath(); c.fill();
-  c.strokeStyle = '#' + color.toString(16).padStart(6, '0'); c.lineWidth = 5; c.stroke();
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  let size = 62;
-  c.font = '900 ' + size + 'px Helvetica, Arial, sans-serif';
-  while (c.measureText(text).width > 460 && size > 24) { size -= 3; c.font = '900 ' + size + 'px Helvetica, Arial, sans-serif'; }
-  c.shadowColor = '#' + color.toString(16).padStart(6, '0'); c.shadowBlur = 22;
+  const accent = '#' + color.toString(16).padStart(6, '0');
+  c.strokeStyle = accent; c.lineWidth = 5; c.stroke();
+  c.textBaseline = 'middle';
+  const name = String(text == null ? '' : text);
+  const lv = Math.max(0, Math.round(Number(level) || 0));
+  const lvTxt = lv > 0 ? 'LV.' + lv : '';
+  const fontOf = (s) => '900 ' + s + 'px Helvetica, Arial, sans-serif';
+  const lvFontOf = (s) => '900 ' + Math.round(s * 0.8) + 'px Helvetica, Arial, sans-serif';
+  const GAP = 26;
+  let size = 62, metrics;
+  const measure = () => {
+    c.font = fontOf(size);
+    const nw = c.measureText(name).width;
+    let lw = 0;
+    if (lvTxt) { c.font = lvFontOf(size); lw = c.measureText(lvTxt).width; }
+    return { nw, lw, total: nw + (lvTxt ? GAP + lw : 0) };
+  };
+  metrics = measure();
+  while (metrics.total > 460 && size > 24) { size -= 3; metrics = measure(); }
+  const y = lvTxt ? 80 : 82;
+  c.textAlign = 'left';
+  let x = 256 - metrics.total / 2;
+  c.font = fontOf(size);
+  c.shadowColor = accent; c.shadowBlur = 22;
   c.fillStyle = '#f2feff';
-  c.fillText(text, 256, 82);
+  c.fillText(name, x, y);
+  if (lvTxt) {
+    const dotX = x + metrics.nw + GAP / 2;
+    c.font = fontOf(Math.round(size * 0.9));
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(226,244,255,.62)';
+    c.textAlign = 'center';
+    c.fillText('·', dotX, y);
+    c.textAlign = 'left';
+    x += metrics.nw + GAP;
+    c.font = lvFontOf(size);
+    c.shadowColor = accent; c.shadowBlur = 16;
+    c.fillStyle = accent;
+    c.fillText(lvTxt, x, y + 2);
+  }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   const s = w || 2.6;
@@ -12644,6 +12697,7 @@ function buildLobbyWorld() {
   lobbyWorldGroup.add(lobbyAvatar);
   lobbyAvatarParts = lobbyAvatar.userData.parts;
   const acc = currentAccount();
+  setSelfTag();
   setLobbyHeldWeapon(acc ? acc.equipped : 'ar', true);
   applyOutfitToHumanoid(lobbyAvatar, accountOutfits(acc));
   // 연습장 1인칭 뷰모델
@@ -14487,10 +14541,21 @@ function peerColorFor(id) {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffff;
   return DUEL_COLORS[h % DUEL_COLORS.length];
 }
-function ensureLobbyPeer(id, name) {
+const netPeerLevel = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(999, Math.max(1, n)) : 0;
+};
+function ensureLobbyPeer(id, name, level) {
   if (!id) return null;
   let p = lobbyPeers.get(id);
-  if (p) { if (name && name !== p.name) { p.name = name; setPeerTag(p); } return p; }
+  if (p) {
+    let changed = false;
+    if (name && name !== p.name) { p.name = name; changed = true; }
+    const lv = netPeerLevel(level);
+    if (lv && lv !== p.level) { p.level = lv; changed = true; }
+    if (changed) setPeerTag(p);
+    return p;
+  }
   const col = peerColorFor(id);
   const model = buildHumanoid({
     scale: 1.0, bulk: 1, backpack: true, pistol: true,
@@ -14504,7 +14569,7 @@ function ensureLobbyPeer(id, name) {
     id, name: name || '친구', model, parts: model.userData.parts,
     pos: new THREE.Vector3(0, 0, 14), tgt: new THREE.Vector3(0, 0, 14),
     yaw: 0, tyaw: 0, face: 0, walkT: 0, moving: false, air: false,
-    weaponId: null, weaponMesh: null, tag: null, last: now(), color: col, outfit: o0
+    weaponId: null, weaponMesh: null, tag: null, last: now(), color: col, outfit: o0, level: netPeerLevel(level)
   };
   lobbyPeers.set(id, p);
   setPeerTag(p);
@@ -14513,11 +14578,28 @@ function ensureLobbyPeer(id, name) {
 }
 function setPeerTag(p) {
   if (p.tag) { p.model.remove(p.tag); if (p.tag.material.map) p.tag.material.map.dispose(); p.tag = null; }
-  const tag = labelSprite(T(p.name), p.color, 2.4);
+  const tag = labelSprite(T(p.name), p.color, 2.4, p.level);
   tag.scale.multiplyScalar(0.55);
   tag.position.set(0, 2.35, 0);
   p.model.add(tag);
   p.tag = tag;
+}
+/* v7.4 — 대기실 본인 아바타 머리 위 이름표(이름 · LV.X) */
+let lobbySelfTag = null;
+function setSelfTag() {
+  if (!lobbyAvatar) return;
+  if (lobbySelfTag) {
+    lobbyAvatar.remove(lobbySelfTag);
+    if (lobbySelfTag.material && lobbySelfTag.material.map) lobbySelfTag.material.map.dispose();
+    lobbySelfTag = null;
+  }
+  const acc = currentAccount();
+  if (!acc) return;
+  const tag = labelSprite(acc.nick, 0x38e8ff, 2.4, accountLevel(acc));
+  tag.scale.multiplyScalar(0.45);
+  tag.position.set(0, 2.42, 0);
+  lobbyAvatar.add(tag);
+  lobbySelfTag = tag;
 }
 function setPeerHeld(p) {
   if (p.weaponMesh) { clearMountedWeapon(p.model, p.weaponMesh); p.weaponMesh = null; }
@@ -14576,6 +14658,7 @@ function netLobbyTick(dt) {
     x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2),
     yaw: +lobbyCamYaw.toFixed(2), face: +lobbyPlayer.faceYaw.toFixed(2),
     w: lobbyHeldId || '', m: lobbyPlayer.moving ? 1 : 0, j: lobbyPlayer.grounded ? 0 : 1, r: lobbyRoom, hide: 0,
+    lvl: accountLevel(currentAccount()),
     hat: accountOutfits(currentAccount()).hat || '', top: accountOutfits(currentAccount()).top || '', bottom: accountOutfits(currentAccount()).bottom || ''
   });
   /* v7 — 다인용 발판 위에서는 내 모드·투표를 전광판/친구 화면에 공유한다 */
@@ -14616,8 +14699,10 @@ function lobbyPresenceLeave() {
   } catch (e) {}
 }
 function netLobbyState(msg) {
-  const p = ensureLobbyPeer(msg.id, msg.name);
+  const p = ensureLobbyPeer(msg.id, msg.name, msg.lvl);
   if (!p) return;
+  const lv = netPeerLevel(msg.lvl);
+  if (lv && lv !== p.level) { p.level = lv; setPeerTag(p); }
   p.inMatch = !!msg.hide;
   p.tgt.set(msg.x, msg.y, msg.z);
   p.tyaw = msg.yaw || 0;
@@ -14944,7 +15029,7 @@ function updateLobbyAnim(dt, t) {
   lobbyPeers.forEach((pp) => {
     /* 매치 중인 사람은 대기장에서 숨긴다 —
        ① 상대가 'in match' 신호를 보냈거나 ② 8초 넘게 대기장 위치(lb) 신호가 없으면 숨김 */
-    const stale = pp.last && (now() - pp.last) > 8;
+    const stale = pp.id.indexOf('testpeer-') !== 0 && pp.last && (now() - pp.last) > 8;
     const hide = !!pp.inMatch || stale;
     if (pp.model) pp.model.visible = !hide;
     if (pp.tag) pp.tag.visible = !hide;
@@ -20909,7 +20994,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.3',
+  version: '7.4',
   get ready() { return true; },
   /* v7.2 검증용 UI 헬퍼 — 화면을 실제로 열어 EN 문구·레이아웃을 점검한다 */
   ui: {
@@ -21447,19 +21532,27 @@ window.__fps = {
   },
   enemyThumbs() { return Object.keys(ENEMY_THUMBS); },
   thumbURL(k) { return ENEMY_THUMBS[k] || ''; },
-  fakePeer(name, x, z) {
+  fakePeer(name, x, z, level) {
     const id = 'testpeer-' + (name || 'p');
-    const p = ensureLobbyPeer(id, name || '테스트친구');
+    const p = ensureLobbyPeer(id, name || '테스트친구', level);
     if (!p) return null;
     window.__testPeers = window.__testPeers || [];
     if (window.__testPeers.indexOf(id) < 0) window.__testPeers.push(id);
-    p.pos.set(x, 0, z); p.tgt.set(x, 0, z); p.model.position.copy(p.pos); p.model.visible = true;
+    p.pos.set(x, 0, z); p.tgt.set(x, 0, z); p.model.position.copy(p.pos); p.model.visible = true; p.last = now();
+    if (level !== undefined) { p.level = netPeerLevel(level); setPeerTag(p); }
     return { id, name: p.name, x: p.pos.x, z: p.pos.z };
   },
   netState() {
     return { server: NET_SERVER, mode: NET.mode, role: NET.role, myId: NET.myId, hostId: NET.hostId, code: NET.code,
       conn: NET.connState, connected: netConnected(), roster: NET.roster.map((p) => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot, host: !!p.host })),
       started: NET.started, status: NET.status, lastError: NET.lastErr, latency: NET.latency, opt: NET.opt };
+  },
+  /* v7.4 검증용 — 서버가 보내는 메시지를 그대로 처리해 받는 경로를 확인한다 */
+  netSimulate(msg) { netHandle(msg); return this.nametags(); },
+  tagImage(which) {
+    const sp = which === 'me' ? lobbySelfTag : (Array.from(lobbyPeers.values())[Number(which) || 0] || {}).tag;
+    if (!sp || !sp.material || !sp.material.map || !sp.material.map.image) return null;
+    try { return sp.material.map.image.toDataURL('image/png'); } catch (e) { return null; }
   },
   netCreate() { return netCreateRoom(); },
   netJoin(code) { return netJoinRoom(code); },
@@ -22039,7 +22132,14 @@ window.__fps = {
     p.model.rotation.y = Math.PI;
     return { id, x, z };
   },
-  lobbyPeers() { return Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), w: p.weaponId, tag: !!p.tag, outfit: p.outfit || null, outfitNodes: p.model && p.model.userData.outfitNodes ? p.model.userData.outfitNodes.length : 0 })); },
+  lobbyPeers() { return Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, level: p.level || 0, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), w: p.weaponId, tag: !!p.tag, outfit: p.outfit || null, outfitNodes: p.model && p.model.userData.outfitNodes ? p.model.userData.outfitNodes.length : 0 })); },
+  nametags() {
+    const acc = currentAccount();
+    return {
+      me: acc ? { name: acc.nick, level: accountLevel(acc), tag: !!lobbySelfTag, visible: !!(lobbySelfTag && lobbySelfTag.visible) } : null,
+      peers: Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, level: p.level || 0, tag: !!p.tag, visible: !!(p.tag && p.tag.visible), y: p.tag ? +p.tag.position.y.toFixed(2) : null }))
+    };
+  },
   netLobbyLink(role) { return this.netTestLink(role); },
   introState() { return { active: INTRO.active, t: +INTRO.t.toFixed(2), shown: INTRO.shown, overlay: $('#introOverlay') ? $('#introOverlay').className : '', count: $('#introCount') ? $('#introCount').textContent : '', bg: $('#introOverlay') ? getComputedStyle($('#introOverlay')).backgroundColor : '', camY: INTRO.avatar ? +INTRO.avatar.position.y.toFixed(2) : null, avatarY: INTRO.avatar ? +INTRO.avatar.position.y.toFixed(2) : null, rigVisible: weaponRig ? weaponRig.visible : null, phase: G.phase }; },
   skipIntro() { INTRO.hold = false; while (INTRO.active) updateIntro(0.05); return true; },
@@ -22049,12 +22149,21 @@ window.__fps = {
   wallCount() { return lobbyWorld.colliders.length; },
   roomAt() { return lobbyRoom; },
   holdLobby(keysObj, sec) { return this.lobbyHold(keysObj, sec); },
+  lookLobby(yaw, pitch) {
+    if (typeof yaw === 'number') lobbyCamYaw = yaw;
+    if (typeof pitch === 'number') lobbyCamPitch = clamp(pitch, camPitchMin(), camPitchMax());
+    updateLobbyAnim(0.016, now());
+    return { yaw: +lobbyCamYaw.toFixed(2), pitch: +lobbyCamPitch.toFixed(2) };
+  },
   checkPad(n) { return lobbyPads.filter((p) => p.kind === 'map').map((p) => ({ map: p.map, x: p.x, z: p.z }))[n || 0]; }
 };
 window.__G = G;
 try { boot(); } catch (e) {
   try { console.error(e); } catch (_) {}
-  fatal('게임 화면을 준비하다가 문제가 생겼어요.\n새로고침하면 대부분 해결돼요.\n\n' + (e && e.message ? e.message : e));
+  fatal(bootL(
+    '게임 화면을 준비하다가 문제가 생겼어요.\n새로고침하면 대부분 해결돼요.\n\n',
+    'Something went wrong while preparing the game.\nRefreshing usually fixes it.\n\n'
+  ) + (e && e.message ? e.message : e));
 }
 
 </script>
