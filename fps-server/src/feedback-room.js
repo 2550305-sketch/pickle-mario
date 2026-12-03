@@ -100,6 +100,28 @@ export class FeedbackRoom {
     this.sql.exec(CREATE_RATE);
     this.sql.exec(CREATE_RATE_INDEX);
     this._ready = true;
+    try { this.cleanupInitialTestData(); } catch (e) {}
+  }
+
+  /**
+   * v6.2 개발 중에 넣은 테스트 피드백 3건(id 1,2,3 / ver v6.2)을 딱 한 번 지운다.
+   * 공개된 삭제 API 를 만들면 누구나 저장소를 비울 수 있으므로, 배포되면 저장소가 스스로
+   * 한 번만 정리한다. meta 표 플래그로 재실행을 막고, 세 건이 모두 v6.2 일 때만 지운다.
+   * feedback.id 는 AUTOINCREMENT 라 지운 뒤에도 새 글은 4번부터 시작한다(알림 감시의 last_seen_id 와 어긋나지 않음).
+   */
+  cleanupInitialTestData() {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)');
+    const done = this.sql.exec("SELECT v FROM meta WHERE k = 'cleanup_v62_test'").toArray();
+    if (done.length) return 0;
+    let removed = 0;
+    const rows = this.sql.exec('SELECT id, ver FROM feedback WHERE id IN (1,2,3)').toArray();
+    const allTest = rows.length === 3 && rows.every((r) => String(r.ver || '') === 'v6.2');
+    if (allTest) {
+      this.sql.exec('DELETE FROM feedback WHERE id IN (1,2,3)');
+      removed = 3;
+    }
+    this.sql.exec("INSERT INTO meta (k, v) VALUES ('cleanup_v62_test', ?)", String(this.now()));
+    return removed;
   }
 
   async fetch(request) {
