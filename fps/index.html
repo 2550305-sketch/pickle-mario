@@ -1551,29 +1551,96 @@ body.touch #closetBtn{padding:8px 12px}
   #closetBtn .cbTxt b{font-size:11px}
 }
   /* v7.1 — iPhone 가로 모드: 노치·둥근 모서리 안전영역 안쪽으로 여백을 더 준다 (Deploy·status·server chip 잘림 방지) */
-  /* v7.2 — 아이폰 가로 모드: 노치·둥근 모서리·임베드 흰 테두리가 버튼을 갉아먹지 않도록
-     좌우 여백을 44px(+safe-area)까지 넉넉히 확보한다. */
+  /* v7.6 — 사용자 제보: 아이폰 가로에서 화면 가장자리의 흰 안전영역 테두리 때문에
+     버튼·HUD가 잘린다. 좌우 60px(+safe-area 20px), 상하 16px(+safe-area 8px)로
+     지금까지(44px)보다 더 안쪽으로 들여 어떤 가장자리 UI도 테두리에 닿지 않게 한다.
+     (기존 body.touch 규칙보다 우선하도록 html body.touch 로 명시) */
   @media (orientation:landscape) and (max-height:560px){
-    html{--edge-l:max(44px, calc(22px + var(--sl)));--edge-r:max(44px, calc(22px + var(--sr)));}
-    html body.touch .lobbyTop{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html body.touch .lobbyBottom{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html body.touch .lobbyBottom .startInfo{padding-left:2px;}
-    html .homeInner{padding-left:var(--edge-l);padding-right:var(--edge-r);padding-bottom:calc(30px + var(--sb));}
-    html .lobbyTop{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html .lobbyBottom{padding-left:var(--edge-l);padding-right:var(--edge-r);padding-bottom:calc(10px + var(--sb));}
-    html .lobbyBody{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html .topbar{top:calc(8px + var(--st));left:var(--edge-l);right:var(--edge-r);}
-    html #hpWrap{left:var(--edge-l);}
-    html #ammoWrap{right:var(--edge-r);}
-    html #lobbyHint{left:var(--edge-l);}
-    html #btnLobbyAct{right:var(--edge-r);}
-    html #lifeHud{left:calc(var(--edge-l) - 6px);top:calc(96px + var(--st));}
-    html #killcam .kcBar{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
-    html #padNote{left:calc(var(--edge-l) + 4px);right:calc(var(--edge-r) + 4px);}
-    html #wardrobe{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html #myCloset{padding-left:var(--edge-l);padding-right:var(--edge-r);}
-    html #result .resBox,html #pause .box{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
+    html{--edge-l:max(44px, calc(22px + var(--sl)));--edge-r:max(44px, calc(22px + var(--sr)));
+         --edge-t:max(12px, calc(6px + var(--st)));--edge-b:max(12px, calc(6px + var(--sb)));}
+    html body.touch{--edge-l:max(60px, calc(20px + var(--sl)));--edge-r:max(60px, calc(20px + var(--sr)));
+         --edge-t:max(16px, calc(8px + var(--st)));--edge-b:max(16px, calc(8px + var(--sb)));}
+    /* 전체 화면 시트(홈·일시정지·결과·네트워크 방) — 상하좌우 모두 안쪽으로 */
+    html body .screen:not(#lobby){padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body .homeInner{padding:2px 0 8px !important;}
+    /* 대기장 상단·하단 바 */
+    html body .lobbyTop{padding-left:var(--edge-l) !important;padding-right:var(--edge-r) !important;padding-top:var(--edge-t) !important;}
+    html body .lobbyBottom{padding-left:var(--edge-l) !important;padding-right:var(--edge-r) !important;padding-bottom:var(--edge-b) !important;}
+    html body .lobbyBottom .startInfo{padding-left:2px;}
+    html body:not(.touch) .lobbyBody{padding-left:var(--edge-l);padding-right:var(--edge-r);}
+    /* 터치 대기장의 접이식 패널·칩 */
+    html body.touch.panel-menu #lobbyMenu{top:var(--edge-t) !important;bottom:var(--edge-b) !important;left:var(--edge-l) !important;width:min(336px,86vw) !important;}
+    html body.touch.panel-shop #lobbyShop{top:var(--edge-t) !important;bottom:var(--edge-b) !important;left:50% !important;transform:translateX(-50%) !important;
+      width:min(1040px,calc(100vw - var(--edge-l) - var(--edge-r))) !important;padding:2px 10px 8px !important;}
+    html body.touch #lobbyNet{top:calc(62px + var(--edge-t)) !important;right:var(--edge-r) !important;}
+    html body.touch #wpnCard{left:var(--edge-l) !important;bottom:calc(58px + var(--edge-b)) !important;width:min(430px,62vw) !important;}
+    html body #lobbyCdBg{bottom:calc(84px + var(--edge-b)) !important;}
+    /* 인게임 HUD */
+    html body .topbar{top:var(--edge-t) !important;left:var(--edge-l) !important;right:var(--edge-r) !important;}
+    html body #hpWrap{left:var(--edge-l) !important;}
+    html body.touch #hpWrap{top:calc(97px + var(--edge-t)) !important;}
+    html body.touch #ammoWrap{right:var(--edge-r) !important;}
+    html body #upgradeBar{right:var(--edge-r) !important;left:auto !important;}
+    html body.touch #upgradeBar{right:auto !important;left:var(--edge-l) !important;top:calc(140px + var(--edge-t)) !important;}
+    html body.touch #comboWrap{right:var(--edge-r) !important;top:calc(118px + var(--edge-t)) !important;}
+    html body #lobbyHint{left:50% !important;max-width:calc(100vw - var(--edge-l) - var(--edge-r) - 8px) !important;}
+    html body.touch.inLobby #lobbyHint{bottom:calc(168px + var(--edge-b)) !important;}
+    html body #btnLobbyAct{right:var(--edge-r) !important;bottom:calc(96px + var(--edge-b)) !important;}
+    html body.touch.inLobby #btnLobbyAct{right:calc(var(--edge-r) + 92px) !important;bottom:calc(90px + var(--edge-b)) !important;}
+    html body #lifeHud{left:calc(var(--edge-l) - 4px) !important;top:calc(96px + var(--edge-t)) !important;}
+    html body #killcam .kcBar{max-width:calc(100vw - var(--edge-l) - var(--edge-r)) !important;}
+    html body #padNote{left:calc(var(--edge-l) + 4px) !important;right:calc(var(--edge-r) + 4px) !important;}
+    /* 인게임 터치 조작 버튼 — 흰 테두리 안쪽으로 통째로 이동 */
+    html body.touch #btnFire{right:var(--edge-r) !important;bottom:calc(20px + var(--edge-b)) !important;}
+    html body.touch #btnJump{right:calc(var(--edge-r) + 94px) !important;bottom:calc(16px + var(--edge-b)) !important;}
+    html body.touch.inLobby #btnJump{right:var(--edge-r) !important;bottom:calc(88px + var(--edge-b)) !important;}
+    html body.touch #btnReload{right:calc(var(--edge-r) + 4px) !important;bottom:calc(116px + var(--edge-b)) !important;}
+    html body.touch #btnZoom{right:calc(var(--edge-r) + 72px) !important;bottom:calc(116px + var(--edge-b)) !important;}
+    html body.touch #btnSlide{right:calc(var(--edge-r) + 182px) !important;bottom:calc(24px + var(--edge-b)) !important;}
+    /* 모달·시트 */
+    html body #wardrobe{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #myCloset{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #feedback{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #matchSetup{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #poseView,html body #kfxView{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #confirm{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    html body #result .resBox,html body #pause .box{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
     #startBtn{flex:none;}
+    /* 짧은 가로 화면: 홈의 크레딧 줄을 숨겨 시작 버튼·그래픽 칩까지 스크롤 없이 한 화면에 */
+    @media (max-height:460px) and (orientation:landscape){
+      html body #home .creditBadge{display:none !important;}
+      html body #home .homeFoot{margin-top:6px;}
+      html body #home .homeInner{padding-top:0 !important;padding-bottom:2px !important;}
+      html body #home .tag{margin:2px 0 4px !important;}
+      /* 일시정지·결과 시트: 375px 높이에서도 스크롤 없이 버튼까지 한 화면에 */
+      html body .sheet{padding:12px 16px 12px !important;}
+      html body .sheet h2{font-size:20px !important;margin-bottom:2px !important;}
+      html body .sheet .subT{margin-bottom:8px !important;font-size:10.5px !important;}
+      html body .settings{gap:6px !important;margin:2px 0 6px !important;}
+      html body .settings label{font-size:10.5px !important;}
+      html body .langBtn.wide{padding:6px 10px !important;margin-top:2px !important;font-size:11px !important;}
+      html body .stats{gap:6px !important;margin:4px 0 !important;}
+      html body .stat{padding:6px 9px !important;border-radius:10px !important;}
+      html body .stat .k{font-size:9px !important;}
+      html body .stat .v{font-size:15px !important;}
+      html body .stat .v small{font-size:9.5px !important;}
+      html body .rowBtns{margin-top:8px !important;gap:7px !important;}
+      html body .rowBtns button{padding:8px 13px !important;font-size:12px !important;}
+      html body .pauseNote{margin-top:6px !important;font-size:9px !important;line-height:1.3 !important;}
+      html body .newBest{margin-top:6px !important;padding:6px 8px !important;font-size:11px !important;}
+      html body .resultXp{margin-top:6px !important;}
+      /* 네트워크 방: 작은 가로 화면에서는 도움말 문단을 접어 방 코드·버튼이 한눈에 */
+      html body .netPane p{display:none !important;}
+      html body .netCode{font-size:20px !important;padding:2px 0 4px !important;letter-spacing:.28em !important;}
+      html body .netStatus{font-size:10px !important;margin:3px 0 2px !important;min-height:12px !important;}
+      html body .netPlayers{margin:2px 0 !important;}
+      html body .netFoot .rowBtns{margin-top:4px !important;}
+      html body .netHint{font-size:8px !important;margin-top:2px !important;}
+    }
+    /* 667×375 같은 작은 가로 화면: 내 옷장 3D 아바타가 세로로 쌓여 목록을 화면 밖으로 밀지 않게 */
+    html body .mcBody{flex-direction:row;}
+    html body .mcStage{flex:0 0 31%;min-width:170px;min-height:0;border-right:1px solid rgba(120,190,220,.16);border-bottom:0;}
+    html body .mcBox{height:100%;max-height:100%;}
   }
 
 </style>
@@ -1705,7 +1772,7 @@ body.touch #closetBtn{padding:8px 12px}
   <div id="kcTag">KILLCAM</div>
   <div id="kcBar">
     <div id="kcGun"><span class="kcGunTag">WEAPON</span><img id="kcImg" alt="" style="display:none" /></div>
-    <div id="kcTxt"><b id="kcKiller">—</b> <span data-kc-verb>killed you</span><br><span class="kcGunName" id="kcGunName">—</span><span class="kcSub" id="kcSub"></span></div>
+    <div id="kcTxt"><b id="kcKiller">—</b><span class="kcVerb" data-kc-verb>killed you</span><br><span class="kcGunName" id="kcGunName">—</span><span class="kcSub" id="kcSub"></span></div>
   </div>
 </div>
 <div id="spectate">
@@ -12508,7 +12575,7 @@ function msStartRoulette() {
   let rnd = Math.random;
   if (netConnected()) {
     let h = 2166136261 >>> 0;
-    const sig = MS.voters.map((v) => v.id + ':' + (v.vote || '')).sort().join('|') + '|' + MS.pad.id;
+    const sig = MS.voters.map((v) => v.id + ':' + (v.vote || '')).sort().join('|') + '|' + (MS.pad ? MS.pad.id : 'solo');
     for (let i = 0; i < sig.length; i++) { h ^= sig.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     rnd = mulberry32(h);
   }
@@ -15920,6 +15987,11 @@ function enterLobby() {
   physWorldRef = lobbyWorld;
   clearIntroState();
   showScreen('lobby');
+  /* v7.6 — 죽은 직후(킬캠·관전·다운·승리 연출) 바로 대기장으로 나와도
+     인게임 오버레이가 대기장·모달 위에 남지 않도록 정리한다 */
+  try { clearMatchEntities(); } catch (e) {}
+  try { $('#deathFx').classList.remove('on'); $('#gameOverText').classList.remove('go'); } catch (e) {}
+  try { document.body.classList.remove('dying', 'glitchPeak'); } catch (e) {}
   $('#hud').classList.remove('show');
   $('#touchUI').classList.remove('show');
   const ov = $('#introOverlay'); if (ov) ov.classList.remove('show', 'bright');
@@ -18693,7 +18765,7 @@ function updateReviveProgress(dt) {
 function startSurvivalKillcam(by) {
   const meta = enemyMetaOf(by);
   G.survKill = { enemy: by || null, name: meta.name, attack: meta.attack };
-  setKcText(meta.name, I18N.L('에게 당했습니다', 'got you'), meta.attack, meta.sub);
+  setKcText(meta.name, I18N.L('에게 당했습니다', ' got you'), meta.attack, meta.sub);
   setKcImage(ensureEnemyThumb(by), hex6(meta.color), I18N.L('적', 'ENEMY'));
   const ktag = $('#kcTag'); if (ktag) ktag.textContent = I18N.L('킬캠', 'KILLCAM');
   $('#killcam').classList.add('on');
@@ -19276,7 +19348,7 @@ function duelLocalDeath(by) {
   if (me) G.spec.victimPos = me.pos.clone();
   const wid = (by && by.wid) || 'ar';
   const w = weaponById(wid) || weaponById('ar');
-  setKcText((by && by.name) || I18N.L('환경', 'THE ARENA'), I18N.L('에게 죽었습니다', 'killed you'),
+  setKcText((by && by.name) || I18N.L('환경', 'THE ARENA'), I18N.L('에게 죽었습니다', ' killed you'),
     I18N.L(w.name, weaponEn(wid) || w.name), I18N.L('무기 · ' + w.name, 'Weapon · ' + weaponEn(wid)));
   setKcImage(WEAPON_THUMBS[wid], hex6(w.color), I18N.L('무기', 'WEAPON'));
   const ktag = $('#kcTag'); if (ktag) ktag.textContent = I18N.L('킬캠', 'KILLCAM');
@@ -21542,7 +21614,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.5',
+  version: '7.6',
   get ready() { return true; },
   /* v7.2 검증용 UI 헬퍼 — 화면을 실제로 열어 EN 문구·레이아웃을 점검한다 */
   ui: {
