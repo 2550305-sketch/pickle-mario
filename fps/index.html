@@ -2,7 +2,7 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=no" />
 <meta name="theme-color" content="#05070f" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -962,6 +962,25 @@
   @media (max-height: 400px) and (orientation: landscape){
     body.touch #langLobby{padding:5px 6px;font-size:8.5px;}
     #startBtn{padding:8px 14px;font-size:12px;}
+  }
+  /* ============================================================
+     v7.7 — iOS 자동 확대(줌) 방지
+     · 아이폰 사파리는 폰트가 16px 미만인 입력창에 포커스하면 화면을 확대하고,
+       그 배율이 풀리지 않아 화면이 잘린 채로 남는다. 모든 입력창을 16px 이상으로 고정.
+     · 입력 요소는 두 번 탭 확대를 허용(조작감 유지)하되 페이지 확대는 막는다.
+     ============================================================ */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea, select{
+    font-size:16px !important; line-height:1.35;
+    touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  }
+  .newAcc input{padding:9px 12px !important;}
+  .cloudField input{padding:10px 12px !important;}
+  .netPane input{padding:8px 10px !important;}
+  #fbText{font-size:16px !important; line-height:1.45;}
+  @media (max-width:430px){
+    .newAcc input{padding:8px 10px !important;}
+    .cloudField input{padding:9px 10px !important;}
   }
 
 </style>
@@ -2364,6 +2383,22 @@ const ZoomGuard = (() => {
       if (vv.scale > 1.02) { try { window.scrollTo(0, 0); } catch (_) {} }
     });
   }
+  /* v7.7 — 입력창 포커스 때문에 확대된 화면이 남지 않도록 포커스가 풀리면 원래 배율로 되돌린다 */
+  const unzoom = () => {
+    const vv = window.visualViewport;
+    if (vv && vv.scale > 1.02) {
+      try { window.scrollTo(0, 0); } catch (_) {}
+      try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (_) {}
+      api.reset++;
+    }
+    try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+  };
+  document.addEventListener('focusout', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('input,textarea,select')) setTimeout(unzoom, 60);
+  }, true);
+  api.reset = 0;
+  api.unzoom = unzoom;
   return api;
 })();
 window.__zoomGuard = ZoomGuard;
@@ -3544,6 +3579,7 @@ const I18N = (() => {
 const T = I18N.T;
 /* v7.3 — 언어를 바꾸면 XP·레벨처럼 숫자가 섞인 동적 문구도 즉시 다시 그린다 */
 window.addEventListener('spacefps:lang', () => {
+  try { resetHudCache(); } catch (e) {}
   try { renderResultXp(); } catch (e) {}
   /* v7.4 — 대기실 이름표(본인·친구)도 현재 언어로 다시 그린다 */
   try { setSelfTag(); } catch (e) {}
@@ -6488,13 +6524,34 @@ function glowSprite(color, size, opacity) {
   s.scale.set(size, size, 1);
   return s;
 }
+/* ============================================================
+   v7.7 — 지오메트리 공유
+   같은 치수의 박스/실린더는 하나의 BufferGeometry 를 나눠 쓴다.
+   (대기장만 3,300개 메시·1,300개 지오메트리를 만들던 것을 크게 줄인다)
+   공유 지오메트리는 userData.shared = true 로 표시해 disposeObject 가 건너뛴다.
+   ============================================================ */
+const GEO_CACHE = new Map();
+const geoRound = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+function sharedGeo(key, make) {
+  let g = GEO_CACHE.get(key);
+  if (!g) { g = make(); g.userData.shared = true; GEO_CACHE.set(key, g); }
+  return g;
+}
+function boxGeo(w, h, d) {
+  const W = geoRound(w), H = geoRound(h), D = geoRound(d);
+  return sharedGeo('b' + W + '|' + H + '|' + D, () => new THREE.BoxGeometry(W, H, D));
+}
+function cylGeo(rt, rb, h, seg) {
+  const RT = geoRound(rt), RB = geoRound(rb), H = geoRound(h), S = seg || 10;
+  return sharedGeo('c' + RT + '|' + RB + '|' + H + '|' + S, () => new THREE.CylinderGeometry(RT, RB, H, S));
+}
 function boxMesh(w, h, d, mat) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(boxGeo(w, h, d), mat);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
 function cylMesh(rt, rb, h, mat, seg) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 10), mat);
+  const m = new THREE.Mesh(cylGeo(rt, rb, h, seg), mat);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -7896,6 +7953,41 @@ renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+/* ============================================================
+   v7.7 — 화면 맞춤(확대·잘림 대응)
+   · 캔버스 CSS 크기와 그리기 버퍼를 항상 같은 값으로 맞춘다(찌그러짐 없음).
+   · setSize(w,h,false)는 인라인 px 스타일을 남기지 않아, iOS에서 처음 잡힌 잘못된 폭
+     (예: 980px)이 확대·잘림으로 굳는 문제가 생기지 않는다.
+   · visualViewport(사파리 주소줄·홈 인디케이터)까지 반영해 HUD가 화면 밖으로 나가지 않게 한다.
+   ============================================================ */
+const VP = { w: 0, h: 0 };
+function viewportSize() {
+  const vv = window.visualViewport;
+  let w = 0, h = 0;
+  if (vv && vv.scale <= 1.06 && vv.width > 1 && vv.height > 1) { w = vv.width; h = vv.height; }
+  if (!w || !h) {
+    w = window.innerWidth || document.documentElement.clientWidth || 1;
+    h = window.innerHeight || document.documentElement.clientHeight || 1;
+  }
+  return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
+}
+function applyCanvasSize(force) {
+  if (!renderer) return;
+  const s = viewportSize();
+  const Q = QUALITY[currentQuality] || QUALITY.high;
+  if (renderer.getPixelRatio() !== Q.dpr) renderer.setPixelRatio(Q.dpr);
+  const bw = Math.max(1, Math.round(s.w * Q.dpr)), bh = Math.max(1, Math.round(s.h * Q.dpr));
+  if (force || s.w !== VP.w || s.h !== VP.h || canvas.width !== bw || canvas.height !== bh) {
+    renderer.setSize(s.w, s.h, false);
+    canvas.style.width = s.w + 'px';
+    canvas.style.height = s.h + 'px';
+    VP.w = s.w; VP.h = s.h;
+  }
+  const aspect = s.w / s.h;
+  if (Math.abs(camera.aspect - aspect) > 0.0001) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
+  if (lobbyCamera && Math.abs(lobbyCamera.aspect - aspect) > 0.0001) { lobbyCamera.aspect = aspect; lobbyCamera.updateProjectionMatrix(); }
+}
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.05, 420);
 camera.rotation.order = 'YXZ';
@@ -7936,7 +8028,7 @@ function applyQuality(q) {
   currentQuality = QUALITY[q] ? q : 'high';
   const Q = QUALITY[currentQuality];
   renderer.setPixelRatio(Q.dpr);
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  applyCanvasSize(true);
   renderer.shadowMap.enabled = Q.shadow;
   if (world) {
     world.group.traverse((o) => { if (o.isMesh) { o.castShadow = Q.shadow && o.userData.castShadow !== false; o.receiveShadow = Q.shadow; } });
@@ -10556,6 +10648,9 @@ lobbyCamera.position.set(0, 2.6, 21);
 lobbyCamera.lookAt(0, 1.4, 12);
 lobbyScene.add(new THREE.HemisphereLight(0xcfe4ff, 0x1a2230, 2.1));
 lobbyScene.add(new THREE.AmbientLight(0x9fc0dc, 0.85));
+/* v7.7 — 라이트 예산에서 밝기를 보충할 때 쓰려고 참조를 잡아 둔다 */
+const lobbyHemi = lobbyScene.children[lobbyScene.children.length - 2];
+const lobbyAmb = lobbyScene.children[lobbyScene.children.length - 1];
 lobbyScene.environment = ENV;
 const lobbyKey = new THREE.DirectionalLight(0xeaf6ff, 2.6); lobbyKey.position.set(8, 18, 12); lobbyScene.add(lobbyKey);
 const lobbyFill = new THREE.DirectionalLight(0x9dd8ff, 1.1); lobbyFill.position.set(-12, 8, -10); lobbyScene.add(lobbyFill);
@@ -13165,6 +13260,8 @@ function buildLobbyWorld() {
     const c = lobbyWorldGroup.children.pop();
     disposeObject(c);
   }
+  /* v7.7 — 재생성 때 이전 간판 스프라이트 참조가 쌓이지 않게(메모리 누수 방지) */
+  scriptTagRefs.length = 0;
   W.colliders.length = 0; W.ramps.length = 0;
   W.def.bounds = { x: 50.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
@@ -13206,7 +13303,45 @@ function buildLobbyWorld() {
   ensureRampLandings(LB.ctx, W.def);
   lobbyPeers.forEach((p) => { if (p.model) { p.model.visible = true; } });
   syncAdminShrine();
+  applyLobbyLightBudget();
+  tuneLobbyShadows();
   applyQuality(currentQuality);
+}
+
+/* ============================================================
+   v7.7 — 성능: 대기장 라이트 수 제한 + 그림자 부담 줄이기
+   three.js 는 씬의 모든 라이트를 모든 재질의 프래그먼트 셰이더에서 돌린다.
+   대기장에는 포인트 라이트가 30개 있어 휴대폰 GPU 에 큰 부담이었다.
+   · 핵심 조명(메인 홀 4개 글로우 + 가장 센 라이트들)만 남기고 나머지는 꺼 둔다.
+   · 꺼진 만큼 헤미/앰비언트를 조금 올려 전체 밝기와 색감은 그대로 유지한다.
+   ============================================================ */
+function applyLobbyLightBudget() {
+  const pts = [];
+  lobbyScene.traverse((o) => { if (o.isPointLight && o !== TRAIN.rigLight) pts.push(o); });
+  const keep = TOUCH ? 12 : pts.length;
+  if (pts.length <= keep) {
+    pts.forEach((l) => { l.visible = true; });
+    if (lobbyHemi) lobbyHemi.intensity = 2.1;
+    if (lobbyAmb) lobbyAmb.intensity = 0.85;
+    return;
+  }
+  const core = new Set([lobbyGlowA, lobbyGlowB, lobbyGlowC, lobbyGlowD]);
+  pts.sort((a, b) => (core.has(b) ? 1 : 0) - (core.has(a) ? 1 : 0) || (b.intensity || 0) - (a.intensity || 0));
+  for (let i = 0; i < pts.length; i++) pts[i].visible = i < keep;
+  /* 꺼진 라이트만큼 주변광을 보충 — 벽·바닥 밝기는 그대로 */
+  if (lobbyHemi) lobbyHemi.intensity = 2.1 * 1.16;
+  if (lobbyAmb) lobbyAmb.intensity = 0.85 * 1.22;
+}
+function tuneLobbyShadows() {
+  if (!TOUCH) return;
+  lobbyWorldGroup.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingSphere) { try { o.geometry.computeBoundingSphere(); } catch (e) { return; } }
+    const r = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius : 1;
+    /* 작은 소품은 그림자 맵에 그릴 필요가 없다(그림자 패스 드로우콜·해상도 부담 감소) */
+    if (r < 0.75) o.castShadow = false;
+    if (r < 0.35) o.receiveShadow = false;
+  });
 }
 
 /* 로비 아바타가 소지한 무기 (3인칭) — 작은 총은 허리 옆 홀스터, 큰 총은 등 뒤 대각선 슬링 */
@@ -14019,7 +14154,7 @@ function refreshLobbyWeapon() {
 }
 function disposeObject(o) {
   o.traverse((c) => {
-    if (c.geometry) c.geometry.dispose();
+    if (c.geometry && !(c.geometry.userData && c.geometry.userData.shared)) c.geometry.dispose();
     if (c.material) {
       const ms = Array.isArray(c.material) ? c.material : [c.material];
       ms.forEach((m) => { if (m.map && m.map.dispose && m.userData && m.userData.ownTex) m.map.dispose(); m.dispose(); });
@@ -18570,18 +18705,18 @@ function updateBossEnemy(e, dt) {
 }
 
 function updateBossHUD(force) {
-  const el = $('#bossHud');
+  const el = hudE('bossHud');
   if (!el) return;
   const boss = G.enemies.find((e) => e.alive && e.boss);
   const on = !!boss && G.phase === 'playing';
   if (on) {
-    $('#bossName').textContent = I18N.L(boss.theme.ko || boss.name, boss.theme.name);
+    setTxt(hudE('bossName'), I18N.L(boss.theme.ko || boss.name, boss.theme.name));
     const pct = clamp(boss.hp / boss.maxHp, 0, 1);
-    $('#bossHpFill').style.width = (pct * 100).toFixed(1) + '%';
-    $('#bossPct').textContent = Math.ceil(pct * 100) + '%';
+    setW(hudE('bossHpFill'), (pct * 100).toFixed(1) + '%');
+    setTxt(hudE('bossPct'), Math.ceil(pct * 100) + '%');
   }
-  if (el.classList.contains('on') !== on || force) el.classList.toggle('on', on);
-  document.body.classList.toggle('bossOn', on);
+  if (force || el.classList.contains('on') !== on) el.classList.toggle('on', on);
+  setCls(document.body, 'bossOn', on);
 }
 
 /* ============================================================
@@ -20866,89 +21001,122 @@ function finalizeRun(finished, died) {
 
 /* ---------------- HUD ---------------- */
 let lastHudMode = '';
+/* ============================================================
+   v7.7 — HUD DOM 쓰기를 "값이 바뀔 때만"으로
+   매 프레임 textContent/style/class 를 무조건 다시 쓰면 스타일 재계산과 레이아웃이
+   계속 돌아 휴대폰에서 프레임이 떨어진다. 값이 같으면 아무것도 건드리지 않는다.
+   ============================================================ */
+const HUD_EL = Object.create(null);
+function hudE(id) {
+  let e = HUD_EL[id];
+  if (!e || !e.isConnected) { e = document.getElementById(id); HUD_EL[id] = e; }
+  return e;
+}
+let HUD_TXT = new WeakMap();
+function setTxt(el, v) {
+  if (!el) return false;
+  const s = v == null ? '' : String(v);
+  if (HUD_TXT.get(el) === s) return false;
+  HUD_TXT.set(el, s);
+  if (el.textContent !== s) el.textContent = s;
+  return true;
+}
+function setW(el, v) {
+  if (!el) return false;
+  if (el.style.width === v) return false;
+  el.style.width = v; return true;
+}
+function setCls(el, name, on) {
+  if (!el) return false;
+  on = !!on;
+  if (el.classList.contains(name) === on) return false;
+  el.classList.toggle(name, on); return true;
+}
+/* 언어가 바뀌면 DOM을 다른 경로에서도 고치므로 캐시를 비운다(값이 엇갈리지 않게) */
+function resetHudCache() { try { HUD_TXT = new WeakMap(); } catch (e) {} }
+
 function updateWalletHUD() {
   const acc = currentAccount();
-  $('#moneyVal').textContent = fmt(acc ? acc.money : 0);
-  $('#goldVal').textContent = fmt(G.gold);
+  setTxt(hudE('moneyVal'), fmt(acc ? acc.money : 0));
+  setTxt(hudE('goldVal'), fmt(G.gold));
 }
 function updateHpHUD() {
   const pct = clamp(G.player.hp / G.player.maxHp, 0, 1) * 100;
-  $('#hpVal').textContent = Math.ceil(G.player.hp);
-  const mx = $('#hpMax');
-  if (mx) mx.textContent = '/ ' + Math.round(G.player.maxHp);
-  const ar = $('#hpArmor');
-  if (ar) ar.classList.toggle('on', currentArmorBonus() > 0);
-  $('#hpFill').style.width = pct + '%';
-  $('#hpFill').classList.toggle('low', pct < 34);
+  setTxt(hudE('hpVal'), Math.ceil(G.player.hp));
+  setTxt(hudE('hpMax'), '/ ' + Math.round(G.player.maxHp));
+  setCls(hudE('hpArmor'), 'on', currentArmorBonus() > 0);
+  setW(hudE('hpFill'), pct.toFixed(1) + '%');
+  setCls(hudE('hpFill'), 'low', pct < 34);
 }
 function updateAmmoHUD() {
   const shown = G.reloading ? (G.ammoSet ? G.weapon.mag : G.ammo) : G.ammo;
-  $('#ammoNow').textContent = G.reloading && !G.ammoSet ? (G.reloadStage >= 1 ? 0 : G.ammo) : shown;
-  $('#ammoMax').textContent = G.weapon.mag;
-  $('#ammoFill').style.width = (shown / G.weapon.mag * 100) + '%';
-  $('#ammoWrap').classList.toggle('reloading', G.reloading);
+  setTxt(hudE('ammoNow'), G.reloading && !G.ammoSet ? (G.reloadStage >= 1 ? 0 : G.ammo) : shown);
+  setTxt(hudE('ammoMax'), G.weapon.mag);
+  setW(hudE('ammoFill'), (shown / G.weapon.mag * 100).toFixed(1) + '%');
+  setCls(hudE('ammoWrap'), 'reloading', G.reloading);
 }
 function updateUpgradeHUD() {
   const gc = gunCost(), hc = hpCost();
-  $('#gunLvVal').textContent = G.gunLv;
-  $('#hpLvVal').textContent = G.hpLv;
-  $('#gunCost').textContent = '◆ ' + gc;
-  $('#hpCost').textContent = '◆ ' + hc;
-  $('#gunCost').classList.toggle('lack', G.gold < gc);
-  $('#hpCost').classList.toggle('lack', G.gold < hc);
-  $('#gunFx').textContent = `피해 +${G.gunLv * 18}%`;
-  $('#hpFx').textContent = '최대 HP +30';
-  $('#upGun').classList.toggle('can', G.gold >= gc);
-  $('#upGun').classList.toggle('cant', G.gold < gc);
-  $('#upHp').classList.toggle('can', G.gold >= hc);
-  $('#upHp').classList.toggle('cant', G.gold < hc);
+  setTxt(hudE('gunLvVal'), G.gunLv);
+  setTxt(hudE('hpLvVal'), G.hpLv);
+  setTxt(hudE('gunCost'), '◆ ' + gc);
+  setTxt(hudE('hpCost'), '◆ ' + hc);
+  setCls(hudE('gunCost'), 'lack', G.gold < gc);
+  setCls(hudE('hpCost'), 'lack', G.gold < hc);
+  setTxt(hudE('gunFx'), `피해 +${G.gunLv * 18}%`);
+  setTxt(hudE('hpFx'), '최대 HP +30');
+  setCls(hudE('upGun'), 'can', G.gold >= gc);
+  setCls(hudE('upGun'), 'cant', G.gold < gc);
+  setCls(hudE('upHp'), 'can', G.gold >= hc);
+  setCls(hudE('upHp'), 'cant', G.gold < hc);
 }
 function updateHUD() {
   if (!world) return;
   const g = G;
   const duelMode = !!g.duel;
-  $('#scoreVal').textContent = g.mode === 'range' ? fmt(g.score) : fmt(g.kills);
+  setTxt(hudE('scoreVal'), g.mode === 'range' ? fmt(g.score) : fmt(g.kills));
   if (duelMode) {
     const me = localFighter();
-    $('#subVal').textContent = `킬 ${me ? me.kills : 0} · 데스 ${me ? me.deaths : 0}`;
+    setTxt(hudE('subVal'), `킬 ${me ? me.kills : 0} · 데스 ${me ? me.deaths : 0}`);
   } else if (g.mode === 'range') {
-    $('#subVal').textContent = `점수 · 명중 ${g.hits}`;
+    setTxt(hudE('subVal'), `점수 · 명중 ${g.hits}`);
   } else if (g.mode === 'survival') {
-    $('#subVal').textContent = `처치 · 위험도 ${Math.max(1, g.wave)}`;
+    setTxt(hudE('subVal'), `처치 · 위험도 ${Math.max(1, g.wave)}`);
   } else {
-    $('#subVal').textContent = `처치 · 웨이브 ${Math.max(1, g.wave)}`;
+    setTxt(hudE('subVal'), `처치 · 웨이브 ${Math.max(1, g.wave)}`);
   }
   if (g.mode === 'range') {
-    $('#centerLabel').textContent = '남은 시간';
-    $('#centerVal').textContent = Math.max(0, g.timeLeft).toFixed(1);
-    $('#centerSub').textContent = '콤보 ×' + Math.max(1, g.combo);
-    $('#centerPanel').classList.toggle('danger', g.timeLeft < 10);
-    $('#comboWrap').classList.toggle('on', g.combo > 1);
-    if (g.combo > 1) { $('#comboVal').textContent = '×' + (1 + (g.combo - 1) * 0.15).toFixed(1); $('#comboSub').textContent = '콤보 ' + g.combo; }
+    setTxt(hudE('centerLabel'), '남은 시간');
+    setTxt(hudE('centerVal'), Math.max(0, g.timeLeft).toFixed(1));
+    setTxt(hudE('centerSub'), '콤보 ×' + Math.max(1, g.combo));
+    setCls(hudE('centerPanel'), 'danger', g.timeLeft < 10);
+    setCls(hudE('comboWrap'), 'on', g.combo > 1);
+    if (g.combo > 1) { setTxt(hudE('comboVal'), '×' + (1 + (g.combo - 1) * 0.15).toFixed(1)); setTxt(hudE('comboSub'), '콤보 ' + g.combo); }
   } else if (g.mode === 'survival') {
-    $('#centerLabel').textContent = '생존 시간';
-    $('#centerVal').textContent = fmtTime(g.survT);
-    $('#centerSub').textContent = '위험도 ' + Math.max(1, g.wave) + ' · ' + survivalRiskLabel(Math.max(1, g.wave)) +
-      ' · 적 ' + (g.enemies.filter((e) => e.alive).length);
-    $('#centerPanel').classList.toggle('danger', g.player.hp / g.player.maxHp < 0.34);
-    $('#comboWrap').classList.remove('on');
+    setTxt(hudE('centerLabel'), '생존 시간');
+    setTxt(hudE('centerVal'), fmtTime(g.survT));
+    setTxt(hudE('centerSub'), '위험도 ' + Math.max(1, g.wave) + ' · ' + survivalRiskLabel(Math.max(1, g.wave)) +
+      ' · 적 ' + (g.enemies.filter((e) => e.alive).length));
+    setCls(hudE('centerPanel'), 'danger', g.player.hp / g.player.maxHp < 0.34);
+    setCls(hudE('comboWrap'), 'on', false);
   } else if (duelMode) {
-    $('#centerLabel').textContent = '목표 ' + g.duel.target + '킬';
-    $('#centerVal').textContent = fmtTime(g.duel.timeLeft);
-    $('#centerSub').textContent = (g.duel.online ? '온라인 ' : 'AI ') + g.duel.label;
-    $('#centerPanel').classList.toggle('danger', g.duel.timeLeft < 30);
-    $('#comboWrap').classList.remove('on');
+    setTxt(hudE('centerLabel'), '목표 ' + g.duel.target + '킬');
+    setTxt(hudE('centerVal'), fmtTime(g.duel.timeLeft));
+    setTxt(hudE('centerSub'), (g.duel.online ? '온라인 ' : 'AI ') + g.duel.label);
+    setCls(hudE('centerPanel'), 'danger', g.duel.timeLeft < 30);
+    setCls(hudE('comboWrap'), 'on', false);
   } else {
-    $('#centerLabel').textContent = '웨이브';
-    $('#centerVal').textContent = Math.max(1, g.wave);
-    $('#centerSub').textContent = '남은 적 ' + (g.enemies.filter((e) => e.alive).length + g.pendingSpawns.length);
-    $('#centerPanel').classList.remove('danger');
-    $('#comboWrap').classList.remove('on');
+    setTxt(hudE('centerLabel'), '웨이브');
+    setTxt(hudE('centerVal'), Math.max(1, g.wave));
+    setTxt(hudE('centerSub'), '남은 적 ' + (g.enemies.filter((e) => e.alive).length + g.pendingSpawns.length));
+    setCls(hudE('centerPanel'), 'danger', false);
+    setCls(hudE('comboWrap'), 'on', false);
   }
   updateWalletHUD(); updateHpHUD(); updateAmmoHUD(); updateUpgradeHUD();
   updateBossHUD();
-  $('#crosshair').classList.toggle('spread', g.shots > 0 && (now() - g.lastShotAt < 0.12));
+  setCls(hudE('crosshair'), 'spread', g.shots > 0 && (now() - g.lastShotAt < 0.12));
 }
+
 function showBanner(text) {
   const el = $('#waveBanner');
   el.textContent = text;
@@ -21454,8 +21622,31 @@ function render() {
     renderer.render(scene, camera);
   }
 }
+/* v7.7 — 프레임 스텝 비용 측정(성능 검증용) */
+const PERF = { steps: new Float32Array(180), gaps: new Float32Array(180), i: 0, n: 0, lastTs: 0 };
+function perfStep(ms, ts) {
+  const i = PERF.i;
+  PERF.steps[i] = ms;
+  PERF.gaps[i] = PERF.lastTs ? ts - PERF.lastTs : 0;
+  PERF.lastTs = ts;
+  PERF.i = (i + 1) % PERF.steps.length;
+  if (PERF.n < PERF.steps.length) PERF.n++;
+}
+function perfSummary() {
+  const n = PERF.n;
+  if (!n) return null;
+  const st = [], gp = [];
+  for (let k = 0; k < n; k++) { st.push(PERF.steps[k]); if (PERF.gaps[k] > 0) gp.push(PERF.gaps[k]); }
+  const stat = (a) => {
+    if (!a.length) return { n: 0 };
+    const s = a.slice().sort((x, y) => x - y);
+    return { n: s.length, avg: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), p50: +s[Math.floor(s.length * 0.5)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), max: +s[s.length - 1].toFixed(2) };
+  };
+  return { stepMs: stat(st), frameMs: stat(gp) };
+}
 function frame(ts) {
   requestAnimationFrame(frame);
+  const t0 = performance.now();
   const t = ts / 1000;
   let dt = lastFrame ? t - lastFrame : 1 / 60;
   lastFrame = t;
@@ -21470,6 +21661,7 @@ function frame(ts) {
   else if (G.phase === 'lobby') { if (!CLOSET.open) updateLobbyAnim(dt, t); }
   /* 옷장 오버레이가 열려 있으면 로비 3D는 잠시 쉬고 옷장 캔버스만 그린다 */
   if (!(CLOSET.open && G.phase === 'lobby')) render();
+  perfStep(performance.now() - t0, ts);
 }
 
 /* ---------------- v5 로비 UI 바인딩 ---------------- */
@@ -21538,6 +21730,63 @@ function initLobbyV5UI() {
   updateTrainStats();
 }
 
+/* ============================================================
+   v7.7 — 첫 접속 그래픽 워밍업
+   제보: 처음 접속하면 무늬·사격장 흰 벽이 보이지 않고 거의 까맣게 보이다가,
+        언어를 한 번 바꾸면(→ buildLobbyWorld() 재실행) 정상으로 돌아온다.
+   원인: 첫 프레임에서 캔버스 텍스처 업로드가 누락되거나 셰이더가 한꺼번에 컴파일되며
+        그 상태가 화면에 남는 것. 그래서 (1) 첫 프레임 뒤 모든 텍스처를 다시 올리고
+        (2) 폰트 로드가 끝난 뒤 iOS에서는 로비 월드를 한 번 자동 재생성한다.
+   ============================================================ */
+const isIOSWebKit = () => {
+  const ua = navigator.userAgent || '';
+  return /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+};
+const TEX_MAP_KEYS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'lightMap', 'aoMap', 'specularMap'];
+function refreshSceneTextures(root) {
+  const seen = new Set();
+  root.traverse((o) => {
+    const m = o.material;
+    if (!m) return;
+    const ms = Array.isArray(m) ? m : [m];
+    for (let i = 0; i < ms.length; i++) {
+      const mat = ms[i];
+      if (!mat || seen.has(mat)) continue;
+      seen.add(mat);
+      for (let k = 0; k < TEX_MAP_KEYS.length; k++) {
+        const t = mat[TEX_MAP_KEYS[k]];
+        if (t && t.isTexture && !seen.has(t)) { seen.add(t); t.needsUpdate = true; }
+      }
+      if (mat.envMap && mat.envMap.isTexture && !seen.has(mat.envMap)) { seen.add(mat.envMap); mat.envMap.needsUpdate = true; }
+      if (mat.uniforms) {
+        for (const k in mat.uniforms) {
+          const t = mat.uniforms[k] && mat.uniforms[k].value;
+          if (t && t.isTexture && !seen.has(t)) { seen.add(t); t.needsUpdate = true; }
+        }
+      }
+    }
+  });
+  return seen.size;
+}
+let warmPasses = 0, warmRebuilt = false;
+function firstPaintWarm() {
+  warmPasses++;
+  try { refreshSceneTextures(lobbyScene); } catch (e) {}
+  if (G.phase === 'playing' || G.phase === 'paused') { try { refreshSceneTextures(scene); } catch (e) {} }
+  /* ENV(큐브맵)는 일부러 다시 올리지 않는다 — 게임 씬 금속 반사에 쓰이므로 건드리지 않는 편이 안전 */
+  /* iOS 사파리: 언어 전환과 같은 전체 재생성으로 첫 프레임 누락을 확실히 지운다(딱 한 번) */
+  if (!warmRebuilt && isIOSWebKit() && (G.phase === 'home' || G.phase === 'lobby') && !TRAIN.inside && !CLOSET.open && !GATE.active && !MS.open) {
+    warmRebuilt = true;
+    try { buildLobbyWorld(); updateLobbyStage(); applyCanvasSize(true); } catch (e) {}
+  }
+}
+function scheduleFirstPaintWarm() {
+  requestAnimationFrame(() => firstPaintWarm());
+  requestAnimationFrame(() => requestAnimationFrame(() => firstPaintWarm()));
+  if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(() => firstPaintWarm()); } catch (e) {} }
+  [300, 800, 1500, 2600].forEach((ms) => setTimeout(firstPaintWarm, ms));
+}
+
 /* ---------------- BOOT ---------------- */
 function boot() {
   I18N.init();
@@ -21551,6 +21800,9 @@ function boot() {
   buildWeaponThumbs();
   renderHome();
   buildLobbyWorld();
+  /* v7.7 — 첫 프레임 전에 셰이더를 미리 컴파일해 두어, 첫 화면이 어둡게 깜박이거나
+     중간 프레임에서 멈추는 일을 줄인다(로딩 화면 뒤에서 끝난다) */
+  try { renderer.compile(lobbyScene, lobbyCamera); } catch (e) {}
   updateLobbyStage();
   buildWeaponRig();
   bindInput();
@@ -21576,19 +21828,24 @@ function boot() {
     if (fitRaf) return;
     fitRaf = requestAnimationFrame(() => {
       fitRaf = 0;
-      const w = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
-      const h = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
-      const Q = QUALITY[currentQuality] || QUALITY.high;
-      try { renderer.setPixelRatio(Q.dpr); } catch (e) {}
-      renderer.setSize(w, h);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      lobbyCamera.aspect = w / h; lobbyCamera.updateProjectionMatrix();
+      applyCanvasSize(false);
     });
   };
   window.addEventListener('resize', fitViewport);
-  window.addEventListener('orientationchange', () => setTimeout(fitViewport, 250));
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitViewport);
+  window.addEventListener('orientationchange', () => { fitViewport(); setTimeout(fitViewport, 120); setTimeout(fitViewport, 400); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitViewport);
+    window.visualViewport.addEventListener('scroll', fitViewport);
+  }
+  window.addEventListener('pageshow', fitViewport);
+  window.addEventListener('load', fitViewport);
+  document.addEventListener('visibilitychange', fitViewport);
   try { if (window.ResizeObserver) new ResizeObserver(fitViewport).observe(document.documentElement); } catch (e) {}
+  /* v7.7 — 첫 접속 직후 브라우저 주소줄/회전/iframe 레이아웃이 늦게 정해져도 몇 번 더 맞춘다 */
+  applyCanvasSize(true);
+  [0, 60, 180, 420, 900, 1600, 2600].forEach((ms) => setTimeout(fitViewport, ms));
+  /* v7.7 — 첫 접속 그래픽 워밍업(까만 배경·무늬 누락 방지) */
+  scheduleFirstPaintWarm();
   setTimeout(() => { $('#loading').classList.add('off'); }, 180);
   requestAnimationFrame(frame);
   if (window.innerWidth < window.innerHeight && TOUCH) showRotateHint(true);
@@ -21614,7 +21871,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.6',
+  version: '7.7',
   get ready() { return true; },
   /* v7.2 검증용 UI 헬퍼 — 화면을 실제로 열어 EN 문구·레이아웃을 점검한다 */
   ui: {
@@ -22656,6 +22913,23 @@ window.__fps = {
     };
   },
   toggleEnv(on) { lobbyScene.environment = on ? ENV : null; return !!lobbyScene.environment; },
+  /* v7.7 — 성능 계측: 프레임 스텝 시간·드로우콜·지오메트리/텍스처 수·라이트·뷰포트 */
+  perf() {
+    const info = renderer.info;
+    let lights = 0, visibleLights = 0, meshes = 0;
+    const sc = G.phase === 'lobby' ? lobbyScene : scene;
+    sc.traverse((o) => { if (o.isLight) { lights++; if (o.visible) visibleLights++; } if (o.isMesh) meshes++; });
+    return {
+      quality: currentQuality, dpr: renderer.getPixelRatio(),
+      viewport: { w: VP.w, h: VP.h, innerW: window.innerWidth, innerH: window.innerHeight, vvScale: window.visualViewport ? +window.visualViewport.scale.toFixed(2) : null },
+      canvas: { w: canvas.width, h: canvas.height, cssW: canvas.style.width, cssH: canvas.style.height },
+      render: { calls: info.render.calls, triangles: info.render.triangles, programs: info.programs ? info.programs.length : 0, geometries: info.memory.geometries, textures: info.memory.textures },
+      scene: { meshes, lights, visibleLights, env: !!sc.environment },
+      warm: { passes: warmPasses, rebuilt: warmRebuilt },
+      frame: perfSummary(),
+      env: !!lobbyScene.environment
+    };
+  },
   debugScene() {
     let meshes = 0, sprites = 0, lights = 0, tris = 0, mats = new Set();
     lobbyScene.traverse((o) => {
