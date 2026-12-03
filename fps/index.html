@@ -12850,8 +12850,9 @@ function buildTrainingRoom() {
   lbWallX(R.x0, 4, R.z1, R.h, { mat: wallMat, stripColor: 0x38e8ff });
   lbWallX(R.x1, R.z0, R.z1, R.h, { mat: wallMat, stripColor: 0x38e8ff });
   lbDoorFrame('x', R.x0, 0, 4, 4.8, 0x38e8ff);
-  // 뒷벽 과녁 패널
-  const bw = new THREE.Mesh(new THREE.PlaneGeometry(30, 9.2), new THREE.MeshStandardMaterial({ map: trainBackWallTex(), metalness: 0.1, roughness: 0.85, emissive: 0xffffff, emissiveMap: trainBackWallTex(), emissiveIntensity: 0.18 }));
+  // 뒷벽 과녁 패널 — v7.7: 같은 텍스처를 두 번 만들지 않고 한 번만 만들어 공유
+  const trainBackTex = trainBackWallTex();
+  const bw = new THREE.Mesh(new THREE.PlaneGeometry(30, 9.2), new THREE.MeshStandardMaterial({ map: trainBackTex, metalness: 0.1, roughness: 0.85, emissive: 0xffffff, emissiveMap: trainBackTex, emissiveIntensity: 0.18 }));
   bw.position.set(R.x1 - 0.5, 4.6, 0); bw.rotation.y = -Math.PI / 2; LB.g.add(bw);
   // 천장 형광등
   for (let r = 0; r < 4; r++) {
