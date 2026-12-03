@@ -8802,13 +8802,18 @@ function buildMap(id) {
       /* v7.5 — 벽이 없는 칸에는 보이지 않던 경계를 에너지 펜스로 세운다
          (예전에는 허공에 보이는데도 원형 경계에 막혔음) */
       if (i % 7 === 3) {
-        const fence = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.0),
-          new THREE.MeshBasicMaterial({ color: def.pal.accent, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-        fence.position.set(x, 1.5, z); fence.rotation.y = -a; group.add(fence);
+        /* 보이지 않던 경계를 읽을 수 있게: 반투명 에너지 판 + 위/아래 레일 + 양쪽 기둥 */
+        const fence = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6),
+          new THREE.MeshBasicMaterial({ color: def.pal.accent, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+        fence.position.set(x, 1.42, z); fence.rotation.y = -a; group.add(fence);
+        for (const yy of [0.18, 2.68]) {
+          const rail = boxMesh(w, 0.06, 0.06, MAT.glow(def.pal.accent, 0.9));
+          rail.position.set(x, yy, z); rail.rotation.y = -a; group.add(rail);
+        }
         for (const px of [-1, 1]) {
           const t2 = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(px * w * 0.46);
-          const post = boxMesh(0.12, 3.1, 0.12, MAT.glow(def.pal.accent, 0.8));
-          post.position.set(x + t2.x, 1.55, z + t2.z); group.add(post);
+          const post = boxMesh(0.14, 2.9, 0.14, MAT.glow(def.pal.accent, 0.9));
+          post.position.set(x + t2.x, 1.45, z + t2.z); group.add(post);
         }
         continue;
       }
