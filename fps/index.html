@@ -245,7 +245,6 @@
   @keyframes pbShine{0%,58%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
   #homePlayHint{font-size:10.5px;color:#7f9db8;font-weight:700;margin:7px 0 0;text-align:center;line-height:1.4;}
   #homePlayHint.hidden{display:none;}
-  #langHome{flex:none;position:relative;top:auto;right:auto;}
   body.has-acc #homePlayHint{display:none;}
   @media (max-height:620px){
     .homeInner{padding:2px 0 8px;}
@@ -424,7 +423,6 @@
   .topSpacer{flex:1;}
   .topChip{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:11px;border:1px solid rgba(56,232,255,.2);background:rgba(8,16,30,.8);backdrop-filter:blur(10px);color:#dff3ff;font-size:11.5px;font-weight:900;cursor:pointer;}
   .topChip:active{transform:scale(.97);}
-  #qualBtn{color:#8ff3ff;} #soundBtn{font-size:14px;}
   .lobbyBody{position:absolute;top:calc(64px + var(--st));bottom:calc(88px + var(--sb));left:0;right:0;display:flex;justify-content:space-between;gap:14px;padding:0 calc(14px + var(--sr)) 0 calc(14px + var(--sl));z-index:2;pointer-events:none;}
   .lobbyCol{width:min(352px,31vw);display:flex;flex-direction:column;gap:10px;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;padding:2px 3px 10px;scrollbar-width:thin;scrollbar-color:rgba(56,232,255,.35) transparent;}
   .lobbyCol::-webkit-scrollbar{width:5px;} .lobbyCol::-webkit-scrollbar-thumb{background:rgba(56,232,255,.3);border-radius:3px;}
@@ -622,12 +620,12 @@
     html body #settings{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
     .setBox{width:min(560px,100%);}
     .setHead{padding:7px 11px;} .setHead h3{font-size:13px;}
-    .setBody{padding:7px 10px;gap:6px;}
-    .setRow{padding:6px 9px;border-radius:10px;gap:7px;}
+    .setBody{padding:6px 9px;gap:4px;}
+    .setRow{padding:4px 8px;border-radius:9px;gap:6px;}
     .setLbl b{font-size:11px;} .setLbl small{display:none;}
-    .setSeg button{padding:6px 8px;font-size:10.5px;}
-    .setSwitch{padding:4px 9px 4px 5px;font-size:10.5px;}
-    .setNote{font-size:9px;line-height:1.35;}
+    .setSeg button{padding:5px 8px;font-size:10.5px;}
+    .setSwitch{padding:3px 8px 3px 4px;font-size:10.5px;}
+    .setNote{display:none;}   /* v7.11 — 가로 폰에서는 6행이 스크롤 없이 다 들어오게 안내문 숨김 */
     .setFoot{padding:6px 10px;} .setFoot .primaryBtn{padding:8px 12px;font-size:12px;}
   }
 
@@ -830,8 +828,6 @@
   @media (max-width: 420px){
     body.touch .lobbyToggle{font-size:9.5px;padding:8px 8px;gap:3px;min-height:36px;}
     body.touch .lobbyToggle span{font-size:9.5px;}
-    body.touch #qualBtn{padding:6px 7px;font-size:10px;}
-    body.touch #soundBtn{padding:6px 8px;}
     body.touch .accChip .nm{font-size:10.5px;}
     body.touch .accChip{padding:5px 7px 5px 5px;gap:5px;}
   }
@@ -937,7 +933,7 @@
   .netP .bot2{color:#9d7bff;font-size:9px;letter-spacing:.1em;}
   .netOpts{margin:6px 0 4px;}
   .netHint{font-size:9.5px;color:#7fa8c8;line-height:1.5;margin-top:6px;}
-  /* ================= 언어 전환 (EN / KO) ================= */
+  /* ================= 설정 톱니바퀴 버튼(구 EN/KO 버튼과 같은 알약형) ================= */
   .langBtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 11px;border-radius:11px;border:1px solid rgba(56,232,255,.5);
     background:rgba(8,16,30,.86);color:#bfe4ff;font-size:11.5px;font-weight:900;letter-spacing:.1em;cursor:pointer;line-height:1;
     box-shadow:0 0 16px rgba(56,232,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
@@ -945,7 +941,6 @@
   .langBtn span.on{color:#04121a;background:#38e8ff;box-shadow:0 0 14px rgba(56,232,255,.5);}
   .langBtn i{opacity:.45;font-style:normal;}
   .langBtn:active{transform:scale(.96);}
-  #langHome{flex:none;position:relative;top:0;right:0;z-index:2;}
   /* 저장이 막힌 환경 안내 */
   #storeWarn{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;padding:9px 12px;border-radius:12px;
     border:1px solid rgba(255,207,92,.55);background:rgba(60,40,6,.55);color:#ffe6b0;font-size:11px;font-weight:700;line-height:1.45;
@@ -955,8 +950,6 @@
   #storeWarn span{flex:1;min-width:180px;color:#e8d5ac;}
   #storeWarn button{flex:none;padding:6px 10px;border-radius:9px;border:1px solid rgba(255,207,92,.7);background:rgba(255,207,92,.16);
     color:#ffe6b0;font-size:10.5px;font-weight:900;cursor:pointer;}
-  .langBtn.wide{width:100%;justify-content:center;padding:10px 12px;margin-top:8px;font-size:12px;}
-
   /* ================= 피드백 모달 ================= */
   #feedback{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;
     padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
@@ -1022,10 +1015,6 @@
     .lobbyTop .topChip > span{display:none;}
     .lobbyTop .accChip{padding:5px 8px;gap:6px;}
     .lobbyTop .accChip .sw{display:none;}
-    #langLobby{padding:6px 8px;font-size:9.5px;letter-spacing:.06em;}
-  }
-  @media (max-width:470px){
-    #qualBtn{display:none;}
   }
   @media (max-height: 460px) and (orientation: landscape){
     /* 가로 모드 폰(높이 390~430): itch iframe 이 조금 잘려도 상·하단 버튼이 100% 안에 들어오게 */
@@ -1037,7 +1026,6 @@
     body.touch .lobbyTop .accChip .mn{font-size:9px;}
     body.touch .lobbyTop .accChip .sw{display:none;}
     body.touch .accChip .avatar{width:24px;height:24px;font-size:11px;border-radius:8px;}
-    body.touch #langLobby{padding:6px 7px;font-size:9px;letter-spacing:.04em;}
     body.touch .lobbyBottom{padding:0 calc(24px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl));gap:6px;}
     .startInfo .line1{font-size:9px;letter-spacing:.1em;}
     .startInfo .line2{font-size:11.5px;}
@@ -1048,7 +1036,6 @@
     #lobbyNet{top:calc(46px + var(--st));bottom:auto;right:calc(20px + var(--sr));}
   }
   @media (max-height: 400px) and (orientation: landscape){
-    body.touch #langLobby{padding:5px 6px;font-size:8.5px;}
     #startBtn{padding:8px 14px;font-size:12px;}
   }
   /* ============================================================
@@ -1725,7 +1712,6 @@ body.touch #closetBtn{padding:8px 12px}
       html body .sheet .subT{margin-bottom:8px !important;font-size:10.5px !important;}
       html body .settings{gap:6px !important;margin:2px 0 6px !important;}
       html body .settings label{font-size:10.5px !important;}
-      html body .langBtn.wide{padding:6px 10px !important;margin-top:2px !important;font-size:11px !important;}
       html body .stats{gap:6px !important;margin:4px 0 !important;}
       html body .stat{padding:6px 9px !important;border-radius:10px !important;}
       html body .stat .k{font-size:9px !important;}
@@ -1912,7 +1898,6 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="homeTop">
       <div class="brand">◈ SPACE ARCADE</div>
       <button class="langBtn setGearBtn" id="settingsHomeBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="16"></i></button>
-      <button class="langBtn" id="langHome" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div id="storeWarn" class="hidden">
       <b>⚠ 진행이 저장되지 않을 수 있어요</b>
@@ -1957,7 +1942,6 @@ body.touch #closetBtn{padding:8px 12px}
     </div>
     <div class="homeFoot">
       <div class="hint">계정마다 보유 돈·장착 무기·모드별 최고 기록이 따로 저장됩니다</div>
-      <button class="ghostBtn" id="homeQualityBtn">그래픽: 높음</button>
     </div>
     <div class="creditBadge" id="creditHome" aria-label="Credits">
       <span class="cbTag">Credits</span>
@@ -1981,10 +1965,7 @@ body.touch #closetBtn{padding:8px 12px}
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
-    <button class="langBtn" id="langLobby" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
-    <button class="topChip" id="soundBtn"><i data-icon="speaker" data-size="14"></i></button>
     <button class="topChip setGearBtn" id="settingsLobbyBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="16"></i></button>
-    <button class="topChip" id="qualBtn">높음</button>
   </div>
 
   <div class="lobbyBody">
@@ -2216,9 +2197,7 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="subT" id="pauseSub">잠시 숨 고르는 중</div>
     <div class="settings">
       <label>감도 <input id="sens2" type="range" min="0.4" max="2.2" step="0.1" value="1" /></label>
-      <button id="soundBtn2" class="ghostBtn"><i data-icon="speaker" data-size="13"></i> 소리</button>
       <button id="settingsPauseBtn" class="ghostBtn setGearBtn"><i data-icon="gear" data-size="13"></i> <span id="setPauseTx">설정</span></button>
-      <button class="langBtn wide" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div class="stats" id="pauseStats"></div>
     <div class="rowBtns">
@@ -2267,6 +2246,14 @@ body.touch #closetBtn{padding:8px 12px}
     </div>
     <div class="setBody">
       <div class="setRow">
+        <div class="setLbl"><b id="setLangLbl">언어</b><small id="setLangSub">Language</small></div>
+        <div class="setCtl">
+          <div class="setSeg" id="setLangSeg" role="group" aria-label="언어">
+            <button data-setlang="ko" id="setLangKo" lang="ko">한국어</button><button data-setlang="en" id="setLangEn" lang="en">English</button>
+          </div>
+        </div>
+      </div>
+      <div class="setRow">
         <div class="setLbl"><b id="setBgmLbl">배경음악</b><small id="setBgmSub">로비 음악</small></div>
         <div class="setCtl">
           <input id="setBgm" type="range" min="0" max="100" step="5" value="70" aria-label="배경음악 음량" />
@@ -2278,6 +2265,12 @@ body.touch #closetBtn{padding:8px 12px}
         <div class="setCtl">
           <input id="setSfx" type="range" min="0" max="100" step="5" value="85" aria-label="효과음 음량" />
           <span class="setVal" id="setSfxVal">85%</span>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setMuteLbl">음소거</b><small id="setMuteSub">모든 소리 끄기</small></div>
+        <div class="setCtl">
+          <button class="setSwitch" id="setMute" role="switch" aria-checked="false"><i></i><span id="setMuteTx">소리 켜짐</span></button>
         </div>
       </div>
       <div class="setRow">
@@ -8847,8 +8840,6 @@ function applyQuality(q) {
   try {
     if (typeof lobbyWorldGroup !== 'undefined' && lobbyWorldGroup && LB && LB.decor) LB.decor.visible = !lowSpecOn();
   } catch (e) {}
-  const b = $('#qualBtn'); if (b) b.textContent = { low: '낮음', medium: '보통', high: '높음' }[currentQuality];
-  const hb = $('#homeQualityBtn'); if (hb) hb.textContent = '그래픽: ' + { low: '낮음', medium: '보통', high: '높음' }[currentQuality];
   try { if (typeof renderSettings === 'function') renderSettings(); } catch (e) {}
 }
 
@@ -11294,7 +11285,7 @@ function renderHome() {
   if (loginBtn) loginBtn.classList.toggle('hidden', !!acc);
   const signupRow = $('#homeSignupRow');
   if (signupRow) signupRow.classList.toggle('hidden', !!acc);
-  $('#homeQualityBtn').textContent = '그래픽: ' + ({ low: '낮음', medium: '보통', high: '높음' }[currentQuality] || '높음');
+  /* v7.11 — 화질은 설정 창(setQualSeg)에서만 바뀌므로 홈 버튼 라벨은 없다 */
   /* ▶ 게임 시작 버튼 상태 */
   const hasAcc = !!acc;
   document.body.classList.toggle('has-acc', hasAcc);
@@ -22376,40 +22367,24 @@ function bindInput() {
   /* 철문 연출은 화면을 탭하면 건너뛴다 */
   const gw = $('#gateWrap');
   if (gw) gw.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (GATE.active) GATE.finish(); }, { capture: true });
-  $('#soundBtn').addEventListener('click', toggleSound);
-  $('#soundBtn2').addEventListener('click', toggleSound);
-  $('#qualBtn').addEventListener('click', cycleQuality);
-  $('#homeQualityBtn').addEventListener('click', cycleQuality);
   $('#upGun').addEventListener('click', () => buyGunUpgrade());
   $('#upHp').addEventListener('click', () => buyHpUpgrade());
   $('#sens2').addEventListener('input', (e) => { G.sens = parseFloat(e.target.value); SETTINGS.sens = G.sens; saveSettings(); });
   $('#sens2').value = G.sens;
 }
-function toggleSound() {
-  Sound.init();
-  Sound.setMuted(!Sound.muted);
-  const icon = Sound.muted ? 'speakerOff' : 'speaker';
-  setIcon($('#soundBtn'), icon, 14);
-  $('#soundBtn2').innerHTML = svgIcon(icon, 13) + (Sound.muted ? ' 소리 꺼짐' : ' 소리 켜짐');
-  toast(Sound.muted ? '소리를 껐어요' : '소리를 켰어요');
-}
-function cycleQuality() {
-  const order = ['low', 'medium', 'high'];
-  const i = order.indexOf(currentQuality);
-  const q = order[(i + 1) % order.length];
-  applyQuality(q);
-  SETTINGS.quality = q; saveSettings();
-  Sound.ui();
-  toast('그래픽 품질: ' + { low: '낮음', medium: '보통', high: '높음' }[q]);
-}
+/* v7.11 — 소리·화질·언어 버튼은 설정 창으로 통합 (바깥 화면에 두지 않는다) */
 
 /* ============================================================
-   v7.9 — 설정 창(배경음악·효과음·화질·저사양 모드)
+   v7.9 — 설정 창(언어·볼륨·음소거·화질·저사양 모드)
+   · v7.11: 언어 변경을 설정 창으로 옮기고 바깥 화면의 EN/KO·소리·화질 버튼을 제거했다
    · 모든 문구를 I18N.L 로 직접 넣어 EN/KO 어느 쪽에서든 빠짐없이 바뀌게 한다
    ============================================================ */
 let SET_OPEN = false;
 const SETT_TX = {
   title: ['설정', 'Settings'],
+  lang: ['언어', 'Language'],
+  langSub: ['Language', '언어'],
+  langAria: ['게임 언어', 'Game language'],
   bgm: ['배경음악', 'Background music'],
   bgmSub: ['로비 음악', 'Lobby music'],
   sfx: ['효과음', 'Sound effects'],
@@ -22420,6 +22395,10 @@ const SETT_TX = {
   low: ['저사양 모드', 'Low-spec mode'],
   lowSub: ['해상도·그림자·장식 끔', 'Resolution, shadows & decor off'],
   on: ['켜짐', 'ON'], off: ['꺼짐', 'OFF'],
+  mute: ['음소거', 'Mute'],
+  muteSub: ['모든 소리 끄기', 'Turn every sound off'],
+  muteOn: ['소리 꺼짐', 'Sound off'],
+  muteOff: ['소리 켜짐', 'Sound on'],
   note: ['저사양 모드를 켜면 화면 해상도·실시간 그림자·맵 장식이 모두 꺼져요.', 'Low-spec mode turns off screen resolution scaling, real-time shadows and every map decoration.'],
   bgmAria: ['배경음악 음량', 'Background music volume'],
   sfxAria: ['효과음 음량', 'Sound effects volume'],
@@ -22436,6 +22415,23 @@ function renderSettings() {
   if (!box) return;
   const set = (sel, txt) => { const n = $(sel); if (n && n.textContent !== txt) n.textContent = txt; };
   set('#setTitle', stx('title'));
+  set('#setLangLbl', stx('lang')); set('#setLangSub', stx('langSub'));
+  const langSeg = $('#setLangSeg');
+  if (langSeg) {
+    langSeg.setAttribute('aria-label', stx('langAria'));
+    $$('#setLangSeg button').forEach((b) => {
+      const on = b.dataset.setlang === I18N.lang;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  set('#setMuteLbl', stx('mute')); set('#setMuteSub', stx('muteSub'));
+  const muteBtn = $('#setMute');
+  if (muteBtn) {
+    muteBtn.classList.toggle('on', !!Sound.muted);
+    muteBtn.setAttribute('aria-checked', Sound.muted ? 'true' : 'false');
+  }
+  set('#setMuteTx', Sound.muted ? stx('muteOn') : stx('muteOff'));
   set('#setBgmLbl', stx('bgm')); set('#setBgmSub', stx('bgmSub'));
   set('#setSfxLbl', stx('sfx')); set('#setSfxSub', stx('sfxSub'));
   set('#setQualLbl', stx('qual')); set('#setQualSub', stx('qualSub'));
@@ -22490,6 +22486,22 @@ function setLowSpec(on) {
     : I18N.L('저사양 모드 꺼짐', 'Low-spec mode OFF'), 'good');
 }
 function bindSettingsUI() {
+  /* v7.11 — 언어: 설정 창에서 바로 바꾸면 전체 UI(설정 창 포함)에 즉시 반영·저장 */
+  $$('#setLangSeg button').forEach((b) => b.addEventListener('click', () => {
+    const want = b.dataset.setlang === 'ko' ? 'ko' : 'en';
+    try { Sound.init(); } catch (e) {}
+    if (I18N.lang !== want) I18N.setLang(want);
+    else renderSettings();
+    try { Sound.ui(); } catch (e) {}
+  }));
+  /* v7.11 — 음소거: 바깥 스피커 버튼을 대신하는 유일한 소리 켜기/끄기 */
+  const muteBtn = $('#setMute');
+  if (muteBtn) muteBtn.addEventListener('click', () => {
+    try { Sound.init(); Sound.setMuted(!Sound.muted); } catch (e) {}
+    renderSettings();
+    try { Sound.ui(); } catch (e) {}
+    toast(Sound.muted ? I18N.L('소리를 껐어요', 'Sound off') : I18N.L('소리를 켰어요', 'Sound on'));
+  });
   const bgm = $('#setBgm');
   if (bgm) bgm.addEventListener('input', (e) => {
     SETTINGS.bgm = clamp(Math.round(Number(e.target.value) || 0), 0, 100);
@@ -22532,7 +22544,7 @@ function bindSettingsUI() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.10';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.11';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -22881,7 +22893,7 @@ function boot() {
   });
   const roomCode = new URLSearchParams(location.search).get('room');
   if (roomCode) { G.mode = 'online_duel'; NET.opt = '1v1'; G.duelOpt = '1v1'; }
-  setIcon($('#soundBtn'), Sound.muted ? 'speakerOff' : 'speaker', 14);
+  /* v7.11 — 스피커 버튼은 설정 창(setMute)으로 이동 */
   /* itch.io iframe 크기가 바뀌어도 캔버스·카메라가 정확히 따라가게 */
   let fitRaf = 0;
   const fitViewport = () => {
@@ -22931,7 +22943,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.10',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.11',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
@@ -24354,6 +24366,8 @@ window.__fps = {
       if (typeof o.sfx === 'number') { SETTINGS.sfx = clamp(Math.round(o.sfx), 0, 100); const el = $('#setSfx'); if (el) el.value = SETTINGS.sfx; }
       if (typeof o.quality === 'string') { applyQuality(o.quality); SETTINGS.quality = currentQuality; }
       if (typeof o.lowSpec === 'boolean') setLowSpec(o.lowSpec);
+      if (typeof o.lang === 'string') I18N.setLang(o.lang === 'ko' ? 'ko' : 'en');
+      if (typeof o.mute === 'boolean') { try { Sound.init(); Sound.setMuted(!!o.mute); } catch (e) {} }
       try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
       try { saveSettings(); } catch (e) {}
       try { renderSettings(); } catch (e) {}
@@ -24366,6 +24380,7 @@ window.__fps = {
     try { audio = { vol: Sound.volumes, gains: Sound.gains, ctx: Sound.ctxState() }; } catch (e) {}
     return {
       bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: !!SETTINGS.lowSpec,
+      lang: I18N.lang, muted: (() => { try { return Sound.muted; } catch (e) { return null; } })(),
       dpr: renderer.getPixelRatio(), specDpr: Q.dpr, shadows: renderer.shadowMap.enabled,
       panelOpen: !!(SET_OPEN && $('#settings') && !$('#settings').classList.contains('hidden')),
       audio,
