@@ -658,6 +658,115 @@
     body.inLobby #verBanner.show{transform:translateY(0);}
   }
 
+  /* ================= v7.12 출석 보상 · 미션 ================= */
+  #quest{position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;
+    padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
+    background:rgba(2,5,10,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #quest.hidden{display:none !important;}
+  .qBox{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(24,19,42,.985),rgba(6,10,20,.99));border:1px solid rgba(255,192,61,.34);
+    box-shadow:0 26px 70px rgba(0,0,0,.72),inset 0 0 46px rgba(255,192,61,.05);}
+  .qHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,192,61,.2);
+    background:linear-gradient(90deg,rgba(255,192,61,.14),transparent 70%);flex:none;}
+  .qHead .qIco{display:flex;color:#ffd166;flex:none;}
+  .qHead h3{margin:0;font-size:14.5px;font-weight:900;color:#fff3d6;flex:0 1 auto;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .qStreak{flex:none;margin-left:auto;margin-right:4px;font-size:10px;font-weight:900;color:#ffd166;
+    border:1px solid rgba(255,192,61,.42);background:rgba(255,192,61,.12);padding:4px 8px;border-radius:999px;white-space:nowrap;}
+  .qTabs{display:flex;gap:6px;padding:8px 12px 0;flex:none;}
+  .qTab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 8px;border-radius:11px 11px 0 0;
+    border:1px solid rgba(120,150,180,.28);border-bottom:none;background:rgba(255,255,255,.03);color:#a9c2d8;
+    font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .qTab small{font-size:9px;font-weight:800;color:#7d9ab4;}
+  .qTab.on{background:linear-gradient(180deg,rgba(255,192,61,.2),rgba(255,192,61,.05));border-color:rgba(255,192,61,.6);color:#fff3d6;}
+  .qTab.on small{color:#e8c07a;}
+  .qBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    touch-action:pan-y;padding:10px 12px;border-top:1px solid rgba(255,192,61,.22);}
+  .qPane{display:flex;flex-direction:column;gap:9px;}
+  .qPane.hidden{display:none !important;}
+  .qDayGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+  .qDay{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:11px;min-width:0;
+    border:1px solid rgba(120,150,180,.26);background:rgba(255,255,255,.035);}
+  .qDayTop{font-size:8.5px;font-weight:900;letter-spacing:.04em;color:#8fb0c8;white-space:nowrap;}
+  .qDayTop i{color:#ffd166;font-style:normal;}
+  .qDayRw{display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:0;}
+  .qDayRw b{font-size:11px;font-weight:900;color:#ffe6a3;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .qDayRw small{font-size:7.5px;font-weight:800;color:#9fd0ff;white-space:nowrap;}
+  .qDaySt{font-size:8px;font-weight:900;color:#7d9ab4;white-space:nowrap;}
+  .qDaySp{font-size:7px;font-weight:900;color:#ffd166;letter-spacing:.02em;}
+  .qDay.done{border-color:rgba(77,255,158,.5);background:rgba(77,255,158,.1);}
+  .qDay.done .qDaySt{color:#8dffc0;}
+  .qDay.now{border-color:rgba(255,192,61,.9);background:linear-gradient(180deg,rgba(255,192,61,.28),rgba(255,192,61,.08));
+    box-shadow:0 0 0 1px rgba(255,192,61,.35),0 0 18px rgba(255,192,61,.3);}
+  .qDay.now .qDaySt{color:#ffe9ae;}
+  .qDay.next{border-color:rgba(56,232,255,.5);background:rgba(56,232,255,.09);}
+  .qDay.next .qDaySt{color:#9fe8ff;}
+  .qDay.lock{opacity:.6;}
+  .qClaimRow{display:flex;align-items:center;gap:9px;}
+  .qTimer{flex:1 1 auto;min-width:0;font-size:11px;font-weight:800;color:#b9d6ea;}
+  .qTimer b{color:#ffe6a3;font-variant-numeric:tabular-nums;font-size:12.5px;}
+  .qTimer b.ok{color:#8dffc0;}
+  .qClaimBtn{flex:0 0 auto;padding:9px 16px;font-size:12.5px;border-radius:11px;opacity:.55;}
+  .qClaimBtn.ready{opacity:1;}
+  .qNote{font-size:9.6px;line-height:1.55;color:#93b8d4;font-weight:700;}
+  .qBreak{font-size:9.8px;line-height:1.45;font-weight:800;color:#ffc46b;background:rgba(255,120,60,.1);
+    border:1px solid rgba(255,140,80,.3);border-radius:9px;padding:6px 9px;}
+  .qBreak.hidden{display:none !important;}
+  .qSec{display:flex;flex-direction:column;gap:6px;}
+  .qSecH{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+  .qSecH b{font-size:12px;font-weight:900;color:#eafcff;}
+  .qSecH span{font-size:9.5px;font-weight:800;color:#8fb6d8;}
+  .qList{display:flex;flex-direction:column;gap:6px;}
+  .qCard{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:11px;
+    border:1px solid rgba(120,150,180,.24);background:rgba(255,255,255,.035);}
+  .qCard.ready{border-color:rgba(255,192,61,.62);background:linear-gradient(90deg,rgba(255,192,61,.14),rgba(255,192,61,.03));}
+  .qCard.claimed{opacity:.66;border-color:rgba(77,255,158,.36);}
+  .qCTop{display:flex;align-items:center;gap:8px;}
+  .qCTop b{flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:900;color:#eafcff;line-height:1.25;}
+  .qCRw{flex:none;font-size:10px;font-weight:900;color:#ffd166;white-space:nowrap;}
+  .qCRw i{font-style:normal;color:#9fd0ff;}
+  .qBar{height:5px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;}
+  .qBar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38e8ff,#7dffc0);transition:width .25s;}
+  .qCard.ready .qBar i{background:linear-gradient(90deg,#ffd166,#ff9a3d);}
+  .qCBot{display:flex;align-items:center;gap:8px;}
+  .qCProg{flex:1 1 auto;font-size:9.5px;font-weight:800;color:#9fbdd6;font-variant-numeric:tabular-nums;}
+  .qCGo{flex:none;padding:5px 12px;border-radius:9px;border:1px solid rgba(255,192,61,.6);background:rgba(255,192,61,.18);
+    color:#fff3d6;font-size:10.5px;font-weight:900;cursor:pointer;white-space:nowrap;}
+  .qCGo:disabled{border-color:rgba(120,150,180,.28);background:rgba(255,255,255,.05);color:#7d9ab4;cursor:default;}
+  .qCGo[data-ready="1"]{animation:qPulse2 1.8s ease-in-out infinite;}
+  @keyframes qPulse2{0%,100%{box-shadow:0 0 0 0 rgba(255,192,61,0)}50%{box-shadow:0 0 0 3px rgba(255,192,61,.32)}}
+  /* 홈 출석·미션 카드 · 대기장 칩 배지 */
+  .questHero{display:flex;align-items:center;gap:10px;width:100%;margin:10px 0 2px;padding:10px 12px;border-radius:13px;
+    cursor:pointer;text-align:left;border:1px solid rgba(255,192,61,.5);
+    background:linear-gradient(100deg,rgba(58,44,18,.92),rgba(24,18,8,.94));color:#ffe9ae;
+    box-shadow:0 8px 22px rgba(0,0,0,.42),0 0 22px rgba(255,192,61,.12);}
+  .questHero:active{transform:scale(.99);}
+  .questHero .qhIco{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;
+    background:rgba(255,192,61,.18);color:#ffd166;}
+  .questHero .qhTxt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .questHero .qhTxt b{font-size:12.5px;font-weight:900;letter-spacing:.02em;}
+  .questHero .qhTxt small{font-size:9.8px;font-weight:800;color:#d9b978;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .questHero .qhGo{flex:none;font-size:13px;font-weight:900;color:#ffd166;}
+  .qBadge{display:none;flex:none;width:9px;height:9px;border-radius:50%;background:#ff3d5f;
+    box-shadow:0 0 0 2px rgba(255,61,95,.25),0 0 10px rgba(255,61,95,.8);}
+  .qBadge.on{display:block;animation:qDot 1.4s ease-in-out infinite;}
+  @keyframes qDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.24);opacity:.7}}
+  @media (max-height:430px){
+    html body #quest{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);}
+    .qBox{width:min(700px,100%);}
+    .qHead{padding:6px 10px;gap:6px;} .qHead h3{font-size:12.5px;} .qStreak{font-size:8.5px;padding:3px 6px;letter-spacing:-.02em;}
+    .qTabs{padding:5px 9px 0;gap:5px;} .qTab{padding:4px 6px;font-size:11px;} .qTab small{font-size:8px;}
+    .qBody{padding:8px 9px 7px;} .qPane{gap:6px;}
+    .qDayGrid{gap:4px;} .qDay{padding:4px 2px 3px;border-radius:9px;gap:1px;}
+    .qDayTop{font-size:7.5px;} .qDayRw b{font-size:9.5px;} .qDayRw small{font-size:6.5px;} .qDaySt{font-size:7px;}
+    .qClaimRow{gap:7px;} .qTimer{font-size:10px;} .qTimer b{font-size:11px;}
+    .qClaimBtn{padding:7px 12px;font-size:11.5px;}
+    .qNote{display:none;}
+    .qBreak{font-size:9px;padding:4px 7px;}
+    .qCard{padding:6px 8px;gap:4px;} .qCTop b{font-size:10.5px;} .qCRw{font-size:9px;}
+    .qCGo{padding:4px 10px;font-size:10px;} .qSecH b{font-size:11px;} .qSecH span{font-size:9px;}
+  }
+
   /* death glitch */
   #deathFx{position:fixed;inset:0;z-index:18;pointer-events:none;opacity:0;transition:opacity .12s;overflow:hidden;}
   #deathFx.on{opacity:1;}
@@ -1931,6 +2040,12 @@ body.touch #closetBtn{padding:8px 12px}
       <span class="pbSub">ENTER LOBBY</span>
     </button>
     <div id="homePlayHint">로그인하면 바로 게임을 시작할 수 있어요</div>
+    <button class="questHero" id="homeQuestBtn" aria-label="출석 보상과 미션">
+      <span class="qhIco" data-icon="gift" data-size="17"></span>
+      <span class="qhTxt"><b id="homeQuestTitle">출석 보상 · 미션</b><small id="homeQuestSub">로그인하면 출석 보상과 미션을 받을 수 있어요</small></span>
+      <span class="qBadge" id="qBadgeHome"></span>
+      <span class="qhGo" aria-hidden="true">→</span>
+    </button>
     <div class="cloudRow">
       <span class="cloudNote" id="cloudNoteHome">닉네임 + 비밀번호로 서버에 저장돼요</span>
     </div>
@@ -1965,6 +2080,9 @@ body.touch #closetBtn{padding:8px 12px}
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
+    <button class="topChip" id="missionBtn" title="출석 보상 · 미션 (Rewards &amp; Missions)" aria-label="출석 보상과 미션">
+      <i data-icon="gift" data-size="13"></i><span id="missionTx">미션</span><b class="qBadge" id="qBadgeLobby"></b>
+    </button>
     <button class="topChip setGearBtn" id="settingsLobbyBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="16"></i></button>
   </div>
 
@@ -2295,6 +2413,44 @@ body.touch #closetBtn{padding:8px 12px}
   </div>
 </div>
 
+<!-- ================= v7.12 출석 보상 · 미션 ================= -->
+<div id="quest" class="hidden" role="dialog" aria-modal="true" aria-labelledby="questTitle">
+  <div class="qBox">
+    <div class="qHead">
+      <span class="qIco" data-icon="gift" data-size="16"></span>
+      <h3 id="questTitle">출석 보상 · 미션</h3>
+      <span class="qStreak" id="qStreak">아직 시작 전</span>
+      <button class="setX" id="questX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
+    </div>
+    <div class="qTabs" role="tablist">
+      <button class="qTab on" data-qt="daily" role="tab" aria-selected="true"><span id="qTabDailyTx">출석 보상</span><small id="qTabDailyNote">Day 1</small></button>
+      <button class="qTab" data-qt="mission" role="tab" aria-selected="false"><span id="qTabMissTx">미션</span><small id="qTabMissNote">0/5 수령</small></button>
+    </div>
+    <div class="qBody">
+      <div class="qPane" id="qPaneDaily">
+        <div class="qDayGrid" id="qDayGrid"></div>
+        <div class="qClaimRow">
+          <div class="qTimer" id="qTimer">다음 보상까지 <b>00:00:00</b></div>
+          <button class="primaryBtn qClaimBtn" id="qClaimBtn">받기</button>
+        </div>
+        <div class="qBreak hidden" id="qBreakNote"></div>
+        <div class="qNote" id="qAttNote">마지막 수령에서 24시간이 지나야 다음 보상을 받을 수 있어요. 48시간을 넘기면 연속 출석이 끊겨 Day 1부터 다시 시작합니다.</div>
+      </div>
+      <div class="qPane hidden" id="qPaneMission">
+        <div class="qSec">
+          <div class="qSecH"><b id="qDailyH">일일 미션</b><span id="qDailySub">매일 00:00 리셋 · 3개</span></div>
+          <div class="qList" id="qDailyList"></div>
+        </div>
+        <div class="qSec">
+          <div class="qSecH"><b id="qWeeklyH">주간 미션</b><span id="qWeeklySub">매주 월요일 00:00 리셋 · 2개</span></div>
+          <div class="qList" id="qWeeklyList"></div>
+        </div>
+        <div class="qNote" id="qPickNote">미션은 실제 플레이 기록으로 채워집니다 · 달성하면 수령 버튼이 켜져요</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ================= v7.9 새 버전 알림 ================= -->
 <div id="verBanner" role="status" aria-live="polite">
   <span class="vbIco" data-icon="bolt" data-size="13"></span>
@@ -2593,7 +2749,8 @@ const ICONS = {
   pause: '<rect x="7" y="5.2" width="3.4" height="13.6" rx="1"/><rect x="13.6" y="5.2" width="3.4" height="13.6" rx="1"/>',
   check: '<path d="M4.6 12.6 9.6 17.6 19.6 6.8"/>',
   rotate: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18.6h2.8"/>',
-  timer: '<circle cx="12" cy="13.2" r="7.4"/><path d="M12 9v4.4l2.9 1.9M9.6 2.6h4.8"/>'
+  timer: '<circle cx="12" cy="13.2" r="7.4"/><path d="M12 9v4.4l2.9 1.9M9.6 2.6h4.8"/>',
+  gift: '<path d="M3.4 11.4h17.2v9.2H3.4z"/><path d="M2.2 7.6h19.6v3.8H2.2z"/><path d="M12 7.6v13"/><path d="M12 7.6c-1.1-3.1-4.8-4.2-5.8-1.4-.6 1.6 1.4 1.4 5.8 1.4zM12 7.6c1.1-3.1 4.8-4.2 5.8-1.4.6 1.6-1.4 1.4-5.8 1.4z"/>'
 };
 function svgIcon(name, size, cls) {
   const s = size || 14;
@@ -5638,6 +5795,7 @@ function addXP(n) {
   if (!acc || !amt) return null;
   acc.level = accountLevel(acc);
   acc.xp = accountXp(acc) + amt;
+  try { if (!QXP.off) questBump('xpEarned', amt); } catch (e) {}
   if (G.phase !== 'lobby' && G.phase !== 'home') G.runXp = (G.runXp || 0) + amt;
   let ups = 0;
   while (acc.xp >= xpNeedFor(acc.level)) {
@@ -6113,6 +6271,641 @@ function ensureOutfitThumbs(cb) {
 }
 
 /* ============================================================
+   v7.12 — 출석 보상(7일) · 일일 미션 3 + 주간 미션 2 (미션 풀 50종)
+   · 출석: 마지막 수령에서 정확히 24시간 뒤 다음 Day 수령,
+           24시간 + 24시간(유예) = 48시간을 넘기면 Day 1 로 초기화
+   · 일일 미션: 매일 00:00(로컬) 새로 3개 · 주간 미션: 매주 월요일 00:00 새로 2개
+   · 모든 미션은 실제 플레이 카운터와 1:1 로 연결된다 (더미 없음)
+   ============================================================ */
+const ATT_MS = 86400000;
+const ATT_BREAK_MS = 48 * 3600000;
+const ATT_REWARDS = [
+  { coin: 150, xp: 0 },
+  { coin: 200, xp: 40 },
+  { coin: 250, xp: 0 },
+  { coin: 300, xp: 60 },
+  { coin: 350, xp: 0 },
+  { coin: 400, xp: 80 },
+  { coin: 800, xp: 150, special: true }
+];
+const QUEST_DEFS = [];
+function qdef(pool, id, metric, target, coin, xp, ko, en) {
+  QUEST_DEFS.push({ id, pool, metric, target, coin, xp, ko, en });
+}
+/* ---------------- 일일 미션 35종 ---------------- */
+qdef('d', 'd_kill20', 'kills', 20, 150, 40, '적 20명 처치', 'Eliminate 20 enemies');
+qdef('d', 'd_kill50', 'kills', 50, 300, 70, '적 50명 처치', 'Eliminate 50 enemies');
+qdef('d', 'd_boss1', 'bossKills', 1, 250, 60, '보스 1회 격파', 'Defeat 1 boss');
+qdef('d', 'd_wave5', 'wavesCleared', 5, 200, 50, '웨이브 5회 클리어', 'Clear 5 waves');
+qdef('d', 'd_wave12', 'wavesCleared', 12, 350, 80, '웨이브 12회 클리어', 'Clear 12 waves');
+qdef('d', 'd_range1', 'rangeRuns', 1, 100, 30, '사격장 1판 완료', 'Finish 1 range session');
+qdef('d', 'd_range700', 'rangeScore700', 1, 250, 60, '사격장 한 판 700점', 'Score 700 in one range session');
+qdef('d', 'd_rangehit60', 'rangeHits', 60, 200, 45, '사격장 명중 60회', 'Land 60 range hits');
+qdef('d', 'd_battle1', 'battleRuns', 1, 120, 30, '배틀 1판 완료', 'Finish 1 battle match');
+qdef('d', 'd_surv1', 'survivalRuns', 1, 120, 30, '서바이벌 1판 완료', 'Finish 1 survival run');
+qdef('d', 'd_surv60', 'survSeconds', 60, 200, 45, '서바이벌 누적 60초', 'Survive 60 seconds in total');
+qdef('d', 'd_surv180', 'survRun180', 1, 300, 70, '서바이벌 한 판 3분', 'Survive 3 minutes in one run');
+qdef('d', 'd_duel1', 'duelRuns', 1, 150, 40, 'AI 대전 1판 완료', 'Finish 1 AI duel');
+qdef('d', 'd_duelwin', 'duelWins', 1, 300, 75, 'AI 대전 승리', 'Win 1 AI duel');
+qdef('d', 'd_coin500', 'coinsEarned', 500, 200, 40, '코인 500 획득', 'Earn 500 coins');
+qdef('d', 'd_coin1500', 'coinsEarned', 1500, 400, 90, '코인 1,500 획득', 'Earn 1,500 coins');
+qdef('d', 'd_up3', 'upgradesBought', 3, 150, 40, '업그레이드 3회 구매', 'Buy 3 upgrades');
+qdef('d', 'd_up8', 'upgradesBought', 8, 300, 70, '업그레이드 8회 구매', 'Buy 8 upgrades');
+qdef('d', 'd_slide3', 'slideKills', 3, 250, 60, '슬라이드 중 3명 처치', 'Kill 3 enemies while sliding');
+qdef('d', 'd_air3', 'airKills', 3, 250, 60, '점프 중 3명 처치', 'Kill 3 enemies while airborne');
+qdef('d', 'd_long5', 'longKills', 5, 250, 60, '25m 밖에서 5명 처치', 'Kill 5 enemies from 25m or more');
+qdef('d', 'd_close5', 'closeKills', 5, 200, 50, '6m 안에서 5명 처치', 'Kill 5 enemies within 6m');
+qdef('d', 'd_shotgun10', 'shotgunKills', 10, 250, 60, '샷건으로 10명 처치', 'Get 10 shotgun kills');
+qdef('d', 'd_sniper5', 'sniperKills', 5, 250, 60, '스나이퍼로 5명 처치', 'Get 5 sniper kills');
+qdef('d', 'd_multi3', 'multiKills', 3, 250, 60, '2.5초 안에 2킬 3회', 'Land 3 rapid double kills');
+qdef('d', 'd_wavekill15', 'waveKills15', 1, 300, 70, '한 웨이브에서 15명 처치', 'Kill 15 enemies in one wave');
+qdef('d', 'd_nodeath3', 'noDeathWaves', 3, 300, 70, '피해 없이 웨이브 3회 클리어', 'Clear 3 waves without taking damage');
+qdef('d', 'd_hard1', 'hardRuns', 1, 350, 80, '어려움 난이도 1판 완료', 'Finish 1 match on Hard');
+qdef('d', 'd_match3', 'matches', 3, 200, 45, '3판 완료', 'Finish 3 matches');
+qdef('d', 'd_match5', 'matches', 5, 350, 80, '5판 완료', 'Finish 5 matches');
+qdef('d', 'd_xp200', 'xpEarned', 200, 250, 50, '경험치 200 획득', 'Earn 200 XP');
+qdef('d', 'd_outfit1', 'outfitBuys', 1, 250, 50, '옷 1벌 구매', 'Buy 1 outfit piece');
+qdef('d', 'd_weapon1', 'weaponUnlocks', 1, 300, 60, '무기 1정 해금', 'Unlock 1 weapon');
+qdef('d', 'd_mapsnow', 'map_snow', 1, 250, 50, '설원 기지에서 1판', 'Play 1 match on Snow Base');
+qdef('d', 'd_maproof', 'map_rooftop', 1, 250, 50, '빌딩 옥상에서 1판', 'Play 1 match on Rooftop');
+/* ---------------- 주간 미션 15종 ---------------- */
+qdef('w', 'w_kill200', 'kills', 200, 1200, 250, '적 200명 처치', 'Eliminate 200 enemies');
+qdef('w', 'w_boss5', 'bossKills', 5, 1000, 220, '보스 5회 격파', 'Defeat 5 bosses');
+qdef('w', 'w_wave30', 'wavesCleared', 30, 900, 200, '웨이브 30회 클리어', 'Clear 30 waves');
+qdef('w', 'w_range5', 'rangeRuns', 5, 700, 150, '사격장 5판 완료', 'Finish 5 range sessions');
+qdef('w', 'w_range1000', 'rangeScore1000', 1, 1000, 220, '사격장 한 판 1,000점', 'Score 1,000 in one range session');
+qdef('w', 'w_surv300', 'survSeconds', 300, 800, 180, '서바이벌 누적 5분', 'Survive 5 minutes in total');
+qdef('w', 'w_duel5', 'duelRuns', 5, 800, 180, 'AI 대전 5판 완료', 'Finish 5 AI duels');
+qdef('w', 'w_win3', 'duelWins', 3, 1200, 260, 'AI 대전 3승', 'Win 3 AI duels');
+qdef('w', 'w_coin6000', 'coinsEarned', 6000, 1200, 250, '코인 6,000 획득', 'Earn 6,000 coins');
+qdef('w', 'w_up25', 'upgradesBought', 25, 800, 170, '업그레이드 25회 구매', 'Buy 25 upgrades');
+qdef('w', 'w_slide15', 'slideKills', 15, 900, 200, '슬라이드 중 15명 처치', 'Kill 15 enemies while sliding');
+qdef('w', 'w_air15', 'airKills', 15, 900, 200, '점프 중 15명 처치', 'Kill 15 enemies while airborne');
+qdef('w', 'w_hard5', 'hardRuns', 5, 1100, 230, '어려움 난이도 5판 완료', 'Finish 5 matches on Hard');
+qdef('w', 'w_nodeath10', 'noDeathWaves', 10, 1000, 210, '피해 없이 웨이브 10회 클리어', 'Clear 10 waves without damage');
+qdef('w', 'w_match20', 'matches', 20, 1000, 210, '20판 완료', 'Finish 20 matches');
+const QUEST_BY_ID = Object.create(null);
+QUEST_DEFS.forEach((d) => { QUEST_BY_ID[d.id] = d; });
+const questDefById = (id) => (id && QUEST_BY_ID[id]) || null;
+const QUEST_DAILY_COUNT = 3;
+const QUEST_WEEKLY_COUNT = 2;
+const QUEST_UI = { open: false, tab: 'daily', period: '' };
+const QK = { lastMs: 0, waveKills: 0, w15: false };
+const QXP = { off: false };
+
+/* ---------------- 날짜/주차 키 (로컬 시간) ---------------- */
+function questDayKey(d) {
+  const t = d ? new Date(d.getTime()) : new Date();
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+/* 월요일 00:00 이 시작하는 날짜 키 — 주간 리셋 기준 */
+function questWeekKey(d) {
+  const t = d ? new Date(d.getTime()) : new Date();
+  t.setHours(0, 0, 0, 0);
+  t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  return questDayKey(t);
+}
+function attHMS(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+}
+
+/* ---------------- 계정 상태 ---------------- */
+function questNormalize(a) {
+  if (!a || typeof a !== 'object') return a;
+  let q = a.quest;
+  if (!q || typeof q !== 'object' || Array.isArray(q)) q = a.quest = {};
+  if (!q.stats || typeof q.stats !== 'object' || Array.isArray(q.stats)) q.stats = {};
+  Object.keys(q.stats).forEach((k) => {
+    const n = Number(q.stats[k]);
+    q.stats[k] = Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  });
+  const normRun = (r, count) => {
+    const o = (r && typeof r === 'object' && !Array.isArray(r)) ? r : {};
+    o.key = typeof o.key === 'string' ? o.key : '';
+    o.ids = (Array.isArray(o.ids) ? o.ids : []).filter((id) => !!QUEST_BY_ID[id]).slice(0, count);
+    o.base = (o.base && typeof o.base === 'object' && !Array.isArray(o.base)) ? o.base : {};
+    o.claimed = (Array.isArray(o.claimed) ? o.claimed : []).filter((id) => o.ids.indexOf(id) >= 0);
+    o.done = (Array.isArray(o.done) ? o.done : []).filter((id) => o.ids.indexOf(id) >= 0);
+    return o;
+  };
+  q.daily = normRun(q.daily, QUEST_DAILY_COUNT);
+  q.weekly = normRun(q.weekly, QUEST_WEEKLY_COUNT);
+  const r = (q.reward && typeof q.reward === 'object' && !Array.isArray(q.reward)) ? q.reward : {};
+  const last = Number(r.lastClaimAt);
+  r.lastClaimAt = Number.isFinite(last) && last > 0 ? Math.round(last) : 0;
+  r.day = Math.max(0, Math.min(7, Math.round(Number(r.day) || 0)));
+  r.total = Math.max(0, Math.round(Number(r.total) || 0));
+  q.reward = r;
+  return a;
+}
+const questState = (acc) => (acc ? questNormalize(acc).quest : null);
+
+function questHash(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+/* 계정 + 기간으로 정해지는 고정 추첨 — 같은 날 새로고침해도 미션이 바뀌지 않는다 */
+function questPickIds(acc, pool, key, count) {
+  const salt = (acc && acc.id ? acc.id : 'guest') + '|' + pool + '|' + key;
+  return QUEST_DEFS.filter((d) => d.pool === pool)
+    .map((d) => ({ id: d.id, r: questHash(salt + '#' + d.id) }))
+    .sort((a, b) => (a.r - b.r) || (a.id < b.id ? -1 : 1))
+    .slice(0, count).map((o) => o.id);
+}
+function questAssign(q, pool, key, count, acc) {
+  const run = pool === 'd' ? q.daily : q.weekly;
+  const sameRun = run.key === key;
+  const keepClaimed = run.claimed.slice();
+  const ids = questPickIds(acc, pool, key, count);
+  run.key = key;
+  run.ids = ids;
+  run.base = {};
+  run.done = [];
+  ids.forEach((id) => {
+    const def = QUEST_BY_ID[id];
+    if (def) run.base[def.metric] = Math.max(0, Math.round(Number(q.stats[def.metric]) || 0));
+  });
+  run.claimed = sameRun ? keepClaimed.filter((id) => ids.indexOf(id) >= 0) : [];
+  return run;
+}
+/* 오늘/이번 주 배정을 보장한다 */
+function questEnsure(acc) {
+  if (!acc) return null;
+  const q = questNormalize(acc).quest;
+  const dk = questDayKey(), wk = questWeekKey();
+  if (q.daily.key !== dk || q.daily.ids.length !== QUEST_DAILY_COUNT) questAssign(q, 'd', dk, QUEST_DAILY_COUNT, acc);
+  if (q.weekly.key !== wk || q.weekly.ids.length !== QUEST_WEEKLY_COUNT) questAssign(q, 'w', wk, QUEST_WEEKLY_COUNT, acc);
+  return q;
+}
+function questRunOf(q, def) { return def.pool === 'd' ? q.daily : q.weekly; }
+function questProgressWith(q, run, def) {
+  const cur = Math.max(0, Math.round(Number(q.stats[def.metric]) || 0));
+  const base = Math.max(0, Math.round(Number(run.base[def.metric]) || 0));
+  return Math.max(0, cur - base);
+}
+function questProgress(acc, def) {
+  const q = questEnsure(acc);
+  return questProgressWith(q, questRunOf(q, def), def);
+}
+function questClaimableCount(acc) {
+  if (!acc) return 0;
+  const q = questEnsure(acc);
+  let n = 0;
+  [q.daily, q.weekly].forEach((run) => {
+    run.ids.forEach((id) => {
+      const def = QUEST_BY_ID[id];
+      if (def && run.claimed.indexOf(id) < 0 && questProgressWith(q, run, def) >= def.target) n++;
+    });
+  });
+  return n;
+}
+function questCheckDone(acc, q) {
+  [q.daily, q.weekly].forEach((run) => {
+    run.ids.forEach((id) => {
+      const def = QUEST_BY_ID[id];
+      if (!def || run.claimed.indexOf(id) >= 0 || run.done.indexOf(id) >= 0) return;
+      if (questProgressWith(q, run, def) < def.target) return;
+      run.done.push(id);
+      try { toast(I18N.L('미션 달성! ', 'Mission complete! ') + I18N.L(def.ko, def.en), 'good'); } catch (e) {}
+      try { Sound.buy(); } catch (e) {}
+    });
+  });
+}
+function questBump(metric, amount) {
+  const acc = currentAccount();
+  if (!acc || !metric) return 0;
+  const n = Math.max(0, Math.round(Number(amount) || 0));
+  if (!n) return 0;
+  const q = questEnsure(acc);
+  q.stats[metric] = Math.max(0, Math.round(Number(q.stats[metric]) || 0)) + n;
+  questCheckDone(acc, q);
+  try { saveDB(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+  return q.stats[metric];
+}
+/* 처치 1건 — 실제 무기/거리/슬라이드/점프/보스 여부를 그대로 기록 */
+function questOnKill(k) {
+  const acc = currentAccount();
+  if (!acc) return;
+  k = k || {};
+  const q = questEnsure(acc);
+  const add = (key, n) => { if (n) q.stats[key] = Math.max(0, Math.round(Number(q.stats[key]) || 0)) + n; };
+  add('kills', 1);
+  add('coinsEarned', Math.max(0, Math.round(Number(k.money) || 0)));
+  if (k.boss) add('bossKills', 1);
+  if (k.slide) add('slideKills', 1);
+  if (k.air) add('airKills', 1);
+  if (Number(k.dist) >= 25) add('longKills', 1);
+  if (Number(k.dist) > 0 && Number(k.dist) <= 6) add('closeKills', 1);
+  if (k.wid === 'shotgun') add('shotgunKills', 1);
+  if (k.wid === 'sniper') add('sniperKills', 1);
+  const ms = Date.now();
+  if (QK.lastMs && ms - QK.lastMs <= 2500) add('multiKills', 1);
+  QK.lastMs = ms;
+  QK.waveKills = (QK.waveKills || 0) + 1;
+  if (QK.waveKills >= 15 && !QK.w15) { QK.w15 = true; add('waveKills15', 1); }
+  questCheckDone(acc, q);
+  try { saveDB(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+}
+/* 판이 끝났을 때 — 모드별 완료·기록 미션 */
+function questOnRunEnd() {
+  const acc = currentAccount();
+  if (!acc) return;
+  const q = questEnsure(acc);
+  const add = (key, n) => { if (n) q.stats[key] = Math.max(0, Math.round(Number(q.stats[key]) || 0)) + n; };
+  add('matches', 1);
+  if (G.mode === 'range') {
+    add('rangeRuns', 1);
+    add('rangeHits', Math.max(0, Math.round(G.hits || 0)));
+    add('coinsEarned', Math.max(0, Math.round(G.runMoney || 0)));
+    if (G.score >= 700) add('rangeScore700', 1);
+    if (G.score >= 1000) add('rangeScore1000', 1);
+  } else if (G.mode === 'survival') {
+    add('survivalRuns', 1);
+    add('survSeconds', Math.max(0, Math.round(G.survT || 0)));
+    if (G.survT >= 180) add('survRun180', 1);
+  } else if (G.mode === 'battle') {
+    add('battleRuns', 1);
+  }
+  if (G.diff === 'hard') add('hardRuns', 1);
+  if (G.mapId === 'snow') add('map_snow', 1);
+  if (G.mapId === 'rooftop') add('map_rooftop', 1);
+  questCheckDone(acc, q);
+  try { saveDB(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+}
+function questOnDuelEnd(won) {
+  const acc = currentAccount();
+  if (!acc) return;
+  const q = questEnsure(acc);
+  const add = (key, n) => { if (n) q.stats[key] = Math.max(0, Math.round(Number(q.stats[key]) || 0)) + n; };
+  add('matches', 1);
+  add('duelRuns', 1);
+  if (won) add('duelWins', 1);
+  if (G.diff === 'hard') add('hardRuns', 1);
+  if (G.mapId === 'snow') add('map_snow', 1);
+  if (G.mapId === 'rooftop') add('map_rooftop', 1);
+  questCheckDone(acc, q);
+  try { saveDB(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+}
+
+/* ---------------- 출석 보상 ---------------- */
+function attState(acc, now) {
+  const q = questState(acc);
+  const r = q ? q.reward : { lastClaimAt: 0, day: 0, total: 0 };
+  const t = Number(now) || Date.now();
+  const last = Number(r.lastClaimAt) || 0;
+  const elapsed = last ? Math.max(0, t - last) : 0;
+  const broken = !!(last && elapsed > ATT_BREAK_MS);
+  const day = broken ? 0 : Math.min(7, Math.max(0, Math.round(Number(r.day) || 0)));
+  const ready = !last || elapsed >= ATT_MS;
+  const nextDay = (day % 7) + 1;
+  const remain = (!last || ready) ? 0 : Math.max(0, ATT_MS - elapsed);
+  const breakIn = (last && !broken) ? Math.max(0, ATT_BREAK_MS - elapsed) : 0;
+  return { last: last, elapsed: elapsed, broken: broken, day: day, ready: ready, nextDay: nextDay, remain: remain, breakIn: breakIn, total: Number(r.total) || 0 };
+}
+/* 48시간이 지나 연속이 끊긴 상태를 계정에 확정한다 */
+function attRefresh(acc) {
+  const q = questState(acc);
+  if (!q) return false;
+  const r = q.reward;
+  if (r.lastClaimAt && (Date.now() - r.lastClaimAt) > ATT_BREAK_MS && r.day !== 0) {
+    r.day = 0;
+    try { saveDB(); } catch (e) {}
+    return true;
+  }
+  return false;
+}
+/* 7일 보상의 특별 보상: 아직 없는 옷 1벌, 없으면 보너스 코인 */
+function attGift(acc) {
+  if (!acc) return null;
+  const pool = OUTFITS.filter((it) => it && ['hat', 'top', 'bottom'].indexOf(it.slot) >= 0 && it.set !== 'pickle' && !outfitOwned(acc, it.id) && outfitVisible(acc, it));
+  if (!pool.length) {
+    acc.money = Math.max(0, Math.round((Number(acc.money) || 0) + 400));
+    return { kind: 'coin', coin: 400 };
+  }
+  pool.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+  const it = pool[0];
+  if (!Array.isArray(acc.ownedOutfits)) acc.ownedOutfits = [];
+  acc.ownedOutfits.push(it.id);
+  return { kind: 'outfit', id: it.id, name: I18N.L(it.name, it.en || it.name) };
+}
+function attClaim() {
+  const acc = currentAccount();
+  if (!acc) return { ok: false, reason: 'no-account' };
+  attRefresh(acc);
+  const st = attState(acc);
+  if (!st.ready) {
+    try { toast(I18N.L('아직 다음 보상을 받을 수 없어요 · ', 'Next reward is not ready · ') + attHMS(st.remain), 'warn'); } catch (e) {}
+    return { ok: false, reason: 'wait', remain: st.remain };
+  }
+  const day = st.nextDay;
+  const rw = ATT_REWARDS[day - 1];
+  const q = questState(acc);
+  q.reward.lastClaimAt = Date.now();
+  q.reward.day = day;
+  q.reward.total = (Number(q.reward.total) || 0) + 1;
+  acc.money = Math.max(0, Math.round((Number(acc.money) || 0) + rw.coin));
+  if (rw.xp) { try { QXP.off = true; addXP(rw.xp); } catch (e) {} finally { QXP.off = false; } }
+  let gift = null;
+  if (day === 7) { try { gift = attGift(acc); } catch (e) { gift = null; } }
+  try { saveDB(); } catch (e) {}
+  try { Sound.buy(); } catch (e) {}
+  let msg = I18N.L('Day ' + day + ' 보상 · ', 'Day ' + day + ' reward · ') + '+' + fmt(rw.coin) + '₵' + (rw.xp ? ' +' + rw.xp + 'XP' : '');
+  if (gift && gift.kind === 'outfit') msg += I18N.L(' · ' + gift.name + ' 해금!', ' · ' + gift.name + ' unlocked!');
+  else if (gift && gift.kind === 'coin') msg += I18N.L(' · 특별 보너스 +' + fmt(gift.coin) + '₵', ' · bonus +' + fmt(gift.coin) + '₵');
+  try { toast(msg, 'good'); } catch (e) {}
+  try { bigMsg(I18N.L('출석 보상 Day ' + day, 'Daily reward Day ' + day), 1800); } catch (e) {}
+  try { renderQuest(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+  if (G.phase === 'home') { try { renderHome(); } catch (e) {} }
+  return { ok: true, day: day, coin: rw.coin, xp: rw.xp || 0, gift: gift, money: acc.money };
+}
+function questClaimMission(id) {
+  const acc = currentAccount();
+  if (!acc) return { ok: false, reason: 'no-account' };
+  const def = questDefById(id);
+  if (!def) return { ok: false, reason: 'unknown' };
+  const q = questEnsure(acc);
+  const run = questRunOf(q, def);
+  if (run.ids.indexOf(id) < 0) return { ok: false, reason: 'not-assigned' };
+  if (run.claimed.indexOf(id) >= 0) return { ok: false, reason: 'claimed' };
+  if (questProgressWith(q, run, def) < def.target) return { ok: false, reason: 'incomplete' };
+  run.claimed.push(id);
+  if (run.done.indexOf(id) < 0) run.done.push(id);
+  acc.money = Math.max(0, Math.round((Number(acc.money) || 0) + def.coin));
+  if (def.xp) { try { QXP.off = true; addXP(def.xp); } catch (e) {} finally { QXP.off = false; } }
+  try { saveDB(); } catch (e) {}
+  try { Sound.buy(); } catch (e) {}
+  try { toast(I18N.L('미션 보상 · ', 'Mission reward · ') + '+' + fmt(def.coin) + '₵ +' + def.xp + 'XP', 'good'); } catch (e) {}
+  try { renderQuest(); } catch (e) {}
+  try { questRefreshBadges(); } catch (e) {}
+  if (G.phase === 'home') { try { renderHome(); } catch (e) {} }
+  return { ok: true, coin: def.coin, xp: def.xp, money: acc.money };
+}
+
+/* ---------------- 화면 ---------------- */
+function questTitleText() { return I18N.L('출석 보상 · 미션', 'Daily Rewards · Missions'); }
+function renderAttGrid(acc, st) {
+  const grid = $('#qDayGrid');
+  if (!grid) return;
+  let html = '';
+  for (let d = 1; d <= 7; d++) {
+    const rw = ATT_REWARDS[d - 1] || { coin: 0 };
+    const done = d <= st.day;
+    const isNext = !done && d === st.nextDay;
+    const cls = done ? 'done' : (isNext ? (st.ready ? 'now' : 'next') : 'lock');
+    const badge = done ? I18N.L('수령 완료', 'Claimed')
+      : isNext ? (st.ready ? I18N.L('지금', 'NOW') : I18N.L('다음', 'NEXT'))
+        : I18N.L('잠김', 'Locked');
+    html += '<div class="qDay ' + cls + '">' +
+      '<div class="qDayTop">DAY ' + d + (rw.special ? ' <i>★</i>' : '') + '</div>' +
+      '<div class="qDayRw"><b>' + fmt(rw.coin) + '₵</b><small>' + (rw.xp ? '+' + rw.xp + ' XP' : I18N.L('코인', 'coins')) + '</small></div>' +
+      '<div class="qDaySt">' + badge + '</div>' +
+      (rw.special ? '<div class="qDaySp">' + I18N.L('특별 보상', 'BONUS') + '</div>' : '') +
+      '</div>';
+  }
+  grid.innerHTML = html;
+}
+function renderAttTimer(acc, st) {
+  const t = $('#qTimer');
+  if (t) {
+    if (st.ready) t.innerHTML = '<b class="ok">' + I18N.L('지금 받을 수 있어요!', 'Ready to claim!') + '</b>';
+    else t.innerHTML = I18N.L('다음 보상까지 ', 'Next reward in ') + '<b>' + attHMS(st.remain) + '</b>';
+  }
+  const btn = $('#qClaimBtn');
+  if (btn) {
+    btn.disabled = !st.ready;
+    btn.classList.toggle('ready', !!st.ready);
+    btn.textContent = st.ready ? I18N.L('Day ' + st.nextDay + ' 받기', 'Claim Day ' + st.nextDay) : I18N.L('대기 중', 'Waiting');
+  }
+  const note = $('#qAttNote');
+  if (note) {
+    note.textContent = I18N.L(
+      '마지막 수령에서 24시간이 지나야 다음 보상을 받을 수 있어요. 48시간을 넘기면 연속 출석이 끊겨 Day 1부터 다시 시작합니다.',
+      'The next reward unlocks 24 hours after the last claim. Miss 48 hours and the streak resets to Day 1.');
+  }
+  const brk = $('#qBreakNote');
+  if (brk) {
+    if (st.broken) {
+      brk.textContent = I18N.L('연속 출석이 끊겼어요 · Day 1부터 다시 시작합니다.', 'Streak broken · starting again from Day 1.');
+      brk.classList.remove('hidden');
+    } else if (st.last && !st.ready) {
+      brk.textContent = I18N.L('연속 출석 유지 기한까지 ' + attHMS(st.breakIn), 'Streak expires in ' + attHMS(st.breakIn));
+      brk.classList.remove('hidden');
+    } else {
+      brk.classList.add('hidden');
+    }
+  }
+}
+function questCardHTML(def, q) {
+  const run = questRunOf(q, def);
+  const prog = Math.min(def.target, questProgressWith(q, run, def));
+  const claimed = run.claimed.indexOf(def.id) >= 0;
+  const ok = prog >= def.target;
+  const pct = Math.max(0, Math.min(100, Math.round((prog / def.target) * 100)));
+  return '<div class="qCard ' + (claimed ? 'claimed' : ok ? 'ready' : '') + '" data-qid="' + def.id + '">' +
+    '<div class="qCTop"><b>' + escapeHTML(I18N.L(def.ko, def.en)) + '</b>' +
+    '<span class="qCRw">+' + fmt(def.coin) + '₵ <i>+' + def.xp + 'XP</i></span></div>' +
+    '<div class="qBar"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="qCBot"><span class="qCProg">' + fmt(prog) + ' / ' + fmt(def.target) + '</span>' +
+    '<button class="qCGo" data-qclaim="' + def.id + '"' + (claimed || !ok ? ' disabled' : ' data-ready="1"') + '>' +
+    (claimed ? I18N.L('수령 완료', 'Claimed') : ok ? I18N.L('수령', 'Claim') : I18N.L('진행 중', 'In progress')) +
+    '</button></div></div>';
+}
+function renderQuest() {
+  const box = $('#quest');
+  if (!box) return;
+  const acc = currentAccount();
+  if (!acc) { closeQuest(); return; }
+  const q = questEnsure(acc);
+  const st = attState(acc);
+  const setT = (sel, txt) => { const n = $(sel); if (n && n.textContent !== txt) n.textContent = txt; };
+  setT('#questTitle', questTitleText());
+  setT('#qTabDailyTx', I18N.L('출석 보상', 'Login Rewards'));
+  setT('#qTabMissTx', I18N.L('미션', 'Missions'));
+  const xBtn = $('#questX');
+  if (xBtn) { xBtn.setAttribute('aria-label', I18N.L('닫기', 'Close')); xBtn.setAttribute('title', I18N.L('닫기', 'Close')); }
+  $$('#quest .qTab').forEach((b) => b.classList.toggle('on', b.dataset.qt === QUEST_UI.tab));
+  const pd = $('#qPaneDaily'), pm = $('#qPaneMission');
+  if (pd) pd.classList.toggle('hidden', QUEST_UI.tab !== 'daily');
+  if (pm) pm.classList.toggle('hidden', QUEST_UI.tab !== 'mission');
+  setT('#qStreak', st.day > 0 ? I18N.L('연속 ' + st.day + '일', 'Streak ' + st.day + 'd') : I18N.L('아직 시작 전', 'Not started'));
+  const claimedN = q.daily.claimed.length + q.weekly.claimed.length;
+  setT('#qTabMissNote', I18N.L(claimedN + '/5 수령', claimedN + '/5 claimed'));
+  setT('#qTabDailyNote', st.ready ? I18N.L('받을 수 있어요', 'Ready') : 'Day ' + st.nextDay);
+  setT('#qDailyH', I18N.L('일일 미션', 'Daily missions'));
+  setT('#qDailySub', I18N.L('매일 00:00 리셋 · 3개', 'Resets daily at 00:00 · 3'));
+  setT('#qWeeklyH', I18N.L('주간 미션', 'Weekly missions'));
+  setT('#qWeeklySub', I18N.L('매주 월요일 00:00 리셋 · 2개', 'Resets Monday 00:00 · 2'));
+  setT('#qPickNote', I18N.L('미션은 실제 플레이 기록으로 채워집니다 · 달성하면 수령 버튼이 켜져요', 'Missions track your real play · the claim button turns on when complete'));
+  renderAttGrid(acc, st);
+  renderAttTimer(acc, st);
+  const dl = $('#qDailyList'), wl = $('#qWeeklyList');
+  if (dl) dl.innerHTML = q.daily.ids.map((id) => questCardHTML(QUEST_BY_ID[id], q)).join('');
+  if (wl) wl.innerHTML = q.weekly.ids.map((id) => questCardHTML(QUEST_BY_ID[id], q)).join('');
+}
+function openQuest(tab) {
+  const acc = currentAccount();
+  if (!acc) {
+    try { toast(I18N.L('로그인하면 출석 보상과 미션을 받을 수 있어요', 'Log in to collect daily rewards and missions'), 'warn'); } catch (e) {}
+    return false;
+  }
+  questEnsure(acc);
+  attRefresh(acc);
+  QUEST_UI.open = true;
+  QUEST_UI.tab = tab === 'mission' ? 'mission' : 'daily';
+  QUEST_UI.period = questDayKey() + '|' + questWeekKey();
+  const box = $('#quest');
+  if (box) box.classList.remove('hidden');
+  renderQuest();
+  try { Sound.init(); Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeQuest() {
+  QUEST_UI.open = false;
+  const box = $('#quest');
+  if (box) box.classList.add('hidden');
+}
+function questRefreshBadges() {
+  const acc = currentAccount();
+  let attReady = false, missionReady = 0;
+  if (acc) {
+    try { attReady = !!attState(acc).ready; } catch (e) {}
+    try { missionReady = questClaimableCount(acc); } catch (e) {}
+  }
+  const on = attReady || missionReady > 0;
+  ['#qBadgeHome', '#qBadgeLobby'].forEach((sel) => { const el = $(sel); if (el) el.classList.toggle('on', on); });
+  const title = $('#homeQuestTitle');
+  if (title) title.textContent = questTitleText();
+  const mtx = $('#missionTx');
+  if (mtx) mtx.textContent = I18N.L('미션', 'Missions');
+  const sub = $('#homeQuestSub');
+  if (sub) {
+    if (!acc) sub.textContent = I18N.L('로그인하면 출석 보상과 미션을 받을 수 있어요', 'Log in to collect daily rewards and missions');
+    else {
+      const st = attState(acc);
+      const parts = [];
+      if (st.ready) parts.push(I18N.L('Day ' + st.nextDay + ' 보상 받기', 'Day ' + st.nextDay + ' reward ready'));
+      else parts.push(I18N.L('다음 보상까지 ', 'Next reward in ') + attHMS(st.remain));
+      if (missionReady > 0) parts.push(I18N.L('미션 ' + missionReady + '개 수령 가능', missionReady + ' mission reward' + (missionReady > 1 ? 's' : '') + ' ready'));
+      sub.textContent = parts.join(' · ');
+    }
+  }
+  const mb = $('#homeQuestBtn');
+  if (mb) mb.setAttribute('aria-label', questTitleText());
+}
+function questTick() {
+  const acc = currentAccount();
+  if (!acc) return;
+  if (QUEST_UI.open) {
+    const st = attState(acc);
+    renderAttTimer(acc, st);
+    const q = questEnsure(acc);
+    const period = q.daily.key + '|' + q.weekly.key;
+    if (period !== QUEST_UI.period) { QUEST_UI.period = period; renderQuest(); }
+  } else if (!document.hidden) {
+    questRefreshBadges();
+  }
+}
+function bindQuestUI() {
+  const home = $('#homeQuestBtn');
+  if (home) home.addEventListener('click', () => { try { Sound.init(); Sound.ui(); } catch (e) {} openQuest('daily'); });
+  const lob = $('#missionBtn');
+  if (lob) lob.addEventListener('click', () => { try { Sound.init(); Sound.ui(); } catch (e) {} openQuest(QUEST_UI.tab || 'daily'); });
+  const x = $('#questX');
+  if (x) x.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeQuest(); });
+  const box = $('#quest');
+  if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeQuest(); });
+  $$('#quest .qTab').forEach((b) => b.addEventListener('click', () => {
+    QUEST_UI.tab = b.dataset.qt === 'mission' ? 'mission' : 'daily';
+    try { Sound.ui(); } catch (e) {}
+    renderQuest();
+  }));
+  const claim = $('#qClaimBtn');
+  if (claim) claim.addEventListener('click', () => { try { Sound.init(); Sound.ui(); } catch (e) {} attClaim(); });
+  const pane = $('#qPaneMission');
+  if (pane) pane.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-qclaim]');
+    if (!b || b.disabled) return;
+    try { Sound.ui(); } catch (e) {}
+    questClaimMission(b.dataset.qclaim);
+  });
+  window.addEventListener('spacefps:lang', () => { try { renderQuest(); questRefreshBadges(); } catch (e) {} });
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && QUEST_UI.open) closeQuest(); });
+  setInterval(() => { try { questTick(); } catch (e) {} }, 1000);
+  questRefreshBadges();
+}
+
+/* ---------------- 서버 계정 저장/복원 ---------------- */
+function questCloudData(acc) {
+  const q = questState(acc);
+  if (!q) return null;
+  return {
+    v: 1,
+    stats: q.stats,
+    daily: { key: q.daily.key, ids: q.daily.ids, base: q.daily.base, claimed: q.daily.claimed, done: q.daily.done },
+    weekly: { key: q.weekly.key, ids: q.weekly.ids, base: q.weekly.base, claimed: q.weekly.claimed, done: q.weekly.done },
+    reward: { lastClaimAt: q.reward.lastClaimAt, day: q.reward.day, total: q.reward.total },
+    at: Date.now()
+  };
+}
+function questCloudApply(acc, src) {
+  if (!acc || !src || typeof src !== 'object' || Array.isArray(src)) return;
+  const q = questState(acc);
+  if (!q) return;
+  if (src.stats && typeof src.stats === 'object' && !Array.isArray(src.stats)) {
+    Object.keys(src.stats).forEach((k) => {
+      const n = Number(src.stats[k]);
+      if (!Number.isFinite(n)) return;
+      q.stats[k] = Math.max(Math.round(Number(q.stats[k]) || 0), Math.round(Math.max(0, n)));
+    });
+  }
+  const r = src.reward;
+  if (r && typeof r === 'object') {
+    const last = Number(r.lastClaimAt) || 0;
+    const cur = Number(q.reward.lastClaimAt) || 0;
+    if (last > cur) {
+      q.reward.lastClaimAt = Math.round(last);
+      q.reward.day = Math.max(0, Math.min(7, Math.round(Number(r.day) || 0)));
+      q.reward.total = Math.max(Number(q.reward.total) || 0, Math.round(Number(r.total) || 0));
+    } else if (last === cur) {
+      q.reward.total = Math.max(Number(q.reward.total) || 0, Math.round(Number(r.total) || 0));
+    }
+  }
+  [['daily', 'd'], ['weekly', 'w']].forEach((pair) => {
+    const key = pair[0];
+    const s = src[key];
+    if (!s || typeof s !== 'object' || typeof s.key !== 'string' || !s.key) return;
+    const cur = q[key];
+    if (s.key > cur.key) {
+      cur.key = s.key;
+      cur.ids = (Array.isArray(s.ids) ? s.ids : []).filter((id) => !!QUEST_BY_ID[id]);
+      cur.base = (s.base && typeof s.base === 'object') ? Object.assign({}, s.base) : {};
+      cur.claimed = Array.isArray(s.claimed) ? s.claimed.slice() : [];
+      cur.done = Array.isArray(s.done) ? s.done.slice() : [];
+    } else if (s.key === cur.key) {
+      if (Array.isArray(s.claimed)) s.claimed.forEach((id) => { if (cur.claimed.indexOf(id) < 0) cur.claimed.push(id); });
+      if (Array.isArray(s.done)) s.done.forEach((id) => { if (cur.done.indexOf(id) < 0) cur.done.push(id); });
+      if (s.base && typeof s.base === 'object') {
+        Object.keys(s.base).forEach((m) => {
+          const b = Number(s.base[m]);
+          if (!Number.isFinite(b)) return;
+          const have = Number(cur.base[m]);
+          cur.base[m] = Number.isFinite(have) ? Math.min(have, Math.max(0, Math.round(b))) : Math.max(0, Math.round(b));
+        });
+      }
+    }
+  });
+  questNormalize(acc);
+}
+
+/* ============================================================
    ACCOUNTS (localStorage)
    ============================================================ */
 const DB_KEY = 'picklefps.v2.db';
@@ -6184,6 +6977,7 @@ function normalizeAccountRecord(a, i) {
   } else {
     a.cloud = null;
   }
+  try { questNormalize(a); } catch (e) {}
   return a;
 }
 const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1, bgm: 70, sfx: 85, lowSpec: false, settingsAt: 0 }, LS.getJSON(SET_KEY, {}));
@@ -6377,7 +7171,9 @@ function cloudAccountData(acc) {
     created: acc.created || Date.now(),
     savedAt: Date.now(),
     /* v7.9 — 설정(소리·화질·저사양)도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
-    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 }
+    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 },
+    /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
+    quest: questCloudData(acc)
   };
 }
 
@@ -6403,6 +7199,8 @@ function cloudApplyData(acc, data) {
     }
   } catch (e) {}
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+  /* v7.12 — 서버에 저장된 출석·미션 진행도 합치기 */
+  try { if (data.quest) questCloudApply(acc, data.quest); } catch (e) {}
   const addUnique = (list, ids) => {
     if (!Array.isArray(ids) || !Array.isArray(list)) return;
     ids.forEach((id) => { if (typeof id === 'string' && id && list.indexOf(id) < 0) list.push(id); });
@@ -11295,6 +12093,7 @@ function renderHome() {
     pb.setAttribute('aria-disabled', hasAcc ? 'false' : 'true');
     pb.title = hasAcc ? '' : '먼저 로그인해 주세요';
   }
+  try { questRefreshBadges(); } catch (e) {}
 }
 function escapeHTML(s) {
   return String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -11320,8 +12119,9 @@ function renderLobby() {
   $('#shopMoney').textContent = '₵ ' + fmt(acc.money);
   const lxi = accountXpInfo(acc);
   const llv = $('#lobbyLv'); if (llv) llv.textContent = 'LV.' + lxi.level;
-  const lxf = $('#lobbyXpFill'); if (lxf) lxf.style.width = lxi.pct + '%';
+  $('#lobbyXpFill').style.width = lxi.pct + '%';
   setSelfTag();
+  try { questRefreshBadges(); } catch (e) {}
 
   $$('.segBtn[data-mode]').forEach((b) => {
     b.classList.toggle('on', b.dataset.mode === G.mode);
@@ -11391,6 +12191,7 @@ function renderLobby() {
           acc.owned.push(w.id);
           acc.equipped = w.id;
           saveDB();
+          try { questBump('weaponUnlocks', 1); } catch (e) {}
           Sound.buy();
           toast(w.name + ' 구매 완료!', 'good');
           renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
@@ -15070,6 +15871,7 @@ function showcaseAction(pad) {
     askConfirm('무기를 구매할까요?', `${w.name} · ₵ ${fmt(w.price)} — 계정 돈에서 차감되고 계정에 영구 보관됩니다.`, () => {
       acc.money -= w.price; acc.owned.push(w.id); acc.equipped = w.id;
       saveDB(); Sound.buy(); toast(w.name + ' 구매 완료 · 장착했어요', 'good');
+      try { questBump('weaponUnlocks', 1); } catch (e) {}
       renderLobby(); updateLobbyStage(); refreshShowcaseCards(); refreshLobbyWeapon();
       if (TRAIN.inside) setTrainWeapon(w.id);
     }, '구매');
@@ -15199,6 +16001,7 @@ function buyOutfitPiece(id) {
     acc.ownedOutfits.push(it.id);
     acc.outfit[it.slot] = it.id;
     saveDB();
+    try { questBump('outfitBuys', 1); } catch (e) {}
     Sound.buy();
     toast(it.name + ' 구매 완료 · 바로 입었어요', 'good');
     refreshWornOutfits();
@@ -18240,6 +19043,16 @@ function killEnemy(e) {
   G.gold += gold; G.runGold += gold;
   G.runMoney += money;
   addMoney(money);
+  try {
+    questOnKill({
+      dist: Math.hypot(e.pos.x - G.player.pos.x, e.pos.z - G.player.pos.z),
+      wid: (G.weapon && G.weapon.id) || '',
+      slide: (G.slideT || 0) > 0,
+      air: !!G.player && G.player.grounded === false,
+      boss: isBoss,
+      money: money
+    });
+  } catch (err) {}
   G.score += (isBoss ? 1200 : 100) + G.wave * 10;
   FX.popup(pos.clone().add(new THREE.Vector3(0.4, 0.4, 0)), '+' + fmt(money) + '₵', 'money');
   FX.popup(pos.clone().add(new THREE.Vector3(-0.4, 0.7, 0)), '+' + gold + ' ◆', 'gold');
@@ -18752,6 +19565,7 @@ function beginWave(n) {
   G.wave = n;
   G.waveState = 'active';
   G.killsThisWave = 0;
+  try { QK.lastMs = 0; QK.waveKills = 0; QK.w15 = false; G.waveHit = false; } catch (e) {}
   const bossWave = n % 5 === 0;
   const total = bossWave ? Math.min(12, 4 + Math.round(n * 0.7)) : Math.min(24, 3 + Math.round(n * 1.7));
   G.pendingSpawns = [];
@@ -18785,6 +19599,7 @@ function updateWave(dt) {
     bigMsg('다음 웨이브 준비…', 1600);
     Sound.waveClear();
     try { addXP(XP_WAVE); } catch (err) {}
+    try { questBump('wavesCleared', 1); if (!G.waveHit) questBump('noDeathWaves', 1); } catch (err) {}
     G.gold += 10 + G.wave * 5;
     G.runGold += 10 + G.wave * 5;
     FX.popup(playerEye().add(new THREE.Vector3(0, 0.6, 0)), '+' + (10 + G.wave * 5) + ' ◆ 보너스', 'gold');
@@ -20291,6 +21106,16 @@ function fighterDown(f, by) {
   if (by && (by.isPlayer || by.id === 'me') && !f.isPlayer) {
     try { playKillFxAt(accountKillFx(currentAccount()), f.pos.clone()); } catch (err) {}
     try { addXP(XP_KILL); } catch (err) {}
+    try {
+      questOnKill({
+        dist: (f.pos && G.player && G.player.pos) ? Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z) : 0,
+        wid: (by && by.wid) || (G.weapon && G.weapon.id) || '',
+        slide: (G.slideT || 0) > 0,
+        air: !!G.player && G.player.grounded === false,
+        boss: false,
+        money: 0
+      });
+    } catch (err) {}
   }
   const killer = by ? (fighterById(by.id) || (by.id ? by : null)) : null;
   if (killer && killer.id !== f.id) {
@@ -20833,6 +21658,7 @@ function endDuel(winner) {
   if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
   const me = localFighter();
   const won = !!(me && D.finalWinnerTeam !== null && D.finalWinnerTeam !== undefined && (D.freeForAll ? me.team === D.finalWinnerTeam : me.team === D.finalWinnerTeam));
+  try { questOnDuelEnd(won); } catch (e) {}
   /* v7.3 — 대전 보상: 완주 +30, 승리 +80 */
   try { addXP(XP_MATCH + (won ? XP_WIN : 0)); } catch (e) {}
   $('#hud').classList.remove('show', 'dim');
@@ -21562,6 +22388,7 @@ function damagePlayer(n, by) {
     return;
   }
   if (G.survState && G.survState.phase !== 'live') return;
+  if (G.mode === 'battle') G.waveHit = true;
   G.player.hp -= n;
   G.shake = Math.min(1, (G.shake || 0) + 0.4);
   flashDamage();
@@ -21677,6 +22504,7 @@ function clearMatchEntities() {
   if (world) { scene.remove(world.group); disposeObject(world.group); world = null; }
 }
 function prepareArena(mapId) {
+  try { closeQuest(); } catch (e) {}
   physWorldRef = null;
   try { cancelMapPreviews(); } catch (e) {}
   Sound.lobbyBgm(false);
@@ -21808,6 +22636,7 @@ function finalizeRun(finished, died) {
   }
   acc.plays = (acc.plays || 0) + 1;
   acc.kills = (acc.kills || 0) + G.kills;
+  try { questOnRunEnd(); } catch (e) {}
   if (!died) { try { addXP(XP_MATCH); } catch (e) {} }
   saveDB();
   G.lastResult = {
@@ -22004,6 +22833,7 @@ function buyGunUpgrade() {
   const c = gunCost();
   if (G.gold < c) { Sound.deny(); toast('에너지 부족 — ' + c + ' 필요', 'warn'); shakeUpgrade('#upGun'); return false; }
   G.gold -= c; G.gunLv++;
+  try { questBump('upgradesBought', 1); } catch (e) {}
   Sound.upgrade();
   FX.popup(playerEye().add(new THREE.Vector3(0, 0.4, 0)), '무기 Lv.' + G.gunLv, 'crit');
   toast('총 업그레이드 Lv.' + G.gunLv + ' · 피해 +' + (G.gunLv * 18) + '%', 'good');
@@ -22014,6 +22844,7 @@ function buyHpUpgrade() {
   const c = hpCost();
   if (G.gold < c) { Sound.deny(); toast('에너지 부족 — ' + c + ' 필요', 'warn'); shakeUpgrade('#upHp'); return false; }
   G.gold -= c; G.hpLv++;
+  try { questBump('upgradesBought', 1); } catch (e) {}
   G.player.maxHp += 30;
   G.player.hp = Math.min(G.player.maxHp, G.player.hp + 45);
   Sound.upgrade();
@@ -22544,7 +23375,7 @@ function bindSettingsUI() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.11';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.12';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -22743,6 +23574,7 @@ function wpnCardBuy() {
   if (acc.money < w.price) { Sound.deny(); toast('돈이 부족해요 · ₵ ' + fmt(w.price) + ' 필요', 'warn'); return; }
   acc.money -= w.price; acc.owned.push(w.id); acc.equipped = w.id;
   saveDB(); Sound.buy();
+  try { questBump('weaponUnlocks', 1); } catch (e) {}
   toast(w.name + ' 구매 완료 · 바로 장착했어요', 'good');
   renderLobby(); updateLobbyStage(); refreshShowcaseCards(); refreshLobbyWeapon();
   if (TRAIN.inside) setTrainWeapon(w.id);
@@ -22870,6 +23702,7 @@ function boot() {
   bindKillFxUI();
   setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
+  try { bindQuestUI(); } catch (e) { console.warn('[quest]', e); }
   renderHome();
   buildLobbyWorld();
   /* v7.7 — 첫 프레임 전에 셰이더를 미리 컴파일해 두어, 첫 화면이 어둡게 깜박이거나
@@ -22943,7 +23776,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.11',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.12',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
@@ -23344,7 +24177,8 @@ window.__fps = {
     if (!canUseWeapon(a, w)) return 'not-allowed';
     if (a.owned.includes(id)) return 'already-owned';
     if (a.money < w.price) return 'not-enough-money';
-    a.money -= w.price; a.owned.push(id); a.equipped = id; saveDB(); renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
+    a.money -= w.price; a.owned.push(id); a.equipped = id; saveDB();
+    try { questBump('weaponUnlocks', 1); } catch (e) {} renderLobby(); updateLobbyStage(); refreshLobbyWeapon();
     return 'bought';
   },
   equipWeapon(id) {
@@ -24395,6 +25229,73 @@ window.__fps = {
   stats() { return window.__renderStats || null; },
   settingsOpen() { openSettings(); return this.settingsState(); },
   settingsClose() { closeSettings(); return this.settingsState(); },
+  quest: {
+    defs() { return QUEST_DEFS.map((d) => ({ id: d.id, pool: d.pool, metric: d.metric, target: d.target, coin: d.coin, xp: d.xp, ko: d.ko, en: d.en })); },
+    counts() {
+      return {
+        total: QUEST_DEFS.length,
+        daily: QUEST_DEFS.filter((d) => d.pool === 'd').length,
+        weekly: QUEST_DEFS.filter((d) => d.pool === 'w').length,
+        metrics: Array.from(new Set(QUEST_DEFS.map((d) => d.metric))).length,
+        ids: Array.from(new Set(QUEST_DEFS.map((d) => d.id))).length
+      };
+    },
+    state() {
+      const a = currentAccount(); if (!a) return null;
+      const q = questEnsure(a);
+      const st = attState(a);
+      const pack = (run) => run.ids.map((id) => {
+        const d = QUEST_BY_ID[id];
+        return { id: id, ko: d.ko, en: d.en, metric: d.metric, target: d.target, prog: questProgressWith(q, run, d), claimed: run.claimed.indexOf(id) >= 0, done: run.done.indexOf(id) >= 0 };
+      });
+      return {
+        daily: { key: q.daily.key, list: pack(q.daily) },
+        weekly: { key: q.weekly.key, list: pack(q.weekly) },
+        att: st, stats: Object.assign({}, q.stats), reward: Object.assign({}, q.reward),
+        claimable: questClaimableCount(a), ui: { open: QUEST_UI.open, tab: QUEST_UI.tab }
+      };
+    },
+    bump(metric, n) { return questBump(metric, n || 1); },
+    kill(o) { questOnKill(o || {}); return true; },
+    claim(id) { return questClaimMission(id); },
+    claimAll() {
+      const a = currentAccount(); if (!a) return [];
+      const q = questEnsure(a); const out = [];
+      [].concat(q.daily.ids, q.weekly.ids).forEach((id) => {
+        const r = questClaimMission(id);
+        if (r && r.ok) out.push(id);
+      });
+      return out;
+    },
+    attClaim() { return attClaim(); },
+    attSet(o) {
+      const a = currentAccount(); if (!a) return null;
+      const q = questEnsure(a);
+      o = o || {};
+      if (o.lastClaimAt !== undefined) q.reward.lastClaimAt = Number(o.lastClaimAt) || 0;
+      if (o.day !== undefined) q.reward.day = Math.max(0, Math.min(7, Math.round(Number(o.day) || 0)));
+      if (o.total !== undefined) q.reward.total = Math.max(0, Math.round(Number(o.total) || 0));
+      saveDB();
+      try { renderQuest(); questRefreshBadges(); } catch (e) {}
+      return attState(a);
+    },
+    open(tab) { return openQuest(tab); },
+    close() { closeQuest(); return true; },
+    render() { try { renderQuest(); questRefreshBadges(); } catch (e) {} return true; },
+    dayKey(d) { return questDayKey(d ? new Date(d) : undefined); },
+    weekKey(d) { return questWeekKey(d ? new Date(d) : undefined); },
+    resetStats() {
+      const a = currentAccount(); if (!a) return null;
+      const q = questEnsure(a);
+      q.stats = {}; q.daily.base = {}; q.weekly.base = {};
+      saveDB(); try { renderQuest(); } catch (e) {}
+      return this.state();
+    },
+    badges() {
+      const h = $('#qBadgeHome'), l = $('#qBadgeLobby');
+      return { home: !!(h && h.classList.contains('on')), lobby: !!(l && l.classList.contains('on')), sub: (($('#homeQuestSub') || {}).textContent || '') };
+    }
+  },
   versionCheck: {
     state() {
       const el = $('#verBanner');
