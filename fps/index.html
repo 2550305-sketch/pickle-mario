@@ -1773,7 +1773,7 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="walletRow">
         <div class="chip" id="moneyChip"><span class="ic">₵</span><span id="moneyVal">0</span></div>
         <div class="chip" id="goldChip"><span class="ic" data-icon="bolt" data-size="13"></span><span id="goldVal">0</span></div>
-        <button id="settingsHudBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
+        <button id="settingsHudBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="17"></i></button>
         <button id="pauseBtn" aria-label="일시정지 — 여기서 대기장으로 나가요" title="일시정지 (Esc) — 대기장으로 나가기"><i data-icon="pause" data-size="14"></i><span class="pbTx"><i class="lk">일시정지</i><i class="le">PAUSE</i></span></button>
       </div>
       <div class="chip" id="mapChip" style="font-size:10px;padding:4px 9px;color:#9fc4e2;"><span id="mapChipVal">아레나</span></div>
@@ -1911,7 +1911,7 @@ body.touch #closetBtn{padding:8px 12px}
   <div class="homeInner">
     <div class="homeTop">
       <div class="brand">◈ SPACE ARCADE</div>
-      <button class="langBtn setGearBtn" id="settingsHomeBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
+      <button class="langBtn setGearBtn" id="settingsHomeBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="16"></i></button>
       <button class="langBtn" id="langHome" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div id="storeWarn" class="hidden">
@@ -1983,7 +1983,7 @@ body.touch #closetBtn{padding:8px 12px}
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
     <button class="langBtn" id="langLobby" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     <button class="topChip" id="soundBtn"><i data-icon="speaker" data-size="14"></i></button>
-    <button class="topChip setGearBtn" id="settingsLobbyBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
+    <button class="topChip setGearBtn" id="settingsLobbyBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="16"></i></button>
     <button class="topChip" id="qualBtn">높음</button>
   </div>
 
@@ -2217,7 +2217,7 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="settings">
       <label>감도 <input id="sens2" type="range" min="0.4" max="2.2" step="0.1" value="1" /></label>
       <button id="soundBtn2" class="ghostBtn"><i data-icon="speaker" data-size="13"></i> 소리</button>
-      <button id="settingsPauseBtn" class="ghostBtn setGearBtn"><i data-icon="sliders" data-size="13"></i> <span id="setPauseTx">설정</span></button>
+      <button id="settingsPauseBtn" class="ghostBtn setGearBtn"><i data-icon="gear" data-size="13"></i> <span id="setPauseTx">설정</span></button>
       <button class="langBtn wide" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div class="stats" id="pauseStats"></div>
@@ -2261,7 +2261,7 @@ body.touch #closetBtn{padding:8px 12px}
 <div id="settings" class="hidden" role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="setBox">
     <div class="setHead">
-      <span class="setIco" data-icon="sliders" data-size="16"></span>
+      <span class="setIco" data-icon="gear" data-size="16"></span>
       <h3 id="setTitle">설정</h3>
       <button class="setX" id="setX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
     </div>
@@ -2580,6 +2580,7 @@ const ICONS = {
   network: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c3.1 2.5 3.1 14.7 0 17.2M12 3.4c-3.1 2.5-3.1 14.7 0 17.2"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/>',
   sliders: '<path d="M3.5 7.5h9.5M18.5 7.5h2M3.5 16.5h4.5M13.5 16.5h7"/><circle cx="16" cy="7.5" r="2.2"/><circle cx="11" cy="16.5" r="2.2"/>',
+  gear: '<path d="M19.02 10.38 22.29 10.46 22.29 13.54 19.02 13.62 18.11 15.82 20.36 18.19 18.19 20.36 15.82 18.11 13.62 19.02 13.54 22.29 10.46 22.29 10.38 19.02 8.18 18.11 5.81 20.36 3.64 18.19 5.89 15.82 4.98 13.62 1.71 13.54 1.71 10.46 4.98 10.38 5.89 8.18 3.64 5.81 5.81 3.64 8.18 5.89 10.38 4.98 10.46 1.71 13.54 1.71 13.62 4.98 15.82 5.89 18.19 3.64 20.36 5.81 18.11 8.18Z"/><circle cx="12" cy="12" r="3.15"/>',
   store: '<path d="M3.6 9 5.2 4h13.6L20.4 9"/><path d="M4.6 9v10.4h14.8V9"/><path d="M3.6 9h16.8"/><path d="M9.6 19.4v-5.6h4.8v5.6"/>',
   hat: '<path d="M4.4 14.6h15.2"/><path d="M7 14.6 8.3 7.8c.2-1 1-1.6 2-1.6h3.4c1 0 1.8.6 2 1.6L17 14.6"/><path d="M10.2 14.6V11h3.6v3.6"/>',
   shirt: '<path d="M8.6 4.2 5 6.4v4l2.4.9V20h9.2v-8.7l2.4-.9v-4L15.4 4.2"/><path d="M8.6 4.2c0 1.9 1.5 3 3.4 3s3.4-1.1 3.4-3"/>',
@@ -10751,6 +10752,14 @@ const DIFF_INFO = {
   hard: { en: 'Hard', desc: '좀 많이 어렵게 · 보상 ×1.4', enDesc: 'Much harder · ×1.4 rewards', color: '#ff5d7f', icon: 'hazard' }
 };
 const diffNow = () => DIFFS[G.diff] || DIFFS.normal;
+/* v7.10 — 사격장(range) 난이도별 과녁: 크기·이동 속도·움직이는 과녁 비율·이동 폭 */
+const RANGE_DIFFS = {
+  easy:   { scale: 1.25, speed: 0.65, movePct: 20,  amp: 0.70, tipKo: '쉬움 · 과녁이 크고 천천히 움직여요', tipEn: 'Easy · bigger targets, slower movement' },
+  normal: { scale: 1.00, speed: 1.00, movePct: 34,  amp: 1.00, tipKo: '보통 · 기본 크기와 속도', tipEn: 'Normal · default size and speed' },
+  hard:   { scale: 0.72, speed: 1.55, movePct: 100, amp: 1.55, tipKo: '어려움 · 과녁이 작고 빠르게 움직여요', tipEn: 'Hard · smaller targets, faster movement' }
+};
+const rangeDiffNow = () => RANGE_DIFFS[G.diff] || RANGE_DIFFS.normal;
+const diffLabelNow = () => I18N.L(diffNow().label, (DIFF_INFO[G.diff] || DIFF_INFO.normal).en);
 
 /* ---------------- v4 mode helpers ---------------- */
 const MODE_INFO = {
@@ -17825,7 +17834,13 @@ function castShot(origin, dir) {
   for (const tg of G.targets) {
     if (!tg.alive) continue;
     const t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tg.pos.x, tg.pos.y, tg.pos.z, tg.radius);
-    if (t >= 0 && t < best.t) best = { t, type: 'target', obj: tg, head: false };
+    if (t >= 0 && t < best.t) {
+      /* v7.10 — 조준선이 과녁 중심에서 벗어난 거리 (불스아이 판정, 과녁 크기 배율 반영) */
+      const ox = tg.pos.x - origin.x, oy = tg.pos.y - origin.y, oz = tg.pos.z - origin.z;
+      const proj = ox * dir.x + oy * dir.y + oz * dir.z;
+      const off = Math.hypot(ox - dir.x * proj, oy - dir.y * proj, oz - dir.z * proj);
+      best = { t, type: 'target', obj: tg, head: false, off };
+    }
   }
   if (G.duel) {
     const me = localFighter();
@@ -17894,7 +17909,7 @@ function fireOnce(w) {
         o = end.clone().addScaledVector(dir, 0.25);
         continue;
       } else if (rtype === 'target') {
-        hitTarget(res.obj, end, w);
+        hitTarget(res.obj, end, w, res.off);
         break;
       } else if (rtype === 'fighter') {
         damageFighter(res.obj, w.dmg * (1 + 0.18 * G.gunLv) * (res.head ? 1.8 : 1), res.head, localFighter());
@@ -18645,8 +18660,9 @@ function splashDamage(pos, radius, dmg) {
 }
 
 /* ---------------- TARGETS (사격장) ---------------- */
-function buildTarget(pos) {
+function buildTarget(pos, scale) {
   const g = new THREE.Group();
+  const sc = scale || 1;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0x38e8ff }));
   g.add(ring);
   const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff3d7f }));
@@ -18657,19 +18673,29 @@ function buildTarget(pos) {
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ color: 0x081826, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
   back.position.z = 0.06; g.add(back);
   g.position.copy(pos);
+  if (sc !== 1) g.scale.setScalar(sc);   // v7.10 — 난이도별 과녁 크기 (히트박스도 같은 배율)
   scene.add(g);
-  return { model: g, ring, ring2, halo };
+  return { model: g, ring, ring2, halo, scale: sc };
 }
 function spawnTargets() {
   G.targets.forEach((t) => { if (t.model) { scene.remove(t.model); disposeObject(t.model); } });
   G.targets = [];
+  const rd = rangeDiffNow();
+  const scale = rd.scale;
+  const nSpots = world.targetSpots.length;
+  const movers = Math.max(0, Math.min(nSpots, Math.round(nSpots * rd.movePct / 100)));
+  const moveIdx = new Set();
+  for (let k = 0; k < movers; k++) moveIdx.add(Math.round(k * (nSpots - 1) / Math.max(1, movers - 1)));
   world.targetSpots.forEach((sp, i) => {
     const pos = new THREE.Vector3(sp.x, sp.y + (sp.ground || 0), sp.z);
-    const visuals = buildTarget(pos);
+    const visuals = buildTarget(pos, scale);
+    /* 쉬움 20% · 보통 34% · 어려움 100%만 움직인다 (정지 과녁은 amp 0) */
+    const moving = moveIdx.has(i);
     G.targets.push({
-      pos, baseY: pos.y, radius: 0.6, alive: true, respawn: 0,
+      pos, baseY: pos.y, homeX: pos.x, homeY: pos.y, homeZ: pos.z,
+      radius: 0.6 * scale, bullR: 0.2 * scale, scale, alive: true, respawn: 0,
       model: visuals.model, ring: visuals.ring, ring2: visuals.ring2, halo: visuals.halo,
-      phase: rand(0, 6.28), amp: i % 3 === 0 ? rand(0.25, 0.6) : 0, speed: rand(0.7, 1.5), aliveT: 0
+      phase: rand(0, 6.28), amp: moving ? rand(0.25, 0.6) * rd.amp : 0, speed: rand(0.7, 1.5) * rd.speed, aliveT: 0
     });
   });
 }
@@ -18679,17 +18705,21 @@ function updateTargets(dt) {
     if (!t.alive) continue;
     t.aliveT += dt;
     t.phase += dt * t.speed;
-    t.model.position.set(t.pos.x + Math.sin(t.phase * 0.7) * t.amp, t.baseY + Math.sin(t.phase) * t.amp * 0.7, t.pos.z);
+    /* v7.10 — 화면 위치와 레이캐스트 히트박스(t.pos)가 같은 지점을 가리키게 함께 옮긴다 */
+    const swingX = t.amp ? Math.sin(t.phase * 0.7) * t.amp : 0;
+    const swingY = t.amp ? Math.sin(t.phase) * t.amp * 0.7 : 0;
+    t.pos.set(t.homeX + swingX, t.homeY + swingY, t.homeZ);
+    t.model.position.copy(t.pos);
     t.model.rotation.y += dt * 0.9;
     t.model.rotation.x = Math.sin(t.phase * 0.5) * 0.15;
     const sc = 1 + Math.sin(t.phase * 2.2) * 0.05;
     t.ring.scale.setScalar(sc);
   }
 }
-function hitTarget(tg, point, w) {
+function hitTarget(tg, point, w, off) {
   if (!tg.alive) return;
-  const dist = point.distanceTo(tg.pos);
-  const bull = dist < 0.2;
+  const dist = off !== undefined ? off : point.distanceTo(tg.pos);
+  const bull = dist < (tg.bullR || 0.2);
   G.combo = Math.min(10, G.combo + 1);
   G.comboT = 2.6;
   G.bestCombo = Math.max(G.bestCombo, G.combo);
@@ -18709,9 +18739,11 @@ function hitTarget(tg, point, w) {
     if (G.phase !== 'playing' || G.mode !== 'range') return;
     tg.alive = true; tg.model.visible = true;
     tg.baseY = 1.15 + Math.random() * 2.2;
-    tg.pos.set(world.playerStart.x + rand(-9, 9), tg.baseY, world.playerStart.z - rand(4, 20));
-    resolveCircle(tg.pos, 1, world.colliders, world.def.bounds);
-    tg.pos.y = Math.max(1.1, tg.baseY) + getGroundHeightAt(tg.pos.x, tg.pos.z, 1.5);
+    const spot = { x: world.playerStart.x + rand(-9, 9), z: world.playerStart.z - rand(4, 20) };
+    resolveCircle(spot, 1, world.colliders, world.def.bounds);
+    tg.homeX = spot.x; tg.homeZ = spot.z;
+    tg.homeY = Math.max(1.1, tg.baseY) + getGroundHeightAt(spot.x, spot.z, 1.5);
+    tg.pos.set(tg.homeX, tg.homeY, tg.homeZ);
     tg.model.position.copy(tg.pos);
   }, tg.respawn * 1000);
 }
@@ -21709,7 +21741,7 @@ function prepareArena(mapId) {
   $('#wpnName').textContent = G.weapon.name;
   $('#ammoMax').textContent = G.weapon.mag;
   $('#modeLabel').innerHTML = MODE_INFO[G.mode] ? svgIcon(MODE_INFO[G.mode].icon, 11) + ' ' + modeLabelOf(G.mode) : '배틀';
-  $('#mapChipVal').textContent = mapById(G.mapId).short + ' · ' + diffNow().label;
+  $('#mapChipVal').textContent = mapById(G.mapId).short + ' · ' + diffLabelNow();
   updateAmmoHUD(); updateHpHUD(); updateWalletHUD(); updateBossHUD(true);
   startMatchIntro();
 }
@@ -21725,7 +21757,11 @@ function startGame() {
     G.timeLeft = 60;
     spawnTargets();
     updateHUD();
-    bigMsg('60초 안에 과녁을 맞혀라!', 1700);
+    /* v7.10 — 사격장 시작 안내에 현재 난이도와 과녁 차이를 함께 보여 준다 */
+    const rd = rangeDiffNow();
+    showBanner(I18N.L('사격장 · ', 'Range · ') + diffLabelNow());
+    bigMsg(I18N.L('60초 안에 과녁을 맞혀라!', 'Hit the targets in 60 seconds!'), 1500);
+    setTimeout(() => { if (G.phase === 'playing' && G.mode === 'range') bigMsg(I18N.L(rd.tipKo, rd.tipEn), 1800); }, 1550);
     Sound.start();
   } else if (G.mode === 'survival') {
     startSurvivalMode();
@@ -21906,7 +21942,7 @@ function updateHUD() {
     const me = localFighter();
     setTxt(hudE('subVal'), `킬 ${me ? me.kills : 0} · 데스 ${me ? me.deaths : 0}`);
   } else if (g.mode === 'range') {
-    setTxt(hudE('subVal'), `점수 · 명중 ${g.hits}`);
+    setTxt(hudE('subVal'), I18N.L(`점수 · 명중 ${g.hits}`, `Score · Hits ${g.hits}`) + ' · ' + diffLabelNow());
   } else if (g.mode === 'survival') {
     setTxt(hudE('subVal'), `처치 · 위험도 ${Math.max(1, g.wave)}`);
   } else {
@@ -22496,7 +22532,7 @@ function bindSettingsUI() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.9';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.10';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -22895,7 +22931,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.9',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.10',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
@@ -23137,6 +23173,85 @@ window.__fps = {
     cam() {
       return { camK: +GATE.camK.toFixed(3), pos: lobbyCamera.position.toArray().map((n) => +n.toFixed(2)), player: [lobbyPlayer.pos.x.toFixed(2), lobbyPlayer.pos.z.toFixed(2)], faceYaw: +lobbyPlayer.faceYaw.toFixed(2), camYaw: +lobbyCamYaw.toFixed(2) };
     }
+  },
+  /* v7.10 검증용 — 사격장 난이도별 과녁 실측값(크기·히트박스·속도·이동 폭) */
+  rangeState() {
+    const rd = rangeDiffNow();
+    return {
+      diff: G.diff, diffLabel: diffLabelNow(),
+      cfg: { scale: rd.scale, speed: rd.speed, movePct: rd.movePct, amp: rd.amp },
+      count: G.targets.length, moving: G.targets.filter((t) => t.amp > 0).length,
+      timeLeft: +G.timeLeft.toFixed(2), score: G.score, hits: G.hits,
+      targets: G.targets.map((t) => ({
+        radius: +t.radius.toFixed(3), bullR: +(t.bullR || 0).toFixed(3), scale: t.scale,
+        modelScale: +t.model.scale.x.toFixed(3),
+        ringOuter: +((t.ring.geometry.parameters.radius + t.ring.geometry.parameters.tube) * t.model.scale.x).toFixed(3),
+        amp: +t.amp.toFixed(3), speed: +t.speed.toFixed(3), alive: t.alive,
+        home: [+t.homeX.toFixed(2), +t.homeY.toFixed(2), +t.homeZ.toFixed(2)],
+        pos: [+t.pos.x.toFixed(2), +t.pos.y.toFixed(2), +t.pos.z.toFixed(2)],
+        mesh: [+t.model.position.x.toFixed(2), +t.model.position.y.toFixed(2), +t.model.position.z.toFixed(2)]
+      }))
+    };
+  },
+  /* v7.10 검증용 — 과녁을 sec초만큼 실제로 움직여 이동 폭·최대 속도를 잰다 */
+  rangeSim(sec) {
+    if (G.mode !== 'range' || !G.targets.length) return null;
+    const secs = Math.max(0.2, Math.min(30, Number(sec) || 3));
+    const n = Math.round(secs * 60);
+    const st = G.targets.map(() => ({ ax: 0, ay: 0, v: 0 }));
+    let prev = G.targets.map((t) => t.pos.clone());
+    for (let i = 0; i < n; i++) {
+      updateTargets(1 / 60);
+      G.targets.forEach((t, k) => {
+        st[k].ax = Math.max(st[k].ax, Math.abs(t.pos.x - t.homeX));
+        st[k].ay = Math.max(st[k].ay, Math.abs(t.pos.y - t.homeY));
+        st[k].v = Math.max(st[k].v, t.pos.distanceTo(prev[k]) * 60);
+      });
+      prev = G.targets.map((t) => t.pos.clone());
+    }
+    return {
+      diff: G.diff, secs,
+      avgMaxSpeed: +(st.reduce((a, s) => a + s.v, 0) / st.length).toFixed(3),
+      targets: G.targets.map((t, k) => ({ moving: t.amp > 0, amp: +t.amp.toFixed(3), speed: +t.speed.toFixed(3),
+        swingX: +st[k].ax.toFixed(3), swingY: +st[k].ay.toFixed(3), maxSpeed: +st[k].v.toFixed(3) }))
+    };
+  },
+  /* v7.10 검증용 — 과녁 중심에서 수직으로 dx·dy만큼 벗어난 지점의 레이캐스트 결과 */
+  rangeProbe(idx, dx, dy) {
+    if (G.mode !== 'range' || !G.targets.length) return null;
+    const t = G.targets[idx || 0];
+    if (!t) return null;
+    const eye = playerEye();
+    const dir = new THREE.Vector3(t.pos.x - eye.x, t.pos.y - eye.y, t.pos.z - eye.z).normalize();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+    const aim = new THREE.Vector3(t.pos.x, t.pos.y, t.pos.z)
+      .addScaledVector(right, dx || 0).addScaledVector(up, dy || 0);
+    const d = aim.sub(eye).normalize();
+    const res = castShot(eye, d);
+    return {
+      type: res.type, sameTarget: res.obj === t, offset: res.off === undefined ? null : +res.off.toFixed(3),
+      dist: +res.t.toFixed(2), radius: +t.radius.toFixed(3), bullR: +(t.bullR || 0).toFixed(3), alive: t.alive
+    };
+  },
+  /* v7.10 검증용 — 과녁 중심(또는 dx·dy만큼 벗어난 점)을 조준해 실제로 사격 */
+  rangeAimShoot(idx, dx, dy, noSpread) {
+    if (G.mode !== 'range' || !G.targets.length) return null;
+    const t = G.targets[idx || 0];
+    if (!t) return null;
+    const eye = playerEye();
+    const dir = new THREE.Vector3(t.pos.x - eye.x, t.pos.y - eye.y, t.pos.z - eye.z).normalize();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+    const aim = new THREE.Vector3(t.pos.x, t.pos.y, t.pos.z).addScaledVector(right, dx || 0).addScaledVector(up, dy || 0);
+    const before = { hits: G.hits, score: G.score, combo: G.combo };
+    this.aimAt(aim.x, aim.y, aim.z);
+    const sv = G.weapon.spread;
+    if (noSpread) G.weapon.spread = 0;
+    G.nextShot = 0; G.ammo = Math.max(G.ammo, 1); tryFire();
+    G.weapon.spread = sv;
+    return { idx: idx || 0, offset: [+(dx || 0).toFixed(3), +(dy || 0).toFixed(3)], before, after: { hits: G.hits, score: G.score, combo: G.combo },
+      alive: t.alive, radius: +t.radius.toFixed(3), bullR: +(t.bullR || 0).toFixed(3), popup: ($('#bigMsg') || {}).textContent };
   },
   pause() { togglePause(); return G.phase; },
   quitToLobby() { const b = $('#quitBtn'); if (b) b.click(); return G.phase; },
