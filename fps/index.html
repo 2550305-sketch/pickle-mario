@@ -22496,7 +22496,7 @@ function bindSettingsUI() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.9';
+const GAME_VERSION = '7.9';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -22895,7 +22895,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: GAME_VERSION,
+  version: '7.9',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
