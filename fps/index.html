@@ -65,6 +65,12 @@
   #pauseBtn:hover{border-color:rgba(255,207,92,.95);background:rgba(45,32,8,.86);}
   #pauseBtn:active{transform:scale(.94);}
   @media (max-width:820px){ #pauseBtn{padding:0 10px;} #pauseBtn .pbTx{display:none;} }
+  /* v7.9 — 인게임 설정 버튼(일시정지 버튼 왼쪽) */
+  #settingsHudBtn{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:46px;padding:0 11px;border-radius:13px;
+    border:1px solid rgba(56,232,255,.55);background:rgba(6,16,28,.78);color:#bfe8ff;cursor:pointer;
+    box-shadow:0 0 16px rgba(56,232,255,.16),0 4px 14px rgba(0,0,0,.4);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);}
+  #settingsHudBtn:active{transform:scale(.96);}
+  body.touch #settingsHudBtn{width:46px;height:46px;padding:0;border-radius:13px;}
 
   #crosshair{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.95));}
   #crosshair .ln{position:absolute;background:#f4ffff;box-shadow:0 0 5px rgba(0,0,0,.95),0 0 10px rgba(56,232,255,.85);border-radius:2px;transition:transform .08s;}
@@ -572,6 +578,88 @@
   #rotateHint{position:fixed;left:50%;bottom:calc(150px + var(--sb));transform:translate(-50%,12px);z-index:14;padding:8px 15px;border-radius:12px;
     background:rgba(8,16,30,.9);border:1px solid var(--line);color:#dff3ff;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap;}
   #rotateHint.show{opacity:1;transform:translate(-50%,0);}
+  /* ================= v7.9 SETTINGS (설정 창) ================= */
+  #settings{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+    padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
+    background:rgba(2,5,10,.76);backdrop-filter:blur(5px);}
+  #settings.hidden{display:none !important;}
+  .setBox{width:min(470px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(16,28,48,.985),rgba(6,11,22,.99));border:1px solid rgba(56,232,255,.3);
+    box-shadow:0 26px 70px rgba(0,0,0,.72),inset 0 0 40px rgba(56,232,255,.05);}
+  .setHead{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid rgba(56,232,255,.18);
+    background:linear-gradient(90deg,rgba(56,232,255,.12),transparent 68%);flex:none;}
+  .setHead .setIco{display:flex;color:#7df0ff;}
+  .setHead h3{margin:0;font-size:15px;font-weight:900;color:#eafcff;letter-spacing:.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .setX{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:26px;border-radius:8px;
+    border:1px solid rgba(56,232,255,.28);background:rgba(56,232,255,.1);color:#dff3ff;cursor:pointer;}
+  .setX:active{transform:scale(.95);}
+  .setBody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:10px 13px;display:flex;flex-direction:column;gap:8px;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;}
+  .setRow{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.075);border-radius:12px;padding:9px 11px;}
+  .setLbl{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;}
+  .setLbl b{font-size:12px;color:#eafcff;font-weight:900;white-space:nowrap;line-height:1.2;}
+  .setLbl small{font-size:9.5px;color:#8fb6d8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}
+  .setCtl{margin-left:auto;flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+  .setCtl input[type=range]{flex:1 1 auto;width:auto;min-width:60px;max-width:170px;}
+  .setVal{flex:none;width:42px;text-align:right;font-size:11.5px;font-weight:900;color:#7df0ff;font-variant-numeric:tabular-nums;}
+  .setSeg{display:flex;gap:4px;flex:none;}
+  .setSeg button{padding:7px 9px;border-radius:9px;border:1px solid rgba(56,232,255,.22);background:rgba(255,255,255,.045);
+    color:#bcd6ea;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;}
+  .setSeg button.on{border-color:rgba(56,232,255,.82);background:linear-gradient(135deg,rgba(56,232,255,.26),rgba(20,110,160,.3));color:#fff;box-shadow:0 0 14px rgba(56,232,255,.18);}
+  .setSeg button:active{transform:scale(.96);}
+  .setSwitch{flex:none;display:flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;border-radius:999px;
+    border:1px solid rgba(120,150,180,.45);background:rgba(255,255,255,.05);color:#bcd6ea;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;}
+  .setSwitch i{display:block;width:30px;height:16px;border-radius:999px;background:rgba(120,150,180,.5);position:relative;transition:background .18s;}
+  .setSwitch i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#eafcff;transition:left .18s;}
+  .setSwitch.on{border-color:rgba(77,255,158,.8);background:rgba(77,255,158,.16);color:#d8ffe9;}
+  .setSwitch.on i{background:rgba(77,255,158,.8);}
+  .setSwitch.on i::after{left:16px;}
+  .setNote{font-size:9.8px;line-height:1.5;color:#93b8d4;font-weight:700;padding:0 2px;}
+  .setFoot{flex:none;padding:9px 13px;border-top:1px solid rgba(56,232,255,.14);background:rgba(4,9,16,.6);display:flex;gap:8px;}
+  .setFoot .primaryBtn{flex:1 1 auto;padding:10px 14px;font-size:13px;}
+  .setGearBtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;}
+  @media (max-height:430px){
+    html body #settings{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
+    .setBox{width:min(560px,100%);}
+    .setHead{padding:7px 11px;} .setHead h3{font-size:13px;}
+    .setBody{padding:7px 10px;gap:6px;}
+    .setRow{padding:6px 9px;border-radius:10px;gap:7px;}
+    .setLbl b{font-size:11px;} .setLbl small{display:none;}
+    .setSeg button{padding:6px 8px;font-size:10.5px;}
+    .setSwitch{padding:4px 9px 4px 5px;font-size:10.5px;}
+    .setNote{font-size:9px;line-height:1.35;}
+    .setFoot{padding:6px 10px;} .setFoot .primaryBtn{padding:8px 12px;font-size:12px;}
+  }
+
+  /* ================= v7.9 새 버전 알림 ================= */
+  #verBanner{position:fixed;left:50%;transform:translateX(-50%) translateY(8px);z-index:55;display:flex;align-items:center;gap:7px;
+    padding:8px 9px 8px 13px;border-radius:13px;max-width:calc(100vw - var(--edge-l,12px) - var(--edge-r,12px) - 16px);
+    background:linear-gradient(135deg,rgba(24,74,110,.97),rgba(12,30,54,.98));border:1px solid rgba(56,232,255,.6);
+    box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 26px rgba(56,232,255,.22);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;}
+  #verBanner.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto;}
+  #verBanner .vbIco{display:flex;color:#7df0ff;flex:none;}
+  #verBanner .vbTx{font-size:11.5px;font-weight:900;color:#eafcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #verGo{flex:none;padding:6px 11px;border-radius:9px;border:1px solid rgba(77,255,158,.7);background:rgba(77,255,158,.2);
+    color:#d8ffe9;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;}
+  #verGo:active{transform:scale(.96);}
+  #verX{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;
+    border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dff3ff;cursor:pointer;}
+  #verX:active{transform:scale(.94);}
+  /* 화면별 위치: 홈은 하단 중앙, 대기장은 상단 칩 줄 아래(3D 스테이지 위) */
+  #verBanner{top:auto;bottom:calc(var(--edge-b,12px) + 8px);}
+  body.inLobby #verBanner{top:calc(var(--edge-t,12px) + 56px);bottom:auto;}
+  @media (max-height:430px){
+    #verBanner{padding:6px 8px 6px 10px;gap:6px;}
+    #verBanner .vbTx{font-size:10.5px;}
+    #verGo{padding:5px 9px;font-size:10px;}
+    body.inLobby #verBanner{top:calc(var(--edge-t,12px) + 54px);bottom:auto;}
+  }
+  /* 좁은 가로 화면: 대기장 우상단 '공용 서버/대기실' 칩을 가리지 않게 왼쪽으로 붙인다 */
+  @media (max-width:720px){
+    body.inLobby #verBanner{left:var(--edge-l,12px);top:calc(var(--edge-t,12px) + 62px);transform:translateY(8px);}
+    body.inLobby #verBanner.show{transform:translateY(0);}
+  }
+
   /* death glitch */
   #deathFx{position:fixed;inset:0;z-index:18;pointer-events:none;opacity:0;transition:opacity .12s;overflow:hidden;}
   #deathFx.on{opacity:1;}
@@ -1685,6 +1773,7 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="walletRow">
         <div class="chip" id="moneyChip"><span class="ic">₵</span><span id="moneyVal">0</span></div>
         <div class="chip" id="goldChip"><span class="ic" data-icon="bolt" data-size="13"></span><span id="goldVal">0</span></div>
+        <button id="settingsHudBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
         <button id="pauseBtn" aria-label="일시정지 — 여기서 대기장으로 나가요" title="일시정지 (Esc) — 대기장으로 나가기"><i data-icon="pause" data-size="14"></i><span class="pbTx"><i class="lk">일시정지</i><i class="le">PAUSE</i></span></button>
       </div>
       <div class="chip" id="mapChip" style="font-size:10px;padding:4px 9px;color:#9fc4e2;"><span id="mapChipVal">아레나</span></div>
@@ -1822,6 +1911,7 @@ body.touch #closetBtn{padding:8px 12px}
   <div class="homeInner">
     <div class="homeTop">
       <div class="brand">◈ SPACE ARCADE</div>
+      <button class="langBtn setGearBtn" id="settingsHomeBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
       <button class="langBtn" id="langHome" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div id="storeWarn" class="hidden">
@@ -1893,6 +1983,7 @@ body.touch #closetBtn{padding:8px 12px}
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
     <button class="langBtn" id="langLobby" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     <button class="topChip" id="soundBtn"><i data-icon="speaker" data-size="14"></i></button>
+    <button class="topChip setGearBtn" id="settingsLobbyBtn" aria-label="설정" title="설정 (Settings)"><i data-icon="sliders" data-size="14"></i></button>
     <button class="topChip" id="qualBtn">높음</button>
   </div>
 
@@ -2126,6 +2217,7 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="settings">
       <label>감도 <input id="sens2" type="range" min="0.4" max="2.2" step="0.1" value="1" /></label>
       <button id="soundBtn2" class="ghostBtn"><i data-icon="speaker" data-size="13"></i> 소리</button>
+      <button id="settingsPauseBtn" class="ghostBtn setGearBtn"><i data-icon="sliders" data-size="13"></i> <span id="setPauseTx">설정</span></button>
       <button class="langBtn wide" data-lang-toggle aria-label="Language"><span data-lang-en>EN</span><i>/</i><span data-lang-ko>KO</span></button>
     </div>
     <div class="stats" id="pauseStats"></div>
@@ -2163,6 +2255,59 @@ body.touch #closetBtn{padding:8px 12px}
       <button class="ghostBtn" id="confirmNo">취소</button>
     </div>
   </div>
+</div>
+
+<!-- ================= v7.9 SETTINGS ================= -->
+<div id="settings" class="hidden" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="setBox">
+    <div class="setHead">
+      <span class="setIco" data-icon="sliders" data-size="16"></span>
+      <h3 id="setTitle">설정</h3>
+      <button class="setX" id="setX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
+    </div>
+    <div class="setBody">
+      <div class="setRow">
+        <div class="setLbl"><b id="setBgmLbl">배경음악</b><small id="setBgmSub">로비 음악</small></div>
+        <div class="setCtl">
+          <input id="setBgm" type="range" min="0" max="100" step="5" value="70" aria-label="배경음악 음량" />
+          <span class="setVal" id="setBgmVal">70%</span>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setSfxLbl">효과음</b><small id="setSfxSub">총소리·피격·버튼</small></div>
+        <div class="setCtl">
+          <input id="setSfx" type="range" min="0" max="100" step="5" value="85" aria-label="효과음 음량" />
+          <span class="setVal" id="setSfxVal">85%</span>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setQualLbl">화질</b><small id="setQualSub">낮을수록 가벼워요</small></div>
+        <div class="setCtl">
+          <div class="setSeg" id="setQualSeg">
+            <button data-q="low" id="setQLow">낮음</button><button data-q="medium" id="setQMed">보통</button><button data-q="high" id="setQHigh">높음</button>
+          </div>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setLowLbl">저사양 모드</b><small id="setLowSub">해상도·그림자·장식 끔</small></div>
+        <div class="setCtl">
+          <button class="setSwitch" id="setLow" role="switch" aria-checked="false"><i></i><span id="setLowTx">꺼짐</span></button>
+        </div>
+      </div>
+      <div class="setNote" id="setNote">저사양 모드를 켜면 화면 해상도·실시간 그림자·맵 장식이 모두 꺼져요.</div>
+    </div>
+    <div class="setFoot">
+      <button class="primaryBtn" id="setDone">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.9 새 버전 알림 ================= -->
+<div id="verBanner" role="status" aria-live="polite">
+  <span class="vbIco" data-icon="bolt" data-size="13"></span>
+  <span class="vbTx" id="verText">새 버전이 나왔어요!</span>
+  <button id="verGo">새로고침</button>
+  <button id="verX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="11"></i></button>
 </div>
 
 <!-- ================= MATCH START INTRO ================= -->
@@ -3624,7 +3769,26 @@ const Sound = (() => {
   /* ---- 대기장 BGM: 사이버/택티컬 로비 루프 (로비에서만) ----
      8마디 진행(Am·F·C·G·Am·F·Dm·E) + 킥/스네어/하이햇 + 이동하는 신스 베이스 +
      몽환적 패드 + 아르페지오 + 멜로디 리드 + 4마디마다 임팩트 */
-  let bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmOn = false, bgmBus = null;
+  let bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmOn = false, bgmBus = null, bgmOut = null, sfxBus = null;
+  /* v7.9 — 배경음악(BGM)/효과음(SFX) 볼륨 분리: SETTINGS.bgm·sfx(0~100) */
+  const volOf = (key, def) => {
+    try { if (typeof SETTINGS !== 'undefined' && SETTINGS && typeof SETTINGS[key] === 'number') return clamp(SETTINGS[key], 0, 100) / 100; } catch (e) {}
+    return def;
+  };
+  const bgmVol = () => volOf('bgm', 0.7);
+  const sfxVol = () => volOf('sfx', 0.85);
+  function sfxBusNode() {
+    if (!sfxBus) { sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol(); sfxBus.connect(master); }
+    return sfxBus;
+  }
+  /** 설정 변경을 즉시 소리에 반영 (BGM 페이드는 bgmBus, 볼륨은 bgmOut) */
+  function setVolumes(b, s) {
+    if (!ctx) return;
+    const bv = (b === undefined ? bgmVol() : clamp(Number(b) || 0, 0, 100) / 100);
+    const sv = (s === undefined ? sfxVol() : clamp(Number(s) || 0, 0, 100) / 100);
+    try { if (bgmOut) bgmOut.gain.value = bv; } catch (e) {}
+    try { if (sfxBus) sfxBus.gain.value = sv; } catch (e) {}
+  }
   const BGM_STEP = 60 / 96 / 4;                     // 96BPM 16분음표
   const midiF = (n) => 440 * Math.pow(2, (n - 69) / 12);
   const BGM_PROG = [
@@ -3639,7 +3803,10 @@ const Sound = (() => {
   ];
   const BGM_BASS_STEPS = [[0, 0, 0.4], [3, 12, 0.18], [6, 0, 0.2], [8, 7, 0.24], [11, 12, 0.18], [14, 0, 0.22]];
   function bgmBusNode() {
-    if (!bgmBus) { bgmBus = ctx.createGain(); bgmBus.gain.value = 1; bgmBus.connect(master); }
+    if (!bgmBus) {
+      bgmOut = ctx.createGain(); bgmOut.gain.value = bgmVol(); bgmOut.connect(master);
+      bgmBus = ctx.createGain(); bgmBus.gain.value = 1; bgmBus.connect(bgmOut);
+    }
     return bgmBus;
   }
   function bgmPad(freqs, dur, vol, when) {
@@ -3839,7 +4006,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(sfxBusNode());
     src.start(t); src.stop(t + dur + 0.02);
   }
   function tone(freq, dur, vol, type, glideTo, when, attack) {
@@ -3853,7 +4020,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(sfxBusNode());
     o.start(t); o.stop(t + dur + 0.03);
   }
   /* ---- 총기 메커니컬 사운드 헬퍼 (금속성 '철컥철컥') ----
@@ -3870,7 +4037,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.0025);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(sfxBusNode());
     src.start(t); src.stop(t + dur + 0.02);
   }
   function metalRing(freq, when, dur, vol, glide) {
@@ -3884,7 +4051,7 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol / (i + 1.3)), t + 0.0018);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (i === 0 ? 1 : 0.55));
-      o.connect(g); g.connect(master);
+      o.connect(g); g.connect(sfxBusNode());
       o.start(t); o.stop(t + dur + 0.03);
     });
   }
@@ -3904,13 +4071,16 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(sfxBusNode());
     o.start(t); o.stop(t + 0.18);
   }
 
   const api = {
     init,
     lobbyBgm,
+    setVolumes,
+    get volumes() { return { bgm: Math.round(bgmVol() * 100), sfx: Math.round(sfxVol() * 100) }; },
+    get gains() { return { bgm: bgmOut ? +bgmOut.gain.value.toFixed(3) : null, sfx: sfxBus ? +sfxBus.gain.value.toFixed(3) : null }; },
     get bgmOn() { return bgmOn; },
     ctxState() { return ctx ? ctx.state : 'none'; },
     get muted() { return muted; },
@@ -3996,7 +4166,7 @@ const Sound = (() => {
       g.gain.exponentialRampToValueAtTime(0.14, t + d * 0.78);
       g.gain.exponentialRampToValueAtTime(0.045, t + d * 0.815);   // 팡! 직전 숨 고르기
       g.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.86);
-      o.connect(g); g.connect(master);
+      o.connect(g); g.connect(sfxBusNode());
       o.start(t); o.stop(t + d + 0.05);
       for (let i = 0; i < 6; i++) {
         const at = t + d * (0.1 + i * 0.12);
@@ -4139,7 +4309,7 @@ const Sound = (() => {
       g.gain.linearRampToValueAtTime(0.34, t + 0.28);
       g.gain.linearRampToValueAtTime(0.2, t + 0.95);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 1.32);
-      src.connect(f); f.connect(g); g.connect(master);
+      src.connect(f); f.connect(g); g.connect(sfxBusNode());
       src.start(t); src.stop(t + 1.36);
       tone(58, 1.2, 0.2, 'sine', 40, t, 0.22);
       tone(88, 1.0, 0.09, 'triangle', 60, t + 0.05, 0.22);
@@ -4165,7 +4335,7 @@ const Sound = (() => {
         const o = ctx.createOscillator(); o.type = 'sawtooth';
         o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(900, t + 1.5);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
-        o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.3);
+        o.connect(g); g.connect(sfxBusNode()); o.start(t); o.stop(t + 2.3);
         for (let i = 0; i < 7; i++) tone(1200 + i * 240, 0.06, 0.05, 'square', 1800 + i * 300, t + 0.4 + i * 0.14);
         metalRing(2400, t + 1.5, 0.5, 0.1, 1.6);
         mechThump(t + 1.9, 0.5, 140, 44);
@@ -4173,7 +4343,7 @@ const Sound = (() => {
         const o = ctx.createOscillator(); o.type = 'sine';
         o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(70, t + 2.0);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
-        o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.2);
+        o.connect(g); g.connect(sfxBusNode()); o.start(t); o.stop(t + 2.2);
         noise(1.2, 0.1, 500, 0.5, 'lowpass', t + 0.5);
         mechThump(t + 2.1, 1.3, 90, 28);
         noise(0.9, 0.6, 700, 0.7, 'lowpass', t + 2.1);
@@ -4183,7 +4353,7 @@ const Sound = (() => {
         const o = ctx.createOscillator(); o.type = 'triangle';
         o.frequency.setValueAtTime(60, t); o.frequency.linearRampToValueAtTime(240, t + 1.4); o.frequency.exponentialRampToValueAtTime(48, t + 3.2);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 1.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.3);
-        o.connect(g); g.connect(master); o.start(t); o.stop(t + 3.4);
+        o.connect(g); g.connect(sfxBusNode()); o.start(t); o.stop(t + 3.4);
         noise(1.8, 0.14, 700, 0.9, 'bandpass', t + 0.2);
         metalRing(420, t + 1.6, 0.8, 0.12, 0.6);
         tone(120, 0.9, 0.12, 'sawtooth', 40, t + 1.8);
@@ -4208,7 +4378,7 @@ const Sound = (() => {
         const o = ctx.createOscillator(); o.type = 'sawtooth';
         o.frequency.setValueAtTime(1800, t + 0.3); o.frequency.exponentialRampToValueAtTime(260, t + 1.5);
         const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-        o.connect(g); g.connect(master); o.start(t + 0.3); o.stop(t + 1.7);
+        o.connect(g); g.connect(sfxBusNode()); o.start(t + 0.3); o.stop(t + 1.7);
         noise(0.9, 0.18, 2400, 0.7, 'bandpass', t + 0.4);
         mechThump(t + 1.9, 1.0, 120, 36);
         metalBurst(0.8, t + 1.92, 1200, 1.4, 0.5, 240);
@@ -6022,9 +6192,19 @@ function normalizeAccountRecord(a, i) {
   }
   return a;
 }
-const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1 }, LS.getJSON(SET_KEY, {}));
+const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1, bgm: 70, sfx: 85, lowSpec: false, settingsAt: 0 }, LS.getJSON(SET_KEY, {}));
 if (!['low', 'medium', 'high'].includes(SETTINGS.quality)) SETTINGS.quality = TOUCH ? 'medium' : 'high';
 SETTINGS.sens = clamp(Number(SETTINGS.sens) || 1, 0.4, 2.2);
+/* v7.9 — 소리 크기(0~100) · 저사양 모드 */
+const volInit = (v, def) => {
+  if (v === undefined || v === null || v === '') return def;
+  const n = Number(v);
+  return Number.isFinite(n) ? clamp(Math.round(n), 0, 100) : def;
+};
+SETTINGS.bgm = volInit(SETTINGS.bgm, 70);
+SETTINGS.sfx = volInit(SETTINGS.sfx, 85);
+SETTINGS.lowSpec = SETTINGS.lowSpec === true || SETTINGS.lowSpec === 'true';
+SETTINGS.settingsAt = Number(SETTINGS.settingsAt) || 0;
 let CLOUD_READY = false;
 const saveDB = (opts) => {
   DB.savedAt = Date.now();
@@ -6201,13 +6381,33 @@ function cloudAccountData(acc) {
     xp: accountXp(acc),
     level: accountLevel(acc),
     created: acc.created || Date.now(),
-    savedAt: Date.now()
+    savedAt: Date.now(),
+    /* v7.9 — 설정(소리·화질·저사양)도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
+    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 }
   };
 }
 
 /** 서버 데이터를 로컬 계정에 합친다 — 다른 기기에서 번 진행을 잃지 않게 큰 값/합집합으로. */
 function cloudApplyData(acc, data) {
   if (!acc || !data || typeof data !== 'object') return acc;
+  /* v7.9 — 서버에 저장된 설정이 이 기기 것보다 최신이면 그 값을 쓴다 */
+  try {
+    const s = data.settings;
+    if (s && typeof s === 'object') {
+      const at = Number(s.at) || 0;
+      if (at > (Number(SETTINGS.settingsAt) || 0)) {
+        if (typeof s.bgm === 'number') SETTINGS.bgm = clamp(Math.round(s.bgm), 0, 100);
+        if (typeof s.sfx === 'number') SETTINGS.sfx = clamp(Math.round(s.sfx), 0, 100);
+        if (['low', 'medium', 'high'].includes(s.quality)) SETTINGS.quality = s.quality;
+        if (typeof s.lowSpec === 'boolean') SETTINGS.lowSpec = s.lowSpec;
+        SETTINGS.settingsAt = at;
+        try { saveSettings(); } catch (e) {}
+        try { applyQuality(SETTINGS.quality); } catch (e) {}
+        try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
+        try { renderSettings(); } catch (e) {}
+      }
+    }
+  } catch (e) {}
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
   const addUnique = (list, ids) => {
     if (!Array.isArray(ids) || !Array.isArray(list)) return;
@@ -8541,6 +8741,15 @@ const QUALITY = {
   medium: { dpr: Math.min(window.devicePixelRatio || 1, 1.5), shadow: true, shadowSize: 1024, fogScale: 1.0, decor: 1 },
   high:   { dpr: Math.min(window.devicePixelRatio || 1, 2),   shadow: true, shadowSize: 2048, fogScale: 1.0, decor: 2 }
 };
+/* v7.9 — 저사양 모드: 화질 선택과 별개로 세 가지를 한 번에 끈다
+   (a) 해상도 배율 최소화 (b) 실시간 그림자 끔 (c) 맵·대기실 장식 모두 숨김 */
+const LOW_SPEC_SPEC = { dpr: 0.75, shadow: false, shadowSize: 512, fogScale: 1.0, decor: 0 };
+const lowSpecOn = () => { try { return !!(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.lowSpec); } catch (e) { return false; } };
+/** 지금 실제로 적용되는 화질 프로필 (저사양 모드가 켜져 있으면 이것이 우선) */
+function qualitySpec() {
+  if (lowSpecOn()) return LOW_SPEC_SPEC;
+  return QUALITY[currentQuality] || QUALITY.high;
+}
 let currentQuality = 'high';
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -8569,7 +8778,7 @@ function viewportSize() {
 function applyCanvasSize(force) {
   if (!renderer) return;
   const s = viewportSize();
-  const Q = QUALITY[currentQuality] || QUALITY.high;
+  const Q = qualitySpec();
   if (renderer.getPixelRatio() !== Q.dpr) renderer.setPixelRatio(Q.dpr);
   const bw = Math.max(1, Math.round(s.w * Q.dpr)), bh = Math.max(1, Math.round(s.h * Q.dpr));
   if (force || s.w !== VP.w || s.h !== VP.h || canvas.width !== bw || canvas.height !== bh) {
@@ -8621,7 +8830,8 @@ scene.environment = ENV;
 
 function applyQuality(q) {
   currentQuality = QUALITY[q] ? q : 'high';
-  const Q = QUALITY[currentQuality];
+  SETTINGS.quality = currentQuality;
+  const Q = qualitySpec();
   renderer.setPixelRatio(Q.dpr);
   applyCanvasSize(true);
   renderer.shadowMap.enabled = Q.shadow;
@@ -8631,8 +8841,14 @@ function applyQuality(q) {
     world.decorGroups.forEach((g) => { g.visible = (Q.decor > 0); });
     world.decorGroups2.forEach((g) => { g.visible = (Q.decor > 1); });
   }
+  /* v7.9 — 대기장 방 장식(화분·지구본·배너·소품)도 저사양 모드에서 확실히 끈다.
+     벽·바닥·발판·전광판·상점/옷장/피드백 부스·무기방·연습장 표적은 LB.g 에 남아 그대로 보인다. */
+  try {
+    if (typeof lobbyWorldGroup !== 'undefined' && lobbyWorldGroup && LB && LB.decor) LB.decor.visible = !lowSpecOn();
+  } catch (e) {}
   const b = $('#qualBtn'); if (b) b.textContent = { low: '낮음', medium: '보통', high: '높음' }[currentQuality];
   const hb = $('#homeQualityBtn'); if (hb) hb.textContent = '그래픽: ' + { low: '낮음', medium: '보통', high: '높음' }[currentQuality];
+  try { if (typeof renderSettings === 'function') renderSettings(); } catch (e) {}
 }
 
 /* ---------------- 텍스처 ---------------- */
@@ -10941,6 +11157,7 @@ function fbWhen(iso) {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
   if (KFXPV && KFXPV.open) { closeKillFxPreview(); return true; }
   if (CLOSET && CLOSET.open) { closeCloset(); return true; }
   if (PV.open) { closePosePreview(); return true; }
@@ -13581,6 +13798,8 @@ function buildDummy(d, parent) {
    · 통로/발판/부스/상점 앞을 비워 둔다
    ============================================================ */
 const DECO_MATS = {};
+/* v7.9 — 대기장 방 장식 전용 그룹: 저사양 모드에서 이 그룹만 통째로 숨긴다 */
+const decoParent = () => (typeof LB !== 'undefined' && LB && LB.decor) ? LB.decor : LB.g;
 function decoMat(key, color, opt) {
   if (DECO_MATS[key]) return DECO_MATS[key];
   opt = opt || {};
@@ -13591,7 +13810,7 @@ function decoMat(key, color, opt) {
 }
 function decoPlant(x, z, sc) {
   sc = sc || 1;
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34 * sc, 0.24 * sc, 0.6 * sc, 16), decoMat('pot', 0x3a4a5c, { metal: 0.45, rough: 0.5 }));
   pot.position.y = 0.3 * sc; g.add(pot);
   const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.31 * sc, 0.31 * sc, 0.05, 16), decoMat('soil', 0x241a12, { metal: 0.05, rough: 0.95 }));
@@ -13606,7 +13825,7 @@ function decoPlant(x, z, sc) {
   addCollider(LB.W.colliders, x, z, 0.8 * sc, 2.0 * sc, 0.8 * sc);
 }
 function decoGlobe(x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.9, 18), decoMat('globeBase', 0x27333f, { metal: 0.55, rough: 0.4, emissive: 0x38e8ff, ei: 0.08 }));
   base.position.y = 0.45; g.add(base);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.02, 8, 44), MAT.glow(0x38e8ff, 0.75));
@@ -13617,7 +13836,7 @@ function decoGlobe(x, z) {
   addCollider(LB.W.colliders, x, z, 1.2, 1.9, 1.2);
 }
 function decoBench(x, z, rotY) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; decoParent().add(g);
   const wood = decoMat('benchWood', 0x5b4632, { metal: 0.12, rough: 0.8 });
   const metal = decoMat('benchMetal', 0x2c3844, { metal: 0.6, rough: 0.45 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.62), wood); seat.position.y = 0.48; g.add(seat);
@@ -13626,7 +13845,7 @@ function decoBench(x, z, rotY) {
   addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2.2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.2, Math.abs(Math.sin(rotY || 0)) * 2.2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
 }
 function decoLamp(x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.3, 10), decoMat('lampPole', 0x2b3742, { metal: 0.6, rough: 0.4 }));
   pole.position.y = 1.15; g.add(pole);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 14, 1, true), decoMat('lampShade', 0xffc04d, { metal: 0.45, rough: 0.4, emissive: 0xffc04d, ei: 0.5 }));
@@ -13636,12 +13855,12 @@ function decoLamp(x, z) {
 }
 function decoBanner(text, x, y, z, rotY, color, w) {
   const s = neonSign(text, color, { w: w || 5.2, size: 110 });
-  s.position.set(x, y, z); s.rotation.y = rotY || 0; LB.g.add(s);
+  s.position.set(x, y, z); s.rotation.y = rotY || 0; decoParent().add(s);
 }
 /* ===== v7.2 — 방마다 크게 늘린 장식들 ===== */
 function decoTrophyCase(x, z, rotY, color) {
   color = color || 0xffc04d;
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; decoParent().add(g);
   const frame = decoMat('tcFrame', 0x2a3440, { metal: 0.5, rough: 0.45, emissive: color, ei: 0.06 });
   /* 앞이 트인 진열장 — 받침·기둥·상판·뒷판만 두고 안쪽 트로피가 보이게 한다 */
   const plinth = boxMesh(2.06, 0.22, 0.56, frame); plinth.position.y = 0.11; g.add(plinth);
@@ -13672,7 +13891,7 @@ function decoTrophyCase(x, z, rotY, color) {
 }
 function decoSofa(x, z, rotY, color) {
   color = color || 0x38e8ff;
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; decoParent().add(g);
   const fab = decoMat('sofaFab', 0x263a4d, { metal: 0.1, rough: 0.85, emissive: color, ei: 0.05 });
   const seat = boxMesh(2.5, 0.34, 0.95, fab); seat.position.y = 0.5; g.add(seat);
   const back = boxMesh(2.5, 0.7, 0.22, fab); back.position.set(0, 0.9, -0.36); g.add(back);
@@ -13694,12 +13913,12 @@ function decoCrates(x, z, n, scale) {
     const s = (0.75 + ((i * 37) % 3) * 0.12) * scale;
     const cr = boxMesh(s, s, s, mat);
     const ox = (i % 2) * (s * 0.85), oz = Math.floor(i / 2) * (s * 0.8);
-    cr.position.set(x + ox, s / 2 + (i === 2 ? s : 0), z + oz); cr.rotation.y = (i % 3) * 0.3; LB.g.add(cr);
+    cr.position.set(x + ox, s / 2 + (i === 2 ? s : 0), z + oz); cr.rotation.y = (i % 3) * 0.3; decoParent().add(cr);
     addCollider(LB.W.colliders, x + ox, z + oz, s, s, s);
   }
 }
 function decoWeaponStand(x, z, rotY, ids) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; decoParent().add(g);
   const base = boxMesh(1.9, 0.18, 0.55, decoMat('wsBase', 0x222d38, { metal: 0.55, rough: 0.45, emissive: 0xffc04d, ei: 0.08 })); base.position.y = 0.09; g.add(base);
   const rail = boxMesh(1.9, 0.06, 0.06, MAT.glow(0xffcf5c, 0.6)); rail.position.set(0, 0.16, 0.22); g.add(rail);
   (ids || ['ar', 'sniper', 'shotgun']).slice(0, 3).forEach((id, i) => {
@@ -13714,7 +13933,7 @@ function decoWeaponStand(x, z, rotY, ids) {
   addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.0, Math.abs(Math.sin(rotY || 0)) * 2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
 }
 function decoPoster(x, y, z, rotY, color, text) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; decoParent().add(g);
   const frame = boxMesh(1.7, 1.15, 0.07, decoMat('posterFrame', 0x1b2530, { metal: 0.5, rough: 0.5, emissive: color, ei: 0.12 })); g.add(frame);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), holoMaterial(color, { opacity: 0.72, scan: 30, speed: 1.7 }));
   face.position.z = 0.05; g.add(face);
@@ -13723,7 +13942,7 @@ function decoPoster(x, y, z, rotY, color, text) {
 }
 function decoHoloPod(x, z, color, kind) {
   color = color || 0x38e8ff;
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.5, 18), decoMat('hpBase', 0x232f3b, { metal: 0.55, rough: 0.4, emissive: color, ei: 0.12 }));
   base.position.y = 0.25; g.add(base);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 8, 40), MAT.glow(color, 0.8));
@@ -13740,7 +13959,7 @@ function decoHoloPod(x, z, color, kind) {
   addCollider(LB.W.colliders, x, z, 1.0, 1.0, 1.0);
 }
 function decoWaterCooler(x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const body = boxMesh(0.6, 1.1, 0.5, decoMat('wcBody', 0x334655, { metal: 0.4, rough: 0.5 })); body.position.y = 0.55; g.add(body);
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.55, metalness: 0.2, roughness: 0.1 }));
   bottle.position.y = 1.4; g.add(bottle);
@@ -13748,14 +13967,14 @@ function decoWaterCooler(x, z) {
   addCollider(LB.W.colliders, x, z, 0.7, 1.7, 0.6);
 }
 function decoCone(x, z, color) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); LB.g.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
   const base = boxMesh(0.34, 0.05, 0.34, decoMat('coneBase', 0x2a2f36, { metal: 0.2, rough: 0.8 })); base.position.y = 0.03; g.add(base);
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.5, 12), decoMat('cone', color || 0xff8a3d, { metal: 0.1, rough: 0.7, emissive: color || 0xff8a3d, ei: 0.25 }));
   cone.position.y = 0.3; g.add(cone);
 }
 function decoCeilingRing(x, y, z, r, color) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 56), MAT.glow(color, 0.4));
-  ring.rotation.x = Math.PI / 2; ring.position.set(x, y, z); LB.g.add(ring);
+  ring.rotation.x = Math.PI / 2; ring.position.set(x, y, z); decoParent().add(ring);
 }
 function buildRoomDecor() {
   LB.decoSpin = [];
@@ -13830,7 +14049,7 @@ function buildRoomDecor() {
   decoLamp(-3.0, -32.4); decoLamp(3.0, -32.4);
   /* 뒤벽 트로피 진열장을 비추는 스포트(2개만 — 성능 부담 최소) */
   [[-5.6, 0xffd9a0], [5.6, 0xd8c4ff]].forEach(([lx, lc]) => {
-    const pl = new THREE.PointLight(lc, 26, 9, 2); pl.position.set(lx, 3.2, -31.9); LB.g.add(pl);
+    const pl = new THREE.PointLight(lc, 26, 9, 2); pl.position.set(lx, 3.2, -31.9); decoParent().add(pl);
   });
   decoCeilingRing(0, 7.2, -27.0, 8.2, 0x9d7bff);
   decoCone(-4.6, -16.6); decoCone(4.6, -16.6);
@@ -13865,6 +14084,9 @@ function buildLobbyWorld() {
   TRAIN.targets = []; TRAIN.dummies = []; TRAIN.frags = [];
   lobbyHeldId = null;
   LB.g = lobbyWorldGroup; LB.W = W;
+  /* v7.9 — 방 장식(화분·지구본·배너·소품)은 별도 그룹에 모아 저사양 모드에서 한 번에 끈다 */
+  LB.decor = new THREE.Group(); LB.decor.name = 'roomDecor';
+  lobbyWorldGroup.add(LB.decor);
   lobbyScene.environment = null;
   LB.wallMat = new THREE.MeshStandardMaterial({ map: industrialWallTex(), color: 0x8f9bab, metalness: 0.42, roughness: 0.66 });
   LB.ctx = {
@@ -16700,6 +16922,7 @@ function enterHome() {
   $('#hud').classList.remove('show');
   $('#touchUI').classList.remove('show');
   renderHome();
+  try { renderVersionBanner(); } catch (e) {}
 }
 /* 인트로(출격 연출) 상태를 완전히 벗긴다 — 인트로 중 사망·중단 후 대기장 UI가 숨는 문제 방지 */
 function clearIntroState() {
@@ -16761,6 +16984,7 @@ function enterLobby() {
   }
   renderLobby();
   applyQuality(currentQuality);
+  try { renderVersionBanner(); } catch (e) {}
   syncLobbyPeers();
   updateLobbyNetChip();
   /* 자동 매치로 만들어진 룸은 경기가 끝나면 공용 대기장으로 돌아간다 */
@@ -22143,6 +22367,192 @@ function cycleQuality() {
   toast('그래픽 품질: ' + { low: '낮음', medium: '보통', high: '높음' }[q]);
 }
 
+/* ============================================================
+   v7.9 — 설정 창(배경음악·효과음·화질·저사양 모드)
+   · 모든 문구를 I18N.L 로 직접 넣어 EN/KO 어느 쪽에서든 빠짐없이 바뀌게 한다
+   ============================================================ */
+let SET_OPEN = false;
+const SETT_TX = {
+  title: ['설정', 'Settings'],
+  bgm: ['배경음악', 'Background music'],
+  bgmSub: ['로비 음악', 'Lobby music'],
+  sfx: ['효과음', 'Sound effects'],
+  sfxSub: ['총소리·피격·버튼', 'Shots · hits · buttons'],
+  qual: ['화질', 'Graphics quality'],
+  qualSub: ['낮을수록 가벼워요', 'Lower is lighter'],
+  qLow: ['낮음', 'Low'], qMed: ['보통', 'Medium'], qHigh: ['높음', 'High'],
+  low: ['저사양 모드', 'Low-spec mode'],
+  lowSub: ['해상도·그림자·장식 끔', 'Resolution, shadows & decor off'],
+  on: ['켜짐', 'ON'], off: ['꺼짐', 'OFF'],
+  note: ['저사양 모드를 켜면 화면 해상도·실시간 그림자·맵 장식이 모두 꺼져요.', 'Low-spec mode turns off screen resolution scaling, real-time shadows and every map decoration.'],
+  bgmAria: ['배경음악 음량', 'Background music volume'],
+  sfxAria: ['효과음 음량', 'Sound effects volume'],
+  close: ['닫기', 'Close'],
+  gear: ['설정', 'Settings'],
+  saved: ['설정을 저장했어요', 'Settings saved'],
+  lowOn: ['저사양 모드 켜짐 · 해상도·그림자·장식 꺼짐', 'Low-spec mode ON · resolution, shadows and decor off'],
+  lowOff: ['저사양 모드 꺼짐', 'Low-spec mode OFF']
+};
+const stx = (k) => { const p = SETT_TX[k]; return p ? I18N.L(p[0], p[1]) : k; };
+
+function renderSettings() {
+  const box = $('#settings');
+  if (!box) return;
+  const set = (sel, txt) => { const n = $(sel); if (n && n.textContent !== txt) n.textContent = txt; };
+  set('#setTitle', stx('title'));
+  set('#setBgmLbl', stx('bgm')); set('#setBgmSub', stx('bgmSub'));
+  set('#setSfxLbl', stx('sfx')); set('#setSfxSub', stx('sfxSub'));
+  set('#setQualLbl', stx('qual')); set('#setQualSub', stx('qualSub'));
+  set('#setLowLbl', stx('low')); set('#setLowSub', stx('lowSub'));
+  set('#setQLow', stx('qLow')); set('#setQMed', stx('qMed')); set('#setQHigh', stx('qHigh'));
+  set('#setNote', stx('note'));
+  set('#setDone', stx('close'));
+  const bgm = $('#setBgm');
+  if (bgm) { if (String(bgm.value) !== String(SETTINGS.bgm)) bgm.value = SETTINGS.bgm; bgm.setAttribute('aria-label', stx('bgmAria')); }
+  const sfx = $('#setSfx');
+  if (sfx) { if (String(sfx.value) !== String(SETTINGS.sfx)) sfx.value = SETTINGS.sfx; sfx.setAttribute('aria-label', stx('sfxAria')); }
+  set('#setBgmVal', SETTINGS.bgm + '%');
+  set('#setSfxVal', SETTINGS.sfx + '%');
+  $$('#setQualSeg button').forEach((b) => b.classList.toggle('on', b.dataset.q === currentQuality));
+  const low = $('#setLow');
+  if (low) {
+    low.classList.toggle('on', !!SETTINGS.lowSpec);
+    low.setAttribute('aria-checked', SETTINGS.lowSpec ? 'true' : 'false');
+  }
+  set('#setLowTx', SETTINGS.lowSpec ? stx('on') : stx('off'));
+  set('#setPauseTx', stx('gear'));
+  const x = $('#setX'); if (x) { x.setAttribute('aria-label', stx('close')); x.setAttribute('title', stx('close')); }
+  ['#settingsHomeBtn', '#settingsLobbyBtn', '#settingsHudBtn'].forEach((sel) => {
+    const b = $(sel); if (!b) return;
+    b.setAttribute('aria-label', stx('gear'));
+    b.setAttribute('title', stx('gear'));
+  });
+}
+function openSettings() {
+  const box = $('#settings');
+  if (!box) return;
+  SET_OPEN = true;
+  renderSettings();
+  box.classList.remove('hidden');
+  try { Sound.init(); Sound.ui(); } catch (e) {}
+}
+function closeSettings() {
+  const box = $('#settings');
+  SET_OPEN = false;
+  if (box) box.classList.add('hidden');
+  try { SETTINGS.settingsAt = Date.now(); saveSettings(); cloudScheduleSave(); } catch (e) {}
+}
+/** 저사양 모드 ON/OFF — 해상도 배율·실시간 그림자·맵/대기실 장식을 한 번에 */
+function setLowSpec(on) {
+  SETTINGS.lowSpec = !!on;
+  SETTINGS.settingsAt = Date.now();
+  applyQuality(currentQuality);
+  try { saveSettings(); cloudScheduleSave(); } catch (e) {}
+  renderSettings();
+  try { Sound.ui(); } catch (e) {}
+  toast(SETTINGS.lowSpec ? I18N.L('저사양 모드 켜짐 · 해상도·그림자·장식 꺼짐', 'Low-spec mode ON · resolution, shadows and decor off')
+    : I18N.L('저사양 모드 꺼짐', 'Low-spec mode OFF'), 'good');
+}
+function bindSettingsUI() {
+  const bgm = $('#setBgm');
+  if (bgm) bgm.addEventListener('input', (e) => {
+    SETTINGS.bgm = clamp(Math.round(Number(e.target.value) || 0), 0, 100);
+    const v = $('#setBgmVal'); if (v) v.textContent = SETTINGS.bgm + '%';
+    try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (er) {}
+    SETTINGS.settingsAt = Date.now(); saveSettings();
+  });
+  if (bgm) bgm.addEventListener('change', () => { try { cloudScheduleSave(); } catch (e) {} });
+  const sfx = $('#setSfx');
+  if (sfx) sfx.addEventListener('input', (e) => {
+    SETTINGS.sfx = clamp(Math.round(Number(e.target.value) || 0), 0, 100);
+    const v = $('#setSfxVal'); if (v) v.textContent = SETTINGS.sfx + '%';
+    try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); Sound.ui(); } catch (er) {}
+    SETTINGS.settingsAt = Date.now(); saveSettings();
+  });
+  if (sfx) sfx.addEventListener('change', () => { try { cloudScheduleSave(); } catch (e) {} });
+  $$('#setQualSeg button').forEach((b) => b.addEventListener('click', () => {
+    const q = b.dataset.q;
+    applyQuality(q);
+    SETTINGS.quality = currentQuality; SETTINGS.settingsAt = Date.now(); saveSettings();
+    try { Sound.ui(); cloudScheduleSave(); } catch (e) {}
+    renderSettings();
+  }));
+  const low = $('#setLow');
+  if (low) low.addEventListener('click', () => setLowSpec(!SETTINGS.lowSpec));
+  const done = $('#setDone'); if (done) done.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
+  const x = $('#setX'); if (x) x.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
+  const h = $('#settingsHomeBtn'); if (h) h.addEventListener('click', () => openSettings());
+  const l = $('#settingsLobbyBtn'); if (l) l.addEventListener('click', () => openSettings());
+  const p = $('#settingsPauseBtn'); if (p) p.addEventListener('click', () => openSettings());
+  const g = $('#settingsHudBtn'); if (g) g.addEventListener('click', () => {
+    if (G.phase === 'playing') { try { togglePause(); } catch (e) {} }
+    openSettings();
+  });
+  window.addEventListener('spacefps:lang', () => { try { renderSettings(); renderVersionBanner(); } catch (e) {} });
+}
+
+/* ============================================================
+   v7.9 — 새 버전 알림
+   · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
+   · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
+   ============================================================ */
+const GAME_VERSION = '7.9';
+const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
+const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
+function verParts(v) {
+  return String(v == null ? '' : v).split(/[^0-9]+/).filter((s) => s !== '').map((n) => parseInt(n, 10) || 0);
+}
+function verNewer(a, b) {
+  const A = verParts(a), B = verParts(b);
+  const n = Math.max(A.length, B.length);
+  for (let i = 0; i < n; i++) { const x = A[i] || 0, y = B[i] || 0; if (x !== y) return x > y; }
+  return false;
+}
+function versionBannerWanted() {
+  return !!VER.latest && verNewer(VER.latest, GAME_VERSION) && !VER.dismissed && (G.phase === 'home' || G.phase === 'lobby');
+}
+function renderVersionBanner() {
+  const el = $('#verBanner');
+  if (!el) return;
+  const tx = $('#verText');
+  if (tx) tx.textContent = I18N.L('새 버전(v' + VER.latest + ')이 나왔어요!', 'New version (v' + VER.latest + ') is out!');
+  const go = $('#verGo');
+  if (go) { const t = I18N.L('새로고침', 'Refresh'); if (go.textContent !== t) go.textContent = t; }
+  const x = $('#verX');
+  if (x) { x.setAttribute('aria-label', I18N.L('닫기', 'Close')); x.setAttribute('title', I18N.L('닫기', 'Close')); }
+  el.classList.toggle('show', versionBannerWanted());
+}
+async function checkForNewVersion(force) {
+  if (document.hidden && !force) return null;
+  let js = null;
+  try {
+    const r = await fetch(VERSION_JSON_URL + '?t=' + Date.now(), { cache: 'no-store', mode: 'cors' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    js = await r.json();
+  } catch (e) {
+    VER.failed++;
+    return null;
+  }
+  const v = String((js && (js.version || js.v)) || '').trim();
+  if (!v) { VER.failed++; return null; }
+  VER.latest = v; VER.failed = 0; VER.checkedAt = Date.now();
+  renderVersionBanner();
+  return v;
+}
+function startVersionWatch() {
+  renderVersionBanner();
+  setTimeout(() => { try { checkForNewVersion(); } catch (e) {} }, 10000);
+  clearInterval(VER.timer);
+  VER.timer = setInterval(() => { try { checkForNewVersion(); } catch (e) {} }, 60000);
+}
+function bindVersionUI() {
+  const go = $('#verGo');
+  if (go) go.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} location.reload(); });
+  const x = $('#verX');
+  if (x) x.addEventListener('click', () => { VER.dismissed = true; try { Sound.ui(); } catch (e) {} renderVersionBanner(); });
+  startVersionWatch();
+}
+
 /* ---------------- WORLD ANIMATION ---------------- */
 function updateWorldAnim(dt, t) {
   if (!world) return;
@@ -22224,6 +22634,12 @@ function render() {
   } else {
     renderer.render(scene, camera);
   }
+  /* v7.9 — 저사양 모드 검증용: 마지막 프레임의 드로우콜·삼각형·DPR 실측값 */
+  const inf = renderer.info.render;
+  window.__renderStats = {
+    calls: inf.calls, triangles: inf.triangles, dpr: renderer.getPixelRatio(),
+    shadows: renderer.shadowMap.enabled, phase: G.phase, objects: renderer.info.memory.geometries
+  };
 }
 /* v7.7 — 프레임 스텝 비용 측정(성능 검증용) */
 const PERF = { steps: new Float32Array(180), gaps: new Float32Array(180), i: 0, n: 0, lastTs: 0 };
@@ -22264,6 +22680,8 @@ function frame(ts) {
   else if (G.phase === 'lobby') { if (!CLOSET.open) updateLobbyAnim(dt, t); }
   /* 옷장 오버레이가 열려 있으면 로비 3D는 잠시 쉬고 옷장 캔버스만 그린다 */
   if (!(CLOSET.open && G.phase === 'lobby')) render();
+  /* v7.9 — 화면 단계가 바뀌면 새 버전 배너를 다시 판단(매치 중에는 숨김) */
+  if (G.phase !== VER.lastPhase) { VER.lastPhase = G.phase; try { renderVersionBanner(); } catch (e) {} }
   perfStep(performance.now() - t0, ts);
 }
 
@@ -22395,6 +22813,9 @@ function boot() {
   I18N.init();
   applyQuality(SETTINGS.quality);
   hydrateIcons();
+  try { bindSettingsUI(); renderSettings(); } catch (e) { console.warn('[settings]', e); }
+  try { bindVersionUI(); } catch (e) { console.warn('[version]', e); }
+  try { Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
   initFeedbackUI();
   bindPoseUI();
   bindClosetUI();
@@ -22474,7 +22895,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.8',
+  version: GAME_VERSION,
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
@@ -23810,7 +24231,53 @@ window.__fps = {
     updateLobbyAnim(0.016, now());
     return { yaw: +lobbyCamYaw.toFixed(2), pitch: +lobbyCamPitch.toFixed(2) };
   },
-  checkPad(n) { return lobbyPads.filter((p) => p.kind === 'map').map((p) => ({ map: p.map, x: p.x, z: p.z }))[n || 0]; }
+  checkPad(n) { return lobbyPads.filter((p) => p.kind === 'map').map((p) => ({ map: p.map, x: p.x, z: p.z }))[n || 0]; },
+  /* ---- v7.9 설정·저사양 모드·새 버전 알림 검증용 ---- */
+  settings(o) {
+    if (o && typeof o === 'object') {
+      if (typeof o.bgm === 'number') { SETTINGS.bgm = clamp(Math.round(o.bgm), 0, 100); const el = $('#setBgm'); if (el) el.value = SETTINGS.bgm; }
+      if (typeof o.sfx === 'number') { SETTINGS.sfx = clamp(Math.round(o.sfx), 0, 100); const el = $('#setSfx'); if (el) el.value = SETTINGS.sfx; }
+      if (typeof o.quality === 'string') { applyQuality(o.quality); SETTINGS.quality = currentQuality; }
+      if (typeof o.lowSpec === 'boolean') setLowSpec(o.lowSpec);
+      try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
+      try { saveSettings(); } catch (e) {}
+      try { renderSettings(); } catch (e) {}
+    }
+    return this.settingsState();
+  },
+  settingsState() {
+    const Q = qualitySpec();
+    let audio = null;
+    try { audio = { vol: Sound.volumes, gains: Sound.gains, ctx: Sound.ctxState() }; } catch (e) {}
+    return {
+      bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: !!SETTINGS.lowSpec,
+      dpr: renderer.getPixelRatio(), specDpr: Q.dpr, shadows: renderer.shadowMap.enabled,
+      panelOpen: !!(SET_OPEN && $('#settings') && !$('#settings').classList.contains('hidden')),
+      audio,
+      decor: {
+        lobby: (typeof LB !== 'undefined' && LB && LB.decor) ? LB.decor.visible : null,
+        mapA: world ? world.decorGroups.filter((g) => g.visible).length : null,
+        mapB: world ? world.decorGroups2.filter((g) => g.visible).length : null
+      },
+      stored: (() => { try { const j = LS.getJSON(SET_KEY, {}); return { bgm: j.bgm, sfx: j.sfx, quality: j.quality, lowSpec: j.lowSpec }; } catch (e) { return null; } })()
+    };
+  },
+  stats() { return window.__renderStats || null; },
+  settingsOpen() { openSettings(); return this.settingsState(); },
+  settingsClose() { closeSettings(); return this.settingsState(); },
+  versionCheck: {
+    state() {
+      const el = $('#verBanner');
+      return {
+        current: GAME_VERSION, latest: VER.latest, wanted: versionBannerWanted(), dismissed: VER.dismissed,
+        checkedAt: VER.checkedAt, failed: VER.failed, shown: !!(el && el.classList.contains('show')),
+        url: VERSION_JSON_URL
+      };
+    },
+    simulate(v) { VER.latest = v || '99.0'; VER.checkedAt = Date.now(); renderVersionBanner(); return this.state(); },
+    reset() { VER.latest = ''; VER.dismissed = false; renderVersionBanner(); return this.state(); },
+    check() { return checkForNewVersion(true); }
+  }
 };
 window.__G = G;
 try { boot(); } catch (e) {
