@@ -1906,6 +1906,94 @@ body.touch #closetBtn{padding:8px 12px}
   .storyFoot b{color:#ffd166;}
   .storyFoot .dmkOn{color:#ff9ad5;}
 
+  /* ================= v7.13 스토리 오프닝 (옛날 책) ================= */
+  #storyIntro{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%, #2a221a 0%, #120e0a 55%, #070505 100%);
+    padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));}
+  #storyIntro.hidden{display:none;}
+  .siBook{position:relative;width:min(760px,96vw);height:min(520px,86vh);perspective:1800px;}
+  .siPage{position:absolute;inset:0;border-radius:6px;overflow:hidden;
+    background:
+      radial-gradient(ellipse at 30% 15%, rgba(255,250,235,.55), transparent 60%),
+      radial-gradient(ellipse at 80% 90%, rgba(120,90,50,.25), transparent 55%),
+      repeating-linear-gradient(0deg, rgba(90,70,40,.05) 0 2px, transparent 2px 4px),
+      linear-gradient(160deg, #efe3c8, #e2d3b2 55%, #d8c6a2);
+    box-shadow:0 30px 70px rgba(0,0,0,.65), inset 0 0 60px rgba(90,60,20,.25);
+    border:1px solid rgba(60,40,15,.35);
+    transform-origin:left center;backface-visibility:hidden;}
+  .siPage.turn{animation:pageTurn .62s ease-in-out;}
+  @keyframes pageTurn{0%{transform:rotateY(0) scale(1);opacity:1}42%{transform:rotateY(-84deg) scale(.985);opacity:.45}58%{transform:rotateY(-96deg) scale(.985);opacity:.35}100%{transform:rotateY(0) scale(1);opacity:1}}
+  .siPage::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(90deg, rgba(80,55,25,.05) 0 1px, transparent 1px 3px);mix-blend-mode:multiply;}
+  .siPage::before{content:"";position:absolute;inset:9px;border:1px solid rgba(80,55,25,.34);border-radius:3px;pointer-events:none;z-index:2;}
+  .siTxt h3{border-bottom:1px solid rgba(80,55,25,.28);padding-bottom:5px;}
+  .siIll{position:absolute;left:0;right:0;top:0;height:56%;display:flex;align-items:flex-end;justify-content:center;
+    padding:14px 18px 0;opacity:.94;}
+  .siIll svg{width:100%;height:100%;}
+  .siTxt{position:absolute;left:0;right:0;bottom:0;height:46%;padding:6px clamp(16px,4vw,40px) clamp(14px,3vh,26px);
+    display:flex;flex-direction:column;justify-content:flex-start;gap:6px;
+    font-family:Georgia,'Times New Roman',serif;color:#231a10;}
+  .siKicker{font-size:10px;letter-spacing:.34em;font-weight:700;color:#6a5332;}
+  .siTxt h3{margin:0;font-size:clamp(17px,2.6vw,25px);line-height:1.25;letter-spacing:.01em;color:#1c1409;}
+  .siTxt p{margin:0;font-size:clamp(11.5px,1.7vw,15px);line-height:1.62;color:#3a2b18;max-width:60ch;}
+  .siNum{position:absolute;right:14px;bottom:9px;font-family:Georgia,serif;font-size:10px;letter-spacing:.18em;color:#6a5332;}
+  .siSpine{position:absolute;left:-9px;top:0;bottom:0;width:9px;border-radius:6px 0 0 6px;
+    background:linear-gradient(90deg,#2a1c10,#4a3320 60%,#2a1c10);box-shadow:inset 0 0 8px rgba(0,0,0,.6);}
+  #siSkip{position:fixed;right:calc(16px + var(--sr));top:calc(14px + var(--st));z-index:41;
+    padding:10px 16px;border-radius:12px;border:1px solid rgba(255,220,160,.75);
+    background:linear-gradient(135deg,rgba(255,209,102,.95),rgba(255,138,61,.9));color:#231405;
+    font-size:13px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.5);}
+  #siSkip:active{transform:scale(.97);}
+  #siNext{position:fixed;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));z-index:41;
+    padding:11px 20px;border-radius:12px;border:1px solid rgba(255,235,200,.5);
+    background:rgba(30,22,14,.88);color:#ffe9c2;font-size:13px;font-weight:900;letter-spacing:.05em;cursor:pointer;}
+  #siNext:active{transform:scale(.98);}
+  body.touch .siIll{height:52%;padding:10px 12px 0;}
+  body.touch .siTxt{height:50%;gap:4px;}
+  body.touch .siTxt p{font-size:clamp(10.5px,2.2vw,13px);line-height:1.5;}
+  @media (max-height:420px){
+    .siBook{height:min(330px,92vh);width:min(680px,94vw);}
+    .siIll{height:50%;}
+    .siTxt{height:52%;padding:2px 18px 10px;gap:3px;}
+    .siTxt h3{font-size:clamp(14px,3.4vw,19px);}
+    .siTxt p{font-size:11px;line-height:1.42;}
+    #siSkip{padding:7px 12px;font-size:11px;}
+    #siNext{padding:8px 14px;font-size:11px;}
+  }
+
+  /* ================= v7.13 세계 지도 (쿠킹덤식 경로) ================= */
+  .pathWrap{position:relative;height:98px;margin-top:4px;}
+  .pathWrap .pathLine{position:absolute;left:6%;right:6%;top:60px;height:3px;border-radius:99px;
+    background:repeating-linear-gradient(90deg,rgba(190,225,255,.55) 0 9px,transparent 9px 17px);}
+  .stNode{position:absolute;top:38px;width:44px;height:44px;margin-left:-22px;border-radius:50%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:0;border:2px solid rgba(140,190,230,.5);background:rgba(10,20,34,.95);
+    color:#cfeeff;font-weight:900;font-size:14px;cursor:pointer;z-index:2;transition:transform .12s;}
+  .stNode.slot1{top:26px;} .stNode.slot2{top:46px;} .stNode.slot3{top:26px;} .stNode.slot4{top:46px;} .stNode.slot5{top:26px;}
+  .stNode small{font-size:7px;letter-spacing:.08em;color:#8fb8d8;}
+  .stNode.boss{border-color:rgba(255,93,127,.75);}
+  .stNode.cleared{border-color:rgba(77,255,158,.85);background:radial-gradient(circle at 35% 30%,#2a7a52,#0d2a1c);color:#c8ffe0;}
+  .stNode.next{box-shadow:0 0 0 3px rgba(255,209,102,.5),0 0 22px rgba(255,209,102,.45);border-color:#ffd166;color:#fff3cf;}
+  .stNode.locked{opacity:.38;cursor:not-allowed;}
+  .stNode:active:not(.locked){transform:scale(.94);}
+  .pathAvatar{position:absolute;top:-10px;left:6%;z-index:3;transition:left .95s cubic-bezier(.35,.05,.35,1);pointer-events:none;}
+  .pathAvatar .paBody{width:30px;height:36px;transform:translateX(-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));}
+  .pathAvatar.walk .paBody{animation:paWalk .32s steps(2,end) infinite;}
+  @keyframes paWalk{0%{transform:translateX(-50%) translateY(0) rotate(-3deg)}100%{transform:translateX(-50%) translateY(-3px) rotate(3deg)}}
+  .pathAvatar .paTag{position:absolute;left:calc(50% + 15px);top:9px;white-space:nowrap;font-size:8px;font-weight:900;
+    letter-spacing:.08em;color:#ffe9ae;text-shadow:0 1px 3px #000;}
+  .pCard.lockedPlanet{opacity:.72;}
+  .pLock{margin-left:auto;font-size:9.5px;font-weight:900;color:#ffb0c0;}
+
+  /* ================= v7.13 워프 출발 컷신 ================= */
+  #storyWarp{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:#03040a;}
+  #storyWarp.hidden{display:none;}
+  #warpCv{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .warpTxt{position:absolute;left:0;right:0;bottom:11%;z-index:2;text-align:center;pointer-events:none;padding:0 14px;}
+  .warpTxt .wk{font-size:10px;letter-spacing:.4em;font-weight:900;color:#8fe7ff;}
+  .warpTxt h3{margin:4px 0 2px;font-size:clamp(20px,4.6vw,38px);font-weight:900;color:#fff;letter-spacing:.04em;text-shadow:0 0 28px rgba(56,232,255,.6);}
+  .warpTxt p{margin:0;font-size:clamp(11px,2vw,14px);font-weight:800;color:#cfe8ff;letter-spacing:.14em;}
+  @media (max-height:420px){ .warpTxt h3{font-size:clamp(18px,5vw,26px);} .warpTxt .wk{font-size:8px;} }
+
   /* 스토리 결과(GAME OVER / STAGE CLEAR) */
   #storyEnd .sheet{width:min(470px,100%);}
   #storyEnd h2.go{color:#ff5d7f;text-shadow:0 0 26px rgba(255,45,85,.65);letter-spacing:.06em;}
@@ -2426,12 +2514,12 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="subT" id="pauseSub">잠시 숨 고르는 중</div>
     <div class="settings">
       <label>감도 <input id="sens2" type="range" min="0.4" max="2.2" step="0.1" value="1" /></label>
-      <button id="settingsPauseBtn" class="ghostBtn setGearBtn"><i data-icon="gear" data-size="13"></i> <span id="setPauseTx">설정</span></button>
     </div>
     <div class="stats" id="pauseStats"></div>
     <div class="rowBtns">
       <button class="primaryBtn" id="resumeBtn">계속하기</button>
       <button class="ghostBtn" id="restartBtn">다시 하기</button>
+      <button class="ghostBtn setGearBtn" id="settingsPauseBtn" aria-label="설정 (Settings)" title="설정 (Settings)"><i data-icon="gear" data-size="13"></i> <span id="setPauseTx">설정</span></button>
       <button class="ghostBtn exitBtn" id="quitBtn"><i data-icon="gate" data-size="13"></i> 나가기 · 대기장으로</button>
     </div>
     <div class="pauseNote">나가면 이번 판은 종료되고 지금까지 번 돈은 계정에 저장돼요</div>
@@ -2490,6 +2578,33 @@ body.touch #closetBtn{padding:8px 12px}
       <button class="ghostBtn" id="seMap">스토리 선택</button>
       <button class="ghostBtn" id="seLobby">대기실로</button>
     </div>
+  </div>
+</div>
+
+<!-- ================= v7.13 STORY: 옛날 책 오프닝 · 워프 ================= -->
+<div id="storyIntro" class="hidden">
+  <div class="siBook">
+    <div class="siSpine"></div>
+    <div class="siPage" id="siPage">
+      <div class="siIll" id="siIll"></div>
+      <div class="siTxt">
+        <div class="siKicker" id="siKicker">CHAPTER I</div>
+        <h3 id="siTitle"></h3>
+        <p id="siBody"></p>
+      </div>
+      <div class="siNum" id="siNum">1 / 5</div>
+    </div>
+  </div>
+  <button id="siSkip" type="button">SKIP ▸</button>
+  <button id="siNext" type="button">다음 장 ▸</button>
+</div>
+
+<div id="storyWarp" class="hidden">
+  <canvas id="warpCv"></canvas>
+  <div class="warpTxt">
+    <div class="wk" id="warpKicker">WARP DRIVE</div>
+    <h3 id="warpTitle"></h3>
+    <p id="warpSub"></p>
   </div>
 </div>
 
@@ -3215,6 +3330,7 @@ const I18N = (() => {
 
     /* HUD */
     '배틀': 'Battle',
+    '설정': 'Settings',
     '스토리': 'Story',
     '스테이지': 'Stage',
     '웨이브': 'Wave',
@@ -12679,6 +12795,7 @@ function fbWhen(iso) {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (STORY_BOOK.open) { closeStoryBook(); return true; }
   if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
   if (KFXPV && KFXPV.open) { closeKillFxPreview(); return true; }
   if (CLOSET && CLOSET.open) { closeCloset(); return true; }
@@ -23371,7 +23488,16 @@ function storyProgress(acc) {
 function storyClearedCount(acc) { return storyProgress(acc).count; }
 function storyRewardUnlocked(acc) { return storyClearedCount(acc) >= STORY_TOTAL_STAGES; }
 function storyStageCleared(acc, pIdx, stage) { return storyProgress(acc).cleared.indexOf(storyStageKey(pIdx, stage)) >= 0; }
-function storyStageUnlocked(acc, pIdx, stage) { return stage <= 1 || storyStageCleared(acc, pIdx, stage - 1); }
+/* v7.13 — 행성은 이전 행성의 5스테이지를 모두 클리어해야 열린다 (쿠킹덤식 순차 해금) */
+function storyPlanetUnlocked(acc, pIdx) {
+  if (pIdx <= 0) return true;
+  for (let s = 1; s <= STORY_STAGE_COUNT; s++) if (!storyStageCleared(acc, pIdx - 1, s)) return false;
+  return true;
+}
+function storyStageUnlocked(acc, pIdx, stage) {
+  if (!storyPlanetUnlocked(acc, pIdx)) return false;
+  return stage <= 1 || storyStageCleared(acc, pIdx, stage - 1);
+}
 function storyPlanetCleared(acc, pIdx) { return storyStageCleared(acc, pIdx, STORY_STAGE_COUNT); }
 function storyAllClear(acc) { return storyClearedCount(acc) >= STORY_TOTAL_STAGES; }
 function grantOverlordSet(acc) {
@@ -23391,10 +23517,190 @@ function markStoryClear(acc, pIdx, stage) {
   saveDB();
 }
 /* ---------- 스토리 선택 화면 ---------- */
-const STORY_UI = { open: false, from: 'home' };
+const STORY_UI = { open: false, from: 'home', anim: null };
+
+/* ============================================================
+   v7.13 — 옛날 책 오프닝 (먹물 실루엣 삽화 · 페이지 넘김 · 스킵)
+   ============================================================ */
+const STORY_PAGES = [
+  {
+    k: { ko: 'CHAPTER I', en: 'CHAPTER I' },
+    t: { ko: '고요한 우주', en: 'The Quiet Sky' },
+    b: { ko: '먼 은하의 끝, 별들은 아무 일도 없이 빛나고 있었다. 인류는 평범한 아침을 맞이했다.', en: 'At the edge of the galaxy the stars burned as they always had. Humanity woke to an ordinary morning.' },
+    art: '<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMax meet"><g fill="#241a0f"><circle cx="470" cy="78" r="52"/><path d="M0 230v-38h34v-26h42v44h36v-52h34v30h44v-42h30v38h50v-30h44v46h38v-32h44v26h60v-24h88v62z"/></g><g fill="#f6eeda"><circle cx="120" cy="54" r="2.2"/><circle cx="205" cy="36" r="1.7"/><circle cx="318" cy="58" r="2"/><circle cx="560" cy="44" r="1.8"/><circle cx="380" cy="26" r="1.4"/></g></svg>'
+  },
+  {
+    k: { ko: 'CHAPTER II', en: 'CHAPTER II' },
+    t: { ko: '첫 번째 불빛', en: 'The First Shadow' },
+    b: { ko: '어느 날 하늘에 검은 틈이 열렸다. 어둠에서 내려온 군단이 도시의 불을 하나둘씩 삼켰다.', en: 'Then a black seam opened in the sky. A legion poured out of the dark and swallowed the city lights, one by one.' },
+    art: '<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMax meet"><g fill="#241a0f"><path d="M0 232v-30h30v-24h40v34h30v-40h36v26h48v-34h32v30h42v-24h40v34h36v-26h44v40h40v-30h52v-18h80v46z"/></g><g fill="#241a0f"><polygon points="120,70 168,92 120,114 72,92"/><polygon points="250,44 302,68 250,92 198,68"/><polygon points="400,78 446,100 400,122 354,100"/><rect x="116" y="112" width="8" height="26"/><rect x="246" y="90" width="8" height="22"/><rect x="396" y="120" width="8" height="24"/></g><g fill="#f6eeda"><circle cx="115" cy="116" r="3"/><circle cx="245" cy="94" r="3"/><circle cx="395" cy="124" r="3"/></g><g stroke="#241a0f" stroke-width="3" fill="none" opacity=".55"><path d="M170 130l34 84"/><path d="M300 108l26 96"/><path d="M444 132l-14 82"/></g></svg>'
+  },
+  {
+    k: { ko: 'CHAPTER III', en: 'CHAPTER III' },
+    t: { ko: '우주 방위대', en: 'The Space Defense Force' },
+    b: { ko: '남은 희망을 모아 다섯 행성에 방위대가 섰다. 이름은 ‘우주 방위대’. 각오는 하나, 끝까지 막아낸다.', en: 'The last hope gathered on five planets. They called themselves the Space Defense Force. One vow: hold the line.' },
+    art: '<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMax meet"><g fill="#241a0f"><circle cx="70" cy="58" r="40" opacity=".18"/><path d="M0 240h600v-14H0z"/><g><path d="M150 240v-52h26v-14h-6v-12h8v-16h-10l6-18h18l6 18h-10v16h8v12h-6v14h26v52z"/><rect x="196" y="150" width="8" height="10"/><rect x="188" y="158" width="46" height="7"/><rect x="232" y="142" width="6" height="20"/></g><g transform="translate(120,-4) scale(.94)"><path d="M150 240v-52h26v-14h-6v-12h8v-16h-10l6-18h18l6 18h-10v16h8v12h-6v14h26v52z"/><rect x="196" y="150" width="8" height="10"/><rect x="188" y="158" width="46" height="7"/></g><g transform="translate(260,-10) scale(1.06)"><path d="M150 240v-52h26v-14h-6v-12h8v-16h-10l6-18h18l6 18h-10v16h8v12h-6v14h26v52z"/><rect x="196" y="150" width="8" height="10"/><rect x="188" y="158" width="46" height="7"/><rect x="232" y="142" width="6" height="20"/></g><g transform="translate(400,-6) scale(.97)"><path d="M150 240v-52h26v-14h-6v-12h8v-16h-10l6-18h18l6 18h-10v16h8v12h-6v14h26v52z"/><rect x="196" y="150" width="8" height="10"/><rect x="188" y="158" width="46" height="7"/></g></g></svg>'
+  },
+  {
+    k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' },
+    t: { ko: '다섯 개의 전선', en: 'Five Fronts' },
+    b: { ko: '화성 전초기지, 소행성 채굴장, 빙결 위성, 네온 궤도, 그리고 다크 네뷸라. 그 끝에 대마왕 말고르가 왕좌를 세웠다.', en: 'Mars Outpost, the Asteroid Mines, the Frozen Moon, the Neon Orbit, and the Dark Nebula. At its end, Overlord Malgor raised his throne.' },
+    art: '<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMax meet"><g fill="#241a0f"><circle cx="90" cy="120" r="30"/><ellipse cx="90" cy="120" rx="48" ry="9" fill="none" stroke="#241a0f" stroke-width="3" opacity=".55"/><circle cx="205" cy="150" r="17"/><circle cx="300" cy="118" r="26"/><circle cx="300" cy="118" r="34" fill="none" stroke="#241a0f" stroke-width="2" opacity=".45"/><circle cx="400" cy="146" r="22"/><circle cx="510" cy="112" r="28"/><g transform="translate(150 96) rotate(-8)"><polygon points="0,0 34,9 0,18 8,9"/><path d="M-6 9h8" stroke="#241a0f" stroke-width="3"/></g><g stroke="#241a0f" stroke-width="2" opacity=".35"><path d="M150 120c18 10 27 16 40 24"/><path d="M330 124c22 6 38 10 50 14"/><path d="M432 140c22 -8 44 -18 56 -24"/></g><path d="M0 240h600v-16H0z"/></g><g fill="#f6eeda"><circle cx="90" cy="120" r="4"/><circle cx="300" cy="118" r="4"/><circle cx="510" cy="112" r="4"/></g></svg>'
+  },
+  {
+    k: { ko: 'CHAPTER V', en: 'CHAPTER V' },
+    t: { ko: '마지막 장', en: 'The Last Page' },
+    b: { ko: '이제 그대가 이 책의 마지막 장을 쓴다. 출격하라, 방위대원.', en: 'Now you write this book’s final page. Launch, trooper.' },
+    art: '<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMax meet"><g fill="#241a0f"><path d="M110 240v-70h380v70z"/><path d="M150 170v-46h300v46z" opacity=".85"/><path d="M300 240v-96h-16v-18h10v-16h-8l12-26 12 26h-8v16h10v18h-16v96z"/><path d="M262 104c-24-18-40-40-40-64 22 6 40 22 48 44z"/><path d="M338 104c24-18 40-40 40-64-22 6-40 22-48 44z"/><path d="M282 84l-16-40 22 10z"/><path d="M318 84l16-40-22 10z"/><circle cx="300" cy="56" r="6" fill="#f6eeda"/><g stroke="#241a0f" stroke-width="3" opacity=".5"><path d="M60 236h50"/><path d="M490 236h50"/></g></g></svg>'
+  }
+];
+const STORY_BOOK = { open: false, page: 0, turning: false };
+function renderStoryBookPage() {
+  const pg = STORY_PAGES[STORY_BOOK.page] || STORY_PAGES[0];
+  const ill = $('#siIll'), kick = $('#siKicker'), tt = $('#siTitle'), bd = $('#siBody'), num = $('#siNum'), nx = $('#siNext'), sk = $('#siSkip');
+  if (ill) ill.innerHTML = pg.art;
+  if (kick) kick.textContent = I18N.L(pg.k.ko, pg.k.en);
+  if (tt) tt.textContent = I18N.L(pg.t.ko, pg.t.en);
+  if (bd) bd.textContent = I18N.L(pg.b.ko, pg.b.en);
+  if (num) num.textContent = (STORY_BOOK.page + 1) + ' / ' + STORY_PAGES.length;
+  if (nx) nx.textContent = STORY_BOOK.page >= STORY_PAGES.length - 1
+    ? I18N.L('지도로 ▸', 'TO THE MAP ▸')
+    : I18N.L('다음 장 ▸', 'NEXT PAGE ▸');
+  if (sk) sk.textContent = I18N.L('건너뛰기 ▸', 'SKIP ▸');
+}
+function openStoryBook() {
+  STORY_BOOK.open = true; STORY_BOOK.page = 0; STORY_BOOK.turning = false;
+  renderStoryBookPage();
+  const el = $('#storyIntro');
+  if (el) el.classList.remove('hidden');
+  const pg = $('#siPage'); if (pg) pg.classList.remove('turn');
+  try { Sound.ui(); } catch (e) {}
+}
+function closeStoryBook() {
+  if (!STORY_BOOK.open) return false;
+  STORY_BOOK.open = false;
+  const el = $('#storyIntro');
+  if (el) el.classList.add('hidden');
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function storyBookNext() {
+  if (!STORY_BOOK.open || STORY_BOOK.turning) return false;
+  if (STORY_BOOK.page >= STORY_PAGES.length - 1) { closeStoryBook(); return true; }
+  STORY_BOOK.turning = true;
+  const pg = $('#siPage');
+  if (pg) { pg.classList.remove('turn'); void pg.offsetWidth; pg.classList.add('turn'); }
+  try { Sound.ui(); } catch (e) {}
+  setTimeout(() => { STORY_BOOK.page++; renderStoryBookPage(); }, 230);
+  setTimeout(() => { STORY_BOOK.turning = false; if (pg) pg.classList.remove('turn'); }, 660);
+  return true;
+}
+
+/* ============================================================
+   v7.13 — 워프 출발 컷신 (별빛 · 성운 · 워프 터널)
+   ============================================================ */
+const WARP = { open: false, raf: 0, timer: 0, goTimer: 0, launched: false, t0: 0, dur: 1.7, stars: [], cv: null, ctx: null, cb: null, w: 0, h: 0 };
+function warpInitStars(n, w, h) {
+  const stars = [];
+  const R = Math.max(w, h);
+  for (let i = 0; i < n; i++) {
+    stars.push({ a: rand(0, Math.PI * 2), r: rand(6, R * 0.22), z: rand(0.6, 1.5), hue: Math.random() < 0.28 ? 1 : 0 });
+  }
+  return stars;
+}
+function warpDraw(t) {
+  const cv = WARP.cv, c = WARP.ctx;
+  if (!cv || !c) return;
+  const w = WARP.w, h = WARP.h;
+  const cx = w / 2, cy = h / 2;
+  const speed = 1 + t * 3.4;
+  c.fillStyle = '#03040a';
+  c.fillRect(0, 0, w, h);
+  const g1 = c.createRadialGradient(cx - w * 0.16, cy - h * 0.12, 0, cx - w * 0.16, cy - h * 0.12, Math.max(w, h) * 0.55);
+  g1.addColorStop(0, 'rgba(120,60,200,.35)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g1; c.fillRect(0, 0, w, h);
+  const g2 = c.createRadialGradient(cx + w * 0.2, cy + h * 0.18, 0, cx + w * 0.2, cy + h * 0.18, Math.max(w, h) * 0.5);
+  g2.addColorStop(0, 'rgba(20,150,220,.28)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g2; c.fillRect(0, 0, w, h);
+  for (const s of WARP.stars) {
+    const prev = s.r;
+    s.r *= 1 + 0.045 * speed * s.z;
+    if (s.r > Math.max(w, h) * 0.72) { s.a = rand(0, Math.PI * 2); s.r = rand(5, 18); s.z = rand(0.6, 1.5); }
+    const x1 = cx + Math.cos(s.a) * prev, y1 = cy + Math.sin(s.a) * prev * 0.9;
+    const x2 = cx + Math.cos(s.a) * s.r, y2 = cy + Math.sin(s.a) * s.r * 0.9;
+    c.strokeStyle = s.hue ? 'rgba(160,220,255,' + Math.min(1, s.r / 220 + 0.16) + ')' : 'rgba(255,255,255,' + Math.min(1, s.r / 240 + 0.12) + ')';
+    c.lineWidth = Math.min(3.2, 0.5 + s.r / 160);
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  }
+  const k = Math.min(1, t / WARP.dur);
+  const vis = Math.min(1, t / 0.28);
+  c.globalAlpha = vis * (k > 0.9 ? Math.max(0, 1 - (k - 0.9) / 0.08) : 1);
+  c.fillStyle = 'rgba(210,240,255,.95)';
+  c.beginPath();
+  c.moveTo(cx, cy - 16 - Math.sin(t * 9) * 2);
+  c.lineTo(cx + 9, cy + 12); c.lineTo(cx, cy + 6); c.lineTo(cx - 9, cy + 12);
+  c.closePath(); c.fill();
+  c.globalAlpha = 1;
+  const flash = k > 0.86 ? (k - 0.86) / 0.14 : 0;
+  if (flash > 0) { c.fillStyle = 'rgba(220,245,255,' + Math.min(0.92, flash * 1.1) + ')'; c.fillRect(0, 0, w, h); }
+}
+function warpFrame() {
+  if (!WARP.open) return;
+  const t = (performance.now() - WARP.t0) / 1000;
+  warpDraw(t);
+  if (t > WARP.dur + 1.5) { finishWarp(); return; }   /* 백업 타이머 (rAF가 멈춘 경우) */
+  WARP.raf = requestAnimationFrame(warpFrame);
+}
+function warpLaunchNow() {
+  if (WARP.launched) return;
+  WARP.launched = true;
+  const cb = WARP.cb;
+  if (cb) { try { cb(); } catch (e) { console.warn('[warp]', e); } }
+}
+function finishWarp() {
+  if (!WARP.open) return;
+  WARP.open = false;
+  if (WARP.raf) cancelAnimationFrame(WARP.raf);
+  WARP.raf = 0;
+  if (WARP.timer) { clearTimeout(WARP.timer); WARP.timer = 0; }
+  if (WARP.goTimer) { clearTimeout(WARP.goTimer); WARP.goTimer = 0; }
+  const el = $('#storyWarp');
+  if (el) el.classList.add('hidden');
+  warpLaunchNow();
+}
+function playStoryWarp(pIdx, stage, cb) {
+  const el = $('#storyWarp'), cv = $('#warpCv');
+  const planet = STORY_PLANETS[pIdx] || STORY_PLANETS[0];
+  if (!el || !cv) { if (cb) cb(); return; }
+  const tk = $('#warpTitle'), ts = $('#warpSub'), wk = $('#warpKicker');
+  if (tk) tk.textContent = I18N.L(planet.nameKo, planet.nameEn);
+  if (ts) ts.textContent = I18N.L('스테이지 ' + (pIdx + 1) + '-' + stage + ' 출발', 'STAGE ' + (pIdx + 1) + '-' + stage + ' DEPARTING');
+  if (wk) wk.textContent = I18N.L('워프 드라이브', 'WARP DRIVE');
+  WARP.cv = cv; WARP.ctx = cv.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  WARP.w = cv.clientWidth || window.innerWidth; WARP.h = cv.clientHeight || window.innerHeight;
+  cv.width = Math.round(WARP.w * dpr); cv.height = Math.round(WARP.h * dpr);
+  WARP.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  WARP.stars = warpInitStars(190, WARP.w, WARP.h);
+  WARP.open = true; WARP.cb = cb; WARP.t0 = performance.now();
+  el.classList.remove('hidden');
+  warpDraw(0);
+  WARP.raf = requestAnimationFrame(warpFrame);
+  if (WARP.timer) clearTimeout(WARP.timer);
+  if (WARP.goTimer) clearTimeout(WARP.goTimer);
+  WARP.launched = false;
+  /* 맵 생성은 워프가 화면을 덮고 있는 동안 시작해, 연출이 끝나면 바로 스테이지로 들어간다 */
+  WARP.goTimer = setTimeout(warpLaunchNow, 850);
+  WARP.timer = setTimeout(finishWarp, Math.round(WARP.dur * 1000));
+  try { Sound.start(); } catch (e) {}
+}
+
 function storyProgressText(acc) {
   return storyClearedCount(acc) + ' / ' + STORY_TOTAL_STAGES;
 }
+const STORY_NODE_X = [7, 28, 50, 72, 92.5];
+const STORY_NODE_TOP = [26, 46, 26, 46, 26];
+const PA_SVG = '<svg class="paBody" viewBox="0 0 30 36" aria-hidden="true"><g fill="#8fe7ff"><circle cx="15" cy="8" r="6"/><rect x="9" y="14" width="12" height="11" rx="3"/><rect x="10" y="25" width="4" height="10"/><rect x="16" y="25" width="4" height="10"/></g><g fill="#08131d"><rect x="9.5" y="5.5" width="11" height="4"/><rect x="11" y="16" width="8" height="2.2"/></g><rect x="1.5" y="17" width="8.5" height="2.6" fill="#cfe8ff"/><circle cx="15" cy="8" r="2" fill="#08131d"/></svg>';
 function renderStory() {
   const acc = currentAccount();
   const list = $('#storyList');
@@ -23404,15 +23710,25 @@ function renderStory() {
   const fill = $('#storyBarFill'); if (fill) fill.style.width = Math.round((count / STORY_TOTAL_STAGES) * 100) + '%';
   const bl = $('#storyBarLbl'); if (bl) bl.textContent = I18N.L('캠페인 진행도 ' + count + ' / ' + STORY_TOTAL_STAGES + ' 스테이지', 'CAMPAIGN ' + count + ' / ' + STORY_TOTAL_STAGES + ' STAGES');
   const ttl = $('#storyTitle');
-  if (ttl) ttl.innerHTML = I18N.L('스토리 모드 · 우주 방위대', 'Story Mode · Space Defense Force') + '<small>' + I18N.L('SPACE DEFENSE FORCE', '5 PLANETS · 25 STAGES') + '</small>';
+  if (ttl) ttl.innerHTML = I18N.L('스토리 모드 · 우주 방위대', 'Story Mode · Space Defense Force') + '<small>' + I18N.L('행성을 차례로 돌파하세요', 'BREAK THROUGH THE PLANETS') + '</small>';
   const x = $('#storyClose'); if (x) x.textContent = I18N.L('닫기 ESC', 'CLOSE ESC');
   list.innerHTML = '';
+  const anim = STORY_UI.anim;
+  /* 쿠킹덤식: 내 아바타는 지금 공략 중인 행성 위에만 서 있다 */
+  const curIdx = (() => {
+    for (let i = 0; i < STORY_PLANETS.length; i++) {
+      let n = 0;
+      for (let s2 = 1; s2 <= STORY_STAGE_COUNT; s2++) if (storyStageCleared(acc, i, s2)) n++;
+      if (n < STORY_STAGE_COUNT) return i;
+    }
+    return STORY_PLANETS.length - 1;
+  })();
   STORY_PLANETS.forEach((p, pIdx) => {
+    const planetOpen = storyPlanetUnlocked(acc, pIdx);
     const card = document.createElement('div');
-    card.className = 'pCard';
+    card.className = 'pCard' + (planetOpen ? '' : ' lockedPlanet');
     card.style.setProperty('--pc', p.accentCss);
     card.dataset.planet = p.id;
-    const done = pIdx === 0 ? 0 : 0;
     let pCount = 0;
     for (let s = 1; s <= STORY_STAGE_COUNT; s++) if (storyStageCleared(acc, pIdx, s)) pCount++;
     const boss = p.boss;
@@ -23421,46 +23737,73 @@ function renderStory() {
     row.innerHTML = `<span class="pNum">${pIdx + 1}</span>
       <span><span class="pName">${I18N.L(p.nameKo, p.nameEn)}</span> ${I18N.lang === 'ko' ? '<span class="pEn">' + p.nameEn.toUpperCase() + '</span>' : ''}</span>
       <span class="pBoss">${I18N.L('보스 · ' + boss.ko, 'BOSS · ' + boss.name)}</span>
+      ${planetOpen ? '' : '<span class="pLock">' + I18N.L('🔒 이전 행성을 먼저 클리어', '🔒 CLEAR THE PREVIOUS PLANET') + '</span>'}
       <span class="pState">${pCount}/${STORY_STAGE_COUNT}${pCount >= STORY_STAGE_COUNT ? (I18N.lang === 'ko' ? ' 클리어' : ' CLEAR') : ''}</span>`;
     card.appendChild(row);
     const hint = document.createElement('div');
     hint.className = 'pHint';
     hint.textContent = I18N.L(p.hintKo, p.hintEn);
     card.appendChild(hint);
-    const sr = document.createElement('div');
-    sr.className = 'stageRow';
+    const wrap = document.createElement('div');
+    wrap.className = 'pathWrap';
+    const line = document.createElement('div');
+    line.className = 'pathLine';
+    wrap.appendChild(line);
+    const nextStage = (() => { for (let s = 1; s <= STORY_STAGE_COUNT; s++) if (!storyStageCleared(acc, pIdx, s)) return s; return 0; })();
     for (let s = 1; s <= STORY_STAGE_COUNT; s++) {
       const cleared = storyStageCleared(acc, pIdx, s);
       const unlocked = storyStageUnlocked(acc, pIdx, s);
       const isBoss = s === STORY_STAGE_COUNT;
-      const next = unlocked && !cleared;
+      const next = unlocked && !cleared && s === nextStage;
       const b = document.createElement('button');
-      b.className = 'stBtn' + (cleared ? ' cleared' : '') + (isBoss ? ' boss' : '') + (unlocked ? '' : ' locked') + (next ? ' next' : '');
+      b.className = 'stNode slot' + s + (cleared ? ' cleared' : '') + (isBoss ? ' boss' : '') + (unlocked ? '' : ' locked') + (next ? ' next' : '');
+      b.style.left = STORY_NODE_X[s - 1] + '%';
       b.dataset.stage = String(s);
       b.dataset.planet = p.id;
       b.innerHTML = `<b>${s}</b><small>${cleared ? I18N.L('CLEAR', 'CLEAR') : isBoss ? I18N.L('BOSS', 'BOSS') : I18N.L('STAGE', 'STAGE')}</small>`;
       b.addEventListener('click', () => {
         try { Sound.ui(); } catch (e) {}
+        if (!planetOpen) { toast(I18N.L('이전 행성을 먼저 클리어하세요', 'Clear the previous planet first'), 'warn'); return; }
         if (!unlocked) { toast(I18N.L('이전 스테이지를 먼저 클리어하세요', 'Clear the previous stage first'), 'warn'); return; }
         launchStoryStage(pIdx, s);
       });
-      sr.appendChild(b);
+      wrap.appendChild(b);
     }
-    card.appendChild(sr);
+    if (planetOpen && pIdx === curIdx) {
+      const nodeIdx = Math.min(STORY_STAGE_COUNT - 1, pCount);
+      const av = document.createElement('div');
+      av.className = 'pathAvatar';
+      av.dataset.p = String(pIdx);
+      av.style.left = STORY_NODE_X[Math.min(4, Math.max(0, anim && anim.p === pIdx ? anim.from : nodeIdx))] + '%';
+      av.style.top = (STORY_NODE_TOP[Math.min(4, Math.max(0, anim && anim.p === pIdx ? anim.from : nodeIdx))] - 38) + 'px';
+      av.innerHTML = PA_SVG + '<span class="paTag">' + I18N.L('나', 'YOU') + '</span>';
+      wrap.appendChild(av);
+      if (anim && anim.p === pIdx && anim.to !== anim.from) {
+        const to = Math.min(4, Math.max(0, anim.to));
+        av.classList.add('walk');
+        setTimeout(() => av.classList.remove('walk'), 1150);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          av.style.left = STORY_NODE_X[to] + '%';
+          av.style.top = (STORY_NODE_TOP[to] - 38) + 'px';
+        }));
+      }
+    }
+    card.appendChild(wrap);
     list.appendChild(card);
   });
+  if (anim) setTimeout(() => { if (STORY_UI.anim === anim) STORY_UI.anim = null; }, 1600);
   const foot = $('#storyFoot');
   if (foot) {
     const n = storyClearedCount(acc);
     const dmk = storyAllClear(acc);
     foot.innerHTML = I18N.L(
-      `<span>스테이지 클리어 <b>+50₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">-100₵</b></span><span>전체 25스테이지 클리어 → <b class="dmkOn">대마왕 의상 (최대 체력 +30)</b></span>`,
-      `<span>Stage clear <b>+50₵</b></span><span>Death in story <b style="color:#ff7d95">-100₵</b></span><span>Clear all 25 stages → <b class="dmkOn">Overlord outfit (Max HP +30)</b></span>`
+      `<span>스테이지 클리어 <b>+50₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">-100₵</b></span><span>행성 5스테이지 클리어 → 다음 행성 해금</span><span>전체 25스테이지 클리어 → <b class="dmkOn">대마왕 의상 (최대 체력 +30)</b></span>`,
+      `<span>Stage clear <b>+50₵</b></span><span>Death in story <b style="color:#ff7d95">-100₵</b></span><span>Clear a planet's 5 stages → next planet unlocks</span><span>Clear all 25 → <b class="dmkOn">Overlord outfit (Max HP +30)</b></span>`
     ) + (dmk ? `<span style="color:#9dffc4">${I18N.L('대마왕 의상 해금 완료 — 옷 상점에서 장착하세요', 'Overlord outfit unlocked — equip it in the wardrobe')}</span>` : '') +
       `<span>${I18N.L('진행도 ' + n + '/25', 'Progress ' + n + '/25')}</span>`;
   }
 }
-function openStory() {
+function openStory(opts) {
   const acc = currentAccount();
   if (!acc) { toast(I18N.L('로그인하면 스토리 모드를 할 수 있어요', 'Log in to play Story Mode'), 'warn'); return false; }
   STORY_UI.open = true;
@@ -23468,11 +23811,13 @@ function openStory() {
   try { Sound.ui(); } catch (e) {}
   showScreen('story');
   renderStory();
+  if (!opts || opts.book !== false) openStoryBook();
   return true;
 }
 function closeStory() {
   if (!STORY_UI.open) return false;
   STORY_UI.open = false;
+  if (STORY_BOOK.open) closeStoryBook();
   try { Sound.ui(); } catch (e) {}
   if (STORY_UI.from === 'lobby' && currentAccount()) enterLobby();
   else enterHome();
@@ -23483,21 +23828,30 @@ function storyNextTarget(pIdx, stage) {
   if (pIdx + 1 < STORY_PLANETS.length) return { p: pIdx + 1, s: 1 };
   return null;
 }
-function launchStoryStage(pIdx, stage) {
+function launchStoryStage(pIdx, stage, opts) {
   const acc = currentAccount();
   if (!acc) { toast(I18N.L('로그인이 필요해요', 'Please log in'), 'warn'); return false; }
-  if (!storyStageUnlocked(acc, pIdx, stage)) { toast(I18N.L('이전 스테이지를 먼저 클리어하세요', 'Clear the previous stage first'), 'warn'); return false; }
+  if (!storyStageUnlocked(acc, pIdx, stage)) {
+    toast(storyPlanetUnlocked(acc, pIdx) ? I18N.L('이전 스테이지를 먼저 클리어하세요', 'Clear the previous stage first') : I18N.L('이전 행성을 먼저 클리어하세요', 'Clear the previous planet first'), 'warn');
+    return false;
+  }
   STORY_UI.open = false;
+  if (STORY_BOOK.open) closeStoryBook();
   $('#storyEnd').classList.add('hidden');
-  const wasStory = G.mode === 'story';
-  if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
-  G.storySel = { p: pIdx, s: stage };
-  G.mode = 'story';
-  G.mapId = STORY_PLANETS[pIdx].id;
-  G.diff = 'normal';
-  G.survMatesWanted = 0;
-  if (!wasStory) G.duelOpt = '1v1';
-  startGame();
+  const go = () => {
+    const wasStory = G.mode === 'story';
+    if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
+    G.storySel = { p: pIdx, s: stage };
+    G.mode = 'story';
+    G.mapId = STORY_PLANETS[pIdx].id;
+    G.diff = 'normal';
+    G.survMatesWanted = 0;
+    if (!wasStory) G.duelOpt = '1v1';
+    startGame();
+  };
+  showScreen(null);
+  if (opts && opts.nowarp) { go(); return true; }
+  playStoryWarp(pIdx, stage, go);
   return true;
 }
 /* ---------- 스테이지 시작/진행 ---------- */
@@ -23618,6 +23972,7 @@ function storyStageClear() {
   const beforeAll = storyAllClear(acc);
   markStoryClear(acc, S.p, S.s);
   const afterAll = storyAllClear(acc);
+  STORY_UI.anim = { p: S.p, from: Math.max(0, S.s - 1), to: Math.min(STORY_STAGE_COUNT - 1, S.s) };
   if (acc) { acc.plays = (acc.plays || 0) + 1; acc.kills = (acc.kills || 0) + G.kills; }
   try { addXP(XP_MATCH); } catch (e) {}
   try { questOnRunEnd(); } catch (e) {}
@@ -23723,6 +24078,18 @@ function bindStoryUI() {
   const openers = ['#homeStoryBtn', '#storyBtn'];
   openers.forEach((sel) => { const b = $(sel); if (b) b.addEventListener('click', () => openStory()); });
   const x = $('#storyClose'); if (x) x.addEventListener('click', () => closeStory());
+  /* v7.13 — 옛날 책 오프닝: 스킵·다음 장·페이지 클릭·키보드 */
+  const sk = $('#siSkip'); if (sk) sk.addEventListener('click', () => { closeStoryBook(); try { Sound.ui(); } catch (e) {} });
+  const nb = $('#siNext'); if (nb) nb.addEventListener('click', () => storyBookNext());
+  const bookPage = $('#siPage'); if (bookPage) bookPage.addEventListener('click', () => storyBookNext());
+  if (!window.__storyBookKeys) {
+    window.__storyBookKeys = true;
+    window.addEventListener('keydown', (e) => {
+      if (!STORY_BOOK.open) return;
+      if (e.code === 'Escape') { closeStoryBook(); e.preventDefault(); return; }
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'KeyE') { storyBookNext(); e.preventDefault(); }
+    });
+  }
   const nx = $('#seNext');
   if (nx) nx.addEventListener('click', () => {
     const d = (nx.dataset.next || '').split(':');
@@ -25634,18 +26001,27 @@ window.__fps = {
       open: STORY_UI.open, screen: !$('#story').classList.contains('hidden'),
       progress: storyClearedCount(acc), allClear: storyAllClear(acc), reward: storyRewardUnlocked(acc),
       planets: STORY_PLANETS.map((p, i) => ({ id: p.id, name: I18N.L(p.nameKo, p.nameEn), boss: I18N.L(p.boss.ko, p.boss.name), cleared: clearedOf(i) })),
-      cards: $$('#storyList .pCard').length, stages: $$('#storyList .stBtn').length,
-      lockedBtns: $$('#storyList .stBtn.locked').length, clearedBtns: $$('#storyList .stBtn.cleared').length,
+      cards: $$('#storyList .pCard').length, stages: $$('#storyList .stNode').length,
+      lockedBtns: $$('#storyList .stNode.locked').length, clearedBtns: $$('#storyList .stNode.cleared').length,
+      lockedPlanets: $$('#storyList .pCard.lockedPlanet').length,
       stage: S ? { p: S.p, s: S.s, wave: S.wave, waves: S.waves, state: S.state, bossSpawned: S.bossSpawned, pending: S.pending.length, enemies: G.enemies.filter((e) => e.alive).length, coins: S.coins } : null,
       radio: { on: $('#radioWrap').classList.contains('on'), who: ($('#radioWho') || {}).textContent, line: ($('#radioLine') || {}).textContent, chan: ($('#radioChan') || {}).textContent },
+      book: { open: STORY_BOOK.open, page: STORY_BOOK.page, total: STORY_PAGES.length, shown: $('#storyIntro') ? !$('#storyIntro').classList.contains('hidden') : false, title: ($('#siTitle') || {}).textContent || '', text: ($('#siBody') || {}).textContent || '', skip: !!$('#siSkip') },
+      warp: { open: WARP.open, shown: $('#storyWarp') ? !$('#storyWarp').classList.contains('hidden') : false, title: ($('#warpTitle') || {}).textContent || '' },
+      planetsOpen: STORY_PLANETS.map((p, i) => storyPlanetUnlocked(acc, i)),
+      nodes: $$('#storyList .stNode').length, avatars: $$('#storyList .pathAvatar').length,
       mode: G.mode, map: G.mapId, phase: G.phase, hp: Math.round(G.player.hp), maxHp: G.player.maxHp,
       money: acc ? acc.money : 0, outfits: acc ? (acc.ownedOutfits || []).slice() : [], worn: acc ? accountOutfits(acc) : null,
       end: { shown: !$('#storyEnd').classList.contains('hidden'), title: ($('#seTitle') || {}).textContent || '', coin: ($('#seCoin') || {}).textContent || '', dmk: $('#seDmk') ? !$('#seDmk').classList.contains('hidden') : false }
     };
   },
-  storyOpen() { return openStory(); },
+  storyOpen(skipBook) { return openStory({ book: !skipBook }); },
   storyClose() { return closeStory(); },
-  storyLaunch(p, s) { return launchStoryStage(p | 0, s | 0); },
+  storyLaunch(p, s, nowarp) { return launchStoryStage(p | 0, s | 0, { nowarp: nowarp !== false }); },
+  storyLaunchWarp(p, s, nowarp) { return launchStoryStage(p | 0, s | 0, { nowarp: !!nowarp }); },
+  storyBookNext() { return storyBookNext(); },
+  storySkipBook() { return closeStoryBook(); },
+  storyWarpStart(p, s, dur) { if (dur) WARP.dur = Number(dur) || 1.7; playStoryWarp(p | 0, s | 0, null); return { open: WARP.open, dur: WARP.dur }; },
   storyStage(p, s) {
     if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
     G.storySel = { p: p | 0, s: s | 0 };
