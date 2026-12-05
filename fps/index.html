@@ -1952,7 +1952,7 @@ body.touch #closetBtn{padding:8px 12px}
   /* ================= v7.15 최종 보스 연출 ================= */
   #finalCine{position:fixed;inset:0;z-index:53;pointer-events:none;display:none;}
   #finalCine.on{display:block;}
-  #finalCine .fcBar{position:absolute;left:0;right:0;height:0;background:#02030a;transition:height .7s cubic-bezier(.25,.9,.3,1);}
+  #finalCine .fcBar{position:absolute;left:0;right:0;height:0;background:#02030a;border-radius:0;transition:height .7s cubic-bezier(.25,.9,.3,1);}
   #finalCine .fcBar.t{top:0;}
   #finalCine .fcBar.b{bottom:0;}
   #finalCine.on .fcBar{height:14vh;}
@@ -1980,11 +1980,11 @@ body.touch #closetBtn{padding:8px 12px}
   #finalHint.on{opacity:1;transform:translateX(-50%);}
   #qte{position:fixed;inset:0;z-index:57;display:none;align-items:center;justify-content:center;}
   #qte.on{display:flex;}
-  #qte .qBar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s cubic-bezier(.2,.9,.3,1);}
+  #qte .qBar{position:absolute;left:0;right:0;height:0;background:#000;border-radius:0;transition:height .45s cubic-bezier(.2,.9,.3,1);}
   #qte .qBar.t{top:0;} #qte .qBar.b{bottom:0;}
   #qte.on .qBar{height:15vh;}
-  #qte .qBox{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(86vw,460px);padding:18px 20px 16px;border-radius:18px;
-    background:linear-gradient(180deg,rgba(20,4,10,.9),rgba(8,2,6,.95));border:1px solid rgba(255,45,85,.55);box-shadow:0 0 60px rgba(255,45,85,.35);animation:qIn .35s cubic-bezier(.2,1.1,.3,1) both;}
+  #qte .qteBox{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(86vw,460px);padding:18px 20px 16px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(20,4,10,.9),rgba(8,2,6,.95));border:1px solid rgba(255,45,85,.55);box-shadow:0 0 60px rgba(255,45,85,.35);opacity:1;}
   @keyframes qIn{from{opacity:0;transform:scale(.92);}to{opacity:1;transform:none;}}
   #qte .qKick{font-size:9.5px;letter-spacing:.4em;font-weight:900;color:#ff5d7f;}
   #qte .qTitle{font-size:min(6.4vw,26px);font-weight:900;color:#fff;letter-spacing:.03em;text-shadow:0 0 24px rgba(255,45,85,.9);}
@@ -1996,7 +1996,7 @@ body.touch #closetBtn{padding:8px 12px}
     color:#1a0408;font-size:18px;font-weight:900;letter-spacing:.1em;cursor:pointer;touch-action:manipulation;}
   #qte #qTap:active{transform:scale(.98);}
   @media (max-height:460px){
-    #qte .qBox{padding:10px 14px;gap:5px;}
+    #qte .qteBox{padding:10px 14px;gap:5px;}
     #qte .qBar{height:0;} #qte.on .qBar{height:9vh;}
     .fcName{bottom:11vh;}
     #qte .qTitle{font-size:18px;}
@@ -2331,7 +2331,7 @@ body.touch #closetBtn{padding:8px 12px}
 <div id="qte">
   <div class="qBar t"></div>
   <div class="qBar b"></div>
-  <div class="qBox">
+  <div class="qteBox">
     <div class="qKick" id="qKick">FINAL STRIKE</div>
     <div class="qTitle" id="qTitle">스페이스 연타!</div>
     <div class="qGauge"><i id="qFill"></i></div>
