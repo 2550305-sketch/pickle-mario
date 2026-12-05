@@ -1923,6 +1923,93 @@ body.touch #closetBtn{padding:8px 12px}
   .storyX{position:absolute;right:0;top:0;padding:8px 13px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);
     color:#dff3ff;font-size:12px;font-weight:900;cursor:pointer;}
   .storyX:active{transform:scale(.97);}
+
+  /* ================= v7.15 캠페인 선택 ================= */
+  .campCard{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;
+    border:1px solid rgba(255,255,255,.12);background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));color:#eaf2ff;cursor:pointer;position:relative;overflow:hidden;
+    transition:transform .15s,border-color .2s;}
+  .campCard:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--cc,#ff8a3d);box-shadow:0 0 18px var(--cc,#ff8a3d);}
+  .campCard:active{transform:scale(.99);}
+  .campCard.lockedCamp{opacity:.55;filter:grayscale(.45);}
+  .campCard.clearCamp{border-color:rgba(157,255,196,.35);}
+  .ccNum{font-size:20px;font-weight:900;color:var(--cc);width:38px;text-align:center;font-variant-numeric:tabular-nums;}
+  .ccBody{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ccBody b{font-size:13px;font-weight:900;}
+  .ccBody small{font-size:10px;color:#b9c8dc;font-weight:700;}
+  .ccMeta{font-size:9.5px;color:#8fa6c0;font-weight:800;}
+  .ccReward{display:flex;flex-direction:column;align-items:flex-end;gap:1px;padding:4px 9px;border-radius:9px;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.22);}
+  .ccReward i{font-size:8.5px;letter-spacing:.08em;color:#ffd166;font-weight:900;font-style:normal;}
+  .ccReward b{font-size:10.5px;color:#ffe6a8;font-weight:900;}
+  .ccReward b.secret{color:#ff8ab0;letter-spacing:.2em;}
+  .ccProg{font-size:10px;font-weight:900;color:#9fe9ff;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .ccGo{font-size:16px;color:#d8b4ff;font-weight:900;}
+  .campDone{padding:10px;border-radius:12px;background:rgba(77,255,158,.1);border:1px solid rgba(77,255,158,.3);color:#9dffc4;font-size:11px;font-weight:800;text-align:center;}
+  #storyBack{position:absolute;right:96px;top:0;padding:8px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);
+    color:#dbe8ff;font-weight:900;font-size:11px;cursor:pointer;z-index:2;}
+  #storyBack:active{transform:scale(.97);}
+  #seDmk.secret{background:linear-gradient(135deg,rgba(255,61,127,.2),rgba(56,232,255,.12));border-color:rgba(255,61,127,.6);}
+
+  /* ================= v7.15 최종 보스 연출 ================= */
+  #finalCine{position:fixed;inset:0;z-index:53;pointer-events:none;display:none;}
+  #finalCine.on{display:block;}
+  #finalCine .fcBar{position:absolute;left:0;right:0;height:0;background:#02030a;transition:height .7s cubic-bezier(.25,.9,.3,1);}
+  #finalCine .fcBar.t{top:0;}
+  #finalCine .fcBar.b{bottom:0;}
+  #finalCine.on .fcBar{height:14vh;}
+  .fcName{position:absolute;left:0;right:0;bottom:16vh;display:flex;flex-direction:column;align-items:center;gap:2px;opacity:0;transform:translateY(10px);transition:opacity .5s .55s,transform .5s .55s;text-align:center;}
+  #finalCine.on .fcName{opacity:1;transform:none;}
+  .fcName #fcKick{font-size:10px;letter-spacing:.42em;font-weight:900;color:#ff5d7f;}
+  .fcName b{font-size:min(7vw,38px);letter-spacing:.04em;color:#fff;font-weight:900;text-shadow:0 0 26px rgba(255,45,85,.9),0 0 70px rgba(255,45,85,.4);}
+  .fcName small{font-size:10px;letter-spacing:.3em;color:#ffb0c8;font-weight:800;}
+  body.finalCine #hud,body.finalCine #touchUI{opacity:0 !important;pointer-events:none !important;}
+  body.finalCine #hud *{visibility:hidden;}
+  body.finalBoss #bossHud{top:calc(70px + var(--st));width:min(88vw,720px);border-color:rgba(255,45,85,.6);box-shadow:0 0 38px rgba(255,45,85,.28);animation:hudSlam .7s cubic-bezier(.2,1.2,.3,1) both;}
+  body.finalBoss #bossName{font-size:min(4.6vw,20px);letter-spacing:.03em;text-shadow:0 0 22px rgba(255,45,85,.95);}
+  body.finalBoss #bossHpBar{height:14px;}
+  body.finalBoss #bossTag{background:rgba(255,45,85,.22);border-color:rgba(255,45,85,.7);color:#ffb0c8;}
+  body.finalBoss #bossPct{font-size:15px;}
+  @keyframes hudSlam{0%{opacity:0;transform:translateX(-50%) translateY(-18px) scale(1.14);}100%{opacity:1;transform:translateX(-50%);}}
+  #finalVignette{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .9s;
+    background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 26%,rgba(0,0,0,.55) 62%,rgba(0,0,0,.92) 100%);}
+  body.finalBoss #finalVignette{opacity:1;}
+  #finalFlash{position:fixed;inset:0;z-index:56;pointer-events:none;background:#fff;opacity:0;}
+  #finalFlash.go{animation:finalFlash 1.1s ease-out both;}
+  @keyframes finalFlash{0%{opacity:0;}8%{opacity:.95;}100%{opacity:0;}}
+  #finalHint{position:fixed;left:50%;bottom:calc(17vh + var(--sb));transform:translateX(-50%) translateY(8px);z-index:35;padding:8px 16px;border-radius:99px;
+    background:rgba(255,45,85,.22);border:1px solid rgba(255,45,85,.7);color:#ffe3ea;font-weight:900;font-size:12px;letter-spacing:.04em;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap;}
+  #finalHint.on{opacity:1;transform:translateX(-50%);}
+  #qte{position:fixed;inset:0;z-index:57;display:none;align-items:center;justify-content:center;}
+  #qte.on{display:flex;}
+  #qte .qBar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s cubic-bezier(.2,.9,.3,1);}
+  #qte .qBar.t{top:0;} #qte .qBar.b{bottom:0;}
+  #qte.on .qBar{height:15vh;}
+  #qte .qBox{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(86vw,460px);padding:18px 20px 16px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(20,4,10,.9),rgba(8,2,6,.95));border:1px solid rgba(255,45,85,.55);box-shadow:0 0 60px rgba(255,45,85,.35);animation:qIn .35s cubic-bezier(.2,1.1,.3,1) both;}
+  @keyframes qIn{from{opacity:0;transform:scale(.92);}to{opacity:1;transform:none;}}
+  #qte .qKick{font-size:9.5px;letter-spacing:.4em;font-weight:900;color:#ff5d7f;}
+  #qte .qTitle{font-size:min(6.4vw,26px);font-weight:900;color:#fff;letter-spacing:.03em;text-shadow:0 0 24px rgba(255,45,85,.9);}
+  #qte .qGauge{width:100%;height:16px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid rgba(255,255,255,.14);}
+  #qte .qGauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2d55,#ffd166);box-shadow:0 0 18px rgba(255,120,60,.8);transition:width .08s linear;}
+  #qte .qCount{font-size:11px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums;}
+  #qte .qHint{font-size:10.5px;font-weight:800;color:#c9d8ea;text-align:center;}
+  #qte #qTap{width:100%;padding:14px;border-radius:14px;border:1px solid rgba(255,209,102,.7);background:linear-gradient(180deg,#ff8a3d,#ff2d55);
+    color:#1a0408;font-size:18px;font-weight:900;letter-spacing:.1em;cursor:pointer;touch-action:manipulation;}
+  #qte #qTap:active{transform:scale(.98);}
+  @media (max-height:460px){
+    #qte .qBox{padding:10px 14px;gap:5px;}
+    #qte .qBar{height:0;} #qte.on .qBar{height:9vh;}
+    .fcName{bottom:11vh;}
+    #qte .qTitle{font-size:18px;}
+    #qte #qTap{padding:9px;font-size:15px;}
+  }
+  @media (max-width:560px){
+    .campCard{grid-template-columns:auto 1fr auto;gap:7px;padding:10px;}
+    .ccNum{font-size:16px;width:26px;}
+    .ccReward{grid-column:2;flex-direction:row;align-items:center;gap:6px;padding:3px 7px;}
+    .ccProg{grid-row:1;grid-column:3;}
+    .ccGo{display:none;}
+    #storyBack{position:static;margin-left:auto;}
+  }
   #storyList{display:flex;flex-direction:column;gap:9px;}
   .pCard{position:relative;border:1px solid rgba(120,190,220,.22);border-radius:15px;overflow:hidden;
     background:linear-gradient(150deg,rgba(14,26,46,.95),rgba(8,12,24,.96));padding:9px 11px 10px 15px;display:flex;flex-direction:column;gap:7px;}
@@ -2232,6 +2319,27 @@ body.touch #closetBtn{padding:8px 12px}
 <div id="reviveUi"><div class="rvLbl" id="rvLbl">Waiting for a teammate…</div><div class="rvBar"><i id="rvFill"></i></div><div class="rvTime" id="rvTime">0.0 / 20.0s</div></div>
 
 <!-- ================= v7: BOSS INTRO CUTSCENE ================= -->
+<!-- v7.15 최종 보스 페이즈 2 시네마틱 · QTE -->
+<div id="finalCine">
+  <div class="fcBar t"></div>
+  <div class="fcBar b"></div>
+  <div class="fcName"><span id="fcKick">PHASE 2</span><b id="fcTitle">멸망의 오버로드</b><small id="fcSub">THE LAST CATASTROPHE</small></div>
+</div>
+<div id="finalVignette"></div>
+<div id="finalFlash"></div>
+<div id="finalHint"></div>
+<div id="qte">
+  <div class="qBar t"></div>
+  <div class="qBar b"></div>
+  <div class="qBox">
+    <div class="qKick" id="qKick">FINAL STRIKE</div>
+    <div class="qTitle" id="qTitle">스페이스 연타!</div>
+    <div class="qGauge"><i id="qFill"></i></div>
+    <div class="qCount" id="qCount">0 / 18</div>
+    <div class="qHint" id="qHint">게이지를 채워 오버로드를 내려찍으세요</div>
+    <button id="qTap" type="button">연타!</button>
+  </div>
+</div>
 <div id="bossIntro">
   <div class="biBar t"></div><div class="biBar b"></div>
   <div class="biFlash" id="biFlash"></div>
@@ -2280,8 +2388,8 @@ body.touch #closetBtn{padding:8px 12px}
     <div id="homePlayHint">로그인하면 바로 게임을 시작할 수 있어요</div>
     <button class="storyHero" id="homeStoryBtn" aria-label="스토리 모드">
       <span class="shIco" aria-hidden="true">★</span>
-      <span class="shTxt"><b id="homeStoryTitle">스토리 모드 · 우주 방위대</b><small id="homeStorySub">5행성 × 5스테이지 · 보스 5종 · 대마왕 의상</small></span>
-      <span class="shProg" id="homeStoryProg">0/25</span>
+      <span class="shTxt"><b id="homeStoryTitle">스토리 모드 · 4개 캠페인</b><small id="homeStorySub">4개 이야기 · 25행성 125스테이지 · 모자·몸통·바지·???</small></span>
+      <span class="shProg" id="homeStoryProg">0/125</span>
       <span class="lockTag" id="homeStoryLock" style="display:none">🔒</span>
       <span class="shGo" aria-hidden="true">→</span>
     </button>
@@ -2597,11 +2705,12 @@ body.touch #closetBtn{padding:8px 12px}
   <div class="storySheet">
     <div class="storyHead">
       <span class="storyTag">CAMPAIGN</span>
-      <h2 class="storyTitle" id="storyTitle">스토리 모드 · 우주 방위대<small>SPACE DEFENSE FORCE</small></h2>
+      <h2 class="storyTitle" id="storyTitle">스토리 모드 · 캠페인 선택<small>FOUR STORIES · FOUR REWARDS</small></h2>
       <button class="storyX" id="storyClose">닫기 ESC</button>
+      <button class="storyBack hidden" id="storyBack">◂ 이야기 선택</button>
     </div>
     <div class="storyHead">
-      <span class="storyProg" id="storyProg">0 / 25</span>
+      <span class="storyProg" id="storyProg">0 / 125</span>
       <div class="storyBarWrap"><div class="storyBar"><i id="storyBarFill"></i></div><span class="storyBarLbl" id="storyBarLbl">CAMPAIGN PROGRESS</span></div>
     </div>
     <div id="storyList"></div>
@@ -2620,7 +2729,7 @@ body.touch #closetBtn{padding:8px 12px}
     </div>
     <div id="seDmk" class="seDmk hidden">
       <span class="ico" aria-hidden="true">♛</span>
-      <span><b id="seDmkName">대마왕 의상</b><small id="seDmkDesc">전체 25스테이지 클리어 보상 · 최대 체력 +30</small></span>
+      <span><b id="seDmkName">이야기 보상</b><small id="seDmkDesc">이야기를 완료하면 보상이 해금됩니다</small></span>
     </div>
     <div class="rowBtns">
       <button class="primaryBtn" id="seNext">다음 스테이지</button>
@@ -3405,12 +3514,12 @@ const I18N = (() => {
     '아레나': 'Arena',
     '콤보 0': 'Combo 0',
     '갑옷 +120': 'Armor +120',
+    '최대 HP +30': 'Max HP +30',
     '펄스 돌격소총': 'Pulse Rifle',
     'R 재장전 · Space 점프 · 좌클릭 발사': 'R reload · Space jump · Left-click fire',
     '총 업그레이드': 'Weapon upgrade',
     '체력 업그레이드': 'Health upgrade',
     '피해 +0%': 'Damage +0%',
-    '최대 HP +30': 'Max HP +30',
     '보스': 'Boss',
     '목표 10킬': 'Target: 10 kills',
     '리스폰 대기': 'Respawning in',
@@ -3718,6 +3827,7 @@ const I18N = (() => {
     '어드민 전용 초월 캐논 · 초고속 연사 · 전방위 관통': 'Admin-only transcendent cannon · ultra-fast fire · all-around pierce',
     'ADMIN ONLY · 어드민 전용 초월 캐논': 'ADMIN ONLY · Transcendent Cannon',
     '소버린 오메가': 'Sovereign Omega',
+    '오버로드 멸망포': 'Overlord Singularity',
 
     /* HUD · 결과 통계 조각 */
     '점수': 'Score',
@@ -4166,7 +4276,7 @@ const I18N = (() => {
     adm_chest: 'Armored Mewtwo-style cuirass · energy core · spine tubes',
     adm_greaves: 'Angular greaves · knee spikes · energy lines',
     dmk_helm: 'Horned helm of nebula darkness · violet glow',
-    dmk_chest: 'Dark cuirass · glowing heart core · +30 Max HP',
+    dmk_chest: 'Dark cuirass · glowing heart core',
     dmk_greaves: 'Dark greaves · magenta energy lines'
   };
 
@@ -4897,11 +5007,33 @@ const ADMIN_WEAPON = {
 };
 const ADMIN_SCALE = 0.6;                                   // 1인칭 뷰모델 배율(다른 총은 0.62)
 const isAdminAccount = (a) => !!a && a.nick === ADMIN_ACCOUNT_NAME;
-/* 어드민 전용 무기는 해당 계정에만 허용 — 그 외 계정은 보유·장전·장착 불가 */
-const canUseWeapon = (a, w) => !!w && (!w.adminOnly || isAdminAccount(a));
-const allWeapons = () => WEAPONS.concat([ADMIN_WEAPON]);
+/* ============================================================
+   v7.15 — 스토리 4(사이버 기계 도시) 전체 클리어 비밀 보상 무기
+   클리어 전에는 상점·무기고·연습장 어디에도 이름이 보이지 않는다.
+   ============================================================ */
+const STORY_WEAPON_ID = 'singularity';
+const STORY_WEAPON = {
+  id: STORY_WEAPON_ID, name: '오버로드 멸망포', en: 'Overlord Singularity', tag: '비밀', enTag: 'SECRET', price: 0, storyOnly: true,
+  dmg: 160, rpm: 210, pellets: 1, spread: 0.0028, mag: 40, reload: 1.9,
+  mode: 'auto', color: 0xff2d55, glow: 0x38e8ff, recoil: 0.012, pierce: 4, projectile: true, splash: 16, speed: 46,
+  desc: '특이점 탄환 · 관통 폭발 · 스토리 4 클리어 전용', enDesc: 'Singularity rounds · piercing blast · Story 4 clear reward',
+  stats: [1, 0.72, 1], sound: 'sovereign', slot: 25
+};
+/* 어드민 전용·스토리 비밀 무기는 조건을 만족할 때만 허용 */
+function canUseWeapon(a, w) {
+  if (!w) return false;
+  if (w.adminOnly) return isAdminAccount(a);
+  if (w.storyOnly) return !!a && ((!!a.story && a.story.secretWeapon === true) || (a.owned || []).indexOf(w.id) >= 0);
+  return true;
+}
+const allWeapons = () => WEAPONS.concat([ADMIN_WEAPON, STORY_WEAPON]);
 const modelScaleFor = (id) => (id === ADMIN_WEAPON_ID ? ADMIN_SCALE : 0.62);
-function visibleWeapons() { return isAdminAccount(currentAccount()) ? allWeapons() : WEAPONS.slice(); }
+function visibleWeapons() {
+  const acc = currentAccount();
+  const list = isAdminAccount(acc) ? WEAPONS.concat([ADMIN_WEAPON]) : WEAPONS.slice();
+  if (canUseWeapon(acc, STORY_WEAPON)) list.push(STORY_WEAPON);
+  return list;
+}
 
 /* ============================================================
    옷 상점 — 모자 20 · 상의 20 · 바지 20
@@ -5909,8 +6041,8 @@ const OUTFITS = [
     ]
   },
   {
-    id: 'dmk_chest', slot: 'top', name: '대마왕 갑주', en: 'Overlord Cuirass', price: 0, storyOnly: true, set: 'overlord', setLabel: '대마왕 세트', hpBonus: 30,
-    desc: '어둠의 흉갑 · 심장부 발광 코어 · 최대 체력 +30', c: { a: 0x1a0618, b: 0x4a1030, c: 0xff3d7f, d: 0xb46bff, e: 0xffd166 },
+    id: 'dmk_chest', slot: 'top', name: '대마왕 갑주', en: 'Overlord Cuirass', price: 0, storyOnly: true, set: 'overlord', setLabel: '대마왕 세트',
+    desc: '어둠의 흉갑 · 심장부 발광 코어', c: { a: 0x1a0618, b: 0x4a1030, c: 0xff3d7f, d: 0xb46bff, e: 0xffd166 },
     geo: [
       { t: 'b', p: [0, 0.42, 0], s: [0.465, 0.44, 0.315], c: 'a' },
       { t: 'b', p: [0, 0.52, -0.168], s: [0.34, 0.15, 0.05], c: 'b' },
@@ -6152,20 +6284,23 @@ function outfitOwned(acc, id) {
   if (!outfitVisible(acc, o)) return false;
   if (!acc) return false;
   if (o.adminOnly) return isAdminAccount(acc);
-  if (o.storyOnly) return storyRewardUnlocked(acc) || (acc.ownedOutfits || []).indexOf(id) >= 0;
+  if (o.storyOnly) {
+    const c = storyOutfitCamp(id);
+    if (c < 0) return true;
+    return storyCampAllClear(acc, c) || (acc.ownedOutfits || []).indexOf(id) >= 0;
+  }
   return (acc.ownedOutfits || []).indexOf(id) >= 0;
 }
 function outfitNetOf(acc) {
   const o = accountOutfits(acc);
   return { hat: o.hat || '', top: o.top || '', bottom: o.bottom || '' };
 }
-/* 어드민 흉갑을 입으면 최대 체력 +120 · 대마왕 갑주를 입으면 +30 */
+/* 어드민 흉갑을 입으면 최대 체력 +120 — 스토리 보상 의상은 외형 전용(체력 보너스 없음) */
 function armorHpBonusFor(acc) {
   if (!acc) return 0;
   const o = accountOutfits(acc);
   let bonus = 0;
   if (isAdminAccount(acc) && o.top === ADMIN_ARMOR_CHEST) bonus += 120;
-  if (o.top === OVERLORD_CHEST && (storyRewardUnlocked(acc) || (acc.ownedOutfits || []).indexOf(OVERLORD_CHEST) >= 0)) bonus += OVERLORD_HP_BONUS;
   return bonus;
 }
 const currentArmorBonus = () => armorHpBonusFor(currentAccount());
@@ -7343,9 +7478,8 @@ function normalizeAccountRecord(a, i) {
   /* v7.13 — 스토리 진행도 정리 (이상한 키 제거) */
   if (!a.story || typeof a.story !== 'object' || Array.isArray(a.story)) a.story = { cleared: [] };
   if (!Array.isArray(a.story.cleared)) a.story.cleared = [];
-  a.story.cleared = a.story.cleared.filter((k) => typeof k === 'string' && /^(mars|asteroid|cryo|orbit|nebula)-[1-5]$/.test(k));
-  if (a.story.cleared.length >= 25) { a.story.allClear = true; }
-  if (a.story.allClear) ['dmk_helm', 'dmk_chest', 'dmk_greaves'].forEach((id) => { if (a.ownedOutfits.indexOf(id) < 0) a.ownedOutfits.push(id); });
+  a.story.cleared = a.story.cleared.filter((k) => typeof k === 'string' && /^[a-z]{3,12}-[1-5]$/.test(k));
+  /* v7.15 — 실제 행성 키 정리·캠페인 보상·어드민 진행도는 migrateStoryProgress() 가 맡는다 */
   /* v7.1 — 승리 포즈 보유/착용도 저장·복구 대상에 포함 */
   a.ownedPoses = Array.isArray(a.ownedPoses) ? a.ownedPoses.filter((id) => !!poseById(id) && (id !== 'pose_arcane' || isAdminAccount(a))) : [];
   a.ownedKillFx = Array.isArray(a.ownedKillFx) ? a.ownedKillFx.filter((id) => { const k = killFxById(id); return !!k && (!k.adminOnly || isAdminAccount(a)); }) : [];
@@ -7462,6 +7596,7 @@ function createAccount(nick) {
   DB.lastId = acc.id;
   DB.loggedOut = false;
   CURRENT_ID = acc.id;
+  try { migrateStoryProgress(); } catch (e) {}
   saveDB();
   return { ok: true, account: acc };
 }
@@ -7470,6 +7605,7 @@ function selectAccount(id) {
   CURRENT_ID = id;
   DB.lastId = id;
   DB.loggedOut = false;
+  try { migrateStoryProgress(); } catch (e) {}
   saveDB();
   /* v7.5 — 계정을 바꾸면 대기실 아바타 옷도 그 계정 것으로 즉시 다시 입힌다 */
   try { syncLobbyAvatarOutfit(true); } catch (e) {}
@@ -7580,7 +7716,7 @@ function cloudAccountData(acc) {
     /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
     quest: questCloudData(acc),
     /* v7.13 — 스토리 캠페인 진행도 */
-    story: { cleared: (storyProgress(acc).cleared || []).slice(0, 40), allClear: !!(acc.story && acc.story.allClear) }
+    story: { cleared: (storyProgress(acc).cleared || []).slice(0, 140), allClear: !!(acc.story && acc.story.allClear), secretWeapon: !!(acc.story && acc.story.secretWeapon), last: (acc.story && acc.story.last) || '' }
   };
 }
 
@@ -7616,7 +7752,8 @@ function cloudApplyData(acc, data) {
       const pr = storyProgress(acc);
       data.story.cleared.forEach((k) => { if (typeof k === 'string' && pr.cleared.indexOf(k) < 0) pr.cleared.push(k); if (k === data.story.last) acc.story.last = k; });
       if (data.story.allClear) acc.story.allClear = true;
-      if (storyAllClear(acc)) grantOverlordSet(acc);
+      if (data.story.secretWeapon) acc.story.secretWeapon = true;
+      for (let c = 0; c < STORY_CAMPAIGNS.length; c++) if (storyCampAllClear(acc, c)) grantStoryCampaignReward(acc, c);
     }
   } catch (e) {}
   const addUnique = (list, ids) => {
@@ -8061,7 +8198,7 @@ const WEAPON_EN = {
   ar: 'Pulse Rifle', shotgun: 'Neon Shotgun', smg: 'Storm SMG', sniper: 'Ion Sniper',
   plasma: 'Plasma Rifle', flame: 'Flamethrower', minigun: 'Minigun', rocket: 'Rocket Launcher',
   rail: 'Railgun', grenade: 'Grenade Launcher', crossbow: 'Crossbow', burst: 'Burst Rifle',
-  cryo: 'Cryo Cannon', revolver: 'Revolver', sovereign: 'Sovereign Omega',
+  cryo: 'Cryo Cannon', revolver: 'Revolver', sovereign: 'Sovereign Omega', singularity: 'Overlord Singularity',
   carbine: 'Vector Carbine', dmr: 'Howler DMR', twin: 'Twin Talon', arc: 'Arc Tazer',
   acid: 'Acid Sprayer', flak: 'Flak Cannon', voidc: 'Void Cannon', sonic: 'Sonic Blaster',
   harpoon: 'Harpoon Launcher', swarm: 'Swarm Launcher'
@@ -8106,7 +8243,7 @@ function refreshScriptTags() {
     sp.material.needsUpdate = true;
   });
 }
-const weaponById = (id) => WEAPONS.find((w) => w.id === id) || (id === ADMIN_WEAPON_ID ? ADMIN_WEAPON : WEAPONS[0]);
+const weaponById = (id) => WEAPONS.find((w) => w.id === id) || (id === ADMIN_WEAPON_ID ? ADMIN_WEAPON : id === STORY_WEAPON_ID ? STORY_WEAPON : WEAPONS[0]);
 
 /* ============================================================
    MATERIAL / MESH HELPERS
@@ -9103,6 +9240,38 @@ function buildWeaponModel(id) {
     parts = addGunDetails(g, def, { topY: 0.115, halfW: 0.075, rearZ: 0.24, muzzleZ: -0.26, muzzleY: 0.02, railZ: 0.02, railLen: 0.2, opticZ: 0.08, selZ: 0.11, releaseZ: 0.02, chargeSide: -0.085 });
     muzzle.position.set(0, 0.02, -0.3);
     grip.set(0, -0.12, 0.18);
+  } else if (id === STORY_WEAPON_ID) {
+    /* 오버로드 멸망포 — 흑요석 캐논 + 특이점 코어 + 역회전 링 */
+    const obsidian = MAT.metal(0x140810, 0.55, 0.42, 0xff2d55, 0.25);
+    const coreMat = MAT.glow(0xff3d7f, 1);
+    const ringMat = MAT.metal(0x38e8ff, 0.3, 0.5, 0x38e8ff, 1.6);
+    add(boxMesh(0.2, 0.2, 0.46, obsidian), 0, 0, 0.02);
+    add(boxMesh(0.15, 0.05, 0.3, accent), 0, 0.115, -0.02);
+    add(boxMesh(0.24, 0.08, 0.16, obsidian), 0, -0.06, 0.12);
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), coreMat);
+    core.position.set(0, 0.03, -0.14); g.add(core); parts.core = core;
+    const rings = [];
+    for (let i = 0; i < 2; i++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(0.19 + i * 0.04, 0.016, 6, 24), ringMat);
+      rg.position.set(0, 0.03, -0.16); rg.rotation.y = i ? 1.2 : 0.35; rg.rotation.x = i ? 0.4 : 0; g.add(rg);
+      rings.push(rg);
+    }
+    parts.rings = rings;
+    const horn = cylMesh(0.08, 0.12, 0.34, obsidian, 12);
+    horn.rotation.x = Math.PI / 2; horn.position.set(0, 0.03, -0.44); g.add(horn);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.02, 6, 22), MAT.glow(0xff2d55, 0.95));
+    mouth.position.set(0, 0.03, -0.6); g.add(mouth);
+    [-1, 1].forEach((sg) => {
+      const fin = boxMesh(0.03, 0.16, 0.2, MAT.glow(0x38e8ff, 0.8));
+      fin.position.set(sg * 0.12, 0.08, -0.24); fin.rotation.z = sg * 0.3; g.add(fin);
+    });
+    mag = boxMesh(0.1, 0.18, 0.12, MAT.metal(0x2a0a18, 0.5, 0.5, 0xff2d55, 0.9));
+    mag.position.set(0, -0.17, 0.02); g.add(mag); mag.userData.base = mag.position.clone();
+    add(boxMesh(0.07, 0.14, 0.08, dark), 0, -0.14, 0.2, -0.24);
+    add(boxMesh(0.11, 0.12, 0.2, obsidian), 0, 0, 0.3);
+    parts = addGunDetails(g, def, { topY: 0.12, halfW: 0.09, rearZ: 0.26, muzzleZ: -0.62, muzzleY: 0.03, railZ: 0.06, railLen: 0.22, opticZ: 0.12, selZ: 0.13, releaseZ: 0.03, chargeSide: -0.1 });
+    muzzle.position.set(0, 0.03, -0.64);
+    grip.set(0, -0.13, 0.2);
   } else {
     add(boxMesh(0.13, 0.15, 0.36, body), 0, 0, 0.02);
     const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.3, 6, 12), accent);
@@ -10293,8 +10462,285 @@ function surfaceTexture(kind) {
     }
   });
 }
+/* v7.15 — 새 스토리 행성 바닥 질감 (캠페인 패밀리별) */
+function storyFloorTextureNew(def) {
+  const id = (def && def.id) || 'x';
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 131 + id.charCodeAt(i)) >>> 0;
+  const R = seedRand(h || 7);
+  const acc = def && def.pal ? def.pal.accent : 0xff8a3d;
+  const acc2 = def && def.pal ? def.pal.accent2 : 0xffd166;
+  const hx = (n) => '#' + n.toString(16).padStart(6, '0');
+  const A = hx(acc), B = hx(acc2);
+  const kind = (def && (def.floorKind || def.style)) || 'steel';
+  return makeCanvas(512, (c, S) => {
+    if (kind === 'ember') {
+      c.fillStyle = '#1c0f0a'; c.fillRect(0, 0, S, S);
+      for (let i = 0; i < 60; i++) {
+        const x = R() * S, y = R() * S, r = 12 + R() * 56;
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, R() > 0.55 ? 'rgba(255,120,50,.16)' : 'rgba(0,0,0,.42)');
+        g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.strokeStyle = 'rgba(255,110,50,.5)'; c.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        let x = R() * S, y = R() * S; c.beginPath(); c.moveTo(x, y);
+        for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 80; y += (R() - 0.5) * 80; c.lineTo(x, y); }
+        c.stroke();
+      }
+      c.fillStyle = 'rgba(255,180,90,.5)';
+      for (let i = 0; i < 40; i++) c.fillRect(R() * S, R() * S, 2, 2);
+    } else if (kind === 'steel') {
+      c.fillStyle = '#1a2028'; c.fillRect(0, 0, S, S);
+      c.strokeStyle = 'rgba(150,175,200,.16)'; c.lineWidth = 2;
+      for (let i = 0; i <= 8; i++) { const p = (i * S) / 8; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke(); }
+      for (let i = 0; i < 26; i++) {
+        const x = Math.floor(R() * 8) * S / 8, y = Math.floor(R() * 8) * S / 8;
+        c.fillStyle = R() > 0.5 ? 'rgba(255,170,90,.30)' : 'rgba(120,200,255,.22)';
+        c.fillRect(x + 6, y + 6, S / 8 - 12, 3);
+      }
+      c.fillStyle = 'rgba(255,255,255,.03)';
+      for (let i = 0; i < 900; i++) c.fillRect(R() * S, R() * S, 2, 2);
+    } else if (kind === 'violet') {
+      c.fillStyle = '#140c1e'; c.fillRect(0, 0, S, S);
+      for (let i = 0; i < 40; i++) {
+        const x = R() * S, y = R() * S, r = 20 + R() * 70;
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(160,110,255,.13)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.strokeStyle = 'rgba(190,150,255,.30)'; c.lineWidth = 2;
+      for (let i = 0; i <= 4; i++) { const p = (i * S) / 4; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); }
+      c.strokeStyle = 'rgba(255,255,255,.08)';
+      for (let i = 0; i < 22; i++) {
+        const x = R() * S, y = R() * S, s = 10 + R() * 26;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + s, y); c.lineTo(x + s, y + s); c.stroke();
+      }
+    } else if (kind === 'bio') {
+      c.fillStyle = '#062028'; c.fillRect(0, 0, S, S);
+      for (let i = 0; i < 50; i++) {
+        const x = R() * S, y = R() * S, r = 14 + R() * 60;
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, R() > 0.5 ? 'rgba(90,255,220,.10)' : 'rgba(0,0,0,.35)');
+        g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.fillStyle = 'rgba(120,255,225,.55)';
+      for (let i = 0; i < 44; i++) { c.beginPath(); c.arc(R() * S, R() * S, 1.4 + R() * 2.4, 0, 6.3); c.fill(); }
+      c.strokeStyle = 'rgba(90,255,220,.14)'; c.lineWidth = 3;
+      for (let i = 0; i < 10; i++) {
+        let x = R() * S, y = R() * S; c.beginPath(); c.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { x += (R() - 0.5) * 100; y += (R() - 0.5) * 100; c.lineTo(x, y); }
+        c.stroke();
+      }
+    } else {
+      c.fillStyle = '#070a12'; c.fillRect(0, 0, S, S);
+      c.strokeStyle = 'rgba(80,220,255,.20)'; c.lineWidth = 1;
+      for (let i = 0; i <= 16; i++) { const p = (i * S) / 16; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke(); }
+      c.strokeStyle = 'rgba(255,60,230,.35)'; c.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        let x = Math.floor(R() * 16) * S / 16, y = Math.floor(R() * 16) * S / 16;
+        c.beginPath(); c.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { if (R() > 0.5) x += (R() > 0.5 ? 1 : -1) * S / 16; else y += (R() > 0.5 ? 1 : -1) * S / 16; c.lineTo(x, y); }
+        c.stroke();
+      }
+      c.fillStyle = 'rgba(120,240,255,.5)';
+      for (let i = 0; i < 22; i++) c.fillRect(Math.floor(R() * 16) * S / 16 + 4, Math.floor(R() * 16) * S / 16 + 4, 4, 4);
+    }
+    /* 공통 비네트 + 강조색 점 */
+    const vg = c.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)');
+    c.fillStyle = vg; c.fillRect(0, 0, S, S);
+  });
+}
+/* v7.15 — 새 스토리 행성 원경 실루엣 */
+function storyFarScenery(def, far, farMat, R) {
+  const acc = def.pal.accent, acc2 = def.pal.accent2;
+  const kind = def.far || 'spires';
+  if (kind === 'city') {
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2 + 0.18, d = 58 + R() * 46, h = 16 + R() * 52;
+      const tw = boxMesh(6 + R() * 9, h, 6 + R() * 9, farMat(0x070a10, 0x101a2a, 0.8));
+      tw.position.set(Math.cos(a) * d, h / 2 - 6, Math.sin(a) * d); far.add(tw);
+      for (let w = 0; w < 4; w++) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.6), MAT.glow(acc, 0.5));
+        win.position.set(Math.cos(a) * (d - 6), 4 + R() * (h - 8), Math.sin(a) * (d - 6));
+        win.lookAt(0, win.position.y, 0); far.add(win);
+      }
+    }
+  } else if (kind === 'domes') {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.2, d = 52 + R() * 40, r = 6 + R() * 12;
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), farMat(0x0a2a32, 0x0e4a52, 0.55));
+      dome.position.set(Math.cos(a) * d, -1, Math.sin(a) * d); far.add(dome);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.12, 6, 26), MAT.glow(acc2, 0.6));
+      rim.rotation.x = Math.PI / 2; rim.position.set(Math.cos(a) * d, -0.5, Math.sin(a) * d); far.add(rim);
+      const gl = glowSprite(acc, r * 2.2, 0.28); gl.position.set(Math.cos(a) * d, 2, Math.sin(a) * d); far.add(gl);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = R() * Math.PI * 2, d = 30 + R() * 40, y = 6 + R() * 22;
+      const j = new THREE.Mesh(new THREE.SphereGeometry(0.5 + R() * 0.8, 8, 6), MAT.glow(acc2, 0.8));
+      j.position.set(Math.cos(a) * d, y, Math.sin(a) * d); far.add(j);
+    }
+  } else if (kind === 'mech') {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.1, d = 56 + R() * 40, h = 24 + R() * 56;
+      const tw = boxMesh(8 + R() * 8, h, 8 + R() * 8, farMat(0x0a0a16, 0x1a1030, 0.9));
+      tw.position.set(Math.cos(a) * d, h / 2 - 4, Math.sin(a) * d); far.add(tw);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(5 + R() * 4, 0.18, 6, 28), MAT.glow(acc, 0.55));
+      ring.position.set(Math.cos(a) * d, h * 0.6, Math.sin(a) * d); ring.rotation.x = 1.1; far.add(ring);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, h * 0.7, 6), MAT.glow(acc2, 0.5));
+      beam.position.set(Math.cos(a) * (d - 3), h * 0.55, Math.sin(a) * (d - 3)); far.add(beam);
+    }
+  } else if (kind === 'ruins') {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.25, d = 50 + R() * 42, h = 10 + R() * 30;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.6 + R() * 1.4, 2.2 + R() * 1.6, h, 8), farMat(0x181022, 0x241436, 0.5));
+      col.position.set(Math.cos(a) * d, h / 2 - 3, Math.sin(a) * d); far.add(col);
+      if (R() > 0.5) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(4 + R() * 5, 1.2, 4 + R() * 5), farMat(0x1c1428, 0x2a1a3c, 0.5));
+        cap.position.set(Math.cos(a) * d, h - 2.5, Math.sin(a) * d); far.add(cap);
+      }
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = R() * Math.PI * 2, d = 40 + R() * 40, y = 2 + R() * 16;
+      const st = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), new THREE.MeshBasicMaterial({ color: acc2 }));
+      st.position.set(Math.cos(a) * d, y, Math.sin(a) * d); far.add(st);
+    }
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + 0.15, d = 52 + R() * 42, h = 18 + R() * 44;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(3 + R() * 5, h, 5), farMat(0x140a10, 0x2a1020, 0.5));
+      sp.position.set(Math.cos(a) * d, h / 2 - 5, Math.sin(a) * d); far.add(sp);
+    }
+  }
+  /* 멀리 떠 있는 항성 */
+  const sun = glowSprite(acc, 46, 0.5); sun.position.set(-120, 66, -150); far.add(sun);
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(9, 18, 12), new THREE.MeshBasicMaterial({ color: acc2 }));
+  sunCore.position.copy(sun.position); far.add(sunCore);
+}
+/* v7.15 — 새 스토리 행성 지형 (아키타입별) */
+function buildStoryLayout(def, ctx, R, put) {
+  const group = ctx.group, colliders = ctx.colliders, P = def.pal;
+  const kind = def.layout || 'fortress';
+  const bx = def.bounds.x, bz = def.bounds.z;
+  const tintA = P.wall, tintB = P.crate;
+  if (kind === 'arena') {
+    /* 오버로드 코어 — 중앙 제단 + 안쪽 우리(페이즈 1) + 거대 외곽 기둥 */
+    addPlatform(ctx, { x: 0, z: 0, w: 16, d: 16, top: 2.4, kind: 'platform', legs: true });
+    [[0, 10.4], [0, -10.4], [10.4, 0], [-10.4, 0]].forEach(([rx, rz], i) => {
+      if (i % 2 === 0) addRamp(ctx, { x: rx, z: rz, len: 6.2, w: 3.4, h: 2.4, axis: 'z', dir: rz > 0 ? -1 : 1 });
+      else addRamp(ctx, { x: rx, z: rz, len: 6.2, w: 3.4, h: 2.4, axis: 'x', dir: rx > 0 ? -1 : 1 });
+    });
+    const cage = { meshes: [], cols: [] };
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3, d = 26;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const pylon = boxMesh(2.6, 11, 2.6, ctx.propMat('pillar'));
+      pylon.position.set(x, 5.5, z); group.add(pylon);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 3.4), MAT.glow(P.accent, 0.8));
+      cap.position.set(x, 11.2, z); group.add(cap);
+      const rune = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 5.4), MAT.glow(P.accent2, 0.55));
+      rune.position.set(x - Math.cos(a) * 1.35, 6, z - Math.sin(a) * 1.35); rune.lookAt(0, 6, 0); group.add(rune);
+      const before = colliders.length;
+      addCollider(colliders, x, z, 2.6, 11, 2.6);
+      cage.meshes.push(pylon, cap, rune);
+      cage.cols.push(colliders[before]);
+    }
+    ctx.cage = cage;
+    /* 외곽 — 페이즈 2에서 드러나는 거대 구조물 */
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.1, d = 54 + R() * 30, h = 26 + R() * 44;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (Math.abs(x) < 18 && z < 0) continue;   /* 보스 앞 시야 확보 */
+      const tower = boxMesh(6 + R() * 5, h, 6 + R() * 5, ctx.propMat('block'));
+      tower.position.set(x, h / 2, z); group.add(tower);
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.5, h * 0.8, 0.5), MAT.glow(P.accent, 0.6));
+      line.position.set(x, h * 0.5, z + 3.2); group.add(line);
+      addCollider(colliders, x, z, 6 + R() * 3, h, 6 + R() * 3);
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = R() * Math.PI * 2, d = 34 + R() * 40;
+      const bx4 = Math.cos(a) * d, bz4 = Math.sin(a) * d;
+      if (Math.abs(bx4) < 20 && bz4 < -10) continue;   /* 보스 앞 시야 확보 */
+      put({ x: bx4, z: bz4, w: 1.6 + R() * 1.4, h: 0.7 + R() * 0.9, d: 1.6 + R() * 1.4, kind: 'block', tint: tintB });
+    }
+    ctx.sign = addHoloSign(group, 'OVERLORD CORE', 'FINAL SECTOR', P.accent, 0, 9.4, -14, 14, 6);
+  } else if (kind === 'citygrid') {
+    /* 도시 격자 — 네 모서리 고층 + 고가 통로 */
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+      const x = sx * (bx * 0.55), z = sz * (bz * 0.52), h = 7 + (i % 2) * 2.5;
+      put({ x, z, w: 6, h, d: 6, kind: 'block', tint: tintA });
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.2, 6.6), MAT.glow(P.accent, 0.7));
+      cap.position.set(x, h + 0.1, z); group.add(cap);
+    });
+    addPlatform(ctx, { x: 0, z: -bz * 0.42, w: 14, d: 4.2, top: 3.4, kind: 'platform' });
+    addRamp(ctx, { x: 0, z: -bz * 0.42 + 5.4, len: 6.2, w: 3.4, h: 3.4, axis: 'z', dir: -1 });
+    addPlatform(ctx, { x: 0, z: bz * 0.42, w: 14, d: 4.2, top: 3.4, kind: 'platform' });
+    addRamp(ctx, { x: 0, z: bz * 0.42 - 5.4, len: 6.2, w: 3.4, h: 3.4, axis: 'z', dir: 1 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.4, d = 17 + (i % 2) * 4;
+      put({ x: Math.cos(a) * d, z: Math.sin(a) * d * 0.85, w: 3.0, h: 1.15, d: 0.8, kind: 'wall', tint: tintB });
+    }
+    for (let i = 0; i < 12; i++) put({ x: -24 + R() * 48, z: -20 + R() * 40, w: 1.4 + R() * 1.6, h: 1 + R() * 1.6, d: 1.4 + R() * 1.6, kind: R() > 0.5 ? 'crate' : 'block', tint: tintB });
+    ctx.sign = addHoloSign(group, def.shortEn.toUpperCase(), def.nameEn.toUpperCase(), P.accent, 0, 9.2, 11, 13, 5.4);
+  } else if (kind === 'ruins') {
+    /* 폐허 — 부서진 벽 + 제단 발판 */
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.2, d = 15 + (i % 3) * 4, h = 2.4 + (i % 4) * 1.1;
+      put({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 4.4, h, d: 0.9, kind: 'wall', tint: tintA });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.5, d = 21 + R() * 5;
+      put({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 1.4, h: 5 + R() * 3, d: 1.4, kind: 'pillar', tint: tintB });
+    }
+    addPlatform(ctx, { x: -14, z: -10, w: 9, d: 8, top: 2.8, kind: 'platform' });
+    addRamp(ctx, { x: -14, z: -2.4, len: 6.0, w: 3.2, h: 2.8, axis: 'z', dir: 1 });
+    addPlatform(ctx, { x: 15, z: 9, w: 9, d: 8, top: 2.2, kind: 'platform' });
+    addRamp(ctx, { x: 15, z: 2.0, len: 6.0, w: 3.2, h: 2.2, axis: 'z', dir: -1 });
+    for (let i = 0; i < 14; i++) put({ x: -25 + R() * 50, z: -21 + R() * 42, w: 1.2 + R() * 2.2, h: 0.8 + R() * 1.8, d: 1.2 + R() * 2.2, kind: 'block', tint: tintB });
+    ctx.sign = addHoloSign(group, def.shortEn.toUpperCase(), def.nameEn.toUpperCase(), P.accent, 0, 8.8, 11.4, 12, 5);
+  } else if (kind === 'reef') {
+    /* 산호 — 둥근 산호 기둥과 발광 이끼 */
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.25, d = 13 + R() * 12, h = 2.4 + R() * 5.6;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9;
+      const coral = new THREE.Mesh(new THREE.CylinderGeometry(0.5 + R() * 0.7, 1.0 + R() * 0.8, h, 7), ctx.propMat('pillar'));
+      coral.position.set(x, h / 2, z); group.add(coral);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.8 + R() * 0.8, 8, 6), MAT.glow(P.accent2, 0.7));
+      bulb.position.set(x, h + 0.3, z); group.add(bulb);
+      addCollider(colliders, x, z, 1.8, h, 1.8);
+      const gl = glowSprite(P.accent, 4.2, 0.22); gl.position.set(x, h * 0.8, z); group.add(gl);
+    }
+    addPlatform(ctx, { x: 0, z: -9, w: 11, d: 8, top: 2.0, kind: 'platform', legs: true });
+    addRamp(ctx, { x: 0, z: -2.5, len: 5.6, w: 3.4, h: 2.0, axis: 'z', dir: 1 });
+    addPlatform(ctx, { x: 18, z: 6, w: 8, d: 8, top: 3.0, kind: 'platform' });
+    addRamp(ctx, { x: 12.6, z: 6, len: 5.4, w: 3.2, h: 3.0, axis: 'x', dir: 1 });
+    for (let i = 0; i < 12; i++) put({ x: -24 + R() * 48, z: -20 + R() * 40, w: 1.6 + R() * 2.0, h: 1.0 + R() * 1.4, d: 1.6 + R() * 2.0, kind: 'block', tint: tintB });
+    ctx.sign = addHoloSign(group, def.shortEn.toUpperCase(), def.nameEn.toUpperCase(), P.accent, 0, 8.6, 11, 12, 5);
+  } else {
+    /* 성채 — 중앙 발판 + 좌우 발판 + 기둥 고리 */
+    addPlatform(ctx, { x: 0, z: -8, w: 12, d: 8, top: 2.4, kind: 'platform', legs: true });
+    addRamp(ctx, { x: 0, z: -1.2, len: 6.0, w: 3.4, h: 2.4, axis: 'z', dir: 1 });
+    addPlatform(ctx, { x: -19, z: 8, w: 7, d: 7, top: 3.0, kind: 'platform' });
+    addRamp(ctx, { x: -13.8, z: 8, len: 5.2, w: 3.0, h: 3.0, axis: 'x', dir: 1 });
+    addPlatform(ctx, { x: 19, z: 8, w: 7, d: 7, top: 3.0, kind: 'platform' });
+    addRamp(ctx, { x: 13.8, z: 8, len: 5.2, w: 3.0, h: 3.0, axis: 'x', dir: -1 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.2, d = 24;
+      put({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 1.5, h: 5.0 + (i % 3) * 1.2, d: 1.5, kind: 'pillar', tint: tintA });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.6, d = 15 + (i % 2) * 3;
+      put({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 3.4, h: 1.3, d: 0.9, kind: 'wall', tint: tintB });
+    }
+    for (let i = 0; i < 10; i++) put({ x: -23 + R() * 46, z: -19 + R() * 38, w: 1.3 + R() * 1.5, h: 1 + R() * 1.4, d: 1.3 + R() * 1.5, kind: 'crate', tint: tintB });
+    ctx.sign = addHoloSign(group, def.shortEn.toUpperCase(), def.nameEn.toUpperCase(), P.accent, 0, 9.0, 11, 12.5, 5.2);
+  }
+}
 /* v7.13 — 스토리 모드 전용 맵 바닥 텍스처 (행성마다 다른 질감) */
-function storyFloorTexture(id) {
+function storyFloorTexture(idOrDef) {
+  if (idOrDef && typeof idOrDef === 'object') return storyFloorTextureNew(idOrDef);
+  const id = idOrDef;
   const seeds = { mars: 311, asteroid: 323, cryo: 337, orbit: 349, nebula: 361 };
   const R = seedRand(seeds[id] || 311);
   return makeCanvas(512, (c, S) => {
@@ -10636,13 +11082,123 @@ const MAP_DEFS = [
    ============================================================ */
 const OVERLORD_SET = ['dmk_helm', 'dmk_chest', 'dmk_greaves'];
 const OVERLORD_CHEST = 'dmk_chest';
-const OVERLORD_HP_BONUS = 30;
 const STORY_STAGE_COUNT = 5;
-const STORY_TOTAL_STAGES = 25;
 const STORY_CLEAR_COIN = 50;
 const STORY_DEATH_COIN = -100;
+const STORY_FINAL_HP = 18000;
 
-const STORY_PLANETS = [
+/* ============================================================
+   v7.15 — 스토리 4개 캠페인
+   1) 우주 방위대(5행성) · 2) 암흑 제국(5행성) · 3) 심해 해저 도시(5행성)
+   4) 사이버 기계 도시(10행성) — 총 25행성 · 125스테이지
+   각 캠페인 보상: 모자 · 몸통 · 바지 · (비밀) 전용 무기
+   ============================================================ */
+
+/* 캠페인 공통 질감/팔레트 — 행성은 패밀리 + 강조색만 바꾼다 */
+const STORY_FAMILIES = {
+  ember: {
+    floor: 'ember', far: 'spires',
+    sky: [0x120704, 0x5a1c10, 0xc24a22], fog: 0x3a140c, hemi: [0xffb27a, 0x1a0806], dir: 0xffd2a0,
+    pal: { wall: 0x4a2a1c, crate: 0x331c12, metal: 0x7a5034, accent2: 0xffd166 }
+  },
+  steel: {
+    floor: 'steel', far: 'city',
+    sky: [0x05070c, 0x2a3446, 0x5a6a7a], fog: 0x1a2230, hemi: [0xbcd0e8, 0x0a0e14], dir: 0xdce8ff,
+    pal: { wall: 0x2c3440, crate: 0x1c222a, metal: 0x6a7888, accent2: 0x8fe8ff }
+  },
+  violet: {
+    floor: 'violet', far: 'ruins',
+    sky: [0x080410, 0x2a1240, 0x4a2a62], fog: 0x1a0c26, hemi: [0xd0b0ff, 0x0a0614], dir: 0xe8d8ff,
+    pal: { wall: 0x342444, crate: 0x221830, metal: 0x62448a, accent2: 0xb46bff }
+  },
+  bio: {
+    floor: 'bio', far: 'domes',
+    sky: [0x02080e, 0x0a3a52, 0x146a7a], fog: 0x06222e, hemi: [0x8ff0ff, 0x021016], dir: 0xc8f8ff,
+    pal: { wall: 0x14424a, crate: 0x0c2e34, metal: 0x2a7078, accent2: 0x6dffd0 }
+  },
+  cyber: {
+    floor: 'cyber', far: 'mech',
+    sky: [0x02040a, 0x161436, 0x2a1a4a], fog: 0x0a0a1a, hemi: [0x9fd0ff, 0x050510], dir: 0xdff0ff,
+    pal: { wall: 0x18202c, crate: 0x0c1018, metal: 0x3c4a5c, accent2: 0xff3df0 }
+  }
+};
+
+const STORY_RADIO_TEMPLATES = [
+  null,
+  { /* 스토리 2 · 암흑 제국 */
+    briefKo: ['{n}, 방위대 진입. 제국의 검은 깃발이 지평선을 덮고 있어요.', '전방의 제국군을 뚫고 이 구역의 지휘관을 끌어내세요.'],
+    briefEn: ['{n}, Defense Force inbound. The Empire\'s black banners cover the horizon.', 'Break the Imperial line and drag this sector\'s commander out.'],
+    midKo: '제국군 증원입니다 — 방패를 세우고 한 줄씩 끊으세요!', midEn: 'Imperial reinforcements — hold cover and cut them down one line at a time!',
+    bossKo: ['지휘관 신호 확인! {b}입니다!', ' — 제국의 이름으로 너희를 재로 돌려주마.'],
+    bossEn: ['Commander signal confirmed! It is {b}!', ' — In the Empire\'s name, I will turn you to ash.'],
+    clearKo: '구역 정화 완료. 제국의 다음 성문으로 향합니다.', clearEn: 'Sector cleansed. Moving to the next Imperial gate.',
+    dieKo: '방위대원 다운! 재가 되어도 다시 일어서세요.', dieEn: 'Trooper down! Rise again, even from ash.'
+  },
+  null,
+  { /* 스토리 3 · 심해 해저 도시 */
+    briefKo: ['{n}, 잠수 완료. 수압이 높으니 부상에 주의하세요.', '해저 도시의 등불을 되찾읍시다. 산소 라인을 지켜 주세요.'],
+    briefEn: ['{n}, dive complete. Pressure is high — mind your buoyancy.', 'Let us bring the city lights back. Keep your oxygen line intact.'],
+    midKo: '해류가 뒤집혔습니다 — 사방에서 적이 붙어요!', midEn: 'The current just flipped — contacts from every side!',
+    bossKo: ['수심이 흔들립니다… {b}가 깨어납니다!', ' — 이 바다는 너희 숨이 멎는 순간까지 내 것이다.'],
+    bossEn: ['The depth is shaking… {b} is waking!', ' — This sea is mine until your last breath.'],
+    clearKo: '해역 탈환 완료. 더 깊은 도시로 내려갑니다.', clearEn: 'Waters reclaimed. Descending to the deeper city.',
+    dieKo: '산소 경고! 즉시 부상시키겠습니다.', dieEn: 'Oxygen warning! Bringing you up now.'
+  },
+  { /* 스토리 4 · 사이버 기계 도시 */
+    briefKo: ['{n}, 접속 완료. 기계 군단이 구역 전체를 스캔하고 있어요.', '코어 신호를 끊으세요. 도시가 하나씩 우리 편으로 돌아옵니다.'],
+    briefEn: ['{n}, jacked in. The machine legion is scanning the whole sector.', 'Cut the core signal. One by one, the city comes back to us.'],
+    midKo: '기계 증원입니다 — 회로를 끊으면 약해져요!', midEn: 'Machine reinforcements — cut their circuits and they weaken!',
+    bossKo: ['코어가 열렸습니다! {b}입니다!', ' — 유기체는 오류다. 내가 정리한다.'],
+    bossEn: ['The core is open! It is {b}!', ' — Organic life is an error. I will correct it.'],
+    clearKo: '구역 재탈환 완료. 다음 노드로 접속합니다.', clearEn: 'Sector reclaimed. Connecting to the next node.',
+    dieKo: '접속이 끊겼습니다! 재동기화 후 다시 들어가세요.', dieEn: 'Connection lost! Resync and dive back in.'
+  }
+];
+
+function mkStoryPlanet(camp, local, o) {
+  const f = STORY_FAMILIES[o.family] || STORY_FAMILIES.steel;
+  const accent = o.accent;
+  const p = {
+    id: o.id, camp: camp, local: local, planet: local + 1,
+    nameKo: o.ko, nameEn: o.en, shortKo: o.short[0], shortEn: o.short[1],
+    hintKo: o.hintKo, hintEn: o.hintEn,
+    accentCss: '#' + accent.toString(16).padStart(6, '0'),
+    bounds: o.bounds || { x: 31, z: 27 },
+    spawnRing: o.spawnRing || 25, targetSpread: 16,
+    fog: { color: f.fog, near: o.fogNear || 22, far: o.fogFar || 96 },
+    sky: { top: f.sky[0], mid: f.sky[1], bot: f.sky[2] },
+    style: o.family, floorKind: f.floor, far: f.far,
+    pal: Object.assign({ accent: accent }, f.pal),
+    hemi: [o.hemi || f.hemi[0], f.hemi[1], 2.0],
+    dir: { color: f.dir, i: 2.65, pos: [16, 32, 12] },
+    points: [[accent, 44, 46, -12, 7, -10], [f.pal.accent2, 32, 44, 14, 7, 12]],
+    mix: o.mix || ['scout', 'stalker', 'gunner', 'brute'],
+    layout: o.layout || 'fortress',
+    boss: Object.assign({
+      accent: accent, glow: f.pal.accent2, core: 0xffffff,
+      suit: f.pal.wall, plate: f.pal.metal, pants: 0x0c0808,
+      intro: { kind: o.intro || 'drop', dur: 3.6, sub: o.sub || 'SIGNAL LOCK', tag: o.tag || 'STORY BOSS' }
+    }, o.boss)
+  };
+  p.radio = o.radio || storyRadioFor(camp, p);
+  return p;
+}
+
+function storyRadioFor(camp, p) {
+  const R = STORY_RADIO_TEMPLATES[camp] || STORY_RADIO_TEMPLATES[1];
+  const b = p.boss;
+  return {
+    briefKo: [R.briefKo[0].replace('{n}', p.nameKo), R.briefKo[1].replace('{n}', p.nameKo)],
+    briefEn: [R.briefEn[0].replace('{n}', p.nameEn), R.briefEn[1].replace('{n}', p.nameEn)],
+    midKo: R.midKo, midEn: R.midEn,
+    bossKo: [R.bossKo[0].replace('{b}', b.ko), b.ko + R.bossKo[1]],
+    bossEn: [R.bossEn[0].replace('{b}', b.name), b.name + R.bossEn[1]],
+    clearKo: R.clearKo, clearEn: R.clearEn, dieKo: R.dieKo, dieEn: R.dieEn
+  };
+}
+
+/* ---------------- 스토리 1 · 우주 방위대 (v7.13 원본 5행성) ---------------- */
+const STORY_P1 = [
   {
     id: 'mars', planet: 1,
     nameKo: '화성 전초기지', nameEn: 'Mars Outpost', shortKo: '화성', shortEn: 'Mars',
@@ -10774,23 +11330,236 @@ const STORY_PLANETS = [
     }
   }
 ];
+STORY_P1.forEach((p, i) => { p.camp = 0; p.local = i; p.planet = i + 1; p.legend = true; });
+
+/* ---------------- 스토리 2 · 암흑 제국 (5행성) ---------------- */
+const STORY_P2 = [
+  mkStoryPlanet(1, 0, {
+    id: 'ash', family: 'ember', accent: 0xff6a3d, ko: '재의 평원', en: 'Ash Plains', short: ['재', 'Ash'],
+    hintKo: '불탄 평원 · 잿더미 성벽과 붉은 균열', hintEn: 'Burnt plains · ashen ramparts and red fissures',
+    layout: 'ruins', tag: 'IMPERIAL BOSS',
+    boss: { name: 'CINDER MARSHAL', ko: '신더 원수', title: 'ASHEN COMMANDER', style: 'forge', pattern: 'slam', core: 0xffd0a0 }
+  }),
+  mkStoryPlanet(1, 1, {
+    id: 'ironhold', family: 'steel', accent: 0xffb35c, ko: '강철 성채', en: 'Ironhold Bastion', short: ['강철', 'Iron'],
+    hintKo: '거대 철문 · 포탑 성벽과 기계 병영', hintEn: 'Colossal gates · turret walls and machine barracks',
+    layout: 'fortress', tag: 'IMPERIAL BOSS',
+    boss: { name: 'IRON TYRANT', ko: '아이언 타이런트', title: 'GATE BREAKER', style: 'crate', pattern: 'summon', core: 0xffe0a8 }
+  }),
+  mkStoryPlanet(1, 2, {
+    id: 'eclipse', family: 'violet', accent: 0xb46bff, ko: '식월 성당', en: 'Eclipse Cathedral', short: ['성당', 'Eclipse'],
+    hintKo: '검은 성당 · 스테인드글라스와 매달린 종', hintEn: 'Black cathedral · stained glass and hanging bells',
+    layout: 'ruins', tag: 'IMPERIAL BOSS', intro: 'magic',
+    boss: { name: 'ECLIPSE CARDINAL', ko: '이클립스 추기경', title: 'VEILED PRELATE', style: 'robe', pattern: 'pull', core: 0xe8d8ff }
+  }),
+  mkStoryPlanet(1, 3, {
+    id: 'throne', family: 'violet', accent: 0xff3d7f, ko: '황혼의 왕좌', en: 'Twilight Throne', short: ['왕좌', 'Throne'],
+    hintKo: '붉은 황혼 · 계단식 제단과 왕좌의 그림자', hintEn: 'Red twilight · tiered altars and a throne\'s shadow',
+    layout: 'fortress', tag: 'IMPERIAL BOSS', intro: 'portal',
+    boss: { name: 'TWILIGHT REGENT', ko: '트와일라잇 섭정', title: 'SHADOW CROWN', style: 'queen', pattern: 'blink', core: 0xffd166 }
+  }),
+  mkStoryPlanet(1, 4, {
+    id: 'imperial', family: 'steel', accent: 0xff2d55, ko: '암흑 제국 수도', en: 'Dark Empire Capital', short: ['수도', 'Capital'],
+    hintKo: '제국의 심장 · 검은 첨탑과 황제의 광장', hintEn: 'Heart of the Empire · black spires and the Emperor\'s plaza',
+    layout: 'citygrid', tag: 'EMPEROR', intro: 'magic',
+    boss: {
+      name: 'EMPEROR NOX', ko: '녹스 황제', title: 'DARK EMPIRE\'S CROWN', style: 'overlord', pattern: 'summon',
+      accent: 0xff2d55, glow: 0xb46bff, core: 0xffd166, suit: 0x1a0618, plate: 0x4a1030, pants: 0x12040e,
+      intro: { kind: 'magic', dur: 4.0, sub: 'THE EMPEROR DESCENDS', tag: 'EMPEROR' }
+    }
+  })
+];
+
+/* ---------------- 스토리 3 · 심해 해저 도시 (5행성) ---------------- */
+const STORY_P3 = [
+  mkStoryPlanet(2, 0, {
+    id: 'reef', family: 'bio', accent: 0x5cffd0, ko: '산호 초원', en: 'Coral Fields', short: ['산호', 'Coral'],
+    hintKo: '발광 산호 · 산호 탑과 해초 숲', hintEn: 'Glowing coral · coral towers and kelp forests',
+    layout: 'reef', tag: 'ABYSS BOSS',
+    boss: { name: 'REEF COLOSSUS', ko: '리프 콜로서스', title: 'CORAL TITAN', style: 'drill', pattern: 'sandstorm', core: 0xd8fff0 }
+  }),
+  mkStoryPlanet(2, 1, {
+    id: 'trench', family: 'bio', accent: 0x4d9fff, ko: '심연 해구', en: 'Abyss Trench', short: ['해구', 'Trench'],
+    hintKo: '칠흑 해구 · 수직 절벽과 심해 생물', hintEn: 'Pitch-black trench · vertical cliffs and deep fauna',
+    layout: 'ruins', tag: 'ABYSS BOSS', intro: 'ice', fogNear: 14, fogFar: 78,
+    boss: { name: 'TRENCH MAW', ko: '트렌치 모', title: 'DEVOURER OF THE DEEP', style: 'ice', pattern: 'breath', core: 0x9fe8ff }
+  }),
+  mkStoryPlanet(2, 2, {
+    id: 'vent', family: 'ember', accent: 0xff7a1e, ko: '열수 분출구', en: 'Thermal Vents', short: ['열수', 'Vent'],
+    hintKo: '끓는 바다 · 검은 연기 기둥과 용암 균열', hintEn: 'Boiling sea · black smoke columns and lava cracks',
+    layout: 'fortress', tag: 'ABYSS BOSS', intro: 'drop',
+    boss: { name: 'MAGMA LEVIATHAN', ko: '마그마 레비아탄', title: 'BOILING SERPENT', style: 'forge', pattern: 'slam', core: 0xfff0a8 }
+  }),
+  mkStoryPlanet(2, 3, {
+    id: 'ruins', family: 'violet', accent: 0x6dffd0, ko: '가라앉은 유적', en: 'Sunken Ruins', short: ['유적', 'Ruins'],
+    hintKo: '침몰한 신전 · 부서진 기둥과 푸른 이끼', hintEn: 'Drowned temples · broken columns and blue moss',
+    layout: 'ruins', tag: 'ABYSS BOSS', intro: 'magic',
+    boss: { name: 'DROWNED KING', ko: '드라운드 킹', title: 'CROWN BENEATH THE TIDE', style: 'overlord', pattern: 'summon', core: 0x9dffff }
+  }),
+  mkStoryPlanet(2, 4, {
+    id: 'atlantis', family: 'bio', accent: 0x38e8ff, ko: '해저 도시 아틀란티스', en: 'Atlantis Abyss', short: ['아틀란티스', 'Atlantis'],
+    hintKo: '최심부 도시 · 거대 돔과 빛의 성좌', hintEn: 'Deepest city · colossal domes and a constellation of light',
+    layout: 'citygrid', tag: 'ABYSS SOVEREIGN', intro: 'portal', bounds: { x: 33, z: 29 },
+    boss: { name: 'ABYSS SOVEREIGN', ko: '어비스 소버린', title: 'QUEEN OF THE DROWNED CITY', style: 'queen', pattern: 'pull', core: 0xe8ffff }
+  })
+];
+
+/* ---------------- 스토리 4 · 사이버 기계 도시 (10행성) ---------------- */
+const STORY_P4 = [
+  mkStoryPlanet(3, 0, {
+    id: 'neoncity', family: 'cyber', accent: 0x38e8ff, ko: '네온 시가지', en: 'Neon District', short: ['시가지', 'Neon'],
+    hintKo: '홀로그램 거리 · 광고 탑과 네온 교차로', hintEn: 'Hologram streets · ad towers and neon crossings',
+    layout: 'citygrid', tag: 'MACHINE BOSS',
+    boss: { name: 'STREET WARDEN', ko: '스트리트 워든', title: 'GRID PATROL', style: 'hologram', pattern: 'blink', core: 0xd8ffff }
+  }),
+  mkStoryPlanet(3, 1, {
+    id: 'factory', family: 'steel', accent: 0xffb35c, ko: '기계 공장', en: 'Automaton Works', short: ['공장', 'Works'],
+    hintKo: '무한 조립 라인 · 컨베이어와 용광로', hintEn: 'Endless assembly lines · conveyors and furnaces',
+    layout: 'fortress', tag: 'MACHINE BOSS',
+    boss: { name: 'FOUNDRY TITAN', ko: '파운드리 타이탄', title: 'ASSEMBLY OVERLORD', style: 'crate', pattern: 'slam', core: 0xffe0a8 }
+  }),
+  mkStoryPlanet(3, 2, {
+    id: 'datacore', family: 'cyber', accent: 0xb46bff, ko: '데이터 코어', en: 'Data Core', short: ['코어', 'Data'],
+    hintKo: '서버 성당 · 빛나는 회로 기둥과 냉각 안개', hintEn: 'Server cathedral · glowing circuit pillars and cooling mist',
+    layout: 'ruins', tag: 'MACHINE BOSS', intro: 'portal',
+    boss: { name: 'DATA SERAPH', ko: '데이터 세라프', title: 'ANGEL OF THE NETWORK', style: 'seraph', pattern: 'blink', core: 0xe8d8ff }
+  }),
+  mkStoryPlanet(3, 3, {
+    id: 'skyway', family: 'cyber', accent: 0x6dffd0, ko: '하늘 고속도로', en: 'Skyway', short: ['하늘길', 'Skyway'],
+    hintKo: '공중 도로 · 부유 차량과 구름 다리', hintEn: 'Aerial roads · floating traffic and cloud bridges',
+    layout: 'citygrid', tag: 'MACHINE BOSS', intro: 'swoop',
+    boss: { name: 'SKYMASTER', ko: '스카이마스터', title: 'AIR LANE PREDATOR', style: 'wing', pattern: 'dive', core: 0xd8fff0 }
+  }),
+  mkStoryPlanet(3, 4, {
+    id: 'undergrid', family: 'steel', accent: 0x8fe8ff, ko: '지하 전력망', en: 'Undergrid', short: ['전력망', 'Grid'],
+    hintKo: '지하 케이블 · 고압 아크와 터널', hintEn: 'Underground cables · high-voltage arcs and tunnels',
+    layout: 'fortress', tag: 'MACHINE BOSS', intro: 'holo', fogNear: 16, fogFar: 82,
+    boss: { name: 'VOLT BEHEMOTH', ko: '볼트 베히모스', title: 'LIVE WIRE TERROR', style: 'drill', pattern: 'sandstorm', core: 0xd8ffff }
+  }),
+  mkStoryPlanet(3, 5, {
+    id: 'reactor', family: 'ember', accent: 0xff7a1e, ko: '용광로 원자로', en: 'Fusion Reactor', short: ['원자로', 'Reactor'],
+    hintKo: '타오르는 노심 · 냉각탑과 용암 통로', hintEn: 'Burning core · cooling towers and lava channels',
+    layout: 'fortress', tag: 'MACHINE BOSS', intro: 'drop',
+    boss: { name: 'REACTOR WARDEN', ko: '리액터 워든', title: 'HEART OF THE FURNACE', style: 'forge', pattern: 'slam', core: 0xfff0a8 }
+  }),
+  mkStoryPlanet(3, 6, {
+    id: 'orbital', family: 'cyber', accent: 0xff3df0, ko: '궤도 공장', en: 'Orbital Foundry', short: ['궤도', 'Orbital'],
+    hintKo: '우주 조선소 · 도킹 암과 별빛 용접', hintEn: 'Space shipyard · docking arms and starlit welding',
+    layout: 'citygrid', tag: 'MACHINE BOSS', intro: 'portal', bounds: { x: 32, z: 30 },
+    boss: { name: 'ORBITAL SERAPH', ko: '오비탈 세라프', title: 'FORGE ANGEL', style: 'seraph', pattern: 'blink', core: 0xffd8ff }
+  }),
+  mkStoryPlanet(3, 7, {
+    id: 'quantum', family: 'violet', accent: 0x9d7bff, ko: '양자 연구소', en: 'Quantum Lab', short: ['양자', 'Quantum'],
+    hintKo: '찢어진 시공간 · 부유 실험체와 중력장', hintEn: 'Torn spacetime · floating specimens and gravity wells',
+    layout: 'ruins', tag: 'MACHINE BOSS', intro: 'magic', fogNear: 18, fogFar: 86,
+    boss: { name: 'QUANTUM PHANTOM', ko: '퀀텀 팬텀', title: 'IMPOSSIBLE FORM', style: 'hologram', pattern: 'blink', core: 0xe8d8ff }
+  }),
+  mkStoryPlanet(3, 8, {
+    id: 'singularity', family: 'violet', accent: 0xff2d55, ko: '특이점 게이트', en: 'Singularity Gate', short: ['게이트', 'Gate'],
+    hintKo: '붕괴하는 항성 · 사건의 지평선과 붉은 고리', hintEn: 'Collapsing star · event horizon and red rings',
+    layout: 'fortress', tag: 'MACHINE BOSS', intro: 'portal', bounds: { x: 33, z: 30 },
+    boss: { name: 'GATEKEEPER OMEGA', ko: '게이트키퍼 오메가', title: 'LAST DOOR', style: 'orbit', pattern: 'pull', core: 0xffe0e8 }
+  }),
+  mkStoryPlanet(3, 9, {
+    id: 'overlord', family: 'cyber', accent: 0xff2d55, ko: '오버로드 코어', en: 'Overlord Core', short: ['코어', 'Core'],
+    hintKo: '도시의 심장 · 거대한 검은 광장과 멸망의 왕좌', hintEn: 'Heart of the city · a vast black plaza and the throne of ruin',
+    layout: 'arena', tag: 'FINAL', intro: 'drop', bounds: { x: 92, z: 92 }, spawnRing: 26, fogNear: 20, fogFar: 120,
+    boss: {
+      name: 'OVERLORD PRIME', ko: '오버로드 프라임', title: 'MACHINE TYRANT', style: 'overlord', pattern: 'summon',
+      accent: 0xff2d55, glow: 0x38e8ff, core: 0xffd166, suit: 0x0e0a14, plate: 0x3a1030, pants: 0x08050a,
+      intro: { kind: 'portal', dur: 3.8, sub: 'CORE AWAKENS', tag: 'FINAL' }
+    }
+  })
+];
+
+const STORY_PLANETS = STORY_P1.concat(STORY_P2, STORY_P3, STORY_P4);
+
+/* 캠페인 정의 — 행성 목록·옛날 책 5장·보상 */
+const STORY_CAMPAIGNS = [
+  {
+    id: 'sdf', idx: 0, tag: 'SPACE DEFENSE FORCE', accent: '#ff8a3d',
+    nameKo: '스토리 1 · 우주 방위대', nameEn: 'Story 1 · Space Defense Force',
+    shortKo: '우주 방위대', shortEn: 'Space Defense Force',
+    subKo: '다섯 행성을 지켜라', subEn: 'Hold the five planets',
+    rewardSlot: 'hat', rewardKo: '대마왕 투구', rewardEn: 'Overlord Helm', secret: false,
+    pages: [
+      { k: { ko: 'CHAPTER I', en: 'CHAPTER I' }, t: { ko: '고요한 우주', en: 'The Quiet Sky' }, b: { ko: '먼 은하의 끝, 별들은 아무 일도 없이 빛나고 있었다. 인류는 평범한 아침을 맞이했다.', en: 'At the edge of the galaxy the stars burned as they always had. Humanity woke to an ordinary morning.' } },
+      { k: { ko: 'CHAPTER II', en: 'CHAPTER II' }, t: { ko: '첫 번째 불빛', en: 'The First Shadow' }, b: { ko: '어느 날 하늘에 검은 틈이 열렸다. 어둠에서 내려온 군단이 도시의 불을 하나둘씩 삼켰다.', en: 'Then a black seam opened in the sky. A legion poured out of the dark and swallowed the city lights, one by one.' } },
+      { k: { ko: 'CHAPTER III', en: 'CHAPTER III' }, t: { ko: '우주 방위대', en: 'The Space Defense Force' }, b: { ko: '남은 희망을 모아 다섯 행성에 방위대가 섰다. 이름은 ‘우주 방위대’. 각오는 하나, 끝까지 막아낸다.', en: 'The last hope gathered on five planets. They called themselves the Space Defense Force. One vow: hold the line.' } },
+      { k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' }, t: { ko: '다섯 개의 전선', en: 'Five Fronts' }, b: { ko: '화성 전초기지, 소행성 채굴장, 빙결 위성, 네온 궤도, 그리고 다크 네뷸라. 그 끝에 대마왕 말고르가 왕좌를 세웠다.', en: 'Mars Outpost, the Asteroid Mines, the Frozen Moon, the Neon Orbit, and the Dark Nebula. At its end, Overlord Malgor raised his throne.' } },
+      { k: { ko: 'CHAPTER V', en: 'CHAPTER V' }, t: { ko: '마지막 장', en: 'The Last Page' }, b: { ko: '이제 그대가 이 책의 마지막 장을 쓴다. 출격하라, 방위대원.', en: 'Now you write this book’s final page. Launch, trooper.' } }
+    ]
+  },
+  {
+    id: 'empire', idx: 1, tag: 'DARK EMPIRE', accent: '#b46bff',
+    nameKo: '스토리 2 · 암흑 제국', nameEn: 'Story 2 · Dark Empire',
+    shortKo: '암흑 제국', shortEn: 'Dark Empire',
+    subKo: '재가 된 은하의 왕좌를 부숴라', subEn: 'Break the throne of an ashen galaxy',
+    rewardSlot: 'top', rewardKo: '대마왕 갑주', rewardEn: 'Overlord Cuirass', secret: false,
+    pages: [
+      { k: { ko: 'CHAPTER I', en: 'CHAPTER I' }, t: { ko: '재의 왕좌', en: 'The Ashen Throne' }, b: { ko: '먼 은하의 제국은 오래전에 무너졌다. 그러나 왕좌는 비어 있지 않았다.', en: 'The empire at the galaxy’s edge fell long ago. But its throne was never empty.' } },
+      { k: { ko: 'CHAPTER II', en: 'CHAPTER II' }, t: { ko: '검은 군단', en: 'The Black Legion' }, b: { ko: '재 위에서 일어난 군단이 행성의 태양을 하나씩 꺼뜨렸다. 밤이 영원해졌다.', en: 'A legion rose from the ash and put out each planet’s sun, one by one. Night became eternal.' } },
+      { k: { ko: 'CHAPTER III', en: 'CHAPTER III' }, t: { ko: '남은 불씨', en: 'The Last Ember' }, b: { ko: '방위대는 마지막 불씨를 들고 제국의 변경에 내려섰다. 불씨는 꺼지지 않았다.', en: 'The Defense Force carried the last ember down to the Empire’s frontier. It never went out.' } },
+      { k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' }, t: { ko: '다섯 개의 성문', en: 'Five Gates' }, b: { ko: '재의 평원, 강철 성채, 식월 성당, 황혼의 왕좌, 그리고 암흑 수도. 하나씩 부순다.', en: 'Ash Plains, Ironhold, the Eclipse Cathedral, the Twilight Throne, and the Dark Capital. One gate at a time.' } },
+      { k: { ko: 'CHAPTER V', en: 'CHAPTER V' }, t: { ko: '황제의 이름', en: 'The Emperor’s Name' }, b: { ko: '그 끝에 녹스 황제가 있다. 제국의 마지막 장을 쓰는 것은 그대다.', en: 'At the end waits Emperor Nox. You will write the Empire’s final page.' } }
+    ]
+  },
+  {
+    id: 'abyss', idx: 2, tag: 'ABYSSAL CITY', accent: '#38e8ff',
+    nameKo: '스토리 3 · 심해 해저 도시', nameEn: 'Story 3 · Abyssal City',
+    shortKo: '심해 해저 도시', shortEn: 'Abyssal City',
+    subKo: '가라앉은 등불을 되찾아라', subEn: 'Bring back the drowned lights',
+    rewardSlot: 'bottom', rewardKo: '대마왕 각반', rewardEn: 'Overlord Greaves', secret: false,
+    pages: [
+      { k: { ko: 'CHAPTER I', en: 'CHAPTER I' }, t: { ko: '가라앉은 도시', en: 'The Sunken City' }, b: { ko: '수면 아래 도시들은 지상의 전쟁을 잊고 조용히 빛나고 있었다.', en: 'Beneath the waves the cities had forgotten the wars above and shone quietly.' } },
+      { k: { ko: 'CHAPTER II', en: 'CHAPTER II' }, t: { ko: '심연의 노래', en: 'Song of the Deep' }, b: { ko: '어느 밤, 해구에서 노래가 올라왔고 도시의 불빛이 하나씩 꺼졌다.', en: 'One night a song rose from the trench, and the city lights went out one by one.' } },
+      { k: { ko: 'CHAPTER III', en: 'CHAPTER III' }, t: { ko: '호흡하는 갑옷', en: 'Breathing Armor' }, b: { ko: '방위대는 물의 압력을 견디는 갑옷을 입고 바다로 내려갔다.', en: 'The Defense Force put on armor that breathes under pressure and went down.' } },
+      { k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' }, t: { ko: '다섯 개의 해역', en: 'Five Waters' }, b: { ko: '산호 초원, 심연 해구, 열수 분출구, 가라앉은 유적, 그리고 아틀란티스.', en: 'Coral Fields, the Abyss Trench, the Thermal Vents, the Sunken Ruins, and Atlantis.' } },
+      { k: { ko: 'CHAPTER V', en: 'CHAPTER V' }, t: { ko: '해저의 왕관', en: 'Crown of the Deep' }, b: { ko: '가장 깊은 곳에서 어비스 소버린이 왕관을 들고 기다린다.', en: 'In the deepest dark, the Abyss Sovereign waits with a crown in hand.' } }
+    ]
+  },
+  {
+    id: 'cyber', idx: 3, tag: 'CYBER MACHINE CITY', accent: '#ff2d55',
+    nameKo: '스토리 4 · 사이버 기계 도시', nameEn: 'Story 4 · Cyber Machine City',
+    shortKo: '사이버 기계 도시', shortEn: 'Cyber Machine City',
+    subKo: '열 개의 구역, 도시의 심장까지', subEn: 'Ten sectors to the heart of the city',
+    rewardSlot: 'weapon', rewardKo: '???', rewardEn: '???', secret: true,
+    pages: [
+      { k: { ko: 'CHAPTER I', en: 'CHAPTER I' }, t: { ko: '기계의 도시', en: 'The Machine City' }, b: { ko: '인류의 마지막 도시들은 스스로 생각하는 기계 위에 세워졌다.', en: 'The last human cities were built on machines that had learned to think.' } },
+      { k: { ko: 'CHAPTER II', en: 'CHAPTER II' }, t: { ko: '깨어난 코어', en: 'The Core Wakes' }, b: { ko: '오버로드 코어가 눈을 떴고, 도시의 모든 기계가 같은 방향을 바라봤다.', en: 'The Overlord Core opened its eye, and every machine in the city turned the same way.' } },
+      { k: { ko: 'CHAPTER III', en: 'CHAPTER III' }, t: { ko: '열 개의 구역', en: 'Ten Sectors' }, b: { ko: '방위대는 도시를 열 개의 구역으로 나눠 하나씩 되찾기로 했다.', en: 'The Defense Force split the city into ten sectors and swore to take them back.' } },
+      { k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' }, t: { ko: '마지막 구역', en: 'The Last Sector' }, b: { ko: '아홉 구역을 지나면 도시의 심장, 오버로드 코어가 있다.', en: 'Past nine sectors lies the heart of the city: the Overlord Core.' } },
+      { k: { ko: 'CHAPTER V', en: 'CHAPTER V' }, t: { ko: '멸망의 이름', en: 'The Name of Ruin' }, b: { ko: '그곳에서 기다리는 것은 기계가 아니라 재앙 그 자체다.', en: 'What waits there is not a machine. It is ruin itself.' } }
+    ]
+  }
+];
+STORY_CAMPAIGNS.forEach((c) => { c.planets = STORY_PLANETS.filter((p) => p.camp === c.idx); });
+const STORY_CAMP_STAGES = [25, 25, 25, 50];
+const STORY_TOTAL_STAGES = 125;
+const STORY_FINAL_CAMP = 3;
+const storyCampOf = (pIdx) => (STORY_PLANETS[pIdx] ? STORY_PLANETS[pIdx].camp : 0);
+const storyLocalOf = (pIdx) => (STORY_PLANETS[pIdx] ? STORY_PLANETS[pIdx].local : 0);
+
 const STORY_MAP_DEFS = STORY_PLANETS.map((p) => Object.assign({}, p, {
-  name: p.nameKo, short: p.shortKo, hint: p.hintKo, story: true
+  name: p.nameKo, short: p.shortKo, hint: p.hintKo, story: true,
+  layout: p.layout || '', floorKind: p.floorKind || '', far: p.far || ''
 }));
 const ALL_MAP_DEFS = MAP_DEFS.concat(STORY_MAP_DEFS);
 const storyPlanetIdx = (id) => STORY_PLANETS.findIndex((p) => p.id === id);
 const storyStageKey = (pIdx, stage) => STORY_PLANETS[pIdx].id + '-' + stage;
-/* 스테이지별 편성 — 스테이지가 올라갈수록 적 수·웨이브가 늘고, 5스테이지가 보스전 */
+const storyFinalPlanet = (pIdx) => storyCampOf(pIdx) === STORY_FINAL_CAMP && storyLocalOf(pIdx) === 9;
+/* 스테이지별 편성 — 스테이지·행성·캠페인이 올라갈수록 적 수·웨이브가 늘고, 5스테이지가 보스전 */
 function storyPlan(pIdx, stage) {
   const p = STORY_PLANETS[pIdx];
   if (!p) return { boss: false, waves: [], total: 0 };
+  const rank = p.local + p.camp * 2;
   if (stage >= 5) {
-    const escorts = 4 + pIdx * 2;
+    const escorts = Math.min(22, 4 + Math.round(p.local * 1.2) + p.camp * 2);
     const types = [];
     for (let k = 0; k < escorts; k++) types.push(p.mix[(k + 1) % p.mix.length]);
-    return { boss: true, waves: [{ types, count: escorts }], total: escorts + 1 };
+    return { boss: true, waves: [{ types, count: escorts }], total: escorts + 1, final: storyFinalPlanet(pIdx) };
   }
-  const count = 4 + stage * 2 + pIdx * 2;
+  const count = Math.min(34, 4 + stage * 2 + Math.round(rank * 1.4));
   const nWaves = stage <= 2 ? 2 : 3;
   const waves = [];
   let left = count;
@@ -11141,6 +11910,10 @@ function buildMap(id) {
     if (style === 'fortress') return new THREE.MeshStandardMaterial({ color: tint || p.wall, metalness: 0.42, roughness: 0.7, emissive: p.accent, emissiveIntensity: 0.14 });
     if (style === 'glacier') return surfMat('ice', tint || (kind === 'container' ? 0xb8d8ea : 0xe8f8ff), { metal: 0.22, rough: 0.5 });
     if (style === 'orbit') return new THREE.MeshStandardMaterial({ color: tint || p.wall, metalness: 0.62, roughness: 0.42, emissive: p.accent, emissiveIntensity: 0.16 });
+    if (style === 'ember' || style === 'steel' || style === 'violet' || style === 'bio' || style === 'cyber') {
+      const emiss = style === 'cyber' ? 0.18 : style === 'bio' ? 0.12 : 0.08;
+      return new THREE.MeshStandardMaterial({ color: tint || (kind === 'container' ? p.crate : kind === 'pillar' ? p.metal : p.wall), metalness: style === 'ember' ? 0.14 : style === 'bio' ? 0.1 : 0.56, roughness: style === 'bio' ? 0.62 : 0.66, emissive: p.accent, emissiveIntensity: emiss });
+    }
     if (kind === 'platform' || kind === 'ramp') {
       if (style === 'stone') return surfMat('stone', 0xb8b8c0, { metal: 0.1, rough: 0.85 });
       if (style === 'sand') return surfMat('sand', 0xe8cfa8, { metal: 0.05, rough: 0.9 });
@@ -11168,6 +11941,7 @@ function buildMap(id) {
   const hemi = new THREE.HemisphereLight(def.hemi[0], def.hemi[1], def.hemi[2]);
   group.add(hemi);
   const amb = new THREE.AmbientLight(0x9dc4e0, style === 'sand' ? 0.5 : 0.62); group.add(amb);
+  ctx.hemi = hemi; ctx.amb = amb;
   const dirLight = new THREE.DirectionalLight(def.dir.color, def.dir.i);
   dirLight.position.set(def.dir.pos[0], def.dir.pos[1], def.dir.pos[2]);
   dirLight.castShadow = true;
@@ -11196,7 +11970,7 @@ function buildMap(id) {
   }
 
   // floor
-  const floorTex = def.story ? storyFloorTexture(def.id) : floorTexture(def.id);
+  const floorTex = def.story ? storyFloorTexture(def) : floorTexture(def.id);
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   floorTex.repeat.set(def.bounds.circle ? 4 : Math.max(3, Math.round(def.bounds.x / 6)), def.bounds.circle ? 4 : Math.max(3, Math.round(def.bounds.z / 6)));
   const floorMat = new THREE.MeshStandardMaterial({
@@ -11222,6 +11996,9 @@ function buildMap(id) {
     if (style === 'glacier') return surfMat('ice', 0xd8ecf8, { metal: 0.24, rough: 0.5 });
     if (style === 'orbit') return new THREE.MeshStandardMaterial({ color: 0x2a2450, metalness: 0.64, roughness: 0.4, emissive: p.accent, emissiveIntensity: 0.18 });
     if (style === 'fortress') return new THREE.MeshStandardMaterial({ color: 0x3a1a30, metalness: 0.46, roughness: 0.66, emissive: p.accent, emissiveIntensity: 0.16 });
+    if (style === 'ember' || style === 'steel' || style === 'violet' || style === 'bio' || style === 'cyber') {
+      return new THREE.MeshStandardMaterial({ color: p.wall, metalness: style === 'bio' ? 0.12 : 0.5, roughness: 0.68, emissive: p.accent, emissiveIntensity: style === 'cyber' ? 0.18 : 0.09 });
+    }
     return MAT.metal(p.wall, 0.55, 0.55, p.accent, 0.08);
   };
   const wallH = style === 'concrete' ? 1.15 : style === 'sand' ? 4.2 : style === 'mars' ? 3.6 : style === 'rock' ? 4.0 : style === 'fortress' ? 4.8 : 4.6;
@@ -11764,6 +12541,8 @@ function buildMap(id) {
     }
     group.add(ring); ctx.decorRing = ring;
     ctx.sign = addHoloSign(group, 'NEON ORBIT', 'STAGE 04 · STATION', def.pal.accent, 0, 9.6, 11.6, 12, 5);
+  } else if (def.layout) {
+    buildStoryLayout(def, ctx, R, put);
   } else if (def.id === 'nebula') {
     /* ---- 다크 네뷸라 요새: 대마왕 왕좌 + 뾰족 성벽 + 어둠 기둥 ---- */
     addPlatform(ctx, { x: 0, z: -12, w: 13, d: 9, top: 2.6, kind: 'platform', legs: true });
@@ -11938,6 +12717,8 @@ function buildMap(id) {
       planet.position.set(-52, 40, -122); far.add(planet);
       const glowRing = new THREE.Mesh(new THREE.RingGeometry(24, 30, 40), new THREE.MeshBasicMaterial({ color: 0x9d7bff, transparent: true, opacity: 0.4, side: THREE.DoubleSide }));
       glowRing.position.copy(planet.position); glowRing.rotation.set(1.1, 0.3, 0); far.add(glowRing);
+    } else if (def.far) {
+      storyFarScenery(def, far, farMat, R);
     } else {
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2 + 0.25, d = 52 + R() * 38, h = 12 + R() * 36;
@@ -19129,6 +19910,11 @@ function playerEye() { return new THREE.Vector3(G.player.pos.x, G.player.pos.y +
 function updatePlayer(dt) {
   const p = G.player;
   const inp = G.input;
+  if (FINAL.phase === 'qte' || FINAL.phase === 'finish') {
+    /* 처형 연출 중에는 이동·점프·사격을 막는다 */
+    inp.jump = false; inp.fire = false; inp.slide = false;
+    inp.f = inp.b = inp.l = inp.r = false; inp.joyX = 0; inp.joyZ = 0;
+  }
   let mx = 0, mz = 0;
   if (inp.f) mz -= 1; if (inp.b) mz += 1;
   if (inp.l) mx -= 1; if (inp.r) mx += 1;
@@ -19979,6 +20765,14 @@ function chainZap(src, from, w) {
 }
 function damageEnemy(e, dmg, hitPoint, head, w) {
   if (!e.alive) return;
+  if (e.final && e.invuln) {
+    if (!e._invMsg || performance.now() - e._invMsg > 1500) {
+      e._invMsg = performance.now();
+      FX.popup(hitPoint.clone().add(new THREE.Vector3(0, 0.4, 0)), I18N.L('무적', 'IMMUNE'), '');
+    }
+    return;
+  }
+  if (e.final && e.phase === 2) dmg = Math.min(dmg, Math.max(1, e.hp - 1));
   e.hp -= dmg;
   e.hitFlash = 0.12;
   if (w && w.slow) e.slowT = 1.8;
@@ -19986,7 +20780,11 @@ function damageEnemy(e, dmg, hitPoint, head, w) {
   hitmarker(head ? 'crit' : 'hit');
   FX.spark(hitPoint, { x: 0, y: 0.6, z: 0 }, head ? 0xffd166 : (w ? w.glow : 0x9fe8ff), head ? 8 : 4);
   FX.popup(hitPoint.clone().add(new THREE.Vector3(0, 0.35, 0)), Math.round(dmg) + (head ? '!' : ''), head ? 'crit' : '');
-  if (e.hp <= 0) killEnemy(e);
+  if (e.final && e.phase === 2 && e.hp <= 1) { e.hp = 1; startFinalClimb(e); return; }
+  if (e.hp <= 0) {
+    if (e.final && e.phase === 1) { startFinalPhase2(e); return; }
+    killEnemy(e);
+  }
 }
 /* ============================================================
    v7.1 — 처치 폭파 모션 10종 (+어드민 마법) 실제 연출
@@ -21099,6 +21897,12 @@ function spawnBoss() {
     specialCd: 5.5, specialState: 'idle', specialT: 0,
     _px: sp.x, _pz: sp.z, spawnAt: sp
   };
+  if (G.mode === 'story' && G.story && G.story.plan && G.story.plan.final) {
+    e.final = true; e.phase = 1;
+    e.hp = e.maxHp = FINAL.P1_HP;
+    e.theme2 = true;
+    FINAL.on = false; FINAL.phase = 'idle'; FINAL.e = null;
+  }
   e.model = buildBossModel(theme);
   e.bar = e.model.userData.bar;
   e.model.position.copy(e.pos);
@@ -21485,6 +22289,7 @@ function bossSpecial(e, dt, dist, nx, nz) {
 }
 
 function updateBossEnemy(e, dt) {
+  if (e.final && e.phase >= 2) { updateFinal(dt); return; }
   const pp = G.player.pos;
   const dx = pp.x - e.pos.x, dz = pp.z - e.pos.z;
   const dist = Math.hypot(dx, dz) || 0.001;
@@ -21635,6 +22440,727 @@ function updateBossHUD(force) {
   }
   if (force || el.classList.contains('on') !== on) el.classList.toggle('on', on);
   setCls(document.body, 'bossOn', on);
+}
+
+/* ============================================================
+   v7.15 — 최종 보스전 (스토리 4 · 10-5)
+   페이즈 1 → 거대화 시네마틱 페이즈 2 → 발판 등반 → QTE 처형
+   ============================================================ */
+const FINAL = {
+  P1_HP: 4200, P2_HP: STORY_FINAL_HP, SCALE: 4.2,
+  POS: { x: 0, z: -52 }, HEAD_Y: 4.35,
+  on: false, phase: 'idle', t: 0, e: null,
+  hazards: [], pattern: 'shadow', patT: 6.0, supplyAt: {}, climb: null, qte: null,
+  cam: null, saved: null, arena: null, finishT: 0, fired: false
+};
+function finalBossHead(e) {
+  const sc = e && e.model ? e.model.scale.x : 1;
+  return new THREE.Vector3(e.pos.x, e.pos.y + FINAL.HEAD_Y * sc, e.pos.z);
+}
+function finalBossJumpPlayer() {
+  if (FINAL.phase !== 'climb') return false;
+  const e = FINAL.e;
+  if (!e) return false;
+  const head = finalBossHead(e);
+  if (G.player.pos.distanceTo(head) > 11) return false;
+  if (G.player.pos.y < head.y - 3.2) return false;
+  startFinalQTE();
+  return true;
+}
+/* ---- 최종 보스 유기적 3D 조형 (구·원뿔·원기둥·토러스·다면체) ---- */
+function buildFinalBossModel(theme) {
+  const th = theme || {};
+  const g = new THREE.Group();
+  const low = !!SETTINGS.lowSpec;
+  const seg = low ? 9 : 18;
+  const skin = new THREE.MeshStandardMaterial({ color: 0x0a0610, metalness: 0.3, roughness: 0.8, emissive: 0x1c0308, emissiveIntensity: 0.55 });
+  const skin2 = new THREE.MeshStandardMaterial({ color: 0x120718, metalness: 0.32, roughness: 0.74, emissive: 0x2a0410, emissiveIntensity: 0.5 });
+  const carapace = new THREE.MeshStandardMaterial({ color: 0x170518, metalness: 0.62, roughness: 0.4, emissive: 0x5a0a22, emissiveIntensity: 0.5 });
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0xff2d55, side: THREE.BackSide, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lava = new THREE.MeshBasicMaterial({ color: 0xff4a1e });
+  const lavaDeep = new THREE.MeshBasicMaterial({ color: 0xff2038 });
+  const cyan = new THREE.MeshBasicMaterial({ color: 0x7df6ff });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3344 });
+  const add = (geo, mat, x, y, z, rx, ry, rz, sx, sy, sz) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    if (sx !== undefined) m.scale.set(sx, sy === undefined ? sx : sy, sz === undefined ? sx : sz);
+    m.castShadow = !low; m.receiveShadow = false;
+    g.add(m);
+    return m;
+  };
+  const sph = (r, w, h) => new THREE.SphereGeometry(r, w || seg, h || Math.max(6, seg - 4));
+  /* 다리 — 굵은 원기둥 + 구형 관절 + 발톱 */
+  [-1, 1].forEach((sg) => {
+    add(sph(0.66, seg, 12), skin, sg * 0.92, 2.02, 0.02, 0, 0, 0, 1.05, 0.92, 1.05);
+    add(new THREE.CylinderGeometry(0.46, 0.62, 1.35, seg), skin2, sg * 1.06, 1.32, 0.08, 0.12, 0, sg * 0.12);
+    add(sph(0.5, seg, 10), carapace, sg * 1.1, 0.72, 0.16);
+    add(new THREE.CylinderGeometry(0.3, 0.44, 1.05, seg), skin, sg * 1.08, 0.36, 0.14, -0.12);
+    add(sph(0.5, seg, 10), skin2, sg * 1.1, 0.14, -0.16, 0, 0, 0, 1.3, 0.46, 1.7);
+    for (let c = 0; c < 3; c++) {
+      add(new THREE.ConeGeometry(0.13, 0.5, low ? 5 : 8), carapace, sg * (0.72 + c * 0.34), 0.12, -0.95, -Math.PI / 2.2, 0, 0);
+    }
+    /* 다리 균열 */
+    add(new THREE.TorusGeometry(0.5, 0.045, 5, low ? 8 : 16), lava, sg * 1.0, 1.1, -0.02, Math.PI / 2, 0, 0.2);
+  });
+  /* 골반 · 몸통 · 가슴 갑각 */
+  add(sph(1.0, seg, 12), skin, 0, 2.18, 0, 0, 0, 0, 1.35, 0.92, 0.95);
+  add(new THREE.IcosahedronGeometry(1.3, low ? 0 : 1), skin2, 0, 3.1, 0.02, 0, 0.4, 0, 1.06, 1.24, 0.86);
+  add(new THREE.IcosahedronGeometry(1.38, 0), rimMat, 0, 3.1, 0.02, 0, 0.4, 0, 1.08, 1.26, 0.88);
+  add(sph(1.02, seg, 12), carapace, 0, 3.2, 0.28, -0.15, 0, 0, 1.02, 0.9, 0.5);
+  /* 등 가시 — 척추를 따라 원뿔 */
+  for (let i = 0; i < 6; i++) {
+    const y = 2.5 + i * 0.28, h = 0.9 - i * 0.09;
+    add(new THREE.ConeGeometry(0.16 + (i < 3 ? 0.05 : 0), h, low ? 4 : 7), carapace, 0, y, 0.98 + i * 0.05, -0.55 - i * 0.05, 0, 0);
+  }
+  /* 가슴 코어 · 용암 균열 */
+  const core = add(new THREE.IcosahedronGeometry(0.44, low ? 0 : 1), MAT.glow(0xffd166, 1), 0, 3.12, -0.92);
+  const coreHalo = glowSprite(0xff6a2d, 2.6, 0.75); coreHalo.position.set(0, 3.12, -1.02); g.add(coreHalo);
+  for (let i = 0; i < 7; i++) {
+    const rr2 = 0.72 + i * 0.115;
+    add(new THREE.TorusGeometry(rr2, 0.032, 4, low ? 10 : 24, Math.PI * (0.7 + (i % 3) * 0.3)), i % 2 ? lavaDeep : lava, 0, 2.75 + i * 0.09, 0.06, 0.25, i * 0.9, 0.5 + i * 0.14);
+  }
+  /* 몸통을 가로지르는 용암 균열 */
+  [-0.55, 0.15, 0.62].forEach((ang, i) => {
+    add(new THREE.TorusGeometry(0.95, 0.03, 4, low ? 12 : 26, Math.PI * 0.9), lava, 0, 3.1, -0.02, Math.PI / 2 + 0.25, ang, 0.2);
+  });
+  /* 몸통 표면의 작은 비늘·돌기 */
+  for (let i = 0; i < (low ? 8 : 18); i++) {
+    const ang = (i / 18) * Math.PI * 2, yy = 2.5 + (i % 5) * 0.3;
+    add(new THREE.ConeGeometry(0.1, 0.34, low ? 4 : 6), carapace, Math.cos(ang) * 1.05, yy, Math.sin(ang) * 0.9 + 0.05, 0.4, ang, 0);
+  }
+  /* 어깨 갑각 + 가시 */
+  [-1, 1].forEach((sg) => {
+    add(sph(0.78, seg, 12), carapace, sg * 1.42, 3.72, 0.02, 0, 0, sg * 0.2, 1.15, 0.85, 1.0);
+    for (let k = 0; k < 3; k++) {
+      add(new THREE.ConeGeometry(0.2, 1.0, low ? 5 : 8), skin2, sg * (1.62 + k * 0.16), 4.1 + k * 0.06, 0.2 - k * 0.28, 0.2, 0, sg * (0.35 + k * 0.22));
+    }
+    add(new THREE.ConeGeometry(0.34, 0.6, low ? 5 : 8), carapace, sg * 1.48, 3.9, 0.0, 0, 0, sg * 0.5);
+    /* 팔 — 위팔·아래팔 원기둥, 구형 손, 발톱 */
+    add(new THREE.CylinderGeometry(0.34, 0.44, 1.15, seg), skin, sg * 1.62, 3.15, -0.02, 0.18, 0, sg * 0.28);
+    add(sph(0.4, seg, 10), carapace, sg * 1.85, 2.62, 0.05);
+    add(new THREE.CylinderGeometry(0.28, 0.36, 1.05, seg), skin2, sg * 2.0, 2.12, -0.18, -0.55, 0, sg * 0.12);
+    add(sph(0.46, seg, 10), skin, sg * 2.12, 1.62, -0.62, 0, 0, 0, 1.05, 1.1, 1.0);
+    for (let c = 0; c < 4; c++) {
+      add(new THREE.ConeGeometry(0.1, 0.62, low ? 4 : 7), carapace, sg * (2.0 + (c % 2) * 0.24), 1.44, -0.95 - Math.floor(c / 2) * 0.16, -1.25, 0, sg * 0.1);
+    }
+    /* 팔 균열 · 청록 라인 */
+    add(new THREE.TorusGeometry(0.36, 0.04, 4, low ? 8 : 16), lava, sg * 1.98, 2.2, -0.3, 1.1, 0, 0);
+    add(new THREE.BoxGeometry(0.06, 0.9, 0.06), cyan, sg * 1.62, 3.15, -0.42, 0.18, 0, sg * 0.28);
+    add(new THREE.BoxGeometry(0.05, 0.7, 0.05), cyan, sg * 2.02, 2.1, -0.5, -0.55, 0, sg * 0.12);
+  });
+  /* 목 · 머리 · 턱 */
+  add(new THREE.CylinderGeometry(0.42, 0.55, 0.55, seg), skin2, 0, 3.95, 0.02, 0.15);
+  add(sph(1.02, seg, 14), skin, 0, 4.36, -0.3, 0, 0, 0, 1.0, 0.94, 1.16);
+  add(sph(1.08, seg, 12), rimMat, 0, 4.36, -0.3, 0, 0, 0, 1.02, 0.96, 1.18);
+  /* 이마 볏 · 눈썹 뼈대 */
+  add(new THREE.ConeGeometry(0.55, 0.5, low ? 5 : 8), carapace, 0, 4.95, -0.45, 0.25, 0.78, 0, 1.0, 1.0, 0.6);
+  add(new THREE.BoxGeometry(1.35, 0.2, 0.35), carapace, 0, 4.6, -1.2, 0.28);
+  add(sph(0.62, seg, 12), carapace, 0, 4.5, 0.1, 0, 0, 0, 1.1, 0.72, 0.72);
+  /* 주둥이 — 앞으로 튀어나온 뼈대와 콧등 */
+  add(sph(0.55, seg, 12), skin2, 0, 4.28, -1.32, 0, 0, 0, 1.15, 0.7, 1.0);
+  add(new THREE.ConeGeometry(0.32, 0.5, low ? 5 : 8), carapace, 0, 4.42, -1.72, -Math.PI / 2.1, 0, 0);
+  /* 눈 위 골격 — 화난 눈썹 */
+  [-1, 1].forEach((sg) => {
+    add(new THREE.BoxGeometry(0.5, 0.13, 0.22), carapace, sg * 0.4, 4.72, -1.42, 0.1, sg * 0.18, sg * -0.34);
+  });
+  /* 턱 — 아래로 길게 */
+  add(sph(0.56, seg, 12), skin2, 0, 3.98, -1.2, 0.24, 0, 0, 1.0, 0.46, 1.15);
+  for (let c = 0; c < 7; c++) {
+    add(new THREE.ConeGeometry(0.07, 0.28, low ? 4 : 6), carapace, (c - 3) * 0.13, 3.9, -1.56, Math.PI, 0, 0);
+    add(new THREE.ConeGeometry(0.05, 0.24, low ? 4 : 6), lava, (c - 3) * 0.13, 4.08, -1.5, 0, 0, 0);
+  }
+  /* 눈 — 발광 구 + 후광 */
+  [-1, 1].forEach((sg) => {
+    add(sph(0.2, 12, 8), eyeMat, sg * 0.38, 4.5, -1.38, 0, sg * -0.25, sg * 0.32, 1.4, 0.62, 1);
+    const eg = glowSprite(0xff3344, 3.0, 1); eg.position.set(sg * 0.38, 4.52, -1.44); g.add(eg);
+    if (!low) { const el = new THREE.PointLight(0xff2038, 26, 8, 2); el.position.set(sg * 0.38, 4.52, -1.6); g.add(el); }
+  });
+  /* 입 — 이빨 사이로 새는 용암 빛 */
+  add(new THREE.TorusGeometry(0.4, 0.055, 6, 20, Math.PI), lava, 0, 4.02, -1.5, 0, 0, Math.PI);
+  const mouthGlow = glowSprite(0xff5a1e, 2.2, 0.75); mouthGlow.position.set(0, 3.98, -1.56); g.add(mouthGlow);
+  /* 정면 필 라이트 — 어두운 피부의 실루엣을 드러낸다 */
+  if (!low) { const fill = new THREE.PointLight(0xbfe4ff, 110, 26, 2); fill.position.set(0, 5.2, -9); g.add(fill); }
+  /* 뿔 — 3단 원뿔을 이어 붙인 곡선 뿔 */
+  [-1, 1].forEach((sg) => {
+    let bx = sg * 0.62, by = 5.08, bz = -0.05, ang = sg * 0.95;
+    for (let i = 0; i < 5; i++) {
+      const h = 0.9 - i * 0.13, rad = 0.34 - i * 0.055;
+      add(new THREE.ConeGeometry(rad, h, low ? 5 : 9), i % 2 ? carapace : skin2, bx, by, bz, 0.18 + i * 0.14, 0.2, ang);
+      bx += sg * (0.26 + i * 0.1); by += h * 0.8; bz += 0.3 + i * 0.1; ang += sg * 0.22;
+    }
+    /* 뿔 끝 발광 */
+    const tip = glowSprite(0xff2038, 1.4, 0.55); tip.position.set(bx, by, bz); g.add(tip);
+  });
+  /* 왕관 가시 */
+  for (let i = 0; i < 5; i++) {
+    add(new THREE.ConeGeometry(0.09, 0.42 + (i % 2) * 0.2, low ? 4 : 7), skin2, (i - 2) * 0.22, 4.9, 0.2, -0.5, 0, (i - 2) * 0.16);
+  }
+  /* 거대 후광 · 지면 고리 */
+  const aura = glowSprite(0xff2d55, 15, 0.2); aura.position.set(0, 3.1, 0.6); g.add(aura);
+  if (!low) {
+    const rim = new THREE.PointLight(0x38e8ff, 40, 18, 2); rim.position.set(0, 4.5, -1.2); g.add(rim);
+    const back = new THREE.PointLight(0xff2d55, 14, 20, 2); back.position.set(0, 3.4, 3.2); g.add(back);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.05, 6, 40), MAT.glow(0xff2d55, 0.8));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  /* 바닥에 드리우는 거대한 그림자 */
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(4.2, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; shadow.scale.set(1, 1.6, 1); g.add(shadow);
+  g.userData = { core: core, coreHalo: coreHalo, aura: aura, groundRing: ring, finalModel: true };
+  return g;
+}
+/* ---- 페이즈 1 처치 → 거대화 연출 ---- */
+function startFinalPhase2(e) {
+  const F = FINAL;
+  F.on = true; F.e = e; F.phase = 'cine'; F.t = 0;
+  e.phase = 2; e.alive = true; e.invuln = true;
+  e.hp = e.maxHp = F.P2_HP;
+  e.theme = {
+    name: 'FURY OVERLORD', ko: '멸망의 오버로드', title: 'THE LAST CATASTROPHE',
+    accent: 0xff2d55, glow: 0x38e8ff, core: 0xffd166, style: 'overlord', pattern: 'summon'
+  };
+  e.name = '멸망의 오버로드';
+  G.enemies.forEach((o) => { if (o !== e) killEnemy(o); });
+  G.story.pending.length = 0;
+  G.invuln = Math.max(G.invuln, 6.5);
+  /* 맵 확장 — 우리 기둥을 땅으로 내리고 경계를 넓힌다 */
+  const cage = world && world.ctx && world.ctx.cage;
+  if (cage) {
+    cage.meshes.forEach((m) => { m.userData.sink = 0; });
+    if (cage.cols && cage.cols.length) {
+      world.colliders = world.colliders.filter((c) => cage.cols.indexOf(c) < 0);
+    }
+    F.arena = cage;
+  }
+  if (world) { world.def.bounds.x = Math.max(92, world.def.bounds.x); world.def.bounds.z = Math.max(92, world.def.bounds.z); }
+  F.saved = {
+    fogNear: scene.fog ? scene.fog.near : 20, fogFar: scene.fog ? scene.fog.far : 96,
+    fogColor: scene.fog ? scene.fog.color.getHex() : 0x000000,
+    dir: world && world.dirLight ? world.dirLight.intensity : 1,
+    hemi: world && world.ctx && world.ctx.hemi ? world.ctx.hemi.intensity : 1,
+    amb: world && world.ctx && world.ctx.amb ? world.ctx.amb.intensity : 0.62
+  };
+  if (scene.fog) { scene.fog.near = 24; scene.fog.far = 240; scene.fog.color.setHex(0x080003); }
+  if (world && world.dirLight) world.dirLight.intensity = 0.5;
+  if (world && world.ctx && world.ctx.hemi) world.ctx.hemi.intensity = 0.3;
+  if (world && world.ctx && world.ctx.amb) world.ctx.amb.intensity = 0.3;
+  /* 보스를 멀리 세우고 거대화 */
+  /* 상자 조합 보스를 걷어내고 유기적 괴수 조형으로 교체 */
+  if (e.model) { scene.remove(e.model); disposeObject(e.model); e.model = null; }
+  e.model = buildFinalBossModel(e.theme);
+  e.bar = null;
+  e.pos.set(F.POS.x, 0, F.POS.z);
+  e.model.position.copy(e.pos);
+  e.model.scale.setScalar(0.85);
+  scene.add(e.model);
+  e.radius = 1.62 * 0.85; e.hitY = 3.0 * 0.85; e.headHeight = FINAL.HEAD_Y * 0.85;
+  e.model.rotation.y = Math.atan2(-(G.player.pos.x - e.pos.x), -(G.player.pos.z - e.pos.z));
+  /* 용암 균열 · 붉은 눈 · 광원 */
+  const ar = new THREE.Group();
+  const crackMat = new THREE.MeshBasicMaterial({ color: 0xff4a1e, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+  const crackN = SETTINGS.lowSpec ? 6 : 14;
+  for (let i = 0; i < crackN; i++) {
+    const a = rand(-2.9, -0.25), d = rand(16, 78), len = rand(10, 34);
+    const cr = new THREE.Mesh(new THREE.PlaneGeometry(len, rand(0.35, 0.9)), crackMat);
+    cr.rotation.x = -Math.PI / 2; cr.rotation.z = rand(0, 6.28);
+    cr.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d - 20);
+    ar.add(cr);
+  }
+  if (!SETTINGS.lowSpec) {
+    const l1 = new THREE.PointLight(0xff2038, 320, 120, 2); l1.position.set(-10, 24, -54); ar.add(l1);
+    const l2 = new THREE.PointLight(0x38e8ff, 160, 90, 2); l2.position.set(12, 12, -46); ar.add(l2);
+  }
+  const glow = glowSprite(0xff2d55, 60, 0.4); glow.position.set(0, 20, -52); ar.add(glow);
+  scene.add(ar);
+  F.arenaFX = ar;
+  /* 화면 연출 */
+  const fc = $('#finalCine');
+  if (fc) fc.classList.add('on');
+  const nm = $('#fcTitle'), sub = $('#fcSub'), kick = $('#fcKick');
+  if (nm) nm.textContent = I18N.L('멸망의 오버로드', 'FURY OVERLORD');
+  if (sub) sub.textContent = I18N.L('최후의 재앙', 'THE LAST CATASTROPHE');
+  if (kick) kick.textContent = I18N.L('페이즈 2', 'PHASE 2');
+  document.body.classList.add('finalBoss', 'finalCine');
+  try { if (weaponRig) weaponRig.visible = false; } catch (e) {}
+  setTxt(hudE('bossName'), I18N.L('멸망의 오버로드', 'FURY OVERLORD'));
+  setTxt(hudE('bossTag'), 'FINAL BOSS');
+  bigMsg(I18N.L('페이즈 2 — 멸망의 오버로드', 'PHASE 2 — FURY OVERLORD'), 2600);
+  radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), '저건… 코어가 스스로를 부수고 있어요! 전부 내려놓고 엄폐하세요!', 'That thing… the core is tearing itself apart! Cover, now!', 4.4);
+  radioSay(I18N.L('???', '???'), '유기체. 마지막으로 보게 될 것은 나의 그림자다.', 'Organic. The last thing you will see is my shadow.', 4.4);
+  try { Sound.bossIntro('magic'); } catch (err) {}
+  G.shake = 1;
+}
+/* ---- 페이즈 2 패턴 ---- */
+function finalShadowStrike() {
+  const F = FINAL, e = F.e;
+  if (!e) return;
+  const px = G.player.pos.x, pz = G.player.pos.z;
+  const spots = [{ x: px, z: pz }];
+  for (let i = 0; i < 2; i++) spots.push({ x: px + rand(-11, 11), z: pz + rand(-11, 11) });
+  spots.forEach((sp, idx) => {
+    const x = clamp(sp.x, -world.def.bounds.x + 3, world.def.bounds.x - 3);
+    const z = clamp(sp.z, -world.def.bounds.z + 3, world.def.bounds.z - 3);
+    const gy = getGroundHeightAt(x, z, 0.6);
+    const r = 3.1;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 30), new THREE.MeshBasicMaterial({ color: 0x0a0006, transparent: true, opacity: 0.0, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(x, gy + 0.04, z);
+    scene.add(disc);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, 30), new THREE.MeshBasicMaterial({ color: 0xff3d2d, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    rim.rotation.x = -Math.PI / 2; rim.position.set(x, gy + 0.06, z);
+    scene.add(rim);
+    F.hazards.push({ kind: 'shadow', x, z, y: gy, r, t: 0, warn: 1.5 + idx * 0.12, disc, rim, hit: false });
+  });
+  if (!F.fired) { F.fired = true; showBanner(I18N.L('그림자를 보세요!', 'WATCH THE SHADOW!')); }
+}
+function finalTornado() {
+  const F = FINAL, e = F.e;
+  if (!e) return;
+  const g = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const r = 1.1 + i * 0.42;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.16 + i * 0.03, 6, 18),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x2a0a14 : 0xff4a1e, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = i * 1.15; g.add(ring);
+  }
+  const core = glowSprite(0xff6a2d, 12, 0.4); core.position.y = 4; g.add(core);
+  const sx = e.pos.x + rand(-6, 6), sz = e.pos.z + 14;
+  g.position.set(sx, 0, sz);
+  scene.add(g);
+  F.hazards.push({ kind: 'tornado', x: sx, z: sz, mesh: g, t: 0, life: 14, dmgT: 0 });
+  showBanner(I18N.L('토네이도 재앙!', 'TORNADO CATASTROPHE!'));
+  try { Sound.enemyShoot(); } catch (err) {}
+}
+function finalSpawnSupply() {
+  const F = FINAL;
+  const px = G.player.pos.x, pz = G.player.pos.z;
+  for (let i = 0; i < 2; i++) spawnMedkit(px + rand(-5, 5), pz + rand(-5, 5));
+  G.ammo = G.weapon.mag; G.reloading = false; G.reloadT = 0;
+  FX.ring(playerEye(), 0xffd166, 3);
+  FX.popup(playerEye().add(new THREE.Vector3(0, 0.4, 0)), I18N.L('탄약 · 메디킷 보급!', 'AMMO · MEDKIT DROP!'), 'gold');
+  showBanner(I18N.L('보급 투하', 'SUPPLY DROP'));
+}
+/* ---- 페이즈 2 장판 갱신 (그림자 예고 · 용암 기둥 · 토네이도 · 불덩이) ---- */
+function updateFinalHazards(dt) {
+  const F = FINAL;
+  const pp = G.player.pos;
+  for (let i = F.hazards.length - 1; i >= 0; i--) {
+    const h = F.hazards[i];
+    h.t += dt;
+    if (h.kind === 'shadow') {
+      const k = clamp(h.t / h.warn, 0, 1);
+      if (h.disc) {
+        h.disc.material.opacity = 0.18 + k * 0.62;
+        h.disc.scale.setScalar(0.35 + k * 0.65);
+      }
+      if (h.rim) {
+        h.rim.material.opacity = 0.55 + Math.sin(h.t * 18) * 0.3;
+        h.rim.scale.setScalar(0.9 + k * 0.1);
+      }
+      if (!h.hit && h.t >= h.warn) {
+        h.hit = true;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.5, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a1e, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+        col.position.set(h.x, h.y + 7, h.z);
+        scene.add(col);
+        h.pillar = { mesh: col, t: 0 };
+        FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), 0xff6a2d, 5);
+        G.shake = Math.max(G.shake, 0.35);
+        try { Sound.explode ? Sound.explode() : Sound.land(); } catch (err) {}
+        if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) damagePlayer(26, null);
+        if (G.story) {
+          const b = F.e;
+          if (b && Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) {
+            G.player.vy = Math.max(G.player.vy, 5.2);
+            G.player.grounded = false;
+          }
+        }
+      }
+      if (h.pillar) {
+        h.pillar.t += dt;
+        const p = h.pillar.t / 0.6;
+        h.pillar.mesh.material.opacity = Math.max(0, 0.75 * (1 - p));
+        h.pillar.mesh.scale.set(1 + p * 0.6, 1, 1 + p * 0.6);
+      }
+      if (h.hit && h.t >= h.warn + 0.7) {
+        if (h.pillar) { scene.remove(h.pillar.mesh); disposeObject(h.pillar.mesh); }
+        finalClearHazard(h);
+        F.hazards.splice(i, 1);
+      }
+    } else if (h.kind === 'tornado') {
+      const dx = pp.x - h.x, dz = pp.z - h.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const sp = 5.6 * dt;
+      h.x += (dx / d) * sp + Math.cos(h.t * 2.2) * 0.9 * dt;
+      h.z += (dz / d) * sp + Math.sin(h.t * 1.7) * 0.9 * dt;
+      if (h.mesh) {
+        h.mesh.position.set(h.x, getGroundHeightAt(h.x, h.z, 1), h.z);
+        h.mesh.rotation.y += dt * 7;
+      }
+      h.dmgT -= dt;
+      if (d < 3.6 && h.dmgT <= 0) { h.dmgT = 0.55; damagePlayer(13, null); G.shake = Math.max(G.shake, 0.3); }
+      if (h.t >= h.life) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    } else if (h.kind === 'fire') {
+      if (h.mesh) {
+        h.mesh.position.y -= 46 * dt;
+        if (h.mesh.position.y <= h.y + 0.8) {
+          FX.explode(new THREE.Vector3(h.x, h.y + 1, h.z), 0xff5a1e);
+          FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), 0xff6a2d, 4);
+          if (Math.hypot(pp.x - h.x, pp.z - h.z) < 2.5) damagePlayer(12, null);
+          finalClearHazard(h);
+          F.hazards.splice(i, 1);
+          continue;
+        }
+      }
+      if (h.t > 4) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    }
+  }
+}
+/* ---- 발판 등반 ---- */
+function startFinalClimb(e) {
+  const F = FINAL;
+  F.phase = 'climb';
+  e.invuln = true;
+  e.hp = 1;
+  F.hazards.forEach((h) => finalClearHazard(h));
+  F.hazards.length = 0;
+  const topY = FINAL.HEAD_Y * FINAL.SCALE;
+  const steps = 20;
+  F.climb = { steps: [], topY: topY, t: 0, spawnT: 4, fireT: 1.6, armed: false };
+  for (let i = 0; i < steps; i++) {
+    const a = -Math.PI / 2 + i * 0.33;
+    const rad = 17.5 - i * 0.5;
+    const y = 1.1 + i * ((topY - 2.4) / (steps - 1));
+    const x = e.pos.x + Math.cos(a) * rad, z = e.pos.z + Math.sin(a) * rad;
+    const mesh = boxMesh(4.4, 0.42, 3.4, MAT.metal(0x2a0a18, 0.4, 0.55, 0xff2d55, 0.55));
+    mesh.position.set(x, y - 0.21, z);
+    mesh.rotation.y = -a;
+    scene.add(mesh);
+    const rune = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 0.14), MAT.glow(0x38e8ff, 0.9));
+    rune.position.set(x, y + 0.01, z); rune.rotation.y = -a; scene.add(rune);
+    const col = { minX: x - 2.2, maxX: x + 2.2, minY: y - 0.42, maxY: y, minZ: z - 1.7, maxZ: z + 1.7, cx: x, cz: z, w: 4.4, h: 0.42, d: 3.4 };
+    world.colliders.push(col);
+    F.climb.steps.push({ x, z, y, mesh, rune, col });
+  }
+  /* 머리 위 마지막 발판 */
+  const hx = e.pos.x, hz = e.pos.z + 7.2;
+  const headPlat = boxMesh(7.2, 0.5, 5.0, MAT.metal(0x3a0a20, 0.35, 0.5, 0xffd166, 0.8));
+  headPlat.position.set(hx, topY - 0.25, hz); scene.add(headPlat);
+  const hcol = { minX: hx - 3.6, maxX: hx + 3.6, minY: topY - 0.5, maxY: topY, minZ: hz - 2.5, maxZ: hz + 2.5, cx: hx, cz: hz, w: 7.2, h: 0.5, d: 5.0 };
+  world.colliders.push(hcol);
+  F.climb.head = { x: hx, z: hz, y: topY, mesh: headPlat, col: hcol };
+  G.invuln = Math.max(G.invuln, 3.5);
+  /* 등반 시작 — 체력을 회복시키고 메디킷을 떨어뜨린다 */
+  G.player.hp = G.player.maxHp;
+  updateHpHUD();
+  spawnMedkit(G.player.pos.x + 1.5, G.player.pos.z - 2);
+  bigMsg(I18N.L('무적! 발판을 타고 머리 위로!', 'INVULNERABLE! CLIMB TO ITS HEAD!'), 2600);
+  showBanner(I18N.L('발판 등반', 'CLIMB'));
+  radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), '코어가 무적이에요! 발판을 타고 올라가 머리를 노리세요!', 'The core is invulnerable! Climb the platforms and go for its head!', 5.0);
+  try { Sound.waveStart(); } catch (err) {}
+}
+function finalClimbEnemy() {
+  const F = FINAL;
+  if (!F.climb || !F.climb.steps.length) return;
+  const st = F.climb.steps[randi(2, F.climb.steps.length - 3)];
+  const types = ['stalker', 'gunner', 'spitter', 'scout'];
+  const t = types[randi(0, types.length - 1)];
+  const e = spawnEnemy(t, { x: st.x + rand(-1, 1), z: st.z + rand(-1, 1) });
+  if (e) { e.pos.y = st.y + 0.05; e.model.position.y = e.pos.y; FX.ring(new THREE.Vector3(st.x, st.y + 0.05, st.z), 0xff3d7f, 2.4); }
+}
+function finalClimbFire() {
+  const F = FINAL;
+  const px = G.player.pos.x + rand(-1.2, 1.2), pz = G.player.pos.z + rand(-1.2, 1.2);
+  const gy = getGroundHeightAt(px, pz, G.player.pos.y + 0.5);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), MAT.glow(0xff5a1e, 1));
+  ball.position.set(px, gy + 34, pz); scene.add(ball);
+  const glow = glowSprite(0xff6a2d, 7, 0.5); ball.add(glow);
+  F.hazards.push({ kind: 'fire', x: px, z: pz, y: gy, mesh: ball, t: 0, hit: false });
+}
+function finalClearHazard(h) {
+  if (!h) return;
+  if (h.disc) { scene.remove(h.disc); disposeObject(h.disc); }
+  if (h.rim) { scene.remove(h.rim); disposeObject(h.rim); }
+  if (h.mesh) { scene.remove(h.mesh); disposeObject(h.mesh); }
+}
+/* ---- QTE ---- */
+function startFinalQTE() {
+  const F = FINAL;
+  if (F.phase !== 'climb') return false;
+  F.phase = 'qte';
+  document.body.classList.add('finalCine');
+  try { if (weaponRig) weaponRig.visible = false; } catch (e) {}
+  F.hazards.forEach((h) => finalClearHazard(h));
+  F.hazards.length = 0;
+  F.qte = { gauge: 0, need: 18, t: 0, done: false, last: 0 };
+  G.invuln = Math.max(G.invuln, 30);
+  G.input.fire = false; G.input.jump = false;
+  const el = $('#qte');
+  if (el) el.classList.add('on');
+  const qk = $('#qKick'), qt = $('#qTitle'), qh = $('#qHint'), tap = $('#qTap');
+  if (qk) qk.textContent = I18N.L('마지막 일격', 'FINAL STRIKE');
+  if (qt) qt.textContent = I18N.L('스페이스 연타!', 'MASH SPACE!');
+  if (qh) qh.textContent = I18N.L('게이지를 채워 오버로드를 내려찍으세요', 'Fill the gauge to slam the Overlord down');
+  if (tap) tap.textContent = I18N.L('연타!', 'MASH!');
+  drawQte();
+  try { Sound.finish(); } catch (e) {}
+  return true;
+}
+function drawQte() {
+  const F = FINAL;
+  if (!F.qte) return;
+  const fill = $('#qFill');
+  if (fill) fill.style.width = Math.round((F.qte.gauge / F.qte.need) * 100) + '%';
+  const cnt = $('#qCount');
+  if (cnt) cnt.textContent = Math.min(F.qte.need, Math.floor(F.qte.gauge)) + ' / ' + F.qte.need;
+}
+function finalQtePress() {
+  const F = FINAL;
+  if (F.phase !== 'qte' || !F.qte) return false;
+  const nowMs = performance.now();
+  if (nowMs - F.qte.last < 55) return false;
+  F.qte.last = nowMs;
+  F.qte.gauge += 1;
+  G.shake = Math.min(1, (G.shake || 0) + 0.22);
+  try { Sound.ui(); } catch (e) {}
+  drawQte();
+  if (F.qte.gauge >= F.qte.need) finalQteComplete();
+  return true;
+}
+function finalQteComplete() {
+  const F = FINAL;
+  if (!F.qte || F.qte.done) return;
+  F.qte.done = true;
+  F.phase = 'finish';
+  document.body.classList.add('finalCine');
+  F.finishT = 0;
+  const el = $('#qte'); if (el) el.classList.remove('on');
+  const fl = $('#finalFlash'); if (fl) { fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
+  G.shake = 1;
+  try { Sound.finish(); } catch (e) {}
+  const e = F.e;
+  if (e && e.model) {
+    e.invuln = false; e.hp = 0;
+    e.model.userData.finish = true;
+  }
+}
+/* ---- 최종 보스 카메라 ---- */
+function finalCamera(dt) {
+  const F = FINAL, e = F.e;
+  if (!e || !e.model) return false;
+  const head = finalBossHead(e);
+  if (F.phase === 'cine') {
+    const k = clamp(F.t / 3.4, 0, 1);
+    const d = 26 - k * 8;
+    camera.position.set(Math.sin(F.t * 0.35) * 6, 5.5 + k * 2.5, e.pos.z + d);
+    camera.lookAt(head.x, head.y - 6, head.z);
+    camera.fov = 86 - k * 8; camera.updateProjectionMatrix();
+    return true;
+  }
+  if (F.phase === 'qte' || F.phase === 'finish') {
+    const t = F.phase === 'qte' ? F.qte.t : F.finishT;
+    const a = 0.55 + t * 0.3;
+    const r = 30 - Math.min(12, t * 3);
+    camera.position.set(head.x + Math.sin(a) * r, head.y + 4 + Math.sin(t * 1.4) * 2, head.z + Math.cos(a) * r);
+    camera.lookAt(head.x, head.y - 3, head.z);
+    camera.fov = 64; camera.updateProjectionMatrix();
+    return true;
+  }
+  return false;
+}
+function resetFinalBoss() {
+  const F = FINAL;
+  if (F.hazards) { F.hazards.forEach((h) => finalClearHazard(h)); F.hazards.length = 0; }
+  if (F.climb) {
+    F.climb.steps.forEach((st) => { scene.remove(st.mesh); disposeObject(st.mesh); scene.remove(st.rune); disposeObject(st.rune); });
+    if (F.climb.head) { scene.remove(F.climb.head.mesh); disposeObject(F.climb.head.mesh); }
+    F.climb = null;
+  }
+  if (F.arenaFX) { scene.remove(F.arenaFX); disposeObject(F.arenaFX); F.arenaFX = null; }
+  if (F.saved && world) {
+    if (world.dirLight) world.dirLight.intensity = F.saved.dir;
+    if (world.ctx && world.ctx.hemi) world.ctx.hemi.intensity = F.saved.hemi;
+    if (world.ctx && world.ctx.amb) world.ctx.amb.intensity = F.saved.amb === undefined ? 0.62 : F.saved.amb;
+    if (scene.fog) { scene.fog.near = F.saved.fogNear; scene.fog.far = F.saved.fogFar; scene.fog.color.setHex(F.saved.fogColor); }
+  }
+  F.on = false; F.phase = 'idle'; F.e = null; F.qte = null; F.saved = null; F.arena = null;
+  F.fired = false; F.defeated = false; F.boom = false; F.supplyAt = {}; F.pattern = 'shadow'; F.patT = 6; F.t = 0; F.finishT = 0;
+  F.eyes = null;
+  document.body.classList.remove('finalBoss', 'finalCine');
+  try { if (weaponRig) weaponRig.visible = true; } catch (e) {}
+  const fc = $('#finalCine'); if (fc) fc.classList.remove('on');
+  const q = $('#qte'); if (q) q.classList.remove('on');
+  const tip = $('#finalHint'); if (tip) tip.classList.remove('on');
+  const fl = $('#finalFlash'); if (fl) fl.classList.remove('go');
+}
+/* ---- 프레임 갱신 ---- */
+function updateFinal(dt) {
+  const F = FINAL;
+  if (!F.on || !F.e) return false;
+  const e = F.e;
+  const pp = G.player.pos;
+  /* 우리 기둥이 땅으로 가라앉는 연출 */
+  if (F.arena) {
+    F.arena.meshes.forEach((m) => {
+      if (m.userData.downY === undefined) m.userData.downY = m.position.y;
+      if (m.position.y > -12) m.position.y -= dt * 7;
+    });
+  }
+  if (F.phase === 'cine') {
+    F.t += dt;
+    const k = clamp(F.t / 3.4, 0, 1);
+    const sc = 0.85 + (F.SCALE - 0.85) * smoothstep(0, 1, k);
+    e.model.scale.setScalar(sc);
+    e.radius = 1.62 * sc; e.hitY = 3.0 * sc; e.headHeight = FINAL.HEAD_Y * sc;
+    e.model.rotation.y = Math.atan2(-(pp.x - e.pos.x), -(pp.z - e.pos.z));
+    if (scene.fog) scene.fog.far = 60 + 140 * k;
+    if (F.eyes) F.eyes.forEach((eye, i) => {
+      const head = finalBossHead(e);
+      eye.position.set(head.x + (i ? 3.2 : -3.2), head.y + 1.4, head.z + 3.4);
+      eye.scale.setScalar(0.8 + Math.sin(F.t * 5 + i) * 0.12);
+    });
+    if (F.t >= 3.4) {
+      F.phase = 'fight';
+      e.invuln = false;
+      F.patT = 2.2;
+      const fc = $('#finalCine'); if (fc) fc.classList.remove('on');
+      document.body.classList.add('finalBoss');
+      document.body.classList.remove('finalCine');
+      try { if (weaponRig) weaponRig.visible = true; } catch (err) {}
+      showBanner(I18N.L('페이즈 2', 'PHASE 2'));
+      updateBossHUD(true);
+    }
+    if (F.eyes) F.eyes.forEach((eye, i) => {
+      const head = finalBossHead(e);
+      eye.position.set(head.x + (i ? 3.2 : -3.2), head.y + 1.4, head.z + 3.4);
+    });
+    return true;
+  }
+  if (F.phase === 'fight' || F.phase === 'climb') updateFinalHazards(dt);
+  if (F.phase === 'fight') {
+    e.dielectric += dt;
+    /* 제자리에서 느리게 플레이어를 바라본다 */
+    const want = Math.atan2(-(pp.x - e.pos.x), -(pp.z - e.pos.z));
+    let d = want - e.model.rotation.y;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    e.model.rotation.y += clamp(d, -0.42 * dt, 0.42 * dt);
+    const pulse = 1 + Math.sin(e.dielectric * 1.6) * 0.012;
+    e.model.scale.setScalar(F.SCALE * pulse);
+    const ud = e.model.userData || {};
+    if (ud.core) { const cp = 1 + Math.sin(e.dielectric * 5) * 0.14; ud.core.scale.setScalar(cp); }
+    if (ud.coreHalo) ud.coreHalo.material.opacity = 0.55 + Math.sin(e.dielectric * 3.4) * 0.2;
+    if (ud.groundRing) { ud.groundRing.scale.setScalar(1 + Math.sin(e.dielectric * 2) * 0.04); ud.groundRing.material.opacity = 0.6 + Math.sin(e.dielectric * 2.6) * 0.2; }
+    if (ud.aura) ud.aura.material.opacity = 0.3 + Math.sin(e.dielectric * 1.8) * 0.08;
+    if (F.eyes) F.eyes.forEach((eye, i) => {
+      const head = finalBossHead(e);
+      eye.position.set(head.x + (i ? 3.4 : -3.4), head.y + 1.5, head.z + 3.6);
+      eye.scale.setScalar(1 + Math.sin(e.dielectric * 3.2 + i) * 0.1);
+    });
+    F.patT -= dt;
+    if (F.patT <= 0) {
+      if (F.pattern === 'shadow') { finalShadowStrike(); F.pattern = 'tornado'; F.patT = 8.5; }
+      else { finalTornado(); F.pattern = 'shadow'; F.patT = 9.5; }
+    }
+    const pct = e.hp / e.maxHp;
+    [[0.75, 1], [0.5, 2], [0.25, 3]].forEach(([th, key]) => {
+      if (pct <= th && !F.supplyAt[key]) { F.supplyAt[key] = true; finalSpawnSupply(); }
+    });
+    updateBossHUD();
+  }
+  if (F.phase === 'climb') {
+    e.dielectric += dt;
+    const want = Math.atan2(-(pp.x - e.pos.x), -(pp.z - e.pos.z));
+    let d = want - e.model.rotation.y;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    e.model.rotation.y += clamp(d, -0.2 * dt, 0.2 * dt);
+    if (F.eyes) F.eyes.forEach((eye, i) => {
+      const head = finalBossHead(e);
+      eye.position.set(head.x + (i ? 3.4 : -3.4), head.y + 1.5, head.z + 3.6);
+    });
+    const C = F.climb;
+    C.t += dt; C.spawnT -= dt; C.fireT -= dt;
+    if (C.spawnT <= 0) { C.spawnT = 8.0; finalClimbEnemy(); finalClimbEnemy(); }
+    if (C.fireT <= 0) { C.fireT = 2.2; finalClimbFire(); }
+    if (!C.armed && G.player.pos.y > C.topY - 2.0 && Math.hypot(pp.x - e.pos.x, pp.z - e.pos.z) < 12) {
+      C.armed = true;
+      showBanner(I18N.L('머리로 점프!', 'JUMP TO THE HEAD!'));
+      bigMsg(I18N.L('스페이스로 머리 위로 뛰어라!', 'JUMP TO ITS HEAD!'), 2200);
+      const tip = $('#finalHint');
+      if (tip) { tip.textContent = I18N.L('보스 머리를 향해 점프하세요', 'Jump toward the boss head'); tip.classList.add('on'); }
+    }
+    updateBossHUD();
+  }
+  if (F.phase === 'qte') {
+    F.qte.t += dt;
+    e.dielectric += dt;
+    updateBossHUD();
+  }
+  if (F.phase === 'finish') {
+    F.finishT += dt;
+    const k = clamp(F.finishT / 2.4, 0, 1);
+    if (e.model) {
+      e.model.scale.setScalar(F.SCALE * (1 - k * 0.35));
+      e.model.rotation.z = Math.sin(k * 8) * 0.06 + k * 0.25;
+      e.model.position.y = e.pos.y - k * k * 9;
+    }
+    if (F.eyes) F.eyes.forEach((eye) => { eye.visible = k < 0.35; });
+    if (!F.boom && F.finishT > 1.0) {
+      F.boom = true;
+      const head = finalBossHead(e);
+      for (let i = 0; i < 6; i++) {
+        FX.explode(new THREE.Vector3(head.x + rand(-8, 8), head.y + rand(-6, 6), head.z + rand(-6, 6)), i % 2 ? 0xff2d55 : 0x38e8ff);
+      }
+      FX.ring(new THREE.Vector3(head.x, head.y - 4, head.z), 0xffd166, 40);
+      G.shake = 1;
+      try { Sound.finish(); } catch (err) {}
+    }
+    if (F.finishT >= 2.0 && !F.defeated) {
+      F.defeated = true;
+      finalBossDefeated();
+    }
+    return true;
+  }
+  return false;
+}
+function finalBossDefeated() {
+  const F = FINAL, e = F.e;
+  if (!e) return;
+  const S = G.story;
+  e.alive = false;
+  if (e.model) { scene.remove(e.model); disposeObject(e.model); e.model = null; }
+  /* 등반 중 남은 잡몹·대기열 정리 — 스테이지 클리어 판정이 막히지 않게 */
+  G.enemies.forEach((o) => { if (o !== e && o.alive) { o.alive = false; if (o.model) { scene.remove(o.model); disposeObject(o.model); o.model = null; } } });
+  if (G.story) { G.story.pending.length = 0; G.story.bossSpawned = true; }
+  F.on = false;
+  updateBossHUD(true);
+  document.body.classList.remove('finalBoss', 'finalCine');
+  try { if (weaponRig) weaponRig.visible = true; } catch (err) {}
+  const fc = $('#finalCine'); if (fc) fc.classList.remove('on');
+  const tip = $('#finalHint'); if (tip) tip.classList.remove('on');
+  if (F.arenaFX) { scene.remove(F.arenaFX); disposeObject(F.arenaFX); }
+  F.hazards.forEach((h) => finalClearHazard(h));
+  F.hazards.length = 0;
+  if (F.climb) {
+    F.climb.steps.forEach((st) => { scene.remove(st.mesh); disposeObject(st.mesh); scene.remove(st.rune); disposeObject(st.rune); });
+    if (F.climb.head) { scene.remove(F.climb.head.mesh); disposeObject(F.climb.head.mesh); }
+    if (world) world.colliders = world.colliders.filter((c) => !F.climb.steps.some((st) => st.col === c) && (!F.climb.head || F.climb.head.col !== c));
+  }
+  if (world && F.saved) {
+    if (world.dirLight) world.dirLight.intensity = F.saved.dir;
+    if (world.ctx && world.ctx.hemi) world.ctx.hemi.intensity = F.saved.hemi;
+    if (scene.fog) { scene.fog.near = F.saved.fogNear; scene.fog.far = F.saved.fogFar; scene.fog.color.setHex(F.saved.fogColor); }
+  }
+  G.kills++;
+  G.score += 6000;
+  addMoney(1200);
+  G.runMoney += 1200;
+  try { addXP(XP_MATCH); } catch (err) {}
+  try { playKillFxAt(accountKillFx(currentAccount()), e.pos.clone()); } catch (err) {}
+  bigMsg(I18N.L('오버로드 격파!', 'OVERLORD DEFEATED!'), 2800);
+  if (S) S.finishHold = 2.4;
+  try { Sound.finish(); } catch (err) {}
 }
 
 /* ============================================================
@@ -23633,6 +25159,8 @@ function updateHealthRegen(dt) {
 /* ---------------- PLAYER DAMAGE / DEATH ---------------- */
 function damagePlayer(n, by) {
   if (G.phase !== 'playing' || G.god) return;
+  /* 최종 보스 연출·QTE·피니시 중에는 무적 */
+  if (FINAL.on && (FINAL.phase === 'cine' || FINAL.phase === 'qte' || FINAL.phase === 'finish')) return;
   if (by) G.lastHitBy = by;
   if (isDuel()) {
     const me = localFighter();
@@ -23757,12 +25285,35 @@ function storyProgress(acc) {
   if (!Array.isArray(s.cleared)) s.cleared = [];
   return { cleared: s.cleared, count: s.cleared.length };
 }
-function storyClearedCount(acc) { return storyProgress(acc).count; }
-function storyRewardUnlocked(acc) { return storyClearedCount(acc) >= STORY_TOTAL_STAGES; }
+/* v7.15 — 캠페인별 진행도 · 보상 */
+const STORY_OUTFIT_CAMP = { dmk_helm: 0, dmk_chest: 1, dmk_greaves: 2 };
+const STORY_CAMP_OUTFIT = ['dmk_helm', 'dmk_chest', 'dmk_greaves'];
+function storyOutfitCamp(id) { return STORY_OUTFIT_CAMP[id] === undefined ? -1 : STORY_OUTFIT_CAMP[id]; }
+function storyCampStages(c) { return STORY_CAMPAIGNS[c] ? STORY_CAMPAIGNS[c].planets.length * STORY_STAGE_COUNT : 0; }
+function storyCampClearedCount(acc, c) {
+  const camp = STORY_CAMPAIGNS[c];
+  if (!camp) return 0;
+  const pr = storyProgress(acc);
+  let n = 0;
+  camp.planets.forEach((p) => { for (let s = 1; s <= STORY_STAGE_COUNT; s++) if (pr.cleared.indexOf(p.id + '-' + s) >= 0) n++; });
+  return n;
+}
+function storyCampAllClear(acc, c) { const total = storyCampStages(c); return total > 0 && storyCampClearedCount(acc, c) >= total; }
+function storyCampUnlocked(acc, c) { if (c <= 0) return true; return storyCampAllClear(acc, c - 1); }
+function storyClearedCount(acc) {
+  let n = 0;
+  for (let c = 0; c < STORY_CAMPAIGNS.length; c++) n += storyCampClearedCount(acc, c);
+  return n;
+}
+function storyRewardUnlocked(acc) { return storyCampAllClear(acc, 0); }
+function storyRewardUnlockedFor(acc, c) { return storyCampAllClear(acc, c); }
 function storyStageCleared(acc, pIdx, stage) { return storyProgress(acc).cleared.indexOf(storyStageKey(pIdx, stage)) >= 0; }
-/* v7.13 — 행성은 이전 행성의 5스테이지를 모두 클리어해야 열린다 (쿠킹덤식 순차 해금) */
+/* 행성은 같은 캠페인의 이전 행성 5스테이지를 모두 클리어해야 열린다 (캠페인은 이전 캠페인 완료 시 해금) */
 function storyPlanetUnlocked(acc, pIdx) {
-  if (pIdx <= 0) return true;
+  const p = STORY_PLANETS[pIdx];
+  if (!p) return false;
+  if (!storyCampUnlocked(acc, p.camp)) return false;
+  if (p.local <= 0) return true;
   for (let s = 1; s <= STORY_STAGE_COUNT; s++) if (!storyStageCleared(acc, pIdx - 1, s)) return false;
   return true;
 }
@@ -23772,6 +25323,28 @@ function storyStageUnlocked(acc, pIdx, stage) {
 }
 function storyPlanetCleared(acc, pIdx) { return storyStageCleared(acc, pIdx, STORY_STAGE_COUNT); }
 function storyAllClear(acc) { return storyClearedCount(acc) >= STORY_TOTAL_STAGES; }
+/* 보상 지급 — 캠페인 1 모자 · 2 몸통 · 3 바지 · 4(비밀) 전용 무기 */
+function storyRewardInfo(c) {
+  const camp = STORY_CAMPAIGNS[c];
+  if (!camp) return { slot: '', ko: '', en: '' };
+  return { slot: camp.rewardSlot, ko: camp.rewardKo, en: camp.rewardEn, secret: !!camp.secret };
+}
+function grantStoryCampaignReward(acc, c) {
+  const added = [];
+  if (!acc) return added;
+  acc.ownedOutfits = acc.ownedOutfits || [];
+  acc.owned = acc.owned || ['ar'];
+  if (c >= 0 && c <= 2) {
+    const id = STORY_CAMP_OUTFIT[c];
+    if (acc.ownedOutfits.indexOf(id) < 0) { acc.ownedOutfits.push(id); added.push(id); }
+  } else if (c === 3) {
+    acc.story = acc.story || {};
+    acc.story.secretWeapon = true;
+    if (acc.owned.indexOf(STORY_WEAPON_ID) < 0) { acc.owned.push(STORY_WEAPON_ID); added.push(STORY_WEAPON_ID); }
+  }
+  return added;
+}
+/* 예전(v7.13) 전체 클리어 계정 — 받았던 세트를 그대로 유지한다 */
 function grantOverlordSet(acc) {
   if (!acc) return false;
   acc.ownedOutfits = acc.ownedOutfits || [];
@@ -23780,14 +25353,73 @@ function grantOverlordSet(acc) {
   return added;
 }
 function markStoryClear(acc, pIdx, stage) {
-  if (!acc) return;
+  const out = { camp: 0, campCleared: false, granted: [], allClear: false };
+  if (!acc) return out;
+  const p = STORY_PLANETS[pIdx];
+  if (!p) return out;
   const pr = storyProgress(acc);
   const key = storyStageKey(pIdx, stage);
+  const before = storyCampAllClear(acc, p.camp);
   if (pr.cleared.indexOf(key) < 0) { pr.cleared.push(key); pr.count = pr.cleared.length; }
   acc.story.last = key;
-  if (storyAllClear(acc)) { acc.story.allClear = true; grantOverlordSet(acc); }
+  const after = storyCampAllClear(acc, p.camp);
+  out.camp = p.camp;
+  out.campCleared = after && !before;
+  if (out.campCleared) {
+    acc.story.campClear = acc.story.campClear || {};
+    acc.story.campClear[p.camp] = true;
+    out.granted = grantStoryCampaignReward(acc, p.camp);
+  }
+  if (storyAllClear(acc)) acc.story.allClear = true;
+  out.allClear = storyAllClear(acc);
   saveDB();
+  return out;
 }
+
+/* v7.15 — 저장된 스토리 진행도 정리 · 캠페인 보상 복구 · 어드민 계정 진행도 세팅 */
+function migrateStoryProgress() {
+  let changed = false;
+  (DB.accounts || []).forEach((a) => {
+    if (!a || typeof a !== 'object') return;
+    if (!a.story || typeof a.story !== 'object' || Array.isArray(a.story)) a.story = { cleared: [] };
+    if (!Array.isArray(a.story.cleared)) a.story.cleared = [];
+    const good = a.story.cleared.filter((k) => {
+      if (typeof k !== 'string') return false;
+      const dash = k.lastIndexOf('-');
+      if (dash < 1) return false;
+      const id = k.slice(0, dash), st = k.slice(dash + 1);
+      return /^[1-5]$/.test(st) && STORY_PLANETS.some((p) => p.id === id);
+    });
+    if (good.length !== a.story.cleared.length) { a.story.cleared = good; changed = true; }
+    /* v7.13 시절 25스테이지 전체 클리어 → 받았던 대마왕 세트는 그대로 유지 */
+    if (a.story.allClear && a.story.legacySet !== true) {
+      grantOverlordSet(a); a.story.legacySet = true; changed = true;
+    }
+    for (let c = 0; c < STORY_CAMPAIGNS.length; c++) {
+      if (storyCampAllClear(a, c) && grantStoryCampaignReward(a, c).length) changed = true;
+    }
+    /* 어드민 계정: 바로 최종 보스전을 테스트할 수 있게 10-5 하나만 남긴다 */
+    if (isAdminAccount(a) && a.story.seed715 !== true) {
+      const keys = [];
+      for (let c = 0; c < 3; c++) STORY_CAMPAIGNS[c].planets.forEach((p) => { for (let st = 1; st <= STORY_STAGE_COUNT; st++) keys.push(p.id + '-' + st); });
+      STORY_CAMPAIGNS[3].planets.slice(0, 9).forEach((p) => { for (let st = 1; st <= STORY_STAGE_COUNT; st++) keys.push(p.id + '-' + st); });
+      const last = STORY_CAMPAIGNS[3].planets[9];
+      for (let st = 1; st < STORY_STAGE_COUNT; st++) keys.push(last.id + '-' + st);
+      keys.forEach((k) => { if (a.story.cleared.indexOf(k) < 0) a.story.cleared.push(k); });
+      a.story.seed715 = true;
+      a.story.last = last.id + '-4';
+      a.tutorialDone = true;
+      for (let c = 0; c < 3; c++) grantStoryCampaignReward(a, c);
+      changed = true;
+    }
+  });
+  if (changed) {
+    try { saveDB({ skipCloud: true }); } catch (e) {}
+    try { if (CLOUD_READY) cloudScheduleSave(); } catch (e) {}
+  }
+  try { window.__storyMigrated = storyClearedCount(currentAccount()); } catch (e) {}
+}
+try { migrateStoryProgress(); } catch (e) { console.warn('[story migrate]', e); }
 /* ---------- 스토리 선택 화면 ---------- */
 const STORY_UI = { open: false, from: 'home', anim: null };
 
@@ -24489,9 +26121,153 @@ window.STORY_ART = (function () {
     return s;
   }
 
+  /* ============ v7.15 — 캠페인 2·3·4 옛날 책 삽화 ============ */
+  function themeArt(camp, page) {
+    seed(910 + camp * 131 + page * 17);
+    var s = '';
+    var B = 'fill="' + INK + '"';
+    var mid = 196;
+    /* 종이 결 */
+    s += '<g opacity=".10">';
+    for (var i = 0; i < 18; i++) s += '<rect x="0" y="' + f(rr(0, 240)) + '" width="600" height="' + f(rr(0.6, 1.4)) + '" fill="' + INK + '"/>';
+    s += '</g>';
+    /* 별 */
+    for (var k = 0; k < 34; k++) {
+      s += circle(rr(10, 590), rr(10, 120), rr(0.5, 1.5), 'fill="' + INK + '" opacity="' + f(rr(0.2, 0.7)) + '"');
+    }
+    if (camp === 1) {
+      /* 암흑 제국 — 성벽 도시 · 고딕 첨탑 · 깃발 · 왕관 */
+      s += '<circle cx="506" cy="52" r="30" fill="' + INK + '" opacity=".2"/><ellipse cx="506" cy="52" rx="48" ry="8" fill="none" stroke="' + INK + '" stroke-width="2" opacity=".45" transform="rotate(-16 506 52)"/>';
+      for (var bb = 0; bb < 18; bb++) {
+        var bx3 = bb * 34 + rr(-6, 6), bw3 = rr(18, 32), bh3 = rr(12, 46);
+        s += '<rect x="' + f(bx3) + '" y="' + f(mid - bh3) + '" width="' + f(bw3) + '" height="' + f(bh3) + '" fill="' + INK + '" opacity=".3"/>';
+        for (var wy = 0; wy < Math.floor(bh3 / 12); wy++) {
+          for (var wx = 0; wx < Math.floor(bw3 / 10); wx++) {
+            if (rnd() > 0.55) s += '<rect x="' + f(bx3 + 4 + wx * 10) + '" y="' + f(mid - bh3 + 4 + wy * 12) + '" width="3" height="4" fill="' + PAPER + '" opacity="' + f(rr(0.25, 0.7)) + '"/>';
+          }
+        }
+      }
+      s += '<g>';
+      for (var t = 0; t < 9; t++) {
+        var tx = 30 + t * 68 + rr(-10, 10), th = rr(60, 150);
+        s += shape([[tx - 14, mid], [tx - 8, mid - th], [tx, mid - th - 18], [tx + 8, mid - th], [tx + 14, mid]], B);
+        s += '<rect x="' + f(tx - 1.6) + '" y="' + f(mid - th + 12) + '" width="3.2" height="' + f(th - 14) + '" fill="' + PAPER + '" opacity=".16"/>';
+      }
+      s += '<g opacity=".9"><path d="M40 ' + (mid - 120) + ' l0 46 l26 -11 l-26 -9 z" ' + B + '/><path d="M540 ' + (mid - 128) + ' l0 52 l-28 -12 l28 -10 z" ' + B + '/></g>';
+      s += teeth(0, mid, 600, 7, 46, false);
+      s += '<g fill="' + INK + '"><rect x="0" y="203" width="600" height="4"/></g>';
+      s += '<g opacity=".35">' + chevron(0, 214, 600, 4, 60, 'stroke-width="1.6"') + '</g>';
+      s += '<g fill="' + INK + '">' + star4(300, 44, 8) + '</g><circle cx="300" cy="44" r="13" fill="none" stroke="' + INK + '" stroke-width="1.2" opacity=".5"/>';
+    } else if (camp === 2) {
+      /* 심해 — 파도 · 돔 도시 · 해파리 · 산호 */
+      s += '<circle cx="498" cy="46" r="24" fill="' + INK + '" opacity=".16"/>';
+      s += '<g opacity=".7"><animateTransform attributeName="transform" type="translate" values="0 0;-12 4;0 0" keyTimes="0;.5;1" dur="9s" repeatCount="indefinite"/>' +
+        '<path d="M90 64 C120 46 176 46 206 62 C226 72 210 82 186 78 C168 75 160 84 146 82 C124 79 100 76 90 64 Z" fill="' + INK + '"/>' +
+        '<path d="M206 62 l14 -8 l-2 12 l10 2 l-22 2 z" fill="' + INK + '"/></g>';
+      for (var w = 0; w < 5; w++) {
+        var y = 118 + w * 16;
+        s += stroke([[0, y], [70, y - 5], [140, y], [210, y - 5], [280, y], [350, y - 5], [420, y], [490, y - 5], [560, y], [600, y - 3]], 'stroke="' + INK + '" stroke-width="' + f(2.4 - w * 0.3) + '" opacity="' + f(0.75 - w * 0.1) + '"');
+      }
+      for (var d = 0; d < 7; d++) {
+        var dx = 50 + d * 85 + rr(-10, 10), dr = rr(18, 34);
+        s += '<path d="M' + f(dx - dr) + ' ' + mid + ' A' + f(dr) + ' ' + f(dr) + ' 0 0 1 ' + f(dx + dr) + ' ' + mid + ' Z" ' + B + '/>';
+        s += '<circle cx="' + f(dx) + '" cy="' + f(mid - dr * 0.45) + '" r="' + f(dr * 0.14) + '" fill="' + PAPER + '" opacity=".7"/>';
+        s += '<path d="M' + f(dx - dr - 2) + ' ' + mid + ' l' + f(2 * dr + 4) + ' 0" stroke="' + PAPER + '" stroke-width="1.4" opacity=".5"/>';
+      }
+      /* 해파리 */
+      for (var j = 0; j < 4; j++) {
+        var jx = 90 + j * 140 + rr(-16, 16), jy = 52 + rr(-14, 14);
+        s += '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" keyTimes="0;.5;1" dur="' + f(rr(4, 7)) + 's" repeatCount="indefinite"/>' +
+          shape([[jx - 11, jy], [jx - 6, jy - 9], [jx, jy - 12], [jx + 6, jy - 9], [jx + 11, jy]], B) +
+          stroke([[jx - 8, jy + 2], [jx - 9, jy + 16], [jx - 6, jy + 26]], 'stroke="' + INK + '" stroke-width="1.6" opacity=".8"') +
+          stroke([[jx - 1, jy + 2], [jx, jy + 20], [jx - 3, jy + 30]], 'stroke="' + INK + '" stroke-width="1.6" opacity=".8"') +
+          stroke([[jx + 7, jy + 2], [jx + 8, jy + 14], [jx + 5, jy + 24]], 'stroke="' + INK + '" stroke-width="1.6" opacity=".8"') + '</g>';
+      }
+      for (var cr = 0; cr < 10; cr++) {
+        var cx2 = 16 + cr * 62 + rr(-8, 8), ch = rr(12, 30);
+        s += '<path d="M' + f(cx2) + ' ' + mid + ' c-4 -' + f(ch * 0.5) + ' -2 -' + f(ch * 0.9) + ' 2 -' + f(ch) + ' c4 ' + f(ch * 0.1) + ' 6 ' + f(ch * 0.5) + ' 2 ' + f(ch) + '" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>';
+      }
+      s += '<g fill="' + INK + '"><path d="M0 208 h600 v32 H0 z"/></g>';
+      s += '<g opacity=".4">' + chevron(0, 214, 600, 5, 50, 'stroke-width="1.8"') + '</g>';
+    } else {
+      /* 사이버 — 회로 탑 · 안테나 · 육각 격자 */
+      s += '<circle cx="512" cy="52" r="16" fill="' + INK + '" opacity=".25"/><circle cx="512" cy="52" r="26" fill="none" stroke="' + INK + '" stroke-width="1.6" opacity=".4"/><circle cx="512" cy="52" r="36" fill="none" stroke="' + INK + '" stroke-width="1" opacity=".22"/>';
+      s += '<g opacity=".28">';
+      for (var gx = 0; gx < 12; gx++) s += '<path d="M' + (gx * 52) + ' 0 v' + mid + '" stroke="' + INK + '" stroke-width="1"/>';
+      for (var gy = 0; gy < 5; gy++) s += '<path d="M0 ' + (gy * 46) + ' h600" stroke="' + INK + '" stroke-width="1"/>';
+      s += '</g>';
+      for (var b = 0; b < 8; b++) {
+        var bx2 = 36 + b * 76 + rr(-8, 8), bh = rr(56, 148);
+        s += '<rect x="' + f(bx2 - 16) + '" y="' + f(mid - bh) + '" width="32" height="' + f(bh) + '" ' + B + '/>';
+        for (var ww = 0; ww < Math.floor(bh / 18); ww++) {
+          s += '<rect x="' + f(bx2 - 10) + '" y="' + f(mid - bh + 8 + ww * 18) + '" width="20" height="3" fill="' + PAPER + '" opacity="' + f(rr(0.15, 0.55)) + '"/>';
+        }
+        if (b % 2 === 0) s += stroke([[bx2, mid - bh], [bx2, mid - bh - 26]], 'stroke="' + INK + '" stroke-width="2"') + circle(bx2, mid - bh - 28, 3, B);
+      }
+      s += '<g fill="' + INK + '"><path d="M0 200 h600 v40 H0 z"/></g>';
+      s += '<g opacity=".5">';
+      for (var hx = 0; hx < 16; hx++) {
+        var hxx = 18 + hx * 38, hyy = 216;
+        s += '<path d="M' + hxx + ' ' + (hyy - 5) + ' l9 5 l-9 5 l-9 -5 z" fill="none" stroke="' + INK + '" stroke-width="1.2"/>';
+      }
+      s += '</g>';
+      s += '<g opacity=".85"><rect x="288" y="30" width="24" height="24" fill="none" stroke="' + INK + '" stroke-width="2"/><rect x="295" y="37" width="10" height="10" ' + B + '/></g>';
+    }
+    /* 페이지별 사건 */
+    if (page === 1) {
+      /* 침공 — 거대한 그림자와 눈, 떨어지는 불티 */
+      for (var e = 0; e < 3; e++) {
+        var ex = 180 + e * 120, ey = 70 + e * 4;
+        s += '<g opacity="' + f(0.86 - e * 0.12) + '"><animate attributeName="opacity" values="0.9;0.6;0.9" dur="' + f(4 + e) + 's" repeatCount="indefinite"/>' +
+          '<path d="M' + (ex - 46) + ' ' + (mid - 40) + ' C' + (ex - 40) + ' ' + (ey - 54) + ' ' + (ex + 40) + ' ' + (ey - 54) + ' ' + (ex + 46) + ' ' + (mid - 40) + ' Z" ' + B + '/>' +
+          circle(ex - 15, ey, 4.4, 'fill="' + EMBER + '"') + circle(ex + 15, ey, 4.4, 'fill="' + EMBER + '"') + '</g>';
+      }
+      for (var sp = 0; sp < 9; sp++) {
+        s += '<g opacity=".7"><animateTransform attributeName="transform" type="translate" values="0 0;' + f(rr(-6, 6)) + ' ' + f(rr(20, 44)) + ';0 0" keyTimes="0;.5;1" dur="' + f(rr(2.6, 4.6)) + 's" repeatCount="indefinite"/>' + circle(rr(40, 560), rr(40, 130), rr(1, 2.2), 'fill="' + EMBER + '"') + '</g>';
+      }
+    } else if (page === 2) {
+      /* 영웅 — 창을 든 전사 + 깃발 */
+      s += '<g transform="translate(300 200) scale(0.92)"><animateTransform attributeName="transform" type="translate" values="300 200;300 196;300 200" keyTimes="0;.5;1" dur="6s" repeatCount="indefinite"/>' + tiki({ horns: true, cape: true, pose: 'flex', rifle: false }) + '</g>';
+      s += '<path d="M120 196 l0 -96 l44 12 l-44 12" fill="none" stroke="' + INK + '" stroke-width="3"/>';
+      s += '<path d="M120 100 l52 14 l-52 14 z" ' + B + ' opacity=".85"/>';
+      s += '<g opacity=".6">' + koru(84, 200, 34, 1.2, 1, 0, 5, 1) + koru(516, 200, 34, 1.2, -1, Math.PI, 5, 1) + '</g>';
+    } else if (page === 3) {
+      /* 다섯/열 개의 전선 — 별자리 지도 */
+      var nodes = camp === 3 ? 10 : 5;
+      var pts = [];
+      for (var n = 0; n < nodes; n++) {
+        var ang = -2.4 + n * (4.4 / Math.max(1, nodes - 1));
+        pts.push([300 + Math.cos(ang) * (190 - (n % 3) * 16), 138 + Math.sin(ang) * 62 + (n % 2) * 14]);
+      }
+      for (var q = 0; q < pts.length - 1; q++) {
+        s += '<path d="M' + f(pts[q][0]) + ' ' + f(pts[q][1]) + ' L' + f(pts[q + 1][0]) + ' ' + f(pts[q + 1][1]) + '" stroke="' + INK + '" stroke-width="1.6" stroke-dasharray="5 5" opacity=".7"><animate attributeName="stroke-dashoffset" values="0;-20" dur="3s" repeatCount="indefinite"/></path>';
+      }
+      pts.forEach(function (pt, idx) {
+        s += circle(pt[0], pt[1], idx === pts.length - 1 ? 7 : 4.6, 'fill="' + (idx === pts.length - 1 ? EMBER : INK) + '"') + circle(pt[0], pt[1], 11, 'fill="none" stroke="' + INK + '" stroke-width="1" opacity=".5"');
+      });
+      s += '<g opacity=".8">' + star8(300, 56, 14, 6) + '</g>';
+    } else if (page === 4) {
+      /* 최후 — 거대 그림자 + 작은 영웅 */
+      s += '<g><animate attributeName="opacity" values=".95;.75;.95" dur="5s" repeatCount="indefinite"/>' +
+        '<path d="M140 196 C150 70 220 26 300 26 C380 26 450 70 460 196 Z" ' + B + '/>' +
+        circle(262, 84, 9, 'fill="' + EMBER + '"') + circle(338, 84, 9, 'fill="' + EMBER + '"') +
+        '<path d="M262 84 h76" stroke="' + EMBER + '" stroke-width="2" opacity=".5"/>' +
+        '<path d="M300 26 l-16 -22 l32 0 z" ' + B + '/></g>';
+      s += '<g transform="translate(300 200) scale(0.42)">' + tiki({ rifle: true, horns: false, cape: true }) + '</g>';
+      s += '<g opacity=".5"><animate attributeName="opacity" values=".2;.7;.2" dur="3.4s" repeatCount="indefinite"/>' + circle(300, 150, 44, 'fill="none" stroke="' + EMBER + '" stroke-width="2"') + '</g>';
+    } else {
+      /* 평화 — 작은 불빛들 */
+      for (var li = 0; li < 12; li++) {
+        s += circle(rr(30, 570), rr(140, 186), rr(1, 2.4), 'fill="' + EMBER + '" opacity="' + f(rr(0.4, 0.9)) + '"');
+      }
+    }
+    s += '<g opacity=".25">' + koru(0, 0, 54, 1.4, 1, Math.PI * 0.5, 6, 1) + koru(600, 0, 54, 1.4, -1, Math.PI * 0.5, 6, 1) + '</g>';
+    return s;
+  }
+
   var PAGES = [page1, page2, page3, page4, page5];
-  function build(i) {
-    var body = (PAGES[i] || PAGES[0])();
+  function build(camp, i) {
+    var body = (camp && camp > 0) ? themeArt(camp, i | 0) : (PAGES[i] || PAGES[0])();
     return '<svg viewBox="0 0 600 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
   }
   return { build: build, count: PAGES.length };
@@ -24501,44 +26277,14 @@ window.STORY_ART = (function () {
 /* ============================================================
    v7.13 — 옛날 책 오프닝 (먹물 실루엣 삽화 · 페이지 넘김 · 스킵)
    ============================================================ */
-const STORY_PAGES = [
-  {
-    k: { ko: 'CHAPTER I', en: 'CHAPTER I' },
-    t: { ko: '고요한 우주', en: 'The Quiet Sky' },
-    b: { ko: '먼 은하의 끝, 별들은 아무 일도 없이 빛나고 있었다. 인류는 평범한 아침을 맞이했다.', en: 'At the edge of the galaxy the stars burned as they always had. Humanity woke to an ordinary morning.' },
-    art: null
-  },
-  {
-    k: { ko: 'CHAPTER II', en: 'CHAPTER II' },
-    t: { ko: '첫 번째 불빛', en: 'The First Shadow' },
-    b: { ko: '어느 날 하늘에 검은 틈이 열렸다. 어둠에서 내려온 군단이 도시의 불을 하나둘씩 삼켰다.', en: 'Then a black seam opened in the sky. A legion poured out of the dark and swallowed the city lights, one by one.' },
-    art: null
-  },
-  {
-    k: { ko: 'CHAPTER III', en: 'CHAPTER III' },
-    t: { ko: '우주 방위대', en: 'The Space Defense Force' },
-    b: { ko: '남은 희망을 모아 다섯 행성에 방위대가 섰다. 이름은 ‘우주 방위대’. 각오는 하나, 끝까지 막아낸다.', en: 'The last hope gathered on five planets. They called themselves the Space Defense Force. One vow: hold the line.' },
-    art: null
-  },
-  {
-    k: { ko: 'CHAPTER IV', en: 'CHAPTER IV' },
-    t: { ko: '다섯 개의 전선', en: 'Five Fronts' },
-    b: { ko: '화성 전초기지, 소행성 채굴장, 빙결 위성, 네온 궤도, 그리고 다크 네뷸라. 그 끝에 대마왕 말고르가 왕좌를 세웠다.', en: 'Mars Outpost, the Asteroid Mines, the Frozen Moon, the Neon Orbit, and the Dark Nebula. At its end, Overlord Malgor raised his throne.' },
-    art: null
-  },
-  {
-    k: { ko: 'CHAPTER V', en: 'CHAPTER V' },
-    t: { ko: '마지막 장', en: 'The Last Page' },
-    b: { ko: '이제 그대가 이 책의 마지막 장을 쓴다. 출격하라, 방위대원.', en: 'Now you write this book’s final page. Launch, trooper.' },
-    art: null
-  }
-];
-const STORY_BOOK = { open: false, page: 0, turning: false };
+const STORY_PAGES = STORY_CAMPAIGNS[0].pages;
+const STORY_BOOK = { open: false, page: 0, turning: false, camp: 0, pages: STORY_PAGES };
 function renderStoryBookPage() {
-  const pg = STORY_PAGES[STORY_BOOK.page] || STORY_PAGES[0];
+  const pages = STORY_BOOK.pages || STORY_PAGES;
+  const pg = pages[STORY_BOOK.page] || pages[0];
   const ill = $('#siIll'), kick = $('#siKicker'), tt = $('#siTitle'), bd = $('#siBody'), num = $('#siNum'), nx = $('#siNext'), sk = $('#siSkip');
   if (ill) {
-    ill.innerHTML = (pg.art || (pg.art = (window.STORY_ART ? STORY_ART.build(STORY_BOOK.page) : '')));
+    ill.innerHTML = (pg.art || (pg.art = (window.STORY_ART ? STORY_ART.build(STORY_BOOK.camp || 0, STORY_BOOK.page) : '')));
     /* v7.14 — 아주 넓은 가로(휴대폰)에서는 잘라내지 않고 전체 삽화를 보여 준다 */
     try {
       const svg = ill.querySelector('svg');
@@ -24549,13 +26295,17 @@ function renderStoryBookPage() {
   if (kick) kick.textContent = I18N.L(pg.k.ko, pg.k.en);
   if (tt) tt.textContent = I18N.L(pg.t.ko, pg.t.en);
   if (bd) bd.textContent = I18N.L(pg.b.ko, pg.b.en);
-  if (num) num.textContent = (STORY_BOOK.page + 1) + ' / ' + STORY_PAGES.length;
-  if (nx) nx.textContent = STORY_BOOK.page >= STORY_PAGES.length - 1
+  if (num) num.textContent = (STORY_BOOK.page + 1) + ' / ' + pages.length;
+  if (nx) nx.textContent = STORY_BOOK.page >= pages.length - 1
     ? I18N.L('지도로 ▸', 'TO THE MAP ▸')
     : I18N.L('다음 장 ▸', 'NEXT PAGE ▸');
   if (sk) sk.textContent = I18N.L('건너뛰기 ▸', 'SKIP ▸');
 }
-function openStoryBook() {
+function openStoryBook(camp) {
+  const c = (camp === undefined || camp === null) ? (STORY_UI.camp || 0) : camp;
+  const def = STORY_CAMPAIGNS[c] || STORY_CAMPAIGNS[0];
+  STORY_BOOK.camp = c;
+  STORY_BOOK.pages = def.pages;
   STORY_BOOK.open = true; STORY_BOOK.page = 0; STORY_BOOK.turning = false;
   renderStoryBookPage();
   const el = $('#storyIntro');
@@ -24573,7 +26323,7 @@ function closeStoryBook() {
 }
 function storyBookNext() {
   if (!STORY_BOOK.open || STORY_BOOK.turning) return false;
-  if (STORY_BOOK.page >= STORY_PAGES.length - 1) { closeStoryBook(); return true; }
+  if (STORY_BOOK.page >= (STORY_BOOK.pages || STORY_PAGES).length - 1) { closeStoryBook(); return true; }
   STORY_BOOK.turning = true;
   const pg = $('#siPage');
   if (pg) { pg.classList.remove('turn'); void pg.offsetWidth; pg.classList.add('turn'); }
@@ -24661,7 +26411,7 @@ function playStoryWarp(pIdx, stage, cb) {
   if (!el || !cv) { if (cb) cb(); return; }
   const tk = $('#warpTitle'), ts = $('#warpSub'), wk = $('#warpKicker');
   if (tk) tk.textContent = I18N.L(planet.nameKo, planet.nameEn);
-  if (ts) ts.textContent = I18N.L('스테이지 ' + (pIdx + 1) + '-' + stage + ' 출발', 'STAGE ' + (pIdx + 1) + '-' + stage + ' DEPARTING');
+  if (ts) ts.textContent = I18N.L('스테이지 ' + (planet.local + 1) + '-' + stage + ' 출발', 'STAGE ' + (planet.local + 1) + '-' + stage + ' DEPARTING');
   if (wk) wk.textContent = I18N.L('워프 드라이브', 'WARP DRIVE');
   WARP.cv = cv; WARP.ctx = cv.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -24688,29 +26438,64 @@ function storyProgressText(acc) {
 const STORY_NODE_X = [7, 28, 50, 72, 92.5];
 const STORY_NODE_TOP = [26, 46, 26, 46, 26];
 const PA_SVG = '<svg class="paBody" viewBox="0 0 30 36" aria-hidden="true"><g fill="#8fe7ff"><circle cx="15" cy="8" r="6"/><rect x="9" y="14" width="12" height="11" rx="3"/><rect x="10" y="25" width="4" height="10"/><rect x="16" y="25" width="4" height="10"/></g><g fill="#08131d"><rect x="9.5" y="5.5" width="11" height="4"/><rect x="11" y="16" width="8" height="2.2"/></g><rect x="1.5" y="17" width="8.5" height="2.6" fill="#cfe8ff"/><circle cx="15" cy="8" r="2" fill="#08131d"/></svg>';
-function renderStory() {
-  const acc = currentAccount();
-  const list = $('#storyList');
-  if (!list) return;
-  const count = storyClearedCount(acc);
-  const prog = $('#storyProg'); if (prog) prog.textContent = count + ' / ' + STORY_TOTAL_STAGES;
-  const fill = $('#storyBarFill'); if (fill) fill.style.width = Math.round((count / STORY_TOTAL_STAGES) * 100) + '%';
-  const bl = $('#storyBarLbl'); if (bl) bl.textContent = I18N.L('캠페인 진행도 ' + count + ' / ' + STORY_TOTAL_STAGES + ' 스테이지', 'CAMPAIGN ' + count + ' / ' + STORY_TOTAL_STAGES + ' STAGES');
-  const ttl = $('#storyTitle');
-  if (ttl) ttl.innerHTML = I18N.L('스토리 모드 · 우주 방위대', 'Story Mode · Space Defense Force') + '<small>' + I18N.L('행성을 차례로 돌파하세요', 'BREAK THROUGH THE PLANETS') + '</small>';
-  const x = $('#storyClose'); if (x) x.textContent = I18N.L('닫기 ESC', 'CLOSE ESC');
-  list.innerHTML = '';
+/* v7.15 — 스토리 4개 캠페인 선택 화면 */
+function storyCampRewardText(c) {
+  const camp = STORY_CAMPAIGNS[c];
+  if (!camp) return { slot: '', name: '', secret: false };
+  const done = storyCampAllClear(currentAccount(), c);
+  const secret = !!camp.secret && !done;
+  const slot = I18N.L({ hat: '모자', top: '몸통', bottom: '바지', weapon: '무기' }[camp.rewardSlot] || '보상',
+    { hat: 'HELM', top: 'CHEST', bottom: 'LEGS', weapon: 'WEAPON' }[camp.rewardSlot] || 'REWARD');
+  const name = secret ? '???' : (camp.secret ? I18N.L(STORY_WEAPON.name, STORY_WEAPON.en) : I18N.L(camp.rewardKo, camp.rewardEn));
+  return { slot: slot, name: name, secret: secret };
+}
+function renderStoryCampList(acc, list) {
+  STORY_CAMPAIGNS.forEach((camp, c) => {
+    const open = storyCampUnlocked(acc, c);
+    const cleared = storyCampAllClear(acc, c);
+    const n = storyCampClearedCount(acc, c);
+    const total = storyCampStages(c);
+    const rw = storyCampRewardText(c);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'campCard' + (open ? '' : ' lockedCamp') + (cleared ? ' clearCamp' : '');
+    card.dataset.camp = String(c);
+    card.style.setProperty('--cc', camp.accent);
+    card.innerHTML = `<span class="ccNum">0${c + 1}</span>
+      <span class="ccBody"><b>${I18N.L(camp.nameKo, camp.nameEn)}</b><small>${I18N.L(camp.subKo, camp.subEn)}</small>
+        <span class="ccMeta">${I18N.L(camp.planets.length + '행성 · ' + total + '스테이지 · 보스 ' + camp.planets.length + '종', camp.planets.length + ' planets · ' + total + ' stages · ' + camp.planets.length + ' bosses')}</span></span>
+      <span class="ccReward"><i>${I18N.L('보상', 'REWARD')} · ${rw.slot}</i><b class="${rw.secret ? 'secret' : ''}">${rw.name}</b></span>
+      <span class="ccProg">${cleared ? I18N.L('완료', 'CLEAR') : n + '/' + total}</span>
+      <span class="ccGo">${open ? '▸' : '🔒'}</span>`;
+    card.addEventListener('click', () => {
+      try { Sound.ui(); } catch (e) {}
+      if (!open) { toast(I18N.L('이전 이야기를 먼저 클리어하세요', 'Clear the previous story first'), 'warn'); return; }
+      enterStoryCampaign(c);
+    });
+    list.appendChild(card);
+  });
+  if (!STORY_CAMPAIGNS.some((c, i) => storyCampUnlocked(acc, i) && !storyCampAllClear(acc, i))) {
+    /* 모두 완료 — 축하 문구 */
+    const done = document.createElement('div');
+    done.className = 'campDone';
+    done.textContent = I18N.L('모든 이야기를 완료했습니다. 전설의 장비를 옷장에서 확인하세요!', 'Every story complete. Check the wardrobe for legendary gear!');
+    list.appendChild(done);
+  }
+}
+function renderStoryCampaign(acc, list, campIdx) {
+  const camp = STORY_CAMPAIGNS[campIdx];
   const anim = STORY_UI.anim;
-  /* 쿠킹덤식: 내 아바타는 지금 공략 중인 행성 위에만 서 있다 */
   const curIdx = (() => {
-    for (let i = 0; i < STORY_PLANETS.length; i++) {
+    for (let i = 0; i < camp.planets.length; i++) {
+      const pIdx = STORY_PLANETS.indexOf(camp.planets[i]);
       let n = 0;
-      for (let s2 = 1; s2 <= STORY_STAGE_COUNT; s2++) if (storyStageCleared(acc, i, s2)) n++;
+      for (let s2 = 1; s2 <= STORY_STAGE_COUNT; s2++) if (storyStageCleared(acc, pIdx, s2)) n++;
       if (n < STORY_STAGE_COUNT) return i;
     }
-    return STORY_PLANETS.length - 1;
+    return camp.planets.length - 1;
   })();
-  STORY_PLANETS.forEach((p, pIdx) => {
+  camp.planets.forEach((p, local) => {
+    const pIdx = STORY_PLANETS.indexOf(p);
     const planetOpen = storyPlanetUnlocked(acc, pIdx);
     const card = document.createElement('div');
     card.className = 'pCard' + (planetOpen ? '' : ' lockedPlanet');
@@ -24721,7 +26506,7 @@ function renderStory() {
     const boss = p.boss;
     const row = document.createElement('div');
     row.className = 'pRow';
-    row.innerHTML = `<span class="pNum">${pIdx + 1}</span>
+    row.innerHTML = `<span class="pNum">${local + 1}</span>
       <span><span class="pName">${I18N.L(p.nameKo, p.nameEn)}</span> ${I18N.lang === 'ko' ? '<span class="pEn">' + p.nameEn.toUpperCase() + '</span>' : ''}</span>
       <span class="pBoss">${I18N.L('보스 · ' + boss.ko, 'BOSS · ' + boss.name)}</span>
       ${planetOpen ? '' : '<span class="pLock">' + I18N.L('🔒 이전 행성을 먼저 클리어', '🔒 CLEAR THE PREVIOUS PLANET') + '</span>'}
@@ -24743,7 +26528,7 @@ function renderStory() {
       const isBoss = s === STORY_STAGE_COUNT;
       const next = unlocked && !cleared && s === nextStage;
       const b = document.createElement('button');
-      b.className = 'stNode slot' + s + (cleared ? ' cleared' : '') + (isBoss ? ' boss' : '') + (unlocked ? '' : ' locked') + (next ? ' next' : '');
+      b.className = 'stNode slot' + s + (cleared ? ' cleared' : '') + (isBoss ? ' boss' : '') + (unlocked ? '' : ' locked') + (next ? ' next' : '') + (isBoss && storyFinalPlanet(pIdx) && !cleared ? ' finalNode' : '');
       b.style.left = STORY_NODE_X[s - 1] + '%';
       b.dataset.stage = String(s);
       b.dataset.planet = p.id;
@@ -24756,13 +26541,14 @@ function renderStory() {
       });
       wrap.appendChild(b);
     }
-    if (planetOpen && pIdx === curIdx) {
+    if (planetOpen && local === curIdx) {
       const nodeIdx = Math.min(STORY_STAGE_COUNT - 1, pCount);
       const av = document.createElement('div');
       av.className = 'pathAvatar';
       av.dataset.p = String(pIdx);
-      av.style.left = STORY_NODE_X[Math.min(4, Math.max(0, anim && anim.p === pIdx ? anim.from : nodeIdx))] + '%';
-      av.style.top = (STORY_NODE_TOP[Math.min(4, Math.max(0, anim && anim.p === pIdx ? anim.from : nodeIdx))] - 38) + 'px';
+      const fromIdx = anim && anim.p === pIdx ? anim.from : nodeIdx;
+      av.style.left = STORY_NODE_X[Math.min(4, Math.max(0, fromIdx))] + '%';
+      av.style.top = (STORY_NODE_TOP[Math.min(4, Math.max(0, fromIdx))] - 38) + 'px';
       av.innerHTML = PA_SVG + '<span class="paTag">' + I18N.L('나', 'YOU') + '</span>';
       wrap.appendChild(av);
       if (anim && anim.p === pIdx && anim.to !== anim.from) {
@@ -24779,16 +26565,64 @@ function renderStory() {
     list.appendChild(card);
   });
   if (anim) setTimeout(() => { if (STORY_UI.anim === anim) STORY_UI.anim = null; }, 1600);
+}
+function renderStory() {
+  const acc = currentAccount();
+  const list = $('#storyList');
+  if (!list) return;
+  const count = storyClearedCount(acc);
+  const prog = $('#storyProg'); if (prog) prog.textContent = count + ' / ' + STORY_TOTAL_STAGES;
+  const fill = $('#storyBarFill'); if (fill) fill.style.width = Math.round((count / STORY_TOTAL_STAGES) * 100) + '%';
+  const bl = $('#storyBarLbl'); if (bl) bl.textContent = I18N.L('전체 진행도 ' + count + ' / ' + STORY_TOTAL_STAGES + ' 스테이지', 'TOTAL ' + count + ' / ' + STORY_TOTAL_STAGES + ' STAGES');
+  const campIdx = STORY_UI.camp;
+  const ttl = $('#storyTitle');
+  const back = $('#storyBack');
+  if (back) back.classList.toggle('hidden', campIdx === null);
+  const x = $('#storyClose'); if (x) x.textContent = I18N.L('닫기 ESC', 'CLOSE ESC');
+  if (campIdx === null) {
+    if (ttl) ttl.innerHTML = I18N.L('스토리 모드 · 캠페인 선택', 'Story Mode · Campaigns') + '<small>' + I18N.L('네 개의 이야기 · 네 개의 보상', 'FOUR STORIES · FOUR REWARDS') + '</small>';
+    list.innerHTML = '';
+    renderStoryCampList(acc, list);
+    const foot = $('#storyFoot');
+    if (foot) foot.innerHTML = I18N.L(
+      '<span>스테이지 클리어 <b>+50₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">-100₵</b></span><span>행성 5스테이지 클리어 → 다음 행성 해금</span><span>캠페인 완료 → 모자 · 몸통 · 바지 · <b class="dmkOn">???</b></span><span>진행도 ' + count + '/' + STORY_TOTAL_STAGES + '</span>',
+      '<span>Stage clear <b>+50₵</b></span><span>Death in story <b style="color:#ff7d95">-100₵</b></span><span>Clear a planet\'s 5 stages → next planet</span><span>Campaign clear → helm · chest · legs · <b class="dmkOn">???</b></span><span>Progress ' + count + '/' + STORY_TOTAL_STAGES + '</span>'
+    );
+    return;
+  }
+  const camp = STORY_CAMPAIGNS[campIdx];
+  if (ttl) ttl.innerHTML = I18N.L(camp.nameKo, camp.nameEn) + '<small>' + I18N.L(camp.subKo, camp.subEn) + '</small>';
+  list.innerHTML = '';
+  renderStoryCampaign(acc, list, campIdx);
   const foot = $('#storyFoot');
   if (foot) {
-    const n = storyClearedCount(acc);
-    const dmk = storyAllClear(acc);
+    const n = storyCampClearedCount(acc, campIdx);
+    const total = storyCampStages(campIdx);
+    const cleared = storyCampAllClear(acc, campIdx);
+    const rw = storyCampRewardText(campIdx);
     foot.innerHTML = I18N.L(
-      `<span>스테이지 클리어 <b>+50₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">-100₵</b></span><span>행성 5스테이지 클리어 → 다음 행성 해금</span><span>전체 25스테이지 클리어 → <b class="dmkOn">대마왕 의상 (최대 체력 +30)</b></span>`,
-      `<span>Stage clear <b>+50₵</b></span><span>Death in story <b style="color:#ff7d95">-100₵</b></span><span>Clear a planet's 5 stages → next planet unlocks</span><span>Clear all 25 → <b class="dmkOn">Overlord outfit (Max HP +30)</b></span>`
-    ) + (dmk ? `<span style="color:#9dffc4">${I18N.L('대마왕 의상 해금 완료 — 옷 상점에서 장착하세요', 'Overlord outfit unlocked — equip it in the wardrobe')}</span>` : '') +
-      `<span>${I18N.L('진행도 ' + n + '/25', 'Progress ' + n + '/25')}</span>`;
+      `<span>스테이지 클리어 <b>+50₵</b></span><span>사망 <b style="color:#ff7d95">-100₵</b></span><span>이야기 보상 → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>진행도 ${n}/${total}</span>`,
+      `<span>Stage clear <b>+50₵</b></span><span>Death <b style="color:#ff7d95">-100₵</b></span><span>Story reward → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>Progress ${n}/${total}</span>`
+    ) + (cleared ? `<span style="color:#9dffc4">${I18N.L('이야기 완료 — 보상을 받았습니다!', 'Story complete — reward earned!')}</span>` : '');
   }
+}
+function enterStoryCampaign(c) {
+  const acc = currentAccount();
+  if (!acc) return false;
+  if (c < 0 || c >= STORY_CAMPAIGNS.length) return false;
+  if (!storyCampUnlocked(acc, c)) { toast(I18N.L('이전 이야기를 먼저 클리어하세요', 'Clear the previous story first'), 'warn'); return false; }
+  STORY_UI.camp = c;
+  STORY_UI.anim = null;
+  try { Sound.ui(); } catch (e) {}
+  renderStory();
+  const read = acc.story && acc.story.read && acc.story.read[c];
+  if (!read) {
+    acc.story.read = acc.story.read || {};
+    acc.story.read[c] = true;
+    saveDB();
+    openStoryBook(c);
+  }
+  return true;
 }
 function openStory(opts) {
   const acc = currentAccount();
@@ -24796,10 +26630,12 @@ function openStory(opts) {
   if (tutLocked()) { try { Sound.deny(); } catch (e) {} toast(tutLockText(), 'warn'); return false; }
   STORY_UI.open = true;
   STORY_UI.from = (G.phase === 'lobby' ? 'lobby' : 'home');
+  STORY_UI.camp = null;
+  STORY_UI.anim = null;
   try { Sound.ui(); } catch (e) {}
   showScreen('story');
   renderStory();
-  if (!opts || opts.book !== false) openStoryBook();
+  if (opts && opts.camp !== undefined && opts.camp !== null) enterStoryCampaign(opts.camp | 0);
   return true;
 }
 function closeStory() {
@@ -24813,7 +26649,9 @@ function closeStory() {
 }
 function storyNextTarget(pIdx, stage) {
   if (stage < STORY_STAGE_COUNT) return { p: pIdx, s: stage + 1 };
-  if (pIdx + 1 < STORY_PLANETS.length) return { p: pIdx + 1, s: 1 };
+  const p = STORY_PLANETS[pIdx];
+  const camp = p ? STORY_CAMPAIGNS[p.camp] : null;
+  if (camp && p.local + 1 < camp.planets.length) return { p: pIdx + 1, s: 1 };
   return null;
 }
 function launchStoryStage(pIdx, stage, opts) {
@@ -24856,12 +26694,12 @@ function startStoryStage() {
     state: 'break', breakT: 1.5, pending: [], bossSpawned: false,
     t: 0, coins: 0, lowHp: false, half: false, dead: false, cleared: false
   };
-  G.wave = 1 + pIdx * 2 + (stage - 1);
+  G.wave = 1 + planet.local * 2 + planet.camp + (stage - 1);
   G.player.maxHp = 120 + G.hpLv * 30 + currentArmorBonus();
   G.player.hp = G.player.maxHp;
   G.invuln = 1.6;
   radioClear();
-  const title = I18N.L('스테이지 ' + (pIdx + 1) + '-' + stage, 'STAGE ' + (pIdx + 1) + '-' + stage);
+  const title = I18N.L('스테이지 ' + (planet.local + 1) + '-' + stage, 'STAGE ' + (planet.local + 1) + '-' + stage);
   showBanner(I18N.L(planet.nameKo, planet.nameEn) + ' · ' + title);
   bigMsg(title + (plan.boss ? I18N.L(' · 보스', ' · BOSS') : ''), 1900);
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), planet.radio.briefKo[0], planet.radio.briefEn[0], 5.2);
@@ -24899,6 +26737,7 @@ function updateStory(dt) {
   const S = G.story;
   if (!S || G.mode !== 'story' || G.phase !== 'playing') return;
   S.t += dt;
+  if (S.finishHold > 0) { S.finishHold -= dt; return; }
   if (S.state === 'break') {
     S.breakT -= dt;
     if (S.breakT <= 0) storyBeginWave();
@@ -24943,9 +26782,9 @@ function updateStoryHUD() {
   const wv = Math.min(S.waves, Math.max(1, S.wave + 1));
   const alive = G.enemies.filter((e) => e.alive).length + S.pending.length;
   setTxt(hudE('centerLabel'), I18N.L('스테이지', 'STAGE'));
-  setTxt(hudE('centerVal'), (S.p + 1) + '-' + S.s);
+  setTxt(hudE('centerVal'), (storyLocalOf(S.p) + 1) + '-' + S.s);
   setTxt(hudE('centerSub'), I18N.L('웨이브 ' + wv + '/' + S.waves + ' · 적 ' + alive, 'Wave ' + wv + '/' + S.waves + ' · Enemies ' + alive));
-  setTxt(hudE('subVal'), I18N.L('처치 · 스테이지 ' + (S.p + 1) + '-' + S.s, 'Kills · Stage ' + (S.p + 1) + '-' + S.s));
+  setTxt(hudE('subVal'), I18N.L('처치 · 스테이지 ' + (storyLocalOf(S.p) + 1) + '-' + S.s, 'Kills · Stage ' + (storyLocalOf(S.p) + 1) + '-' + S.s));
 }
 function storyStageClear() {
   const S = G.story;
@@ -24957,8 +26796,10 @@ function storyStageClear() {
   addMoney(STORY_CLEAR_COIN);
   G.runMoney += STORY_CLEAR_COIN;
   S.coins += STORY_CLEAR_COIN;
-  const beforeAll = storyAllClear(acc);
-  markStoryClear(acc, S.p, S.s);
+  const camp = STORY_CAMPAIGNS[planet.camp];
+  const campBefore = storyCampAllClear(acc, planet.camp);
+  const res = markStoryClear(acc, S.p, S.s) || { granted: [], campCleared: false };
+  const campAfter = storyCampAllClear(acc, planet.camp);
   const afterAll = storyAllClear(acc);
   STORY_UI.anim = { p: S.p, from: Math.max(0, S.s - 1), to: Math.min(STORY_STAGE_COUNT - 1, S.s) };
   if (acc) { acc.plays = (acc.plays || 0) + 1; acc.kills = (acc.kills || 0) + G.kills; }
@@ -24968,12 +26809,12 @@ function storyStageClear() {
   G.phase = 'storyEnd';
   G.lastResult = {
     mode: 'story', map: planet.id, stage: S.s, planet: S.p, kills: G.kills, score: G.score,
-    shots: G.shots, hits: G.hits, money: G.runMoney, cleared: true, died: false, allClear: afterAll, beforeAll
+    shots: G.shots, hits: G.hits, money: G.runMoney, cleared: true, died: false, allClear: afterAll, campCleared: res.campCleared, beforeAll: campBefore, campAfter: campAfter
   };
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), planet.radio.clearKo, planet.radio.clearEn, 4.6);
   RADIO.hold = 0;
-  showStoryEnd('clear', { planet, S, allClear: afterAll, beforeAll });
-  if (afterAll) Sound.finish(); else Sound.waveClear();
+  showStoryEnd('clear', { planet, S, allClear: afterAll, campCleared: res.campCleared, granted: res.granted || [], campBefore: campBefore, campAfter: campAfter });
+  if (afterAll || res.campCleared) Sound.finish(); else Sound.waveClear();
 }
 function storyGameOver() {
   const S = G.story;
@@ -25004,21 +26845,24 @@ function showStoryEnd(kind, info) {
   const cleared = kind === 'clear';
   const ttl = $('#seTitle');
   if (ttl) {
-    ttl.className = cleared ? (info.allClear ? 'unlock' : 'clear') : 'go';
-    ttl.textContent = cleared ? (info.allClear ? I18N.L('전체 클리어!', 'ALL CLEAR!') : I18N.L('스테이지 클리어!', 'STAGE CLEAR!')) : 'GAME OVER';
+    ttl.className = cleared ? (info.allClear ? 'unlock' : info.campCleared ? 'unlock' : 'clear') : 'go';
+    ttl.textContent = cleared
+      ? (info.allClear ? I18N.L('모든 이야기 클리어!', 'ALL STORIES CLEAR!') : info.campCleared ? I18N.L('이야기 클리어!', 'STORY CLEAR!') : I18N.L('스테이지 클리어!', 'STAGE CLEAR!'))
+      : 'GAME OVER';
   }
   const sub = $('#seSub');
-  if (sub) sub.textContent = I18N.L(planet.nameKo, planet.nameEn) + ' · ' + I18N.L('스테이지 ' + (S.p + 1) + '-' + S.s, 'Stage ' + (S.p + 1) + '-' + S.s) +
+  if (sub) sub.textContent = I18N.L(planet.nameKo, planet.nameEn) + ' · ' + I18N.L('스테이지 ' + (planet.local + 1) + '-' + S.s, 'Stage ' + (planet.local + 1) + '-' + S.s) +
     (S.s === STORY_STAGE_COUNT && cleared ? I18N.L(' · 보스 격파', ' · Boss defeated') : '');
   const line = $('#seLine');
   if (line) {
     if (cleared) {
-      const nxt = storyNextTarget(S.p, S.s);
       line.textContent = info.allClear
-        ? I18N.L('우주 방위대가 모든 행성을 지켜냈습니다! 대마왕 의상을 받았어요.', 'The Defense Force saved every planet! You earned the Overlord outfit.')
-        : (S.s === STORY_STAGE_COUNT
-          ? I18N.L('행성 보스를 격파했습니다. 다음 행성이 열렸어요.', 'Planet boss defeated. The next planet is open.')
-          : I18N.L('다음 스테이지로 진격하세요.', 'Advance to the next stage.'));
+        ? I18N.L('네 개의 이야기를 모두 끝냈습니다! 전설의 장비가 모두 열렸어요.', 'All four stories are complete! Every legendary reward is yours.')
+        : (info.campCleared
+          ? I18N.L('이야기를 완료했습니다! 보상이 해금됐어요.', 'Story complete! The reward is unlocked.')
+          : (S.s === STORY_STAGE_COUNT
+            ? I18N.L('행성 보스를 격파했습니다. 다음 행성이 열렸어요.', 'Planet boss defeated. The next planet is open.')
+            : I18N.L('다음 스테이지로 진격하세요.', 'Advance to the next stage.')));
     } else {
       line.textContent = I18N.L('방위대원이 쓰러졌습니다. 다시 도전하세요.', 'The trooper went down. Try the stage again.');
     }
@@ -25039,19 +26883,26 @@ function showStoryEnd(kind, info) {
   }
   const dmk = $('#seDmk');
   if (dmk) {
-    const unlocked = info.allClear;
+    const unlocked = !!info.campCleared;
     dmk.classList.toggle('hidden', !unlocked);
+    dmk.classList.toggle('secret', unlocked && planet.camp === STORY_FINAL_CAMP);
     if (unlocked) {
       const nm = $('#seDmkName'), ds = $('#seDmkDesc');
-      if (nm) nm.textContent = I18N.L('대마왕 의상 해금!', 'Overlord outfit unlocked!');
-      if (ds) ds.textContent = I18N.L('옷 상점에서 장착하면 최대 체력 +30', 'Equip it in the wardrobe for +30 Max HP');
+      const camp = STORY_CAMPAIGNS[planet.camp];
+      const rewardName = camp ? (camp.secret ? I18N.L(STORY_WEAPON.name, STORY_WEAPON.en) : I18N.L(camp.rewardKo, camp.rewardEn)) : '';
+      if (nm) nm.textContent = planet.camp === STORY_FINAL_CAMP
+        ? I18N.L('비밀 보상 해금! — ' + rewardName, 'SECRET REWARD UNLOCKED! — ' + rewardName)
+        : I18N.L('이야기 보상 해금! — ' + rewardName, 'STORY REWARD UNLOCKED! — ' + rewardName);
+      if (ds) ds.textContent = planet.camp === STORY_FINAL_CAMP
+        ? I18N.L('무기고에서 장착할 수 있습니다. 오버로드의 힘이 당신 것입니다.', 'Equip it in your loadout. The Overlord\'s power is yours.')
+        : I18N.L('옷장에서 장착할 수 있습니다.', 'Equip it in the wardrobe.');
     }
   }
   const nextBtn = $('#seNext');
   const nxt = cleared ? storyNextTarget(S.p, S.s) : null;
   if (nextBtn) {
     nextBtn.classList.toggle('hidden', !nxt);
-    nextBtn.textContent = nxt ? I18N.L('다음 스테이지 (' + (nxt.p + 1) + '-' + nxt.s + ')', 'Next stage (' + (nxt.p + 1) + '-' + nxt.s + ')') : I18N.L('다음 스테이지', 'Next stage');
+    nextBtn.textContent = nxt ? I18N.L('다음 스테이지 (' + (storyLocalOf(nxt.p) + 1) + '-' + nxt.s + ')', 'Next stage (' + (storyLocalOf(nxt.p) + 1) + '-' + nxt.s + ')') : I18N.L('다음 스테이지', 'Next stage');
     nextBtn.dataset.next = nxt ? (nxt.p + ':' + nxt.s) : '';
   }
   const retry = $('#seRetry'); if (retry) retry.textContent = I18N.L('다시 도전', 'RETRY');
@@ -25063,9 +26914,26 @@ function showStoryEnd(kind, info) {
   if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
 }
 function bindStoryUI() {
+  /* 최종 보스 QTE — 스페이스 연타 (모바일은 연타 버튼) */
+  if (!window.__finalQteKeys) {
+    window.__finalQteKeys = true;
+    window.addEventListener('keydown', (e) => {
+      if (FINAL.phase !== 'qte') return;
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+        e.preventDefault(); e.stopPropagation(); finalQtePress();
+      }
+    }, true);
+    const tap = $('#qTap');
+    if (tap) {
+      const hit = (e) => { e.preventDefault(); e.stopPropagation(); finalQtePress(); };
+      tap.addEventListener('pointerdown', hit);
+      tap.addEventListener('touchstart', hit, { passive: false });
+    }
+  }
   const openers = ['#homeStoryBtn', '#storyBtn'];
   openers.forEach((sel) => { const b = $(sel); if (b) b.addEventListener('click', () => openStory()); });
   const x = $('#storyClose'); if (x) x.addEventListener('click', () => closeStory());
+  const bk = $('#storyBack'); if (bk) bk.addEventListener('click', () => { STORY_UI.camp = null; renderStory(); try { Sound.ui(); } catch (e) {} });
   /* v7.14 튜토리얼 건너뛰기 */
   const ts = $('#tutSkip'); if (ts) ts.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} tutFinish(true); });
   /* v7.13 — 옛날 책 오프닝: 스킵·다음 장·페이지 클릭·키보드 */
@@ -25104,9 +26972,9 @@ function refreshStoryButtons() {
   const a = $('#homeStoryProg'); if (a) a.textContent = txt;
   const b = $('#storyProgLobby'); if (b) b.textContent = txt;
   const t = $('#homeStorySub');
-  if (t) t.textContent = I18N.L('5행성 × 5스테이지 · 보스 5종 · 대마왕 의상', '5 planets × 5 stages · 5 bosses · Overlord outfit');
+  if (t) t.textContent = I18N.L('4개 이야기 · 25행성 125스테이지 · 모자·몸통·바지·???', '4 stories · 25 planets · 125 stages · helm · chest · legs · ???');
   const tt = $('#homeStoryTitle');
-  if (tt) tt.textContent = I18N.L('스토리 모드 · 우주 방위대', 'Story Mode · Space Defense Force');
+  if (tt) tt.textContent = I18N.L('스토리 모드 · 4개 캠페인', 'Story Mode · 4 Campaigns');
   const st = $('#storyTx'); if (st) st.textContent = I18N.L('스토리', 'STORY');
   const label = I18N.L('스토리 모드', 'Story Mode');
   ['#homeStoryBtn', '#storyBtn'].forEach((sel) => {
@@ -25119,6 +26987,7 @@ function refreshStoryButtons() {
 
 /* ---------------- START / END ---------------- */
 function clearMatchEntities() {
+  try { resetFinalBoss(); } catch (e) {}
   G.cut = null;
   G.spec = null;
   try { clearSpectate(); } catch (e) {}
@@ -26256,7 +28125,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.14';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.15';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -26395,6 +28264,13 @@ function updateGame(dt) {
     camera.position.y += rand(-1, 1) * G.shake * 0.045;
     camera.rotation.z = rand(-1, 1) * G.shake * 0.02;
   } else camera.rotation.z = 0;
+  if (FINAL.on) finalCamera(dt);
+  if (window.__shotCam) {
+    const sc = window.__shotCam;
+    camera.position.set(sc[0], sc[1], sc[2]);
+    camera.lookAt(sc[3], sc[4], sc[5]);
+    if (sc[6]) { camera.fov = sc[6]; camera.updateProjectionMatrix(); }
+  }
   updateHUD();
 }
 function render() {
@@ -26669,7 +28545,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.14',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.15',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.8 검증용 — 아바타를 큰 화면에 단독 렌더해 옷·질감을 눈으로 확인한다 */
   studio(o) {
@@ -27295,6 +29171,93 @@ window.__fps = {
     const el = $('#lowSpecTip');
     return { shown: el ? el.classList.contains('show') : false, off: LOWTIP.off, hidden: LOWTIP.hidden,
       text: ($('#lowSpecTx') || {}).textContent || '', box: el ? (() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; })() : null };
+  },
+  /* v7.15 — 캠페인 · 최종 보스 검증 */
+  storyCamps() {
+    const acc = currentAccount();
+    const html = document.body ? document.body.innerHTML : '';
+    return {
+      camps: STORY_CAMPAIGNS.map((c, i) => ({ idx: i, id: c.id, name: I18N.L(c.nameKo, c.nameEn), planets: c.planets.length,
+        stages: storyCampStages(i), cleared: storyCampClearedCount(acc, i), all: storyCampAllClear(acc, i), unlocked: storyCampUnlocked(acc, i),
+        reward: I18N.L(c.rewardKo, c.rewardEn), slot: c.rewardSlot, secret: !!c.secret })),
+      total: storyClearedCount(acc), allClear: storyAllClear(acc), screenCamp: STORY_UI.camp, open: STORY_UI.open,
+      cards: $$('#storyList .campCard').length, secretMarks: $$('#storyList .ccReward b.secret').length,
+      planets: $$('#storyList .pCard').length, nodes: $$('#storyList .stNode').length,
+      back: $('#storyBack') ? !$('#storyBack').classList.contains('hidden') : null,
+      hpText: /(대마왕|Overlord)[^<>]{0,40}\+30|\+30[^<>]{0,20}(Max HP|최대 체력)/.test(html),
+      rewardText: ($('#storyFoot') || {}).textContent || '',
+      money: acc ? acc.money : 0, weapons: acc ? (acc.owned || []).slice() : [], outfits: acc ? (acc.ownedOutfits || []).slice() : []
+    };
+  },
+  storyCampEnter(c) { return enterStoryCampaign(c | 0); },
+  storyGrantStage(p, s2) { const a = currentAccount(); if (!a) return null; const r = markStoryClear(a, p | 0, s2 | 0); return { camp: r.camp, campCleared: r.campCleared, granted: r.granted, total: storyClearedCount(a) }; },
+  armorBonus() { return armorHpBonusFor(currentAccount()); },
+  equipPiece(id) { return equipOutfitPiece(id); },
+  storyCampBack() { STORY_UI.camp = null; renderStory(); return true; },
+  storyBookState() {
+    return { open: STORY_BOOK.open, camp: STORY_BOOK.camp, page: STORY_BOOK.page, pages: (STORY_BOOK.pages || []).length,
+      art: $('#siIll') && $('#siIll').innerHTML ? $('#siIll').innerHTML.length : 0, title: ($('#siTitle') || {}).textContent || '',
+      skip: $('#siSkip') ? getComputedStyle($('#siSkip')).display !== 'none' : false };
+  },
+  storyArtLen(c, p) { return window.STORY_ART ? STORY_ART.build(c | 0, p | 0).length : 0; },
+  finalLaunch() {
+    const idx = STORY_PLANETS.findIndex((p) => p.id === 'overlord');
+    return launchStoryStage(idx, 5, { nowarp: true });
+  },
+  finalState() {
+    const F = FINAL, e = F.e;
+    const b = G.enemies.find((x) => x.final);
+    const el = (id) => $('#' + id);
+    return {
+      on: F.on, phase: F.phase, t: +F.t.toFixed(2), finishT: +F.finishT.toFixed(2),
+      boss: b ? { hp: Math.round(b.hp), max: Math.round(b.maxHp), phase: b.phase, invuln: !!b.invuln, scale: +(b.model ? b.model.scale.x : 0).toFixed(2), alive: b.alive } : null,
+      fps: { x: +(e ? e.pos.x : 0).toFixed(1), y: +(e ? e.pos.y : 0).toFixed(1), z: +(e ? e.pos.z : 0).toFixed(1) },
+      player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(1), +G.player.pos.z.toFixed(1)],
+      hazards: F.hazards.map((h) => h.kind), hazardsN: F.hazards.length,
+      climb: F.climb ? { steps: F.climb.steps.length, topY: +F.climb.topY.toFixed(1), armed: !!F.climb.armed, head: F.climb.head ? [+F.climb.head.x.toFixed(1), +F.climb.head.y.toFixed(1), +F.climb.head.z.toFixed(1)] : null } : null,
+      qte: F.qte ? { gauge: F.qte.gauge, need: F.qte.need, done: !!F.qte.done } : null,
+      ui: { cine: el('finalCine') ? el('finalCine').classList.contains('on') : null, qte: el('qte') ? el('qte').classList.contains('on') : null,
+        hint: el('finalHint') ? el('finalHint').classList.contains('on') : null, bossHud: el('bossHud') ? el('bossHud').classList.contains('on') : null,
+        bossName: el('bossName') ? el('bossName').textContent : '', finalBody: document.body.classList.contains('finalBoss') },
+      cam: [ +camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1) ], fog: scene.fog ? { near: scene.fog.near, far: scene.fog.far } : null, patT: +F.patT.toFixed(2), pattern: F.pattern,
+      banner: (el('waveBanner') || {}).textContent || '', big: (el('bigMsg') || {}).textContent || '',
+      story: G.story ? { p: G.story.p, s: G.story.s, state: G.story.state, alive: G.enemies.filter((x) => x.alive).length, finishHold: G.story.finishHold || 0 } : null,
+      screen: !el('storyEnd').classList.contains('hidden') ? 'storyEnd' : G.phase
+    };
+  },
+  finalHit(n) {
+    const b = G.enemies.find((x) => x.final && x.alive);
+    if (!b) return null;
+    const hp = finalBossHead(b);
+    damageEnemy(b, Number(n) || 0, hp, false, null);
+    return { hp: Math.round(b.hp), phase: b.phase };
+  },
+  finalSetHp(n) { const b = G.enemies.find((x) => x.final && x.alive); if (!b) return null; b.hp = Math.max(1, Math.min(b.maxHp, Number(n) || 1)); return { hp: b.hp, phase: b.phase }; },
+  finalPlace(x, y, z) { G.player.pos.set(x, y, z); G.player.vy = 0; G.player.grounded = false; camera.position.set(x, y + 1.68, z); return { y: G.player.pos.y }; },
+  finalHeadJump() {
+    const F = FINAL; if (!F.climb || !F.climb.head) return false;
+    const h = F.climb.head;
+    G.player.pos.set(h.x, h.y + 0.1, h.z); G.player.vy = 0; G.player.grounded = true;
+    G.player.vy = JUMP_V; G.player.grounded = false;
+    return finalBossJumpPlayer();
+  },
+  finalMash(n, force) {
+    if (force && FINAL.qte && FINAL.phase === 'qte') {
+      FINAL.qte.gauge = Math.min(FINAL.qte.need, FINAL.qte.gauge + (Number(n) || 1));
+      drawQte();
+      if (FINAL.qte.gauge >= FINAL.qte.need) finalQteComplete();
+      return FINAL.qte.gauge;
+    }
+    let k = 0; for (let i = 0; i < (n || 1); i++) if (finalQtePress()) k++; return FINAL.qte ? FINAL.qte.gauge : 0;
+  },
+  finalJumpBoss() { return finalBossJumpPlayer(); },
+  shotCam(x, y, z, tx, ty, tz, fov) { window.__shotCam = (x === undefined ? null : [x, y, z, tx, ty, tz, fov || 0]); return window.__shotCam; },
+  finalModelInfo() {
+    const b = G.enemies.find((x) => x.final);
+    if (!b || !b.model) return null;
+    const meshes = [];
+    b.model.traverse((o) => { if (o.isMesh) meshes.push({ g: o.geometry.type, c: o.material && o.material.color ? '#' + o.material.color.getHexString() : '', e: o.material && o.material.emissive ? o.material.emissive.getHexString() : '' }); });
+    return { count: meshes.length, scale: +b.model.scale.x.toFixed(2), types: Array.from(new Set(meshes.map((m) => m.g))), sample: meshes.slice(0, 6) };
   },
   storySkipBook() { return closeStoryBook(); },
   storyWarpStart(p, s, dur) { if (dur) WARP.dur = Number(dur) || 1.7; playStoryWarp(p | 0, s | 0, null); return { open: WARP.open, dur: WARP.dur }; },
