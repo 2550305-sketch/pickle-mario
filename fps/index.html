@@ -22702,7 +22702,9 @@ function finalShadowStrike() {
   spots.forEach((sp, idx) => {
     const x = clamp(sp.x, -world.def.bounds.x + 3, world.def.bounds.x - 3);
     const z = clamp(sp.z, -world.def.bounds.z + 3, world.def.bounds.z - 3);
-    const gy = getGroundHeightAt(x, z, 0.6);
+    let gy = getGroundHeightAt(x, z, 0.6);
+    /* 플레이어가 발판 위에 있을 때 장판이 바닥 밑으로 내려가지 않게 */
+    if (Math.abs(x - px) < 7 && Math.abs(z - pz) < 7) gy = Math.max(gy, G.player.pos.y);
     const r = 3.1;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 30), new THREE.MeshBasicMaterial({ color: 0x0a0006, transparent: true, opacity: 0.0, depthWrite: false }));
     disc.rotation.x = -Math.PI / 2; disc.position.set(x, gy + 0.04, z);
@@ -22710,7 +22712,9 @@ function finalShadowStrike() {
     const rim = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, 30), new THREE.MeshBasicMaterial({ color: 0xff3d2d, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
     rim.rotation.x = -Math.PI / 2; rim.position.set(x, gy + 0.06, z);
     scene.add(rim);
-    F.hazards.push({ kind: 'shadow', x, z, y: gy, r, t: 0, warn: 1.5 + idx * 0.12, disc, rim, hit: false });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.7, 16, 22, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, opacity: 0.05, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    beam.position.set(x, gy + 8, z); scene.add(beam);
+    F.hazards.push({ kind: 'shadow', x, z, y: gy, r, t: 0, warn: 1.5 + idx * 0.12, disc, rim, beam, hit: false });
   });
   if (!F.fired) { F.fired = true; showBanner(I18N.L('그림자를 보세요!', 'WATCH THE SHADOW!')); }
 }
@@ -22757,6 +22761,10 @@ function updateFinalHazards(dt) {
       if (h.rim) {
         h.rim.material.opacity = 0.55 + Math.sin(h.t * 18) * 0.3;
         h.rim.scale.setScalar(0.9 + k * 0.1);
+      }
+      if (h.beam) {
+        h.beam.material.opacity = 0.04 + k * 0.14;
+        h.beam.scale.set(1 + k * 0.15, 1, 1 + k * 0.15);
       }
       if (!h.hit && h.t >= h.warn) {
         h.hit = true;
@@ -22885,6 +22893,8 @@ function finalClearHazard(h) {
   if (h.disc) { scene.remove(h.disc); disposeObject(h.disc); }
   if (h.rim) { scene.remove(h.rim); disposeObject(h.rim); }
   if (h.mesh) { scene.remove(h.mesh); disposeObject(h.mesh); }
+  if (h.beam) { scene.remove(h.beam); disposeObject(h.beam); }
+  if (h.pillar) { scene.remove(h.pillar.mesh); disposeObject(h.pillar.mesh); }
 }
 /* ---- QTE ---- */
 function startFinalQTE() {
@@ -29222,7 +29232,8 @@ window.__fps = {
       ui: { cine: el('finalCine') ? el('finalCine').classList.contains('on') : null, qte: el('qte') ? el('qte').classList.contains('on') : null,
         hint: el('finalHint') ? el('finalHint').classList.contains('on') : null, bossHud: el('bossHud') ? el('bossHud').classList.contains('on') : null,
         bossName: el('bossName') ? el('bossName').textContent : '', finalBody: document.body.classList.contains('finalBoss') },
-      cam: [ +camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1) ], fog: scene.fog ? { near: scene.fog.near, far: scene.fog.far } : null, patT: +F.patT.toFixed(2), pattern: F.pattern,
+      cam: [ +camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1) ],
+      hazInfo: F.hazards.map((h) => ({ k: h.kind, x: +h.x.toFixed(1), z: +h.z.toFixed(1), t: +h.t.toFixed(2), op: h.disc ? +h.disc.material.opacity.toFixed(2) : null, r: h.r })), fog: scene.fog ? { near: scene.fog.near, far: scene.fog.far } : null, patT: +F.patT.toFixed(2), pattern: F.pattern,
       banner: (el('waveBanner') || {}).textContent || '', big: (el('bigMsg') || {}).textContent || '',
       story: G.story ? { p: G.story.p, s: G.story.s, state: G.story.state, alive: G.enemies.filter((x) => x.alive).length, finishHold: G.story.finishHold || 0 } : null,
       screen: !el('storyEnd').classList.contains('hidden') ? 'storyEnd' : G.phase
