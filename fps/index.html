@@ -23751,6 +23751,13 @@ function refreshStoryButtons() {
   const tt = $('#homeStoryTitle');
   if (tt) tt.textContent = I18N.L('스토리 모드 · 우주 방위대', 'Story Mode · Space Defense Force');
   const st = $('#storyTx'); if (st) st.textContent = I18N.L('스토리', 'STORY');
+  const label = I18N.L('스토리 모드', 'Story Mode');
+  ['#homeStoryBtn', '#storyBtn'].forEach((sel) => {
+    const b = $(sel);
+    if (!b) return;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('title', I18N.L('스토리 모드 (Story Mode)', 'Story Mode'));
+  });
 }
 
 /* ---------------- START / END ---------------- */
