@@ -22836,7 +22836,10 @@ function startFinalClimb(e) {
     mesh.position.set(x, y - 0.21, z);
     mesh.rotation.y = -a;
     scene.add(mesh);
-    const rune = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 0.14), MAT.glow(0x38e8ff, 0.9));
+    const rune = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.07, 0.5), MAT.glow(0x7df6ff, 1));
+    const edge1 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.06, 0.1), MAT.glow(0x7df6ff, 0.8));
+    edge1.position.set(x, y + 0.02, z - 1.65); edge1.rotation.y = -a; scene.add(edge1);
+    const edge2 = edge1.clone(); edge2.position.z = z + 1.65; scene.add(edge2);
     rune.position.set(x, y + 0.01, z); rune.rotation.y = -a; scene.add(rune);
     const col = { minX: x - 2.2, maxX: x + 2.2, minY: y - 0.42, maxY: y, minZ: z - 1.7, maxZ: z + 1.7, cx: x, cz: z, w: 4.4, h: 0.42, d: 3.4 };
     world.colliders.push(col);
@@ -29252,6 +29255,12 @@ window.__fps = {
   },
   finalJumpBoss() { return finalBossJumpPlayer(); },
   shotCam(x, y, z, tx, ty, tz, fov) { window.__shotCam = (x === undefined ? null : [x, y, z, tx, ty, tz, fov || 0]); return window.__shotCam; },
+  climbInfo() {
+    const C = FINAL.climb; if (!C) return null;
+    const st = C.steps[0], mid = C.steps[10], hd = C.head;
+    return { n: C.steps.length, s0: [st.x, st.y, st.z], inScene: !!(st.mesh && st.mesh.parent), visible: st.mesh ? st.mesh.visible : null,
+      mid: [mid.x, mid.y, mid.z], head: [hd.x, hd.y, hd.z], headInScene: !!(hd.mesh && hd.mesh.parent), topY: C.topY };
+  },
   finalModelInfo() {
     const b = G.enemies.find((x) => x.final);
     if (!b || !b.model) return null;
