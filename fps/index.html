@@ -26092,6 +26092,7 @@ function tutStart(force) {
   TUT.hits0 = TRAIN.hits;
   renderTut();
   const el = $('#tut'); if (el) el.classList.remove('hidden');
+  try { refreshLowSpecTip(); } catch (e) {}
   try { Sound.ui(); } catch (e) {}
   try { toast(I18N.L('기본 훈련을 시작합니다 — 5단계', 'Basic training — 5 steps'), 'good'); } catch (e) {}
   return true;
@@ -26121,6 +26122,7 @@ function tutFinish(skipped) {
     try { cloudSaveNow(acc); } catch (e) {}
   }
   const el = $('#tut'); if (el) el.classList.add('hidden');
+  try { refreshLowSpecTip(); } catch (e) {}
   applyTutLocks();
   try { leaveTrainingRoomToHall(); } catch (e) {}
   try { toast(skipped ? I18N.L('튜토리얼을 건너뛰었어요 — 스토리·미션 해금', 'Tutorial skipped — story & missions unlocked')
@@ -26208,6 +26210,7 @@ function lobbySlide() {
 const LOWTIP = { off: false, hidden: false, loaded: false };
 function lowTipVisible() {
   if (LOWTIP.off || LOWTIP.hidden) return false;
+  if (TUT.active) return false;                       /* 튜토리얼 카드와 겹치지 않게 */
   if (SETTINGS && SETTINGS.lowSpec) return false;
   return G.phase === 'home' || G.phase === 'lobby';
 }
