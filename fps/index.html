@@ -1207,7 +1207,8 @@
   #tutAsk.hidden{display:none;}
   #tutAsk .taCard{width:min(430px,92vw);padding:20px 22px 18px;border-radius:18px;border:1px solid rgba(125,240,255,.5);
     background:linear-gradient(155deg,rgba(10,26,42,.98),rgba(4,10,20,.99));box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 50px rgba(56,232,255,.18);
-    animation:ssIn .4s cubic-bezier(.2,1.2,.3,1) both;}
+    /* 애니메이션이 멈춰도 카드가 보이도록 기본 상태를 불투명으로 둔다 */
+    animation:ssIn .4s cubic-bezier(.2,1.2,.3,1);}
   #tutAsk .taKick{font-size:9px;letter-spacing:.4em;font-weight:900;color:#7df0ff;}
   #tutAsk h3{margin:6px 0 8px;font-size:19px;font-weight:900;color:#eafcff;}
   #tutAsk p{margin:0 0 16px;font-size:12px;line-height:1.65;color:#b9d6ec;font-weight:700;}
@@ -1324,7 +1325,7 @@
     border:1px solid rgba(255,209,102,.6);background:linear-gradient(155deg,rgba(28,16,46,.97),rgba(10,8,20,.98));
     box-shadow:0 0 0 2px rgba(255,209,102,.16),0 24px 70px rgba(0,0,0,.7),0 0 60px rgba(255,180,90,.25);
     animation:ssIn .45s cubic-bezier(.2,1.2,.3,1) both;}
-  @keyframes ssIn{from{opacity:0;transform:translateY(14px) scale(.96);}to{opacity:1;transform:none;}}
+  @keyframes ssIn{from{transform:translateY(12px) scale(.97);}to{transform:none;}}
   #storySpot .ssKick{font-size:9.5px;letter-spacing:.42em;font-weight:900;color:#ffd166;}
   #storySpot h3{margin:5px 0 8px;font-size:19px;font-weight:900;color:#fff6dc;letter-spacing:.01em;}
   #storySpot p{margin:0 0 10px;font-size:12.5px;line-height:1.7;color:#d9e2f2;font-weight:700;}
