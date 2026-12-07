@@ -106,7 +106,7 @@
   .kf19.crit{border-color:rgba(255,209,102,.75);box-shadow:0 0 20px rgba(255,209,102,.28);color:#fff3cf;}
   .kf19.multi{border-color:rgba(255,61,127,.8);box-shadow:0 0 22px rgba(255,61,127,.3);}
   @keyframes kf19in{0%{transform:translateX(18px)}100%{transform:none}}
-  /* v7.24 — 피격 방향: 순수 빨간 한 덩어리(양끝 날카로운 초승달 호 + 가운데 화살촉) */
+  /* v7.24→7.25 — 피격 방향: 순수 빨간 한 덩어리, 호 두께 11.5(기존 26의 절반 이하) 슬림 초승달 + 가운데 화살촉 */
   #dmgDir19{position:fixed;left:50%;top:50%;width:258px;height:258px;margin:-129px 0 0 -129px;z-index:10;pointer-events:none;opacity:0;
     transition:opacity .32s;transform:rotate(var(--rot,0deg));}
   #dmgDir19.on{opacity:1;transition:opacity .05s;}
@@ -2382,12 +2382,37 @@ body.touch #closetBtn{padding:8px 12px}
   .stNode.next{box-shadow:0 0 0 3px rgba(255,209,102,.5),0 0 22px rgba(255,209,102,.45);border-color:#ffd166;color:#fff3cf;}
   .stNode.locked{opacity:.38;cursor:not-allowed;}
   .stNode:active:not(.locked){transform:scale(.94);}
-  .pathAvatar{position:absolute;top:-10px;left:6%;z-index:3;transition:left .95s cubic-bezier(.35,.05,.35,1);pointer-events:none;}
-  .pathAvatar .paBody{width:30px;height:36px;transform:translateX(-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));}
-  .pathAvatar.walk .paBody{animation:paWalk .32s steps(2,end) infinite;}
-  @keyframes paWalk{0%{transform:translateX(-50%) translateY(0) rotate(-3deg)}100%{transform:translateX(-50%) translateY(-3px) rotate(3deg)}}
-  .pathAvatar .paTag{position:absolute;left:calc(50% + 15px);top:9px;white-space:nowrap;font-size:8px;font-weight:900;
-    letter-spacing:.08em;color:#ffe9ae;text-shadow:0 1px 3px #000;}
+  /* v7.25 — 월드맵 아바타: 관절·헬멧/바이저·갑주·소총·발광 망토가 살아 있는 우주 방위대원 모형
+     · 대기: 숨쉬는 상하 흔들림 + 망토 펄럭임 + 바이저/코어/추진기 발광
+     · 걷기(.walk): 다리 관절 교대 스윙 + 망토가 더 크게 펄럭인다 */
+  .pathAvatar{position:absolute;top:-8px;left:6%;z-index:4;pointer-events:none;
+    transition:left .95s cubic-bezier(.35,.05,.35,1),top .95s cubic-bezier(.35,.05,.35,1);}
+  .pathAvatar .paBody{width:46px;height:auto;display:block;transform:translateX(-50%);overflow:visible;
+    filter:drop-shadow(0 6px 8px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(56,232,255,.25));}
+  .pathAvatar .paIdleG{transform-box:fill-box;transform-origin:50% 100%;animation:paBob 3.2s ease-in-out infinite;}
+  @keyframes paBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+  .pathAvatar .paCape{transform-box:fill-box;transform-origin:50% 0%;animation:paCapeSway 3.6s ease-in-out infinite;}
+  @keyframes paCapeSway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.9deg)}}
+  .pathAvatar .paLegL,.pathAvatar .paLegR{transform-box:fill-box;transform-origin:50% 0%;}
+  .pathAvatar.walk .paLegL{animation:paLegA .42s ease-in-out infinite alternate;}
+  .pathAvatar.walk .paLegR{animation:paLegB .42s ease-in-out infinite alternate;}
+  @keyframes paLegA{from{transform:rotate(-19deg)}to{transform:rotate(21deg)}}
+  @keyframes paLegB{from{transform:rotate(19deg)}to{transform:rotate(-21deg)}}
+  .pathAvatar.walk .paIdleG{animation:paBobWalk .21s ease-in-out infinite alternate;}
+  @keyframes paBobWalk{from{transform:translateY(0)}to{transform:translateY(-2.1px)}}
+  .pathAvatar.walk .paCape{animation:paCapeWalk .55s ease-in-out infinite alternate;}
+  @keyframes paCapeWalk{from{transform:rotate(-4.5deg)}to{transform:rotate(3deg)}}
+  .pathAvatar .paGlowPulse{animation:paGlowPulse 2.4s ease-in-out infinite;}
+  @keyframes paGlowPulse{0%,100%{opacity:.5}50%{opacity:1}}
+  .pathAvatar .paThrust{animation:paThrust .5s steps(2,end) infinite;}
+  @keyframes paThrust{0%{opacity:.4;transform:scaleY(.8)}100%{opacity:1;transform:scaleY(1.18)}}
+  .pathAvatar .paScan{animation:paScan 3.4s ease-in-out infinite;}
+  @keyframes paScan{0%,100%{opacity:.25}50%{opacity:.9}}
+  @media (prefers-reduced-motion: reduce){
+    .pathAvatar *{animation:none !important;}
+  }
+  .pathAvatar .paTag{position:absolute;left:calc(50% + 22px);top:2px;white-space:nowrap;font-size:9px;font-weight:900;
+    letter-spacing:.08em;color:#ffe9ae;text-shadow:0 1px 4px #000,0 0 10px rgba(255,209,102,.45);}
   .pCard.lockedPlanet{opacity:.72;}
   .pLock{margin-left:auto;font-size:9.5px;font-weight:900;color:#ffb0c0;}
 
@@ -4829,6 +4854,8 @@ const Sound = (() => {
     try { if (bgmOut) bgmOut.gain.value = bv; } catch (e) {}
     try { if (bossOut) bossOut.gain.value = bv * 0.92; } catch (e) {}
     try { if (vicOut) vicOut.gain.value = bv * 0.9; } catch (e) {}
+    try { if (musicBusNode) musicBusNode.gain.value = bv; } catch (e) {}
+    try { musicFallbackVolume(); } catch (e) {}
     try { if (sfxBus) sfxBus.gain.value = sv; } catch (e) {}
   }
   const BGM_STEP = 60 / 96 / 4;                     // 96BPM 16분음표
@@ -5228,46 +5255,32 @@ const Sound = (() => {
       bossNext += sd;
     }
   }
-  /** 보스 BGM 시작/정지 · level 1=보통 보스, 2=최종 보스 페이즈 2 */
+  /** 보스 BGM — 실제 MP3 로 재생한다 · level 1=일반 보스, 2=10-5 최종 보스 페이즈 2
+      · 듀얼(1:1·2:2·온라인 대전)에서는 전투 BGM 을 쓰지 않으므로 보스곡도 울리지 않는다
+      · 끄면 진행 중인 경기에서는 일반 전투 BGM 으로 자연스럽게 돌아간다 */
+  function inDuelNow() {
+    try { return typeof G !== 'undefined' && !!G && (G.mode === 'bot_duel' || G.mode === 'online_duel'); } catch (e) { return false; }
+  }
   function bossBgm(on, level) {
     try {
       if (on) {
-        if (!ctx) init();
-        if (!ctx) return false;
-        const lv = level === 2 ? 2 : 1;
-        bossBusNode();
-        if (!bossOn || bossLevel !== lv) {
-          bossStep = 0;
-          bossNext = ctx.currentTime + 0.08;
-          bossGainTo(1, bossOn ? 0.5 : 0.9);
-        }
-        bossOn = true; bossLevel = lv; bossPaused = false;
-        if (!bossTimer) bossTimer = setInterval(bossTick, 120);
-        return true;
+        if (inDuelNow()) return false;
+        const ok = musicPlay(level === 2 ? 'final' : 'boss', 0.9);
+        bossOn = !!ok; bossLevel = level === 2 ? 2 : 1; bossPaused = false;
+        return ok;
       }
       bossOn = false; bossPaused = false;
-      if (bossTimer) { clearInterval(bossTimer); bossTimer = null; }
-      bossGainTo(0.0001, 0.4);
-      return false;
+      if (typeof G !== 'undefined' && G && G.phase === 'playing' && !inDuelNow()) return musicPlay('world', 0.9);
+      return musicStopAll(0.7);
     } catch (e) { return false; }
   }
-  /** 일시정지·재개 — 타이머를 세우고 페이드만 다룬다(음악이 이어지지 않게) */
+  /** 일시정지·재개 — 어떤 BGM 이 울리고 있든 함께 세우고 이어서 재생한다 */
   function bossBgmPause(p) {
-    if (!bossOn) { bossPaused = !!p; return false; }
     bossPaused = !!p;
-    if (bossPaused) {
-      if (bossTimer) { clearInterval(bossTimer); bossTimer = null; }
-      bossGainTo(0.0001, 0.22);
-    } else {
-      if (ctx) bossNext = ctx.currentTime + 0.06;
-      bossGainTo(1, 0.5);
-      if (!bossTimer) bossTimer = setInterval(bossTick, 120);
-    }
-    return bossPaused;
+    return musicPauseAll(p);
   }
   /* ============================================================
-     v7.23 — 승리(VICTORY / STAGE CLEAR) 가벼운 바이올린 선율
-       활 소리(사인·톱니 + 비브라토 + 활 잡음)로 노래하고, 피치카토가 경쾌하게 받친다
+     v7.25 — 승리(VICTORY / STAGE CLEAR) 2음 화음 팡파레 (실제 MP3 1회 재생)
      ============================================================ */
   let vicOut = null, vicNotes = 0, vicLast = 0;
   function vicBusNode() {
@@ -5278,70 +5291,20 @@ const Sound = (() => {
     }
     return vicOut;
   }
-  function violinNote(when, freq, dur, vol) {
-    if (!ctx || muted) return;
-    const bus = vicBusNode();
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.1;
-    lp.frequency.setValueAtTime(Math.min(5600, freq * 5.2), when);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), when + 0.055);
-    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol * 0.8), when + dur * 0.55);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    lp.connect(g); g.connect(bus);
-    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, when);
-    const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.setValueAtTime(freq * 1.0035, when);
-    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 5.4;
-    const lg = ctx.createGain(); lg.gain.value = freq * 0.0055;
-    lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
-    o1.connect(lp); o2.connect(lp);
-    const bow = ctx.createBufferSource(); bow.buffer = noiseBuf;
-    const bf = ctx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(6000, freq * 2.4); bf.Q.value = 2.6;
-    const bg = ctx.createGain();
-    bg.gain.setValueAtTime(0.0001, when);
-    bg.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.12), when + 0.04);
-    bg.gain.exponentialRampToValueAtTime(0.0001, when + Math.min(0.22, dur));
-    bow.connect(bf); bf.connect(bg); bg.connect(bus);
-    o1.start(when); o2.start(when); lfo.start(when); bow.start(when);
-    o1.stop(when + dur + 0.06); o2.stop(when + dur + 0.06); lfo.stop(when + dur + 0.06); bow.stop(when + Math.min(0.24, dur) + 0.06);
-    vicNotes++;
-  }
-  function violinPluck(when, freq, vol) {
-    if (!ctx || muted) return;
-    const bus = vicBusNode();
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(freq, when);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), when + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
-    o.connect(g); g.connect(bus); o.start(when); o.stop(when + 0.25);
-    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, when);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.0001, when);
-    g2.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.4), when + 0.005);
-    g2.gain.exponentialRampToValueAtTime(0.0001, when + 0.12);
-    o2.connect(g2); g2.connect(bus); o2.start(when); o2.stop(when + 0.15);
-    vicNotes++;
-  }
-  const VICTORY_SCORE = [
-    [0, 74, 1], [1, 78, 0.5], [1.5, 81, 1.5], [3, 83, 0.5], [3.5, 81, 0.5], [4, 78, 1],
-    [5, 81, 1], [6, 86, 1.5], [7.5, 85, 0.5], [8, 83, 0.5], [8.5, 81, 0.5], [9, 78, 1],
-    [10, 81, 0.5], [10.5, 83, 0.5], [11, 86, 2]
-  ];
-  const VICTORY_BASS = [[0, 50], [2, 45], [4, 47], [6, 50], [8, 43], [10, 45], [12, 50]];
   function victoryViolin() {
     try {
       if (!ctx) init();
       if (!ctx) return false;
-      const t0 = ctx.currentTime + 0.06;
-      if (performance.now() - vicLast < 1200) return false;
+      if (performance.now() - vicLast < 700) return false;
       vicLast = performance.now();
-      const beat = 60 / 132;
-      VICTORY_SCORE.forEach(([b, n, l]) => violinNote(t0 + b * beat, midiF(n), Math.max(0.16, l * beat * 0.96), 0.13));
-      VICTORY_BASS.forEach(([b, n]) => violinPluck(t0 + b * beat, midiF(n), 0.075));
-      [[0, 62, 66, 69], [4, 59, 62, 66], [8, 55, 59, 62], [12, 62, 66, 69]].forEach(([b, a, c2, d2]) => {
-        [a, c2, d2].forEach((n, i) => violinNote(t0 + b * beat, midiF(n), beat * 1.7, 0.030 - i * 0.004));
-      });
+      musicStopAll(0.25);
+      const t = musicTrack('victory');
+      if (!t) return false;
+      try { t.el.currentTime = 0; } catch (e) {}
+      musicCur = 'victory'; musicStarts++;
+      try { const pr = t.el.play(); if (pr && pr.catch) pr.catch(() => { musicPending = 'victory'; }); } catch (e) {}
+      musicFade(t, MUSIC_LEVEL.victory, 0.06);
+      vicNotes++;
       return true;
     } catch (e) { return false; }
   }
@@ -5423,12 +5386,197 @@ const Sound = (() => {
     o.start(t); o.stop(t + 0.18);
   }
 
+  /* ============================================================
+     v7.25 — 실제 오케스트라 MP3 BGM
+       합성음 대신 실제 MP3 6종을 재생한다.
+       · book   옛날 책(스토리 오프닝)      · boss  일반 보스전(모든 맵·모드)
+       · final  10-5 최종 보스 2페이즈      · world 스토리 지도 + 일반 전투 BGM
+       · ending 4-10-5 엔딩 스토리          · victory 승리 2음 화음(1회 재생)
+       · 설정의 배경음악 음량(bgmVol)·음소거(master)·일시정지에 그대로 따르고 전환은 페이드로 잇는다
+     ============================================================ */
+  const MUSIC_BASES = ['audio/', 'https://2550305-sketch.github.io/pickle-mario/fps/audio/'];
+  const MUSIC_FILES = {
+    book: 'story-book.mp3', boss: 'boss.mp3', final: 'final-boss.mp3',
+    world: 'story-map.mp3', ending: 'ending.mp3', victory: 'victory.mp3'
+  };
+  const MUSIC_LEVEL = { book: 0.82, boss: 0.9, final: 0.96, world: 0.7, ending: 0.86, victory: 0.92 };
+  let musicBusNode = null, musicTracks = {}, musicCur = '', musicPaused = false, musicPending = '', musicStarts = 0;
+  function musicOut() {
+    if (!musicBusNode) {
+      musicBusNode = ctx.createGain();
+      musicBusNode.gain.value = bgmVol();
+      musicBusNode.connect(master);
+    }
+    return musicBusNode;
+  }
+  function musicFallbackVolume() {
+    Object.keys(musicTracks).forEach((k) => {
+      const t = musicTracks[k];
+      if (!t || !t.el || t.routed) return;
+      const v = (t.gain ? t.gain.gain.value : 0) * bgmVol() * (muted ? 0 : 1);
+      try { t.el.volume = clamp(v, 0, 1); } catch (e) {}
+    });
+  }
+  function musicFade(t, v, sec) {
+    if (!ctx || !t || !t.gain) return;
+    const now = ctx.currentTime, d = Math.max(0.03, sec === undefined ? 0.6 : sec);
+    try {
+      const g = t.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(Math.max(0.0001, v), now + d);
+    } catch (e) {}
+    if (!t.routed && t.el) {
+      const to = clamp(v * bgmVol() * (muted ? 0 : 1), 0, 1), from = t.el.volume || 0, t0 = performance.now();
+      clearInterval(t.vf);
+      t.vf = setInterval(() => {
+        const k = clamp((performance.now() - t0) / (d * 1000), 0, 1);
+        try { t.el.volume = from + (to - from) * k; } catch (e) {}
+        if (k >= 1) { clearInterval(t.vf); t.vf = null; }
+      }, 40);
+    }
+  }
+  function musicTrack(key) {
+    if (!ctx || !MUSIC_FILES[key]) return null;
+    if (musicTracks[key]) return musicTracks[key];
+    const file = MUSIC_FILES[key];
+    const a = document.createElement('audio');
+    a.preload = 'auto';
+    a.loop = key !== 'victory';
+    a.crossOrigin = 'anonymous';
+    a.setAttribute('playsinline', '');
+    a.playsInline = true;
+    a.src = MUSIC_BASES[0] + file;
+    const g = ctx.createGain();
+    g.gain.value = 0.0001;
+    g.connect(musicOut());
+    let routed = false;
+    try { const ms = ctx.createMediaElementSource(a); ms.connect(g); routed = true; } catch (e) { routed = false; }
+    const t = { key: key, el: a, gain: g, routed: routed, srcIdx: 0, failed: 0, file: file };
+    if (!routed) { a.volume = 0; a.style.display = 'none'; document.body.appendChild(a); }
+    a.addEventListener('error', () => {
+      t.failed++;
+      /* 로컬 audio/ 가 없으면(단일 파일 빌드 등) 깃허브 페이지의 음원으로 한 번 더 시도 */
+      if (t.srcIdx < MUSIC_BASES.length - 1) {
+        t.srcIdx++;
+        try { a.src = MUSIC_BASES[t.srcIdx] + file; a.load(); } catch (e) {}
+        if (musicCur === key) { try { a.play().catch(() => {}); } catch (e) {} }
+      }
+    });
+    a.addEventListener('ended', () => { if (key === 'victory' && musicCur === 'victory') musicStopAll(0.25); });
+    musicTracks[key] = t;
+    return t;
+  }
+  function musicStopAll(sec) {
+    const d = sec === undefined ? 0.6 : sec;
+    musicCur = '';
+    Object.keys(musicTracks).forEach((k) => {
+      const t = musicTracks[k];
+      if (!t) return;
+      musicFade(t, 0.0001, d);
+      clearTimeout(t.stopT);
+      t.stopT = setTimeout(() => { try { t.el.pause(); } catch (e) {} }, Math.round((d + 0.08) * 1000));
+    });
+    return true;
+  }
+  function musicPlay(key, fade) {
+    if (!MUSIC_FILES[key]) return false;
+    if (!ctx) init();
+    if (!ctx) return false;
+    const t = musicTrack(key);
+    if (!t) return false;
+    const f = fade === undefined ? 0.8 : fade;
+    musicPending = '';
+    clearTimeout(t.stopT);
+    Object.keys(musicTracks).forEach((k) => {
+      if (k === key) return;
+      const o = musicTracks[k];
+      if (!o) return;
+      musicFade(o, 0.0001, f);
+      clearTimeout(o.stopT);
+      o.stopT = setTimeout(() => { try { o.el.pause(); } catch (e) {} }, Math.round((f + 0.08) * 1000));
+    });
+    if (musicCur !== key) {
+      try { t.el.muted = false; } catch (e) {}
+      t.el.loop = key !== 'victory';
+      if (t.routed) {
+        try { t.gain.gain.cancelScheduledValues(ctx.currentTime); t.gain.gain.value = 0.0001; } catch (e) {}
+      }
+      musicCur = key; musicStarts++;
+    }
+    try {
+      const pr = t.el.play();
+      if (pr && pr.catch) pr.catch(() => { musicPending = key; });
+    } catch (e) { musicPending = key; }
+    musicFade(t, MUSIC_LEVEL[key] || 0.85, f);
+    return true;
+  }
+  function musicPauseAll(p) {
+    musicPaused = !!p;
+    Object.keys(musicTracks).forEach((k) => {
+      const t = musicTracks[k];
+      if (!t || !t.el) return;
+      if (p) {
+        if (!t.el.paused) { t.was = true; clearTimeout(t.stopT); try { t.el.pause(); } catch (e) {} }
+      } else if (t.was) {
+        t.was = false;
+        try { const pr = t.el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+      }
+    });
+    return musicPaused;
+  }
+  /* 첫 사용자 제스처 뒤 자동재생이 막혀 있던 곡을 다시 시도 */
+  function musicRetry() {
+    if (!musicPending || !ctx) return;
+    const k = musicPending;
+    musicPending = '';
+    try { musicPlay(k, 0.6); } catch (e) {}
+  }
+  try {
+    window.addEventListener('pointerdown', musicRetry, { passive: true });
+    window.addEventListener('keydown', musicRetry);
+  } catch (e) {}
+  /** 일반 전투 BGM (듀얼 제외 모든 모드) */
+  function battleBgm(on) {
+    if (on) { musicPaused = false; return musicPlay('world', 1.0); }
+    return musicStopAll(0.9);
+  }
+  /** 스토리 화면 · 옛날 책 · 엔딩 스토리 BGM */
+  function storyBgm(kind, on) {
+    if (!on) { if (musicCur === kind) musicStopAll(0.7); return false; }
+    musicPaused = false;
+    return musicPlay(kind === 'book' ? 'book' : kind === 'ending' ? 'ending' : 'world', 0.9);
+  }
+  function musicStop(sec) { return musicStopAll(sec === undefined ? 0.8 : sec); }
+  function musicState() {
+    const t = musicTracks[musicCur];
+    return {
+      cur: musicCur, paused: musicPaused, pending: musicPending, starts: musicStarts,
+      playing: !!t && !!t.el && !t.el.paused && !t.el.ended,
+      vol: t && t.gain ? +t.gain.gain.value.toFixed(3) : null,
+      time: t && t.el ? +(+t.el.currentTime || 0).toFixed(2) : 0,
+      dur: t && t.el && isFinite(t.el.duration) ? +t.el.duration.toFixed(2) : 0,
+      src: t && t.el ? String(t.el.currentSrc || t.el.src || '') : '',
+      errs: t ? t.failed : 0, routed: t ? t.routed : false,
+      bus: musicBusNode ? +musicBusNode.gain.value.toFixed(3) : null,
+      tracks: Object.keys(musicTracks),
+      gains: Object.keys(musicTracks).reduce((o, k) => { const tr = musicTracks[k]; o[k] = { g: tr && tr.gain ? +tr.gain.gain.value.toFixed(3) : null, playing: !!(tr && tr.el && !tr.el.paused), paused: !!(tr && tr.el && tr.el.paused) }; return o; }, {}),
+      lobbyOn: !!bgmOn, bgmVol: bgmVol()
+    };
+  }
+
   const api = {
     init,
     lobbyBgm,
     bossBgm,
     bossBgmPause,
     victoryViolin,
+    battleBgm,
+    storyBgm,
+    musicStop,
+    musicPauseAll,
+    musicState,
+    musicPlay,
     setVolumes,
     get bossBgmOn() { return bossOn; },
     get bossBgmLevel() { return bossLevel; },
@@ -15572,14 +15720,11 @@ function dmgDir19(by) {
       el = document.createElement('div'); el.id = 'dmgDir19';
       /* v7.24 — 순수 빨간색 한 덩어리(SVG path 하나): 양 끝이 날카롭게 가늘어지는 초승달 호 + 가운데 뾰족한 화살촉
          그라데이션·테두리·광·블러 없음. 회전은 el 의 --rot (0° = 정면) */
+      /* v7.25 — 호 두께를 26px → 11.5px 로 절반 이하로 줄인 슬림 초승달 호
+         (양끝은 바늘처럼 뾰족하게, 가운데는 뾰족한 화살촉) */
       el.innerHTML = '<svg viewBox="0 0 320 320" aria-hidden="true">'
-        + '<path d="M59.54 102A116 116 0 0 1 141.85 45.43C148.77 44.33 153.51 39.38 160 6C166.49 39.38 171.23 44.33 178.15 45.43A116 116 0 0 1 260.46 102'
-        + 'C259.24 101.39 255.55 99.46 253.14 98.32C250.72 97.17 248.34 96.12 245.99 95.12C243.64 94.13 241.33 93.22 239.05 92.36'
-        + 'C236.78 91.51 234.54 90.72 232.35 89.97C230.16 89.22 228 88.54 225.9 87.88C223.79 87.21 221.73 86.6 219.71 86C217.69 85.4 215.72 84.83 213.79 84.26'
-        + 'C211.87 83.68 209.99 83.13 208.16 82.53C206.33 81.93 203.7 80.97 202.81 80.66A90 90 0 0 0 117.26 80.79C60.76 101.39 64.45 99.46 66.86 98.32'
-        + 'C69.28 97.17 71.66 96.12 74.01 95.12C76.36 94.13 78.67 93.22 80.95 92.36C83.22 91.51 85.46 90.72 87.65 89.97C89.84 89.22 92 88.54 94.1 87.88'
-        + 'C96.21 87.21 98.27 86.6 100.29 86C102.31 85.4 104.28 84.83 106.21 84.26C108.13 83.68 110.01 83.13 111.84 82.53C113.67 81.93 116.3 80.97 117.19 80.66Z'
-        + '" fill="#ff2238"/>'
+        + '<path d="M70.11 103.83L66.15 91.82A116 116 0 0 1 148.88 44.53L160 20L171.12 44.53A116 116 0 0 1 253.85 91.82L249.89 103.83L244.54 98.58A104.5 104.5 0 0 0 75.46 98.58Z"'
+        + ' fill="#ff2238"/>'
         + '</svg>';
       document.body.appendChild(el); DMGDIR.el = el;
     }
@@ -22395,6 +22540,7 @@ function enterHome() {
   const tc = $('#trainCross'); if (tc) tc.classList.remove('show');
   Sound.lobbyBgm(false);
   try { Sound.bossBgm(false); } catch (e) {}
+  try { Sound.musicStop(0.5); } catch (e) {}
   showScreen('home');
   $('#hud').classList.remove('show');
   $('#touchUI').classList.remove('show');
@@ -22428,6 +22574,7 @@ function enterLobby() {
   clearIntroState();
   showScreen('lobby');
   try { Sound.bossBgm(false); } catch (e) {}
+  try { Sound.musicStop(0.5); } catch (e) {}
   /* v7.6 — 죽은 직후(킬캠·관전·다운·승리 연출) 바로 대기장으로 나와도
      인게임 오버레이가 대기장·모달 위에 남지 않도록 정리한다 */
   try { clearMatchEntities(); } catch (e) {}
@@ -26101,6 +26248,261 @@ function finalTornado() {
   showBanner(I18N.L('토네이도 재앙!', 'TORNADO CATASTROPHE!'));
   try { Sound.enemyShoot(); } catch (err) {}
 }
+/* ============================================================
+   v7.25 — 최종 보스(멸망의 오버로드 · 페이즈 2) 패턴 7종
+     1) 바닥 그림자 예고 충격파   2) 토네이도 재앙
+     3) 랜덤 일반 보스 소환       4) 용암 상승 + 긴급 안전 탑
+     5) 운석 투척(메테오)         6) 회전 레이저 빔 스윕
+     7) 중력 충격파 링 웨이브
+   · 저사양/초저사양에서는 개수·수명을 줄이고, 모든 피해는 damagePlayer(피해, 발원지)
+     로 들어가 피격 방향 슬라이드가 함께 표시된다.
+   ============================================================ */
+const FINAL_PATTERNS = ['shadow', 'tornado', 'summon', 'lava', 'meteor', 'laser', 'ring'];
+const FINAL_PATTERN_GAP = { shadow: 6.4, tornado: 7.0, summon: 7.8, lava: 9.6, meteor: 6.8, laser: 7.6, ring: 6.6 };
+const FINAL_PATTERN_NAME = {
+  shadow: { ko: '그림자 충격파', en: 'SHADOW SLAM' },
+  tornado: { ko: '토네이도 재앙', en: 'TORNADO CATASTROPHE' },
+  summon: { ko: '일반 보스 소환', en: 'BOSS SUMMON' },
+  lava: { ko: '용암 상승', en: 'LAVA SURGE' },
+  meteor: { ko: '운석 투척', en: 'METEOR BARRAGE' },
+  laser: { ko: '회전 레이저', en: 'LASER SWEEP' },
+  ring: { ko: '중력 충격파', en: 'GRAVITY RING' }
+};
+/* 7개를 한 바퀴 다 쓰고 다시 섞는다 — 같은 패턴이 연속으로 나오지 않게 */
+function finalNextPattern() {
+  const F = FINAL;
+  if (!F.bag || !F.bag.length) {
+    const bag = FINAL_PATTERNS.slice();
+    for (let i = bag.length - 1; i > 0; i--) { const j = randi(0, i); const t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+    if (bag.length > 1 && bag[0] === F.pattern) { const t = bag[0]; bag[0] = bag[1]; bag[1] = t; }
+    F.bag = bag;
+  }
+  return F.bag.shift();
+}
+function finalRunPattern(force) {
+  const F = FINAL, e = F.e;
+  if (!e) return '';
+  const p = force && FINAL_PATTERNS.indexOf(force) >= 0 ? force : finalNextPattern();
+  F.pattern = p;
+  F.patName = p;
+  F.fired = true;
+  try {
+    if (p === 'shadow') finalShadowStrike();
+    else if (p === 'tornado') finalTornado();
+    else if (p === 'summon') finalSummonBoss();
+    else if (p === 'lava') finalLavaSurge();
+    else if (p === 'meteor') finalMeteorRain();
+    else if (p === 'laser') finalLaserSweep();
+    else if (p === 'ring') finalRingWave();
+  } catch (err) { try { window.__patErr25 = String(err && err.message || err); } catch (e2) {} }
+  F.patT = FINAL_PATTERN_GAP[p] || 8.5;
+  return p;
+}
+/* ---------- 3) 랜덤 일반 보스 소환 ---------- */
+function finalSummonBoss() {
+  const F = FINAL, e = F.e;
+  if (!e || !world) return 0;
+  const cap = lowSpecOn() ? 1 : 2;
+  const alive = G.enemies.filter((o) => o.alive && o.summon25).length;
+  if (alive >= cap) { showBanner(I18N.L('소환된 보스가 아직 살아 있다', 'SUMMONED BOSS STILL ALIVE')); return 0; }
+  const pool = ['neon', 'yard', 'core', 'castle', 'desert', 'snow', 'rooftop'];
+  const def = MAP_BOSSES[pool[randi(0, pool.length - 1)]] || MAP_BOSSES.neon;
+  const theme = Object.assign({}, def, { name: def.ko });
+  const d = diffNow();
+  const bd = world.def.bounds;
+  let x = 0, z = 0, gy = 0, ok = false;
+  for (let i = 0; i < 12 && !ok; i++) {
+    const a = rand(0, Math.PI * 2), dist = rand(20, 34);
+    x = clamp(e.pos.x + Math.sin(a) * dist, -bd.x + 7, bd.x - 7);
+    z = clamp(e.pos.z + Math.cos(a) * dist, -bd.z + 7, bd.z - 7);
+    if (Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 9) continue;
+    gy = getGroundHeightAt(x, z, 1.2);
+    ok = bodyFreeAt(x, z, 1.7, gy + 0.1);
+  }
+  if (!ok) {
+    x = clamp(e.pos.x + rand(-10, 10), -bd.x + 7, bd.x - 7);
+    z = clamp(e.pos.z + rand(-10, 10), -bd.z + 7, bd.z - 7);
+    gy = getGroundHeightAt(x, z, 1.2);
+  }
+  const hp = (lowSpecOn() ? 300 : 470) * (ultraOn() ? 0.7 : 1) * (1 + Math.max(0, (G.story ? G.story.s : 1) - 1) * 0.04);
+  const mob = {
+    type: 'boss', boss: true, summon25: true, theme, name: def.ko, title: def.title,
+    pattern: def.pattern, style: def.style,
+    pos: new THREE.Vector3(x, gy, z), hp: hp, maxHp: hp,
+    speed: 2.2 * d.speed, radius: 1.62, hitY: 3.0, headHeight: 4.9, headR: 0.6,
+    dmg: 14 * d.dmg, attackCd: 2.6, chargeCd: 8.5, stompCd: 6.8, meleeCd: 1.8,
+    ranged: true, alive: true, dielectric: rand(0, 6.28), model: null, bar: null,
+    walkT: 0, walkAmp: 0, hitFlash: 0, walkSpeed: 0,
+    charge: { state: 'idle', t: 0, dx: 0, dz: 0 }, chargeFlash: 0,
+    specialCd: 6.0, specialState: 'idle', specialT: 0,
+    _px: x, _pz: z, spawnAt: { x: x, z: z }
+  };
+  mob.model = buildBossModel(theme);
+  mob.bar = mob.model.userData.bar;
+  mob.model.position.copy(mob.pos);
+  mob.model.rotation.y = Math.atan2(-(G.player.pos.x - x), -(G.player.pos.z - z));
+  scene.add(mob.model);
+  G.enemies.push(mob);
+  FX.ring(new THREE.Vector3(x, gy + 0.1, z), theme.accent, 7.5);
+  FX.ring(new THREE.Vector3(x, gy + 0.1, z), theme.glow, 4.5);
+  FX.spark(new THREE.Vector3(x, gy + 1.4, z), { x: 0, y: 1.6, z: 0 }, theme.accent, 10);
+  FX.explode(new THREE.Vector3(x, gy + 2.2, z), theme.glow, 0.9);
+  showBanner(I18N.L('보스 소환 — ' + def.ko, 'BOSS SUMMON — ' + def.name));
+  bigMsg(I18N.L('일반 보스 소환!', 'BOSS SUMMONED!'), 1700);
+  try { Sound.bossIntro('magic'); } catch (err) {}
+  return 1;
+}
+/* ---------- 4) 용암 상승 + 긴급 안전 탑 ---------- */
+function finalLavaSurge() {
+  const F = FINAL, e = F.e;
+  if (!e || !world) return 0;
+  const bd = world.def.bounds;
+  const cx = e.pos.x, cz = e.pos.z;
+  const R = 78;
+  const peak = lowSpecOn() ? 0.66 : 0.8;
+  const mat = new THREE.MeshBasicMaterial({ color: 0xff3a12, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(R, lowSpecOn() ? 26 : 44), mat);
+  lava.rotation.x = -Math.PI / 2;
+  lava.position.set(cx, -0.5, cz);
+  scene.add(lava);
+  const crustMat = new THREE.MeshBasicMaterial({ color: 0xffb066, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const crust = new THREE.Mesh(new THREE.RingGeometry(R * 0.62, R * 0.98, lowSpecOn() ? 26 : 40), crustMat);
+  crust.rotation.x = -Math.PI / 2;
+  crust.position.set(cx, -0.46, cz);
+  scene.add(crust);
+  /* 안전 탑 — 플레이어 주변에 솟아오른다 */
+  const towers = [];
+  const n = lowSpecOn() ? 3 : 4;
+  const pp = G.player.pos;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rand(-0.35, 0.35);
+    const dist = i === 0 ? rand(3.2, 5.0) : rand(6.5, 12);
+    const x = clamp(pp.x + Math.cos(a) * dist, -bd.x + 4, bd.x - 4);
+    const z = clamp(pp.z + Math.sin(a) * dist, -bd.z + 4, bd.z - 4);
+    const gy = getGroundHeightAt(x, z, 0.8);
+    const H = 0.86;
+    const g = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, H, 10),
+      MAT.metal(0x2b3742, 0.45, 0.62, 0xff7a2d, 0.28));
+    col.position.y = H / 2;
+    g.add(col);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.4, 0.2, 12),
+      new THREE.MeshStandardMaterial({ color: 0x3a4a5a, metalness: 0.7, roughness: 0.35, emissive: 0x38e8ff, emissiveIntensity: 0.35 }));
+    top.position.y = H;
+    g.add(top);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 6, 26), MAT.glow(0x7df6ff, 0.9));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = H - 0.08;
+    g.add(ring);
+    g.position.set(x, gy - H - 0.5, z);
+    scene.add(g);
+    const col2 = { minX: x - 1.32, maxX: x + 1.32, minZ: z - 1.32, maxZ: z + 1.32, minY: gy - 1, maxY: gy - 0.2, tower25: true };
+    world.colliders.push(col2);
+    towers.push({ x: x, z: z, gy: gy, H: H, g: g, col: col2, ring: ring });
+  }
+  F.hazards.push({ kind: 'lava', x: cx, z: cz, r: R, lava: lava, crust: crust, towers: towers, t: 0, peak: peak, phase: 'rise', dmgT: 0, y: 0 });
+  showBanner(I18N.L('용암이 솟아오른다! 탑 위로!', 'LAVA RISING — GET ON A TOWER!'));
+  bigMsg(I18N.L('안전 탑 위로 올라가!', 'CLIMB THE SAFE TOWERS!'), 2100);
+  try { Sound.enemyShoot(); } catch (err) {}
+  return towers.length;
+}
+/* ---------- 5) 운석 투척 ---------- */
+function finalMeteorRain() {
+  const F = FINAL, e = F.e;
+  if (!e || !world) return 0;
+  const bd = world.def.bounds;
+  const pp = G.player.pos;
+  const n = ultraOn() ? 2 : lowSpecOn() ? 3 : 5;
+  const made = [];
+  for (let i = 0; i < n; i++) {
+    const x = clamp(pp.x + rand(-15, 15), -bd.x + 4, bd.x - 4);
+    const z = clamp(pp.z + rand(-15, 15), -bd.z + 4, bd.z - 4);
+    const gy = getGroundHeightAt(x, z, 0.8);
+    const r = 3.0;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 22),
+      new THREE.MeshBasicMaterial({ color: 0x200502, transparent: true, opacity: 0.0, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, gy + 0.04, z);
+    scene.add(disc);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 26),
+      new THREE.MeshBasicMaterial({ color: 0xff6a2d, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(x, gy + 0.06, z);
+    scene.add(rim);
+    const ball = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), MAT.glow(0xff5a1e, 1));
+    ball.position.set(x, gy + 30 + i * 5, z);
+    ball.visible = false;
+    const halo = glowSprite(0xff8a3d, 11, 0.6);
+    ball.add(halo);
+    scene.add(ball);
+    const h = { kind: 'meteor', x: x, z: z, y: gy, r: r, t: 0, warn: 1.9 + i * 0.16, disc: disc, rim: rim, mesh: ball, halo: halo, hit: false, vy: 0, fall: false };
+    F.hazards.push(h);
+    made.push(h);
+  }
+  /* 보스의 투척 모션 — 머리 위 섬광 + 팔 쪽 불티 */
+  try {
+    const head = finalBossHead(e);
+    FX.flash(head.clone().add(new THREE.Vector3(0, 1.2, 4)), 0xff6a2d);
+    FX.ring(head.clone().add(new THREE.Vector3(0, 0, 5)), 0xff8a3d, 6);
+    for (let k = 0; k < 6; k++) FX.spark(head.clone().add(new THREE.Vector3(rand(-3, 3), rand(-1, 2), 4)), { x: 0, y: 2, z: 2 }, 0xffa060, 2);
+  } catch (err) {}
+  showBanner(I18N.L('운석 투척!', 'METEOR BARRAGE!'));
+  return made.length;
+}
+/* ---------- 6) 회전 레이저 빔 스윕 ---------- */
+function finalLaserSweep() {
+  const F = FINAL, e = F.e;
+  if (!e) return null;
+  const beamY = 0.5;
+  const len = 96;
+  const pivot = new THREE.Group();
+  pivot.position.set(e.pos.x, beamY, e.pos.z);
+  scene.add(pivot);
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xff1f45, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, len, 8, 1, true), coreMat);
+  core.rotation.z = Math.PI / 2;
+  core.position.x = len / 2;
+  pivot.add(core);
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xff4a6a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const glowM = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, len, 8, 1, true), glowMat);
+  glowM.rotation.z = Math.PI / 2;
+  glowM.position.x = len / 2;
+  pivot.add(glowM);
+  const baseGlow = glowSprite(0xff2d55, 8, 0.5);
+  pivot.add(baseGlow);
+  /* 플레이어 방향에서 시작해 시계방향으로 한 바퀴 넘게 쓸어버린다 */
+  const dx = G.player.pos.x - e.pos.x, dz = G.player.pos.z - e.pos.z;
+  const startA = Math.atan2(-dz, dx);
+  pivot.rotation.y = startA;
+  const h = {
+    kind: 'laser', x: e.pos.x, z: e.pos.z, pivot: pivot, core: core, glow: glowM,
+    t: 0, warn: 1.3, live: 0, liveDur: 3.8, ang: startA, spin: 1.75, y: beamY, hitT: 0, hit: 0
+  };
+  F.hazards.push(h);
+  showBanner(I18N.L('회전 레이저! 뛰어넘어!', 'LASER SWEEP — JUMP!'));
+  try { Sound.enemyShoot(); } catch (err) {}
+  return h;
+}
+/* ---------- 7) 중력 충격파 링 ---------- */
+function finalRingWave() {
+  const F = FINAL, e = F.e;
+  if (!e) return 0;
+  const n = lowSpecOn() ? 2 : 3;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.3, 7, 40),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff8a3d : 0xff2d55, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = Math.PI / 2;
+    m.position.set(e.pos.x, 0.42, e.pos.z);
+    m.visible = false;
+    scene.add(m);
+    F.hazards.push({ kind: 'ringw', x: e.pos.x, z: e.pos.z, mesh: m, t: 0, delay: i * 0.85, r: 2.2, speed: 16, hit: false, y: 0.42 });
+  }
+  showBanner(I18N.L('중력 충격파! 점프!', 'GRAVITY RING — JUMP!'));
+  G.shake = Math.max(G.shake || 0, 0.32);
+  try { Sound.explode ? Sound.explode() : Sound.land(); } catch (err) {}
+  return n;
+}
+
 function finalSpawnSupply() {
   const F = FINAL;
   const px = G.player.pos.x, pz = G.player.pos.z;
@@ -26173,6 +26575,96 @@ function updateFinalHazards(dt) {
       h.dmgT -= dt;
       if (d < 3.6 && h.dmgT <= 0) { h.dmgT = 0.55; damagePlayer(13, { pos: { x: h.x, z: h.z } }); G.shake = Math.max(G.shake, 0.3); }
       if (h.t >= h.life) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    } else if (h.kind === 'lava') {
+      /* 용암이 차오르고 안전 탑이 솟아오른다 — 탑 위(발이 용암보다 높으면) 안전 */
+      const riseT = 2.6, holdT = 4.6, fallT = 1.4;
+      let lv = 0;
+      if (h.t < riseT) lv = smoothstep(0, 1, h.t / riseT) * h.peak;
+      else if (h.t < riseT + holdT) lv = h.peak;
+      else lv = Math.max(0, 1 - (h.t - riseT - holdT) / fallT) * h.peak;
+      h.y = lv;
+      if (h.lava) { h.lava.position.y = lv - 0.5; h.lava.material.opacity = Math.min(0.62, 0.12 + lv * 0.62); }
+      if (h.crust) { h.crust.position.y = lv - 0.46; h.crust.material.opacity = Math.min(0.5, 0.06 + lv * 0.5); }
+      const riseK = smoothstep(0, 1, clamp(h.t / 1.1, 0, 1));
+      h.towers.forEach((tw) => {
+        tw.g.position.y = tw.gy - tw.H - 0.5 + (tw.H + 0.56) * riseK;
+        if (tw.col) tw.col.maxY = tw.gy - 0.5 + (tw.H + 0.5) * riseK;
+        if (tw.ring) tw.ring.material.opacity = 0.55 + Math.sin(h.t * 7 + tw.x) * 0.35;
+      });
+      h.dmgT -= dt;
+      if (lv > 0.12 && pp.y + 0.14 < lv && h.dmgT <= 0) {
+        h.dmgT = 0.55;
+        h.hits = (h.hits || 0) + 1;
+        damagePlayer(13, { pos: { x: h.x, z: h.z } });
+        try { FX.spark(new THREE.Vector3(pp.x, pp.y + 0.2, pp.z), { x: 0, y: 2.4, z: 0 }, 0xff8a3d, 6); } catch (e) {}
+      }
+      if (h.t > riseT + holdT + fallT + 0.15) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    } else if (h.kind === 'meteor') {
+      /* 운석 — 예고 원 → 낙하 → 착탄 폭발/파편 */
+      const k = clamp(h.t / h.warn, 0, 1);
+      if (h.disc) { h.disc.material.opacity = 0.1 + k * 0.5; h.disc.scale.setScalar(0.55 + k * 0.45); }
+      if (h.rim) { h.rim.material.opacity = 0.45 + Math.sin(h.t * 16) * 0.4; }
+      if (!h.fall && h.t >= h.warn) { h.fall = true; if (h.mesh) h.mesh.visible = true; }
+      if (h.fall && h.mesh) {
+        h.mesh.position.y -= 72 * dt;
+        h.mesh.rotation.x += dt * 5.2; h.mesh.rotation.y += dt * 3.6;
+        if (Math.random() < 0.55) { try { FX.spark(h.mesh.position.clone(), { x: rand(-1, 1), y: rand(1, 2.4), z: rand(-1, 1) }, 0xff8a3d, 2); } catch (e) {} }
+        if (h.mesh.position.y <= h.y + 1.0) {
+          try {
+            FX.explode(new THREE.Vector3(h.x, h.y + 1.2, h.z), 0xff5a1e, 1.4);
+            FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), 0xff8a3d, 5);
+            FX.flash(new THREE.Vector3(h.x, h.y + 1.2, h.z), 0xffb066);
+            for (let f = 0; f < 5; f++) FX.spark(new THREE.Vector3(h.x, h.y + 1.0, h.z), { x: rand(-4, 4), y: rand(1.5, 4), z: rand(-4, 4) }, 0xff6a2d, 2);
+          } catch (e) {}
+          G.shake = Math.max(G.shake || 0, 0.5);
+          if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.6 && pp.y < h.y + 3.2) damagePlayer(20, { pos: { x: h.x, z: h.z } });
+          try { Sound.explode ? Sound.explode() : Sound.land(); } catch (e) {}
+          finalClearHazard(h); F.hazards.splice(i, 1);
+          continue;
+        }
+      }
+      if (h.t > h.warn + 7) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    } else if (h.kind === 'laser') {
+      /* 레이저 — 1.3초 예고(가는 빨간 선) 뒤 두꺼운 빔이 3.8초 동안 회전 */
+      if (h.t < h.warn) {
+        const k = clamp(h.t / h.warn, 0, 1);
+        if (h.core) h.core.material.opacity = 0.12 + k * 0.35;
+        if (h.glow) h.glow.material.opacity = 0.02 + k * 0.05;
+      } else {
+        h.live += dt;
+        h.ang += h.spin * dt;
+        if (h.pivot) h.pivot.rotation.y = h.ang;
+        if (h.core) h.core.material.opacity = 0.85;
+        if (h.glow) h.glow.material.opacity = 0.2 + Math.sin(h.live * 18) * 0.07;
+        const dirX = Math.cos(h.ang), dirZ = -Math.sin(h.ang);
+        const dx = pp.x - h.x, dz = pp.z - h.z;
+        const along = dx * dirX + dz * dirZ;
+        const perp = Math.abs(dx * dirZ - dz * dirX);
+        h.hitT -= dt;
+        if (along > 0.5 && perp < 1.3 && pp.y < 1.15 && h.hitT <= 0) {
+          h.hitT = 0.5; h.hit++;
+          damagePlayer(15, { pos: { x: h.x, z: h.z } });
+        }
+        if (h.live >= h.liveDur) { finalClearHazard(h); F.hazards.splice(i, 1); continue; }
+      }
+      if (h.t > h.warn + h.liveDur + 1.2) { finalClearHazard(h); F.hazards.splice(i, 1); }
+    } else if (h.kind === 'ringw') {
+      /* 보스 중심에서 퍼지는 에너지 고리 — 뛰어넘어야 한다 */
+      if (h.t >= h.delay) {
+        h.r += h.speed * dt;
+        if (h.mesh) {
+          h.mesh.visible = true;
+          h.mesh.scale.set(h.r, h.r, 1);
+          h.mesh.material.opacity = Math.max(0, 0.9 - h.r / 48);
+        }
+        const d = Math.hypot(pp.x - h.x, pp.z - h.z);
+        if (!h.hit && Math.abs(d - h.r) < 1.2 && pp.y < 1.05) {
+          h.hit = true;
+          damagePlayer(16, { pos: { x: h.x, z: h.z } });
+          G.shake = Math.max(G.shake || 0, 0.3);
+        }
+        if (h.r > 62) { finalClearHazard(h); F.hazards.splice(i, 1); }
+      }
     } else if (h.kind === 'fire') {
       if (h.mesh) {
         h.mesh.position.y -= 46 * dt;
@@ -26785,6 +27277,15 @@ function finalClearHazard(h) {
   if (h.mesh) { scene.remove(h.mesh); disposeObject(h.mesh); }
   if (h.beam) { scene.remove(h.beam); disposeObject(h.beam); }
   if (h.pillar) { scene.remove(h.pillar.mesh); disposeObject(h.pillar.mesh); }
+  /* v7.25 — 용암·안전 탑·레이저 빔 정리 */
+  if (h.lava) { scene.remove(h.lava); disposeObject(h.lava); h.lava = null; }
+  if (h.crust) { scene.remove(h.crust); disposeObject(h.crust); h.crust = null; }
+  if (h.pivot) { scene.remove(h.pivot); disposeObject(h.pivot); h.pivot = null; }
+  if (h.towers && h.towers.length) {
+    h.towers.forEach((tw) => { try { scene.remove(tw.g); disposeObject(tw.g); } catch (e) {} });
+    try { if (world) world.colliders = world.colliders.filter((c) => !h.towers.some((tw) => tw.col === c)); } catch (e) {}
+    h.towers.length = 0;
+  }
 }
 /* ---- QTE ---- */
 function startFinalQTE() {
@@ -27085,10 +27586,8 @@ function updateFinal(dt) {
       eye.scale.setScalar(1 + Math.sin(e.dielectric * 3.2 + i) * 0.1);
     });
     F.patT -= dt;
-    if (F.patT <= 0) {
-      if (F.pattern === 'shadow') { finalShadowStrike(); F.pattern = 'tornado'; F.patT = 8.5; }
-      else { finalTornado(); F.pattern = 'shadow'; F.patT = 9.5; }
-    }
+    /* v7.25 — 7가지 패턴(그림자·토네이도·보스 소환·용암·운석·레이저·중력 링)을 번갈아 발동 */
+    if (F.patT <= 0) finalRunPattern();
     const pct = e.hp / e.maxHp;
     [[0.75, 1], [0.5, 2], [0.25, 3]].forEach(([th, key]) => {
       if (pct <= th && !F.supplyAt[key]) { F.supplyAt[key] = true; finalSpawnSupply(); }
@@ -27225,8 +27724,8 @@ function finalBossDefeated() {
   try { addXP(XP_MATCH); } catch (err) {}
   try { playKillFxAt(accountKillFx(currentAccount()), e.pos.clone()); } catch (err) {}
   bigMsg(I18N.L('오버로드 격퇴!', 'OVERLORD DEFEATED!'), 2800);
-  /* v7.23 — 보스 BGM 정리 (승리 바이올린은 STAGE CLEAR / VICTORY 연출에서 울린다) */
-  try { Sound.bossBgm(false); } catch (err) {}
+  /* v7.25 — 최종 보스 처치: 보스 BGM 을 내리고 에필로그(엔딩곡)로 넘어간다 */
+  try { Sound.musicStop(1.2); } catch (err) {}
   /* v7.17 — 대폭발 후 정확히 7초(QTE 종료 2.0s + 5.0s) 뒤 에필로그 스토리로 이어진다 */
   if (S) S.finishHold = 5.0;
   try { Sound.finish(); } catch (err) {}
@@ -30451,15 +30950,20 @@ function openStoryBook(camp) {
   if (el) el.classList.remove('hidden');
   const pg = $('#siPage'); if (pg) pg.classList.remove('turn');
   try { Sound.ui(); } catch (e) {}
+  /* v7.25 — 옛날 책을 처음 읽을 때는 일반 보스 브금(story-book.mp3) */
+  try { Sound.storyBgm('book', true); } catch (e) {}
 }
 function closeStoryBook() {
   if (!STORY_BOOK.open) return false;
   STORY_BOOK.open = false;
+  const wasEpi = !!STORY_BOOK.epilogue;
   const cb = STORY_BOOK.onEnd;
   STORY_BOOK.epilogue = false; STORY_BOOK.onEnd = null;
   const el = $('#storyIntro');
   if (el) el.classList.add('hidden');
   try { Sound.ui(); } catch (e) {}
+  /* v7.25 — 책을 덮으면: 엔딩이면 정지, 스토리 화면이면 월드맵 BGM 으로 복귀 */
+  try { if (wasEpi || !STORY_UI.open) Sound.musicStop(0.8); else Sound.storyBgm('world', true); } catch (e) {}
   if (typeof cb === 'function') { try { cb(); } catch (e) {} }
   return true;
 }
@@ -30475,6 +30979,8 @@ function openEpilogueBook(onEnd) {
   if (el) el.classList.remove('hidden');
   const pg = $('#siPage'); if (pg) pg.classList.remove('turn');
   try { Sound.bookPage ? Sound.bookPage() : Sound.ui(); } catch (e) {}
+  /* v7.25 — 엔딩 스토리에는 희망찬 오케스트라(ending.mp3) */
+  try { Sound.storyBgm('ending', true); } catch (e) {}
 }
 function storyBookNext() {
   if (!STORY_BOOK.open || STORY_BOOK.turning) return false;
@@ -30721,7 +31227,98 @@ function storyProgressText(acc) {
 }
 const STORY_NODE_X = [7, 28, 50, 72, 92.5];
 const STORY_NODE_TOP = [26, 46, 26, 46, 26];
-const PA_SVG = '<svg class="paBody" viewBox="0 0 30 36" aria-hidden="true"><g fill="#8fe7ff"><circle cx="15" cy="8" r="6"/><rect x="9" y="14" width="12" height="11" rx="3"/><rect x="10" y="25" width="4" height="10"/><rect x="16" y="25" width="4" height="10"/></g><g fill="#08131d"><rect x="9.5" y="5.5" width="11" height="4"/><rect x="11" y="16" width="8" height="2.2"/></g><rect x="1.5" y="17" width="8.5" height="2.6" fill="#cfe8ff"/><circle cx="15" cy="8" r="2" fill="#08131d"/></svg>';
+/* v7.25 — 고퀄리티 월드맵 아바타(관절·헬멧/바이저·갑주·소총·발광 망토) */
+const PA_H = 56;
+const PA_SVG = `<svg class="paBody" viewBox="0 0 72 96" aria-hidden="true">
+      <defs>
+      <linearGradient id="paArm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f8ba8"/><stop offset=".45" stop-color="#415a76"/><stop offset="1" stop-color="#22303f"/></linearGradient>
+      <linearGradient id="paHelm" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#8aa6c2"/><stop offset=".5" stop-color="#54708c"/><stop offset="1" stop-color="#2a3a4c"/></linearGradient>
+      <linearGradient id="paCapeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17414f"/><stop offset=".6" stop-color="#0d2b38"/><stop offset="1" stop-color="#081c26"/></linearGradient>
+      <linearGradient id="paVis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bff6ff"/><stop offset=".5" stop-color="#38e8ff"/><stop offset="1" stop-color="#1266a8"/></linearGradient>
+      </defs>
+      <ellipse cx="36" cy="94" rx="19" ry="3" fill="#000" opacity=".34"/>
+      <ellipse class="paGlowPulse" cx="36" cy="94" rx="14" ry="2" fill="#38e8ff" opacity=".28"/>
+      <g class="paCape">
+      <path d="M26 32 C15 46 12 70 19 91 L36 95 L53 91 C60 70 57 46 46 32 Z" fill="url(#paCapeG)" stroke="#37e8ff" stroke-opacity=".45" stroke-width="1.1"/>
+      <path d="M20.5 87 C17 70 19 50 25.5 35" stroke="#37e8ff" stroke-opacity=".55" stroke-width="1" fill="none"/>
+      <path d="M51.5 87 C55 70 53 50 46.5 35" stroke="#37e8ff" stroke-opacity=".55" stroke-width="1" fill="none"/>
+      </g>
+      <g class="paIdleG">
+      <!-- 백팩 + 추진기 -->
+      <rect x="24" y="31" width="24" height="21" rx="6" fill="#16222f" stroke="#41586d" stroke-width="1"/>
+      <rect x="27" y="35" width="18" height="3" rx="1.5" fill="#2d6f8a" opacity=".8"/>
+      <rect x="25.5" y="53" width="7" height="6" rx="2" fill="#1d2a37"/>
+      <rect x="39.5" y="53" width="7" height="6" rx="2" fill="#1d2a37"/>
+      <ellipse class="paThrust" cx="29" cy="61" rx="3" ry="3.6" fill="#38e8ff" opacity=".8"/>
+      <ellipse class="paThrust" cx="43" cy="61" rx="3" ry="3.6" fill="#38e8ff" opacity=".8"/>
+      <!-- 다리 -->
+      <g class="paLegL">
+      <rect x="28.4" y="59" width="7.4" height="15" rx="3.2" fill="#31445a"/>
+      <circle cx="32.1" cy="74.6" r="3.1" fill="#6d8aa6"/>
+      <rect x="29.2" y="76" width="6" height="10.5" rx="2.6" fill="#26343f"/>
+      <path d="M29.4 78.5 h5.6 l-1 5 h-3.6 z" fill="#5f7d99" opacity=".9"/>
+      <path d="M28 86.6 h8.6 q1.6 0 1.6 2.2 v1.4 q0 1.4 -1.8 1.4 h-8.2 q-1.6 0 -1.6 -1.7 v-1.2 q0 -2.1 1.4 -2.1 z" fill="#1a242f"/>
+      <rect x="28.2" y="89.6" width="9" height="1.6" rx=".8" fill="#38e8ff" opacity=".7"/>
+      </g>
+      <g class="paLegR">
+      <rect x="36.2" y="59" width="7.4" height="15" rx="3.2" fill="#3a4f68"/>
+      <circle cx="39.9" cy="74.6" r="3.1" fill="#7c99b4"/>
+      <rect x="36.8" y="76" width="6" height="10.5" rx="2.6" fill="#2b3a48"/>
+      <path d="M37 78.5 h5.6 l-1 5 h-3.6 z" fill="#6b89a5" opacity=".9"/>
+      <path d="M35.6 86.6 h8.6 q1.6 0 1.6 2.2 v1.4 q0 1.4 -1.8 1.4 h-8.2 q-1.6 0 -1.6 -1.7 v-1.2 q0 -2.1 1.4 -2.1 z" fill="#1e2933"/>
+      <rect x="35.8" y="89.6" width="9" height="1.6" rx=".8" fill="#38e8ff" opacity=".7"/>
+      </g>
+      <!-- 몸통 -->
+      <path d="M28 55 h16 v6 q-8 2.6 -16 0 z" fill="#1c2836"/>
+      <path d="M25.5 36.5 Q36 31.5 46.5 36.5 L47.4 54 Q36 58.6 24.6 54 Z" fill="url(#paArm)" stroke="#7ea0bf" stroke-opacity=".35" stroke-width="1"/>
+      <path d="M29 40 Q36 37 43 40 L43.6 49 Q36 52 28.6 49 Z" fill="#5a7896" opacity=".55"/>
+      <rect x="26.8" y="55" width="18.4" height="4.2" rx="1.6" fill="#131d28"/>
+      <rect x="33" y="55.4" width="6" height="3.2" rx="1" fill="#38e8ff" opacity=".85"/>
+      <circle class="paGlowPulse" cx="36" cy="45.5" r="4.6" fill="#38e8ff" opacity=".5"/>
+      <circle cx="36" cy="45.5" r="2.5" fill="#d9fbff"/>
+      <rect x="31" y="31.6" width="10" height="5" rx="2.2" fill="#4a6785"/>
+      <!-- 어깨 갑주 -->
+      <path d="M25.6 37.6 Q21.4 33.2 18.6 36.4 L18 43 Q22.4 42 25.8 44.6 Z" fill="#5c7c9b" stroke="#9dc2e0" stroke-opacity=".35" stroke-width=".9"/>
+      <path d="M46.4 37.6 Q50.6 33.2 53.4 36.4 L54 43 Q49.6 42 46.2 44.6 Z" fill="#65859f" stroke="#9dc2e0" stroke-opacity=".35" stroke-width=".9"/>
+      <rect x="18.8" y="39" width="6" height="1.4" rx=".7" fill="#38e8ff" opacity=".8"/>
+      <rect x="47.4" y="39" width="6" height="1.4" rx=".7" fill="#38e8ff" opacity=".8"/>
+      <!-- 팔 -->
+      <g class="paArmL">
+      <path d="M22.4 42 Q24 50 29.6 55.6" stroke="#3a5169" stroke-width="6.2" stroke-linecap="round" fill="none"/>
+      <path d="M22.4 42 Q24 50 29.6 55.6" stroke="#8fb0cc" stroke-width="1.1" stroke-linecap="round" fill="none" opacity=".5"/>
+      <circle cx="30.4" cy="56.4" r="3.1" fill="#7d9cb8"/>
+      </g>
+      <g class="paArmR">
+      <path d="M49.6 42 Q48 50 43.4 52.4" stroke="#445d78" stroke-width="6.2" stroke-linecap="round" fill="none"/>
+      <path d="M49.6 42 Q48 50 43.4 52.4" stroke="#a8c6df" stroke-width="1.1" stroke-linecap="round" fill="none" opacity=".45"/>
+      <circle cx="42.6" cy="52.8" r="3.1" fill="#8aa7c1"/>
+      </g>
+      <!-- 소총 (대각선) -->
+      <g transform="rotate(-19 36 55)">
+      <rect x="17.5" y="59.6" width="9" height="4.4" rx="1.6" fill="#1d2733"/>
+      <rect x="24" y="57.4" width="26" height="6.2" rx="2" fill="#4b6076" stroke="#8fb0cc" stroke-opacity=".4" stroke-width=".8"/>
+      <rect x="27.5" y="58.4" width="9" height="2" rx="1" fill="#2de0ff" opacity=".55"/>
+      <rect x="36" y="59.4" width="4.6" height="7.4" rx="1.4" fill="#26333f"/>
+      <rect x="49.5" y="58.6" width="12" height="2.6" rx="1.3" fill="#8fa6bd"/>
+      <rect x="34" y="54.4" width="10" height="2.6" rx="1.3" fill="#2b3947"/>
+      <circle class="paGlowPulse" cx="63" cy="59.9" r="2.6" fill="#7df6ff" opacity=".85"/>
+      <circle cx="63" cy="59.9" r="1.2" fill="#eaffff"/>
+      </g>
+      <!-- 머리 -->
+      <rect x="32.6" y="27.4" width="6.8" height="5.4" rx="2" fill="#1b2531"/>
+      <path d="M26.2 19.2 Q26.2 6.4 36 6.4 Q45.8 6.4 45.8 19.2 L45.8 24.4 Q36 29.6 26.2 24.4 Z" fill="url(#paHelm)" stroke="#a9cdeb" stroke-opacity=".4" stroke-width="1"/>
+      <path d="M36 6.6 Q39.6 10 39.9 24.8" stroke="#c8e4f7" stroke-opacity=".35" stroke-width="1.1" fill="none"/>
+      <path d="M27.8 16.6 Q36 12.6 44.2 16.6 L43.8 22 Q36 26.2 28.2 22 Z" fill="#061019"/>
+      <path d="M28.9 17.6 Q36 14.6 43.1 17.6 L42.8 20.4 Q36 23.4 29.2 20.4 Z" fill="url(#paVis)" opacity=".92"/>
+      <path class="paScan" d="M29.6 18.2 Q36 16 42.4 18.2" stroke="#eaffff" stroke-width="1.1" fill="none" opacity=".8"/>
+      <circle cx="25.4" cy="20.4" r="2.6" fill="#46596e"/>
+      <circle cx="46.6" cy="20.4" r="2.6" fill="#46596e"/>
+      <circle cx="25.4" cy="20.4" r="1" fill="#38e8ff" opacity=".9"/>
+      <circle cx="46.6" cy="20.4" r="1" fill="#38e8ff" opacity=".9"/>
+      <path d="M44.6 8.6 L49 3.4" stroke="#8fb0cc" stroke-width="1.4" stroke-linecap="round"/>
+      <circle class="paGlowPulse" cx="49.4" cy="2.9" r="1.7" fill="#ff5d7f"/>
+      </g>
+      </svg>`;
 /* v7.15 — 스토리 4개 캠페인 선택 화면 */
 function storyCampRewardText(c) {
   const camp = STORY_CAMPAIGNS[c];
@@ -30832,7 +31429,7 @@ function renderStoryCampaign(acc, list, campIdx) {
       av.dataset.p = String(pIdx);
       const fromIdx = anim && anim.p === pIdx ? anim.from : nodeIdx;
       av.style.left = STORY_NODE_X[Math.min(4, Math.max(0, fromIdx))] + '%';
-      av.style.top = (STORY_NODE_TOP[Math.min(4, Math.max(0, fromIdx))] - 38) + 'px';
+      av.style.top = (STORY_NODE_TOP[Math.min(4, Math.max(0, fromIdx))] - PA_H) + 'px';
       av.innerHTML = PA_SVG + '<span class="paTag">' + I18N.L('나', 'YOU') + '</span>';
       wrap.appendChild(av);
       if (anim && anim.p === pIdx && anim.to !== anim.from) {
@@ -30841,7 +31438,7 @@ function renderStoryCampaign(acc, list, campIdx) {
         setTimeout(() => av.classList.remove('walk'), 1150);
         requestAnimationFrame(() => requestAnimationFrame(() => {
           av.style.left = STORY_NODE_X[to] + '%';
-          av.style.top = (STORY_NODE_TOP[to] - 38) + 'px';
+          av.style.top = (STORY_NODE_TOP[to] - PA_H) + 'px';
         }));
       }
     }
@@ -30924,22 +31521,41 @@ function openStory(opts) {
   STORY_UI.camp = null;
   STORY_UI.anim = null;
   try { Sound.ui(); } catch (e) {}
+  /* v7.25 — 스토리 화면(월드맵)에는 웅장한 오케스트라 BGM */
+  try { Sound.lobbyBgm(false); Sound.storyBgm('world', true); } catch (e) {}
   showScreen('story');
   renderStory();
   if (opts && opts.camp !== undefined && opts.camp !== null) enterStoryCampaign(opts.camp | 0);
-  /* v7.17 — 스토리 첫 입장: 옛날 책이 나온 뒤, 설명 문구 빼고 화면을 어둡게 한 안내 */
-  if (acc.storyIntroSeen !== true && !STORY_BOOK.open) {
+  /* v7.25 — 스토리 모드 설명은 처음 들어온 사람에게 딱 한 번만
+     · 이미 스토리를 진행한 계정(클리어 기록·읽은 이야기)은 처음이 아니므로 건너뛴다
+     · 열리는 순간 계정 데이터 + 로컬 저장에 기록해, 중간에 나가도 다시 뜨지 않는다 */
+  if (!storyIntroSeen(acc) && !STORY_BOOK.open) {
+    storyIntroMarkSeen(acc);
     setTimeout(() => {
       try {
-        STORY_BOOK.onEnd = () => {
-          try { acc.storyIntroSeen = true; saveDB({ skipCloud: true }); } catch (e) {}
-          try { openStorySpot(); } catch (e) {}
-        };
+        STORY_BOOK.onEnd = () => { try { openStorySpot(); } catch (e) {} };
         openStoryBook(0);
       } catch (e) {}
     }, 260);
   }
   return true;
+}
+/* v7.25 — 스토리 첫 설명(옛날 책+스포트라이트 안내)을 이미 봤는지 */
+function storyIntroSeen(acc) {
+  if (!acc) return true;
+  if (acc.storyIntroSeen === true) return true;
+  try {
+    if (LS.get('picklefps.v2.storyIntro.' + String(acc.id || acc.nick || ''), '0') === '1') return true;
+  } catch (e) {}
+  try { if (storyClearedCount(acc) > 0) return true; } catch (e) {}
+  try { if (acc.story && acc.story.read && Object.keys(acc.story.read).length) return true; } catch (e) {}
+  return false;
+}
+function storyIntroMarkSeen(acc) {
+  if (!acc) return;
+  try { acc.storyIntroSeen = true; } catch (e) {}
+  try { LS.set('picklefps.v2.storyIntro.' + String(acc.id || acc.nick || ''), '1'); } catch (e) {}
+  try { saveDB({ skipCloud: true }); } catch (e) {}
 }
 function openStorySpot() {
   const el = $('#storySpot');
@@ -30969,6 +31585,7 @@ function closeStory() {
   if (!STORY_UI.open) return false;
   STORY_UI.open = false;
   if (STORY_BOOK.open) closeStoryBook();
+  else { try { Sound.musicStop(0.6); } catch (e) {} }
   try { Sound.ui(); } catch (e) {}
   if (STORY_UI.from === 'lobby' && currentAccount()) enterLobby();
   else enterHome();
@@ -31140,6 +31757,7 @@ function storyStageClear() {
   };
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), planet.radio.clearKo, planet.radio.clearEn, 4.6);
   RADIO.hold = 0;
+  try { Sound.bossBgm(false); Sound.musicStop(0.35); } catch (e) {}
   try { playStoryVictory({ allClear: afterAll, campCleared: res.campCleared }); } catch (e) {}
   const endInfo = { planet, S, allClear: afterAll, campCleared: res.campCleared, granted: res.granted || [], campBefore: campBefore, campAfter: campAfter };
   const afterClear = () => {
@@ -31176,6 +31794,7 @@ function storyGameOver() {
   };
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), planet.radio.dieKo, planet.radio.dieEn, 4.6);
   RADIO.hold = 0;
+  try { Sound.musicStop(0.6); } catch (e) {}
   showStoryEnd('dead', { planet, S, paid });
 }
 /* v7.16 — 스토리 클리어 VICTORY 타이포그래피 (빛살 · 글자 스태거 · 불티) */
@@ -31856,6 +32475,12 @@ function startGame() {
     Sound.start();
   }
   updateHUD();
+  /* v7.25 — 모드별 BGM: 사격장은 기존 전자 신스, 듀얼은 무음, 그 외는 오케스트라 전투곡 */
+  try {
+    if (G.mode === 'range') { Sound.battleBgm(false); Sound.lobbyBgm(true); }
+    else if (isDuel()) { Sound.musicStop(0.4); Sound.lobbyBgm(false); }
+    else { Sound.battleBgm(true); }
+  } catch (e) {}
   if (!TOUCH && !NO_LOCK) {
     try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {}
   }
@@ -31870,6 +32495,7 @@ function endRun(finished) {
 function showResultScreen(finished, died) {
   if (G.phase === 'result') return;
   G.phase = 'result';
+  try { Sound.battleBgm(false); Sound.musicStop(0.5); } catch (e) {}
   finalizeRun(finished, died);
 }
 function finalizeRun(finished, died) {
@@ -33304,7 +33930,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.24';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.25';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -33767,7 +34393,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.24',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.25',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -34678,6 +35304,128 @@ window.__fps = {
       skip: $('#siSkip') ? getComputedStyle($('#siSkip')).display !== 'none' : false };
   },
   storyArtLen(c, p) { return window.STORY_ART ? STORY_ART.build(c | 0, p | 0).length : 0; },
+  /* ============================================================
+     v7.25 검증용 — MP3 BGM · 최종 보스 패턴 7종 · 스토리 첫 안내 · 월드맵 아바타
+     ============================================================ */
+  music25() { try { return Sound.musicState(); } catch (e) { return { error: String(e) }; } },
+  musicAt25(key, fade) {
+    try {
+      if (key === 'off') return Sound.musicStop(0.3);
+      if (key === 'battle') return Sound.battleBgm(true);
+      if (key === 'boss') return Sound.bossBgm(true, 1);
+      if (key === 'final') return Sound.bossBgm(true, 2);
+      if (key === 'victory') return Sound.victoryViolin();
+      if (key === 'book' || key === 'ending' || key === 'world') return Sound.storyBgm(key, true);
+      return Sound.musicPlay(key, fade);
+    } catch (e) { return { error: String(e) }; }
+  },
+  musicVol25(v) { try { SETTINGS.bgm = clamp(Number(v) || 0, 0, 100); Sound.setVolumes(SETTINGS.bgm, undefined); return Sound.musicState(); } catch (e) { return { error: String(e) }; } },
+  musicMute25(m) { try { Sound.setMuted(!!m); return Sound.musicState(); } catch (e) { return { error: String(e) }; } },
+  musicPause25(p) { try { return Sound.bossBgmPause(!!p); } catch (e) { return String(e); } },
+  musicFiles25() { try { return { base: 'audio/', files: ['story-book.mp3', 'boss.mp3', 'final-boss.mp3', 'story-map.mp3', 'ending.mp3', 'victory.mp3'], tracks: Object.keys(Sound.musicState().tracks || {}) }; } catch (e) { return { error: String(e) }; } },
+  finalPattern25(name) { try { return { p: finalRunPattern(name), state: this.finalState25() }; } catch (e) { return { error: String(e) }; } },
+  finalPatterns25() { return FINAL_PATTERNS.slice(); },
+  finalState25() {
+    const F = FINAL;
+    const haz = F.hazards.map((h) => ({
+      k: h.kind, t: +h.t.toFixed(2), r: h.r ? +h.r.toFixed(1) : null,
+      lavaY: h.kind === 'lava' ? +h.y.toFixed(2) : null,
+      towers: h.towers ? h.towers.length : 0,
+      lavaHits: h.hits || 0,
+      fall: h.fall === undefined ? null : !!h.fall,
+      my: h.mesh ? +h.mesh.position.y.toFixed(1) : null,
+      vis: h.mesh ? !!h.mesh.visible : null,
+      laserAng: h.kind === 'laser' ? +h.ang.toFixed(2) : null,
+      hits: h.hit || 0
+    }));
+    return {
+      on: F.on, phase: F.phase, pattern: F.pattern, patT: +F.patT.toFixed(2), bag: (F.bag || []).slice(),
+      hazards: haz,
+      summons: G.enemies.filter((o) => o.alive && o.summon25).map((o) => ({ name: o.name, hp: Math.round(o.hp), x: +o.pos.x.toFixed(1), z: +o.pos.z.toFixed(1) })),
+      colliders: world ? world.colliders.length : 0,
+      player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(2), +G.player.pos.z.toFixed(1)],
+      hp: Math.round(G.player.hp), maxHp: G.player.maxHp, invuln: +(G.invuln || 0).toFixed(2),
+      err: window.__patErr25 || ''
+    };
+  },
+  finalTower25(i) {
+    try {
+      const h = FINAL.hazards.find((x) => x.kind === 'lava');
+      if (!h || !h.towers.length) return null;
+      const tw = h.towers[Math.max(0, Math.min(h.towers.length - 1, Number(i) || 0))];
+      G.player.pos.set(tw.x, tw.gy + tw.H + 0.02, tw.z);
+      G.player.vy = 0; G.player.grounded = true;
+      return { x: +tw.x.toFixed(1), z: +tw.z.toFixed(1), y: +(tw.gy + tw.H).toFixed(2), lavaY: +h.y.toFixed(2) };
+    } catch (e) { return { error: String(e) }; }
+  },
+  finalGround25() {
+    try {
+      const h = FINAL.hazards.find((x) => x.kind === 'lava');
+      const e = FINAL.e;
+      if (!e) return null;
+      G.player.pos.set(e.pos.x + 12, 0.02, e.pos.z + 14);
+      G.player.vy = 0; G.player.grounded = true;
+      return { y: G.player.pos.y, lavaY: h ? +h.y.toFixed(2) : null };
+    } catch (e) { return { error: String(e) }; }
+  },
+  endingBook25() { try { openEpilogueBook(() => {}); return { open: STORY_BOOK.open, epi: !!STORY_BOOK.epilogue, pages: STORY_BOOK.pages.length, title: ($('#siTitle') || {}).textContent || '' }; } catch (e) { return { error: String(e) }; } },
+  endingClose25() { try { closeStoryBook(); return true; } catch (e) { return String(e); } },
+  storyIntro25() {
+    const acc = currentAccount();
+    return {
+      seen: storyIntroSeen(acc), flag: acc ? acc.storyIntroSeen : null,
+      book: STORY_BOOK.open, bookShown: $('#storyIntro') ? !$('#storyIntro').classList.contains('hidden') : null,
+      spot: $('#storySpot') ? !$('#storySpot').classList.contains('hidden') : null,
+      readKeys: acc && acc.story && acc.story.read ? Object.keys(acc.story.read) : []
+    };
+  },
+  storyIntroClose25() { closeStorySpot(); if (STORY_BOOK.open) closeStoryBook(); return this.storyIntro25(); },
+  avatar25() {
+    const el = document.querySelector('#storyList .pathAvatar');
+    if (!el) return null;
+    const svg = el.querySelector('svg.paBody');
+    const kf = (sel) => { const n = el.querySelector(sel); if (!n) return null; const cs = getComputedStyle(n); return { anim: cs.animationName, dur: cs.animationDuration, origin: cs.transformOrigin, box: cs.transformBox }; };
+    const box = el.getBoundingClientRect();
+    const sb = svg ? svg.getBoundingClientRect() : null;
+    return {
+      walk: el.classList.contains('walk'),
+      groups: { legs: el.querySelectorAll('.paLegL,.paLegR').length, arms: el.querySelectorAll('.paArmL,.paArmR').length, cape: el.querySelectorAll('.paCape').length, glow: el.querySelectorAll('.paGlowPulse').length, thrust: el.querySelectorAll('.paThrust').length },
+      parts: el.querySelectorAll('path,rect,circle,ellipse,polygon').length,
+      grads: el.querySelectorAll('linearGradient').length,
+      rifle: el.querySelectorAll('g[transform]').length,
+      size: sb ? [+sb.width.toFixed(1), +sb.height.toFixed(1)] : null,
+      pos: [+box.left.toFixed(1), +box.top.toFixed(1)],
+      legL: kf('.paLegL'), cape: kf('.paCape'), body: kf('.paBody')
+    };
+  },
+  avatarWalk25(on) {
+    const el = document.querySelector('#storyList .pathAvatar');
+    if (!el) return null;
+    el.classList.toggle('walk', on !== false);
+    return this.avatar25();
+  },
+  god25(on) { G.god = !!on; if (G.god) G.player.hp = G.player.maxHp; return { god: !!G.god, hp: Math.round(G.player.hp) }; },
+  finalClearHaz25() { try { FINAL.hazards.forEach((h) => finalClearHazard(h)); FINAL.hazards.length = 0; return true; } catch (e) { return String(e); } },
+  finalBars25() { try { const fc = document.getElementById('finalCine'); if (fc) fc.classList.remove('on'); document.body.classList.remove('finalCine'); return true; } catch (e) { return String(e); } },
+  finalForce25() {
+    try {
+      if (G.story) { G.story.bossSpawned = true; G.story.pending.length = 0; }
+      if (G.cut && G.cut.active) { try { finishBossCutscene(); } catch (e) {} }
+      let e = G.enemies.find((x) => x.final && x.alive) || null;
+      if (!e) { e = spawnBoss(); if (G.cut && G.cut.active) { try { finishBossCutscene(); } catch (err) {} } }
+      if (!e) return { error: 'spawn failed' };
+      if (e.phase === 1) startFinalPhase2(e);
+      FINAL.phase = 'fight'; FINAL.t = 3.5; FINAL.patT = 0.6; FINAL.lock = false;
+      if (FINAL.flight) FINAL.flight = null;
+      e.invuln = false;
+      document.body.classList.add('finalBoss'); document.body.classList.remove('finalCine');
+      G.invuln = 0.4;
+      return this.finalState25();
+    } catch (err) { return { error: String(err) }; }
+  },
+  finalSpawn25() { try { const e = spawnBoss(); return { name: e.name, final: !!e.final, phase: e.phase, hp: Math.round(e.hp) }; } catch (err) { return { error: String(err) }; } },
+  bossKill25() { try { const b = G.enemies.find((e) => e.alive && e.boss); if (!b) return null; damageEnemy(b, 1e9, b.pos.clone(), false, null); return { name: b.name, alive: b.alive, cur: Sound.musicState().cur }; } catch (e) { return { error: String(e) }; } },
+  mode25() { return { mode: G.mode, phase: G.phase, duel: isDuel() }; },
   finalLaunch() {
     const idx = STORY_PLANETS.findIndex((p) => p.id === 'overlord');
     return launchStoryStage(idx, 5, { nowarp: true });
@@ -34772,8 +35520,14 @@ window.__fps = {
     const el = document.getElementById('dmgDir19');
     if (!el) return null;
     const svg = el.querySelector('svg'), path = svg ? svg.querySelector('path') : null;
-    let bb = null;
+    let bb = null, thick = null;
     try { const b = path.getBBox(); bb = { x: +b.x.toFixed(1), y: +b.y.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) }; } catch (e) {}
+    try {
+      /* v7.25 — 호 두께(외곽 반지름 - 안쪽 반지름)를 path 에서 그대로 읽는다 */
+      const d = path.getAttribute('d');
+      const m = d.match(/A([\d.]+) [\d.]+ 0 0 0 [\d.]+ [\d.]+/);
+      if (m) thick = { outer: 116, inner: +(+m[1]).toFixed(1), px: +(116 - +m[1]).toFixed(1) };
+    } catch (e) {}
     return {
       on: el.classList.contains('on'), rot: el.style.getPropertyValue('--rot'),
       shapes: el.querySelectorAll('path, polygon, circle, rect, line').length,
@@ -34781,7 +35535,7 @@ window.__fps = {
       gradients: el.querySelectorAll('linearGradient').length, filters: el.querySelectorAll('filter').length,
       fill: path ? path.getAttribute('fill') : null, stroke: path ? path.getAttribute('stroke') : null,
       strokeWidth: path ? path.getAttribute('stroke-width') : null, linecap: path ? path.getAttribute('stroke-linecap') : null,
-      bbox: bb, svgFilter: svg ? (getComputedStyle(svg).filter || 'none') : null,
+      bbox: bb, thick: thick, svgFilter: svg ? (getComputedStyle(svg).filter || 'none') : null,
       elFilter: getComputedStyle(el).filter || 'none', shadow: getComputedStyle(el).boxShadow || 'none'
     };
   },
