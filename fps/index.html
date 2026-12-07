@@ -26228,7 +26228,8 @@ function finalShadowStrike() {
     beam.position.set(x, gy + 8, z); scene.add(beam);
     F.hazards.push({ kind: 'shadow', x, z, y: gy, r, t: 0, warn: 1.5 + idx * 0.12, disc, rim, beam, hit: false });
   });
-  if (!F.fired) { F.fired = true; showBanner(I18N.L('그림자를 보세요!', 'WATCH THE SHADOW!')); }
+  /* v7.25 — 패턴이 바뀌어도 그림자 예고는 매번 안내한다 */
+  showBanner(I18N.L('그림자를 보세요!', 'WATCH THE SHADOW!'));
 }
 function finalTornado() {
   const F = FINAL, e = F.e;
