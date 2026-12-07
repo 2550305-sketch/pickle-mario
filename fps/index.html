@@ -16228,6 +16228,8 @@ function escapeHTML(s) {
   return String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 function showScreen(name) {
+  /* v7.22 — 화면을 벗어나거나 전투로 들어가면 관리자 계정 목록은 닫는다 */
+  try { if (name !== 'lobby' && typeof AA !== 'undefined' && AA.open) closeAdminAcc(); } catch (e) {}
   try { const lt0 = $('#lowSpecTip'); if (lt0 && name) lt0.classList.remove('show'); } catch (e) {}
   ['home', 'lobby', 'pause', 'result', 'story', 'storyEnd'].forEach((n) => $('#' + n).classList.toggle('hidden', n !== name));
   if (name !== 'story') { STORY_UI.open = false; }
