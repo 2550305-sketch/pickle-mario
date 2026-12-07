@@ -106,7 +106,7 @@
   .kf19.crit{border-color:rgba(255,209,102,.75);box-shadow:0 0 20px rgba(255,209,102,.28);color:#fff3cf;}
   .kf19.multi{border-color:rgba(255,61,127,.8);box-shadow:0 0 22px rgba(255,61,127,.3);}
   @keyframes kf19in{0%{transform:translateX(18px)}100%{transform:none}}
-  /* v7.23 — 피점 방향: 장식·이중 광·화살촉 없이 순수 빨간 호 하나만 */
+  /* v7.24 — 피격 방향: 순수 빨간 한 덩어리(양끝 날카로운 초승달 호 + 가운데 화살촉) */
   #dmgDir19{position:fixed;left:50%;top:50%;width:258px;height:258px;margin:-129px 0 0 -129px;z-index:10;pointer-events:none;opacity:0;
     transition:opacity .32s;transform:rotate(var(--rot,0deg));}
   #dmgDir19.on{opacity:1;transition:opacity .05s;}
@@ -15570,9 +15570,16 @@ function dmgDir19(by) {
     let el = DMGDIR.el;
     if (!el || !el.parentNode) {
       el = document.createElement('div'); el.id = 'dmgDir19';
-      /* v7.23 — 순수 빨간 호(슬라이드)만: 그라데이션·블러·화살촉·이중 광 없음 */
+      /* v7.24 — 순수 빨간색 한 덩어리(SVG path 하나): 양 끝이 날카롭게 가늘어지는 초승달 호 + 가운데 뾰족한 화살촉
+         그라데이션·테두리·광·블러 없음. 회전은 el 의 --rot (0° = 정면) */
       el.innerHTML = '<svg viewBox="0 0 320 320" aria-hidden="true">'
-        + '<path d="M70 112 A110 110 0 0 1 250 112" fill="none" stroke="#ff2238" stroke-width="15" stroke-linecap="round"/>'
+        + '<path d="M59.54 102A116 116 0 0 1 141.85 45.43C148.77 44.33 153.51 39.38 160 6C166.49 39.38 171.23 44.33 178.15 45.43A116 116 0 0 1 260.46 102'
+        + 'C259.24 101.39 255.55 99.46 253.14 98.32C250.72 97.17 248.34 96.12 245.99 95.12C243.64 94.13 241.33 93.22 239.05 92.36'
+        + 'C236.78 91.51 234.54 90.72 232.35 89.97C230.16 89.22 228 88.54 225.9 87.88C223.79 87.21 221.73 86.6 219.71 86C217.69 85.4 215.72 84.83 213.79 84.26'
+        + 'C211.87 83.68 209.99 83.13 208.16 82.53C206.33 81.93 203.7 80.97 202.81 80.66A90 90 0 0 0 117.26 80.79C60.76 101.39 64.45 99.46 66.86 98.32'
+        + 'C69.28 97.17 71.66 96.12 74.01 95.12C76.36 94.13 78.67 93.22 80.95 92.36C83.22 91.51 85.46 90.72 87.65 89.97C89.84 89.22 92 88.54 94.1 87.88'
+        + 'C96.21 87.21 98.27 86.6 100.29 86C102.31 85.4 104.28 84.83 106.21 84.26C108.13 83.68 110.01 83.13 111.84 82.53C113.67 81.93 116.3 80.97 117.19 80.66Z'
+        + '" fill="#ff2238"/>'
         + '</svg>';
       document.body.appendChild(el); DMGDIR.el = el;
     }
@@ -33297,7 +33304,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.23';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.24';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -33760,7 +33767,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.23',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.24',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -34759,6 +34766,36 @@ window.__fps = {
       dropshadow: svg ? (getComputedStyle(svg).filter || 'none') : null,
       stroke: el.querySelector('path') ? el.querySelector('path').getAttribute('stroke') : null
     };
+  },
+  /* ---- v7.24 검증용: 피격 방향 슬라이드(단색 path 하나) ---- */
+  dmgDirShape24() {
+    const el = document.getElementById('dmgDir19');
+    if (!el) return null;
+    const svg = el.querySelector('svg'), path = svg ? svg.querySelector('path') : null;
+    let bb = null;
+    try { const b = path.getBBox(); bb = { x: +b.x.toFixed(1), y: +b.y.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) }; } catch (e) {}
+    return {
+      on: el.classList.contains('on'), rot: el.style.getPropertyValue('--rot'),
+      shapes: el.querySelectorAll('path, polygon, circle, rect, line').length,
+      paths: el.querySelectorAll('path').length, polys: el.querySelectorAll('polygon').length,
+      gradients: el.querySelectorAll('linearGradient').length, filters: el.querySelectorAll('filter').length,
+      fill: path ? path.getAttribute('fill') : null, stroke: path ? path.getAttribute('stroke') : null,
+      strokeWidth: path ? path.getAttribute('stroke-width') : null, linecap: path ? path.getAttribute('stroke-linecap') : null,
+      bbox: bb, svgFilter: svg ? (getComputedStyle(svg).filter || 'none') : null,
+      elFilter: getComputedStyle(el).filter || 'none', shadow: getComputedStyle(el).boxShadow || 'none'
+    };
+  },
+  /* 전방(0°) 기준 시계방향 offDeg 에서 피격 → 표시 회전값이 offDeg 를 가리켜야 한다 */
+  dmgDirAt24(offDeg, dist) {
+    const p = G.player;
+    if (!p) return null;
+    const a = (Number(offDeg) || 0) * Math.PI / 180;
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    const d = Number(dist) || 9;
+    dmgDir19({ pos: { x: p.pos.x + (fx * Math.cos(a) + rx * Math.sin(a)) * d, z: p.pos.z + (fz * Math.cos(a) + rz * Math.sin(a)) * d } });
+    clearTimeout(dmgDir19._t);
+    return this.dmgDirShape24();
   },
   obs23() {
     const C = FINAL.climb;
