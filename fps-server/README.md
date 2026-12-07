@@ -211,3 +211,20 @@ fps-server/
 - 같은 기기에서 여러 계정(최대 8개)을 각각 서버 계정과 연결할 수 있습니다.
 - `wrangler.jsonc` 에 `ACCOUNTS` 바인딩과 `v3/new_sqlite_classes: ["AccountStore"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
 - 테스트: `node --test test/accounts.test.mjs test/worker.test.mjs`
+
+## 12. 관리자 API (v7.22 / server 1.2.0) — 계정 목록·삭제
+
+`우선김부터먹어` 계정에서만 쓸 수 있는 관리용 경로입니다. 일반 계정 토큰은 403으로 거절합니다.
+
+| 경로 | 메서드 | 인증 | 설명 |
+|---|---|---|---|
+| `/admin/accounts` | `GET` | 아래 둘 중 하나 | 전체 계정 목록(닉네임·레벨·XP·코인·킬·플레이·튜토리얼·스토리 클리어·가입/저장 시각) |
+| `/admin/accounts/:nick` | `DELETE` | 아래 둘 중 하나 | 계정 삭제(관리자 계정 자신은 `403 admin_protected`) |
+
+인증 방법
+1. **관리자 계정 토큰** — `x-admin-token: <우선김부터먹어 계정의 로그인 토큰>` (게임 안 ADMIN 패널이 이 방식을 씁니다)
+2. **서버 관리자 키** — `x-admin-key: <키>` — `wrangler secret put ADMIN_KEY` 로 넣은 원문과 비교하고, 없으면 `wrangler.jsonc` vars 의 `ADMIN_KEY_SHA256` 해시와 대조합니다. 저장소에는 해시만 두므로 원문 키는 커밋되지 않습니다.
+
+- 응답에는 비밀번호 해시·salt·토큰이 절대 들어가지 않습니다.
+- 인증 없음 `401 admin_auth_required`, 틀린 키 `403 bad_admin_key`, 틀린 토큰 `403 bad_token`.
+- 테스트: `node --test test/admin.test.mjs`

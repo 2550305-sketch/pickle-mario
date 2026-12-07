@@ -191,7 +191,7 @@ export class AccountStore {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
       }
-      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.1.0' });
+      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.2.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
   }

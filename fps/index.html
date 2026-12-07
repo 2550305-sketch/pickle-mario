@@ -106,13 +106,13 @@
   .kf19.crit{border-color:rgba(255,209,102,.75);box-shadow:0 0 20px rgba(255,209,102,.28);color:#fff3cf;}
   .kf19.multi{border-color:rgba(255,61,127,.8);box-shadow:0 0 22px rgba(255,61,127,.3);}
   @keyframes kf19in{0%{transform:translateX(18px)}100%{transform:none}}
-  #dmgDir19{position:fixed;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;z-index:10;pointer-events:none;opacity:0;
+  /* v7.22 — 피점 방향: 빨간 슬라이드(호) + 가운데 뾰족한 화살촉 */
+  #dmgDir19{position:fixed;left:50%;top:50%;width:258px;height:258px;margin:-129px 0 0 -129px;z-index:10;pointer-events:none;opacity:0;
     transition:opacity .5s;transform:rotate(var(--rot,0deg));}
   #dmgDir19.on{opacity:1;transition:opacity .04s;}
-  #dmgDir19 i{position:absolute;left:50%;top:-2px;width:96px;height:16px;margin-left:-48px;border-radius:10px;
-    background:radial-gradient(ellipse at 50% 100%,rgba(255,60,90,.95),rgba(255,30,70,.25) 55%,rgba(255,30,70,0) 78%);
-    filter:blur(1.5px);}
-  #dmgDir19 i:nth-child(2){top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle,#ff8ba0,rgba(255,40,80,0) 72%);filter:blur(.5px);}
+  #dmgDir19 svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 10px rgba(255,40,70,.85));}
+  #dmgDir19.on svg{animation:dmgPulse22 .52s ease-out both;}
+  @keyframes dmgPulse22{0%{transform:scale(1.28);opacity:.35}22%{transform:scale(1);opacity:1}100%{transform:scale(1.04);opacity:.92}}
   body.rwOn #killFeed19,body.rwOn #dmgDir19{opacity:0 !important;}
 
   #comboWrap{position:absolute;right:calc(14px + var(--sr));top:calc(96px + var(--st));text-align:right;opacity:0;transition:opacity .2s;pointer-events:none;}
@@ -2439,6 +2439,64 @@ body.touch #closetBtn{padding:8px 12px}
   html body .stageRow{gap:5px;}
   html body .stBtn{padding:5px 2px 4px;}
 
+  /* ===== v7.22 — 어드민(우선김부터먹어) 전용 표식 ===== */
+  .adminTag{display:inline-flex;align-items:center;justify-content:center;margin-left:5px;padding:1px 5px 2px;border-radius:5px;
+    font-size:8px;line-height:1.05;font-weight:900;letter-spacing:.08em;color:#2a1a00;vertical-align:middle;
+    background:linear-gradient(180deg,#ffe79a,#ffb42a);border:1px solid rgba(255,238,170,.85);
+    box-shadow:0 0 8px rgba(255,182,46,.6);text-shadow:0 1px 0 rgba(255,255,255,.5);white-space:nowrap;}
+  .accChip .nm .adminTag{font-size:7px;padding:1px 4px;margin-left:4px;}
+  body.touch .accChip .nm .adminTag{font-size:6.5px;padding:0 3px;margin-left:3px;}
+  .accInfo .nm .adminTag{font-size:8.5px;}
+  .netP .adminTag{margin-left:4px;font-size:7px;padding:0 4px 1px;}
+  .kf .adminTag{font-size:7px;padding:0 4px 1px;margin:0 2px;}
+  #mcStageName .adminTag{font-size:10px;padding:1px 6px 2px;}
+  /* 대기장 상단 ADMIN 버튼(관리자 계정에서만 보인다) */
+  .adminChip{display:none;align-items:center;gap:5px;padding:7px 10px;border-radius:12px;cursor:pointer;font-weight:900;
+    border:1px solid rgba(255,196,64,.75);background:linear-gradient(170deg,rgba(60,40,4,.95),rgba(28,18,2,.95));
+    color:#ffe6a6;box-shadow:0 0 14px rgba(255,178,40,.35);font-size:11px;letter-spacing:.06em;}
+  .adminChip.show{display:inline-flex;}
+  .adminChip b{font-size:9px;padding:1px 5px;border-radius:5px;color:#2a1a00;background:linear-gradient(180deg,#ffe79a,#ffb42a);}
+  .adminChip:active{transform:scale(.97);}
+  body.touch .adminChip{padding:5px 8px;font-size:10px;border-radius:10px;}
+  body.touch .adminChip span{display:none;}
+  /* 계정 목록 모달 */
+  #adminAcc{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;
+    background:rgba(2,6,14,.72);backdrop-filter:blur(6px);}
+  #adminAcc.hidden{display:none;}
+  .aaBox{width:min(520px,100%);max-height:min(86vh,720px);display:flex;flex-direction:column;overflow:hidden;
+    border-radius:20px;border:1px solid rgba(255,196,64,.5);background:linear-gradient(165deg,rgba(20,16,6,.985),rgba(7,10,18,.99));
+    box-shadow:0 24px 70px rgba(0,0,0,.62),0 0 0 1px rgba(255,214,120,.12) inset;}
+  .aaHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px 12px;border-bottom:1px solid rgba(255,196,64,.22);}
+  .aaTag{font-size:9px;font-weight:900;letter-spacing:.22em;color:#ffcf6a;}
+  .aaTitle{font-size:17px;font-weight:900;color:#fff6df;margin-top:3px;}
+  .aaSub{font-size:10.5px;color:#d8bd8a;margin-top:3px;font-weight:700;line-height:1.45;}
+  .aaBody{padding:12px 16px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .aaStats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+  .aaStat{font-size:10px;font-weight:900;padding:4px 8px;border-radius:8px;color:#ffe9b0;background:rgba(255,196,64,.1);border:1px solid rgba(255,196,64,.28);}
+  .aaStat b{color:#fff;}
+  .aaList{display:flex;flex-direction:column;gap:6px;}
+  .aaRow{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;
+    border:1px solid rgba(255,196,64,.16);background:rgba(24,20,10,.6);}
+  .aaRow.admin{border-color:rgba(255,196,64,.55);background:rgba(60,44,8,.42);}
+  .aaRow.test{opacity:.82;}
+  .aaNo{font-size:9.5px;font-weight:900;color:#a98f5c;text-align:right;}
+  .aaNick{font-size:12.5px;font-weight:900;color:#fff4d8;display:flex;align-items:center;flex-wrap:wrap;gap:4px;word-break:break-all;}
+  .aaMeta{font-size:9.5px;color:#c3aa7c;font-weight:700;margin-top:2px;line-height:1.5;}
+  .aaRight{font-size:9.5px;font-weight:900;color:#ffd98a;text-align:right;white-space:nowrap;}
+  .aaLv{font-size:11px;color:#fff;}
+  .aaTagTest{font-size:7.5px;font-weight:900;padding:1px 5px;border-radius:5px;color:#0d1a0d;background:#7dffa8;letter-spacing:.04em;}
+  .aaTagNew{font-size:7.5px;font-weight:900;padding:1px 5px;border-radius:5px;color:#182030;background:#9fd8ff;letter-spacing:.04em;}
+  .aaEmpty{font-size:11.5px;color:#c3aa7c;font-weight:800;padding:8px 2px;line-height:1.6;}
+  .aaFoot{display:flex;gap:8px;margin-top:12px;}
+  .aaBtn{flex:1;padding:9px 10px;border-radius:10px;font-weight:900;font-size:11.5px;cursor:pointer;
+    border:1px solid rgba(255,196,64,.45);background:rgba(255,196,64,.12);color:#ffe6a6;}
+  .aaBtn.primary{background:linear-gradient(180deg,#ffd97a,#f0a92a);color:#2a1a00;border-color:rgba(255,240,190,.8);}
+  .aaBtn:disabled{opacity:.5;}
+  @media (max-height:560px){
+    .aaBox{max-height:94vh;} .aaHead{padding:10px 14px 8px;} .aaTitle{font-size:15px;} .aaSub{display:none;}
+    .aaBody{padding:9px 12px 11px;} .aaRow{padding:6px 8px;}
+  }
+
 </style>
 
 </head>
@@ -2702,6 +2760,8 @@ body.touch #closetBtn{padding:8px 12px}
         <div class="xpMini"><span class="lvlMini" id="lobbyLv">LV.1</span><span class="xpmWrap"><b class="xpNum" id="lobbyXpNum">0 / 80 XP</b><span class="xpm"><b id="lobbyXpFill" style="width:0%"></b></span></span></div></div>
       <span class="sw">전환 ▸</span>
     </button>
+    <!-- v7.22 — '우선김부터먹어' 계정에서만 보이는 관리자 계정 목록 버튼 -->
+    <button class="adminChip" id="adminAccBtn" title="서버 계정 목록 (관리자)" aria-label="서버 계정 목록"><b>ADMIN</b><span>계정</span></button>
     <div class="topSpacer"></div>
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
@@ -3329,6 +3389,28 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="netStatus" id="cloudMsg">대기 중</div>
       <button class="primaryBtn wideBtn" id="cloudGo">불러오기</button>
       <p class="pauseNote" id="cloudHint">게임을 하면서 코인·무기·옷·기록이 자동으로 서버에 저장돼요.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.22 — ADMIN: 서버 계정 목록 (우선김부터먹어 전용) ================= -->
+<div id="adminAcc" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aaTitle">
+  <div class="aaBox">
+    <div class="aaHead">
+      <div>
+        <div class="aaTag">ADMIN CONSOLE</div>
+        <div class="aaTitle" id="aaTitle">서버 계정 목록</div>
+        <div class="aaSub" id="aaSub">가입한 계정의 닉네임·레벨·활동만 봅니다. 비밀번호는 서버에도 보이지 않아요.</div>
+      </div>
+      <button id="aaClose" class="sheetClose" aria-label="닫기">닫기 <span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="aaBody">
+      <div class="aaStats" id="aaStats"></div>
+      <div class="aaList" id="aaList"></div>
+      <div class="aaFoot">
+        <button class="aaBtn primary" id="aaRefresh">새로고침</button>
+        <button class="aaBtn" id="aaClose2">닫기</button>
+      </div>
     </div>
   </div>
 </div>
@@ -5407,6 +5489,10 @@ const ADMIN_WEAPON = {
 };
 const ADMIN_SCALE = 0.6;                                   // 1인칭 뷰모델 배율(다른 총은 0.62)
 const isAdminAccount = (a) => !!a && a.nick === ADMIN_ACCOUNT_NAME;
+/* v7.22 — 닉네임 옆에 붙는 ADMIN 배지. '우선김부터먹어' 에서만 그려지고 다른 계정에는 절대 안 뜨다. */
+const isAdminNick = (nick) => String(nick == null ? '' : nick) === ADMIN_ACCOUNT_NAME;
+const ADMIN_BADGE = '<b class="adminTag">ADMIN</b>';
+function adminBadgeFor(nick) { return isAdminNick(nick) ? ADMIN_BADGE : ''; }
 /* ============================================================
    v7.15 — 스토리 4(사이버 기계 도시) 전체 클리어 비밀 보상 무기
    클리어 전에는 상점·무기고·연습장 어디에도 이름이 보이지 않는다.
@@ -15092,7 +15178,29 @@ function dmgDir19(by) {
     const fwd = dx * fx + dz * fz, right = dx * rx + dz * rz;
     const deg = Math.atan2(right, fwd) * 180 / Math.PI;
     let el = DMGDIR.el;
-    if (!el || !el.parentNode) { el = document.createElement('div'); el.id = 'dmgDir19'; el.innerHTML = '<i></i><i></i>'; document.body.appendChild(el); DMGDIR.el = el; }
+    if (!el || !el.parentNode) {
+      el = document.createElement('div'); el.id = 'dmgDir19';
+      el.innerHTML = '<svg viewBox="0 0 320 320" aria-hidden="true">'
+        + '<defs>'
+        + '<linearGradient id="ddg22" x1="0" y1="0" x2="1" y2="0">'
+        + '<stop offset="0" stop-color="#ff2444" stop-opacity="0"/>'
+        + '<stop offset=".28" stop-color="#ff3b5c" stop-opacity=".9"/>'
+        + '<stop offset=".5" stop-color="#ff6b86" stop-opacity="1"/>'
+        + '<stop offset=".72" stop-color="#ff3b5c" stop-opacity=".9"/>'
+        + '<stop offset="1" stop-color="#ff2444" stop-opacity="0"/>'
+        + '</linearGradient>'
+        + '<filter id="ddb22" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>'
+        + '</defs>'
+        + '<path d="M63 104 A112 112 0 0 1 257 104" fill="none" stroke="#1a0006" stroke-width="30" stroke-linecap="round" opacity=".55" filter="url(#ddb22)"/>'
+        + '<path d="M63 104 A112 112 0 0 1 257 104" fill="none" stroke="#ff2444" stroke-width="24" stroke-linecap="round" opacity=".7" filter="url(#ddb22)"/>'
+        + '<path d="M63 104 A112 112 0 0 1 257 104" fill="none" stroke="url(#ddg22)" stroke-width="16" stroke-linecap="round"/>'
+        + '<path d="M76 112 A100 100 0 0 1 244 112" fill="none" stroke="#ffd3da" stroke-width="4" stroke-linecap="round" opacity=".9"/>'
+        + '<polygon points="160,98 136,52 184,52" fill="#1a0006" opacity=".55" filter="url(#ddb22)"/>'
+        + '<polygon points="160,94 139,56 181,56" fill="#ff2a4a" opacity=".95" filter="url(#ddb22)"/>'
+        + '<polygon points="160,88 146,60 174,60" fill="#ffb3c0"/>'
+        + '</svg>';
+      document.body.appendChild(el); DMGDIR.el = el;
+    }
     el.style.setProperty('--rot', deg.toFixed(1) + 'deg');
     el.classList.add('on');
     el.style.opacity = '1';
@@ -15820,8 +15928,158 @@ function fbWhen(iso) {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
+/* ============================================================
+   v7.22 — ADMIN: 서버 계정 목록 (우선김부터먹어 계정 전용)
+   · 이 계정의 로그인 토큰(x-admin-token)으로만 서버 /admin/accounts 를 부른다.
+   · 다른 계정에서는 버튼도 안 뜨고, 함수를 불러도 서버가 403 으로 막는다.
+   ============================================================ */
+const AA = { open: false, loading: false, data: null, at: 0, err: '' };
+const AA_TEST_NICKS = ['pk72130542', 'perfPK21', '선우'];
+function aaIsTest(nick) { return AA_TEST_NICKS.indexOf(String(nick || '')) >= 0; }
+function aaDate(ms) {
+  const t = Number(ms) || 0;
+  if (!t) return '—';
+  const d = new Date(t);
+  if (isNaN(d.getTime())) return '—';
+  const p = (n) => String(n).padStart(2, '0');
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function openAdminAcc(force) {
+  const acc = currentAccount();
+  if (!isAdminAccount(acc)) { toast('관리자 계정에서만 볼 수 있어요', 'warn'); return false; }
+  if (AA.open && !force) return true;
+  AA.open = true;
+  const box = $('#adminAcc');
+  if (box) box.classList.remove('hidden');
+  document.body.classList.add('adminAccOn');
+  try { closeLobbyPanels(); } catch (e) {}
+  try { resetCountdown(true); } catch (e) {}
+  renderAdminAcc();
+  loadAdminAcc(true);
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeAdminAcc() {
+  if (!AA.open) return false;
+  AA.open = false;
+  document.body.classList.remove('adminAccOn');
+  const box = $('#adminAcc');
+  if (box) box.classList.add('hidden');
+  return true;
+}
+function aaSetSub(text) { const el = $('#aaSub'); if (el) el.textContent = text; }
+async function loadAdminAcc(force) {
+  if (AA.loading) return;
+  const acc = currentAccount();
+  if (!isAdminAccount(acc)) return;
+  const token = acc && acc.cloud && acc.cloud.token;
+  if (!token) {
+    AA.data = null; AA.err = 'no_token';
+    renderAdminAcc();
+    return;
+  }
+  AA.loading = true; AA.err = '';
+  renderAdminAcc();
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+  try {
+    const res = await fetch(CLOUD_BASE + '/admin/accounts?t=' + Date.now(), {
+      cache: 'no-store', credentials: 'omit', headers: { 'x-admin-token': token },
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      AA.data = null;
+      AA.err = (data && data.error) || ('http_' + res.status);
+      if (res.status === 403 || res.status === 401) AA.err = 'forbidden';
+    } else {
+      AA.data = data; AA.at = Date.now();
+    }
+  } catch (e) {
+    AA.data = null;
+    AA.err = 'network';
+  } finally {
+    if (timer) clearTimeout(timer);
+    AA.loading = false;
+    renderAdminAcc();
+  }
+}
+function renderAdminAcc() {
+  const list = $('#aaList');
+  const stats = $('#aaStats');
+  if (!list || !stats) return;
+  const ko = I18N.lang === 'ko';
+  /* 정적 라벨도 언어에 맞춘다 */
+  try {
+    setTxt($('#aaTitle'), ko ? '서버 계정 목록' : 'Server accounts');
+    setTxt($('#aaRefresh'), ko ? '새로고침' : 'Refresh');
+    setTxt($('#aaClose2'), ko ? '닫기' : 'Close');
+    const ca = $('#aaClose'); if (ca) ca.innerHTML = (ko ? '닫기 ' : 'Close ') + '<span aria-hidden="true">✕</span>';
+  } catch (e) {}
+  if (AA.loading && !AA.data) {
+    stats.innerHTML = '';
+    list.innerHTML = '<div class="aaEmpty">' + (ko ? '서버에서 계정 목록을 불러오는 중…' : 'Loading accounts…') + '</div>';
+    return;
+  }
+  if (!AA.data) {
+    stats.innerHTML = '';
+    const msg = AA.err === 'no_token'
+      ? (ko ? '이 계정은 서버에 로그인(☁ 서버 저장)되어 있지 않아 목록을 부를 수 없어요. 계정 카드에서 ☁ 서버 저장을 먼저 해 주세요.' : 'This account is not signed in to the server, so the list cannot be loaded. Use ☁ server save first.')
+      : AA.err === 'forbidden'
+        ? (ko ? '서버가 이 계정을 관리자로 인정하지 않았어요(403). 우선김부터먹어 계정의 서버 로그인이 맞는지 확인해 주세요.' : 'The server refused this account (403).')
+        : (ko ? '목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.' : 'Could not load the list. Try refreshing.');
+    list.innerHTML = '<div class="aaEmpty">' + escapeHTML(msg) + '</div>';
+    return;
+  }
+  const items = AA.data.items || [];
+  const tests = items.filter((it) => !it.admin && aaIsTest(it.nick)).length;
+  const admins = items.filter((it) => it.admin).length;
+  const players = Math.max(0, items.length - tests - admins);
+  stats.innerHTML =
+    '<span class="aaStat">' + (ko ? '전체' : 'TOTAL') + ' <b>' + items.length + '</b></span>' +
+    '<span class="aaStat">' + (ko ? '관리자' : 'ADMIN') + ' <b>' + admins + '</b></span>' +
+    '<span class="aaStat">' + (ko ? '테스트' : 'TEST') + ' <b>' + tests + '</b></span>' +
+    '<span class="aaStat">' + (ko ? '플레이어' : 'PLAYERS') + ' <b>' + players + '</b></span>' +
+    '<span class="aaStat">' + (ko ? '갱신' : 'UPDATED') + ' <b>' + aaDate(AA.at) + '</b></span>';
+  aaSetSub(ko ? '가입한 계정의 닉네임·레벨·활동만 봅니다. 비밀번호는 서버에도 보이지 않아요.' : 'Nicknames, levels and activity only. Passwords are never visible.');
+  if (!items.length) {
+    list.innerHTML = '<div class="aaEmpty">' + (ko ? '아직 가입한 계정이 없어요.' : 'No accounts yet.') + '</div>';
+    return;
+  }
+  list.innerHTML = items.map((it, i) => {
+    const test = !it.admin && aaIsTest(it.nick);
+    const meta = (ko
+      ? '플레이 ' + (it.plays | 0) + ' · 킬 ' + (it.kills | 0) + ' · 스토리 ' + (it.storyCleared | 0) + ' · 가입 ' + aaDate(it.createdAt) + ' · 최근 저장 ' + aaDate(it.updatedAt)
+      : 'plays ' + (it.plays | 0) + ' · kills ' + (it.kills | 0) + ' · story ' + (it.storyCleared | 0) + ' · joined ' + aaDate(it.createdAt) + ' · saved ' + aaDate(it.updatedAt));
+    return '<div class="aaRow' + (it.admin ? ' admin' : '') + (test ? ' test' : '') + '">'
+      + '<div class="aaNo">' + (i + 1) + '</div>'
+      + '<div><div class="aaNick">' + escapeHTML(it.nick || '—')
+      + (it.admin ? ADMIN_BADGE : '')
+      + (!it.admin && test ? '<span class="aaTagTest">' + (ko ? '테스트' : 'TEST') + '</span>' : '')
+      + '</div><div class="aaMeta">' + escapeHTML(meta) + '</div></div>'
+      + '<div class="aaRight"><div class="aaLv">LV.' + (it.level | 0) + '</div><div>₵ ' + fmt(it.money | 0) + '</div></div>'
+      + '</div>';
+  }).join('');
+}
+function bindAdminAccUI() {
+  const btn = $('#adminAccBtn');
+  if (btn) btn.innerHTML = '<b>ADMIN</b><span>' + I18N.L('계정', 'ACCOUNTS') + '</span>';
+  const open = $('#adminAccBtn');
+  if (open) open.addEventListener('click', (e) => { e.stopPropagation(); openAdminAcc(false); });
+  const close = $('#aaClose');
+  if (close) close.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); closeAdminAcc(); });
+  const close2 = $('#aaClose2');
+  if (close2) close2.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); closeAdminAcc(); });
+  const ref = $('#aaRefresh');
+  if (ref) ref.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); loadAdminAcc(true); });
+  const box = $('#adminAcc');
+  if (box) box.addEventListener('click', (e) => { if (e.target === box) { Sound.ui(); closeAdminAcc(); } });
+}
+
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (AA && AA.open) { closeAdminAcc(); return true; }
   if (STORY_BOOK.open) { closeStoryBook(); return true; }
   if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
   if (KFXPV && KFXPV.open) { closeKillFxPreview(); return true; }
@@ -15903,7 +16161,7 @@ function renderHome() {
     card.innerHTML = `
       <div class="avatar">${avatarLetter(acc.nick)}</div>
       <div class="accInfo">
-        <div class="nm">${escapeHTML(acc.nick)}</div>
+        <div class="nm">${escapeHTML(acc.nick)}${adminBadgeFor(acc.nick)}</div>
         <div class="money">₵ ${fmt(acc.money)}</div>
         <div class="lvlRow"><span class="lvlBadge">LV.${xpi.level}</span><div class="xpWrap"><div class="xpBar"><i style="width:${xpi.pct}%"></i></div><span class="xpTxt">${fmt(xpi.xp)} / ${fmt(xpi.need)} XP</span></div></div>
         <div class="rec">${bestLine(acc)}</div>
@@ -15987,7 +16245,12 @@ function renderLobby() {
   try { refreshStoryButtons(); } catch (e) {}
   /* v7.5 — 화면을 그릴 때마다 착용 옷과 3D 아바타가 어긋나 있으면 맞춘다 */
   try { syncLobbyAvatarOutfit(); } catch (e) {}
-  $('#lobbyNick').textContent = acc.nick;
+  /* v7.22 — 관리자 계정이면 닉네임 옆에 ADMIN 배지 */
+  $('#lobbyNick').innerHTML = escapeHTML(acc.nick) + adminBadgeFor(acc.nick);
+  try {
+    const ab = $('#adminAccBtn');
+    if (ab) { ab.classList.toggle('show', isAdminAccount(acc)); ab.innerHTML = '<b>ADMIN</b><span>' + I18N.L('계정', 'ACCOUNTS') + '</span>'; }
+  } catch (e) {}
   $('#lobbyAvatar').textContent = avatarLetter(acc.nick);
   $('#lobbyMoney').textContent = '₵ ' + fmt(acc.money);
   $('#shopMoney').textContent = '₵ ' + fmt(acc.money);
@@ -16171,7 +16434,7 @@ let lobbyAvatar = null, lobbyAvatarParts = null, lobbyWeaponModel = null, lobbyW
 let lobbyHoloTime = 0;
 
 /* 라벨 스프라이트 — 이름 뒤에 그 사람의 레벨을 붙여 그린다: `이름 · LV.3` */
-function labelSprite(text, color, w, level) {
+function labelSprite(text, color, w, level, admin) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
   const c = cv.getContext('2d');
   c.fillStyle = 'rgba(5,12,22,.74)';
@@ -16184,6 +16447,7 @@ function labelSprite(text, color, w, level) {
   c.strokeStyle = accent; c.lineWidth = 5; c.stroke();
   c.textBaseline = 'middle';
   const name = String(text == null ? '' : text);
+  const badge = !!admin;   /* v7.22 — 관리자 닉네임 앞에 금색 ADMIN 칩 */
   const lv = Math.max(0, Math.round(Number(level) || 0));
   const lvTxt = lv > 0 ? 'LV.' + lv : '';
   const fontOf = (s) => '900 ' + s + 'px Helvetica, Arial, sans-serif';
@@ -16195,13 +16459,33 @@ function labelSprite(text, color, w, level) {
     const nw = c.measureText(name).width;
     let lw = 0;
     if (lvTxt) { c.font = lvFontOf(size); lw = c.measureText(lvTxt).width; }
-    return { nw, lw, total: nw + (lvTxt ? GAP + lw : 0) };
+    const bw = badge ? Math.round(size * 0.72) + 16 : 0;
+    return { nw, lw, bw, total: nw + (lvTxt ? GAP + lw : 0) + (badge ? bw + 16 : 0) };
   };
   metrics = measure();
-  while (metrics.total > 460 && size > 24) { size -= 3; metrics = measure(); }
+  while (metrics.total > 466 && size > 24) { size -= 3; metrics = measure(); }
   const y = lvTxt ? 80 : 82;
   c.textAlign = 'left';
   let x = 256 - metrics.total / 2;
+  if (badge) {
+    const bh = Math.round(size * 0.56), bw = metrics.bw, by = y - bh / 2 - 1;
+    const grad = c.createLinearGradient(x, by, x, by + bh);
+    grad.addColorStop(0, '#ffeaa4'); grad.addColorStop(1, '#ffb42a');
+    c.fillStyle = grad; c.shadowColor = 'rgba(255,180,40,.8)'; c.shadowBlur = 18;
+    const rr = Math.min(9, bh / 2);
+    c.beginPath();
+    c.moveTo(x + rr, by); c.lineTo(x + bw - rr, by); c.quadraticCurveTo(x + bw, by, x + bw, by + rr);
+    c.lineTo(x + bw, by + bh - rr); c.quadraticCurveTo(x + bw, by + bh, x + bw - rr, by + bh);
+    c.lineTo(x + rr, by + bh); c.quadraticCurveTo(x, by + bh, x, by + bh - rr);
+    c.lineTo(x, by + rr); c.quadraticCurveTo(x, by, x + rr, by); c.closePath(); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = '#2a1a00';
+    c.font = '900 ' + Math.round(size * 0.34) + 'px Helvetica, Arial, sans-serif';
+    c.textAlign = 'center';
+    c.fillText('ADMIN', x + bw / 2, y + 1);
+    c.textAlign = 'left';
+    x += bw + 16;
+  }
   c.font = fontOf(size);
   c.shadowColor = accent; c.shadowBlur = 22;
   c.fillStyle = '#f2feff';
@@ -20682,7 +20966,7 @@ function closetRebuild() {
   CLOSET.sc.add(g);
   CLOSET.avatar = g; CLOSET.parts = g.userData.parts;
   const nm = $('#mcStageName');
-  if (nm) nm.innerHTML = escapeHTML(acc.nick) + '<small>' + I18N.L('내 아바타', 'MY AVATAR') + '</small>';
+  if (nm) nm.innerHTML = escapeHTML(acc.nick) + adminBadgeFor(acc.nick) + '<small>' + I18N.L('내 아바타', 'MY AVATAR') + '</small>';
 }
 function closetLoop(ts) {
   if (!CLOSET.open) return;
@@ -20847,7 +21131,7 @@ function ensureLobbyPeer(id, name, level) {
 }
 function setPeerTag(p) {
   if (p.tag) { p.model.remove(p.tag); if (p.tag.material.map) p.tag.material.map.dispose(); p.tag = null; }
-  const tag = labelSprite(T(p.name), p.color, 2.4, p.level);
+  const tag = labelSprite(T(p.name), p.color, 2.4, p.level, isAdminNick(p.name));
   tag.scale.multiplyScalar(0.55);
   tag.position.set(0, 2.35, 0);
   p.model.add(tag);
@@ -20858,7 +21142,7 @@ let lobbySelfTag = null;
 function setSelfTag() {
   if (!lobbyAvatar) return;
   const acc = currentAccount();
-  const tagKey = acc ? acc.nick + '|' + accountLevel(acc) + '|' + I18N.lang : '';
+  const tagKey = acc ? acc.nick + '|' + accountLevel(acc) + '|' + I18N.lang + '|' + (isAdminNick(acc.nick) ? 'A' : '') : '';
   /* 이름·레벨·언어가 그대로면 텍스처를 다시 만들지 않는다(구매·지갑 갱신마다 renderLobby 가 불린다) */
   if (lobbySelfTag && lobbySelfTag.userData.key === tagKey && lobbySelfTag.parent === lobbyAvatar) return;
   if (lobbySelfTag) {
@@ -20867,7 +21151,7 @@ function setSelfTag() {
     lobbySelfTag = null;
   }
   if (!acc) return;
-  const tag = labelSprite(acc.nick, 0x38e8ff, 2.4, accountLevel(acc));
+  const tag = labelSprite(acc.nick, 0x38e8ff, 2.4, accountLevel(acc), isAdminNick(acc.nick));
   tag.scale.multiplyScalar(0.45);
   tag.position.set(0, 2.42, 0);
   tag.userData.key = tagKey;
@@ -22060,7 +22344,11 @@ function updatePlayer(dt) {
   if (inp.jump) {
     inp.jump = false;
     if (G.slideT > 0) { G.slideT = 0; }   // 슬라이드 중 점프 → 자연스럽게 캔슬
-    if (p.grounded) { p.vy = JUMP_V; p.grounded = false; Sound.jump(); }
+    if (p.grounded) {
+      p.vy = JUMP_V; p.grounded = false; Sound.jump();
+      /* v7.22 — 정상 발판에서 점프하면 보스 머리로 뛰어내려 QTE 로 이어진다 */
+      if (FINAL.phase === 'climb') { try { finalBossJumpPlayer(); } catch (e) {} }
+    }
   }
   p.vy -= GRAVITY * dt;
   p.pos.y += p.vy * dt;
@@ -24953,8 +25241,10 @@ function finalBossJumpPlayer() {
   const e = FINAL.e;
   if (!e) return false;
   const head = finalBossHead(e);
-  if (G.player.pos.distanceTo(head) > 11) return false;
-  if (G.player.pos.y < head.y - 3.2) return false;
+  /* v7.22 — 정상 발판이 머리보다 10m 이상 위라서, '머리 위 어디서든' 뛰어내리면 QTE 로 이어진다. */
+  const horiz = Math.hypot(G.player.pos.x - head.x, G.player.pos.z - head.z);
+  if (G.player.pos.y < head.y + 2.0) return false;   // 머리보다 위(정상)에서만
+  if (horiz > 26) return false;
   startFinalQTE();
   return true;
 }
@@ -25156,8 +25446,16 @@ function startFinalPhase2(e) {
     accent: 0xff2d55, glow: 0x38e8ff, core: 0xffd166, style: 'overlord', pattern: 'summon'
   };
   e.name = '멸망의 오버로드';
-  G.enemies.forEach((o) => { if (o !== e) killEnemy(o); });
+  /* v7.22 — 페이즈 2 진입 때 일반 몹을 즉시 지우지 않는다(사용자: "다른 일반 몹들 죽는 걸 계속 있게").
+     남은 잡몹은 그대로 살아서 계속 싸우고, 처치되면 평소처럼 폭발·킬피드 연출이 나온다.
+     너무 많으면(8마리 초과) 오래된 것만 조용히 정리한다. */
+  try {
+    const mobs = G.enemies.filter((o) => o.alive && o !== e);
+    if (mobs.length > 8) mobs.slice(0, mobs.length - 8).forEach((o) => { o.alive = false; if (o.model) { scene.remove(o.model); disposeObject(o.model); o.model = null; } });
+  } catch (err) {}
   G.story.pending.length = 0;
+  F.addT = 5.5;            /* 페이즈 2 잡몹 스폰 타이머 */
+  F.addCap = lowSpecOn() ? 3 : 4;   /* 동시에 살아 있는 일반 몹 상한 */
   G.invuln = Math.max(G.invuln, 6.5);
   /* 맵 확장 — 우리 기둥을 땅으로 내리고 경계를 넓힌다 */
   const cage = world && world.ctx && world.ctx.cage;
@@ -25419,7 +25717,7 @@ function updateFinalHazards(dt) {
         FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), 0xff6a2d, 5);
         G.shake = Math.max(G.shake, 0.35);
         try { Sound.explode ? Sound.explode() : Sound.land(); } catch (err) {}
-        if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) damagePlayer(26, null);
+        if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) damagePlayer(26, { pos: { x: h.x, z: h.z } });
         if (G.story) {
           const b = F.e;
           if (b && Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) {
@@ -25450,7 +25748,7 @@ function updateFinalHazards(dt) {
         h.mesh.rotation.y += dt * 7;
       }
       h.dmgT -= dt;
-      if (d < 3.6 && h.dmgT <= 0) { h.dmgT = 0.55; damagePlayer(13, null); G.shake = Math.max(G.shake, 0.3); }
+      if (d < 3.6 && h.dmgT <= 0) { h.dmgT = 0.55; damagePlayer(13, { pos: { x: h.x, z: h.z } }); G.shake = Math.max(G.shake, 0.3); }
       if (h.t >= h.life) { finalClearHazard(h); F.hazards.splice(i, 1); }
     } else if (h.kind === 'fire') {
       if (h.mesh) {
@@ -25458,7 +25756,7 @@ function updateFinalHazards(dt) {
         if (h.mesh.position.y <= h.y + 0.8) {
           FX.explode(new THREE.Vector3(h.x, h.y + 1, h.z), 0xff5a1e);
           FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), 0xff6a2d, 4);
-          if (Math.hypot(pp.x - h.x, pp.z - h.z) < 2.5) damagePlayer(12, null);
+          if (Math.hypot(pp.x - h.x, pp.z - h.z) < 2.5) damagePlayer(12, { pos: { x: h.x, z: h.z } });
           finalClearHazard(h);
           F.hazards.splice(i, 1);
           continue;
@@ -25670,21 +25968,25 @@ function finalClimbDispose() {
     if (F.climb.head.crown) { scene.remove(F.climb.head.crown); disposeObject(F.climb.head.crown); }
     if (world && F.climb.head.col) world.colliders = world.colliders.filter((c) => c !== F.climb.head.col);
   }
+  if (F.climb.summit && F.climb.summit.ring) { scene.remove(F.climb.summit.ring); disposeObject(F.climb.summit.ring); }
   F.climb = null;
 }
 function finalStartClimbCourse(e) {
   const F = FINAL;
   if (!e) return;
-  const topY = FINAL.HEAD_Y * FINAL.SCALE;             // 보스 머리 높이(≈18.3)
+  /* v7.22 — 정상 발판을 보스 머리보다 10m 이상 높게 올려, 꼭대기에서 머리를 내려다본다. */
+  const headY = FINAL.HEAD_Y * FINAL.SCALE;            // 보스 머리 높이(≈18.3)
+  const summitY = headY + (ultraOn() ? 10.0 : 10.8);   // 머리 위 정상 높이
+  const topY = summitY;
   const land = (F.landing || finalLandingSpot(e)).clone();
   F.climb = { steps: [], topY, t: 0, spawnT: 6.5, fireT: 2.6, armed: false, check: -1, grace: 1.2, start: null, cone: null, inst: [] };
 
   /* v7.21 — 발판·룬·레일·광선을 개별 메시(수백 드로우콜)에서 InstancedMesh로 묶는다.
      판정(collider)·점프·안식처·외형은 그대로 두고 드로우콜만 한 자릿수로 줄인다. */
   const INST = { body: [], runeGold: [], runeCyan: [], rails: [], beams: [] };
-  const addStep = (x, z, y, rest) => {
-    const wide = rest ? 6.6 : 3.4;
-    const deep = rest ? 4.2 : 2.2;
+  const addStep = (x, z, y, rest, size) => {
+    const wide = size ? size[0] : (rest ? 6.6 : 3.4);
+    const deep = size ? size[1] : (rest ? 4.2 : 2.2);
     const col = { minX: x - wide / 2, maxX: x + wide / 2, minY: y - 0.34, maxY: y, minZ: z - deep / 2, maxZ: z + deep / 2, cx: x, cz: z, w: wide, h: 0.34, d: deep };
     world.colliders.push(col);
     INST.body.push({ x, y: y - 0.17, z, sx: wide, sy: 0.34, sz: deep });
@@ -25705,18 +26007,24 @@ function finalStartClimbCourse(e) {
   };
 
   /* 1) 착지 지점 바로 앞에서 원뿔 바닥(보스에서 55m)까지 이어지는 진입로 */
-  const R0 = 55, R1 = 5.2, SWEEP = Math.PI * 2 * 1.25;     // 아래 반경 55m → 위 6.5m, 1.25바퀴
-  const N_APP = 26, N_CONE = 72;
+  const R0 = 55, R1 = 18.0, SWEEP = Math.PI * 2 * 1.25;    // 아래 반경 55m → 위 18m, 1.25바퀴
+  /* v7.22 — 발판 사이 간격을 걷어서 건널 수 있는 최소 간격(깊이 2.2m + 틈 0.42m)으로 고정한다.
+     간격이 일정하도록 나선 호 길이를 같은 길이로 나누고, 높이도 스텝마다 같은 폭으로 올린다. */
+  const STEP_SP = 2.62, STEP_RISE_MAX = 0.42;   // 걸어서 건너는 간격 · 스텝당 최대 높이차(STEP_UP 0.58 이하)
+  const N_APP_MIN = 10;                          // 진입로는 실제 거리에서 계산해 비운다(아래)
+  let N_CONE = 72;                               // 호 길이를 계산한 뒤 확정한다(아래)
   const ax0 = land.x, az0 = land.z - 3.2;
   const ax1 = e.pos.x, az1 = e.pos.z + R0;
   const yA0 = Math.max(0.55, getGroundHeightAt(ax0, az0, land.y + 0.6) + 0.55);
   const yA1 = 2.6;
+  const appLen = Math.hypot(ax1 - ax0, az1 - az0);
+  const N_APP = Math.max(N_APP_MIN, Math.round(appLen / STEP_SP) + 1, Math.ceil(Math.abs(yA1 - yA0) / STEP_RISE_MAX) + 1);
   for (let i = 0; i < N_APP; i++) {
     const f = i / (N_APP - 1);
     addStep(ax0 + (ax1 - ax0) * f, az0 + (az1 - az0) * f, yA0 + (yA1 - yA0) * f, i === 0);
   }
   /* 2) 보스를 크게 감싸며 도는 원뿔 나선 — 반경 55m → 6.5m, 높이 2.6m → 머리 바로 아래 */
-  const yC0 = yA1, yC1 = topY - 0.5;
+  const yC0 = yA1, yC1 = summitY - 0.45;   // 마지막 나선 발판은 정상 바로 아래
   /* 나선 위에서 발판 간격이 일정하도록 '호 길이' 기준으로 배치한다
      (반경이 크면 각도를 작게, 반경이 작아지면 각도를 크게) */
   const kR = (R1 - R0) / SWEEP;
@@ -25730,13 +26038,15 @@ function finalStartClimbCourse(e) {
       pr = r2;
     }
   }
+  /* v7.22 — 같은 호 간격으로 나선을 채운다: 발판 개수는 호 길이에서 뽑는다 */
+  N_CONE = Math.max(48, Math.round(totalL / STEP_SP) + 1);
   const dS = totalL / (N_CONE - 1);
-  let th = 0;
+  let th = 0;   // 나선 시작 각도(+z 쪽에서 시작)
   for (let i = 0; i < N_CONE; i++) {
     const rad = R0 + kR * th;
     const x = e.pos.x + Math.sin(th) * rad;
     const z = e.pos.z + Math.cos(th) * rad;
-    const y = yC0 + (yC1 - yC0) * (i / (N_CONE - 1));
+    const y = yC0 + (yC1 - yC0) * (i / (N_CONE - 1));   // 높이도 스텝마다 일정
     const last = F.climb.steps[F.climb.steps.length - 1];
     const dup = last && Math.hypot(last.x - x, last.z - z) < 1.0;
     if (!dup) addStep(x, z, y, i % 12 === 0 || i === N_CONE - 1);
@@ -25760,16 +26070,21 @@ function finalStartClimbCourse(e) {
       F.climb.tube = tube;
     }
   } catch (e) {}
-  /* 3) 보스 '바로 머리 위' 마지막 발판 — 머리에 살짝 얹히고, 여기서 점프하면 QTE */
+  /* 3) v7.22 — 나선 끝(보스 중심에서 R1만큼 떨어진) 위치에 '정상' 발판을 세운다.
+     머리보다 10m 이상 위라서 꼭대기에 서면 보스 머리가 발아래로 내려다보인다. */
   const hx = e.pos.x, hz = e.pos.z;
-  const headPlat = boxMesh(10.4, 0.42, 10.4, MAT.metal(0x3a0a20, 0.35, 0.5, 0xffd166, 0.8));
-  headPlat.position.set(hx, topY - 0.01, hz);
-  scene.add(headPlat);
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.08, 8, 60), MAT.glow(0xffd166, 0.9));
-  crown.rotation.x = Math.PI / 2; crown.position.set(hx, topY + 0.22, hz); scene.add(crown);
-  const hcol = { minX: hx - 5.2, maxX: hx + 5.2, minY: topY - 0.42, maxY: topY + 0.2, minZ: hz - 5.2, maxZ: hz + 5.2, cx: hx, cz: hz, w: 10.4, h: 0.42, d: 10.4 };
-  world.colliders.push(hcol);
-  F.climb.head = { x: hx, z: hz, y: topY + 0.2, mesh: headPlat, crown, col: hcol };
+  const lastStep = F.climb.steps[F.climb.steps.length - 1];
+  const sx = lastStep ? lastStep.x : hx, sz = lastStep ? lastStep.z : hz + R1;
+  addStep(sx, sz, summitY, true, [5.6, 3.6]);   // 정상 발판은 작게 — 앞으로 내려다보면 머리가 보이게
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.09, 8, 60), MAT.glow(0xffd166, 0.95));
+  crown.rotation.x = Math.PI / 2; crown.position.set(sx, summitY + 0.22, sz); scene.add(crown);
+  const summitRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.4, 40), new THREE.MeshBasicMaterial({ color: 0x7df6ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  summitRing.rotation.x = -Math.PI / 2; summitRing.position.set(sx, summitY + 0.04, sz); scene.add(summitRing);
+  /* 보스 머리 위의 금빛 링(조준점) — 발판은 없다(머리가 보이게) */
+  const headRing = new THREE.Mesh(new THREE.TorusGeometry(5.0, 0.07, 8, 48), MAT.glow(0xff8a3d, 0.7));
+  headRing.rotation.x = Math.PI / 2; headRing.position.set(hx, headY + 0.35, hz); scene.add(headRing);
+  F.climb.summit = { x: sx, z: sz, y: summitY, ring: summitRing };
+  F.climb.head = { x: hx, z: hz, y: headY + 0.2, mesh: headRing, crown, col: null };
   /* v7.21 — 모아 둔 발판·룬·레일·광선을 InstancedMesh로 굽는다 */
   finalClimbInstances(INST);
   F.climb.start = F.climb.steps[0];
@@ -25777,6 +26092,30 @@ function finalStartClimbCourse(e) {
   spawnMedkit(F.climb.steps[0].x + 1.2, F.climb.steps[0].z);
 }
 
+/* v7.22 — 페이즈 2 잡몹 증원: 보스 주변에 일반 몹을 내려보내 계속 싸우게 한다.
+   처치되면 killEnemy() 의 폭발·파편·킬피드 연출이 그대로 나온다. */
+function finalSpawnAdds(n) {
+  const F = FINAL, e = F.e;
+  if (!e) return 0;
+  const types = ['scout', 'stalker', 'gunner', 'spitter', 'detonator', 'drone'];
+  let made = 0;
+  for (let i = 0; i < (n || 1); i++) {
+    const a = rand(0, Math.PI * 2), d = rand(24, 48);
+    const x = e.pos.x + Math.sin(a) * d, z = e.pos.z + Math.cos(a) * d;
+    /* 플레이어 바로 위에 나타나지 않게 */
+    if (G.player && Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 12) continue;
+    const t = types[randi(0, types.length - 1)];
+    try {
+      const en = spawnEnemy(t, { x, z });
+      if (en) {
+        made++;
+        FX.ring(new THREE.Vector3(x, getGroundHeightAt(x, z, 1) + 0.06, z), 0xff3d7f, 2.6);
+        FX.spark(new THREE.Vector3(x, 1.2, z), { x: 0, y: 1.2, z: 0 }, 0xff8aa8, 6);
+      }
+    } catch (err) {}
+  }
+  return made;
+}
 function finalClimbEnemy() {
   const F = FINAL;
   if (!F.climb || !F.climb.steps.length) return;
@@ -26110,6 +26449,14 @@ function updateFinal(dt) {
     [[0.75, 1], [0.5, 2], [0.25, 3]].forEach(([th, key]) => {
       if (pct <= th && !F.supplyAt[key]) { F.supplyAt[key] = true; finalSpawnSupply(); }
     });
+    /* v7.22 — 페이즈 2에서도 일반 몹이 계속 합류한다(상한 5마리) */
+    F.addT = (F.addT === undefined ? 5.5 : F.addT) - dt;
+    if (F.addT <= 0) {
+      F.addT = ultraOn() ? 11 : lowSpecOn() ? 9.5 : 7.5;
+      const cap = F.addCap || (lowSpecOn() ? 3 : 4);
+      const mobs = G.enemies.filter((o) => o.alive && !o.boss).length;
+      if (mobs < cap) finalSpawnAdds(Math.min(cap - mobs, lowSpecOn() ? 1 : 2));
+    }
     updateBossHUD();
   }
   if (F.phase === 'climb') {
@@ -26125,7 +26472,8 @@ function updateFinal(dt) {
     });
     const C = F.climb;
     C.t += dt; C.spawnT -= dt; C.fireT -= dt;
-    if (C.spawnT <= 0) { C.spawnT = 8.0; finalClimbEnemy(); finalClimbEnemy(); }
+    /* v7.22 — 등반 중에도 잡몹이 계속 나오되, 화면 부담을 줄여 한 번에 한 마리만 */
+    if (C.spawnT <= 0) { C.spawnT = lowSpecOn() ? 11.0 : 8.0; finalClimbEnemy(); }
     if (C.fireT <= 0) { C.fireT = 2.2; finalClimbFire(); }
     /* 발판 체크포인트 + 낙사 시 발판 시작/마지막 발판으로 복귀 */
     for (let i = 0; i < C.steps.length; i++) {
@@ -26141,12 +26489,20 @@ function updateFinal(dt) {
       FX.ring(new THREE.Vector3(st.x, st.y + 0.08, st.z), 0x7df6ff, 3.2);
       toast(I18N.L('발판으로 복귀했어요', 'Back on the platforms'), 'good');
     }
-    if (!C.armed && G.player.pos.y > C.topY - 2.0 && Math.hypot(pp.x - e.pos.x, pp.z - e.pos.z) < 12) {
+    /* v7.22 — 정상 발판(머리 위 10m)에 서면 '머리로 점프' 안내 */
+    const sm = C.summit || { x: e.pos.x, z: e.pos.z + 9, y: C.topY };
+    if (!C.armed && pp.y > sm.y - 2.0 && Math.hypot(pp.x - sm.x, pp.z - sm.z) < 7.5) {
       C.armed = true;
       showBanner(I18N.L('머리로 점프!', 'JUMP TO THE HEAD!'));
       bigMsg(I18N.L('스페이스로 머리 위로 뛰어라!', 'JUMP TO ITS HEAD!'), 2200);
       const tip = $('#finalHint');
       if (tip) { tip.textContent = I18N.L('보스 머리를 향해 점프하세요', 'Jump toward the boss head'); tip.classList.add('on'); }
+    }
+    /* v7.22 — 정상에서 머리 쪽으로 걸어 떨어져도(점프 없이) 머리에 닿으면 QTE 로 이어진다 */
+    if (C.armed && !G.player.grounded && G.player.vy < 0) {
+      const hd = finalBossHead(e);
+      const hy = G.player.pos.y, hh = Math.hypot(pp.x - hd.x, pp.z - hd.z);
+      if (hy < hd.y + 8.5 && hy > hd.y - 1.5 && hh < 24) startFinalQTE();
     }
     updateBossHUD();
   }
@@ -26927,6 +27283,8 @@ function damageFighter(f, dmg, head, by) {
   if (f.isPlayer) {
     G.player.hp = f.hp;
     flashDamage(); Sound.damage(); G.shake = Math.min(1, (G.shake || 0) + 0.32);
+    /* v7.22 — 온라인 대전에서 피점될 때도 방향 표시를 띄운다 */
+    try { dmgDir19(by); } catch (err) {}
     updateHpHUD();
   } else {
     f.hitFlash = 0.14;
@@ -27465,7 +27823,7 @@ function renderKillFeed() {
   const t = now();
   D.feed = D.feed.filter((f) => t - f.t < 5);
   const el = $('#killFeed'); if (!el) return;
-  el.innerHTML = D.feed.map((f) => `<div class="kf ${f.me ? 'me' : ''}"><b>${escapeHTML(f.killer)}</b> ${svgIcon('kill', 10)} ${escapeHTML(f.victim)}</div>`).join('');
+  el.innerHTML = D.feed.map((f) => `<div class="kf ${f.me ? 'me' : ''}"><b>${escapeHTML(f.killer)}${adminBadgeFor(f.killer)}</b> ${svgIcon('kill', 10)} ${escapeHTML(f.victim)}${adminBadgeFor(f.victim)}</div>`).join('');
 }
 function updateDuelHUD(dt) {
   const D = G.duel; if (!D) return;
@@ -28070,7 +28428,7 @@ function renderNetRoom() {
   if (el) {
     el.innerHTML = NET.roster.map((p) => {
       const mine = p.id === NET.myId;
-      return `<div class="netP"><span>${escapeHTML(p.name || '친구')}</span>` +
+      return `<div class="netP"><span>${escapeHTML(p.name || '친구')}${adminBadgeFor(p.name)}</span>` +
         `<span class="me2">${mine ? '나' : ''}</span>` +
         `<span class="bot2">${p.bot ? 'AI' : ''}</span>` +
         `<span style="flex:1"></span><span class="tm t${p.team === 1 ? '1' : '0'}">팀 ${(p.team | 0) + 1}</span></div>`;
@@ -31826,6 +32184,7 @@ function tutStart(force) {
   TUT.x0 = 0; TUT.z0 = 0; TUT.py = 0; TUT.pp = 0; TUT.shots0 = 0; TUT.asked = false;
   G.tutCombat = { spawned: false, kills: 0, need: 3, t: 0 };
   try { closeLobbyPanels(); } catch (e) {}
+  try { if (QUEST_UI.open) closeQuest(); } catch (e) {}
   try {
     G.mode = 'battle';
     if (!G.mapId) G.mapId = 'neon';
@@ -31841,6 +32200,9 @@ function tutSpawnWave() {
   T.spawned = true;
   T.kills = 0;
   T.baseKills = G.kills;
+  /* v7.22 — 튜토리얼 웨이브가 시작되면 열려 있던 미션 목록은 자동으로 닫아 전투 화면을 깔끔하게 */
+  try { if (QUEST_UI.open) closeQuest(); } catch (e) {}
+  try { document.body.classList.remove('panel-menu'); } catch (e) {}
   for (let i = 0; i < 3; i++) {
     G.pendingSpawns.push({ t: 0.25 + i * 0.55, type: 'scout' });
   }
@@ -31849,6 +32211,8 @@ function tutSpawnWave() {
   try { Sound.waveStart(); } catch (e) {}
   TUT.step = TUT_STEPS.length;
   renderTut();
+  /* v7.22 — 웨이브가 시작되면 튜토리얼 미션(단계) 목록 카드를 자동으로 닫아 전투 화면만 보이게 */
+  tutCardHide();
   hideSpotlightForTut();
 }
 function tutSpotForStep() {
@@ -32283,7 +32647,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.21';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.22';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -32641,6 +33005,7 @@ function boot() {
   initFeedbackUI();
   bindPoseUI();
   bindClosetUI();
+  try { bindAdminAccUI(); } catch (e) { console.warn('[admin]', e); }
   bindKillFxUI();
   setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
@@ -32720,7 +33085,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.21',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.22',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -33667,6 +34032,42 @@ window.__fps = {
     };
   },
   /* v7.16 — 검증용 */
+  /* v7.22 검증용 — 등반 코스 간격·높이 통계와 잡몹 수 */
+  climbMetrics22() {
+    const C = FINAL.climb; if (!C) return null;
+    const st = C.steps, gaps = [], dys = [];
+    for (let i = 1; i < st.length; i++) {
+      gaps.push(Math.hypot(st[i].x - st[i - 1].x, st[i].z - st[i - 1].z));
+      dys.push(st[i].y - st[i - 1].y);
+    }
+    const stat = (a) => a.length ? { min: +Math.min.apply(null, a).toFixed(2), max: +Math.max.apply(null, a).toFixed(2), avg: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) } : null;
+    const e = FINAL.e; const head = e ? finalBossHead(e) : null;
+    return {
+      n: st.length, gap: stat(gaps), dy: stat(dys),
+      edgeGap: stat(gaps.map((g) => g - 2.2)),
+      summit: C.summit ? { x: +C.summit.x.toFixed(1), y: +C.summit.y.toFixed(1), z: +C.summit.z.toFixed(1) } : null,
+      headY: head ? +head.y.toFixed(2) : null, topY: +C.topY.toFixed(2),
+      aboveHead: head ? +(C.topY - head.y).toFixed(2) : null,
+      colliders: world ? world.colliders.length : 0, inst: C.inst.length
+    };
+  },
+  mobs22() { return { alive: G.enemies.filter((e) => e.alive && !e.boss).length, total: G.enemies.length, types: G.enemies.filter((e) => e.alive && !e.boss).map((e) => e.type) }; },
+  addMobs22(n) { return { made: finalSpawnAdds(Number(n) || 2), ...this.mobs22() }; },
+  killMobs22() { G.enemies.forEach((e) => { if (e.alive && !e.boss) killEnemy(e); }); return this.mobs22(); },
+  fills22() { return { addT: FINAL.addT === undefined ? null : +FINAL.addT.toFixed(2), cap: FINAL.addCap || null, fx: FX.items.length, kills: G.kills }; },
+  lookAt22(x, y, z) {
+    const p = G.player; const eye = p.pos.y + 1.55;
+    const dx = (Number(x) || 0) - p.pos.x, dy = (Number(y) || 0) - eye, dz = (Number(z) || 0) - p.pos.z;
+    p.yaw = Math.atan2(-dx, -dz);
+    p.pitch = Math.atan2(dy, Math.max(0.01, Math.hypot(dx, dz)));
+    return { yaw: +p.yaw.toFixed(2), pitch: +p.pitch.toFixed(2) };
+  },
+  clearDmgDir22() { const el = document.getElementById('dmgDir19'); if (el) { el.classList.remove('on'); el.style.opacity = '0'; } return true; },
+  dmgDir22() {
+    const el = document.getElementById('dmgDir19');
+    if (!el) return null;
+    return { on: el.classList.contains('on'), rot: el.style.getPropertyValue('--rot'), svg: !!el.querySelector('svg'), paths: el.querySelectorAll('path').length, polys: el.querySelectorAll('polygon').length };
+  },
   finalClimbForce() { const b = G.enemies.find((x) => x.final && x.alive); if (!b) return null; b.phase = 2; b.hp = 2; try { startFinalRoar(b); } catch (e) {} FINAL.phase = 'roar'; FINAL.t = 0; try { finalRoarLaunch(); } catch (e) {} try { finalRoarLand(); } catch (e) {} return this.finalState(); },
   finalRoarStart() { const b = G.enemies.find((x) => x.final && x.alive); if (!b) return null; b.hp = 2; damageEnemy(b, 8, finalBossHead(b), false, null); return this.finalState(); },
   upgradeInfo() { return { cost: upgradeCost(), level: accountLevel(currentAccount()), gold: G.gold, gunLv: G.gunLv, hpLv: G.hpLv, gun: gunCost(), hp: hpCost() }; },
@@ -33756,8 +34157,9 @@ window.__fps = {
   finalSetHp(n) { const b = G.enemies.find((x) => x.final && x.alive); if (!b) return null; b.hp = Math.max(1, Math.min(b.maxHp, Number(n) || 1)); return { hp: b.hp, phase: b.phase }; },
   finalPlace(x, y, z) { G.player.pos.set(x, y, z); G.player.vy = 0; G.player.grounded = false; camera.position.set(x, y + 1.68, z); return { y: G.player.pos.y }; },
   finalHeadJump() {
-    const F = FINAL; if (!F.climb || !F.climb.head) return false;
-    const h = F.climb.head;
+    const F = FINAL; if (!F.climb) return false;
+    const h = F.climb.summit || F.climb.head;
+    if (!h) return false;
     G.player.pos.set(h.x, h.y + 0.1, h.z); G.player.vy = 0; G.player.grounded = true;
     G.player.vy = JUMP_V; G.player.grounded = false;
     return finalBossJumpPlayer();
