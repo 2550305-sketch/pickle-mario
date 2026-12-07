@@ -634,6 +634,10 @@
   .setCtl input[type=range]{flex:1 1 auto;width:auto;min-width:60px;max-width:170px;}
   .setVal{flex:none;width:42px;text-align:right;font-size:11.5px;font-weight:900;color:#7df0ff;font-variant-numeric:tabular-nums;}
   .setSeg{display:flex;gap:4px;flex:none;}
+  /* v7.21 — 저사양 3단계 세그먼트는 폭이 좁아도 들어가게 */
+  .setSeg.lowSeg button{padding:7px 7px;font-size:10.5px;letter-spacing:-.01em;}
+  .setSeg.lowSeg button[data-low="ultra"]{color:#ffe6a6;}
+  .setSeg.lowSeg button[data-low="ultra"].on{border-color:rgba(255,209,102,.85);background:linear-gradient(135deg,rgba(255,209,102,.3),rgba(180,120,20,.32));box-shadow:0 0 14px rgba(255,209,102,.2);color:#fff;}
   .setSeg button{padding:7px 9px;border-radius:9px;border:1px solid rgba(56,232,255,.22);background:rgba(255,255,255,.045);
     color:#bcd6ea;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;}
   .setSeg button.on{border-color:rgba(56,232,255,.82);background:linear-gradient(135deg,rgba(56,232,255,.26),rgba(20,110,160,.3));color:#fff;box-shadow:0 0 14px rgba(56,232,255,.18);}
@@ -1275,6 +1279,10 @@
   #lowSpecTip.show{opacity:1;pointer-events:auto;transform:none;}
   #lowSpecTip .lstTx{font-size:10.5px;font-weight:900;color:#eafcff;white-space:nowrap;}
   #lowSpecTip .lstGo{font-size:9px;font-weight:900;color:#ffd166;white-space:nowrap;}
+  #lowSpecTip .lstUltra{flex:none;padding:4px 8px;border-radius:8px;border:1px solid rgba(255,209,102,.7);
+    background:rgba(255,209,102,.16);color:#ffe6a6;font-family:inherit;font-size:9px;font-weight:900;
+    letter-spacing:.02em;white-space:nowrap;cursor:pointer;}
+  #lowSpecTip .lstUltra:active{transform:scale(.96);}
   #lowSpecTip .lstX{flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;
     border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dff3ff;font-size:10px;cursor:pointer;}
   .lockTag{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:900;color:#ffd166;
@@ -3086,6 +3094,7 @@ body.touch #closetBtn{padding:8px 12px}
 <!-- v7.14 저사양 모드 안내 말풍선 -->
 <div id="lowSpecTip" role="status">
   <span class="lstTx" id="lowSpecTx">렉 걸리면 저사양 모드!</span>
+  <button class="lstUltra" id="lowSpecUltra" type="button">초저사양</button>
   <span class="lstGo" id="lowSpecGo">설정 ▸</span>
   <button class="lstX" id="lowSpecX" aria-label="닫기">✕</button>
 </div>
@@ -3149,10 +3158,12 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="setRow">
         <div class="setLbl"><b id="setLowLbl">저사양 모드</b><small id="setLowSub">해상도·그림자·장식 끔</small></div>
         <div class="setCtl">
-          <button class="setSwitch" id="setLow" role="switch" aria-checked="false"><i></i><span id="setLowTx">꺼짐</span></button>
+          <div class="setSeg lowSeg" id="setLowSeg">
+            <button data-low="off" id="setLowOff">끔</button><button data-low="low" id="setLowLow">저사양</button><button data-low="ultra" id="setLowUltra">초저사양</button>
+          </div>
         </div>
       </div>
-      <div class="setNote" id="setNote">저사양 모드를 켜면 화면 해상도·실시간 그림자·맵 장식이 모두 꺼져요.</div>
+      <div class="setNote" id="setNote">렉이 걸리면 저사양, 구형 폰이면 초저사양을 골라 주세요 — 해상도·그림자·장식·재질이 줄어듭니다.</div>
     </div>
     <div class="setFoot">
       <button class="primaryBtn" id="setDone">닫기</button>
@@ -7925,7 +7936,10 @@ const volInit = (v, def) => {
 };
 SETTINGS.bgm = volInit(SETTINGS.bgm, 70);
 SETTINGS.sfx = volInit(SETTINGS.sfx, 85);
-SETTINGS.lowSpec = SETTINGS.lowSpec === true || SETTINGS.lowSpec === 'true';
+/* v7.21 — 저사양 3단계: false(끔) · true(저사양) · 'ultra'(초저사양)
+   예전에 저장된 true/'true' 값과 클라우드 동기화 값을 그대로 받아들인다. */
+const lowSpecNorm = (v) => (v === 'ultra' || v === 'ULTRA' ? 'ultra' : (v === true || v === 'true' ? true : false));
+SETTINGS.lowSpec = lowSpecNorm(SETTINGS.lowSpec);
 SETTINGS.settingsAt = Number(SETTINGS.settingsAt) || 0;
 let CLOUD_READY = false;
 const saveDB = (opts) => {
@@ -8110,7 +8124,7 @@ function cloudAccountData(acc) {
     created: acc.created || Date.now(),
     savedAt: Date.now(),
     /* v7.9 — 설정(소리·화질·저사양)도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
-    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 },
+    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 },
     /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
     quest: questCloudData(acc),
     /* v7.13 — 스토리 캠페인 진행도 */
@@ -8130,7 +8144,7 @@ function cloudApplyData(acc, data) {
         if (typeof s.bgm === 'number') SETTINGS.bgm = clamp(Math.round(s.bgm), 0, 100);
         if (typeof s.sfx === 'number') SETTINGS.sfx = clamp(Math.round(s.sfx), 0, 100);
         if (['low', 'medium', 'high'].includes(s.quality)) SETTINGS.quality = s.quality;
-        if (typeof s.lowSpec === 'boolean') SETTINGS.lowSpec = s.lowSpec;
+        if (typeof s.lowSpec === 'boolean' || s.lowSpec === 'ultra' || s.lowSpec === 'true') SETTINGS.lowSpec = lowSpecNorm(s.lowSpec);
         SETTINGS.settingsAt = at;
         try { saveSettings(); } catch (e) {}
         try { applyQuality(SETTINGS.quality); } catch (e) {}
@@ -11105,11 +11119,16 @@ const QUALITY = {
   high:   { dpr: Math.min(window.devicePixelRatio || 1, 2),   shadow: true, shadowSize: 2048, fogScale: 1.0, decor: 2 }
 };
 /* v7.9 — 저사양 모드: 화질 선택과 별개로 세 가지를 한 번에 끈다
-   (a) 해상도 배율 최소화 (b) 실시간 그림자 끔 (c) 맵·대기실 장식 모두 숨김 */
-const LOW_SPEC_SPEC = { dpr: 0.75, shadow: false, shadowSize: 512, fogScale: 1.0, decor: 0 };
+   (a) 해상도 배율 최소화 (b) 실시간 그림자 끔 (c) 맵·대기실 장식 모두 숨김
+   v7.21 — 더 가볍게(dpr 0.7) 다듬고, 그 위에 초저사양(ULTRA) 단계를 새로 둔다 */
+const LOW_SPEC_SPEC = { dpr: 0.7, shadow: false, shadowSize: 512, fogScale: 1.0, decor: 0 };
+const ULTRA_SPEC = { dpr: 0.55, shadow: false, shadowSize: 256, fogScale: 1.0, decor: 0 };
 const lowSpecOn = () => { try { return !!(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.lowSpec); } catch (e) { return false; } };
+/* v7.21 — 초저사양(구형 폰용): 재질·이펙트·디테일까지 한 단계 더 줄인다 */
+const ultraOn = () => { try { return typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.lowSpec === 'ultra'; } catch (e) { return false; } };
 /** 지금 실제로 적용되는 화질 프로필 (저사양 모드가 켜져 있으면 이것이 우선) */
 function qualitySpec() {
+  if (ultraOn()) return ULTRA_SPEC;
   if (lowSpecOn()) return LOW_SPEC_SPEC;
   return QUALITY[currentQuality] || QUALITY.high;
 }
@@ -11205,6 +11224,69 @@ function makeEnvironment() {
 const ENV = makeEnvironment();
 scene.environment = ENV;
 
+/* v7.21 — 초저사양 재질·배경 단순화
+   · 노멀맵·거칠기맵·환경반사(env)를 끄고 금속도를 0으로 내려 픽셀 셰이더 계산을 크게 줄인다
+   · 스카이박스 셰이더 대신 단색·그라데이션 배경
+   켰다 꺼도 원래 값으로 되돌아가도록 재질별 원본을 보관한다. */
+const ULTRA_MAT_SAVE = new WeakMap();
+const ULTRA_SKY = { mat: null };
+function ultraSkyMat() {
+  if (ULTRA_SKY.mat) return ULTRA_SKY.mat;
+  const cv = document.createElement('canvas'); cv.width = 8; cv.height = 128;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#0a1226'); g.addColorStop(0.5, '#07101e'); g.addColorStop(1, '#03060d');
+  c.fillStyle = g; c.fillRect(0, 0, 8, 128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  ULTRA_SKY.mat = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, depthWrite: false, fog: false });
+  return ULTRA_SKY.mat;
+}
+function ultraMat(m, on) {
+  if (!m || m.isShaderMaterial || m.isRawShaderMaterial || m.isSpriteMaterial) return;
+  if (on) {
+    if (!ULTRA_MAT_SAVE.has(m)) ULTRA_MAT_SAVE.set(m, { normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalness: m.metalness, roughness: m.roughness, envMapIntensity: m.envMapIntensity });
+    let ch = false;
+    if (m.normalMap) { m.normalMap = null; ch = true; }
+    if (m.roughnessMap) { m.roughnessMap = null; ch = true; }
+    if ('metalness' in m) { m.metalness = 0; ch = true; }
+    if ('roughness' in m) { m.roughness = 0.94; ch = true; }
+    if ('envMapIntensity' in m) { m.envMapIntensity = 0; ch = true; }
+    if (ch) m.needsUpdate = true;
+  } else {
+    const s = ULTRA_MAT_SAVE.get(m);
+    if (!s) return;
+    m.normalMap = s.normalMap; m.roughnessMap = s.roughnessMap;
+    if ('metalness' in m) m.metalness = s.metalness;
+    if ('roughness' in m) m.roughness = s.roughness;
+    if ('envMapIntensity' in m) m.envMapIntensity = s.envMapIntensity;
+    m.needsUpdate = true;
+  }
+}
+function applyUltraLook(on) {
+  const scenes = [scene];
+  try { if (typeof lobbyScene !== 'undefined' && lobbyScene) scenes.push(lobbyScene); } catch (e) {}
+  scenes.forEach((sc) => {
+    if (!sc) return;
+    try { sc.environment = on ? null : ENV; } catch (e) {}
+    const mats = new Set();
+    sc.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m)); else mats.add(o.material);
+    });
+    mats.forEach((m) => ultraMat(m, on));
+  });
+  const skies = [];
+  try { if (world && world.sky) skies.push(world.sky); } catch (e) {}
+  try { if (typeof LB !== 'undefined' && LB && LB.sky) skies.push(LB.sky); } catch (e) {}
+  skies.forEach((sky) => {
+    if (!sky) return;
+    if (on) {
+      if (!sky.userData.mat0) sky.userData.mat0 = sky.material;
+      sky.material = ultraSkyMat();
+    } else if (sky.userData.mat0) sky.material = sky.userData.mat0;
+  });
+  try { renderer.toneMappingExposure = on ? 1.0 : 1.12; } catch (e) {}
+}
 function applyQuality(q) {
   currentQuality = QUALITY[q] ? q : 'high';
   SETTINGS.quality = currentQuality;
@@ -11223,6 +11305,8 @@ function applyQuality(q) {
   try {
     if (typeof lobbyWorldGroup !== 'undefined' && lobbyWorldGroup && LB && LB.decor) LB.decor.visible = !lowSpecOn();
   } catch (e) {}
+  /* v7.21 — 초저사양: 재질·배경 단순화 (켜고 끌 때마다 원상복구 가능) */
+  try { applyUltraLook(ultraOn()); } catch (e) {}
   try { if (typeof renderSettings === 'function') renderSettings(); } catch (e) {}
 }
 
@@ -14393,15 +14477,10 @@ const SHOT_META = {};   // 무기별 이펙트 튜닝
 const FX_LIGHT_POOL = new WeakMap();
 function fxLight(ctx, pos, color, intensity, life) {
   if (!ctx) return null;
-  let pool = FX_LIGHT_POOL.get(ctx);
-  if (!pool) { pool = []; FX_LIGHT_POOL.set(ctx, pool); }
+  fxLightWarm(ctx);
+  const pool = FX_LIGHT_POOL.get(ctx) || [];
   let slot = null;
   for (let i = 0; i < pool.length; i++) { if (!pool[i].userData.on) { slot = pool[i]; break; } }
-  if (!slot && pool.length < 3) {
-    slot = new THREE.PointLight(0xffffff, 0, 14, 2);
-    ctx.group.add(slot);
-    pool.push(slot);
-  }
   if (!slot) return null;
   slot.color.setHex(color || 0xffd28a);
   slot.position.copy(pos);
@@ -14410,20 +14489,113 @@ function fxLight(ctx, pos, color, intensity, life) {
   ctx.items.push(slot);
   return slot;
 }
+/* v7.21 — 조명 풀을 씬당 1회 고정 3개로 미리 만들어 둔다.
+   효과가 생길 때마다 라이트를 추가/삭제하면 씬 라이트 수가 바뀌어 셰이더가 다시 컴파일되고
+   그 프레임이 크게 끊긴다(총구 섬광·피격·포효). 미리 다 만들어 두면 재컴파일이 없다. */
+function fxLightWarm(ctx) {
+  if (!ctx || !ctx.group) return null;
+  let pool = FX_LIGHT_POOL.get(ctx);
+  if (!pool) { pool = []; FX_LIGHT_POOL.set(ctx, pool); }
+  while (pool.length < 3) {
+    const l = new THREE.PointLight(0xffffff, 0, 14, 2);
+    l.userData = { on: false };
+    ctx.group.add(l);
+    pool.push(l);
+  }
+  return pool;
+}
 function fxAdd(ctx, obj, d) {
   if (!ctx || !obj) return null;
+  const pk = obj.userData && obj.userData.__poolKind;
   obj.userData = d || {};
+  if (pk) obj.userData.__poolKind = pk;
+  /* 속도는 오브젝트마다 재사용하는 벡터에 복사 — 입자마다 new Vector3 하지 않는다 */
+  if (obj.userData.vel) {
+    const v = obj.__vel || (obj.__vel = new THREE.Vector3());
+    v.copy(obj.userData.vel);
+    obj.userData.vel = v;
+  }
   if (obj.isSprite) obj.userData.s0 = obj.scale.x;
   ctx.group.add(obj);
   ctx.items.push(obj);
   return obj;
 }
+/* ============================================================================
+   v7.21 — FX 오브젝트 풀 · 공유 지오메트리
+   총 발사·피격·폭발마다 BoxGeometry/Material/Sprite를 새로 만들어 씬에 넣고 빼면
+   가비지 컬렉터가 몰려와 프레임이 끊긴다. 종류별로 한 번 만든 오브젝트를
+   visible로만 껐다 켜서 재사용한다 (지오메트리·재질 재생성 0).
+   ============================================================================ */
+const FX_GEO = new Map();
+const fxGeo = (key, make) => { let g = FX_GEO.get(key); if (!g) { g = make(); FX_GEO.set(key, g); } return g; };
+const FXPOOL_FREE = { sprite: [], box: [], cyl: [], ring: [], plane: [], cone: [], sphere: [], octa: [], muzzle: [], hole: [], group: [] };
+const FXPOOL = { made: 0 };
+const fxUnitGeo = (kind) => fxGeo('U|' + kind, () => kind === 'box' ? new THREE.BoxGeometry(1, 1, 1)
+  : kind === 'cyl' ? new THREE.CylinderGeometry(1, 1, 1, 6, 1, true)
+    : kind === 'ring' ? new THREE.RingGeometry(0.72, 1, 28)
+      : kind === 'cone' ? new THREE.ConeGeometry(1, 1, 10, 1, true)
+        : kind === 'sphere' ? new THREE.SphereGeometry(1, 10, 8)
+          : kind === 'octa' ? new THREE.OctahedronGeometry(1, 0)
+            : new THREE.PlaneGeometry(1, 1));
+function fxTake(kind, make) {
+  const list = FXPOOL_FREE[kind] || (FXPOOL_FREE[kind] = []);
+  let o = list.length ? list.pop() : null;
+  if (!o) { o = make(); o.userData.__poolKind = kind; FXPOOL.made++; }
+  o.visible = true;
+  o.renderOrder = 0;
+  return o;
+}
+function fxRelease(o) {
+  if (!o) return false;
+  o.visible = false;
+  const k = o.userData && o.userData.__poolKind;
+  if (!k) return false;
+  const list = FXPOOL_FREE[k];
+  if (list && list.length < 240) { list.push(o); return true; }
+  try { if (o.parent) o.parent.remove(o); } catch (e) {}
+  return true;
+}
+/* 풀링된 스프라이트 — 색·크기·투명도·블렌딩만 바꿔 쓴다 */
+function fxSprite(color, size, opacity, normalBlend) {
+  const s = fxTake('sprite', () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sp.__vel = new THREE.Vector3();
+    return sp;
+  });
+  const m = s.material;
+  m.color.setHex(color === undefined ? 0xffffff : color);
+  m.opacity = opacity === undefined ? 0.85 : opacity;
+  m.blending = normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending;
+  m.depthWrite = false;
+  m.rotation = 0;
+  const sz = size === undefined ? 1 : size;
+  s.scale.set(sz, sz, 1);
+  s.rotation.z = 0;
+  return s;
+}
+/* 풀링된 기본 메시 — 지오메트리는 종류별 공유, 재질은 오브젝트마다 하나(처음 한 번만) */
+function fxPooledMesh(kind, color, opacity, additive) {
+  const o = fxTake(kind, () => {
+    const mm = new THREE.Mesh(fxUnitGeo(kind), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mm.__vel = new THREE.Vector3();
+    return mm;
+  });
+  const m = o.material;
+  m.color.setHex(color === undefined ? 0xffffff : color);
+  m.opacity = opacity === undefined ? 1 : opacity;
+  m.blending = additive === false ? THREE.NormalBlending : THREE.AdditiveBlending;
+  m.depthWrite = false;
+  m.wireframe = false;
+  m.side = THREE.DoubleSide;
+  o.scale.set(1, 1, 1);
+  o.rotation.set(0, 0, 0);
+  o.quaternion.identity();
+  return o;
+}
+/* 씬 업데이트 시간이 흐르면 스스로 사라지는 풀링 잔해(파편 등) — userData.spin 자유도 유지 */
+const FX_TMP_V = new THREE.Vector3();
 function fxPuff(ctx, pos, color, size, life, vel, grow, grav, opacity, blend) {
-  const s = glowSprite(color, size, opacity === undefined ? 0.95 : opacity);
-  if (blend === 'normal') {
-    s.material.blending = THREE.NormalBlending;
-    s.material.depthWrite = false;
-  }
+  const s = fxSprite(color, size, opacity === undefined ? 0.95 : opacity, blend === 'normal');
   s.position.copy(pos);
   fxAdd(ctx, s, {
     life: life, max: life, vel: vel || null, grav: grav || 0,
@@ -14433,10 +14605,10 @@ function fxPuff(ctx, pos, color, size, life, vel, grow, grav, opacity, blend) {
 }
 function fxSpark(ctx, pos, color, n, spread) {
   const k = n || 5;
+  const sp = spread || 2.6;
   for (let i = 0; i < k; i++) {
-    const sp = spread || 2.6;
-    fxPuff(ctx, pos, color || 0xffd28a, rand(0.1, 0.22), rand(0.16, 0.36),
-      new THREE.Vector3(rand(-sp, sp), rand(0.6, 4), rand(-sp, sp)), 0, 9, 1);
+    FX_TMP_V.set(rand(-sp, sp), rand(0.6, 4), rand(-sp, sp));
+    fxPuff(ctx, pos, color || 0xffd28a, rand(0.1, 0.22), rand(0.16, 0.36), FX_TMP_V, 0, 9, 1);
   }
 }
 function fxMuzzleFlash(ctx, pos, color, glow, scale) {
@@ -14460,12 +14632,8 @@ function fxRibbon(ctx, from, to, width, color, opacity, life, additive) {
   if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
   side.normalize();
   const nrm = new THREE.Vector3().crossVectors(side, b.dir).normalize();
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, b.len),
-    new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      depthWrite: false, side: THREE.DoubleSide
-    }));
+  const m = fxPooledMesh('plane', color, opacity, additive !== false);
+  m.scale.set(width, b.len, 1);
   m.position.copy(b.mid);
   m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, b.dir, nrm));
   fxAdd(ctx, m, { life: life, max: life, fade: true });
@@ -14477,12 +14645,12 @@ function fxTracerLine(ctx, from, to, o) {
   if (!b) return;
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir);
   const life = o.life || 0.085;
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(o.w || 0.016, o.w || 0.016, b.len, 6, 1, true),
-    new THREE.MeshBasicMaterial({ color: o.core || 0xfff0c0, transparent: true, opacity: 1, depthWrite: false }));
+  const core = fxPooledMesh('cyl', o.core || 0xfff0c0, 1, false);
+  core.scale.set(o.w || 0.016, b.len, o.w || 0.016);
   core.position.copy(b.mid); core.quaternion.copy(q);
   fxAdd(ctx, core, { life: life * 0.85, max: life * 0.85, fade: true });
-  const halo = new THREE.Mesh(new THREE.CylinderGeometry((o.gw || 0.05), (o.gw || 0.05), b.len, 6, 1, true),
-    new THREE.MeshBasicMaterial({ color: o.glow || 0xffd28a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const halo = fxPooledMesh('cyl', o.glow || 0xffd28a, 0.35, true);
+  halo.scale.set((o.gw || 0.05), b.len, (o.gw || 0.05));
   halo.position.copy(b.mid); halo.quaternion.copy(q);
   fxAdd(ctx, halo, { life: life, max: life, fade: true });
 }
@@ -14494,13 +14662,24 @@ function fxBeam(ctx, from, to, o) {
   const life = o.life || 0.22;
   const q2 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir);
   const cyl = (r, color, op, l, add) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.92, b.len, 10, 1, true),
-      new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity: op, depthWrite: false,
-        blending: add ? THREE.AdditiveBlending : THREE.NormalBlending
-      }));
-    m.position.copy(b.mid); m.quaternion.copy(q2);
-    fxAdd(ctx, m, { life: l, max: l, fade: true });
+    /* 반짝임 빔 — 반지름별 지오메트리는 한 번만 만들어 두고 높이만 스케일한다 */
+    const rr = Math.round(r * 1000) / 1000;
+    const geo = fxGeo('BEAM|' + rr, () => new THREE.CylinderGeometry(rr, rr * 0.92, 1, 10, 1, true));
+    const mesh = fxTake('cyl', () => {
+      const mm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+      mm.__vel = new THREE.Vector3();
+      return mm;
+    });
+    mesh.geometry = geo;
+    const mat = mesh.material;
+    mat.color.setHex(color === undefined ? 0xffffff : color);
+    mat.opacity = op;
+    mat.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
+    mat.depthWrite = false;
+    mesh.scale.set(1, b.len, 1);
+    mesh.quaternion.identity();
+    mesh.position.copy(b.mid); mesh.quaternion.copy(q2);
+    fxAdd(ctx, mesh, { life: l, max: l, fade: true });
   };
   cyl((o.glowR || 0.09) * 2.2, o.color || 0x38e8ff, 0.14, life * 1.6, true);
   cyl((o.glowR || 0.09) * 1.3, o.color || 0x38e8ff, 0.5, life * 1.2, true);
@@ -14508,15 +14687,15 @@ function fxBeam(ctx, from, to, o) {
   cyl((o.coreR || 0.02) * 1.5, o.core || 0xffffff, 1, life * 0.8, true);
   // 피격 지점 링 + 스파크
   const hitPos = to.clone();
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 26),
-    new THREE.MeshBasicMaterial({ color: o.color || 0x38e8ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = fxPooledMesh('ring', o.color || 0x38e8ff, 0.95, true);
+  ring.scale.setScalar(0.16);
   ring.position.copy(hitPos);
   ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.dir.clone().multiplyScalar(-1));
-  fxAdd(ctx, ring, { life: 0.34, max: 0.34, fade: true, grow: 5.5 });
-  const core = glowSprite(o.core || 0xffffff, 0.9, 0.95);
+  fxAdd(ctx, ring, { life: 0.34, max: 0.34, fade: true, grow: 5.5, s0: 0.16 });
+  const core = fxSprite(o.core || 0xffffff, 0.9, 0.95);
   core.position.copy(hitPos);
   fxAdd(ctx, core, { life: 0.16, max: 0.16, fade: true, grow: 1.6 });
-  fxSpark(ctx, hitPos, o.color || 0x8fe8ff, 7, 3.4);
+  fxSpark(ctx, hitPos, o.color || 0x8fe8ff, ultraOn() ? 3 : 7, 3.4);
   fxLight(ctx, hitPos, o.color || 0x38e8ff, 12, 0.18);
 }
 /* 화염방사기 — 노랑→주황→빨강 연기 뭉치가 퍼져 나간다 */
@@ -14530,26 +14709,26 @@ function fxFlame(ctx, pos, dir, o) {
   // 1) 총구 앞 불길 혀(콘) — 길게 뻗는 주 불기둥 + 안쪽 백열 코어 + 짧은 총구 화염
   const jetLen = o.jetLen || rand(3.8, 5.0);
   const j0 = pos.clone().addScaledVector(d, 0.4);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.38, jetLen, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: COLS[1] || 0xff8a1e, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const cone = fxPooledMesh('cone', COLS[1] || 0xff8a1e, 0.3, true);
+  cone.scale.set(0.38, jetLen, 0.38);
   cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().multiplyScalar(-1));
   cone.rotateZ(rand(-0.12, 0.12));
   cone.position.copy(j0).addScaledVector(d, jetLen * 0.5);
   fxAdd(ctx, cone, { life: 0.07, max: 0.07, fade: true });
-  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.2, jetLen * 0.62, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: COLS[0] || 0xffd25c, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const inner = fxPooledMesh('cone', COLS[0] || 0xffd25c, 0.34, true);
+  inner.scale.set(0.2, jetLen * 0.62, 0.2);
   inner.quaternion.copy(cone.quaternion);
   inner.position.copy(j0).addScaledVector(d, jetLen * 0.3);
   fxAdd(ctx, inner, { life: 0.06, max: 0.06, fade: true });
-  const coreJet = new THREE.Mesh(new THREE.ConeGeometry(0.09, jetLen * 0.3, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const coreJet = fxPooledMesh('cone', 0xfff6d8, 0.5, true);
+  coreJet.scale.set(0.09, jetLen * 0.3, 0.09);
   coreJet.quaternion.copy(cone.quaternion);
   coreJet.position.copy(j0).addScaledVector(d, jetLen * 0.14);
   fxAdd(ctx, coreJet, { life: 0.05, max: 0.05, fade: true });
-  const burst = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffc93a, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const burst = fxPooledMesh('sphere', 0xffc93a, 0.45, true);
+  burst.scale.setScalar(0.22);
   burst.position.copy(pos).addScaledVector(d, 0.14);
-  fxAdd(ctx, burst, { life: 0.06, max: 0.06, fade: true, grow: 0.9 });
+  fxAdd(ctx, burst, { life: 0.06, max: 0.06, fade: true, grow: 0.9, s0: 0.22 });
   // 2) 불티·연기 뭉치
   const n = o.n || 5;
   for (let i = 0; i < n; i++) {
@@ -14578,8 +14757,8 @@ function fxIce(ctx, pos, dir, o) {
   const n = o.n || 3;
   for (let i = 0; i < n; i++) {
     const p = pos.clone();
-    const g = new THREE.OctahedronGeometry(rand(0.045, 0.09), 0);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ICE_COLS[i % ICE_COLS.length], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const m = fxPooledMesh('octa', ICE_COLS[i % ICE_COLS.length], 0.95, true);
+    m.scale.setScalar(rand(0.045, 0.09));
     m.position.copy(p);
     m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
     const v = d.clone().multiplyScalar(rand(7, 15));
@@ -14594,50 +14773,67 @@ function fxIce(ctx, pos, dir, o) {
   }
 }
 /* 석궁 — 날카로운 볼트(화살) 모양 탄환 */
+const BOLT_METAL = new THREE.MeshBasicMaterial({ color: 0xcfe4ff });
+const BOLT_GLOW = new Map();
+const boltGlowMat = (c) => { let m = BOLT_GLOW.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); BOLT_GLOW.set(c, m); } return m; };
 function fxBolt(ctx, from, to, o) {
   o = o || {};
   const b = fxRayBasis(from, to);
   if (!b) return;
-  const g = new THREE.Group();
-  const metal = new THREE.MeshBasicMaterial({ color: 0xcfe4ff });
-  const glowM = new THREE.MeshBasicMaterial({ color: o.color || 0xa0ff6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.52, 5), metal);
-  shaft.rotation.x = Math.PI / 2; g.add(shaft);
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 5), glowM);
-  head.rotation.x = -Math.PI / 2; head.position.z = -0.33; g.add(head);
-  for (let i = 0; i < 3; i++) {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.13), glowM);
-    f.position.z = 0.22; f.rotation.z = (i / 3) * Math.PI * 2; f.rotation.y = Math.PI / 2;
-    g.add(f);
-  }
-  const halo = glowSprite(o.color || 0xa0ff6a, 0.7, 0.6);
-  g.add(halo);
+  /* v7.21 — 볼트 모양·재질·지오메트리를 한 번만 만들고 풀에서 다시 쓴다 */
+  const g = fxTake('group', () => {
+    const gg = new THREE.Group();
+    const shaft = new THREE.Mesh(fxGeo('BOLT|shaft', () => new THREE.CylinderGeometry(0.012, 0.012, 0.52, 5)), BOLT_METAL);
+    shaft.rotation.x = Math.PI / 2; gg.add(shaft);
+    const head = new THREE.Mesh(fxGeo('BOLT|head', () => new THREE.ConeGeometry(0.045, 0.14, 5)), BOLT_METAL);
+    head.rotation.x = -Math.PI / 2; head.position.z = -0.33; gg.add(head);
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(fxGeo('BOLT|fin', () => new THREE.PlaneGeometry(0.055, 0.13)), BOLT_METAL);
+      f.position.z = 0.22; f.rotation.z = (i / 3) * Math.PI * 2; f.rotation.y = Math.PI / 2;
+      gg.add(f);
+    }
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    halo.scale.set(0.7, 0.7, 1);
+    halo.__vel = new THREE.Vector3();
+    halo.userData.__halo = true;
+    gg.add(halo);
+    gg.__halo = halo;
+    return gg;
+  });
+  const gm = boltGlowMat(o.color || 0xa0ff6a);
+  g.children[1].material = gm;
+  for (let i = 2; i < 5; i++) g.children[i].material = gm;
+  const halo = g.__halo;
+  halo.material.color.setHex(o.color || 0xa0ff6a);
+  halo.material.opacity = 0.6;
   g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), b.dir);
   g.position.copy(from).addScaledVector(b.dir, 0.32);
   const speed = o.speed || 78;
   const life = Math.max(0.05, (b.len - 0.4) / speed);
-  fxAdd(ctx, g, { life: life, max: life, vel: b.dir.clone().multiplyScalar(speed), fade: false });
+  FX_TMP_V.copy(b.dir).multiplyScalar(speed);
+  fxAdd(ctx, g, { life: life, max: life, vel: FX_TMP_V, fade: false });
   fxTracerLine(ctx, from, to, { glow: o.color || 0xa0ff6a, gw: 0.02, w: 0.006, life: 0.06, core: 0xeaffd8 });
 }
 /* 폭발 — 화염구 + 연기 + 충격 링 + 파편 불티 */
 function fxExplosion(ctx, pos, color, size) {
   const k = size || 1;
+  const lo = ultraOn();
   fxPuff(ctx, pos, 0xfff2c0, 1.6 * k, 0.16, null, 2.6, 0, 1);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (lo ? 3 : 7); i++) {
     const v = new THREE.Vector3(rand(-1, 1), rand(0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2, 6) * k);
     const life = rand(0.3, 0.6);
     fxPuff(ctx, pos, [0xffc35c, 0xff8a2e, 0xff5a1e, 0xd93d0b][i % 4], rand(0.6, 1.2) * k, life, v, 2.4, -1.2, 0.9);
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (lo ? 2 : 4); i++) {
     const v = new THREE.Vector3(rand(-1, 1), rand(0.4, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 4) * k);
     const life = rand(0.6, 1.0);
     fxPuff(ctx, pos, 0x3a2c26, rand(0.9, 1.6) * k, life, v, 3.2, -1.6, 0.32);
   }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.4, 30),
-    new THREE.MeshBasicMaterial({ color: color || 0xffb066, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = fxPooledMesh('ring', color || 0xffb066, 0.95, true);
+  ring.scale.setScalar(0.4);
   ring.position.copy(pos); ring.rotation.x = -Math.PI / 2;
-  fxAdd(ctx, ring, { life: 0.5, max: 0.5, fade: true, grow: 6 * k });
-  fxSpark(ctx, pos, color || 0xffb066, 10, 5 * k);
+  fxAdd(ctx, ring, { life: 0.5, max: 0.5, fade: true, grow: 6 * k, s0: 0.4 });
+  fxSpark(ctx, pos, color || 0xffb066, lo ? 4 : 10, 5 * k);
   fxLight(ctx, pos, color || 0xffb066, 22 * k, 0.3);
 }
 /* 무기별 발사 이펙트 디스패치 — hitscan/kick 샷 */
@@ -14757,20 +14953,28 @@ function fxMuzzle19(ctx, pos, dir, color, glow, scale) {
   const core = glow || color || 0xffd28a;
   try {
     if (!lowSpecOn()) {
-      const grp = new THREE.Group();
+      /* v7.21 — 총구 화염도 풀에서 재사용(별 판 2장 + 원뿔) */
+      const grp = fxTake('muzzle', () => {
+        const gg = new THREE.Group();
+        for (let i = 0; i < 2; i++) {
+          const pl = new THREE.Mesh(fxGeo('MUZ|plane', () => new THREE.PlaneGeometry(1, 1)), muzzleMat19(core));
+          pl.userData.mz = 'plane';
+          gg.add(pl);
+        }
+        const cone = new THREE.Mesh(fxGeo('MUZ|cone', () => new THREE.ConeGeometry(1, 1, 10, 1, true)), muzzleMat19(color || core));
+        cone.userData.mz = 'cone';
+        gg.add(cone);
+        return gg;
+      });
+      const s0 = 0.19 * k;
+      grp.children[0].material = muzzleMat19(core);
+      grp.children[1].material = muzzleMat19(core);
+      grp.children[2].material = muzzleMat19(color || core);
+      grp.children[0].scale.set(s0, s0, 1); grp.children[0].rotation.z = rand(-0.2, 0.2); grp.children[0].position.z = 0;
+      grp.children[1].scale.set(s0, s0, 1); grp.children[1].rotation.z = Math.PI / 2 + rand(-0.2, 0.2); grp.children[1].position.z = 0.012;
+      grp.children[2].scale.set(0.028 * k, 0.17 * k, 0.028 * k); grp.children[2].rotation.set(Math.PI / 2, 0, 0); grp.children[2].position.set(0, 0, 0.1 * k);
       grp.position.copy(pos).addScaledVector(d, 0.08 * k);
       grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-      const s0 = 0.19 * k;
-      for (let i = 0; i < 2; i++) {
-        const pl = new THREE.Mesh(new THREE.PlaneGeometry(s0, s0), muzzleMat19(core));
-        pl.rotation.z = i * Math.PI / 2 + rand(-0.2, 0.2);
-        pl.position.z = i * 0.012;
-        grp.add(pl);
-      }
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.028 * k, 0.17 * k, 10, 1, true), muzzleMat19(color || core));
-      cone.rotation.x = Math.PI / 2;
-      cone.position.z = 0.1 * k;
-      grp.add(cone);
       grp.rotation.z = rand(0, Math.PI);
       fxAdd(ctx, grp, { life: 0.06, max: 0.06, fade: true, grow: 0.55 });
     }
@@ -14788,47 +14992,66 @@ function fxTracer19(ctx, from, to, color, glow, width) {
     const b = fxRayBasis(from, to);
     if (!b) return;
     /* 탄두가 지나간 자리의 잔상 — 총구에서 조금 떨어진 곳에 작게 */
-    const s = glowSprite(glow || color || 0xfff0c0, 0.11 * w, 0.7);
+    const s = fxSprite(glow || color || 0xfff0c0, 0.11 * w, 0.7);
     s.position.copy(from).addScaledVector(b.dir, 1.2);
-    fxAdd(ctx, s, { life: 0.06, max: 0.06, fade: true, grow: 0.3, vel: b.dir.clone().multiplyScalar(140) });
+    FX_TMP_V.copy(b.dir).multiplyScalar(140);
+    fxAdd(ctx, s, { life: 0.06, max: 0.06, fade: true, grow: 0.3, vel: FX_TMP_V });
   } catch (e) {}
 }
 /* 피격 섬광 — 맞은 부위가 하얗게 번쩍인다 */
 function fxHitFlash19(pos, head) {
   const c = head ? 0xffd166 : 0xffffff;
-  const s = glowSprite(c, head ? 0.4 : 0.3, 0.9);
+  const s = fxSprite(c, head ? 0.4 : 0.3, 0.9);
   s.position.copy(pos);
   fxAdd(FX_CTX, s, { life: head ? 0.13 : 0.09, max: head ? 0.13 : 0.09, fade: true, grow: 0.5 });
   if (!lowSpecOn()) fxLight(FX_CTX, pos, c, head ? 3.4 : 2.2, 0.08);
-  for (let i = 0; i < (lowSpecOn() ? 2 : head ? 7 : 4); i++) {
-    const v = new THREE.Vector3(rand(-1, 1), rand(0.2, 1.4), rand(-1, 1)).normalize().multiplyScalar(rand(2, 7));
-    fxPuff(FX_CTX, pos, i % 3 === 0 ? c : (head ? 0xffe9a8 : 0xbfe8ff), rand(0.08, 0.18), rand(0.12, 0.28), v, 0, 9, 1);
+  for (let i = 0; i < (ultraOn() ? 1 : lowSpecOn() ? 2 : head ? 7 : 4); i++) {
+    FX_TMP_V.set(rand(-1, 1), rand(0.2, 1.4), rand(-1, 1)).normalize().multiplyScalar(rand(2, 7));
+    fxPuff(FX_CTX, pos, i % 3 === 0 ? c : (head ? 0xffe9a8 : 0xbfe8ff), rand(0.08, 0.18), rand(0.12, 0.28), FX_TMP_V, 0, 9, 1);
   }
 }
 /* 처치 — 3D 파편 분해 + 충격 링 + 섬광 */
 function fxKillBurst19(pos, color) {
   const C = color || 0x38e8ff;
-  const n = lowSpecOn() ? 6 : 16;
+  const n = ultraOn() ? 4 : lowSpecOn() ? 6 : 16;
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(rand(0.07, 0.2), rand(0.07, 0.2), rand(0.07, 0.2)),
-      new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0xffffff : C, transparent: true, opacity: 1 }));
+    /* v7.21 — 파편도 풀링(단위 상자 하나를 스케일해 쓴다) */
+    const m = fxPooledMesh('box', i % 4 === 0 ? 0xffffff : C, 1, false);
+    const sx = rand(0.07, 0.2), sy = rand(0.07, 0.2), sz = rand(0.07, 0.2);
+    m.scale.set(sx, sy, sz);
     m.position.copy(pos);
     m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+    FX_TMP_V.set(rand(-6, 6), rand(2, 8), rand(-6, 6));
     fxAdd(FX_CTX, m, {
-      life: rand(0.5, 0.95), max: 0.95, vel: new THREE.Vector3(rand(-6, 6), rand(2, 8), rand(-6, 6)),
+      life: rand(0.5, 0.95), max: 0.95, vel: FX_TMP_V,
       grav: 13, fade: true, spin: [rand(-9, 9), rand(-9, 9), rand(-9, 9)]
     });
   }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 30),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = fxPooledMesh('ring', 0xffffff, 0.9, true);
+  ring.scale.setScalar(0.34);
   ring.position.copy(pos);
-  fxAdd(FX_CTX, ring, { life: 0.32, max: 0.32, fade: true, grow: 6.5 });
-  const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.5, 30),
-    new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  fxAdd(FX_CTX, ring, { life: 0.32, max: 0.32, fade: true, grow: 6.5, s0: 0.34 });
+  const ring2 = fxPooledMesh('ring', C, 0.7, true);
+  ring2.scale.setScalar(0.5);
   ring2.position.copy(pos);
-  fxAdd(FX_CTX, ring2, { life: 0.42, max: 0.42, fade: true, grow: 3.2 });
+  fxAdd(FX_CTX, ring2, { life: 0.42, max: 0.42, fade: true, grow: 3.2, s0: 0.5 });
   fxPuff(FX_CTX, pos, C, 0.65, 0.16, null, 1.2, 0, 0.8);
   if (!lowSpecOn()) fxLight(FX_CTX, pos, C, 10, 0.22);
+}
+/* v7.21 — 포효·착지 연출에 쓰는 풀 오브젝트를 미리 만들어 둔다(그 순간의 GC 스파이크 방지) */
+let FX_WARMED21 = false;
+function fxWarm21() {
+  if (FX_WARMED21) return;
+  FX_WARMED21 = true;
+  try {
+    const dummy = new THREE.Vector3(0, -900, 0);
+    const from = FX.items.length;
+    FX.ring(dummy, 0xffb066, 6);
+    FX.spark(dummy, { x: 0, y: 1, z: 0 }, 0xffc98a, 8);
+    FX.explode(dummy, 0xffb066, 1.2);
+    fxKillBurst19(dummy, 0xff5a3d);
+    for (let i = from; i < FX.items.length; i++) { const o = FX.items[i]; if (o && o.userData) o.userData.life = 0.0001; }
+  } catch (e) {}
 }
 /* 킬 피드 — 연속 처치를 화면 오른쪽 위에 쌓는다 */
 const KF19 = { t: 0, n: 0, box: null };
@@ -14856,6 +15079,7 @@ function killFeed19(name, head, killer) {
   } catch (e) { try { window.__kfErr19 = String(e && e.message || e); } catch (e2) {} }
 }
 /* 피격 방향 인디케이터 */
+let POPUP_N = 0;
 const DMGDIR = { el: null, t: 0 };
 function dmgDir19(by) {
   try {
@@ -14889,51 +15113,59 @@ const holeMat = new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, d
 const FX = {
   items: [], popups: [], t: 0,
   spark(pos, normal, color, count) {
-    const n = Math.max(2, Math.round((count || 6) * (lowSpecOn() ? 0.45 : 1)));
+    const n = Math.max(2, Math.round((count || 6) * (ultraOn() ? 0.3 : lowSpecOn() ? 0.45 : 1)));
     for (let i = 0; i < n; i++) {
-      const s = glowSprite(color || 0xffd28a, rand(0.16, 0.34), 1);
+      const s = fxSprite(color || 0xffd28a, rand(0.16, 0.34), 1);
       s.position.copy(pos);
-      s.material = s.material.clone();
-      s.userData = { life: rand(0.18, 0.4), max: 0.4, vel: new THREE.Vector3((normal.x || 0) * rand(1, 5) + rand(-2.5, 2.5), rand(0.6, 4), (normal.z || 0) * rand(1, 5) + rand(-2.5, 2.5)), grav: 9 };
-      scene.add(s); this.items.push(s);
+      FX_TMP_V.set((normal.x || 0) * rand(1, 5) + rand(-2.5, 2.5), rand(0.6, 4), (normal.z || 0) * rand(1, 5) + rand(-2.5, 2.5));
+      fxAdd(FX_CTX, s, { life: rand(0.18, 0.4), max: 0.4, vel: FX_TMP_V, grav: 9 });
     }
   },
   hole(pos, normal) {
-    if (this.holes && this.holes.length > 46) { const old = this.holes.shift(); scene.remove(old); }
+    /* v7.21 — 탄흔은 풀에서 다시 쓴다(지오메트리·재질 재생성 없음) */
+    if (ultraOn()) return null;
     this.holes = this.holes || [];
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), holeMat);
+    const old = this.holes.length >= 46 ? this.holes.shift() : null;
+    let m = null;
+    if (old) { m = old; m.visible = true; }
+    else {
+      m = new THREE.Mesh(fxGeo('HOLE', () => new THREE.PlaneGeometry(0.2, 0.2)), holeMat);
+      m.userData.__poolKind = 'hole';
+    }
+    m.userData = { life: 8, max: 8, __poolKind: 'hole' };
     m.position.copy(pos).addScaledVector(normal, 0.012);
     m.lookAt(pos.clone().add(normal));
-    m.userData = { life: 8, max: 8 };
     scene.add(m); this.holes.push(m); this.items.push(m);
+    return m;
   },
   tracer(from, to, color) {
     const dir = to.clone().sub(from); const len = dir.length();
     if (len < 0.02) return;
-    const g = new THREE.CylinderGeometry(0.014, 0.014, len, 5, 1, true);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const m = fxPooledMesh('cyl', color, 0.9, true);
+    m.scale.set(0.014, len, 0.014);
     m.position.copy(from).addScaledVector(dir, 0.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    m.userData = { life: 0.06, max: 0.06, fade: true };
-    scene.add(m); this.items.push(m);
+    fxAdd(FX_CTX, m, { life: 0.06, max: 0.06, fade: true });
   },
   flash(pos, color) {
     /* v7.19 — 별 모양 총구 화염 메시 + 풀링된 점광원(발마다 조명을 새로 만들지 않는다) */
     try { fxMuzzle19(FX_CTX, pos, null, color || 0xffd28a, color || 0xfff0c0, 1); return; } catch (e) {}
-    const s = glowSprite(color || 0xffd28a, 1.5, 1);
-    s.position.copy(pos); s.material = s.material.clone();
-    s.userData = { life: 0.06, max: 0.06, fade: true, grow: 1.5 };
-    scene.add(s); this.items.push(s);
+    const s = fxSprite(color || 0xffd28a, 1.5, 1);
+    s.position.copy(pos);
+    fxAdd(FX_CTX, s, { life: 0.06, max: 0.06, fade: true, grow: 1.5 });
   },
   ring(pos, color, size) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const m = fxPooledMesh('ring', color, 0.9, true);
+    m.scale.setScalar(0.42);
     m.position.copy(pos);
     m.rotation.x = -Math.PI / 2;
-    m.userData = { life: 0.5, max: 0.5, grow: size || 5, fade: true };
-    scene.add(m); this.items.push(m);
+    fxAdd(FX_CTX, m, { life: 0.5, max: 0.5, grow: size || 5, fade: true, s0: 0.42 });
+    return m;
   },
   explode(pos, color, size) { fxExplosion(FX_CTX, pos, color || 0xff8ab0, size || 0.9); },
   popup(worldPos, text, cls) {
+    /* v7.21 — 초저사양에서는 대미지 숫자를 한 번씩 건너뛴다(DOM 생성·리플로우 줄이기) */
+    if (ultraOn()) { POPUP_N = (POPUP_N + 1) % 2; if (POPUP_N) return; }
     const v = worldPos.clone().project(camera);
     if (v.z > 1 || v.z < -1) return;
     const el = document.createElement('div');
@@ -14953,6 +15185,8 @@ const FX = {
       u.life -= dt;
       if (u.life <= 0) {
         if (u.pool) { o.intensity = 0; o.userData = { on: false }; this.items.splice(i, 1); continue; }
+        /* v7.21 — 풀에서 빌려 쓴 오브젝트는 지우지 않고 돌려준다(GC·씬 add/remove 비용 0) */
+        if (u.__poolKind) { fxRelease(o); this.items.splice(i, 1); continue; }
         scene.remove(o); this.items.splice(i, 1); continue;
       }
       const k = u.life / u.max;
@@ -14969,6 +15203,7 @@ const FX = {
       if (u.grow && o.scale) {
         const sc = 1 + (1 - k) * u.grow;
         if (o.isSprite) { const s0 = u.s0 || 1.5; o.scale.set(s0 * sc, s0 * sc, 1); }
+        else if (u.s0 !== undefined) o.scale.setScalar(u.s0 * sc);
         else o.scale.setScalar(sc);
       }
       if (u.light) { o.intensity = Math.max(0, k) * u.light; }
@@ -16621,6 +16856,7 @@ const LFX = {
       u.life -= dt;
       if (u.life <= 0) {
         if (u.pool) { o.intensity = 0; o.userData = { on: false }; lobbyFx.items.splice(i, 1); continue; }
+        if (u.__poolKind) { fxRelease(o); lobbyFx.items.splice(i, 1); continue; }
         lobbyWorldGroup.remove(o); lobbyFx.items.splice(i, 1); if (o.geometry) o.geometry.dispose(); continue;
       }
       const k = u.life / u.max;
@@ -16644,6 +16880,7 @@ const LFX_CTX = { group: lobbyWorldGroup, get items() { return lobbyFx.items; },
 function clearLobbyFx() {
   lobbyFx.items.slice().forEach((o) => {
     if (o.isLight) { o.intensity = 0; o.userData = { on: false }; return; }
+    if (o.userData && o.userData.__poolKind) { fxRelease(o); return; }
     lobbyWorldGroup.remove(o);
     if (o.geometry) o.geometry.dispose();
   });
@@ -25000,40 +25237,93 @@ function startFinalPhase2(e) {
   G.shake = 1;
 }
 /* ---- v7.17 보스 맞춤형 노란 무적 베일 (구체 보호막 대신 몸체 메쉬를 감싸는 발광 오라) ---- */
-const FINAL_VEIL = { meshes: [], mat: null, matDim: null, t: 0 };
+const FINAL_VEIL = { meshes: [], mat: null, matDim: null, t: 0, parts: 0 };
 function finalVeilClear() {
-  FINAL_VEIL.meshes.forEach((m) => { if (m.parent) m.parent.remove(m); });
+  FINAL_VEIL.meshes.forEach((m) => { if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); });
   FINAL_VEIL.meshes.length = 0;
-  FINAL_VEIL.mat = null; FINAL_VEIL.matDim = null;
+  FINAL_VEIL.mat = null; FINAL_VEIL.matDim = null; FINAL_VEIL.parts = 0;
+}
+/* v7.21 — 91개 베일 메시를 '부모 노드별 병합 지오메트리'로 묶는다(드로우콜 91 → 3~6).
+   파트의 애니메이션(머리·턱)은 부모 노드가 그대로 움직이므로 유지된다. */
+function finalVeilMerge(parts) {
+  const geos = [];
+  let total = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const it = parts[i];
+    const src = it.geo;
+    let g = src.index ? src.toNonIndexed() : src.clone();
+    g.applyMatrix4(it.mat);
+    const pos = g.attributes.position;
+    if (pos) { geos.push(g); total += pos.count; } else g.dispose();
+  }
+  const arr = new Float32Array(total * 3);
+  let off = 0;
+  geos.forEach((g) => {
+    const a = g.attributes.position.array;
+    arr.set(a, off); off += a.length; g.dispose();
+  });
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  merged.computeBoundingSphere();
+  return merged;
 }
 function finalVeilBuild() {
   finalVeilClear();
   const e = FINAL.e;
   if (!e || !e.model) return;
-  const low = !!SETTINGS.lowSpec;
+  const mode = ultraOn() ? 2 : SETTINGS.lowSpec ? 1 : 0;
   FINAL_VEIL.mat = new THREE.MeshBasicMaterial({
-    color: 0xffd94a, transparent: true, opacity: low ? 0.1 : 0.2,
+    color: 0xffd94a, transparent: true, opacity: mode ? 0.1 : 0.2,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide
   });
   FINAL_VEIL.matDim = new THREE.MeshBasicMaterial({
     color: 0xffe9a8, transparent: true, opacity: 0.12, wireframe: true,
     blending: THREE.AdditiveBlending, depthWrite: false
   });
-  let n = 0;
+  /* 큰 파트부터 고른다 — 저사양/초저사양에서는 굵직한 실루엣만 남김 */
+  const list = [];
+  let travIdx = 0;
   e.model.traverse((o) => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh || !o.geometry || o.isInstancedMesh) return;
     if (o.userData && o.userData.isVeil) return;
-    if (n > (low ? 26 : 90)) return;
-    const m = new THREE.Mesh(o.geometry, (low || n % 4 === 3) ? FINAL_VEIL.matDim : FINAL_VEIL.mat);
-    m.userData.isVeil = true;
-    m.position.copy(o.position); m.quaternion.copy(o.quaternion);
-    m.scale.copy(o.scale).multiplyScalar(low ? 1.016 : 1.03);
-    m.renderOrder = 3;
-    o.parent.add(m);
-    FINAL_VEIL.meshes.push(m);
-    n++;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const bs = g.boundingSphere;
+    const sc = Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z));
+    list.push({ o, r: (bs ? bs.radius : 1) * sc, i: travIdx++ });
   });
-  FINAL_VEIL.meshes.forEach((m) => { m.visible = false; });
+  list.sort((a, b) => b.r - a.r);
+  const cap = mode === 2 ? 10 : mode === 1 ? 28 : list.length;
+  const keep = Math.min(cap, list.length);
+  const byParent = new Map();
+  const mtmp = new THREE.Matrix4();
+  const k = mode === 1 ? 1.016 : 1.03;
+  for (let i = 0; i < keep; i++) {
+    const it = list[i];
+    const o = it.o;
+    const parent = o.parent || e.model;
+    let bucket = byParent.get(parent);
+    if (!bucket) { bucket = { solid: [], dim: [] }; byParent.set(parent, bucket); }
+    /* 원래 배색(4개 중 1개 와이어프레임)을 모델 순서 기준으로 유지 */
+    const dim = it.i % 4 === 3;
+    mtmp.compose(o.position, o.quaternion, _fitS.set(o.scale.x * k, o.scale.y * k, o.scale.z * k));
+    bucket[dim ? 'dim' : 'solid'].push({ geo: o.geometry, mat: mtmp.clone() });
+    FINAL_VEIL.parts++;
+  }
+  byParent.forEach((bucket, parent) => {
+    ['solid', 'dim'].forEach((key) => {
+      const parts = bucket[key];
+      if (!parts.length) return;
+      const geo = finalVeilMerge(parts);
+      const m = new THREE.Mesh(geo, key === 'dim' ? FINAL_VEIL.matDim : FINAL_VEIL.mat);
+      m.userData.isVeil = true;
+      m.renderOrder = 3;
+      m.visible = false;
+      m.frustumCulled = false;
+      parent.add(m);
+      FINAL_VEIL.meshes.push(m);
+    });
+  });
 }
 function finalVeilSync(dt) {
   const e = FINAL.e;
@@ -25041,7 +25331,7 @@ function finalVeilSync(dt) {
   FINAL_VEIL.t += dt;
   const on = !!e.invuln && !!e.alive && FINAL.phase !== 'finish';
   const pulse = 0.75 + Math.sin(FINAL_VEIL.t * 4.2) * 0.25;
-  FINAL_VEIL.meshes.forEach((m) => { m.visible = on; });
+  for (let i = 0; i < FINAL_VEIL.meshes.length; i++) FINAL_VEIL.meshes[i].visible = on;
   if (FINAL_VEIL.mat) FINAL_VEIL.mat.opacity = (SETTINGS.lowSpec ? 0.09 : 0.18) * pulse;
   if (FINAL_VEIL.matDim) FINAL_VEIL.matDim.opacity = 0.1 * pulse;
 }
@@ -25226,20 +25516,41 @@ function startFinalRoar(e) {
   try { const lt = $('#lowSpecTip'); if (lt) lt.classList.remove('show'); } catch (err) {}
   F.roar = { rings: [], t: 0, launched: false, burst: 0, spark: 0 };
   const head = finalBossHead(e);
-  for (let i = 0; i < 4; i++) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.16, 44),
-      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff2d55 : 0xffb066, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    ring.position.copy(head);
-    ring.lookAt(camera.position);
-    scene.add(ring);
-    F.roar.rings.push({ mesh: ring, delay: i * 0.16 });
-  }
-  const gr = new THREE.Mesh(new THREE.RingGeometry(4, 6.4, 56),
-    new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-  gr.rotation.x = -Math.PI / 2;
-  gr.position.set(e.pos.x, 0.09, e.pos.z);
-  scene.add(gr);
-  F.roar.ground = gr;
+  /* v7.21 — 포효 링은 지오메트리·재질을 한 번만 만들어 두고 다시 쓴다(발동 순간 스파이크 방지) */
+  const roarFx = (FINAL.roarFx = FINAL.roarFx || (() => {
+    const rg = fxGeo('ROAR|ring', () => new THREE.RingGeometry(0.9, 1.16, 44));
+    const gg = fxGeo('ROAR|ground', () => new THREE.RingGeometry(4, 6.4, 56));
+    const rings = [];
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff2d55 : 0xffb066, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mesh = new THREE.Mesh(rg, mat);
+      mesh.visible = false; mesh.frustumCulled = false;
+      rings.push({ mesh, delay: i * 0.16 });
+    }
+    const gmat = new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ground = new THREE.Mesh(gg, gmat);
+    ground.visible = false; ground.frustumCulled = false;
+    return { rings, ground };
+  })());
+  const ringN = ultraOn() ? 2 : lowSpecOn() ? 3 : 4;
+  roarFx.rings.forEach((r, i) => {
+    r.mesh.material.opacity = 0;
+    r.mesh.scale.setScalar(1);
+    r.mesh.visible = i < ringN;
+    r.mesh.position.copy(head);
+    r.mesh.lookAt(camera.position);
+    scene.add(r.mesh);
+    F.roar.rings.push(r);
+  });
+  roarFx.ground.material.opacity = 0;
+  roarFx.ground.scale.setScalar(1);
+  roarFx.ground.visible = true;
+  roarFx.ground.rotation.x = -Math.PI / 2;
+  roarFx.ground.position.set(e.pos.x, 0.09, e.pos.z);
+  scene.add(roarFx.ground);
+  F.roar.ground = roarFx.ground;
+  /* 착지 충격 연출에 쓸 이펙트 리소스를 미리 데워 둔다(첫 프레임 셰이더/풀 생성 비용 제거) */
+  try { fxWarm21(); } catch (err) {}
   showBanner(I18N.L('포효!', 'ROAR!'));
   bigMsg(I18N.L('HP 1 — 멸망의 포효', 'HP 1 — FINAL ROAR'), 2200);
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), '코어가 무너지고 있어요! 부서지는 충격파를 조심하세요!', 'The core is collapsing! Brace for the shockwave!', 4.2);
@@ -25261,8 +25572,9 @@ function finalRoarLaunch() {
   FX.ring(new THREE.Vector3(from.x, from.y + 0.1, from.z), 0xffb066, 6);
 }
 function finalRoarLand() {
-  if (F.phase === 'climb' || F.phase === 'fight' || F.phase === 'qte' || F.phase === 'finish') return;
+  /* v7.21 — const F 보다 먼저 F를 읽어 TDZ 예외가 났다(포효 착지 순간 게임이 멈추던 원인). 선언을 먼저 둔다. */
   const F = FINAL, e = F.e;
+  if (F.phase === 'climb' || F.phase === 'fight' || F.phase === 'qte' || F.phase === 'finish') return;
   const fl = F.flight;
   if (!fl) return;
   const p = G.player.pos;
@@ -25306,40 +25618,89 @@ function finalRoarLand() {
 /* v7.17 — 착지 지점 앞에서 이어져, 보스를 크게 감싸며 도는 '원뿔 나선' 등반 코스
    · 아래쪽은 보스에서 멀찍이 떨어진 큰 반경, 위로 갈수록 반경이 좁아져 보스 머리 위 발판으로 모인다
    · 전 구간 점프 도달 가능, 낙사하면 마지막으로 밟은 발판으로 복귀 */
+/* v7.21 — 등반 코스 인스턴싱: 발판마다 만들던 수백 개 메시를 5개 안팎의 InstancedMesh로 묶는다
+   (외형·콜라이더·점프 판정은 그대로, 드로우콜만 줄어든다) */
+const _fit4 = new THREE.Matrix4();
+const _fitQ = new THREE.Quaternion();
+const _fitV = new THREE.Vector3();
+const _fitS = new THREE.Vector3();
+function finalClimbInstances(INST) {
+  const F = FINAL;
+  if (!F.climb || !INST) return;
+  const boxGeo = fxGeo('CLIMB|unitbox', () => new THREE.BoxGeometry(1, 1, 1));
+  const add = (geo, mat, list, useScale) => {
+    if (!list || !list.length) return null;
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    _fitQ.identity();
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      _fitV.set(it.x, it.y, it.z);
+      if (useScale) _fitS.set(it.sx, it.sy, it.sz); else _fitS.set(1, 1, 1);
+      _fit4.compose(_fitV, _fitQ, _fitS);
+      mesh.setMatrixAt(i, _fit4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = false;
+    mesh.castShadow = !!renderer.shadowMap.enabled;
+    mesh.receiveShadow = false;
+    scene.add(mesh);
+    F.climb.inst.push(mesh);
+    return mesh;
+  };
+  add(boxGeo, MAT.metal(0x16283a, 0.5, 0.35, 0x38d8ff, 0.24), INST.body, true);
+  add(boxGeo, MAT.glow(0xffd166, 1), INST.runeGold, true);
+  add(boxGeo, MAT.glow(0x9df6ff, 1), INST.runeCyan, true);
+  if (INST.rails && INST.rails.length) add(boxGeo, MAT.glow(0x7df6ff, 0.7), INST.rails, true);
+  if (INST.beams && INST.beams.length) {
+    const beamGeo = fxGeo('CLIMB|beam', () => new THREE.CylinderGeometry(0.08, 0.16, 9.0, 8));
+    add(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), INST.beams, false);
+  }
+}
+function finalClimbDispose() {
+  const F = FINAL;
+  if (!F.climb) return;
+  F.climb.steps.forEach(finalDisposeStep);
+  if (F.climb.inst) {
+    F.climb.inst.forEach((m) => { try { scene.remove(m); if (m.dispose) m.dispose(); } catch (e) {} });
+    F.climb.inst.length = 0;
+  }
+  if (F.climb.tube) { scene.remove(F.climb.tube); disposeObject(F.climb.tube); F.climb.tube = null; }
+  if (F.climb.head) {
+    scene.remove(F.climb.head.mesh); disposeObject(F.climb.head.mesh);
+    if (F.climb.head.crown) { scene.remove(F.climb.head.crown); disposeObject(F.climb.head.crown); }
+    if (world && F.climb.head.col) world.colliders = world.colliders.filter((c) => c !== F.climb.head.col);
+  }
+  F.climb = null;
+}
 function finalStartClimbCourse(e) {
   const F = FINAL;
   if (!e) return;
   const topY = FINAL.HEAD_Y * FINAL.SCALE;             // 보스 머리 높이(≈18.3)
   const land = (F.landing || finalLandingSpot(e)).clone();
-  F.climb = { steps: [], topY, t: 0, spawnT: 6.5, fireT: 2.6, armed: false, check: -1, grace: 1.2, start: null, cone: null };
+  F.climb = { steps: [], topY, t: 0, spawnT: 6.5, fireT: 2.6, armed: false, check: -1, grace: 1.2, start: null, cone: null, inst: [] };
 
+  /* v7.21 — 발판·룬·레일·광선을 개별 메시(수백 드로우콜)에서 InstancedMesh로 묶는다.
+     판정(collider)·점프·안식처·외형은 그대로 두고 드로우콜만 한 자릿수로 줄인다. */
+  const INST = { body: [], runeGold: [], runeCyan: [], rails: [], beams: [] };
   const addStep = (x, z, y, rest) => {
     const wide = rest ? 6.6 : 3.4;
     const deep = rest ? 4.2 : 2.2;
-    const mesh = boxMesh(wide, 0.34, deep, MAT.metal(0x16283a, 0.5, 0.35, 0x38d8ff, 0.24));
-    mesh.position.set(x, y - 0.17, z);
-    scene.add(mesh);
-    const rune = new THREE.Mesh(new THREE.BoxGeometry(wide * 0.6, 0.06, 0.22), MAT.glow(rest ? 0xffd166 : (y % 2 ? 0xffd166 : 0x9df6ff), rest ? 1 : 1));
-    rune.position.set(x, y + 0.02, z);
-    scene.add(rune);
-    let rail = null, rail2 = null;
-    if (!SETTINGS.lowSpec && !rest) {
-      rail = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.045, 0.07), MAT.glow(0x7df6ff, 0.7));
-      rail.position.set(x, y + 0.025, z - deep / 2 + 0.05);
-      scene.add(rail);
-      rail2 = rail.clone(); rail2.position.z = z + deep / 2 - 0.05; scene.add(rail2);
-    }
     const col = { minX: x - wide / 2, maxX: x + wide / 2, minY: y - 0.34, maxY: y, minZ: z - deep / 2, maxZ: z + deep / 2, cx: x, cz: z, w: wide, h: 0.34, d: deep };
     world.colliders.push(col);
-    let beam = null, cap = null;
+    INST.body.push({ x, y: y - 0.17, z, sx: wide, sy: 0.34, sz: deep });
+    const runeCol = rest ? 'runeGold' : (y % 2 ? 'runeGold' : 'runeCyan');
+    INST[runeCol].push({ x, y: y + 0.02, z, sx: wide * 0.6, sy: 0.06, sz: 0.22 });
+    if (!SETTINGS.lowSpec && !rest) {
+      INST.rails.push({ x, y: y + 0.025, z: z - deep / 2 + 0.05, sx: wide, sy: 0.045, sz: 0.07 });
+      INST.rails.push({ x, y: y + 0.025, z: z + deep / 2 - 0.05, sx: wide, sy: 0.045, sz: 0.07 });
+    }
+    let cap = null;
     if (rest) {
       /* v7.17 — 안식처마다 세로 광선 기둥을 세워 멀리서도 원뿔 나선 윤곽이 보이게 */
-      beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 9.0, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-      beam.position.set(x, y + 4.5, z); scene.add(beam);
+      INST.beams.push({ x, y: y + 4.5, z });
       cap = glowSprite(0xffe9a8, 2.6, 0.65); cap.position.set(x, y + 9.2, z); scene.add(cap);
     }
-    F.climb.steps.push({ x, z, y, mesh, rune, rail, rail2, col, rest: !!rest, beam, cap });
+    F.climb.steps.push({ x, z, y, col, rest: !!rest, cap });
     if (!rest && F.climb.steps.length % 4 === 0) FX.ring(new THREE.Vector3(x, y + 0.05, z), y % 2 ? 0xffd166 : 0x7df6ff, 3.0);
   };
 
@@ -25409,6 +25770,8 @@ function finalStartClimbCourse(e) {
   const hcol = { minX: hx - 5.2, maxX: hx + 5.2, minY: topY - 0.42, maxY: topY + 0.2, minZ: hz - 5.2, maxZ: hz + 5.2, cx: hx, cz: hz, w: 10.4, h: 0.42, d: 10.4 };
   world.colliders.push(hcol);
   F.climb.head = { x: hx, z: hz, y: topY + 0.2, mesh: headPlat, crown, col: hcol };
+  /* v7.21 — 모아 둔 발판·룬·레일·광선을 InstancedMesh로 굽는다 */
+  finalClimbInstances(INST);
   F.climb.start = F.climb.steps[0];
   /* 첫 발판 위에 메디킷 하나 (등반 준비) */
   spawnMedkit(F.climb.steps[0].x + 1.2, F.climb.steps[0].z);
@@ -25577,14 +25940,12 @@ function resetFinalBoss() {
   const F = FINAL;
   if (F.hazards) { F.hazards.forEach((h) => finalClearHazard(h)); F.hazards.length = 0; }
   if (F.climb) {
-    F.climb.steps.forEach(finalDisposeStep);
-    if (F.climb.tube) { scene.remove(F.climb.tube); disposeObject(F.climb.tube); F.climb.tube = null; }
-    if (F.climb.head) { scene.remove(F.climb.head.mesh); disposeObject(F.climb.head.mesh); if (F.climb.head.crown) { scene.remove(F.climb.head.crown); disposeObject(F.climb.head.crown); } if (world && F.climb.head.col) world.colliders = world.colliders.filter((c) => c !== F.climb.head.col); }
-    F.climb = null;
+    try { finalClimbDispose(); } catch (err) { F.climb = null; }
   }
+  F.lock = false; F.flight = null; F.landing = null;
   if (F.roar) {
-    F.roar.rings.forEach((r) => { if (r.mesh) { scene.remove(r.mesh); disposeObject(r.mesh); } });
-    if (F.roar.ground) { scene.remove(F.roar.ground); disposeObject(F.roar.ground); }
+    F.roar.rings.forEach((r) => { if (r.mesh) { scene.remove(r.mesh); r.mesh.visible = false; } });
+    if (F.roar.ground) { scene.remove(F.roar.ground); F.roar.ground.visible = false; }
     F.roar = null;
   }
   F.lock = false; F.flight = null; F.landing = null;
@@ -25663,15 +26024,15 @@ function updateFinal(dt) {
     }
     R.spark -= dt;
     if (R.spark <= 0 && F.t < 2.4) {
-      R.spark = 0.16;
+      R.spark = ultraOn() ? 0.34 : lowSpecOn() ? 0.24 : 0.16;
       const head = finalBossHead(e);
-      FX.spark(new THREE.Vector3(head.x + rand(-4, 4), head.y + rand(-3, 3), head.z + rand(-4, 4)), { x: 0, y: 0.8, z: 0 }, 0xff3d5f, 2);
+      FX.spark(new THREE.Vector3(head.x + rand(-4, 4), head.y + rand(-3, 3), head.z + rand(-4, 4)), { x: 0, y: 0.8, z: 0 }, 0xff3d5f, ultraOn() ? 1 : 2);
     }
     if (!R.burst && F.t > 0.35) {
       R.burst = 1;
       const head = finalBossHead(e);
-      FX.explode(head, 0xff2d55, 1.8);
-      FX.flash(head, 0xffb066);
+      FX.explode(head, 0xff2d55, lowSpecOn() ? 1.2 : 1.8);
+      if (!ultraOn()) FX.flash(head, 0xffb066);
     }
     G.shake = Math.max(G.shake || 0, 0.5 + env * 0.5);
     if (!R.launched && F.t >= 1.55) finalRoarLaunch();
@@ -25845,13 +26206,7 @@ function finalBossDefeated() {
   F.hazards.forEach((h) => finalClearHazard(h));
   F.hazards.length = 0;
   if (F.climb) {
-    F.climb.steps.forEach(finalDisposeStep);
-    if (F.climb.tube) { scene.remove(F.climb.tube); disposeObject(F.climb.tube); F.climb.tube = null; }
-    if (F.climb.head) {
-      scene.remove(F.climb.head.mesh); disposeObject(F.climb.head.mesh);
-      if (F.climb.head.crown) { scene.remove(F.climb.head.crown); disposeObject(F.climb.head.crown); }
-      if (world && F.climb.head.col) world.colliders = world.colliders.filter((c) => c !== F.climb.head.col);
-    }
+    try { finalClimbDispose(); } catch (err) { F.climb = null; }
   }
   F.lock = false; F.flight = null;
   if (world && F.saved) {
@@ -30377,7 +30732,7 @@ function clearMatchEntities() {
   $('#respawnMsg').classList.remove('on');
   $('#bossHud').classList.remove('on');
   document.body.classList.remove('bossOn');
-  FX.items.forEach((i) => scene.remove(i)); FX.items = [];
+  FX.items.forEach((i) => { if (i.userData && i.userData.__poolKind) { fxRelease(i); return; } if (i.userData && i.userData.pool) { i.intensity = 0; i.userData = { on: false }; return; } scene.remove(i); }); FX.items = [];
   if (FX.holes) { FX.holes.forEach((h) => scene.remove(h)); FX.holes = []; }
   clearPickups();
   if (world) { scene.remove(world.group); disposeObject(world.group); world = null; }
@@ -30418,6 +30773,8 @@ function prepareArena(mapId) {
   world = buildMap(G.mapId);
   scene.add(world.group);
   applyQuality(currentQuality);
+  /* v7.21 — 이펙트 조명 풀을 전투 시작 시점에 미리 데워 둔다(첫 발사·포효 때 셰이더 재컴파일 방지) */
+  try { fxLightWarm(FX_CTX); } catch (e) {}
   G.phase = 'playing';
   showScreen(null);
   resetPlayer();
@@ -31148,12 +31505,14 @@ const SETT_TX = {
   qLow: ['낮음', 'Low'], qMed: ['보통', 'Medium'], qHigh: ['높음', 'High'],
   low: ['저사양 모드', 'Low-spec mode'],
   lowSub: ['해상도·그림자·장식 끔', 'Resolution, shadows & decor off'],
+  lowOffTx: ['끔', 'Off'], lowLowTx: ['저사양', 'Low'], lowUltraTx: ['초저사양', 'Ultra'],
+  ultraOn: ['초저사양', 'ULTRA'],
   on: ['켜짐', 'ON'], off: ['꺼짐', 'OFF'],
   mute: ['음소거', 'Mute'],
   muteSub: ['모든 소리 끄기', 'Turn every sound off'],
   muteOn: ['소리 꺼짐', 'Sound off'],
   muteOff: ['소리 켜짐', 'Sound on'],
-  note: ['저사양 모드를 켜면 화면 해상도·실시간 그림자·맵 장식이 모두 꺼져요.', 'Low-spec mode turns off screen resolution scaling, real-time shadows and every map decoration.'],
+  note: ['렉이 걸리면 저사양, 구형 폰이면 초저사양을 골라 주세요 — 해상도·그림자·장식·재질이 줄어듭니다.', 'Lagging? Pick Low. Older phone? Pick Ultra — resolution, shadows, decor and materials are trimmed.'],
   bgmAria: ['배경음악 음량', 'Background music volume'],
   sfxAria: ['효과음 음량', 'Sound effects volume'],
   close: ['닫기', 'Close'],
@@ -31191,6 +31550,7 @@ function renderSettings() {
   set('#setQualLbl', stx('qual')); set('#setQualSub', stx('qualSub'));
   set('#setLowLbl', stx('low')); set('#setLowSub', stx('lowSub'));
   set('#setQLow', stx('qLow')); set('#setQMed', stx('qMed')); set('#setQHigh', stx('qHigh'));
+  set('#setLowOff', stx('lowOffTx')); set('#setLowLow', stx('lowLowTx')); set('#setLowUltra', stx('lowUltraTx'));
   set('#setNote', stx('note'));
   set('#setDone', stx('close'));
   const bgm = $('#setBgm');
@@ -31205,7 +31565,16 @@ function renderSettings() {
     low.classList.toggle('on', !!SETTINGS.lowSpec);
     low.setAttribute('aria-checked', SETTINGS.lowSpec ? 'true' : 'false');
   }
-  set('#setLowTx', SETTINGS.lowSpec ? stx('on') : stx('off'));
+  const lowSeg = $('#setLowSeg');
+  if (lowSeg) {
+    const mode = SETTINGS.lowSpec === 'ultra' ? 'ultra' : SETTINGS.lowSpec ? 'low' : 'off';
+    $$('#setLowSeg button').forEach((b) => {
+      const on = b.dataset.low === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  set('#setLowTx', SETTINGS.lowSpec === 'ultra' ? stx('ultraOn') : SETTINGS.lowSpec ? stx('on') : stx('off'));
   set('#setPauseTx', stx('gear'));
   const x = $('#setX'); if (x) { x.setAttribute('aria-label', stx('close')); x.setAttribute('title', stx('close')); }
   ['#settingsHomeBtn', '#settingsLobbyBtn', '#settingsHudBtn'].forEach((sel) => {
@@ -31229,16 +31598,26 @@ function closeSettings() {
   if (box) box.classList.add('hidden');
   try { SETTINGS.settingsAt = Date.now(); saveSettings(); cloudScheduleSave(); } catch (e) {}
 }
-/** 저사양 모드 ON/OFF — 해상도 배율·실시간 그림자·맵/대기실 장식을 한 번에 */
-function setLowSpec(on) {
-  SETTINGS.lowSpec = !!on;
+/** 저사양 3단계 — 끄기(false) · 저사양(true) · 초저사양('ultra') */
+function setLowSpecMode(mode) {
+  const next = lowSpecNorm(mode === 'ultra' ? 'ultra' : (mode === true || mode === 'low' || mode === 'on' ? true : false));
+  SETTINGS.lowSpec = next;
   SETTINGS.settingsAt = Date.now();
   applyQuality(currentQuality);
   try { saveSettings(); cloudScheduleSave(); } catch (e) {}
   renderSettings();
   try { Sound.ui(); } catch (e) {}
-  toast(SETTINGS.lowSpec ? I18N.L('저사양 모드 켜짐 · 해상도·그림자·장식 꺼짐', 'Low-spec mode ON · resolution, shadows and decor off')
-    : I18N.L('저사양 모드 꺼짐', 'Low-spec mode OFF'), 'good');
+  const msg = next === 'ultra'
+    ? I18N.L('초저사양 모드 켜짐 · 재질·그림자·이펙트 최소', 'Ultra-low mode ON · minimal shading, shadows and effects')
+    : next === true
+      ? I18N.L('저사양 모드 켜짐 · 해상도·그림자·장식 꺼짐', 'Low-spec mode ON · resolution, shadows and decor off')
+      : I18N.L('저사양 모드 꺼짐', 'Low-spec mode OFF');
+  toast(msg, 'good');
+  return next;
+}
+/** 예전 호출부 호환 — setLowSpec(true/false) */
+function setLowSpec(on) {
+  return setLowSpecMode(on === 'ultra' ? 'ultra' : (on ? 'low' : 'off'));
 }
 function bindSettingsUI() {
   /* v7.11 — 언어: 설정 창에서 바로 바꾸면 전체 UI(설정 창 포함)에 즉시 반영·저장 */
@@ -31281,7 +31660,11 @@ function bindSettingsUI() {
     renderSettings();
   }));
   const low = $('#setLow');
-  if (low) low.addEventListener('click', () => setLowSpec(!SETTINGS.lowSpec));
+  if (low) low.addEventListener('click', () => setLowSpecMode(SETTINGS.lowSpec ? 'off' : 'low'));
+  $$('#setLowSeg button').forEach((b) => b.addEventListener('click', () => {
+    try { Sound.init(); } catch (e) {}
+    setLowSpecMode(b.dataset.low === 'ultra' ? 'ultra' : b.dataset.low === 'low' ? 'low' : 'off');
+  }));
   const done = $('#setDone'); if (done) done.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
   const x = $('#setX'); if (x) x.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
   const h = $('#settingsHomeBtn'); if (h) h.addEventListener('click', () => openSettings());
@@ -31865,7 +32248,8 @@ function refreshLowSpecTip() {
   const el = $('#lowSpecTip');
   if (!el) return;
   if (!LOWTIP.loaded) { LOWTIP.loaded = true; try { LOWTIP.off = !!LS.getJSON('spacefps.lowTipOff', false); } catch (e) {} }
-  const tx = $('#lowSpecTx'); if (tx) tx.textContent = I18N.L('렉 걸리면 저사양 모드!', 'Lagging? Try Low-Spec Mode!');
+  const tx = $('#lowSpecTx'); if (tx) tx.textContent = I18N.L('렉 걸리면 초저사양!', 'Lagging? Try Ultra-Low!');
+  const ultraBtn = $('#lowSpecUltra'); if (ultraBtn) ultraBtn.textContent = I18N.L('초저사양', 'Ultra-Low');
   const go = $('#lowSpecGo'); if (go) go.textContent = I18N.L('설정 ▸', 'Settings ▸');
   const on = lowTipVisible();
   el.classList.toggle('show', on);
@@ -31882,6 +32266,14 @@ function bindLowSpecTip() {
     try { LS.setJSON('spacefps.lowTipOff', true); } catch (e2) {}
     refreshLowSpecTip();
   });
+  /* v7.21 — 말풍선에서 바로 초저사양 켜기 */
+  const ultra = $('#lowSpecUltra');
+  if (ultra) ultra.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    LOWTIP.hidden = true;
+    try { setLowSpecMode('ultra'); } catch (e2) {}
+    refreshLowSpecTip();
+  });
   el.addEventListener('click', () => { LOWTIP.hidden = true; refreshLowSpecTip(); try { openSettings(); } catch (e) {} });
   window.addEventListener('resize', () => { if (lowTipVisible()) positionLowSpecTip(); });
 }
@@ -31891,7 +32283,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.20';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.21';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -32328,7 +32720,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.20',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.21',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -32391,6 +32783,57 @@ window.__fps = {
   },
   /* v7.20 검증용 — 저사양 모드 토글 */
   lowSpec20(on) { try { setLowSpec(!!on); return lowSpecOn(); } catch (e) { return { error: String(e) }; } },
+  /* v7.21 검증용 — 저사양 3단계('off' · 'low' · 'ultra') */
+  lowSpec21(mode) {
+    try {
+      setLowSpecMode(mode === 'ultra' ? 'ultra' : (mode === 'low' || mode === true) ? 'low' : 'off');
+      const Q = qualitySpec();
+      return { mode: SETTINGS.lowSpec, ultra: ultraOn(), low: lowSpecOn(), dpr: Q.dpr, shadow: Q.shadow, pixelRatio: renderer.getPixelRatio(), env: !!scene.environment };
+    } catch (e) { return { error: String(e) }; }
+  },
+  /* v7.21 검증용 — 성능 계측: 프레임·스텝·드로우콜·삼각형·FX 풀 상태 */
+  perf21(reset) {
+    if (reset) { PERF.i = 0; PERF.n = 0; PERF.lastTs = 0; }
+    const inf = renderer.info.render;
+    let meshes = 0, lights = 0, inst = 0;
+    const sc = G.phase === 'lobby' ? lobbyScene : scene;
+    try { sc.traverse((o) => { if (o.isMesh) meshes++; if (o.isInstancedMesh) inst++; if (o.isLight) lights++; }); } catch (e) {}
+    const pool = {};
+    try { if (typeof FXPOOL_FREE === 'object' && FXPOOL_FREE) Object.keys(FXPOOL_FREE).forEach((k) => { if (FXPOOL_FREE[k].length) pool[k] = FXPOOL_FREE[k].length; }); } catch (e) {}
+    let veil = 0, climbInst = 0, poolMade = 0;
+    try { veil = (typeof FINAL_VEIL !== 'undefined' && FINAL_VEIL.meshes) ? FINAL_VEIL.meshes.length : 0; } catch (e) {}
+    try { climbInst = (typeof FINAL !== 'undefined' && FINAL.climb && FINAL.climb.inst) ? FINAL.climb.inst.length : 0; } catch (e) {}
+    try { poolMade = (typeof FXPOOL !== 'undefined' && FXPOOL) ? FXPOOL.made : 0; } catch (e) {}
+    return {
+      ver: GAME_VERSION, phase: G.phase, lowSpec: SETTINGS.lowSpec, ultra: ultraOn(),
+      dpr: renderer.getPixelRatio(), shadow: renderer.shadowMap.enabled,
+      calls: inf.calls, tris: inf.triangles, programs: renderer.info.programs ? renderer.info.programs.length : -1,
+      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+      meshes, instanced: inst, lights, env: !!scene.environment,
+      fx: FX.items.length, pool, poolMade,
+      veil, climbInst,
+      frame: perfSummary()
+    };
+  },
+  /* v7.21 검증용 — 동기 측정: updateGame+render를 N프레임 돌려 프레임별 CPU 시간을 돌려준다 */
+  bench21(frames, opts) {
+    const o = opts || {};
+    const n = Math.max(1, Math.min(240, Number(frames) || 60));
+    const out = [];
+    const dt = 1 / 60;
+    let calls = 0, tris = 0;
+    for (let i = 0; i < n; i++) {
+      const t0 = performance.now();
+      try { if (o.update !== false) updateGame(dt); } catch (e) {}
+      const t1 = performance.now();
+      try { render(); } catch (e) {}
+      const t2 = performance.now();
+      out.push([+(t1 - t0).toFixed(2), +(t2 - t1).toFixed(2)]);
+      calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
+    }
+    const stat = (arr) => { const a = arr.slice().sort((x, y) => x - y); return { avg: +(a.reduce((s, v) => s + v, 0) / a.length).toFixed(2), p50: +a[Math.floor(a.length * 0.5)].toFixed(2), p95: +a[Math.floor(a.length * 0.95)].toFixed(2), max: +a[a.length - 1].toFixed(2) }; };
+    return { frames: n, update: stat(out.map((r) => r[0])), renderMs: stat(out.map((r) => r[1])), worstUpdate: out.map((r) => r[0]).sort((a, b) => b - a).slice(0, 5), calls, tris };
+  },
   /* v7.20 검증용 — 필드의 적을 조용히 치운다 */
   clear19() {
     try {
@@ -34369,7 +34812,7 @@ window.__fps = {
       if (typeof o.bgm === 'number') { SETTINGS.bgm = clamp(Math.round(o.bgm), 0, 100); const el = $('#setBgm'); if (el) el.value = SETTINGS.bgm; }
       if (typeof o.sfx === 'number') { SETTINGS.sfx = clamp(Math.round(o.sfx), 0, 100); const el = $('#setSfx'); if (el) el.value = SETTINGS.sfx; }
       if (typeof o.quality === 'string') { applyQuality(o.quality); SETTINGS.quality = currentQuality; }
-      if (typeof o.lowSpec === 'boolean') setLowSpec(o.lowSpec);
+      if (typeof o.lowSpec === 'boolean' || o.lowSpec === 'ultra') setLowSpecMode(o.lowSpec);
       if (typeof o.lang === 'string') I18N.setLang(o.lang === 'ko' ? 'ko' : 'en');
       if (typeof o.mute === 'boolean') { try { Sound.init(); Sound.setMuted(!!o.mute); } catch (e) {} }
       try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
@@ -34383,7 +34826,7 @@ window.__fps = {
     let audio = null;
     try { audio = { vol: Sound.volumes, gains: Sound.gains, ctx: Sound.ctxState() }; } catch (e) {}
     return {
-      bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: !!SETTINGS.lowSpec,
+      bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec,
       lang: I18N.lang, muted: (() => { try { return Sound.muted; } catch (e) { return null; } })(),
       dpr: renderer.getPixelRatio(), specDpr: Q.dpr, shadows: renderer.shadowMap.enabled,
       panelOpen: !!(SET_OPEN && $('#settings') && !$('#settings').classList.contains('hidden')),
