@@ -16951,6 +16951,12 @@ const lobbyWorld = {
 };
 let lobbyPads = [], lobbyZone = null, lobbyDrag = null, lobbyZoneSlot = -1;
 let lobbyCamYaw = 0, lobbyCamPitch = 0.16;
+/* v7.26 — 대기실 카메라 줌: 두 손가락 핀치(모바일)·마우스 휠(PC)로 아바타에 붙었다 떨어진다.
+   1 = 기본, 작을수록 줌인(가까이), 클수록 줌아웃(멀리). */
+const LOBBY_ZOOM = { min: 0.5, max: 2.2, def: 1 };
+let lobbyCamZoom = LOBBY_ZOOM.def;
+let lobbyPinch = null;
+const lobbyTouches = new Map();
 let freeCam = null;   // 검증용 자유 카메라 (__fps.camOrbit) — 게임 플레이에서는 항상 null
 /* 1인칭(연습장)에서는 위·아래로 훨씬 넓게 볼 수 있어야 한다 — 3인칭은 궤도 카메라 한계 유지 */
 const camPitchMin = () => (TRAIN.inside ? -1.15 : -0.35);
@@ -22225,7 +22231,7 @@ function updateLobbyAnim(dt, t) {
     lobbyCamera.fov = gc.fov;
   } else {
     const portraitView = window.innerHeight > window.innerWidth * 1.05;
-    const dist = portraitView ? 5.0 : 3.7, elev = 0.62 + lobbyCamPitch * 2.4;
+    const dist = (portraitView ? 5.0 : 3.7) * lobbyCamZoom, elev = 0.62 + lobbyCamPitch * 2.4;
     let cx = p.pos.x + Math.sin(lobbyCamYaw) * dist;
     let cz = p.pos.z + Math.cos(lobbyCamYaw) * dist;
     let cy = p.pos.y + 1.6 + elev;
@@ -26231,23 +26237,187 @@ function finalShadowStrike() {
   /* v7.25 — 패턴이 바뀌어도 그림자 예고는 매번 안내한다 */
   showBanner(I18N.L('그림자를 보세요!', 'WATCH THE SHADOW!'));
 }
+/* ============================================================
+   v7.26 — 토네이도 재앙 (10-5 최종 보스 · 페이즈 2)
+     · 크기: 보스 실측 높이의 정확히 2배 — 보스가 4.2배로 커진 뒤 그 모델의
+             월드 바운딩 박스를 재서 쓴다(저사양에서도 같은 크기)
+     · 선명도: 흐릿한 AdditiveBlending 대신 NormalBlending + 불투명 0.9대,
+             검붉은 몸통 위에 진한 붉은주황·마젠타 나선과 고리를 겹쳐
+             어두운 성운 배경에서도 윤곽과 회오리 결이 또렷하게 보인다
+     · 이동: 플레이어 추적 없음 — 아레나 안 무작위 웨이포인트를 향해 배회
+     · 지속: 30초 (0.6초 상승, 마지막 1.4초 소멸)
+   ============================================================ */
+const TORNADO26 = {
+  LIFE: 30, RISE: 0.6, SINK: 1.4,
+  /* 깔때기 반지름 프로파일 — 밑동은 좁고 위로 갈수록 급격히 넓어진다 */
+  rad(k) { const t = k < 0 ? 0 : k > 1 ? 1 : k; return Math.pow(t, 1.85); },
+  radiusAt(rB, rT, k) { return rB + (rT - rB) * this.rad(k); }
+};
+/* 보스(멸망의 오버로드 2페이즈) 실제 높이·폭 — 발광 스프라이트는 빼고 메시만 잰다 */
+function finalBossMetrics() {
+  const e = FINAL.e;
+  let h = 18, w = 9;
+  try {
+    if (e && e.model) {
+      const box = new THREE.Box3(), tmp = new THREE.Box3();
+      e.model.updateWorldMatrix(true, true);
+      e.model.traverse((o) => {
+        if (!o.isMesh || !o.geometry || (o.userData && o.userData.isVeil)) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (!o.geometry.boundingBox) return;
+        tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        box.union(tmp);
+      });
+      if (!box.isEmpty()) {
+        const hh = box.max.y - box.min.y;
+        const ww = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+        /* 포효 중 펄스나 아직 자라기 전(0.85) 스케일이어도 '다 자란 보스' 기준으로 환산 */
+        const sc = Math.max(0.2, Math.min(FINAL.SCALE, e.model.scale.x || 1));
+        const k = FINAL.SCALE / sc;
+        if (hh > 0.5 && hh < 400) h = hh * k;
+        if (ww > 0.5 && ww < 400) w = ww * k;
+      }
+    }
+  } catch (err) {}
+  return { h: h, w: w };
+}
+/* 다음 배회 지점 — 플레이어와 무관한 순수 난수 */
+function tornado26Waypoint(h, quick) {
+  const a = rand(0, Math.PI * 2), d = rand(10, h.wander);
+  h.tx = clamp(h.center.x + Math.sin(a) * d, h.minX + 6, h.maxX - 6);
+  h.tz = clamp(h.center.z + Math.cos(a) * d, h.minZ + 6, h.maxZ - 6);
+  h.pause = quick ? 0 : rand(0.15, 0.85);
+}
 function finalTornado() {
   const F = FINAL, e = F.e;
-  if (!e) return;
-  const g = new THREE.Group();
-  for (let i = 0; i < 7; i++) {
-    const r = 1.1 + i * 0.42;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.16 + i * 0.03, 6, 18),
-      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x2a0a14 : 0xff4a1e, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = i * 1.15; g.add(ring);
+  if (!e || !world) return;
+  const ultra = ultraOn(), low = SETTINGS.lowSpec;
+  const bm = finalBossMetrics();
+  const H = Math.max(24, bm.h * 2);                    /* 보스의 두 배 높이 */
+  const rB = Math.max(3.0, Math.min(9, H * 0.072));    /* 밑동 반경 = 피해 판정 */
+  const rT = Math.max(8.5, H * 0.30);                  /* 윗동 반경 */
+  const bd = world.def.bounds;
+  /* 아레나 안 무작위 지점에서 시작 — 플레이어 바로 옆은 피한다 */
+  const px = G.player.pos.x, pz = G.player.pos.z;
+  let sx = clamp(e.pos.x + rand(-6, 6), -bd.x + 12, bd.x - 12);
+  let sz = clamp(e.pos.z + 14, -bd.z + 12, bd.z - 12);
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, Math.PI * 2), d = rand(16, Math.min(42, bd.x - 16, bd.z - 16));
+    sx = clamp(e.pos.x + Math.sin(a) * d, -bd.x + 12, bd.x - 12);
+    sz = clamp(e.pos.z + Math.cos(a) * d, -bd.z + 12, bd.z - 12);
+    if (Math.hypot(sx - px, sz - pz) > 18) break;
   }
-  const core = glowSprite(0xff6a2d, 12, 0.4); core.position.y = 4; g.add(core);
-  const sx = e.pos.x + rand(-6, 6), sz = e.pos.z + 14;
-  g.position.set(sx, 0, sz);
+  const y0 = getGroundHeightAt(sx, sz, 1);
+  const g = new THREE.Group();
+  g.position.set(sx, y0, sz);
+  const mats = [];
+  const mk = (color, opacity, side) => {
+    const m = new THREE.MeshBasicMaterial({
+      color: color, transparent: true, opacity: opacity,
+      side: side || THREE.FrontSide, depthWrite: false, blending: THREE.NormalBlending
+    });
+    mats.push({ m: m, base: opacity });
+    return m;
+  };
+  /* ① 몸통 — 어두운 검붉은 깔때기 면(실루엣) + 안쪽 코어 기둥 */
+  const seg = ultra ? 14 : low ? 20 : 30;
+  const profN = ultra ? 10 : low ? 14 : 20;
+  const pts = [];
+  for (let i = 0; i <= profN; i++) {
+    const k = i / profN;
+    pts.push(new THREE.Vector2(Math.max(0.35, TORNADO26.radiusAt(rB, rT, k)), k * H));
+  }
+  /* 윗동을 안쪽으로 닫아 준다 — 위에서 보면 검은 구멍이 아니라 뭉게구름 돔으로 읽힌다 */
+  pts.push(new THREE.Vector2(rT * 0.74, H * 1.005));
+  pts.push(new THREE.Vector2(rT * 0.42, H * 1.03));
+  pts.push(new THREE.Vector2(rT * 0.16, H * 1.042));
+  /* 앞면만 그려 겹침(오버드로)을 절반으로 — 뒤쪽 면은 컬링되어도 단단한 깔때기로 보인다 */
+  const shell = new THREE.Mesh(new THREE.LatheGeometry(pts, seg), mk(0xb3122a, ultra ? 0.8 : 0.94, THREE.BackSide));
+  g.add(shell);
+  /* 윗동 테두리 — 어두운 하늘과 경계를 만드는 밝은 왕관 */
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(rT * 0.97, ultra ? 0.5 : 0.72, ultra ? 4 : 6, ultra ? 18 : 44), mk(0xff7a1e, 0.95));
+  crown.rotation.x = Math.PI / 2; crown.position.y = H * 0.985; g.add(crown);
+  /* 윗동 구름 바닥 — 아래에서 올려다볼 때 하늘이 뚫려 보이는 검은 구멍을 막는다 */
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(rT * 0.95, ultra ? 14 : 34), mk(0xa3121f, 0.96, THREE.DoubleSide));
+  cap.rotation.x = Math.PI / 2; cap.position.y = H * 1.018; g.add(cap);
+  /* ② 회오리 결 — 밑동에서 윗동까지 감아 오르는 나선 날개 */
+  const ribbonN = ultra ? 2 : low ? 3 : 5;
+  const turns = 2.6;
+  const ribMats = [mk(0xff5a12, 0.96), mk(0xff1f5e, 0.94), mk(0xffa03a, 0.9)];
+  for (let i = 0; i < ribbonN; i++) {
+    const ph = (i / ribbonN) * Math.PI * 2, dir = i % 2 ? -1 : 1;
+    const path = [];
+    const steps = ultra ? 16 : low ? 22 : 30;
+    for (let sI = 0; sI <= steps; sI++) {
+      const k = sI / steps;
+      const a = ph + dir * k * Math.PI * 2 * turns;
+      const rr = TORNADO26.radiusAt(rB, rT, k) * 1.035;
+      path.push(new THREE.Vector3(Math.cos(a) * rr, k * H, Math.sin(a) * rr));
+    }
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), ultra ? 26 : 48, ultra ? 0.42 : 0.55 + (i % 2) * 0.2, ultra ? 4 : 6, false),
+      ribMats[i % ribMats.length]);
+    g.add(tube);
+  }
+  /* ③ 수평 고리 — 크기와 층을 한눈에 읽게 하는 밝은 띠 */
+  const ringN = ultra ? 7 : low ? 11 : 17;
+  const rings = [];
+  const ringMats = [mk(0xff5a12, 0.95), mk(0xff1f5e, 0.9), mk(0x7a0416, 0.95)];
+  for (let i = 0; i < ringN; i++) {
+    const k = (i + 0.5) / ringN;
+    const rr = TORNADO26.radiusAt(rB, rT, k);
+    const tube = 0.2 + k * (ultra ? 0.5 : 0.8);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, tube, ultra ? 4 : 6, ultra ? 16 : low ? 24 : 40),
+      ringMats[i % 3]);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = k * H;
+    ring.userData.y = k * H;
+    g.add(ring);
+    rings.push(ring);
+  }
+  /* ④ 바닥 — 경고 링·소용돌이 판·먼지 스커트 */
+  const warn = new THREE.Mesh(new THREE.RingGeometry(rB * 1.55, rB * 1.55 + Math.max(0.9, rB * 0.35), ultra ? 20 : 48),
+    mk(0xff3b12, 0.92, THREE.DoubleSide));
+  warn.rotation.x = -Math.PI / 2; warn.position.y = 0.07; g.add(warn);
+  const swirl = new THREE.Mesh(new THREE.RingGeometry(rB * 0.25, rB * 1.9, ultra ? 18 : 40, 1),
+    mk(0x4a0410, 0.7, THREE.DoubleSide));
+  swirl.rotation.x = -Math.PI / 2; swirl.position.y = 0.05; g.add(swirl);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(rB * 1.35, rB * 2.6, H * 0.09, ultra ? 12 : 24, 1, true),
+    mk(0x8e0e22, 0.55, THREE.DoubleSide));
+  skirt.position.y = H * 0.045; g.add(skirt);
+  /* ⑤ 밑동에서 솟아오르는 파편 */
+  const debris = [];
+  const debN = ultra ? 0 : low ? 10 : 22;
+  if (debN) {
+    const dg = new THREE.BoxGeometry(0.55, 0.38, 0.28);
+    const dm = mk(0xff7a2a, 0.95);
+    for (let i = 0; i < debN; i++) {
+      const m = new THREE.Mesh(dg, dm);
+      m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+      g.add(m);
+      debris.push({ m: m, a: rand(0, 6.283), k: Math.random(), sp: rand(0.22, 0.5), va: rand(2.2, 4.4), sc: rand(0.6, 1.7) });
+      m.scale.setScalar(debris[debris.length - 1].sc);
+    }
+  }
   scene.add(g);
-  F.hazards.push({ kind: 'tornado', x: sx, z: sz, mesh: g, t: 0, life: 14, dmgT: 0 });
+  /* 배회 범위 — 아레나 안, 보스 앞쪽을 크게 돌아다닌다 */
+  const wander = Math.max(30, Math.min(48, bd.x - 18, bd.z - 18));
+  /* 배회 중심 — 보스와 (생성 당시) 플레이어의 중간 지대. 이후로는 플레이어를 보지 않는다 */
+  const cx = clamp((e.pos.x + px) * 0.5, -bd.x + wander, bd.x - wander);
+  const cz = clamp((e.pos.z + pz) * 0.5, -bd.z + wander, bd.z - wander);
+  const h = {
+    kind: 'tornado', x: sx, z: sz, y0: y0, g: g, t: 0, life: TORNADO26.LIFE,
+    dmgT: 0, hits: 0, spin: rand(0, 6.283), H: H, rB: rB, rT: rT,
+    mats: mats, rings: rings, debris: debris,
+    center: { x: cx, z: cz }, wander: wander,
+    minX: -bd.x + rB * 2, maxX: bd.x - rB * 2, minZ: -bd.z + rB * 2, maxZ: bd.z - rB * 2,
+    tx: cx, tz: cz, pause: 0, speed: 6.2, fade: 0, lastFade: -1
+  };
+  tornado26Waypoint(h, true);
+  F.hazards.push(h);
   showBanner(I18N.L('토네이도 재앙!', 'TORNADO CATASTROPHE!'));
   try { Sound.enemyShoot(); } catch (err) {}
+  G.shake = Math.max(G.shake || 0, 0.5);
 }
 /* ============================================================
    v7.25 — 최종 보스(멸망의 오버로드 · 페이즈 2) 패턴 7종
@@ -26564,17 +26734,69 @@ function updateFinalHazards(dt) {
         F.hazards.splice(i, 1);
       }
     } else if (h.kind === 'tornado') {
-      const dx = pp.x - h.x, dz = pp.z - h.z;
-      const d = Math.hypot(dx, dz) || 1;
-      const sp = 5.6 * dt;
-      h.x += (dx / d) * sp + Math.cos(h.t * 2.2) * 0.9 * dt;
-      h.z += (dz / d) * sp + Math.sin(h.t * 1.7) * 0.9 * dt;
-      if (h.mesh) {
-        h.mesh.position.set(h.x, getGroundHeightAt(h.x, h.z, 1), h.z);
-        h.mesh.rotation.y += dt * 7;
+      /* v7.26 — 플레이어를 쫓지 않는다. 아레나 안 무작위 웨이포인트로 배회하며
+         경계에 닿으면 안쪽으로 방향을 다시 잡는다(플레이어 좌표는 쓰지 않음). */
+      h.spin += dt * (1.75 + Math.sin(h.t * 0.8) * 0.25);
+      if (h.pause > 0) h.pause -= dt;
+      const wx = h.tx - h.x, wz = h.tz - h.z;
+      const wd = Math.hypot(wx, wz);
+      if (h.pause <= 0 && wd < 1.8) tornado26Waypoint(h);
+      else if (h.pause <= 0) {
+        const sp = h.speed * dt;
+        const sw = Math.sin(h.t * 1.9) * h.speed * 0.35 * dt;
+        h.x += (wx / wd) * sp + (-wz / wd) * sw;
+        h.z += (wz / wd) * sp + (wx / wd) * sw;
       }
+      if (h.x < h.minX || h.x > h.maxX || h.z < h.minZ || h.z > h.maxZ) {
+        h.x = clamp(h.x, h.minX, h.maxX); h.z = clamp(h.z, h.minZ, h.maxZ);
+        tornado26Waypoint(h, true);
+      }
+      if (h.g) {
+        /* 바닥 높이에 부드럽게 붙는다 */
+        const gy = getGroundHeightAt(h.x, h.z, 1);
+        h.y0 += (gy - h.y0) * Math.min(1, dt * 2.0);
+        h.g.position.set(h.x, h.y0, h.z);
+        h.g.rotation.y = h.spin;
+        h.g.rotation.z = Math.sin(h.t * 1.15) * 0.016;
+        h.g.rotation.x = Math.cos(h.t * 0.95) * 0.012;
+        /* 등장 0.6초 상승 · 마지막 1.4초 가라앉으며 소멸 */
+        const fade = h.t < TORNADO26.RISE ? h.t / TORNADO26.RISE
+          : h.t > h.life - TORNADO26.SINK ? Math.max(0, (h.life - h.t) / TORNADO26.SINK) : 1;
+        h.g.scale.set(1, 0.55 + 0.45 * fade, 1);
+        if (Math.abs((h.lastFade < 0 ? -1 : h.lastFade) - fade) > 0.003) {
+          h.lastFade = fade;
+          for (let mi = 0; mi < h.mats.length; mi++) h.mats[mi].m.opacity = h.mats[mi].base * fade;
+        }
+        /* 고리는 살짝 오르내리고, 파편은 나선을 타고 솟아오른다 */
+        for (let ri = 0; ri < h.rings.length; ri++) {
+          const ring = h.rings[ri];
+          ring.position.y = ring.userData.y + Math.sin(h.t * 2.4 + ri * 0.6) * 0.35;
+        }
+        for (let di = 0; di < h.debris.length; di++) {
+          const d = h.debris[di];
+          d.k += dt * d.sp;
+          if (d.k > 1) d.k -= 1;
+          d.a += dt * d.va;
+          const rr = TORNADO26.radiusAt(h.rB, h.rT, d.k) * 1.05;
+          d.m.position.set(Math.cos(d.a) * rr, d.k * h.H * 0.94, Math.sin(d.a) * rr);
+          d.m.rotation.x += dt * 2.2; d.m.rotation.y += dt * 1.7;
+        }
+      }
+      /* 피해 — 지금 높이의 깔때기 반지름 안에 실제로 닿았을 때만 */
       h.dmgT -= dt;
-      if (d < 3.6 && h.dmgT <= 0) { h.dmgT = 0.55; damagePlayer(13, { pos: { x: h.x, z: h.z } }); G.shake = Math.max(G.shake, 0.3); }
+      if (h.dmgT <= 0) {
+        const relY = pp.y - h.y0;
+        if (relY > -0.4 && relY < h.H) {
+          const kr = clamp(relY / h.H, 0, 1);
+          const rAt = TORNADO26.radiusAt(h.rB, h.rT, kr) + 0.5;
+          if (Math.hypot(pp.x - h.x, pp.z - h.z) < rAt) {
+            h.dmgT = 0.55;
+            h.hits++;
+            damagePlayer(13, { pos: { x: h.x, z: h.z } });
+            G.shake = Math.max(G.shake, 0.3);
+          }
+        }
+      }
       if (h.t >= h.life) { finalClearHazard(h); F.hazards.splice(i, 1); }
     } else if (h.kind === 'lava') {
       /* 용암이 차오르고 안전 탑이 솟아오른다 — 탑 위(발이 용암보다 높으면) 안전 */
@@ -32961,9 +33183,36 @@ function bindInput() {
     if (G.phase === 'lobby') { lobbyInput.joyX = tx; lobbyInput.joyZ = ty; }
     else { G.input.joyX = tx; G.input.joyZ = ty; }
   };
+  /* v7.26 — 두 손가락 핀치: 벌리면 줌인, 오므리면 줌아웃 (대기실 3인칭 카메라) */
+  const beginLobbyPinch = () => {
+    const pts = Array.from(lobbyTouches.values()).slice(0, 2);
+    if (pts.length < 2) return;
+    lobbyPinch = { d0: Math.max(14, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)), z0: lobbyCamZoom };
+    /* 핀치가 시작되면 조이스틱·시점 회전은 접는다(손가락이 미끄러져도 카메라가 돌지 않게) */
+    stick = null;
+    G.input.joyX = 0; G.input.joyZ = 0; lobbyInput.joyX = 0; lobbyInput.joyZ = 0;
+    touchMap.clear();
+    stickBase.classList.remove('on');
+    stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
+  };
+  const updateLobbyPinch = () => {
+    const pts = Array.from(lobbyTouches.values()).slice(0, 2);
+    if (!lobbyPinch || pts.length < 2) return;
+    const d = Math.max(14, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+    /* 손가락 사이가 넓어지면(d 커짐) 거리 배율이 작아져 줌인 */
+    lobbyCamZoom = clamp(lobbyPinch.z0 * (lobbyPinch.d0 / d), LOBBY_ZOOM.min, LOBBY_ZOOM.max);
+  };
   canvas.addEventListener('pointerdown', (e) => {
     if (G.phase === 'lobby') {
       Sound.init();
+      if (e.pointerType !== 'mouse') {
+        lobbyTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (lobbyTouches.size >= 2) {
+          beginLobbyPinch();
+          canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+      }
       const leftZone = e.clientX < window.innerWidth * 0.45;
       stickBase.classList.add('on');
       stickBase.style.left = e.clientX + 'px'; stickBase.style.top = e.clientY + 'px';
@@ -32993,6 +33242,11 @@ function bindInput() {
     canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' && G.phase === 'lobby' && lobbyTouches.has(e.pointerId)) {
+      const lt = lobbyTouches.get(e.pointerId);
+      lt.x = e.clientX; lt.y = e.clientY;
+      if (lobbyPinch) { if (lobbyTouches.size >= 2) updateLobbyPinch(); return; }
+    }
     const t = touchMap.get(e.pointerId);
     if (!t) return;
     if (t.kind === 'stick' && stick) setJoy(e.clientX - stick.x, e.clientY - stick.y);
@@ -33009,6 +33263,8 @@ function bindInput() {
     }
   });
   const endPointer = (e) => {
+    lobbyTouches.delete(e.pointerId);
+    if (lobbyPinch && lobbyTouches.size < 2) lobbyPinch = null;
     touchMap.delete(e.pointerId);
     if (stick && e.pointerId === stick.id) {
       stick = null; G.input.joyX = 0; G.input.joyZ = 0;
@@ -33017,6 +33273,14 @@ function bindInput() {
       stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
     }
   };
+  /* v7.26 — PC: 대기실에서 마우스 휠로도 줌인/줌아웃 (인게임 무기 교체 휠과 겹치지 않게 대기실 한정) */
+  canvas.addEventListener('wheel', (e) => {
+    if (G.phase !== 'lobby' || GATE.active || TRAIN.inside) return;
+    if (!e.deltaY) return;
+    e.preventDefault();
+    const step = e.deltaY > 0 ? 1.09 : 1 / 1.09;
+    lobbyCamZoom = clamp(lobbyCamZoom * step, LOBBY_ZOOM.min, LOBBY_ZOOM.max);
+  }, { passive: false });
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
@@ -33931,7 +34195,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.25';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.26';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -34394,7 +34658,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.25',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.26',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -35347,6 +35611,37 @@ window.__fps = {
       player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(2), +G.player.pos.z.toFixed(1)],
       hp: Math.round(G.player.hp), maxHp: G.player.maxHp, invuln: +(G.invuln || 0).toFixed(2),
       err: window.__patErr25 || ''
+    };
+  },
+  lobbyZoom26(v) {
+    if (v !== undefined) lobbyCamZoom = clamp(Number(v) || 1, LOBBY_ZOOM.min, LOBBY_ZOOM.max);
+    const p = lobbyPlayer;
+    return {
+      zoom: +lobbyCamZoom.toFixed(3), min: LOBBY_ZOOM.min, max: LOBBY_ZOOM.max,
+      dist: +(lobbyCamera.position.distanceTo(new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z))).toFixed(2),
+      phase: G.phase, scale: window.visualViewport ? +window.visualViewport.scale.toFixed(2) : null,
+      yaw: +lobbyCamYaw.toFixed(3), pinch: !!lobbyPinch, touches: lobbyTouches.size,
+      cam: [+lobbyCamera.position.x.toFixed(2), +lobbyCamera.position.y.toFixed(2), +lobbyCamera.position.z.toFixed(2)]
+    };
+  },
+  toLobby26() { try { if (G.phase !== 'lobby') enterLobby(); return this.lobbyZoom26(); } catch (e) { return { error: String(e) }; } },
+  look26(tx, tz, pitch) {
+    G.player.yaw = Math.atan2(-(tx - G.player.pos.x), -(tz - G.player.pos.z));
+    G.player.pitch = pitch === undefined ? 0.3 : pitch;
+    return { yaw: +G.player.yaw.toFixed(2), pitch: G.player.pitch };
+  },
+  tornadoMove26(x, z) { const h = FINAL.hazards.find((q) => q.kind === 'tornado'); if (!h) return null; h.x = x; h.z = z; h.tx = x; h.tz = z; h.center.x = x; h.center.z = z; return this.tornado26(); },
+  tornado26() {
+    const h = FINAL.hazards.find((x) => x.kind === 'tornado');
+    if (!h || !h.g) return null;
+    const box = new THREE.Box3().setFromObject(h.g);
+    return {
+      x: +h.x.toFixed(2), z: +h.z.toFixed(2), y0: +h.y0.toFixed(2), t: +h.t.toFixed(2), life: h.life,
+      H: +h.H.toFixed(2), rB: +h.rB.toFixed(2), rT: +h.rT.toFixed(2),
+      boxH: +(box.max.y - box.min.y).toFixed(2), boxW: +(box.max.x - box.min.x).toFixed(2),
+      hits: h.hits, tx: +h.tx.toFixed(1), tz: +h.tz.toFixed(1), kids: h.g.children.length,
+      player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(2), +G.player.pos.z.toFixed(1)],
+      bossH: +finalBossMetrics().h.toFixed(2), fade: +(h.lastFade < 0 ? 0 : h.lastFade).toFixed(2)
     };
   },
   finalTower25(i) {
