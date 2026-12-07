@@ -4,6 +4,13 @@
 // POST /account/login    { nick, password }        → 저장된 data + 세션 토큰
 // POST /account/save     { nick, token, data }     → 토큰 검증 후 data 갱신
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
+// GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
+// DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
+//
+// 관리자 경로는 아래 둘 중 하나일 때만 열립니다.
+//   ① 헤더 x-admin-token: '우선김부터먹어' 계정의 로그인 토큰 (다른 계정 토큰은 403)
+//   ② 헤더 x-admin-key: 서버 관리자 키 (Cloudflare secret ADMIN_KEY, 없으면 ADMIN_KEY_SHA256 해시와 대조)
+// 비밀번호 해시·salt·토큰 같은 민감한 값은 목록 응답에 절대 넣지 않습니다.
 //
 // 비밀번호는 Web Crypto SHA-256 + 계정마다 다른 랜덤 salt 로만 저장하고 원문은 남기지 않습니다.
 // 기기(브라우저)는 로그인으로 받은 토큰만 보관하므로, 같은 계정을 여러 기기에서 쓰려면
@@ -17,6 +24,11 @@ export const ACCOUNT_PASS_MIN = 4;
 export const ACCOUNT_PASS_MAX = 64;
 export const ACCOUNT_DATA_MAX = 60000;   // UTF-8 바이트
 export const ACCOUNT_TOKEN_BYTES = 24;
+
+/** 관리자 전용 경로를 쓸 수 있는 유일한 계정. */
+export const ADMIN_ACCOUNT_NICK = '우선김부터먹어';
+/** 비밀번호 해시·salt·토큰은 목록에 내보내지 않는다 — 이 필드만 골라 담는다. */
+export const ADMIN_LIST_MAX = 500;
 
 const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
 
@@ -152,6 +164,29 @@ export class AccountStore {
       }
       return this.check(url);
     }
+    /* ---- 관리자 전용: 계정 목록·삭제 (관리자 계정 토큰 또는 서버 관리자 키) ---- */
+    if (path === '/admin/accounts' || path.indexOf('/admin/accounts/') === 0) {
+      const auth = await this.adminAuth(request);
+      if (!auth.ok) {
+        return jsonResponse({ ok: false, error: auth.error, message: '관리자만 볼 수 있어요.' }, auth.status || 403);
+      }
+      if (path === '/admin/accounts') {
+        if (method !== 'GET' && method !== 'HEAD') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+        return jsonResponse(this.listAccounts());
+      }
+      const rawNick = decodeURIComponent(path.slice('/admin/accounts/'.length));
+      const nickRes = sanitizeNick(rawNick);
+      if (!nickRes.ok) return jsonResponse({ ok: false, error: nickRes.error }, 400);
+      if (method !== 'DELETE') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'DELETE, OPTIONS' });
+      if (nickKey(nickRes.value) === nickKey(ADMIN_ACCOUNT_NICK)) {
+        return jsonResponse({ ok: false, error: 'admin_protected', message: '관리자 계정은 지울 수 없어요.' }, 403);
+      }
+      const row = this.find(nickRes.value);
+      if (!row) return jsonResponse({ ok: false, error: 'no_account' }, 404);
+      this.sql.exec('DELETE FROM accounts WHERE nick_key = ?', row.nick_key);
+      return jsonResponse({ ok: true, deleted: row.nick, count: this.count(), via: auth.via });
+    }
+
     if (path === '/account/status') {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
@@ -159,6 +194,66 @@ export class AccountStore {
       return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.1.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
+  }
+
+  /**
+   * 관리자 인증 — ① 관리자 계정의 유효한 토큰 ② 서버 관리자 키.
+   * 통과하면 { ok:true, via:'token'|'key' }, 아니면 { ok:false, error }.
+   */
+  async adminAuth(request) {
+    const headers = request.headers;
+    const key = String(headers.get('x-admin-key') || '');
+    if (key) {
+      const envKey = this.env && this.env.ADMIN_KEY ? String(this.env.ADMIN_KEY) : '';
+      if (envKey && safeEqual(key, envKey)) return { ok: true, via: 'key' };
+      const hash = this.env && this.env.ADMIN_KEY_SHA256 ? String(this.env.ADMIN_KEY_SHA256).toLowerCase() : '';
+      if (hash) {
+        const got = await sha256Hex(key);
+        if (safeEqual(got, hash)) return { ok: true, via: 'key' };
+      }
+      return { ok: false, error: 'bad_admin_key', status: 403 };
+    }
+
+    const token = String(headers.get('x-admin-token') || '');
+    if (token) {
+      /* 토큰은 계정마다 다르므로, 이 토큰이 '우선김부터먹어' 계정의 것일 때만 관리자다.
+         (닉네임 헤더는 HTTP 헤더에 한글을 넣을 수 없어 받지 않는다 — 토큰 비교만으로 충분) */
+      const row = this.find(ADMIN_ACCOUNT_NICK);
+      if (!row) return { ok: false, error: 'no_account', status: 403 };
+      if (!safeEqual(token, row.token)) return { ok: false, error: 'bad_token', status: 403 };
+      return { ok: true, via: 'token' };
+    }
+
+    return { ok: false, error: 'admin_auth_required', status: 401 };
+  }
+
+  /** 전체 계정 목록(민감 정보 제외). */
+  listAccounts() {
+    this.ensure();
+    const rows = this.sql.exec(
+      'SELECT nick, data_json, created_at, updated_at FROM accounts ORDER BY created_at ASC, nick ASC LIMIT ?',
+      ADMIN_LIST_MAX
+    ).toArray();
+    const items = rows.map((r) => {
+      const d = AccountStore.parseData(r.data_json);
+      const story = d.story && typeof d.story === 'object' ? d.story : {};
+      return {
+        nick: String(r.nick || ''),
+        admin: String(r.nick || '') === ADMIN_ACCOUNT_NICK,
+        level: Math.max(0, toInt(d.level, 0)),
+        xp: Math.max(0, toInt(d.xp, 0)),
+        money: Math.max(0, toInt(d.money, 0)),
+        kills: Math.max(0, toInt(d.kills, 0)),
+        plays: Math.max(0, toInt(d.plays, 0)),
+        tutorialDone: d.tutorialDone === true,
+        storyCleared: Array.isArray(story.cleared) ? story.cleared.length : 0,
+        clientCreatedAt: Math.max(0, toInt(d.created, 0)),
+        createdAt: toInt(r.created_at, 0),
+        updatedAt: toInt(r.updated_at, 0)
+      };
+    });
+    const total = this.count();
+    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.2.0' };
   }
 
   count() {

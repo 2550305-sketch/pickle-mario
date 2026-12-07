@@ -41,7 +41,7 @@ test('GET /health 는 ok/service 를 CORS 헤더와 함께 준다', async () => 
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'pickle-fps-server');
-  assert.equal(body.version, '1.1.0');
+  assert.equal(body.version, '1.2.0');
   assert.equal(typeof body.time, 'string');
   assert.equal(body.endpoints.ws, '/ws?room=CODE&nick=NAME');
 });
@@ -51,7 +51,7 @@ test('OPTIONS 는 204 + CORS 로 끝난다', async () => {
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/health', { method: 'OPTIONS' }), env, ctx);
   assert.equal(res.status, 204);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
-  assert.equal(res.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, POST, OPTIONS');
+  assert.equal(res.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, POST, DELETE, OPTIONS');
 });
 
 test('POST /health 는 405', async () => {
@@ -238,6 +238,27 @@ test('GET /account/check 는 쿼리를 그대로 넘긴다', async () => {
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/check?nick=%EC%84%A0%EC%9A%B0'), env, ctx);
   assert.equal(res.status, 200);
   assert.equal(calls.find((c) => c.kind === 'fetch').url, 'https://accounts.internal/account/check?nick=%EC%84%A0%EC%9A%B0');
+});
+
+test('GET /admin/accounts 는 헤더를 그대로 ACCOUNTS Durable Object 로 넘긴다', async () => {
+  const { env, calls } = makeAccountsEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/admin/accounts', {
+    headers: { 'x-admin-key': 'k'.repeat(64) }
+  }), env, ctx);
+  assert.equal(res.status, 200);
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.id, 'do:ACCOUNTS');
+  assert.equal(routed.method, 'GET');
+  assert.equal(routed.url, 'https://accounts.internal/admin/accounts');
+});
+
+test('DELETE /admin/accounts/:nick 도 ACCOUNTS 로 넘긴다', async () => {
+  const { env, calls } = makeAccountsEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/admin/accounts/%ED%85%8C%EC%8A%A4%ED%8A%B8', { method: 'DELETE' }), env, ctx);
+  assert.equal(res.status, 200);
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.method, 'DELETE');
+  assert.equal(routed.url, 'https://accounts.internal/admin/accounts/%ED%85%8C%EC%8A%A4%ED%8A%B8');
 });
 
 test('ACCOUNTS 바인딩이 없으면 503 accounts_unavailable', async () => {

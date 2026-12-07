@@ -10,6 +10,8 @@
 // POST /account/login           닉네임 + 비밀번호로 계정 불러오기
 // POST /account/save            토큰으로 계정 데이터 저장 (자동 동기화)
 // GET  /account/check?nick=     닉네임 사용 가능 여부
+// GET  /admin/accounts          (관리자 전용) 전체 계정 목록 — x-admin-nick/x-admin-token 또는 x-admin-key
+// DELETE /admin/accounts/:nick  (관리자 전용) 계정 삭제
 //
 // 무료 요금제에서 쓰려면 Durable Object 가 SQLite 기반이어야 합니다.
 // wrangler.jsonc 의 migrations.new_sqlite_classes 를 확인하세요.
@@ -49,7 +51,8 @@ export default {
           accountRegister: '/account/register',
           accountLogin: '/account/login',
           accountSave: '/account/save',
-          accountCheck: '/account/check?nick=NAME'
+          accountCheck: '/account/check?nick=NAME',
+          adminAccounts: '/admin/accounts (admin only)'
         }
       });
     }
@@ -92,6 +95,25 @@ export default {
           method,
           headers: request.headers,
           body: method === 'POST' ? await request.text() : undefined
+        }));
+      } catch (e) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
+    }
+
+    // 관리자 전용 계정 목록·삭제 — 계정 저장소와 같은 Durable Object 로 넘깁니다(인증은 DO 에서).
+    if (path.indexOf('/admin/') === 0) {
+      if (!env || !env.ACCOUNTS) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable' }, 503);
+      }
+      try {
+        const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('ACCOUNTS'));
+        const target = new URL('https://accounts.internal' + path);
+        url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+        return await stub.fetch(new Request(target.toString(), {
+          method,
+          headers: request.headers,
+          body: method === 'POST' || method === 'PUT' ? await request.text() : undefined
         }));
       } catch (e) {
         return jsonResponse({ ok: false, error: 'accounts_unavailable', detail: String((e && e.message) || e) }, 503);

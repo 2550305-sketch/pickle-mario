@@ -31,6 +31,17 @@ export function makeFakeSql() {
       return cursor([]);
     }
 
+    if (/^SELECT nick, data_json, created_at, updated_at FROM accounts ORDER BY created_at ASC, nick ASC LIMIT \?$/i.test(q)) {
+      const limit = Number(params[0]) || db.accounts.length;
+      return cursor(db.accounts.slice().sort((a, b) => (a.created_at - b.created_at) || String(a.nick).localeCompare(String(b.nick))).slice(0, limit));
+    }
+
+    if ((m = /^DELETE FROM accounts WHERE nick_key = \?$/i.exec(q))) {
+      const i = db.accounts.findIndex((r) => r.nick_key === params[0]);
+      if (i >= 0) db.accounts.splice(i, 1);
+      return cursor([]);
+    }
+
     if ((m = /^UPDATE accounts SET data_json = \?, updated_at = \? WHERE nick_key = \?$/i.exec(q))) {
       const row = db.accounts.find((r) => r.nick_key === params[2]);
       if (row) { row.data_json = params[0]; row.updated_at = params[1]; }

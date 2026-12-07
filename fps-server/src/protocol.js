@@ -4,7 +4,7 @@
 // 기존 `NET` 계층이 쓰던 짧은 타입 이름(t: 'st', 'sh', 'hit', ...)을 그대로 중계합니다.
 
 export const SERVICE = 'pickle-fps-server';
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 export const DEFAULT_ROOM = 'LOBBY';
 export const ROOM_CODE_MAX = 12;
@@ -19,8 +19,8 @@ export const RATE_MESSAGES_MAX = 400;
 
 export const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Admin-Nick, X-Admin-Token, X-Admin-Key',
   'Access-Control-Max-Age': '86400',
   'Cache-Control': 'no-store'
 };
