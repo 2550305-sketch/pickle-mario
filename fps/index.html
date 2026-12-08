@@ -1000,6 +1000,12 @@
   #bossHud.on{display:block;opacity:1;transform:translateX(-50%);}
   #bossTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;font-weight:900;letter-spacing:.12em;color:#ffb3c4;}
   #bossName{color:#fff;font-size:13px;letter-spacing:.01em;text-shadow:0 0 16px rgba(255,61,127,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* v7.27 — 보스 이름 바로 옆 무적 배지 · 페이즈 2 배지 */
+  #bossMid{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;flex:1;}
+  #bossInv,#bossPhase{display:none;flex:none;align-items:center;padding:2px 7px;border-radius:7px;font-size:10px;font-weight:900;letter-spacing:.04em;white-space:nowrap;}
+  #bossInv.on{display:inline-flex;color:#ffe9a8;background:rgba(255,201,58,.2);border:1px solid rgba(255,205,70,.85);box-shadow:0 0 12px rgba(255,201,58,.6);animation:invPulse .9s ease-in-out infinite;}
+  #bossPhase.on{display:inline-flex;color:#fff;background:linear-gradient(90deg,rgba(255,45,85,.38),rgba(180,107,255,.38));border:1px solid rgba(255,120,180,.85);box-shadow:0 0 12px rgba(255,80,140,.55);}
+  @keyframes invPulse{0%,100%{transform:scale(1);opacity:.86;}50%{transform:scale(1.07);opacity:1;}}
   #bossPct{font-variant-numeric:tabular-nums;color:#ffd9e2;letter-spacing:0;}
   #bossHpBar{height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:5px;}
   #bossHpBar i{display:block;height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#ff2d55,#ff8a3d);transition:width .12s linear;box-shadow:0 0 14px rgba(255,45,85,.75);}
@@ -1009,6 +1015,7 @@
     body.touch #bossHud{top:auto;bottom:calc(210px + var(--sb));width:min(88vw,370px);}
   }
   body.touch #bossName{font-size:12px;}
+  body.touch #bossInv,body.touch #bossPhase{font-size:9px;padding:1px 5px;border-radius:6px;}
   body.touch.bossOn #noticeStack{top:max(calc(172px + var(--st)),35vh);}
 
   /* ================= v4: 대전 스코어보드 · 킬 피드 · 리스폰 ================= */
@@ -2592,7 +2599,7 @@ body.touch #closetBtn{padding:8px 12px}
   </div>
 
   <div id="bossHud">
-    <div id="bossTop"><span id="bossTag"><i data-icon="hazard" data-size="11"></i> BOSS</span><span id="bossName">보스</span><span id="bossPct">100%</span></div>
+    <div id="bossTop"><span id="bossTag"><i data-icon="hazard" data-size="11"></i><span id="bossTagTxt">BOSS</span></span><span id="bossMid"><span id="bossName">보스</span><span id="bossInv">🛡️ 무적</span><span id="bossPhase">PHASE 2</span></span><span id="bossPct">100%</span></div>
     <div id="bossHpBar"><i id="bossHpFill"></i></div>
   </div>
 
@@ -12762,7 +12769,7 @@ const OVERLORD_CHEST = 'dmk_chest';
 const STORY_STAGE_COUNT = 5;
 const STORY_CLEAR_COIN = 50;
 const STORY_DEATH_COIN = -100;
-const STORY_FINAL_HP = 18000;
+const STORY_FINAL_HP = 25200;   /* v7.27 — 18000 × 1.4 */
 
 /* ============================================================
    v7.15 — 스토리 4개 캠페인
@@ -23827,7 +23834,7 @@ function chainZap(src, from, w) {
 }
 function damageEnemy(e, dmg, hitPoint, head, w) {
   if (!e.alive) return;
-  if (e.final && e.invuln) {
+  if (e.invuln && e.alive) {
     if (!e._invMsg || performance.now() - e._invMsg > 1500) {
       e._invMsg = performance.now();
       FX.popup(hitPoint.clone().add(new THREE.Vector3(0, 0.4, 0)), I18N.L('무적', 'IMMUNE'), '');
@@ -23860,6 +23867,7 @@ function damageEnemy(e, dmg, hitPoint, head, w) {
   FX.spark(hitPoint, { x: 0, y: 0.6, z: 0 }, head ? 0xffd166 : (w ? w.glow : 0x9fe8ff), head ? 8 : 4);
   FX.popup(hitPoint.clone().add(new THREE.Vector3(0, 0.35, 0)), Math.round(dmg) + (head ? '!' : ''), head ? 'crit' : '');
   if (e.final && e.phase === 2 && e.hp <= 1) { e.hp = 1; startFinalRoar(e); return; }
+  if (e.p2 && !e.p2on && e.hp <= e.maxHp * 0.5) { startBossP2(e); return; }
   if (e.hp <= 0) {
     if (e.final && e.phase === 1) { startFinalPhase2(e); return; }
     killEnemy(e);
@@ -23870,7 +23878,7 @@ function damageEnemy(e, dmg, hitPoint, head, w) {
    ============================================================ */
 function applyDotDamage(e, dmg, color, kind) {
   if (!e || !e.alive) return;
-  if (e.final && e.invuln) return;
+  if (e.invuln && e.alive) return;
   if (e.final && e.phase === 2 && e.hp <= 1) return;
   e.hp -= dmg;
   e.hitFlash = Math.max(e.hitFlash || 0, 0.055);
@@ -23880,6 +23888,7 @@ function applyDotDamage(e, dmg, color, kind) {
     FX.spark(new THREE.Vector3(e.pos.x, e.pos.y + (e.hitY || 1), e.pos.z), { x: 0, y: 0.7, z: 0 }, color || 0xff7a1e, 1);
   }
   if (e.final && e.phase === 2 && e.hp <= 1) { e.hp = 1; startFinalRoar(e); return; }
+  if (e.p2 && !e.p2on && e.hp <= e.maxHp * 0.5) { startBossP2(e); return; }
   if (e.hp <= 0) {
     if (e.final && e.phase === 1) { startFinalPhase2(e); return; }
     killEnemy(e);
@@ -24117,6 +24126,7 @@ function killEnemy(e) {
   e.alive = false;
   const type = ENEMY_TYPES[e.type] || ENEMY_TYPES.scout;
   const isBoss = !!e.boss;
+  if (e.p2) { try { bossP2Reset(); } catch (err) {} }   /* v7.27 — 페이즈 2 장판·배지 정리 */
   const pos = e.pos.clone().add(new THREE.Vector3(0, isBoss ? 2.4 : 1.1, 0));
   FX.explode(pos, type.color);
   /* v7.19 — 파편 분해 + 킬 피드/연속 처치 */
@@ -25253,6 +25263,16 @@ function spawnBoss() {
     e.hp = e.maxHp = FINAL.P1_HP;
     e.theme2 = true;
     FINAL.on = false; FINAL.phase = 'idle'; FINAL.e = null;
+  } else if (G.mode === 'story' && G.story && G.story.plan && G.story.plan.boss) {
+    /* v7.27 — 스토리 1·2·3부의 마지막 행성(5-5) 보스는 HP 50%에서 페이즈 2로 넘어간다 */
+    try {
+      const cIdx = storyCampOf(G.story.p);
+      const campDef = STORY_CAMPAIGNS[cIdx];
+      if (cIdx <= 2 && campDef && STORY_PLANETS[G.story.p] && STORY_PLANETS[G.story.p].local === campDef.planets.length - 1) {
+        e.p2 = true; e.p2camp = cIdx; e.p2on = false;
+        if (BOSS_P2_DEF[cIdx]) e.theme = Object.assign({}, e.theme, { p2: BOSS_P2_DEF[cIdx].kick });
+      }
+    } catch (err) {}
   }
   e.model = buildBossModel(theme);
   e.bar = e.model.userData.bar;
@@ -25524,6 +25544,7 @@ function bossShockwave(e, radius, dmg, color) {
 }
 /* 맵별 고유 패턴 */
 function bossSpecial(e, dt, dist, nx, nz) {
+  if (e.p2on) return;   /* v7.27 — 페이즈 2는 전용 패턴 5종만 쓴다 */
   e.specialCd -= dt;
   if (e.specialState !== 'idle') {
     e.specialT -= dt;
@@ -25641,8 +25662,561 @@ function bossSpecial(e, dt, dist, nx, nz) {
   }
 }
 
+/* ============================================================
+   v7.27 — 스토리 1·2·3부 마지막 보스(각 5-5) 페이즈 2 + 전용 패턴 5종씩
+     · HP 50% 이하 진입 → 무적 포효 → 오라·기세 강화 → HUD PHASE 2
+     · 부대 컨셉별 고유 패턴 5종 (총 15종)
+       스토리 1 우주 방위대(네뷸라) · 스토리 2 암흑 제국(어둠) · 스토리 3 심해 도시(수압·해일·전격)
+     · 모든 장판·예고·투사체는 p2ClearHazard 로 정리한다.
+       보스 처치·스테이지 종료·재시작·결과 화면에서 전부 해제되므로
+       장판이 씬에 남아 메모리나 렉으로 이어지지 않는다.
+       지오메트리는 fxGeo 로 한 번만 만들어 재사용하고, 재질만 장판마다 새로 만들어 지운다.
+     · 패턴마다 바닥(원·선·고리) 또는 공중(낙하물·회전 빔) 예고가 먼저 뜬다.
+   ============================================================ */
+const BOSS_P2_DEF = {
+  0: {
+    kick: { ko: '성운의 진노', en: 'NEBULA WRATH' },
+    sub: { ko: '별이 무너지는 왕좌', en: 'THRONE OF FALLING STARS' },
+    line: { ko: '방위대… 별의 끝을 보여주마.', en: 'Defense Force… witness the end of the stars.' },
+    accent: 0xff3d7f, glow: 0xb46bff,
+    patterns: ['starfall', 'singularity', 'novaring', 'cometline', 'starcall']
+  },
+  1: {
+    kick: { ko: '황제의 재림', en: 'THE EMPEROR RISES' },
+    sub: { ko: '영원한 제국의 밤', en: 'THE EMPIRE’S ETERNAL NIGHT' },
+    line: { ko: '무릎 꿇어라. 제국의 밤은 영원하다.', en: 'Kneel. The Empire’s night is eternal.' },
+    accent: 0xb46bff, glow: 0xff2d55,
+    patterns: ['legion', 'blacksun', 'execution', 'thronefall', 'eclipse']
+  },
+  2: {
+    kick: { ko: '심연의 각성', en: 'ABYSS AWAKENS' },
+    sub: { ko: '가라앉는 왕관', en: 'THE DROWNING CROWN' },
+    line: { ko: '숨을 멈춰라. 이 바다는 나의 것이다.', en: 'Stop breathing. This sea is mine.' },
+    accent: 0x38e8ff, glow: 0x6dffd0,
+    patterns: ['tide', 'pressure', 'whirlpool', 'thunder', 'bubble']
+  }
+};
+const BOSS_P2_NAME = {
+  starfall: { ko: '별의 낙하', en: 'STARFALL' },
+  singularity: { ko: '중력 특이점', en: 'SINGULARITY' },
+  novaring: { ko: '성운 확산', en: 'NEBULA NOVA' },
+  cometline: { ko: '유성 궤도', en: 'COMET LANES' },
+  starcall: { ko: '성광 소환', en: 'STAR CALL' },
+  legion: { ko: '제국 군단', en: 'IMPERIAL LEGION' },
+  blacksun: { ko: '흑태양', en: 'BLACK SUN' },
+  execution: { ko: '처형의 검', en: 'EXECUTION BLADES' },
+  thronefall: { ko: '왕좌 강타', en: 'THRONE SLAM' },
+  eclipse: { ko: '일식', en: 'ECLIPSE' },
+  tide: { ko: '해일', en: 'TIDAL SURGE' },
+  pressure: { ko: '수압 분쇄', en: 'PRESSURE CRUSH' },
+  whirlpool: { ko: '소용돌이', en: 'WHIRLPOOL' },
+  thunder: { ko: '심해 전격', en: 'ABYSS THUNDER' },
+  bubble: { ko: '심해 괴수', en: 'DEEP SPAWN' }
+};
+const BOSS_P2_GAP = {
+  starfall: 6.6, singularity: 7.6, novaring: 7.0, cometline: 7.0, starcall: 8.4,
+  legion: 8.6, blacksun: 7.2, execution: 7.2, thronefall: 7.2, eclipse: 7.8,
+  tide: 7.2, pressure: 7.0, whirlpool: 7.8, thunder: 6.8, bubble: 8.2
+};
+const BOSSP2 = {
+  on: false, e: null, camp: -1, phase: 'idle', t: 0, patT: 0, pattern: '',
+  bag: [], hazards: [], err: '', burst: false
+};
+const p2geo = (k, make) => fxGeo('P2|' + k, make);
+function p2mat(color, opacity, plain) {
+  return new THREE.MeshBasicMaterial({
+    color: color, transparent: true, opacity: opacity, depthWrite: false, side: THREE.DoubleSide,
+    blending: plain ? THREE.NormalBlending : THREE.AdditiveBlending
+  });
+}
+function p2clamp(x, z) {
+  const b = (world && world.def && world.def.bounds) || { x: 30, z: 30 };
+  return { x: clamp(x, -b.x + 3, b.x - 3), z: clamp(z, -b.z + 3, b.z - 3) };
+}
+function p2gy(x, z) { try { return getGroundHeightAt(x, z, 0.9); } catch (err) { return 0; } }
+function p2ClearHazard(h) {
+  if (!h) return;
+  ['disc', 'rim', 'col', 'bar', 'core', 'wall', 'mesh', 'pivot', 'ring'].forEach((k) => {
+    const m = h[k];
+    if (m) { try { scene.remove(m); disposeObject(m); } catch (err) {} h[k] = null; }
+  });
+}
+function bossP2Clear() {
+  for (let i = 0; i < BOSSP2.hazards.length; i++) p2ClearHazard(BOSSP2.hazards[i]);
+  BOSSP2.hazards.length = 0;
+}
+function bossP2Reset() {
+  bossP2Clear();
+  BOSSP2.on = false; BOSSP2.e = null; BOSSP2.camp = -1; BOSSP2.phase = 'idle';
+  BOSSP2.t = 0; BOSSP2.patT = 0; BOSSP2.pattern = ''; BOSSP2.bag = []; BOSSP2.err = ''; BOSSP2.burst = false;
+  const inv = hudE('bossInv'), ph = hudE('bossPhase');
+  if (inv) inv.classList.remove('on');
+  if (ph) ph.classList.remove('on');
+}
+/* ---------------- 장판 원형 (원 예고 → 기둥 폭발) ---------------- */
+function p2Zone(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const r = o.r || 3, H = o.height || 9;
+  const color = o.color === undefined ? 0xff5ea8 : o.color;
+  const disc = new THREE.Mesh(p2geo('disc', () => new THREE.CircleGeometry(1, 26)), p2mat(color, 0.16));
+  disc.rotation.x = -Math.PI / 2; disc.scale.setScalar(r); disc.position.set(p.x, y + 0.05, p.z); scene.add(disc);
+  const rim = new THREE.Mesh(p2geo('rim', () => new THREE.RingGeometry(0.88, 1, 30)), p2mat(o.rim === undefined ? 0xffffff : o.rim, 0.7));
+  rim.rotation.x = -Math.PI / 2; rim.scale.setScalar(r); rim.position.set(p.x, y + 0.07, p.z); scene.add(rim);
+  const col = new THREE.Mesh(p2geo('col', () => new THREE.CylinderGeometry(1, 1.08, 1, 14, 1, true)), p2mat(color, 0));
+  col.scale.set(r * 0.94, H, r * 0.94); col.position.set(p.x, y + H / 2, p.z); col.visible = false; scene.add(col);
+  BOSSP2.hazards.push({ k: 'zone', x: p.x, z: p.z, y: y, r: r, H: H, t: 0, warn: o.warn || 1.25, dmg: o.dmg || 15, color: color, disc: disc, rim: rim, col: col, fired: false, live: 0.5 });
+}
+/* ---------------- 장판 직선 (선 예고 → 빔) ---------------- */
+function p2Line(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const ang = o.ang || 0, len = o.len || 30, w = o.w || 2.2;
+  const color = o.color === undefined ? 0xff3d7f : o.color;
+  const bar = new THREE.Mesh(p2geo('bar', () => new THREE.BoxGeometry(1, 1, 1)), p2mat(color, 0.3));
+  bar.scale.set(w, 0.04, len); bar.rotation.y = ang; bar.position.set(p.x, y + 0.06, p.z); scene.add(bar);
+  const core = new THREE.Mesh(p2geo('bar', () => new THREE.BoxGeometry(1, 1, 1)), p2mat(0xffffff, 0));
+  core.scale.set(w * 0.5, 0.05, len); core.rotation.y = ang; core.position.set(p.x, y + 0.09, p.z); scene.add(core);
+  const wall = new THREE.Mesh(p2geo('bar', () => new THREE.BoxGeometry(1, 1, 1)), p2mat(color, 0));
+  wall.scale.set(w * 0.55, 2.3, len); wall.rotation.y = ang; wall.position.set(p.x, y + 1.15, p.z); scene.add(wall);
+  BOSSP2.hazards.push({ k: 'line', x: p.x, z: p.z, y: y, ang: ang, len: len, w: w, t: 0, warn: o.warn || 1.1, dmg: o.dmg || 16, color: color, bar: bar, core: core, wall: wall, fired: false, live: 0.95, hitT: 0 });
+}
+/* ---------------- 퍼지는 고리 (뛰어넘기) ---------------- */
+function p2Wave(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const mesh = new THREE.Mesh(p2geo('ring', () => new THREE.RingGeometry(0.94, 1, 48)), p2mat(o.color === undefined ? 0xb46bff : o.color, 0.9));
+  mesh.rotation.x = -Math.PI / 2; mesh.visible = false; mesh.position.set(p.x, y + 0.12, p.z); scene.add(mesh);
+  BOSSP2.hazards.push({ k: 'wave', x: p.x, z: p.z, y: y, t: 0, delay: o.delay || 0, r: 1.2, speed: o.speed || 17, maxR: o.maxR || 42, thick: o.thick || 1.2, dmg: o.dmg || 15, color: o.color === undefined ? 0xb46bff : o.color, mesh: mesh, hit: false });
+}
+/* ---------------- 낙하물 (그림자 예고 → 낙하 폭발) ---------------- */
+function p2Drop(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const r = o.r || 2.7;
+  const color = o.color === undefined ? 0xff5ea8 : o.color;
+  const disc = new THREE.Mesh(p2geo('disc', () => new THREE.CircleGeometry(1, 24)), p2mat(color, 0.14));
+  disc.rotation.x = -Math.PI / 2; disc.scale.setScalar(r); disc.position.set(p.x, y + 0.05, p.z); scene.add(disc);
+  const rim = new THREE.Mesh(p2geo('rim', () => new THREE.RingGeometry(0.86, 1, 26)), p2mat(o.rim === undefined ? 0xffd166 : o.rim, 0.8));
+  rim.rotation.x = -Math.PI / 2; rim.scale.setScalar(r); rim.position.set(p.x, y + 0.07, p.z); scene.add(rim);
+  const mesh = new THREE.Mesh(p2geo('rock', () => new THREE.IcosahedronGeometry(1, 0)), p2mat(color, 0.95, true));
+  mesh.scale.setScalar(o.size || 1.15); mesh.visible = false; scene.add(mesh);
+  const halo = new THREE.Mesh(p2geo('halo', () => new THREE.SphereGeometry(1.55, 10, 8)), p2mat(color, 0.26));
+  mesh.add(halo);
+  BOSSP2.hazards.push({ k: 'drop', x: p.x, z: p.z, y: y, r: r, t: 0, warn: o.warn || 1.1, dmg: o.dmg || 16, color: color, mesh: mesh, disc: disc, rim: rim, fall: false });
+}
+/* ---------------- 중력장 (끌어당김 → 수축 폭발) ---------------- */
+function p2Pull(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const color = o.color === undefined ? 0xb46bff : o.color;
+  const ring = new THREE.Mesh(p2geo('diskRing', () => new THREE.RingGeometry(0.32, 1, 36)), p2mat(color, 0.55));
+  ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(1.5); ring.position.set(p.x, y + 0.1, p.z); scene.add(ring);
+  const orb = new THREE.Mesh(p2geo('orb', () => new THREE.SphereGeometry(1, 12, 10)), p2mat(color, 0.38));
+  orb.position.set(p.x, y + 1.7, p.z); scene.add(orb);
+  BOSSP2.hazards.push({ k: 'pull', x: p.x, z: p.z, y: y, t: 0, dur: o.dur || 1.6, str: o.str || 4.2, r: o.r || 2.9, dmg: o.dmg || 16, color: color, ring: ring, mesh: orb, burst: false });
+}
+/* ---------------- 회전 빔 (선 예고 → 회전 레이저) ---------------- */
+function p2Sweep(o) {
+  const p = p2clamp(o.x, o.z);
+  const y = o.y !== undefined ? o.y : p2gy(p.x, p.z);
+  const len = o.len || 26, w = o.w || 1.3;
+  const color = o.color === undefined ? 0x38e8ff : o.color;
+  const pivot = new THREE.Group(); pivot.position.set(p.x, y + 0.06, p.z); scene.add(pivot);
+  const core = new THREE.Mesh(p2geo('bar', () => new THREE.BoxGeometry(1, 1, 1)), p2mat(color, 0.25));
+  core.scale.set(w, 0.05, len); core.position.set(0, 0.04, len / 2); pivot.add(core);
+  const wall = new THREE.Mesh(p2geo('bar', () => new THREE.BoxGeometry(1, 1, 1)), p2mat(color, 0));
+  wall.scale.set(w * 0.7, 1.5, len); wall.position.set(0, 0.8, len / 2); pivot.add(wall);
+  BOSSP2.hazards.push({ k: 'sweep', x: p.x, z: p.z, y: y, len: len, w: w, t: 0, warn: o.warn || 1.25, live: o.live || 3.2, spin: o.spin || 0.62, ang: o.ang || 0, pivot: pivot, core: core, wall: wall, hitT: 0, liveT: 0, dmg: o.dmg || 14, color: color, fired: false });
+}
+/* ---------------- 패턴 스케줄 ---------------- */
+function p2NextPattern() {
+  const cfg = BOSS_P2_DEF[BOSSP2.camp];
+  if (!cfg) return '';
+  if (!BOSSP2.bag || !BOSSP2.bag.length) {
+    const bag = cfg.patterns.slice();
+    for (let i = bag.length - 1; i > 0; i--) { const j = randi(0, i); const t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+    if (bag.length > 1 && bag[0] === BOSSP2.pattern) { const t = bag[0]; bag[0] = bag[1]; bag[1] = t; }
+    BOSSP2.bag = bag;
+  }
+  return BOSSP2.bag.shift();
+}
+function p2RunPattern(force) {
+  const e = BOSSP2.e;
+  if (!e || !e.alive) return '';
+  const cfg = BOSS_P2_DEF[BOSSP2.camp];
+  if (!cfg) return '';
+  const p = force && cfg.patterns.indexOf(force) >= 0 ? force : p2NextPattern();
+  if (!p) return '';
+  BOSSP2.pattern = p;
+  const nm = BOSS_P2_NAME[p] || { ko: p, en: p };
+  showBanner(I18N.L(nm.ko, nm.en));
+  try {
+    if (BOSSP2.camp === 0) p2Malgor(p);
+    else if (BOSSP2.camp === 1) p2Nox(p);
+    else if (BOSSP2.camp === 2) p2Sovereign(p);
+  } catch (err) { BOSSP2.err = String(err && err.message || err); }
+  BOSSP2.patT = BOSS_P2_GAP[p] || 7.4;
+  return p;
+}
+/* ---------------- 스토리 1 · 오버로드 말고르 (네뷸라 · 우주) ---------------- */
+function p2Malgor(p) {
+  const e = BOSSP2.e, pp = G.player.pos;
+  if (!e) return;
+  if (p === 'starfall') {
+    /* 별의 낙하 — 발밑에 별 그림자가 먼저 뜨고 시차를 두고 떨어진다 */
+    const n = ultraOn() ? 4 : lowSpecOn() ? 5 : 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.4, 0.4);
+      const d = i === 0 ? rand(0, 2) : rand(5, 14);
+      p2Drop({ x: pp.x + Math.cos(a) * d, z: pp.z + Math.sin(a) * d, r: 2.7, warn: 1.0 + i * 0.17, dmg: 17, color: 0xff5ea8, rim: 0xffd166 });
+    }
+  } else if (p === 'singularity') {
+    /* 중력 특이점 — 끌려 들어간 뒤 수축 폭발, 밖으로 달려 탈출 */
+    const a = Math.atan2(pp.x - e.pos.x, pp.z - e.pos.z);
+    const dist = Math.hypot(pp.x - e.pos.x, pp.z - e.pos.z);
+    const d = Math.max(9, Math.min(18, dist * 0.55));
+    const sp = p2clamp(e.pos.x + Math.sin(a) * d, e.pos.z + Math.cos(a) * d);
+    p2Pull({ x: sp.x, z: sp.z, dur: 1.6, str: 4.2, r: 2.9, dmg: 18, color: 0xb46bff });
+    p2Wave({ x: sp.x, z: sp.z, delay: 2.3, speed: 16, maxR: 26, dmg: 13, color: 0xb46bff });
+  } else if (p === 'novaring') {
+    /* 성운 확산 — 보스에서 세 번 퍼지는 고리, 모두 뛰어넘어야 한다 */
+    [0xff3d7f, 0xb46bff, 0xffd166].forEach((c, i) => {
+      p2Wave({ x: e.pos.x, z: e.pos.z, delay: i * 0.7, speed: 15 + i * 3.5, maxR: 42, dmg: 15, color: c, thick: 1.25 });
+    });
+  } else if (p === 'cometline') {
+    /* 유성 궤도 — 플레이어를 향한 세 갈래 궤도 예고 후 빔 */
+    const ang = Math.atan2(pp.x - e.pos.x, pp.z - e.pos.z);
+    for (let i = -1; i <= 1; i++) {
+      p2Line({ x: pp.x + Math.cos(ang) * i * 4.4, z: pp.z - Math.sin(ang) * i * 4.4, ang: ang, len: 36, w: 2.6, warn: 1.15 + (i + 1) * 0.12, dmg: 16, color: 0xff3d7f });
+    }
+  } else if (p === 'starcall') {
+    /* 성광 소환 — 별의 부하 + 사방으로 퍼지는 성광탄 + 유도 성광 2발 */
+    const types = ['scout', 'gunner', 'spitter'];
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rand(0, 1);
+      const sp = p2clamp(e.pos.x + Math.cos(a) * rand(6, 11), e.pos.z + Math.sin(a) * rand(6, 11));
+      FX.ring(new THREE.Vector3(sp.x, p2gy(sp.x, sp.z) + 0.1, sp.z), 0xffd166, 3.2);
+      spawnEnemy(types[i], { x: sp.x, z: sp.z });
+    }
+    const from = new THREE.Vector3(e.pos.x, e.pos.y + 5.0, e.pos.z);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      bossProjectile(e, from, new THREE.Vector3(Math.sin(a), rand(0.02, 0.16), Math.cos(a)), 13, e.dmg * 0.45, 0xffd166);
+    }
+    for (let i = 0; i < 2; i++) {
+      bossProjectile(e, from, new THREE.Vector3(pp.x - from.x + rand(-2, 2), 1.0, pp.z - from.z + rand(-2, 2)), 11, e.dmg * 0.5, 0xb46bff);
+      const pr = G.projectiles[G.projectiles.length - 1];
+      if (pr) pr.homing = 1.8;
+    }
+  }
+}
+/* ---------------- 스토리 2 · 녹스 황제 (어둠 · 제국 군단) ---------------- */
+function p2Nox(p) {
+  const e = BOSSP2.e, pp = G.player.pos;
+  if (!e) return;
+  if (p === 'legion') {
+    /* 제국 군단 — 사방에서 부대를 내려보낸다 */
+    const types = ['scout', 'gunner', 'brute', 'stalker'];
+    for (let i = 0; i < types.length; i++) {
+      const a = (i / types.length) * Math.PI * 2 + 0.55;
+      const sp = p2clamp(pp.x + Math.cos(a) * 12, pp.z + Math.sin(a) * 12);
+      FX.ring(new THREE.Vector3(sp.x, p2gy(sp.x, sp.z) + 0.1, sp.z), 0xb46bff, 3.5);
+      spawnEnemy(types[i], { x: sp.x, z: sp.z });
+    }
+    FX.ring(new THREE.Vector3(e.pos.x, e.pos.y + 0.1, e.pos.z), 0xff2d55, 9);
+  } else if (p === 'blacksun') {
+    /* 흑태양 — 보스 주위 두 겹으로 번갈아 선 장판, 사이 틈으로 피한다 */
+    const n = ultraOn() ? 4 : lowSpecOn() ? 6 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const d = i % 2 ? 19 : 11.5;
+      p2Zone({ x: e.pos.x + Math.cos(a) * d, z: e.pos.z + Math.sin(a) * d, r: 3.5, warn: 1.35, dmg: 16, color: 0x6a1c8a, rim: 0xff2d55 });
+    }
+    p2Wave({ x: e.pos.x, z: e.pos.z, delay: 1.4, speed: 15, maxR: 34, dmg: 13, color: 0xb46bff });
+  } else if (p === 'execution') {
+    /* 처형의 검 — 서로 다른 각도에서 세 번 내리치는 빔, 자리를 옮겨 피한다 */
+    const base = Math.atan2(pp.x - e.pos.x, pp.z - e.pos.z);
+    for (let i = 0; i < 3; i++) {
+      p2Line({ x: pp.x, z: pp.z, ang: base + (i - 1) * 0.85, len: 30, w: 2.4, warn: 0.9 + i * 0.5, dmg: 17, color: 0xff3d7f });
+    }
+  } else if (p === 'thronefall') {
+    /* 왕좌 강타 — 보스 발밑 8방향 장판 + 충격 고리, 안쪽은 고리를 넘는다 */
+    const n = ultraOn() ? 4 : lowSpecOn() ? 6 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      p2Zone({ x: e.pos.x + Math.cos(a) * 8.5, z: e.pos.z + Math.sin(a) * 8.5, r: 3.6, warn: 1.3, dmg: 15, color: 0x4a0a30, rim: 0xffd166 });
+    }
+    p2Wave({ x: e.pos.x, z: e.pos.z, delay: 1.35, speed: 14, maxR: 32, dmg: 14, color: 0xb46bff, thick: 1.35 });
+  } else if (p === 'eclipse') {
+    /* 일식 — 해가 가려지고 플레이어를 쫓는 그림자가 세 번 떨어진다 */
+    showBanner(I18N.L('일식 — 시야가 가려진다', 'ECLIPSE — LIGHT FAILS'));
+    for (let i = 0; i < 3; i++) {
+      p2Drop({ x: pp.x + rand(-1.6, 1.6), z: pp.z + rand(-1.6, 1.6), r: 3.0, warn: 0.95 + i * 0.55, dmg: 16, color: 0x6a1c8a, rim: 0xb46bff, size: 1.35 });
+    }
+    p2Zone({ x: pp.x, z: pp.z, r: 5.4, warn: 2.0, dmg: 18, color: 0x4a0a5a, rim: 0xff2d55, height: 13 });
+  }
+}
+/* ---------------- 스토리 3 · 어비스 소버린 (심해 · 수압 · 해일 · 전격) ---------------- */
+function p2Sovereign(p) {
+  const e = BOSSP2.e, pp = G.player.pos;
+  if (!e) return;
+  if (p === 'tide') {
+    /* 해일 — 보스에서 세 번 밀려오는 물벽, 파도를 뛰어넘는다 */
+    [0x38e8ff, 0x6dffd0, 0x9dffff].forEach((c, i) => {
+      p2Wave({ x: e.pos.x, z: e.pos.z, delay: i * 0.8, speed: 13 + i * 4.5, maxR: 46, dmg: 15, color: c, thick: 1.35 });
+    });
+  } else if (p === 'pressure') {
+    /* 수압 분쇄 — 발밑부터 수압 기둥이 솟는다 */
+    const n = ultraOn() ? 4 : lowSpecOn() ? 5 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25);
+      const d = i === 0 ? rand(0, 1.5) : rand(4, 13);
+      p2Zone({ x: pp.x + Math.cos(a) * d, z: pp.z + Math.sin(a) * d, r: 2.9, warn: 1.25 + i * 0.05, dmg: 17, color: 0x38e8ff, rim: 0xffffff, height: 12 });
+    }
+  } else if (p === 'whirlpool') {
+    /* 소용돌이 — 끌어당긴 뒤 회전 빔과 고리, 소용돌이 밖으로 빠져나간다 */
+    const a = Math.atan2(pp.x - e.pos.x, pp.z - e.pos.z);
+    const sp = p2clamp(e.pos.x + Math.sin(a) * 11, e.pos.z + Math.cos(a) * 11);
+    p2Pull({ x: sp.x, z: sp.z, dur: 1.5, str: 4.6, r: 2.8, dmg: 16, color: 0x38e8ff });
+    p2Sweep({ x: sp.x, z: sp.z, len: 18, w: 1.4, warn: 1.1, live: 2.8, spin: 0.9, dmg: 13, color: 0x6dffd0 });
+  } else if (p === 'thunder') {
+    /* 심해 전격 — 좁은 낙뢰 자국이 연달아 뜨고 마지막에 긴 방전선 */
+    const n = ultraOn() ? 3 : lowSpecOn() ? 4 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), d = i === 0 ? 0 : rand(3, 12);
+      p2Zone({ x: pp.x + Math.cos(a) * d, z: pp.z + Math.sin(a) * d, r: 1.9, warn: 0.85 + i * 0.28, dmg: 16, color: 0x9dffff, rim: 0x38e8ff, height: 16 });
+    }
+    p2Line({ x: pp.x, z: pp.z, ang: rand(0, Math.PI), len: 28, w: 1.7, warn: 1.6, dmg: 14, color: 0x6dffd0 });
+  } else if (p === 'bubble') {
+    /* 심해 괴수 — 심해 생물 소환 + 느린 거품 유도탄 */
+    const types = ['spitter', 'detonator'];
+    for (let i = 0; i < 2; i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = p2clamp(e.pos.x + Math.cos(a) * rand(7, 12), e.pos.z + Math.sin(a) * rand(7, 12));
+      FX.ring(new THREE.Vector3(sp.x, p2gy(sp.x, sp.z) + 0.1, sp.z), 0x6dffd0, 3.4);
+      spawnEnemy(types[i], { x: sp.x, z: sp.z });
+    }
+    const from = new THREE.Vector3(e.pos.x, e.pos.y + 4.4, e.pos.z);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      bossProjectile(e, from, new THREE.Vector3(Math.sin(a), rand(0.05, 0.2), Math.cos(a)), 9, e.dmg * 0.4, 0x6dffd0);
+    }
+    for (let i = 0; i < 2; i++) {
+      bossProjectile(e, from, new THREE.Vector3(pp.x - from.x + rand(-3, 3), 0.6, pp.z - from.z + rand(-3, 3)), 7.5, e.dmg * 0.45, 0x9dffff);
+      const pr = G.projectiles[G.projectiles.length - 1];
+      if (pr) { pr.homing = 1.3; pr.radius = 0.6; }
+    }
+  }
+}
+/* ---------------- 장판 갱신 ---------------- */
+function p2StepHazards(dt) {
+  const H = BOSSP2.hazards, pp = G.player.pos;
+  for (let i = H.length - 1; i >= 0; i--) {
+    const h = H[i];
+    h.t += dt;
+    if (h.k === 'zone') {
+      const k = clamp(h.t / h.warn, 0, 1);
+      if (h.disc) h.disc.material.opacity = 0.12 + k * 0.2;
+      if (h.rim) { h.rim.material.opacity = 0.4 + Math.sin(h.t * 16) * 0.3; h.rim.scale.setScalar(h.r * (0.94 + k * 0.06)); }
+      if (!h.fired && h.t >= h.warn) {
+        h.fired = true;
+        if (h.col) { h.col.visible = true; h.col.material.opacity = 0.6; }
+        try {
+          FX.ring(new THREE.Vector3(h.x, h.y + 0.12, h.z), h.color, h.r * 1.7);
+          FX.spark(new THREE.Vector3(h.x, h.y + 0.3, h.z), { x: 0, y: 1.2, z: 0 }, h.color, lowSpecOn() ? 4 : 8);
+        } catch (err) {}
+        G.shake = Math.max(G.shake || 0, 0.22);
+        if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.4 && pp.y < h.y + h.H * 0.75) damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+      }
+      if (h.fired) {
+        h.live -= dt;
+        if (h.col) h.col.material.opacity = Math.max(0, h.live / 0.5) * 0.6;
+        if (h.live <= 0) { p2ClearHazard(h); H.splice(i, 1); }
+      }
+    } else if (h.k === 'line') {
+      const k = clamp(h.t / h.warn, 0, 1);
+      if (h.bar) h.bar.material.opacity = 0.14 + k * 0.36;
+      if (!h.fired && h.t >= h.warn) {
+        h.fired = true;
+        if (h.core) h.core.material.opacity = 0.9;
+        if (h.wall) h.wall.material.opacity = 0.32;
+        try { FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), h.color, 4); } catch (err) {}
+        try { Sound.enemyShoot(); } catch (err) {}
+      }
+      if (h.fired) {
+        h.live -= dt;
+        h.hitT -= dt;
+        const dxp = pp.x - h.x, dzp = pp.z - h.z;
+        const along = dxp * Math.sin(h.ang) + dzp * Math.cos(h.ang);
+        const perp = Math.abs(dxp * Math.cos(h.ang) - dzp * Math.sin(h.ang));
+        if (h.hitT <= 0 && Math.abs(along) <= h.len * 0.5 && perp <= h.w * 0.5 + 0.45 && pp.y < h.y + 2.6) {
+          h.hitT = 0.45;
+          damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+        }
+        if (h.core) h.core.material.opacity = Math.max(0.2, h.live / 0.95) * 0.9;
+        if (h.wall) h.wall.material.opacity = Math.max(0, h.live / 0.95) * 0.32;
+        if (h.live <= 0) { p2ClearHazard(h); H.splice(i, 1); }
+      }
+    } else if (h.k === 'wave') {
+      if (h.t < h.delay) continue;
+      h.r += h.speed * dt;
+      if (h.mesh) {
+        h.mesh.visible = true;
+        h.mesh.scale.setScalar(h.r);
+        h.mesh.material.opacity = Math.max(0, 0.9 - h.r / (h.maxR * 1.05));
+      }
+      const d = Math.hypot(pp.x - h.x, pp.z - h.z);
+      if (!h.hit && Math.abs(d - h.r) < h.thick && pp.y < h.y + 0.95) {
+        h.hit = true;
+        damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+        G.shake = Math.max(G.shake || 0, 0.28);
+      }
+      if (h.r >= h.maxR) { p2ClearHazard(h); H.splice(i, 1); }
+    } else if (h.k === 'drop') {
+      const k = clamp(h.t / h.warn, 0, 1);
+      if (h.disc) h.disc.material.opacity = 0.1 + k * 0.3;
+      if (h.rim) h.rim.material.opacity = 0.5 + Math.sin(h.t * 18) * 0.35;
+      if (!h.fall && h.t >= h.warn) {
+        h.fall = true;
+        if (h.mesh) { h.mesh.visible = true; h.mesh.position.set(h.x, h.y + 26, h.z); }
+      }
+      if (h.fall && h.mesh) {
+        h.mesh.position.y -= 62 * dt;
+        h.mesh.rotation.y += dt * 4.5; h.mesh.rotation.x += dt * 3.2;
+        if (h.mesh.position.y <= h.y + 0.9) {
+          try {
+            FX.explode(new THREE.Vector3(h.x, h.y + 1.0, h.z), h.color, 1.1);
+            FX.ring(new THREE.Vector3(h.x, h.y + 0.12, h.z), h.color, h.r * 1.7);
+          } catch (err) {}
+          G.shake = Math.max(G.shake || 0, 0.4);
+          try { Sound.explosion(); } catch (err) {}
+          if (Math.hypot(pp.x - h.x, pp.z - h.z) < h.r + 0.5) damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+          p2ClearHazard(h); H.splice(i, 1); continue;
+        }
+      }
+      if (h.t > h.warn + 2.2) { p2ClearHazard(h); H.splice(i, 1); }
+    } else if (h.k === 'pull') {
+      const d = Math.hypot(pp.x - h.x, pp.z - h.z) || 1;
+      if (h.t < h.dur) {
+        if (h.ring) { h.ring.scale.setScalar(1.4 + Math.sin(h.t * 10) * 0.25); h.ring.material.opacity = 0.5; }
+        if (h.mesh) { h.mesh.scale.setScalar(0.9 + Math.sin(h.t * 9) * 0.2); h.mesh.material.opacity = 0.38; }
+        if (d > 1.6) {
+          const step = Math.min(d - 1.4, h.str * dt);
+          pp.x += ((h.x - pp.x) / d) * step;
+          pp.z += ((h.z - pp.z) / d) * step;
+        }
+      } else if (!h.burst) {
+        h.burst = true;
+        try {
+          FX.explode(new THREE.Vector3(h.x, h.y + 1.2, h.z), h.color, 1.5);
+          FX.ring(new THREE.Vector3(h.x, h.y + 0.1, h.z), h.color, h.r * 3);
+        } catch (err) {}
+        G.shake = Math.max(G.shake || 0, 0.5);
+        if (h.mesh) h.mesh.scale.setScalar(0.2);
+        if (d < h.r + 0.5 && pp.y < h.y + 1.8) damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+      } else if (h.t > h.dur + 0.6) { p2ClearHazard(h); H.splice(i, 1); }
+    } else if (h.k === 'sweep') {
+      h.ang += h.spin * dt;
+      if (h.pivot) h.pivot.rotation.y = h.ang;
+      if (!h.fired) {
+        if (h.core) h.core.material.opacity = 0.12 + clamp(h.t / h.warn, 0, 1) * 0.3;
+        if (h.t >= h.warn) {
+          h.fired = true;
+          if (h.core) h.core.material.opacity = 0.9;
+          if (h.wall) h.wall.material.opacity = 0.3;
+          try { Sound.enemyShoot(); } catch (err) {}
+        }
+      } else {
+        h.liveT += dt;
+        h.hitT -= dt;
+        const dxp = pp.x - h.x, dzp = pp.z - h.z;
+        const along = dxp * Math.sin(h.ang) + dzp * Math.cos(h.ang);
+        const perp = Math.abs(dxp * Math.cos(h.ang) - dzp * Math.sin(h.ang));
+        if (h.hitT <= 0 && along > 0.6 && along < h.len && perp <= h.w * 0.55 + 0.45 && pp.y < h.y + 1.5) {
+          h.hitT = 0.42;
+          damagePlayer(h.dmg, { pos: { x: h.x, z: h.z } });
+        }
+        if (h.liveT >= h.live) { p2ClearHazard(h); H.splice(i, 1); }
+      }
+    }
+  }
+}
+/* ---------------- 페이즈 2 진입 ---------------- */
+function startBossP2(e) {
+  if (!e || !e.alive || e.p2on) return false;
+  const camp = e.p2camp | 0;
+  const cfg = BOSS_P2_DEF[camp];
+  if (!cfg) return false;
+  bossP2Clear();
+  BOSSP2.on = true; BOSSP2.e = e; BOSSP2.camp = camp; BOSSP2.phase = 'cine'; BOSSP2.t = 0;
+  BOSSP2.pattern = ''; BOSSP2.bag = []; BOSSP2.err = ''; BOSSP2.burst = false; BOSSP2.patT = 2.0;
+  e.p2on = true;
+  e.invuln = true;
+  e.hp = Math.max(1, Math.min(e.maxHp * 0.5, e.hp));
+  e.speed = (e.speed || 2) * 1.16;
+  e.dmg = (e.dmg || 18) * 1.12;
+  e.specialCd = 999;               /* 기본 맵 특수 패턴은 끄고 전용 5종만 쓴다 */
+  e.specialState = 'idle'; e.specialT = 0;
+  G.invuln = Math.max(G.invuln || 0, 2.4);
+  G.input.fire = false;
+  G.shake = 1;
+  const nameKo = (e.theme && e.theme.ko) || e.name;
+  const nameEn = (e.theme && e.theme.name) || e.name;
+  showBanner(I18N.L(cfg.kick.ko, cfg.kick.en));
+  bigMsg(I18N.L('페이즈 2 — ' + nameKo, 'PHASE 2 — ' + nameEn), 2400);
+  radioSay(I18N.L('???', '???'), cfg.line.ko, cfg.line.en, 4.4);
+  try { Sound.bossIntro('magic'); } catch (err) {}
+  try { Sound.bossBgm(true, 2); } catch (err) {}
+  try {
+    FX.ring(new THREE.Vector3(e.pos.x, e.pos.y + 0.1, e.pos.z), cfg.accent, 12);
+    FX.ring(new THREE.Vector3(e.pos.x, e.pos.y + 0.1, e.pos.z), cfg.glow, 6);
+  } catch (err) {}
+  updateBossHUD(true);
+  return true;
+}
+function updateBossP2(e, dt) {
+  const S = BOSSP2;
+  if (!S.on || S.e !== e || !e.alive) return false;
+  const cfg = BOSS_P2_DEF[S.camp];
+  if (!cfg) return false;
+  const ud = (e.model && e.model.userData) || {};
+  if (S.phase === 'cine') {
+    S.t += dt;
+    e.dielectric = (e.dielectric || 0) + dt;
+    const k = clamp(S.t / 1.9, 0, 1);
+    if (e.model) {
+      e.model.scale.setScalar(1 + 0.035 * Math.sin(S.t * 16) * (1 - k) + 0.02 * k);
+      if (ud.aura) { ud.aura.material.opacity = 0.32 + 0.55 * (1 - k); }
+      if (ud.groundRing) ud.groundRing.material.opacity = 0.7;
+    }
+    if (!S.burst && S.t > 0.45) {
+      S.burst = true;
+      try { FX.explode(new THREE.Vector3(e.pos.x, e.pos.y + 2.8, e.pos.z), cfg.glow, 1.5); } catch (err) {}
+    }
+    if (S.t >= 1.9) {
+      S.phase = 'fight'; S.t = 0; S.patT = 1.4;
+      e.invuln = false;
+      if (e.model) e.model.scale.setScalar(1);
+      showBanner(I18N.L('페이즈 2', 'PHASE 2'));
+      updateBossHUD(true);
+    }
+    return true;
+  }
+  if (S.phase !== 'fight') return false;
+  e.dielectric = (e.dielectric || 0) + dt;
+  S.t += dt;
+  S.patT -= dt;
+  if (S.patT <= 0) p2RunPattern();
+  if (ud.aura) ud.aura.material.opacity = 0.34 + Math.sin(e.dielectric * 2.2) * 0.08;
+  p2StepHazards(dt);
+  updateBossHUD();
+  return false;
+}
+
 function updateBossEnemy(e, dt) {
   if (e.final && e.phase >= 2) { updateFinal(dt); return; }
+  if (e.p2 && updateBossP2(e, dt)) return;
   const pp = G.player.pos;
   const dx = pp.x - e.pos.x, dz = pp.z - e.pos.z;
   const dist = Math.hypot(dx, dz) || 0.001;
@@ -25785,11 +26359,22 @@ function updateBossHUD(force) {
   if (!el) return;
   const boss = G.enemies.find((e) => e.alive && e.boss);
   const on = !!boss && G.phase === 'playing';
+  const invEl = hudE('bossInv'), phEl = hudE('bossPhase');
   if (on) {
     setTxt(hudE('bossName'), I18N.L(boss.theme.ko || boss.name, boss.theme.name));
     const pct = clamp(boss.hp / boss.maxHp, 0, 1);
     setW(hudE('bossHpFill'), (pct * 100).toFixed(1) + '%');
     setTxt(hudE('bossPct'), Math.ceil(pct * 100) + '%');
+    /* v7.27 — 10-5를 깬 뒤 다음 보스에 'FINAL BOSS' 표시가 남지 않게 매번 맞춘다 */
+    setTxt(hudE('bossTagTxt'), (boss.final && boss.phase >= 2) ? 'FINAL BOSS' : 'BOSS');
+    /* v7.27 — 무적 상태(포효·등반·QTE·페이즈 전환)면 이름 옆에 배지를 즉시 띄우고, 풀리면 바로 숨긴다 */
+    const finPhase = boss.final && FINAL.e === boss ? FINAL.phase : '';
+    const inv = !!boss.alive && !!boss.invuln && finPhase !== 'finish';
+    if (invEl) { setTxt(invEl, I18N.L('🛡️ 무적', '🛡️ INVINCIBLE')); if (invEl.classList.contains('on') !== inv) invEl.classList.toggle('on', inv); }
+    if (phEl) { setTxt(phEl, 'PHASE 2'); const p2 = !!boss.p2on; if (phEl.classList.contains('on') !== p2) phEl.classList.toggle('on', p2); }
+  } else {
+    if (invEl) invEl.classList.remove('on');
+    if (phEl) phEl.classList.remove('on');
   }
   if (force || el.classList.contains('on') !== on) el.classList.toggle('on', on);
   setCls(document.body, 'bossOn', on);
@@ -25800,7 +26385,7 @@ function updateBossHUD(force) {
    페이즈 1 → 거대화 시네마틱 페이즈 2 → 발판 등반 → QTE 처형
    ============================================================ */
 const FINAL = {
-  P1_HP: 4200, P2_HP: STORY_FINAL_HP, SCALE: 4.2,
+  P1_HP: 5880, P2_HP: STORY_FINAL_HP, SCALE: 4.2,   /* v7.27 — 4200/18000 → ×1.4 */
   POS: { x: 0, z: -52 }, HEAD_Y: 4.35,
   on: false, phase: 'idle', t: 0, e: null,
   hazards: [], pattern: 'shadow', patT: 6.0, supplyAt: {}, climb: null, qte: null,
@@ -26100,7 +26685,8 @@ function startFinalPhase2(e) {
   document.body.classList.add('finalBoss', 'finalCine');
   try { if (weaponRig) weaponRig.visible = false; } catch (e) {}
   setTxt(hudE('bossName'), I18N.L('멸망의 오버로드', 'FURY OVERLORD'));
-  setTxt(hudE('bossTag'), 'FINAL BOSS');
+  setTxt(hudE('bossTagTxt'), 'FINAL BOSS');
+  try { updateBossHUD(true); } catch (err) {}   /* v7.27 — 무적 배지를 전환 즉시 표시 */
   bigMsg(I18N.L('페이즈 2 — 멸망의 오버로드', 'PHASE 2 — FURY OVERLORD'), 2600);
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), '저건… 코어가 스스로를 부수고 있어요! 전부 내려놓고 엄폐하세요!', 'That thing… the core is tearing itself apart! Cover, now!', 4.4);
   radioSay(I18N.L('???', '???'), '유기체. 마지막으로 보게 될 것은 나의 그림자다.', 'Organic. The last thing you will see is my shadow.', 4.4);
@@ -27770,6 +28356,7 @@ function updateFinal(dt) {
       eye.position.set(head.x + (i ? 3.2 : -3.2), head.y + 1.4, head.z + 3.4);
       eye.scale.setScalar(0.8 + Math.sin(F.t * 5 + i) * 0.12);
     });
+    try { updateBossHUD(); } catch (err) {}
     if (F.t >= 3.4) {
       F.phase = 'fight';
       e.invuln = false;
@@ -32553,6 +33140,7 @@ function refreshStoryButtons() {
 /* ---------------- START / END ---------------- */
 function clearMatchEntities() {
   try { resetFinalBoss(); } catch (e) {}
+  try { bossP2Reset(); } catch (e) {}   /* v7.27 — 페이즈 2 장판을 남기지 않는다 */
   try { Sound.bossBgm(false); } catch (e) {}
   G.cut = null;
   G.spec = null;
@@ -32717,6 +33305,7 @@ function endRun(finished) {
 }
 function showResultScreen(finished, died) {
   if (G.phase === 'result') return;
+  try { bossP2Reset(); } catch (e) {}   /* v7.27 — 결과 화면으로 넘어가면 페이즈 2 장판 정리 */
   G.phase = 'result';
   try { Sound.battleBgm(false); Sound.musicStop(0.5); } catch (e) {}
   finalizeRun(finished, died);
@@ -34195,7 +34784,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.26';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.27';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -34658,7 +35247,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.26',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.27',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -35720,6 +36309,80 @@ window.__fps = {
     } catch (err) { return { error: String(err) }; }
   },
   finalSpawn25() { try { const e = spawnBoss(); return { name: e.name, final: !!e.final, phase: e.phase, hp: Math.round(e.hp) }; } catch (err) { return { error: String(err) }; } },
+  /* ---------- v7.27 검증용: 스토리 1·2·3부 마지막 보스 페이즈 2 ---------- */
+  p2State() {
+    const S = BOSSP2, e = S.e;
+    const el = (id) => document.getElementById(id);
+    const b = G.enemies.find((x) => x.alive && x.boss) || e;
+    return {
+      on: S.on, camp: S.camp, phase: S.phase, t: +S.t.toFixed(2), pattern: S.pattern, patT: +S.patT.toFixed(2),
+      boss: b ? { name: b.name, ko: (b.theme && b.theme.ko) || '', hp: Math.round(b.hp), max: Math.round(b.maxHp), p2on: !!b.p2on, invuln: !!b.invuln, alive: !!b.alive, x: +b.pos.x.toFixed(1), z: +b.pos.z.toFixed(1) } : null,
+      hazards: S.hazards.map((h) => ({ k: h.k, t: +h.t.toFixed(2), x: +h.x.toFixed(1), z: +h.z.toFixed(1), r: h.r ? +h.r.toFixed(1) : null, warn: h.warn || null, fired: !!h.fired })),
+      n: S.hazards.length, scene: scene.children.length,
+      hud: {
+        on: el('bossHud') ? el('bossHud').classList.contains('on') : null,
+        name: el('bossName') ? el('bossName').textContent : '',
+        inv: el('bossInv') ? { on: el('bossInv').classList.contains('on'), text: el('bossInv').textContent, w: el('bossInv').offsetWidth } : null,
+        phase2: el('bossPhase') ? el('bossPhase').classList.contains('on') : null,
+        pct: el('bossPct') ? el('bossPct').textContent : '',
+        nameX: el('bossName') ? Math.round(el('bossName').getBoundingClientRect().right) : null,
+        invX: el('bossInv') ? Math.round(el('bossInv').getBoundingClientRect().left) : null
+      },
+      player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(2), +G.player.pos.z.toFixed(1)],
+      hp: Math.round(G.player.hp), map: G.mapId, stage: G.story ? { p: G.story.p, s: G.story.s } : null, err: S.err || ''
+    };
+  },
+  p2Force() {
+    try {
+      const b = G.enemies.find((x) => x.alive && x.boss);
+      if (!b) return { error: 'no boss' };
+      if (!b.p2) return { error: 'boss has no phase2', name: b.name, map: G.mapId };
+      if (!b.p2on) { b.hp = Math.max(1, b.maxHp * 0.5 + 1); damageEnemy(b, 2, b.pos.clone().add(new THREE.Vector3(0, 3, 0)), false, null); }
+      return this.p2State();
+    } catch (e) { return { error: String(e) }; }
+  },
+  p2Pattern(name) { try { return { p: p2RunPattern(name), state: this.p2State() }; } catch (e) { return { error: String(e) }; } },
+  p2Clear() { try { bossP2Clear(); return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2SkipCine() { try { const S = BOSSP2; if (S.phase === 'cine') { S.t = 1.9; if (S.e) updateBossP2(S.e, 0.016); } return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2Hit(n) { try { const b = G.enemies.find((x) => x.alive && x.boss); if (!b) return null; damageEnemy(b, Number(n) || 1, b.pos.clone().add(new THREE.Vector3(0, 3, 0)), false, null); return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2Kill() { try { const b = G.enemies.find((x) => x.alive && x.boss); if (!b) return null; killEnemy(b); return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2Place(x, y, z) { G.player.pos.set(x, y, z); G.player.vy = 0; G.player.grounded = false; camera.position.set(x, y + 1.68, z); return this.p2State(); },
+  p2Look(tx, ty, tz) { G.player.yaw = Math.atan2(-(tx - G.player.pos.x), -(tz - G.player.pos.z)); G.player.pitch = Math.atan2((ty === undefined ? 3 : ty) - G.player.pos.y - 1.68, Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z)); return { yaw: +G.player.yaw.toFixed(2), pitch: +G.player.pitch.toFixed(2) }; },
+  p2BossPlace(x, z) { const b = G.enemies.find((e2) => e2.alive && e2.boss); if (!b) return null; b.pos.set(x, getGroundHeightAt(x, z, 1), z); if (b.model) b.model.position.copy(b.pos); return this.p2State(); },
+  p2Haz(kind, o) {
+    try {
+      o = o || {};
+      if (kind === 'zone') p2Zone(o);
+      else if (kind === 'wave') p2Wave(o);
+      else if (kind === 'line') p2Line(o);
+      else if (kind === 'drop') p2Drop(o);
+      else if (kind === 'sweep') p2Sweep(o);
+      else if (kind === 'pull') p2Pull(o);
+      return this.p2State();
+    } catch (e) { return { error: String(e) }; }
+  },
+  p2Heal() { try { G.player.hp = G.player.maxHp; G.invuln = 0; return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2Scene() {
+    try {
+      const by = {};
+      scene.children.forEach((o) => {
+        const nm = (o.name || '') + (o.userData && o.userData.pool ? '[pool]' : '');
+        const k = o.type + (nm ? ':' + nm : '');
+        by[k] = (by[k] || 0) + 1;
+      });
+      let meshes = 0;
+      scene.traverse((o) => { if (o.isMesh) meshes++; });
+      return {
+        n: scene.children.length, by: by, meshes: meshes,
+        geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures,
+        fx: FX.items.length, proj: G.projectiles.length,
+        enemies: G.enemies.filter((e) => e.alive).length, hazards: BOSSP2.hazards.length
+      };
+    } catch (e) { return { error: String(e) }; }
+  },
+  p2Adds() { try { return { adds: G.enemies.filter((e) => e.alive && !e.boss).length, projectiles: G.projectiles.length }; } catch (e) { return { error: String(e) }; } },
+  p2KillAdds() { try { G.enemies.forEach((e) => { if (e.alive && !e.boss) killEnemy(e); }); return this.p2State(); } catch (e) { return { error: String(e) }; } },
+  p2Names() { return { 0: BOSS_P2_DEF[0], 1: BOSS_P2_DEF[1], 2: BOSS_P2_DEF[2] }; },
   bossKill25() { try { const b = G.enemies.find((e) => e.alive && e.boss); if (!b) return null; damageEnemy(b, 1e9, b.pos.clone(), false, null); return { name: b.name, alive: b.alive, cur: Sound.musicState().cur }; } catch (e) { return { error: String(e) }; } },
   mode25() { return { mode: G.mode, phase: G.phase, duel: isDuel() }; },
   finalLaunch() {
