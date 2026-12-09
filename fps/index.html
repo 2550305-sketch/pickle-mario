@@ -16958,12 +16958,9 @@ const lobbyWorld = {
 };
 let lobbyPads = [], lobbyZone = null, lobbyDrag = null, lobbyZoneSlot = -1;
 let lobbyCamYaw = 0, lobbyCamPitch = 0.16;
-/* v7.26 — 대기실 카메라 줌: 두 손가락 핀치(모바일)·마우스 휠(PC)로 아바타에 붙었다 떨어진다.
-   1 = 기본, 작을수록 줌인(가까이), 클수록 줌아웃(멀리). */
-const LOBBY_ZOOM = { min: 0.5, max: 2.2, def: 1 };
-let lobbyCamZoom = LOBBY_ZOOM.def;
-let lobbyPinch = null;
-const lobbyTouches = new Map();
+/* v7.29 — 대기실 줌(핀치·휠)은 없앴다. 3인칭 카메라 거리는 이 고정 배율 하나로만 정해진다.
+   기존 기본값 1.0 × 이 배율 = 1.4 — 대기실 전체와 문·아바타가 한눈에 넓게 보이는 거리. */
+const LOBBY_CAM_DIST = 1.4;
 let freeCam = null;   // 검증용 자유 카메라 (__fps.camOrbit) — 게임 플레이에서는 항상 null
 /* 1인칭(연습장)에서는 위·아래로 훨씬 넓게 볼 수 있어야 한다 — 3인칭은 궤도 카메라 한계 유지 */
 const camPitchMin = () => (TRAIN.inside ? -1.15 : -0.35);
@@ -21962,7 +21959,7 @@ const GATE = {
     const theta = front + d * e;
     const portraitView = window.innerHeight > window.innerWidth * 1.05;
     const rFront = portraitView ? 4.9 : 4.6;
-    const rBack = portraitView ? 5.0 : 3.7;
+    const rBack = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST;
     const rad = rFront + (rBack - rFront) * e;
     const elev = 0.62 + lobbyCamPitch * 2.4;
     const yFront = p.pos.y + 1.55, yBack = p.pos.y + 1.6 + elev;
@@ -22238,7 +22235,7 @@ function updateLobbyAnim(dt, t) {
     lobbyCamera.fov = gc.fov;
   } else {
     const portraitView = window.innerHeight > window.innerWidth * 1.05;
-    const dist = (portraitView ? 5.0 : 3.7) * lobbyCamZoom, elev = 0.62 + lobbyCamPitch * 2.4;
+    const dist = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST, elev = 0.62 + lobbyCamPitch * 2.4;
     let cx = p.pos.x + Math.sin(lobbyCamYaw) * dist;
     let cz = p.pos.z + Math.cos(lobbyCamYaw) * dist;
     let cy = p.pos.y + 1.6 + elev;
@@ -27841,7 +27838,8 @@ function finalStartClimbCourse(e) {
    ============================================================ */
 const CLIMB_OBS = {
   wallH: 1.0, wallT: 0.34, wallLen: 3.3,
-  trapUp: 1.35, trapDown: 2.1, trapWarn: 0.55, trapDmg: 20, trapDmgCd: 0.6
+  trapUp: 1.35, trapDown: 2.1, trapWarn: 0.55, trapDmg: 20, trapDmgCd: 0.6,
+  fallDmg: 50   /* v7.29 — 10-5 등반 발판에서 바닥으로 떨어진 1회당 피해 */
 };
 function finalClimbObstacles() {
   const F = FINAL, C = F.climb;
@@ -28437,12 +28435,25 @@ function updateFinal(dt) {
     }
     if (C.grace > 0) C.grace -= dt;
     if (C.grace <= 0 && C.check >= 0 && pp.y < 0.45 && G.player.grounded) {
-      const st = C.steps[Math.max(0, Math.min(C.steps.length - 1, C.check))];
-      G.player.pos.set(st.x, st.y + 0.06, st.z);
-      G.player.vy = 0; G.player.grounded = true;
-      G.invuln = Math.max(G.invuln, 1.4);
-      FX.ring(new THREE.Vector3(st.x, st.y + 0.08, st.z), 0x7df6ff, 3.2);
-      toast(I18N.L('발판으로 복귀했어요', 'Back on the platforms'), 'good');
+      /* v7.29 — 발판에서 떨어지면 체력 50이 깎인다. 피격 연출·사운드·HP 숫자는 damagePlayer가 처리하고,
+         HP가 0 이하가 되면 정상 패배(startDeath)로 넘어가므로 복귀는 살아 있을 때만 한다. */
+      const hpBefore = G.player.hp;
+      damagePlayer(CLIMB_OBS.fallDmg);
+      const lost = Math.max(0, Math.round(hpBefore - G.player.hp));
+      C.lastFall = { hp0: Math.round(hpBefore), hp1: Math.round(G.player.hp), lost, n: (C.falls || 0) + (lost > 0 ? 1 : 0) };
+      if (lost > 0) C.falls = (C.falls || 0) + 1;
+      if (G.phase === 'playing') {
+        const st = C.steps[Math.max(0, Math.min(C.steps.length - 1, C.check))];
+        G.player.pos.set(st.x, st.y + 0.06, st.z);
+        G.player.vy = 0; G.player.grounded = true;
+        G.invuln = Math.max(G.invuln, 1.4);
+        FX.ring(new THREE.Vector3(st.x, st.y + 0.08, st.z), 0x7df6ff, 3.2);
+        try {
+          toast(lost > 0
+            ? I18N.L('발판에서 추락! -' + lost + ' HP · 발판으로 복귀했어요', 'Fell off! -' + lost + ' HP · back on the platforms')
+            : I18N.L('발판으로 복귀했어요', 'Back on the platforms'), lost > 0 ? 'warn' : 'good');
+        } catch (err) {}
+      }
     }
     /* v7.22 — 정상 발판(머리 위 10m)에 서면 '머리로 점프' 안내 */
     const sm = C.summit || { x: e.pos.x, z: e.pos.z + 9, y: C.topY };
@@ -33772,37 +33783,15 @@ function bindInput() {
     if (G.phase === 'lobby') { lobbyInput.joyX = tx; lobbyInput.joyZ = ty; }
     else { G.input.joyX = tx; G.input.joyZ = ty; }
   };
-  /* v7.26 — 두 손가락 핀치: 벌리면 줌인, 오므리면 줌아웃 (대기실 3인칭 카메라) */
-  /* v7.28 — 조이스틱과 핀치를 분리한다. 조이스틱 포인터는 lobbyTouches(핀치 후보)에 넣지 않고,
-     조이스틱을 잡고 이동하는 중에는 두 번째 손가락이 시선 회전(look)으로 동작한다.
-     핀치는 조이스틱이 잡혀 있지 않을 때 비조이스틱 손가락이 2개 이상일 때만 발동한다. */
-  const lobbyPinchReady = () => G.phase === 'lobby' && !TRAIN.inside && stick === null;
-  const beginLobbyPinch = () => {
-    const pts = Array.from(lobbyTouches.values()).slice(0, 2);
-    if (pts.length < 2) return;
-    lobbyPinch = { d0: Math.max(14, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)), z0: lobbyCamZoom };
-    /* 핀치 중에는 손가락이 미끄러져도 카메라가 돌지 않게 이 손가락들의 시선 회전 항목만 걷어낸다.
-       조이스틱은 이 목록에 없으므로 이동 입력은 건드리지 않는다. */
-    lobbyTouches.forEach((_, id) => {
-      const t = touchMap.get(id);
-      if (t && t.kind === 'look') touchMap.delete(id);
-    });
-  };
-  const updateLobbyPinch = () => {
-    const pts = Array.from(lobbyTouches.values()).slice(0, 2);
-    if (!lobbyPinch || pts.length < 2) return;
-    const d = Math.max(14, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
-    /* 손가락 사이가 넓어지면(d 커짐) 거리 배율이 작아져 줌인 */
-    lobbyCamZoom = clamp(lobbyPinch.z0 * (lobbyPinch.d0 / d), LOBBY_ZOOM.min, LOBBY_ZOOM.max);
-  };
+  /* v7.29 — 대기실 터치도 본편과 같은 단순 2분할이다: 왼쪽 45% = 조이스틱, 그 밖 = 시선 회전.
+     줌(핀치)을 없앴으므로 두 번째 손가락이 이동 입력을 건드릴 일이 없다. */
   canvas.addEventListener('pointerdown', (e) => {
     if (G.phase === 'lobby') {
       Sound.init();
       const leftZone = e.clientX < window.innerWidth * 0.45;
       if (e.pointerType !== 'mouse') {
-        const pinchReady = lobbyPinchReady();
-        /* 조이스틱이 비어 있고 이 손가락이 왼쪽 영역이면 조이스틱을 잡는다(핀치 후보에 넣지 않는다) */
-        if (stick === null && !lobbyPinch && lobbyTouches.size === 0 && leftZone) {
+        /* 왼쪽 45%에서 조이스틱이 비어 있으면 이 손가락이 조이스틱을 잡는다 */
+        if (leftZone && stick === null) {
           stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
           touchMap.set(e.pointerId, { kind: 'stick' });
           stickBase.classList.add('on');
@@ -33814,10 +33803,6 @@ function bindInput() {
         /* 그 밖의 손가락은 시선 회전 — 조이스틱을 잡고 있어도 이동은 그대로 두고 시선만 돌린다 */
         touchMap.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY });
         if (stick === null) stickBase.classList.remove('on');
-        if (!lobbyPinch) {
-          lobbyTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          if (pinchReady && lobbyTouches.size >= 2) beginLobbyPinch();
-        }
         canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
         return;
       }
@@ -33849,11 +33834,6 @@ function bindInput() {
     canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' && G.phase === 'lobby' && lobbyTouches.has(e.pointerId)) {
-      const lt = lobbyTouches.get(e.pointerId);
-      lt.x = e.clientX; lt.y = e.clientY;
-      if (lobbyPinch) { if (lobbyTouches.size >= 2) updateLobbyPinch(); return; }
-    }
     const t = touchMap.get(e.pointerId);
     if (!t) return;
     if (t.kind === 'stick' && stick) setJoy(e.clientX - stick.x, e.clientY - stick.y);
@@ -33870,17 +33850,7 @@ function bindInput() {
     }
   });
   const endPointer = (e) => {
-    lobbyTouches.delete(e.pointerId);
     touchMap.delete(e.pointerId);
-    if (lobbyPinch && lobbyTouches.size < 2) {
-      lobbyPinch = null;
-      /* 핀치가 끝나고 손가락이 하나 남으면 그 손가락으로 바로 시선 회전을 이어 간다 */
-      const rest = lobbyTouches.entries().next();
-      if (!rest.done && G.phase === 'lobby') {
-        const [rid, rp] = rest.value;
-        if (!touchMap.has(rid)) touchMap.set(rid, { kind: 'look', x: rp.x, y: rp.y });
-      }
-    }
     if (stick && e.pointerId === stick.id) {
       stick = null; G.input.joyX = 0; G.input.joyZ = 0;
       lobbyInput.joyX = 0; lobbyInput.joyZ = 0;
@@ -33888,14 +33858,6 @@ function bindInput() {
       stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
     }
   };
-  /* v7.26 — PC: 대기실에서 마우스 휠로도 줌인/줌아웃 (인게임 무기 교체 휠과 겹치지 않게 대기실 한정) */
-  canvas.addEventListener('wheel', (e) => {
-    if (G.phase !== 'lobby' || GATE.active || TRAIN.inside) return;
-    if (!e.deltaY) return;
-    e.preventDefault();
-    const step = e.deltaY > 0 ? 1.09 : 1 / 1.09;
-    lobbyCamZoom = clamp(lobbyCamZoom * step, LOBBY_ZOOM.min, LOBBY_ZOOM.max);
-  }, { passive: false });
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
@@ -34810,7 +34772,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.28';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.29';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
@@ -35273,7 +35235,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.28',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.29',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -36228,14 +36190,15 @@ window.__fps = {
       err: window.__patErr25 || ''
     };
   },
-  lobbyZoom26(v) {
-    if (v !== undefined) lobbyCamZoom = clamp(Number(v) || 1, LOBBY_ZOOM.min, LOBBY_ZOOM.max);
+  /* v7.29 — 읽기 전용: 대기실 카메라는 고정 거리(배율 1.4)이고 줌 조작은 없다. */
+  lobbyZoom26() {
     const p = lobbyPlayer;
     return {
-      zoom: +lobbyCamZoom.toFixed(3), min: LOBBY_ZOOM.min, max: LOBBY_ZOOM.max,
+      zoom: LOBBY_CAM_DIST,
       dist: +(lobbyCamera.position.distanceTo(new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z))).toFixed(2),
       phase: G.phase, scale: window.visualViewport ? +window.visualViewport.scale.toFixed(2) : null,
-      yaw: +lobbyCamYaw.toFixed(3), pitch: +lobbyCamPitch.toFixed(3), pinch: !!lobbyPinch, touches: lobbyTouches.size,
+      yaw: +lobbyCamYaw.toFixed(3), pitch: +lobbyCamPitch.toFixed(3), zoomable: false,
+      fov: +lobbyCamera.fov.toFixed(1),
       cam: [+lobbyCamera.position.x.toFixed(2), +lobbyCamera.position.y.toFixed(2), +lobbyCamera.position.z.toFixed(2)]
     };
   },
@@ -36424,6 +36387,9 @@ window.__fps = {
       boss: b ? { hp: Math.round(b.hp), max: Math.round(b.maxHp), phase: b.phase, invuln: !!b.invuln, scale: +(b.model ? b.model.scale.x : 0).toFixed(2), alive: b.alive } : null,
       fps: { x: +(e ? e.pos.x : 0).toFixed(1), y: +(e ? e.pos.y : 0).toFixed(1), z: +(e ? e.pos.z : 0).toFixed(1) },
       player: [+G.player.pos.x.toFixed(1), +G.player.pos.y.toFixed(1), +G.player.pos.z.toFixed(1)],
+      hp: Math.round(G.player.hp), maxHp: G.player.maxHp, falls: F.climb ? (F.climb.falls || 0) : 0, fallDmg: CLIMB_OBS.fallDmg,
+      lastFall: F.climb ? (F.climb.lastFall || null) : null,
+      gphase: G.phase,
       hazards: F.hazards.map((h) => h.kind), hazardsN: F.hazards.length,
       climb: F.climb ? { steps: F.climb.steps.length, topY: +F.climb.topY.toFixed(1), armed: !!F.climb.armed, head: F.climb.head ? [+F.climb.head.x.toFixed(1), +F.climb.head.y.toFixed(1), +F.climb.head.z.toFixed(1)] : null } : null,
       qte: F.qte ? { gauge: F.qte.gauge, need: F.qte.need, done: !!F.qte.done } : null,
