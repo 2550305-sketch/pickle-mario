@@ -1277,7 +1277,7 @@
   #tourCap p{margin:0;font-size:11.5px;line-height:1.55;color:#cfe6f8;font-weight:700;}
   #tourCap .tcNext{display:block;margin-top:7px;font-size:9.5px;font-weight:900;letter-spacing:.12em;color:#ffd166;text-align:right;}
   body.touch.inTraining #btnSlide{display:flex;}
-  #lowSpecTip{position:fixed;z-index:38;display:flex;align-items:center;gap:7px;padding:7px 9px 7px 11px;border-radius:12px;
+  #lowSpecTip{position:fixed;z-index:23;display:flex;align-items:center;gap:7px;padding:7px 9px 7px 11px;border-radius:12px;
     background:linear-gradient(135deg,rgba(24,74,110,.97),rgba(12,30,54,.98));border:1px solid rgba(56,232,255,.55);
     box-shadow:0 12px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
     transform:translateY(4px);max-width:calc(100vw - 16px);}
@@ -2527,6 +2527,16 @@ body.touch #closetBtn{padding:8px 12px}
     .aaBody{padding:9px 12px 11px;} .aaRow{padding:6px 8px;}
   }
 
+  /* v7.30 — 세로 폰(≤410px)에서 대기장 상단 칩이 화면 밖으로 잘리던 문제:
+     한 줄에 다 들어가지 않으면 다음 줄로 넘겨 오른쪽 정렬한다. 설명 톱니까지 항상 보인다.
+     바가 두 줄이 되는 만큼 상점·메뉴 패널도 그 아래에서 시작하게 내린다. */
+  @media (max-width:410px) and (orientation:portrait){
+    html body .lobbyTop{flex-wrap:wrap;justify-content:flex-end;row-gap:5px;}
+    html body .lobbyTop .topSpacer{display:none;}
+    html body #lobbyShop{top:calc(102px + var(--st)) !important;}
+    html body #lobbyMenu{top:calc(102px + var(--st)) !important;}
+  }
+
 </style>
 
 </head>
@@ -3171,7 +3181,7 @@ body.touch #closetBtn{padding:8px 12px}
 <!-- v7.17 스포트라이트(현재 안내 중인 버튼만 밝게) -->
 <div id="spotWrap" class="hidden">
   <div id="ssHole"></div>
-  <div id="spotBubble"><b id="ssTitle"></b><span id="ssDesc"></span><i id="ssNext"></i></div>
+  <div id="spotBubble"><b id="spotTitle"></b><span id="ssDesc"></span><i id="ssNext"></i></div>
 </div>
 
 <!-- v7.17 대기실 3D 투어 캡션 -->
@@ -8261,6 +8271,7 @@ function openQuest(tab) {
   QUEST_UI.open = true;
   QUEST_UI.tab = tab === 'mission' ? 'mission' : 'daily';
   QUEST_UI.period = questDayKey() + '|' + questWeekKey();
+  try { refreshLowSpecTip(); } catch (e) {}
   const box = $('#quest');
   if (box) box.classList.remove('hidden');
   renderQuest();
@@ -16349,6 +16360,7 @@ function openFeedback(force) {
   const box = $('#feedback');
   if (box) box.classList.remove('hidden');
   document.body.classList.add('feedbackOn');
+  try { refreshLowSpecTip(); } catch (e) {}
   renderFeedbackForm(true);
   setFbStatus('');
   const admin = isAdminAccount(currentAccount());
@@ -20584,6 +20596,25 @@ function disposeObject(o) {
     }
   });
 }
+/* v7.30 — 월드가 새로 만든 고유 텍스처를 해제한다.
+   바닥 캔버스 텍스처(512²) + 파생 노멀/거칠기 맵 + 홀로그램 사인 텍스처는 매치마다 새로 만들어지는데,
+   dispose 하지 않으면 판을 거듭할수록 GPU 텍스처 메모리가 쌓여 모바일에서 프레임이 떨어지거나 컨텍스트가 날아간다. */
+function disposeWorldOwnTextures(w) {
+  if (!w) return;
+  const c = w.ctx || {};
+  const list = [];
+  const add = (t) => { if (t && t.isTexture && list.indexOf(t) < 0) list.push(t); };
+  try {
+    if (c.floorTex) {
+      add(c.floorTex);
+      const d = TEX19.derived.get(c.floorTex);
+      if (d) { add(d.rough); add(d.normal); }
+    }
+  } catch (e) {}
+  try { if (c.sign && c.sign.mat) add(c.sign.mat.map); } catch (e) {}
+  list.forEach((t) => { try { t.dispose(); } catch (e) {} });
+  return list.length;
+}
 function lobbyInfo() {
   return {
     mapButtons: $$('#mapList .mapBtn').length,
@@ -20628,6 +20659,7 @@ function openLobbyPanel(name) {
   document.body.classList.remove('panel-menu', 'panel-shop');
   document.body.classList.add('panel-' + name);
   updateLobbyToggleUI();
+  try { refreshLowSpecTip(); } catch (e) {}
   const col = $(name === 'shop' ? '#lobbyShop' : '#lobbyMenu');
   if (col) { try { col.scrollTop = 0; } catch (_) {} }
   return true;
@@ -20639,6 +20671,7 @@ function toggleLobbyPanel(name) {
   document.body.classList.remove('panel-menu', 'panel-shop');
   if (!had) document.body.classList.add('panel-' + name);
   updateLobbyToggleUI();
+  try { refreshLowSpecTip(); } catch (e) {}
 }
 const LOBBY_ZONE_HINT = {
   map: '발판 위에 5초 서 있으면 그 맵으로 출격 (벗어나면 취소)',
@@ -21407,6 +21440,7 @@ function openWardrobe(slot) {
   resetCountdown(true);   // 발판 카운트다운 중 옷장을 열면 자동 출격을 멈춘다
   document.body.classList.add('wardrobeOn');
   closeLobbyPanels();
+  try { refreshLowSpecTip(); } catch (e) {}
   renderWardrobe();
   try { Sound.ui(); } catch (e) {}
   setTimeout(() => ensureOutfitThumbs(() => { if (WR.open) renderWardrobe(); }), 30);
@@ -21597,6 +21631,7 @@ function openCloset(tab) {
   CLOSET.open = true; CLOSET.last = 0;
   document.body.classList.add('closetOn');
   closeLobbyPanels(); closeWardrobe(); resetCountdown(true);
+  try { refreshLowSpecTip(); } catch (e) {}
   closetInit3D(); closetRebuild(); renderCloset();
   cancelAnimationFrame(CLOSET.raf);
   CLOSET.raf = requestAnimationFrame(closetLoop);
@@ -25728,7 +25763,9 @@ function p2mat(color, opacity, plain) {
 }
 function p2clamp(x, z) {
   const b = (world && world.def && world.def.bounds) || { x: 30, z: 30 };
-  return { x: clamp(x, -b.x + 3, b.x - 3), z: clamp(z, -b.z + 3, b.z - 3) };
+  /* v7.30 — 좌표가 비어 있거나 NaN 이면 장판이 영영 지워지지 않는 undefined 위치가 되므로 0으로 보정 */
+  const nx = Number.isFinite(+x) ? +x : 0, nz = Number.isFinite(+z) ? +z : 0;
+  return { x: clamp(nx, -b.x + 3, b.x - 3), z: clamp(nz, -b.z + 3, b.z - 3) };
 }
 function p2gy(x, z) { try { return getGroundHeightAt(x, z, 0.9); } catch (err) { return 0; } }
 function p2ClearHazard(h) {
@@ -28108,6 +28145,8 @@ function startFinalQTE() {
   G.input.fire = false; G.input.jump = false;
   const el = $('#qte');
   if (el) el.classList.add('on');
+  /* v7.30 — 등반 안내 문구('보스 머리를 향해 점프하세요')가 QTE 화면 위에 남지 않게 걷어낸다 */
+  try { const ftip = $('#finalHint'); if (ftip) ftip.classList.remove('on'); } catch (e) {}
   const qk = $('#qKick'), qt = $('#qTitle'), qh = $('#qHint'), tap = $('#qTap');
   if (qk) qk.textContent = I18N.L('마지막 일격', 'FINAL STRIKE');
   if (qt) qt.textContent = I18N.L('스페이스 연타!', 'MASH SPACE!');
@@ -33187,7 +33226,7 @@ function clearMatchEntities() {
   FX.items.forEach((i) => { if (i.userData && i.userData.__poolKind) { fxRelease(i); return; } if (i.userData && i.userData.pool) { i.intensity = 0; i.userData = { on: false }; return; } scene.remove(i); }); FX.items = [];
   if (FX.holes) { FX.holes.forEach((h) => scene.remove(h)); FX.holes = []; }
   clearPickups();
-  if (world) { scene.remove(world.group); disposeObject(world.group); world = null; }
+  if (world) { scene.remove(world.group); disposeObject(world.group); try { disposeWorldOwnTextures(world); } catch (e) {} world = null; }
 }
 function prepareArena(mapId) {
   try { closeQuest(); } catch (e) {}
@@ -34214,7 +34253,7 @@ function spotlightShow(target, title, desc, opts) {
   hole.style.width = (r.w + pad * 2) + 'px';
   hole.style.height = (r.h + pad * 2) + 'px';
   hole.style.borderRadius = (opts && opts.radius) || '14px';
-  const tb = $('#ssTitle'), db = $('#ssDesc'), nx = $('#ssNext');
+  const tb = $('#spotTitle'), db = $('#ssDesc'), nx = $('#ssNext');
   if (tb) tb.textContent = title || '';
   if (db) db.textContent = desc || '';
   if (nx) nx.textContent = (opts && opts.advance) ? I18N.L('탭하면 다음 ▸', 'TAP FOR NEXT ▸') : '';
@@ -34719,6 +34758,19 @@ function lowTipVisible() {
   if (typeof FINAL !== 'undefined' && FINAL.on) return false;   /* v7.17 — 최종 보스 연출 중에는 숨김 */
   if (typeof RWR !== 'undefined' && RWR.cb) return false;
   if (SETTINGS && SETTINGS.lowSpec) return false;
+  /* v7.30 — 상점·메뉴·옷장·보관함·미션·매치 설정·피드백 같은 패널/모달이 열려 있으면
+     설정 버튼 아래 팁이 패널 위에 겹쳐 보이지 않게 숨긴다 */
+  try {
+    const bc = document.body.classList;
+    if (bc.contains('panel-shop') || bc.contains('panel-menu') || bc.contains('wardrobeOn') ||
+        bc.contains('closetOn') || bc.contains('poseOn') || bc.contains('msOn') ||
+        bc.contains('feedbackOn') || bc.contains('adminAccOn') || bc.contains('netRoomOn') ||
+        bc.contains('rwOn') || bc.contains('tutUiTour')) return false;
+  } catch (e) {}
+  try {
+    const vis = (sel) => { const el = $(sel); return !!(el && !el.classList.contains('hidden') && el.offsetParent !== null); };
+    if (vis('#quest') || vis('#story') || vis('#settings') || vis('#feedback')) return false;
+  } catch (e) {}
   return G.phase === 'home' || G.phase === 'lobby';
 }
 function positionLowSpecTip() {
@@ -34726,7 +34778,9 @@ function positionLowSpecTip() {
   if (!el) return;
   const btn = G.phase === 'lobby' ? $('#settingsLobbyBtn') : $('#settingsHomeBtn');
   if (!btn) return;
-  const r = btn.getBoundingClientRect();
+  /* v7.30 — 세로 폰에서 상단 바가 두 줄로 접히면 버튼 아래가 아니라 바 전체 아래에 붙인다 */
+  const bar = G.phase === 'lobby' ? document.querySelector('.lobbyTop') : null;
+  const r = (bar && bar.getBoundingClientRect().height > 60 ? bar : btn).getBoundingClientRect();
   const w = el.offsetWidth || 210;
   let left = r.left + r.width - w;
   left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
@@ -34772,8 +34826,21 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.29';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.30';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
+/* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
+   포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
+const CG_ENV = (function () {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (window.__CG_BUILD) return true;
+    if (window.CrazyGames || window.CrazyGamesSDK) return true;
+    const h = (location && location.hostname) || '';
+    if (/crazygames\./i.test(h)) return true;
+    try { if (window.parent && window.parent !== window && /crazygames\./i.test((window.parent.location || {}).hostname || '')) return true; } catch (e) {}
+  } catch (e) {}
+  return false;
+})();
 const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
 function verParts(v) {
   return String(v == null ? '' : v).split(/[^0-9]+/).filter((s) => s !== '').map((n) => parseInt(n, 10) || 0);
@@ -34787,6 +34854,7 @@ function verNewer(a, b) {
 function verValid(v) { return /^\d+(\.\d+){0,3}$/.test(String(v == null ? '' : v).trim()); }
 function versionBannerWanted() {
   /* v7.14 — 버전을 못 읽었거나 형식이 깨졌으면 배너를 절대 띄우지 않는다(Game Jolt 임베드 등) */
+  if (CG_ENV) return false;
   return verValid(VER.latest) && verNewer(VER.latest, GAME_VERSION) && !VER.dismissed && (G.phase === 'home' || G.phase === 'lobby');
 }
 function renderVersionBanner() {
@@ -35235,7 +35303,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.29',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.30',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -35360,6 +35428,27 @@ window.__fps = {
       G.enemies.length = 0;
       return 0;
     } catch (e) { return { error: String(e) }; }
+  },
+  /* v7.30 검증용 — 텍스처/재질 캐시 크기 */
+  texCaches() {
+    return { pix: PIX_TEXES.size, tex19: TEX19.set.size, mat19: MAT19_CACHE.size, tile19: TILE19_CACHE.size, surf: Object.keys(typeof SURF_TEX !== 'undefined' ? SURF_TEX : {}).length, previews: Object.keys(MAP_PREVIEW).length, textures: renderer.info.memory.textures, geo: renderer.info.memory.geometries };
+  },
+  /* v7.30 검증용 — 현재 월드가 쓰는 고유 텍스처 목록(누수 점검) */
+  worldTexAudit() {
+    if (!world) return null;
+    const m = new Map();
+    world.group.traverse((o) => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      mats.forEach((mat) => {
+        ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap', 'aoMap', 'bumpMap'].forEach((k) => {
+          const t = mat && mat[k];
+          if (!t || !t.isTexture) return;
+          const e = m.get(t.uuid) || { uuid: t.uuid.slice(0, 8), w: t.image && t.image.width, h: t.image && t.image.height, slots: [], n: 0, shared: !!(t.userData && t.userData.shared) };
+          e.n++; if (e.slots.indexOf(k) < 0) e.slots.push(k); m.set(t.uuid, e);
+        });
+      });
+    });
+    return { n: m.size, list: Array.from(m.values()) };
   },
   /* v7.20 검증용 — 조형 계측(메시·삼각형 수, 장식 표시 여부) */
   enemyInfo20(type) {
@@ -36053,7 +36142,7 @@ window.__fps = {
       active: TUT.active, phase: TUT.phase, step: TUT.step, total: TUT_STEPS.length,
       askOpen: $('#tutAsk') ? !$('#tutAsk').classList.contains('hidden') : false,
       tc: G.tutCombat ? { spawned: !!G.tutCombat.spawned, t: +(G.tutCombat.t || 0).toFixed(2), alive: G.enemies.filter((e) => e.alive).length, pending: G.pendingSpawns.length } : null,
-      spot: SPOT.on, spotTitle: ($('#ssTitle') || {}).textContent || '',
+      spot: SPOT.on, spotTitle: ($('#spotTitle') || {}).textContent || '',
       tour: TUT.tour ? { mode: TUT.tour.mode, i: TUT.tour.i, n: TUT.tour.stops ? TUT.tour.stops.length : 0, cap: ($('#tcTitle') || {}).textContent || '', capShown: $('#tourCap') ? !$('#tourCap').classList.contains('hidden') : false } : null,
       done: acc ? acc.tutorialDone : null, needed: tutNeeded(), locked: tutLocked(),
       shown: $('#tut') ? !$('#tut').classList.contains('hidden') : false,
