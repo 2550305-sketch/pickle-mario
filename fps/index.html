@@ -174,6 +174,17 @@
     background:radial-gradient(ellipse at center,transparent 38%,rgba(255,20,70,.55) 100%);}
   #damageFlash.on{opacity:1;transition:opacity .05s;}
 
+  /* v7.32 — 슬라이드·질주 속도감: 화면 가장자리로 뻗는 스피드 라인.
+     가운데는 비워 두고 아주 옅게만 깔아 어지럽지 않게 한다(강도는 JS가 opacity로 조절). */
+  #speedLines{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;
+    background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(170,240,255,0) 0deg 2.4deg,rgba(180,244,255,.42) 2.4deg 2.9deg,rgba(170,240,255,0) 2.9deg 7deg);
+    -webkit-mask-image:radial-gradient(ellipse at 50% 50%,transparent 26%,#000 62%,#000 100%);
+    mask-image:radial-gradient(ellipse at 50% 50%,transparent 26%,#000 62%,#000 100%);
+    mix-blend-mode:screen;will-change:opacity,transform;}
+  /* 바깥으로 살짝 커지는 움직임으로 '휙 지나가는' 속도감 (짧게만 쓴다) */
+  #speedLines.slide{filter:blur(.6px);animation:slPulse .45s linear infinite;}
+  @keyframes slPulse{from{transform:scale(1)}to{transform:scale(1.14)}}
+
   #popups{position:fixed;left:0;top:0;z-index:11;pointer-events:none;width:0;height:0;}
   .popup{position:absolute;font-size:15px;font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 14px rgba(56,232,255,.6);
     animation:pop19 .85s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%);opacity:1;}
@@ -2628,6 +2639,7 @@ body.touch #closetBtn{padding:8px 12px}
 </div>
 
 <div id="damageFlash"></div>
+<div id="speedLines"></div>
 <div id="popups"></div>
 
 <div id="touchUI">
@@ -5818,9 +5830,41 @@ const Sound = (() => {
       noise(0.12, 0.2, 5000, 1.5, 'highpass', t);
     },
     deny() { if (!ctx) return; const t = ctx.currentTime; tone(180, 0.1, 0.16, 'square', 120, t); tone(140, 0.12, 0.14, 'square', 96, t + 0.08); },
-    jump() { if (!ctx) return; const t = ctx.currentTime; noise(0.07, 0.05, 900, 2, 'bandpass', t); tone(320, 0.07, 0.06, 'triangle', 520, t); },
-    slide() { if (!ctx) return; const t = ctx.currentTime; noise(0.42, 0.09, 700, 1.4, 'bandpass', t); tone(180, 0.22, 0.07, 'sawtooth', 90, t); noise(0.3, 0.06, 420, 0.9, 'lowpass', t + 0.06); },
-    land() { if (!ctx) return; const t = ctx.currentTime; noise(0.16, 0.09, 260, 0.8, 'lowpass', t); tone(120, 0.09, 0.1, 'sine', 64, t); },
+    /* v7.32 — 이동 쾌감: 도약은 공기를 가르는 킥 + 짧은 저역 튀어오름 */
+    jump() {
+      if (!ctx) return; const t = ctx.currentTime;
+      noise(0.09, 0.08, 900, 1.6, 'bandpass', t);
+      noise(0.045, 0.16, 2600, 1.2, 'highpass', t + 0.01);
+      tone(300, 0.09, 0.065, 'triangle', 620, t);
+      tone(110, 0.1, 0.05, 'sine', 62, t + 0.012);
+    },
+    /* v7.32 — 슬라이드: 시작 순간의 '텁' 한 발 구름 + 길게 미끄러지는 마찰음 */
+    slide() {
+      if (!ctx) return; const t = ctx.currentTime;
+      noise(0.11, 0.09, 340, 1.1, 'lowpass', t);
+      tone(155, 0.1, 0.085, 'sine', 58, t);
+      noise(0.09, 0.5, 820, 1.3, 'bandpass', t + 0.02);
+      noise(0.055, 0.42, 380, 0.9, 'lowpass', t + 0.05);
+      noise(0.05, 0.3, 2600, 0.8, 'highpass', t + 0.02);
+      tone(96, 0.34, 0.04, 'sawtooth', 62, t + 0.06);
+    },
+    /* v7.32 — 착지: 떨어진 높이(weight 0~1)에 따라 묵직해진다 */
+    land(weight) {
+      if (!ctx) return; const t = ctx.currentTime;
+      const k = clamp(weight === undefined ? 0.5 : weight, 0, 1);
+      noise(0.1 + 0.11 * k, 0.13 + 0.09 * k, 230, 0.8, 'lowpass', t);
+      tone(124, 0.1, 0.06 + 0.06 * k, 'sine', 58 - k * 12, t);
+      tone(72, 0.2, 0.02 + 0.045 * k, 'sine', 44, t + 0.012);
+      if (k > 0.45) noise(0.12, 0.16, 1250, 1.4, 'bandpass', t + 0.008);
+    },
+    /* v7.32 — 발걸음: 왼발/오른발을 살짝 다르게, 달리면 조금 더 단단하게 */
+    step(alt, sprint) {
+      if (!ctx || muted) return; const t = ctx.currentTime;
+      const f = alt ? 235 : 195;
+      noise(0.03 + (sprint ? 0.012 : 0), 0.07, f, 1.1, 'lowpass', t);
+      noise(0.016, 0.045, alt ? 2050 : 1680, 1.7, 'bandpass', t);
+      if (sprint) tone(92, 0.05, 0.016, 'sine', 70, t);
+    },
     tick() { if (!ctx) return; tone(1240, 0.03, 0.06, 'triangle', 1560); },
     gameOver() {
       if (!ctx) return; const t = ctx.currentTime;
@@ -15897,6 +15941,8 @@ const G = {
   runMoney: 0, runGold: 0, runXp: 0, levelAtStart: 1,
   input: { f: 0, b: 0, l: 0, r: 0, fire: false, firePressed: false, sprint: false, jump: false, slide: false, joyX: 0, joyZ: 0, look: { x: 0, y: 0 } },
   slideT: 0, slideCd: 0, slideK: 0, slideDirX: 0, slideDirZ: 0, eyeK: 0,
+  /* v7.32 — 이동 쾌감: 착지 딥(landK)·도약 킥(jumpK)·체공 시간(airT)·발걸음 위상(stepIdx)·좌우 흔들림(bobX) */
+  landK: 0, jumpK: 0, airT: 0, stepIdx: 0, bobX: 0, slideFxT: 0, feelRoll: 0,
   god: false,
   burstLeft: 0, burstNext: 0, burstTimer: 0, fireConsumed: false,
   startedAt: 0, lastKillAt: 0,
@@ -16982,6 +17028,8 @@ const lobbyCamFovTarget = () => (window.innerWidth < 900 ? 84 : 78);
 const lobbyInput = { joyX: 0, joyZ: 0, jump: false };
 const lobbyPlayer = { pos: new THREE.Vector3(0, 0, 15.4), yaw: 0, faceYaw: 0, vy: 0, grounded: true, radius: 0.42, speed: 5.9, bobT: 0, moving: 0,
   slideT: 0, slideCd: 0, slideDX: 0, slideDZ: -1, slideK: 0 };
+/* v7.32 — 대기실·연습장 이동 쾌감 상태 (착지 딥·도약 킥·체공·불티 타이머) */
+lobbyPlayer.landK = 0; lobbyPlayer.jumpK = 0; lobbyPlayer.airT = 0; lobbyPlayer.slideFxT = 0; lobbyPlayer.feelRoll = 0;
 let lobbyAvatar = null, lobbyAvatarParts = null, lobbyWeaponModel = null, lobbyWeaponHolder = null;
 let lobbyHoloTime = 0;
 
@@ -22086,7 +22134,15 @@ function updateLobbyAnim(dt, t) {
   if (p.slideCd > 0) p.slideCd = Math.max(0, p.slideCd - (dt || 0));
   if (lobbyInput.jump) {
     lobbyInput.jump = false;
-    if (p.grounded) { p.vy = JUMP_V; p.grounded = false; Sound.jump(); TUT.jumps++; }
+    if (p.grounded) {
+      p.vy = JUMP_V; p.grounded = false; Sound.jump(); TUT.jumps++;
+      /* v7.32 — 도약 킥: 살짝 떠오르는 카메라 + 발밑 링·불티 */
+      p.jumpK = 1; p.airT = 0;
+      try {
+        LFX.ring(new THREE.Vector3(p.pos.x, p.pos.y + 0.06, p.pos.z), 0x9fe8ff, 1.2);
+        LFX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.12, p.pos.z), 0x9fd6ef, 5);
+      } catch (e) {}
+    }
   }
   p.vy -= GRAVITY * dt;
   p.pos.y += p.vy * dt;
@@ -22113,13 +22169,37 @@ function updateLobbyAnim(dt, t) {
     const bx2 = p.pos.x, bz2 = p.pos.z;
     moveBody(p.pos, p.slideDX * sp * dt, p.slideDZ * sp * dt, p.radius, p.pos.y);
     if (Math.hypot(p.pos.x - bx2, p.pos.z - bz2) > 0.001) { p.bobT += dt * 4; moved = Math.max(moved, Math.hypot(p.pos.x - bx2, p.pos.z - bz2)); }
+    /* v7.32 — 미끄러지는 동안 발밑 불티 */
+    if (p.grounded) {
+      p.slideFxT = (p.slideFxT || 0) - dt;
+      if (p.slideFxT <= 0) {
+        p.slideFxT = 0.09;
+        try { LFX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.1, p.pos.z), 0x9fe8ff, 2); } catch (e) {}
+      }
+    }
   }
   p.slideK = damp(p.slideK || 0, p.slideT > 0 ? 1 : 0, 14, dt);
   const ground = getGroundHeightAt(p.pos.x, p.pos.z, p.pos.y);
   if (p.pos.y <= ground + 0.001 && p.vy <= 0.001) {
-    if (!p.grounded && p.vy < -3.5) Sound.land();
+    if (!p.grounded) {
+      /* v7.32 — 착지: 떨어진 높이에 비례한 딥 + 먼지 링 + 무게가 실린 사운드 */
+      const impact = Math.max(0, -p.vy);
+      const heavy = clamp((impact - 3.0) / 9, 0, 1);
+      const airK = clamp((p.airT || 0) / 0.85, 0, 1);
+      const w = Math.max(heavy, airK * 0.72);
+      if (impact > 3.2) {
+        Sound.land(w);
+        try {
+          LFX.ring(new THREE.Vector3(p.pos.x, ground + 0.05, p.pos.z), 0x9fe8ff, 1.5 + w * 1.2);
+          LFX.spark(new THREE.Vector3(p.pos.x, ground + 0.12, p.pos.z), 0xc6dcea, 6 + Math.round(w * 7));
+        } catch (e) {}
+        p.landK = Math.max(p.landK || 0, 0.35 + w * 0.65);
+      }
+      p.airT = 0;
+    }
     p.pos.y = ground; p.vy = 0; p.grounded = true;
   } else if (p.pos.y > ground + 0.02) p.grounded = false;
+  if (!p.grounded) p.airT = (p.airT || 0) + dt;
   if (p.grounded) p.pos.y = getGroundHeightAt(p.pos.x, p.pos.z, p.pos.y + 0.4);
   p.moving = moved > 0.001 ? 1 : 0;
 
@@ -22255,15 +22335,21 @@ function updateLobbyAnim(dt, t) {
 
   // 카메라
   try { tutTourTick(dt); } catch (e) {}
-  const eyeY = p.pos.y + 1.66 - (p.slideK || 0) * 0.52;
+  /* v7.32 — 대기실·연습장도 착지 딥·도약 킥·슬라이드 롤이 살아 있게 */
+  p.landK = damp(p.landK || 0, 0, 6.5, dt);
+  p.jumpK = damp(p.jumpK || 0, 0, 9, dt);
+  const lLand = (p.landK || 0) * 0.16, lJump = (p.jumpK || 0) * 0.04;
+  const lRoll = (p.slideK || 0) * -0.055 - (p.landK || 0) * 0.012;
+  p.feelRoll = lRoll;
+  const eyeY = p.pos.y + 1.66 - (p.slideK || 0) * 0.52 + lJump - lLand;
   if (freeCam) {
     lobbyCamera.position.copy(freeCam.pos);
     lobbyCamera.lookAt(freeCam.look);
     lobbyCamera.fov = 44;
   } else if (TRAIN.inside) {
     lobbyCamera.position.set(p.pos.x, eyeY, p.pos.z);
-    lobbyCamera.rotation.set(-lobbyCamPitch, lobbyCamYaw, 0);
-    lobbyCamera.fov = lobbyCamFovTarget();
+    lobbyCamera.rotation.set(-lobbyCamPitch, lobbyCamYaw, lRoll);
+    lobbyCamera.fov = lobbyCamFovTarget() + (p.slideK || 0) * 6 + (p.jumpK || 0) * 1.4 - (p.landK || 0) * 2.6;
   } else if (GATE.active) {
     const gc = GATE.cam(p);
     lobbyCamera.position.copy(gc.pos);
@@ -22274,7 +22360,7 @@ function updateLobbyAnim(dt, t) {
     const dist = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST, elev = 0.62 + lobbyCamPitch * 2.4;
     let cx = p.pos.x + Math.sin(lobbyCamYaw) * dist;
     let cz = p.pos.z + Math.cos(lobbyCamYaw) * dist;
-    let cy = p.pos.y + 1.6 + elev;
+    let cy = p.pos.y + 1.6 + elev - lLand;
     const bnd = lobbyWorld.def.bounds;
     cx = clamp(cx, -bnd.x + 0.4, bnd.x - 0.4);
     cz = clamp(cz, -bnd.z + 0.4, bnd.z - 0.4);
@@ -22304,9 +22390,12 @@ function updateLobbyAnim(dt, t) {
     }
     lobbyCamera.position.set(cx, cy, cz);
     lobbyCamera.lookAt(p.pos.x, p.pos.y + 1.35, p.pos.z);
-    lobbyCamera.fov = window.innerWidth < 900 ? 62 : 52;
+    if (lRoll) lobbyCamera.rotateZ(lRoll);
+    lobbyCamera.fov = (window.innerWidth < 900 ? 62 : 52) + (p.slideK || 0) * 5 + (p.jumpK || 0) * 1.2 - (p.landK || 0) * 2.2;
   }
   lobbyCamera.updateProjectionMatrix();
+  /* v7.32 — 슬라이드에만 옅은 스피드 라인 */
+  setSpeedLines((lowSpecOn() || ultraOn()) ? 0 : (p.slideK || 0) * 0.5);
 
   // 연출
   if (lobbyWorld.globe) {
@@ -22912,9 +23001,22 @@ function resetPlayer() {
   G.recoil = 0; G.recoilKick = 0; G.ads = 0; G.kick = 0; G.kickRoll = 0; G.camRoll = 0; G.fovPunch = 0; G.lookVX = 0; G.lookVY = 0;
   G.slideT = 0; G.slideCd = 0; G.slideK = 0; G.eyeK = 0;
   G.slideDirX = 0; G.slideDirZ = 0;
+  G.landK = 0; G.jumpK = 0; G.airT = 0; G.stepIdx = 0; G.bobX = 0; G.slideFxT = 0; G.feelRoll = 0;
   G.input.slide = false;
 }
 function playerEye() { return new THREE.Vector3(G.player.pos.x, G.player.pos.y + 1.68 + (G.eyeK || 0), G.player.pos.z); }
+
+/* ---------------- v7.32 — 스피드 라인 오버레이 (슬라이드·질주) ---------------- */
+const SPDLINE = { el: null, v: -1 };
+function setSpeedLines(v) {
+  const q = Math.round(clamp(Number(v) || 0, 0, 1) * 20) / 20;
+  if (q === SPDLINE.v) return;
+  SPDLINE.v = q;
+  if (!SPDLINE.el) SPDLINE.el = document.getElementById('speedLines');
+  if (!SPDLINE.el) return;
+  SPDLINE.el.style.opacity = q.toFixed(2);
+  if (q > 0.3) SPDLINE.el.classList.add('slide'); else SPDLINE.el.classList.remove('slide');
+}
 
 function updatePlayer(dt) {
   const p = G.player;
@@ -22937,6 +23039,13 @@ function updatePlayer(dt) {
     if (G.slideT > 0) { G.slideT = 0; }   // 슬라이드 중 점프 → 자연스럽게 캔슬
     if (p.grounded) {
       p.vy = JUMP_V; p.grounded = false; Sound.jump();
+      /* v7.32 — 도약의 경쾌한 킥: 살짝 떠오르는 카메라 + 시야각 펀치 + 발밑 링/먼지 */
+      G.jumpK = 1; G.airT = 0;
+      G.fovPunch = Math.max(G.fovPunch || 0, 0.3);
+      try {
+        FX.ring(new THREE.Vector3(p.pos.x, p.pos.y + 0.06, p.pos.z), 0xbfe9ff, 1.15);
+        FX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.08, p.pos.z), { x: 0, z: 0 }, 0x9fd6ef, 5);
+      } catch (e) {}
       /* v7.22 — 정상 발판에서 점프하면 보스 머리로 뛰어내려 QTE 로 이어진다 */
       if (FINAL.phase === 'climb') { try { finalBossJumpPlayer(); } catch (e) {} }
     }
@@ -22966,6 +23075,10 @@ function updatePlayer(dt) {
       G.slideDirX = dxs; G.slideDirZ = dzs;
       Sound.slide();
       FX.ring(new THREE.Vector3(p.pos.x, p.pos.y + 0.06, p.pos.z), 0x9fe8ff, 1.5);
+      /* v7.32 — 슬라이드 시작 펀치: 시야각이 순간 확 열리고 발밑에서 불티가 튄다 */
+      G.fovPunch = Math.max(G.fovPunch || 0, 0.9);
+      G.slideFxT = 0;
+      FX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.07, p.pos.z), { x: -dxs * 0.8, z: -dzs * 0.8 }, 0xa9d8ee, 10);
     }
   }
   const slideStrength = G.slideT > 0 ? Math.pow(clamp(G.slideT / SLIDE_TIME, 0, 1), 0.55) : 0;
@@ -22979,6 +23092,16 @@ function updatePlayer(dt) {
     const before = { x: p.pos.x, z: p.pos.z };
     moveBody(p.pos, G.slideDirX * sp * dt, G.slideDirZ * sp * dt, p.radius, p.pos.y);
     moved = Math.hypot(p.pos.x - before.x, p.pos.z - before.z);
+    /* v7.32 — 미끄러지는 동안 발밑에서 불티가 계속 튀고, 걸음 흔들림은 잠긴다 */
+    p.bob = damp(p.bob, 0, 10, dt);
+    G.bobXT = 0;
+    if (p.grounded) {
+      G.slideFxT = (G.slideFxT || 0) - dt;
+      if (G.slideFxT <= 0) {
+        G.slideFxT = 0.085;
+        try { FX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.07, p.pos.z), { x: -G.slideDirX * 0.9, z: -G.slideDirZ * 0.9 }, 0x9fe8ff, 3); } catch (e) {}
+      }
+    }
   } else if (len > 0.02) {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
@@ -22989,10 +23112,17 @@ function updatePlayer(dt) {
     moved = Math.hypot(p.pos.x - before.x, p.pos.z - before.z);
     if (moved > 0.001) {
       p.bobT += dt * speed * 1.55;
-      p.bob = Math.sin(p.bobT) * 0.035;
+      p.bob = Math.sin(p.bobT) * (inp.sprint ? 0.045 : 0.037);
+      /* v7.32 — 좌우로 살짝 흔들리는 머리(카메라 X) + 걸음마다 발소리 */
+      G.bobXT = Math.sin(p.bobT * 0.5) * (inp.sprint ? 0.024 : 0.017);
+      const si = Math.floor(p.bobT / Math.PI);
+      if (si !== G.stepIdx) {
+        G.stepIdx = si;
+        if (p.grounded && (G.slideK || 0) < 0.2) Sound.step(si & 1, !!inp.sprint);
+      }
     }
   }
-  if (moved <= 0.001) p.bob = damp(p.bob, 0, 8, dt);
+  if (moved <= 0.001) { p.bob = damp(p.bob, 0, 8, dt); G.bobXT = 0; }
 
   // ---- 적과 겹치면 적을 밀어낸다 (플레이어를 벽 밖으로 밀지 않게) ----
   for (const e of G.enemies) {
@@ -23013,22 +23143,48 @@ function updatePlayer(dt) {
   // ---- 지면 ----
   const ground = getGroundHeightAt(p.pos.x, p.pos.z, p.pos.y);
   if (p.pos.y <= ground + 0.001 && p.vy <= 0.001) {
-    if (!p.grounded && p.vy < -3.5) { Sound.land(); FX.ring(new THREE.Vector3(p.pos.x, ground + 0.05, p.pos.z), 0x9fe8ff, 1.6); }
+    if (!p.grounded) {
+      /* v7.32 — 착지: 떨어진 높이·체공 시간에 비례한 묵직한 딥 + 먼지 링 + 무게가 실린 사운드 */
+      const impact = Math.max(0, -p.vy);
+      const heavy = clamp((impact - 3.0) / 9, 0, 1);
+      const airK = clamp((G.airT || 0) / 0.85, 0, 1);
+      const w = Math.max(heavy, airK * 0.72);
+      if (impact > 3.2) {
+        Sound.land(w);
+        try {
+          FX.ring(new THREE.Vector3(p.pos.x, ground + 0.05, p.pos.z), 0x9fe8ff, 1.5 + w * 1.3);
+          FX.spark(new THREE.Vector3(p.pos.x, ground + 0.08, p.pos.z), { x: 0, z: 0 }, 0xc6dcea, 6 + Math.round(w * 8));
+        } catch (e) {}
+        G.landK = Math.max(G.landK || 0, 0.35 + w * 0.65);
+      }
+      G.airT = 0;
+    }
     p.pos.y = ground; p.vy = 0; p.grounded = true;
   } else if (p.pos.y > ground + 0.02) {
     p.grounded = false;
   }
+  if (!p.grounded) G.airT = (G.airT || 0) + dt;
   // 경사로를 따라 내려갈 때 뜨지 않도록
   if (p.grounded) p.pos.y = getGroundHeightAt(p.pos.x, p.pos.z, p.pos.y + 0.4);
 
   // ---- camera ----
   const eyeTarget = -0.62 * G.slideK;
   G.eyeK = damp(G.eyeK || 0, eyeTarget, 16, dt);
-  camera.position.set(p.pos.x, p.pos.y + 1.68 + G.eyeK + p.bob, p.pos.z);
-  camera.rotation.set(p.pitch + G.recoilKick, p.yaw, G.slideK * -0.05);
+  /* v7.32 — 착지 딥·도약 킥·좌우 흔들림까지 더해 발밑이 살아 있게 (어지럽지 않은 범위) */
+  G.landK = damp(G.landK || 0, 0, 6.5, dt);
+  G.jumpK = damp(G.jumpK || 0, 0, 9, dt);
+  G.bobX = damp(G.bobX || 0, G.bobXT || 0, 12, dt);
+  const landDip = (G.landK || 0) * 0.17;
+  const jumpLift = (G.jumpK || 0) * 0.045;
+  camera.position.set(p.pos.x + (G.bobX || 0), p.pos.y + 1.68 + G.eyeK + p.bob + jumpLift - landDip, p.pos.z);
+  const bobRoll = moved > 0.01 ? Math.sin(p.bobT * 0.5) * 0.006 * (inp.sprint ? 1.5 : 1) : 0;
+  G.feelRoll = G.slideK * -0.078 + bobRoll - (G.landK || 0) * 0.014;
+  camera.rotation.set(p.pitch + G.recoilKick - (G.landK || 0) * 0.022, p.yaw, G.feelRoll);
   const runK19 = (inp.sprint && len > 0.02 && p.grounded) ? 1 : 0;
-  const targetFov = G.ads > 0.5 ? 42 : 78 + runK19 * 3.6 + (G.fovPunch || 0) * 2.4 + (G.slideK || 0) * 5;
+  const targetFov = G.ads > 0.5 ? 42 : 78 + runK19 * 3.6 + (G.fovPunch || 0) * 2.4 + (G.slideK || 0) * 7.5 + (G.jumpK || 0) * 1.6 - (G.landK || 0) * 3.4;
   if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov = damp(camera.fov, targetFov, 10, dt); camera.updateProjectionMatrix(); }
+  /* v7.32 — 슬라이드는 강하게, 달리기는 아주 옅게 스피드 라인(저사양은 끔) */
+  setSpeedLines((lowSpecOn() || ultraOn()) ? 0 : Math.max((G.slideK || 0) * 0.9, (runK19 && moved > 0.01) ? 0.16 : 0));
 
   // ---- weapon sway + reload pose ----
   const portraitNow = window.innerHeight > window.innerWidth * 1.05;
@@ -23036,10 +23192,10 @@ function updatePlayer(dt) {
   if (Math.abs(weaponRig.scale.x - rigScale) > 0.01) weaponRig.scale.setScalar(rigScale);
   const baseX = (G.weapon && G.weapon.id === 'twin') ? (portraitNow ? 0.02 : 0.0) : (portraitNow ? 0.12 : 0.25);
   /* v7.19 — 이동(걷기·달리기) 흔들림 + 시선을 돌릴 때 무기가 살짝 따라 처진다 */
-  const swaySpd = (inp.sprint ? 1.75 : 1) * (1 + (G.slideK || 0) * 0.8);
+  const swaySpd = (inp.sprint ? 1.75 : 1) * (1 + (G.slideK || 0) * 0.9);
   const lookX = G.lookVX || 0, lookY = G.lookVY || 0;
-  const swayX = Math.sin(p.bobT * 0.5) * 0.010 * swaySpd * (moved > 0.01 ? 1 : 0) + lookX * 0.055;
-  const swayY = Math.cos(p.bobT) * 0.008 * swaySpd * (moved > 0.01 ? 1 : 0) + lookY * 0.045;
+  const swayX = Math.sin(p.bobT * 0.5) * 0.014 * swaySpd * (moved > 0.01 ? 1 : 0) + lookX * 0.055;
+  const swayY = Math.cos(p.bobT) * 0.011 * swaySpd * (moved > 0.01 ? 1 : 0) + lookY * 0.045;
   if (G.reloading) {
     updateReloadAnim(dt);
   } else {
@@ -23084,7 +23240,7 @@ function updatePlayer(dt) {
     const kick19 = G.kick || 0;
     const slideW = G.slideK || 0;
     weaponRig.position.x = damp(weaponRig.position.x, baseX + swayX - (G.ads > 0.5 ? baseX : 0) + kick19 * 0.006, 8, dt);
-    weaponRig.position.y = damp(weaponRig.position.y, -0.235 + swayY - (G.ads > 0.5 ? -0.16 : 0) - slideW * 0.075 + kick19 * 0.018, 8, dt);
+    weaponRig.position.y = damp(weaponRig.position.y, -0.235 + swayY - (G.ads > 0.5 ? -0.16 : 0) - slideW * 0.1 - (G.landK || 0) * 0.045 + (G.jumpK || 0) * 0.02 + kick19 * 0.018, 8, dt);
     weaponRig.position.z = damp(weaponRig.position.z, -0.66 + G.recoil * 0.12 + kick19 * 0.115, 14, dt);
     weaponRig.rotation.x = damp(weaponRig.rotation.x, G.recoil * 0.5 - kick19 * 0.30, 12, dt);
     weaponRig.rotation.z = damp(weaponRig.rotation.z, slideW * -0.42 + (G.kickRoll || 0) * 0.028, 10, dt);
@@ -33761,6 +33917,9 @@ function togglePause(force) {
 const LOCK_OK = 'pointerLockElement' in document;
 const NO_LOCK = new URLSearchParams(location.search).has('nolock') || TOUCH;
 const keys = {};
+/* v7.32 — 터치 시선 회전 감도(본편·대기실). 사용자 요청("진짜 살짝만")대로 본편 0.0032→0.0041,
+   대기실 0.0045→0.0052 만큼만 올렸다(설정의 감도 배율 G.sens 는 그대로 곱해진다). */
+const LOOK_SENS_PLAY = 0.0041, LOOK_SENS_LOBBY = 0.0052;
 function bindInput() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) { if (['Space', 'Digit1', 'Digit2'].includes(e.code)) e.preventDefault(); return; }
@@ -33954,7 +34113,9 @@ function bindInput() {
     if (G.phase !== 'playing' || e.pointerType === 'mouse') return;
     Sound.init();
     const leftZone = e.clientX < window.innerWidth * 0.45;
-    if (leftZone && e.clientY > window.innerHeight * 0.35) {
+    /* v7.32 — 이미 조이스틱을 잡은 손가락이 있으면 두 번째 손가락은 절대 조이스틱을 빼었지 않는다.
+       (예전에는 왼쪽 아래에 둘째 손가락이 닿으면 조이스틱 기준점이 바뀌어 첫 손가락 이동이 튀었다) */
+    if (leftZone && e.clientY > window.innerHeight * 0.35 && stick === null) {
       stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
       touchMap.set(e.pointerId, { kind: 'stick' });
       stickBase.classList.add('on');
@@ -33973,11 +34134,11 @@ function bindInput() {
       const dx = e.clientX - t.x, dy = e.clientY - t.y;
       t.x = e.clientX; t.y = e.clientY;
       if (G.phase === 'lobby') {
-        lobbyCamYaw -= dx * 0.0045;
-        lobbyCamPitch = clamp(lobbyCamPitch + dy * 0.003, camPitchMin(), camPitchMax());
+        lobbyCamYaw -= dx * LOOK_SENS_LOBBY;
+        lobbyCamPitch = clamp(lobbyCamPitch + dy * LOOK_SENS_LOBBY * 0.58, camPitchMin(), camPitchMax());
       } else {
-        G.player.yaw -= dx * 0.0032 * G.sens;
-        G.player.pitch = clamp(G.player.pitch - dy * 0.0032 * G.sens, -1.45, 1.45);
+        G.player.yaw -= dx * LOOK_SENS_PLAY * G.sens;
+        G.player.pitch = clamp(G.player.pitch - dy * LOOK_SENS_PLAY * G.sens, -1.45, 1.45);
       }
     }
   });
@@ -33993,18 +34154,46 @@ function bindInput() {
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
+  /* v7.32 — 오른쪽 버튼(발사·점프·슬라이드·재장전·줌)을 누른 채 손가락을 밀어도 시선 회전이 끊기지 않게.
+     버튼의 누름 상태는 그대로 두고, 그 손가락의 이동은 '드래그 시선'으로 함께 계산한다. */
+  const holdLook = new Map();
+  const holdLookBegin = (e, el) => {
+    if (!e || e.pointerType === 'mouse') return;
+    holdLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { if (el && el.setPointerCapture) el.setPointerCapture(e.pointerId); } catch (err) {}
+  };
+  const holdLookMove = (e) => {
+    const t = holdLook.get(e.pointerId);
+    if (!t) return;
+    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    t.x = e.clientX; t.y = e.clientY;
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
+    if (G.phase === 'lobby') {
+      lobbyCamYaw -= dx * LOOK_SENS_LOBBY;
+      lobbyCamPitch = clamp(lobbyCamPitch + dy * LOOK_SENS_LOBBY * 0.58, camPitchMin(), camPitchMax());
+    } else if (G.phase === 'playing') {
+      G.player.yaw -= dx * LOOK_SENS_PLAY * G.sens;
+      G.player.pitch = clamp(G.player.pitch - dy * LOOK_SENS_PLAY * G.sens, -1.45, 1.45);
+      G.lookVX = clamp((G.lookVX || 0) + dx * 0.006, -0.5, 0.5);
+      G.lookVY = clamp((G.lookVY || 0) + dy * 0.006, -0.5, 0.5);
+    }
+  };
+  window.addEventListener('pointermove', holdLookMove);
+  window.addEventListener('pointerup', (e) => holdLook.delete(e.pointerId));
+  window.addEventListener('pointercancel', (e) => holdLook.delete(e.pointerId));
+
   const bindHold = (sel, on, off) => {
     const el = $(sel);
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Sound.init(); on(); });
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Sound.init(); holdLookBegin(e, el); on(); });
     el.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); off && off(); });
     el.addEventListener('pointercancel', () => off && off());
     el.addEventListener('pointerleave', () => off && off());
   };
   bindHold('#btnFire', () => { G.input.fire = true; G.fireConsumed = false; }, () => { G.input.fire = false; });
-  $('#btnReload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); startReload(); });
-  $('#btnZoom').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); G.ads = G.ads > 0.5 ? 0 : 1; });
+  $('#btnReload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); holdLookBegin(e, $('#btnReload')); startReload(); });
+  $('#btnZoom').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); holdLookBegin(e, $('#btnZoom')); G.ads = G.ads > 0.5 ? 0 : 1; });
   $('#btnJump').addEventListener('pointerdown', (e) => {
-    e.preventDefault(); e.stopPropagation(); Sound.init();
+    e.preventDefault(); e.stopPropagation(); Sound.init(); holdLookBegin(e, $('#btnJump'));
     if (G.phase === 'lobby') lobbyJump();
     else G.input.jump = true;
     $('#btnJump').classList.add('on');
@@ -34012,7 +34201,7 @@ function bindInput() {
   });
   $('#btnSlide').addEventListener('pointerdown', (e) => {
     if (TRAIN.inside) { e.preventDefault(); e.stopPropagation(); try { Sound.init(); } catch (e2) {} lobbySlide(); return; }
-    e.preventDefault(); e.stopPropagation(); Sound.init();
+    e.preventDefault(); e.stopPropagation(); Sound.init(); holdLookBegin(e, $('#btnSlide'));
     G.input.slide = true;
     $('#btnSlide').classList.add('on');
     setTimeout(() => $('#btnSlide').classList.remove('on'), 150);
@@ -34840,6 +35029,12 @@ function lobbySlide() {
   p.slideT = 0.52; p.slideCd = 0.95;
   TUT.slides++;
   try { Sound.slide(); } catch (e) {}
+  /* v7.32 — 슬라이드 시작 펀치(불티·링) */
+  p.slideFxT = 0;
+  try {
+    LFX.ring(new THREE.Vector3(p.pos.x, p.pos.y + 0.06, p.pos.z), 0x9fe8ff, 1.4);
+    LFX.spark(new THREE.Vector3(p.pos.x, p.pos.y + 0.12, p.pos.z), 0xa9d8ee, 8);
+  } catch (e) {}
   return true;
 }
 
@@ -34919,7 +35114,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.31';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.32';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -35093,12 +35288,14 @@ function updateGame(dt) {
     G.timeLeft -= dt;
     if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(true); return; }
   }
+  /* v7.32 — 슬라이드·걸음 롤은 살아 있을 때만. 죽은 뒤(다운)에는 사라진다 */
+  const feelRollNow = (G.phase === 'playing' && !G.localDown) ? (G.feelRoll || 0) : 0;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt * 2.4);
     camera.position.x += rand(-1, 1) * G.shake * 0.045;
     camera.position.y += rand(-1, 1) * G.shake * 0.045;
-    camera.rotation.z = rand(-1, 1) * G.shake * 0.02;
-  } else camera.rotation.z = 0;
+    camera.rotation.z = rand(-1, 1) * G.shake * 0.02 + feelRollNow;
+  } else camera.rotation.z = feelRollNow;
   if (G.camRoll) camera.rotation.z += Math.sin(performance.now() / 21) * G.camRoll * 0.05;
   if (FINAL.on) finalCamera(dt);
   if (window.__shotCam) {
@@ -35110,6 +35307,7 @@ function updateGame(dt) {
   if (!u23 || (G.frameNo % 4) === 1) updateHUD();
 }
 function render() {
+  if (G.phase !== 'playing' && G.phase !== 'lobby') setSpeedLines(0);
   if (G.phase === 'lobby') {
     renderer.render(lobbyScene, lobbyCamera);
   } else {
@@ -35396,7 +35594,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.31',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.32',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -37370,6 +37568,27 @@ window.__fps = {
   },
   setFeetY(y) { G.player.pos.y = y; G.player.vy = 0; return y; },
   jump() { G.input.jump = true; return true; },
+  /* v7.32 — 이동 쾌감 검증용: 슬라이드 입력과 현재 카메라/이펙트 값 */
+  slide(on) { G.input.slide = on === undefined ? true : !!on; return true; },
+  feel() {
+    const sl = document.getElementById('speedLines');
+    return {
+      ver: GAME_VERSION, phase: G.phase,
+      fov: +camera.fov.toFixed(2), eyeK: +(G.eyeK || 0).toFixed(3), landK: +(G.landK || 0).toFixed(3),
+      jumpK: +(G.jumpK || 0).toFixed(3), bob: +(G.player.bob || 0).toFixed(4), bobX: +(G.bobX || 0).toFixed(4),
+      slideK: +(G.slideK || 0).toFixed(3), slideT: +(G.slideT || 0).toFixed(3), slideCd: +(G.slideCd || 0).toFixed(2),
+      roll: +camera.rotation.z.toFixed(4), feelRoll: +(G.feelRoll || 0).toFixed(4),
+      cam: [+camera.position.x.toFixed(3), +camera.position.y.toFixed(3)],
+      speedLines: sl ? +(parseFloat(sl.style.opacity || '0')).toFixed(2) : null,
+      airT: +(G.airT || 0).toFixed(2), grounded: !!G.player.grounded, vy: +G.player.vy.toFixed(2),
+      stepIdx: G.stepIdx || 0,
+      fire: !!G.input.fire, joy: [+(G.input.joyX || 0).toFixed(2), +(G.input.joyZ || 0).toFixed(2)], sprint: !!G.input.sprint,
+      yaw: +G.player.yaw.toFixed(3), pitch: +G.player.pitch.toFixed(3),
+      lobby: { slideK: +(lobbyPlayer.slideK || 0).toFixed(3), landK: +(lobbyPlayer.landK || 0).toFixed(3), jumpK: +(lobbyPlayer.jumpK || 0).toFixed(3), roll: +(lobbyPlayer.feelRoll || 0).toFixed(4), camY: +lobbyCamera.position.y.toFixed(3), fov: +lobbyCamera.fov.toFixed(2) },
+      lookSens: { play: LOOK_SENS_PLAY, lobby: LOOK_SENS_LOBBY, sens: G.sens },
+      fx: FX.items.length, lfx: lobbyFx.items.length,
+    };
+  },
   freeze(on) { G.freeze = !!on; return G.freeze; },
   handPose(p, r, sc) { if (!leftHand) return false; leftHand.visible = true; leftHand.position.set(p[0], p[1], p[2]); leftHand.rotation.set(r[0], r[1], r[2]); if (sc) leftHand.scale.setScalar(sc); return [leftHand.position.toArray(), leftHand.rotation.toArray(), leftHand.scale.x]; },
   handInfo() { return leftHand ? { p: leftHand.position.toArray(), r: leftHand.rotation.toArray(), v: leftHand.visible } : null; },
