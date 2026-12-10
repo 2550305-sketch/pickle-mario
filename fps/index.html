@@ -2424,7 +2424,8 @@ body.touch #closetBtn{padding:8px 12px}
   .pLock{margin-left:auto;font-size:9.5px;font-weight:900;color:#ffb0c0;}
 
   /* ================= v7.13 워프 출발 컷신 ================= */
-  #storyWarp{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:#03040a;}
+  /* v7.31 — 스토리 모드뿐 아니라 모든 모드 출격에 쓰이므로 어떤 패널·모달보다 위에 덮는다 */
+  #storyWarp{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:#03040a;}
   #storyWarp.hidden{display:none;}
   #warpCv{position:absolute;inset:0;width:100%;height:100%;display:block;}
   .warpTxt{position:absolute;left:0;right:0;bottom:11%;z-index:2;text-align:center;pointer-events:none;padding:0 14px;}
@@ -12707,7 +12708,7 @@ function addHoloSign(group, title, sub, color, x, y, z, w, h) {
 
 const MAP_DEFS = [
   {
-    id: 'neon', name: '네온 사이버 아레나', short: '아레나', hint: '보랏빛 네온 · 기둥과 2층 플랫폼',
+    id: 'neon', name: '네온 사이버 아레나', nameEn: 'Neon Cyber Arena', short: '아레나', shortEn: 'Arena', hint: '보랏빛 네온 · 기둥과 2층 플랫폼',
     bounds: { x: 30, z: 30 }, fog: { color: 0x070d18, near: 26, far: 96 },
     sky: { top: 0x02040c, mid: 0x16375f, bot: 0x1b1436 }, style: 'neon',
     pal: { wall: 0x27405f, crate: 0x1b2b46, accent: 0x38e8ff, accent2: 0xff3d7f, metal: 0x33475f },
@@ -12716,7 +12717,7 @@ const MAP_DEFS = [
     spawnRing: 26, targetSpread: 18
   },
   {
-    id: 'yard', name: '컨테이너 야드', short: '야드', hint: '노을빛 항만 · 컨테이너 미로와 상부 통로',
+    id: 'yard', name: '컨테이너 야드', nameEn: 'Container Yard', short: '야드', shortEn: 'Yard', hint: '노을빛 항만 · 컨테이너 미로와 상부 통로',
     bounds: { x: 32, z: 24 }, fog: { color: 0x3a2418, near: 24, far: 92 },
     sky: { top: 0x241030, mid: 0xb0562a, bot: 0x4a2414 }, style: 'neon',
     pal: { wall: 0x4a3a2a, crate: 0x4a3626, accent: 0xffb35c, accent2: 0xff5d3d, metal: 0x5a4632 },
@@ -12725,7 +12726,7 @@ const MAP_DEFS = [
     spawnRing: 27, targetSpread: 17
   },
   {
-    id: 'core', name: '스페이스 코어', short: '코어', hint: '심우주 정거장 · 중앙 에너지 코어와 환형 통로',
+    id: 'core', name: '스페이스 코어', nameEn: 'Space Core', short: '코어', shortEn: 'Core', hint: '심우주 정거장 · 중앙 에너지 코어와 환형 통로',
     bounds: { x: 26, z: 26, circle: 26 }, fog: { color: 0x031018, near: 26, far: 100 },
     sky: { top: 0x00030a, mid: 0x0a3a4a, bot: 0x061a24 }, style: 'neon',
     pal: { wall: 0x1d4653, crate: 0x123038, accent: 0x4dffd0, accent2: 0x9d7bff, metal: 0x2a5560 },
@@ -12734,7 +12735,7 @@ const MAP_DEFS = [
     spawnRing: 23, targetSpread: 15
   },
   {
-    id: 'castle', name: '중세 성', short: '캐슬', hint: '황혼의 성벽 · 성탑·돌기둥·성벽 경사로',
+    id: 'castle', name: '중세 성', nameEn: 'Medieval Castle', short: '캐슬', shortEn: 'Castle', hint: '황혼의 성벽 · 성탑·돌기둥·성벽 경사로',
     bounds: { x: 33, z: 27 }, fog: { color: 0x2b2740, near: 22, far: 96 },
     sky: { top: 0x161a3c, mid: 0x6b4a72, bot: 0x33263c }, style: 'stone',
     pal: { wall: 0x74737c, crate: 0x5c5142, accent: 0xffb35c, accent2: 0xb46bff, metal: 0x8a8a92 },
@@ -12743,7 +12744,7 @@ const MAP_DEFS = [
     spawnRing: 26, targetSpread: 17
   },
   {
-    id: 'desert', name: '사막 유적', short: '사막', hint: '사암 신전 · 오벨리스크·모래 언덕 경사로',
+    id: 'desert', name: '사막 유적', nameEn: 'Desert Ruins', short: '사막', shortEn: 'Desert', hint: '사암 신전 · 오벨리스크·모래 언덕 경사로',
     bounds: { x: 33, z: 26 }, fog: { color: 0xbf9a6a, near: 30, far: 120 },
     sky: { top: 0x2f6ba8, mid: 0xe0a463, bot: 0xc79a6a }, style: 'sand',
     pal: { wall: 0xc9a271, crate: 0x9a7648, accent: 0xffd25c, accent2: 0x4fc8e0, metal: 0xb08a5c },
@@ -12752,7 +12753,7 @@ const MAP_DEFS = [
     spawnRing: 25, targetSpread: 16
   },
   {
-    id: 'snow', name: '설원 기지', short: '설원', hint: '눈보라 기지 · 얼음 바위·벙커·전망대 경사로',
+    id: 'snow', name: '설원 기지', nameEn: 'Snow Base', short: '설원', shortEn: 'Snow', hint: '눈보라 기지 · 얼음 바위·벙커·전망대 경사로',
     bounds: { x: 32, z: 26 }, fog: { color: 0xd2e3f4, near: 18, far: 88 },
     sky: { top: 0x2a5f8f, mid: 0x9fc6e2, bot: 0xe4eefa }, style: 'ice',
     pal: { wall: 0x9db4c9, crate: 0x8fa8bd, accent: 0x7fe8ff, accent2: 0xffffff, metal: 0xb8ccdc },
@@ -12761,7 +12762,7 @@ const MAP_DEFS = [
     spawnRing: 25, targetSpread: 16
   },
   {
-    id: 'rooftop', name: '빌딩 옥상', short: '옥상', hint: '야경 스카이라인 · 환기구·물탱크·고가 경사로',
+    id: 'rooftop', name: '빌딩 옥상', nameEn: 'Rooftop', short: '옥상', shortEn: 'Roof', hint: '야경 스카이라인 · 환기구·물탱크·고가 경사로',
     bounds: { x: 30, z: 24 }, fog: { color: 0x141a28, near: 26, far: 108 },
     sky: { top: 0x05060f, mid: 0x27305c, bot: 0x3a2240 }, style: 'concrete',
     pal: { wall: 0x3a4553, crate: 0x4a5260, accent: 0xffa04d, accent2: 0x38e8ff, metal: 0x6a7684 },
@@ -15924,12 +15925,12 @@ const diffLabelNow = () => I18N.L(diffNow().label, (DIFF_INFO[G.diff] || DIFF_IN
 
 /* ---------------- v4 mode helpers ---------------- */
 const MODE_INFO = {
-  range: { label: '사격장', icon: 'aim' },
-  battle: { label: '배틀', icon: 'wave' },
-  survival: { label: '서바이벌', icon: 'hazard' },
-  bot_duel: { label: 'AI 봇 대전', icon: 'drone' },
-  online_duel: { label: '온라인 대전', icon: 'network' },
-  story: { label: '스토리', icon: 'rank' }
+  range: { label: '사격장', en: 'RANGE', icon: 'aim' },
+  battle: { label: '배틀', en: 'BATTLE', icon: 'wave' },
+  survival: { label: '서바이벌', en: 'SURVIVAL', icon: 'hazard' },
+  bot_duel: { label: 'AI 봇 대전', en: 'BOT DUEL', icon: 'drone' },
+  online_duel: { label: '온라인 대전', en: 'ONLINE DUEL', icon: 'network' },
+  story: { label: '스토리', en: 'STORY', icon: 'rank' }
 };
 const modeLabelOf = (m) => (MODE_INFO[m] || MODE_INFO.battle).label;
 const isSurvival = () => G.mode === 'survival';
@@ -22571,6 +22572,7 @@ function updateIntro(dt) {
 /* ---------------- STATE CHANGES ---------------- */
 function enterHome() {
   try { tutAskHide(); } catch (e) {}
+  try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 홈으로 나가도 오버레이가 남지 않게 */
   G.phase = 'home';
   /* 홈으로 나가도 다른 사람 대기장에 내 아바타가 남지 않게 */
   try { lobbyPresenceLeave(); } catch (e) {}
@@ -22606,6 +22608,7 @@ function clearIntroState() {
 function enterLobby() {
   /* 새 계정의 튜토리얼 질문은 유지하고, 그 외에는 닫는다 */
   try { if (!tutNeeded()) tutAskHide(); } catch (e) {}
+  try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 대기장으로 나가도 오버레이·타이머가 남지 않게 */
   G.phase = 'lobby';
   /* 게임에서 나올 때 마우스 포인터 락이 남아 있으면 대기장 버튼이 눌리지 않는다 */
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
@@ -30374,7 +30377,7 @@ function netHostStart() {
   beginOnlineMatch(cfg, true);
   return true;
 }
-function beginOnlineMatch(cfg, isHost) {
+function beginOnlineMatch(cfg, isHost, opts) {
   if (!currentAccount()) return enterHome();
   NET.started = true;
   G.mode = 'online_duel';
@@ -30382,6 +30385,7 @@ function beginOnlineMatch(cfg, isHost) {
   NET.opt = G.duelOpt;
   NET.roster = cfg.roster || NET.roster;
   closeNetRoom();
+  const go = () => {
   prepareArena(cfg.map);
   const fighters = NET.roster.map((p, i) => ({
     id: p.id, name: p.name, team: p.team,
@@ -30396,6 +30400,10 @@ function beginOnlineMatch(cfg, isHost) {
   if (!me) { toast('내 자리를 찾지 못했어요', 'warn'); }
   setupDuel({ opt: G.duelOpt, fighters, online: true, myId: NET.myId });
   $('#againBtn').textContent = '대기실로';
+  };
+  /* v7.31 — 온라인 대전도 우주선 워프 뒤에 매치를 연다(검증 훅은 nowarp) */
+  if ((opts && opts.nowarp) || WARP.open) { go(); return; }
+  playMatchWarp('online_duel', cfg.map, G.diff, go, opts && opts.dur);
 }
 
 /* ---- 방 UI ---- */
@@ -31857,7 +31865,7 @@ function storyBookNext() {
 /* ============================================================
    v7.13 — 워프 출발 컷신 (별빛 · 성운 · 워프 터널)
    ============================================================ */
-const WARP = { open: false, raf: 0, timer: 0, goTimer: 0, launched: false, t0: 0, dur: 1.7, stars: [], cv: null, ctx: null, cb: null, w: 0, h: 0 };
+const WARP = { open: false, raf: 0, timer: 0, goTimer: 0, launched: false, inCb: false, t0: 0, dur: 1.7, stars: [], cv: null, ctx: null, cb: null, w: 0, h: 0, pendingIntro: null };
 function warpInitStars(n, w, h) {
   const stars = [];
   const R = Math.max(w, h);
@@ -32042,7 +32050,11 @@ function warpLaunchNow() {
   if (WARP.launched) return;
   WARP.launched = true;
   const cb = WARP.cb;
-  if (cb) { try { cb(); } catch (e) { console.warn('[warp]', e); } }
+  if (cb) {
+    WARP.inCb = true;
+    try { cb(); } catch (e) { console.warn('[warp]', e); }
+    finally { WARP.inCb = false; }
+  }
 }
 function finishWarp() {
   if (!WARP.open) return;
@@ -32054,32 +32066,84 @@ function finishWarp() {
   const el = $('#storyWarp');
   if (el) el.classList.add('hidden');
   warpLaunchNow();
+  /* v7.31 — 워프가 화면을 덮는 동안 보류해 둔 출격 인트로(3·2·1)를 이제 시작한다 */
+  const pi = WARP.pendingIntro;
+  WARP.pendingIntro = null;
+  if (pi && G.phase === 'playing') { try { pi(); } catch (e) { console.warn('[warp]', e); } }
 }
-function playStoryWarp(pIdx, stage, cb) {
+/* v7.31 — 워프 중 화면을 떠났을 때(대기장·홈 복귀) 오버레이·rAF·타이머·보류 인트로를 모두 걷어낸다 */
+function warpAbort() {
+  WARP.cb = null;
+  WARP.pendingIntro = null;
+  if (WARP.inCb) return false;   /* 컷신이 부르는 준비 동작 안에서는 취소하지 않는다 */
+  if (!WARP.open) return false;
+  WARP.open = false;
+  WARP.launched = false;
+  if (WARP.raf) cancelAnimationFrame(WARP.raf);
+  WARP.raf = 0;
+  if (WARP.timer) { clearTimeout(WARP.timer); WARP.timer = 0; }
+  if (WARP.goTimer) { clearTimeout(WARP.goTimer); WARP.goTimer = 0; }
+  const el = $('#storyWarp');
+  if (el) el.classList.add('hidden');
+  return true;
+}
+/* 워프를 건너뛰고 곷 시작한다(검증 도구·웹게임 포털 훅용) */
+function warpSkipNow() { if (WARP.open) finishWarp(); return WARP.open; }
+/* v7.31 — 워프 컷신 공통 함수. copy: { kicker, title, sub } 가 그대로 세 줄에 들어간다 */
+function playWarp(copy, cb, dur) {
   const el = $('#storyWarp'), cv = $('#warpCv');
-  const planet = STORY_PLANETS[pIdx] || STORY_PLANETS[0];
   if (!el || !cv) { if (cb) cb(); return; }
+  copy = copy || {};
+  WARP.dur = Number(dur) > 0 ? Number(dur) : 1.7;
   const tk = $('#warpTitle'), ts = $('#warpSub'), wk = $('#warpKicker');
-  if (tk) tk.textContent = I18N.L(planet.nameKo, planet.nameEn);
-  if (ts) ts.textContent = I18N.L('스테이지 ' + (planet.local + 1) + '-' + stage + ' 출발', 'STAGE ' + (planet.local + 1) + '-' + stage + ' DEPARTING');
-  if (wk) wk.textContent = I18N.L('워프 드라이브', 'WARP DRIVE');
+  if (tk) tk.textContent = copy.title || '';
+  if (ts) ts.textContent = copy.sub || '';
+  if (wk) wk.textContent = copy.kicker || I18N.L('워프 드라이브', 'WARP DRIVE');
   WARP.cv = cv; WARP.ctx = cv.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   WARP.w = cv.clientWidth || window.innerWidth; WARP.h = cv.clientHeight || window.innerHeight;
   cv.width = Math.round(WARP.w * dpr); cv.height = Math.round(WARP.h * dpr);
   WARP.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   WARP.stars = warpInitStars(190, WARP.w, WARP.h);
-  WARP.open = true; WARP.cb = cb; WARP.t0 = performance.now();
+  WARP.open = true; WARP.cb = cb; WARP.pendingIntro = null; WARP.t0 = performance.now();
   el.classList.remove('hidden');
   warpDraw(0);
   WARP.raf = requestAnimationFrame(warpFrame);
   if (WARP.timer) clearTimeout(WARP.timer);
   if (WARP.goTimer) clearTimeout(WARP.goTimer);
   WARP.launched = false;
-  /* 맵 생성은 워프가 화면을 덮고 있는 동안 시작해, 연출이 끝나면 바로 스테이지로 들어간다 */
+  /* 맵 생성은 워프가 화면을 덮고 있는 동안 시작해, 연출이 끝나면 바로 매치로 들어간다 */
   WARP.goTimer = setTimeout(warpLaunchNow, 850);
   WARP.timer = setTimeout(finishWarp, Math.round(WARP.dur * 1000));
   try { Sound.start(); } catch (e) {}
+}
+function playStoryWarp(pIdx, stage, cb, dur) {
+  const planet = STORY_PLANETS[pIdx] || STORY_PLANETS[0];
+  playWarp({
+    kicker: I18N.L('워프 드라이브', 'WARP DRIVE'),
+    title: I18N.L(planet.nameKo, planet.nameEn),
+    sub: I18N.L('스테이지 ' + (planet.local + 1) + '-' + stage + ' 출발', 'STAGE ' + (planet.local + 1) + '-' + stage + ' DEPARTING')
+  }, cb, dur);
+}
+/* v7.31 — 일반 모드(사격장·배틀·AI 대전·서바이벌·온라인 대전) 출격용 워프 문구 */
+function matchWarpCopy(mode, mapId, diff) {
+  const m = mode || G.mode;
+  const d = mapById(mapId || G.mapId) || MAP_DEFS[0];
+  const mi = MODE_INFO[m] || MODE_INFO.battle;
+  const dk = DIFFS[diff || G.diff] || DIFFS.normal;
+  const de = DIFF_INFO[diff || G.diff] || DIFF_INFO.normal;
+  const opt = G.duelOpt === '2v2' ? '2v2' : '1v1';
+  let modeKo = mi.label, modeEn = mi.en || mi.label;
+  if (m === 'bot_duel' || m === 'online_duel') { modeKo += ' ' + opt; modeEn += ' ' + opt; }
+  else if (m === 'survival' && G.survMatesWanted > 0) { modeKo += ' · 협동'; modeEn += ' · CO-OP'; }
+  return {
+    kicker: I18N.L(modeKo, modeEn),
+    title: I18N.L(d.nameKo || d.name, d.nameEn || d.name),
+    sub: I18N.L(dk.label + ' · 출격', String(de.en || 'NORMAL').toUpperCase() + ' · DEPLOYING')
+  };
+}
+function playMatchWarp(mode, mapId, diff, cb, dur) {
+  playWarp(matchWarpCopy(mode, mapId, diff), cb, dur);
 }
 
 function storyProgressText(acc) {
@@ -32477,7 +32541,8 @@ function launchStoryStage(pIdx, stage, opts) {
     G.diff = 'normal';
     G.survMatesWanted = 0;
     if (!wasStory) G.duelOpt = '1v1';
-    startGame();
+    /* 이미 이 함수가 워프 컷신을 맡고 있으므로 매치 시작은 워프 없이 바로 */
+    startGame({ nowarp: true });
   };
   showScreen(null);
   if (opts && opts.nowarp) { go(); return true; }
@@ -33290,9 +33355,37 @@ function prepareArena(mapId) {
   $('#modeLabel').innerHTML = MODE_INFO[G.mode] ? svgIcon(MODE_INFO[G.mode].icon, 11) + ' ' + modeLabelOf(G.mode) : '배틀';
   $('#mapChipVal').textContent = mapById(G.mapId).short + ' · ' + diffLabelNow();
   updateAmmoHUD(); updateHpHUD(); updateWalletHUD(); updateBossHUD(true);
-  startMatchIntro();
+  /* v7.31 — 워프 컷신이 화면을 덮고 있는 동안에는 인트로를 보류해 두고, 컷신이 끝나면 3·2·1 을 시작한다 */
+  if (WARP.open) WARP.pendingIntro = startMatchIntro;
+  else startMatchIntro();
 }
-function startGame() {
+function startGame(opts) {
+  const acc = currentAccount();
+  if (!acc) return enterHome();
+  Sound.init();
+  if (G.mode === 'online_duel') { openNetRoom(); return; }
+  /* 매치에 들어가면 공용 대기장에서 내 아바타를 즉시 내린다(다른 사람 화면에 남지 않게) */
+  try { lobbyPresenceLeave(); } catch (e) {}
+  /* v7.31 — 스토리 모드처럼 일반 모드도 우주선 워프 출발 컷신 뒤에 매치를 연다.
+     이미 워프가 돌고 있으면(스토리 모드 진입) 그 워프 위에서 바로 매치를 준비하고,
+     검증 훅은 nowarp 로 예전처럼 즉시 시작한다. */
+  if ((opts && opts.nowarp) || WARP.open || WARP.inCb) { startGameNow(); return; }
+  /* 포인터 락은 사용자 제스처 안에서 한 번 요청해 둔다(컷신이 끝난 뒤 요청이 거부되는 브라우저 대비) */
+  if (!TOUCH && !NO_LOCK) { try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {} }
+  if (G.mode === 'story') {
+    const sel = G.storySel || { p: 0, s: 1 };
+    playStoryWarp(sel.p | 0, sel.s | 0, startGameNow, opts && opts.dur);
+  } else {
+    playMatchWarp(G.mode, G.mapId, G.diff, startGameNow, opts && opts.dur);
+  }
+}
+/* v7.31 검증 도구용 — 실제 출격 경로(워프 포함)를 타되 애니메이션만 그 자리에서 끝낸다 */
+function startMatchSkipWarp(opts) {
+  startGame(opts);
+  if (WARP.open) finishWarp();
+  return WARP.open;
+}
+function startGameNow() {
   const acc = currentAccount();
   if (!acc) return enterHome();
   Sound.init();
@@ -34826,7 +34919,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.30';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.31';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -35060,7 +35153,7 @@ function frame(ts) {
   dt = clamp(dt, 0, 0.05);
   if (GATE.active) GATE.tick();
   updateRadio(dt);
-  if (G.phase === 'playing' && !G.freeze) {
+  if (G.phase === 'playing' && !G.freeze && !WARP.open) {
     if (INTRO.active) updateIntro(dt);
     else updateGame(dt);
   }
@@ -35303,7 +35396,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.30',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.31',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -35667,7 +35760,7 @@ window.__fps = {
     if (G.mode === 'bot_duel') G.duelOpt = o.duelOpt || '1v1';
     G.survMatesWanted = G.mode === 'survival' ? (o.mates || 0) : 0;
     G.padMode = o.mates ? 'multi' : 'solo';
-    startGame();
+    startMatchSkipWarp();
     return { phase: G.phase, map: G.mapId, mode: G.mode, diff: G.diff, mates: G.survMates.length };
   },
   deaths() { const S = G.survState || {}; return { lives: G.survLives, phase: S.phase || null, downed: !!G.downed, localDown: !!G.localDown, phaseG: G.phase, hearts: this.ui.hearts() }; },
@@ -35683,7 +35776,7 @@ window.__fps = {
       G.survMatesWanted = (mode === 'survival' && o.mates) ? 2 : 0;
       if (mode === 'bot_duel') G.duelOpt = o.duelOpt || '1v1';
       G.padMode = o.mates ? 'multi' : 'solo';
-      startGame();
+      startMatchSkipWarp();
       if (INTRO.active) { INTRO.hold = false; let g = 0; while (INTRO.active && g < 600) { updateIntro(0.05); g++; } }
       if (G.phase !== 'playing') issues.push('start-phase:' + G.phase);
       if (!world || !world.colliders.length) issues.push('no-world');
@@ -36871,12 +36964,35 @@ window.__fps = {
     return { count: meshes.length, scale: +b.model.scale.x.toFixed(2), types: Array.from(new Set(meshes.map((m) => m.g))), sample: meshes.slice(0, 6) };
   },
   storySkipBook() { return closeStoryBook(); },
-  storyWarpStart(p, s, dur) { if (dur) WARP.dur = Number(dur) || 1.7; playStoryWarp(p | 0, s | 0, null); return { open: WARP.open, dur: WARP.dur }; },
+  storyWarpStart(p, s, dur) { playStoryWarp(p | 0, s | 0, null, dur); return { open: WARP.open, dur: WARP.dur }; },
+  /* v7.31 — 전 모드 출격 워프 검증 */
+  warpState() {
+    const el = $('#storyWarp');
+    return {
+      open: WARP.open, dur: WARP.dur, raf: WARP.raf, timer: !!WARP.timer, goTimer: !!WARP.goTimer,
+      shown: el ? !el.classList.contains('hidden') : false, z: el ? getComputedStyle(el).zIndex : '',
+      kicker: ($('#warpKicker') || {}).textContent || '', title: ($('#warpTitle') || {}).textContent || '', sub: ($('#warpSub') || {}).textContent || '',
+      pendingIntro: !!WARP.pendingIntro, phase: G.phase, intro: INTRO.active, mode: G.mode, map: G.mapId, diff: G.diff
+    };
+  },
+  warpLaunch(map, mode, diff, o) {
+    o = o || {};
+    if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
+    G.mapId = map || G.mapId; G.mode = mode || G.mode; G.diff = diff || G.diff;
+    if (G.mode === 'bot_duel' || G.mode === 'online_duel') G.duelOpt = o.duelOpt || '1v1';
+    G.survMatesWanted = G.mode === 'survival' ? (o.mates || 0) : 0;
+    G.padMode = o.mates ? 'multi' : 'solo';
+    startGame(o.dur ? { dur: o.dur } : undefined);
+    return this.warpState();
+  },
+  warpFinishNow() { if (WARP.open) finishWarp(); return this.warpState(); },
+  warpSkip() { const was = WARP.open; if (WARP.open) finishWarp(); return { skipped: was, open: WARP.open, phase: G.phase, intro: INTRO.active }; },
+  warpAbort() { const was = WARP.open; warpAbort(); return { was, ...this.warpState() }; },
   storyStage(p, s) {
     if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
     G.storySel = { p: p | 0, s: s | 0 };
     G.mode = 'story'; G.mapId = STORY_PLANETS[p | 0].id; G.diff = 'normal';
-    startGame();
+    startMatchSkipWarp();
     if (INTRO.active) { INTRO.hold = false; let g = 0; while (INTRO.active && g < 600) { updateIntro(0.05); g++; } }
     return this.storyState();
   },
@@ -36984,7 +37100,7 @@ window.__fps = {
   toastMsg(msg) { toast(msg); return true; },
   start(mode) {
     if (mode) G.mode = mode;
-    startGame();
+    startMatchSkipWarp();
     return G.phase;
   },
   setMode(mode) { G.mode = mode; renderLobby(); return G.mode; },
@@ -36996,8 +37112,19 @@ window.__fps = {
     beginOnlineMatch({ map: G.mapId, opt: '1v1', roster: [
       { id: 'me', name: acc.nick, team: 0, host: true },
       { id: 'p2', name: '친구', team: 1 }
-    ] }, true);
+    ] }, true, { nowarp: true });
     return this.duelState();
+  },
+  /* v7.31 — 온라인 대전 출격 워프 검증(서버 없이 로컬 재현) */
+  warpOnlineDuel(o) {
+    o = o || {};
+    const acc = currentAccount(); if (!acc) return null;
+    NET.myId = 'me'; NET.hostId = 'me'; NET.role = 'host'; NET.code = 'TESTRM';
+    beginOnlineMatch({ map: o.map || G.mapId, opt: o.opt || '1v1', roster: [
+      { id: 'me', name: acc.nick, team: 0, host: true },
+      { id: 'p2', name: '친구', team: 1 }
+    ] }, true, { dur: o.dur });
+    return this.warpState();
   },
   duelOpponentLeave(id) { return netDuelOpponentLeft(id || 'p2', '친구'); },
   victoryStep(sec) {
