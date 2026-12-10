@@ -12904,6 +12904,7 @@ function mkStoryPlanet(camp, local, o) {
     hintKo: o.hintKo, hintEn: o.hintEn,
     accentCss: '#' + accent.toString(16).padStart(6, '0'),
     bounds: o.bounds || { x: 31, z: 27 },
+    arenaWall: o.arenaWall || null,   /* v7.32 — 큰 맵의 투명 전투 경계 */
     spawnRing: o.spawnRing || 25, targetSpread: 16,
     fog: { color: f.fog, near: o.fogNear || 22, far: o.fogFar || 96 },
     sky: { top: f.sky[0], mid: f.sky[1], bot: f.sky[2] },
@@ -13204,6 +13205,8 @@ const STORY_P4 = [
     id: 'overlord', family: 'cyber', accent: 0xff2d55, ko: '오버로드 코어', en: 'Overlord Core', short: ['코어', 'Core'],
     hintKo: '도시의 심장 · 거대한 검은 광장과 멸망의 왕좌', hintEn: 'Heart of the city · a vast black plaza and the throne of ruin',
     layout: 'arena', tag: 'FINAL', intro: 'drop', bounds: { x: 150, z: 210 }, spawnRing: 26, fogNear: 34, fogFar: 420,
+    /* v7.32 — 150×210 광장은 너무 넓어 보스 공격 밖으로 도망칠 수 있다. 중간에 투명 전투 경계를 둔다 */
+    arenaWall: { x: 0, z: 0, r: 56 },
     boss: {
       name: 'OVERLORD PRIME', ko: '오버로드 프라임', title: 'MACHINE TYRANT', style: 'overlord', pattern: 'summon',
       accent: 0xff2d55, glow: 0x38e8ff, core: 0xffd166, suit: 0x0e0a14, plate: 0x3a1030, pants: 0x08050a,
@@ -20882,9 +20885,11 @@ function buyOutfitPiece(id) {
   if (!outfitVisible(acc, it)) return false;
   if (outfitOwned(acc, it.id)) return equipOutfitPiece(id);
   if (it.storyOnly) {
-    const n = storyClearedCount(acc);
+    const pr = storyOutfitProgress(acc, it.id);
+    const campName = (STORY_CAMPAIGNS[pr.camp] && STORY_CAMPAIGNS[pr.camp].nameKo) || '';
     try { Sound.deny(); } catch (e) {}
-    toast(I18N.L('스토리 보상 의상이에요 — 25스테이지 클리어 (' + n + '/25)', 'Story reward outfit — clear all 25 stages (' + n + '/25)'), 'warn');
+    toast(I18N.L('스토리 보상 의상이에요 — ' + campName + ' ' + pr.total + '스테이지 클리어 (' + pr.cleared + '/' + pr.total + ')',
+      'Story reward outfit — clear ' + (STORY_CAMPAIGNS[pr.camp] ? STORY_CAMPAIGNS[pr.camp].nameEn : '') + ' (' + pr.cleared + '/' + pr.total + ')'), 'warn');
     return false;
   }
   if (acc.money < it.price) { Sound.deny(); toast('돈이 부족해요 · ₵ ' + fmt(it.price) + ' 필요', 'warn'); return false; }
@@ -21462,7 +21467,7 @@ function renderWardrobe() {
         <div class="wSub">${o.desc}</div>
       </div>
       <div class="wAct">
-        <div class="wPrice ${!owned && !o.storyOnly && acc.money < o.price ? 'no' : ''}">${owned ? (eq ? I18N.L('착용 중', 'WORN') : I18N.L('보유', 'OWNED')) : o.storyOnly ? I18N.L('25/25 클리어', 'CLEAR 25/25') : '₵ ' + fmt(o.price)}</div>
+        <div class="wPrice ${!owned && !o.storyOnly && acc.money < o.price ? 'no' : ''}">${owned ? (eq ? I18N.L('착용 중', 'WORN') : I18N.L('보유', 'OWNED')) : o.storyOnly ? (() => { const pr = storyOutfitProgress(acc, o.id); return I18N.L(pr.cleared + '/' + pr.total + ' 클리어', 'CLEAR ' + pr.cleared + '/' + pr.total); })() : '₵ ' + fmt(o.price)}</div>
         <button class="wBtn ${eq ? 'on' : owned ? 'eq' : 'buy'}">${eq ? I18N.L('착용 중', 'WORN') : owned ? I18N.L('장착', 'EQUIP') : o.storyOnly ? I18N.L('보상 전용', 'REWARD ONLY') : I18N.L('구매', 'BUY')}</button>
       </div>`;
     card.addEventListener('click', () => { WR.lastId = o.id; renderWardrobe(); });
@@ -22859,6 +22864,91 @@ function clampToBounds(p, r) {
     p.x = clamp(p.x, -b.x + r, b.x - r);
     p.z = clamp(p.z, -b.z + r, b.z - r);
   }
+  /* v7.32 — 큰 맵의 투명 전투 경계 밖으로는 나갈 수 없다(플레이어·적 공통) */
+  if (ARENA_WALL.active && ARENA_WALL.def) arenaWallClamp(p, r);
+}
+/* ============================================================
+   v7.32 — 큰 맵의 투명 전투 경계 (보스 공격 사각지대 방지)
+   최종 10-5 광장(150×210)처럼 넓은 맵에서 플레이어가 멀리 도망가
+   보스 공격이 닿지 않는 곳에 숨는 것을 막는다.
+   · 맵 def 에 arenaWall:{x,z,r} 이 있으면 그 원 밖으로 나갈 수 없다(플레이어·적 모두).
+   · 포효 비행·등반·QTE·처형 연출 중에는 꺼서 '보스 뒤 150m 착지점'으로 이동할 수 있게 한다.
+   · 경계 자체는 투명하고, 가까이 가면 옅은 힘장(force field)으로 보인다.
+   ============================================================ */
+const ARENA_WALL = { active: false, def: null, mesh: null, ring: null, k: 0, key: '' };
+function arenaWallDef() {
+  try { return (world && world.def && world.def.arenaWall) || null; } catch (e) { return null; }
+}
+function arenaWallWanted() {
+  const d = arenaWallDef();
+  if (!d) return false;
+  if (G.phase !== 'playing') return false;
+  /* 보스 연출(포효 비행·등반·QTE·처형) 중에는 경계를 걷어 연출 위치로 갈 수 있게 */
+  try {
+    if (typeof FINAL !== 'undefined' && FINAL) {
+      if (FINAL.flight) return false;
+      if (FINAL.phase === 'roar' || FINAL.phase === 'climb' || FINAL.phase === 'qte' || FINAL.phase === 'finish') return false;
+    }
+  } catch (e) {}
+  if (G.localDown) return false;
+  return true;
+}
+function arenaWallClamp(p, r) {
+  const aw = ARENA_WALL.def;
+  if (!aw) return;
+  const dx = p.x - aw.x, dz = p.z - aw.z;
+  const d = Math.hypot(dx, dz), max = Math.max(1, aw.r - r);
+  if (d > max && d > 0.001) { const k = max / d; p.x = aw.x + dx * k; p.z = aw.z + dz * k; }
+}
+function arenaWallDispose() {
+  try {
+    if (ARENA_WALL.mesh) { scene.remove(ARENA_WALL.mesh); if (ARENA_WALL.mesh.geometry) ARENA_WALL.mesh.geometry.dispose(); if (ARENA_WALL.mesh.material) ARENA_WALL.mesh.material.dispose(); }
+    if (ARENA_WALL.ring) { scene.remove(ARENA_WALL.ring); if (ARENA_WALL.ring.geometry) ARENA_WALL.ring.geometry.dispose(); if (ARENA_WALL.ring.material) ARENA_WALL.ring.material.dispose(); }
+  } catch (e) {}
+  ARENA_WALL.mesh = null; ARENA_WALL.ring = null;
+}
+function arenaWallReset() {
+  ARENA_WALL.active = false; ARENA_WALL.def = null; ARENA_WALL.k = 0; ARENA_WALL.key = '';
+  arenaWallDispose();
+}
+function arenaWallTick(dt) {
+  const want = arenaWallWanted();
+  const d = want ? arenaWallDef() : null;
+  ARENA_WALL.active = !!d;
+  ARENA_WALL.def = d || null;
+  if (!d) {
+    if (ARENA_WALL.mesh || ARENA_WALL.ring) { ARENA_WALL.k = 0; arenaWallDispose(); ARENA_WALL.key = ''; }
+    return;
+  }
+  const key = (world && world.def ? world.def.id : '') + ':' + d.x + ',' + d.z + ',' + d.r;
+  if (ARENA_WALL.key !== key) {
+    /* 새 경계 — 아주 옅은 원통형 힘장 + 바닥 경계선 */
+    ARENA_WALL.key = key;
+    arenaWallDispose();
+    try {
+      const geo = new THREE.CylinderGeometry(d.r, d.r, 26, 64, 1, true);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x7df6ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(d.x, 13, d.z);
+      mesh.renderOrder = 3;
+      scene.add(mesh); ARENA_WALL.mesh = mesh;
+      const rg = new THREE.RingGeometry(d.r - 0.55, d.r + 0.15, 96);
+      const rm = new THREE.MeshBasicMaterial({ color: 0x7df6ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+      const ring = new THREE.Mesh(rg, rm);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.09, d.z);
+      scene.add(ring); ARENA_WALL.ring = ring;
+    } catch (e) {}
+  }
+  /* 가까이 갈수록 힘장이 옅게 떠오른다 */
+  try {
+    const pp = G.player.pos;
+    const dist = Math.hypot(pp.x - d.x, pp.z - d.z);
+    const near = clamp(1 - (d.r - dist) / 6.5, 0, 1);
+    const tgt = 0.025 + near * 0.26;
+    ARENA_WALL.k = damp(ARENA_WALL.k || 0, tgt, 6, dt || 0);
+    if (ARENA_WALL.mesh) ARENA_WALL.mesh.material.opacity = ARENA_WALL.k;
+    if (ARENA_WALL.ring) ARENA_WALL.ring.material.opacity = 0.18 + near * 0.22;
+  } catch (e) {}
 }
 /* (x,z)에 반경 r의 몸이 설 수 있는가 — 벽/장애물/경사로 측면/경기장 경계 */
 function bodyFreeIn(W, x, z, r, feetY) {
@@ -22866,6 +22956,11 @@ function bodyFreeIn(W, x, z, r, feetY) {
   const b = W.def.bounds;
   if (b.circle) { if (Math.hypot(x, z) > b.circle - r) return false; }
   else if (Math.abs(x) > b.x - r || Math.abs(z) > b.z - r) return false;
+  /* v7.32 — 투명 전투 경계 밖은 설 수 없다(스폰·이동 모두) */
+  if (ARENA_WALL.active && ARENA_WALL.def) {
+    const aw = ARENA_WALL.def;
+    if (Math.hypot(x - aw.x, z - aw.z) > aw.r - r) return false;
+  }
   const cols = W.colliders;
   for (let i = 0; i < cols.length; i++) {
     const c = cols[i];
@@ -27438,6 +27533,9 @@ function finalRingWave() {
   const F = FINAL, e = F.e;
   if (!e) return 0;
   const n = lowSpecOn() ? 2 : 3;
+  /* v7.32 — 플레이어가 멀리 있어도 고리가 반드시 닿게 사거리를 늘린다 */
+  const pp0 = G.player.pos;
+  const reach = Math.max(62, Math.hypot(pp0.x - e.pos.x, pp0.z - e.pos.z) + 12);
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.3, 7, 40),
       new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff8a3d : 0xff2d55, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -27445,7 +27543,7 @@ function finalRingWave() {
     m.position.set(e.pos.x, 0.42, e.pos.z);
     m.visible = false;
     scene.add(m);
-    F.hazards.push({ kind: 'ringw', x: e.pos.x, z: e.pos.z, mesh: m, t: 0, delay: i * 0.85, r: 2.2, speed: 16, hit: false, y: 0.42 });
+    F.hazards.push({ kind: 'ringw', x: e.pos.x, z: e.pos.z, mesh: m, t: 0, delay: i * 0.85, r: 2.2, speed: 16, hit: false, y: 0.42, maxR: reach });
   }
   showBanner(I18N.L('중력 충격파! 점프!', 'GRAVITY RING — JUMP!'));
   G.shake = Math.max(G.shake || 0, 0.32);
@@ -27657,7 +27755,7 @@ function updateFinalHazards(dt) {
         if (h.mesh) {
           h.mesh.visible = true;
           h.mesh.scale.set(h.r, h.r, 1);
-          h.mesh.material.opacity = Math.max(0, 0.9 - h.r / 48);
+          h.mesh.material.opacity = Math.max(0, 0.9 - h.r / (h.maxR || 48));
         }
         const d = Math.hypot(pp.x - h.x, pp.z - h.z);
         if (!h.hit && Math.abs(d - h.r) < 1.2 && pp.y < 1.05) {
@@ -27665,7 +27763,7 @@ function updateFinalHazards(dt) {
           damagePlayer(16, { pos: { x: h.x, z: h.z } });
           G.shake = Math.max(G.shake || 0, 0.3);
         }
-        if (h.r > 62) { finalClearHazard(h); F.hazards.splice(i, 1); }
+        if (h.r > (h.maxR || 62) + 0.5) { finalClearHazard(h); F.hazards.splice(i, 1); }
       }
     } else if (h.kind === 'fire') {
       if (h.mesh) {
@@ -30886,6 +30984,13 @@ function storyProgress(acc) {
 const STORY_OUTFIT_CAMP = { dmk_helm: 0, dmk_chest: 1, dmk_greaves: 2 };
 const STORY_CAMP_OUTFIT = ['dmk_helm', 'dmk_chest', 'dmk_greaves'];
 function storyOutfitCamp(id) { return STORY_OUTFIT_CAMP[id] === undefined ? -1 : STORY_OUTFIT_CAMP[id]; }
+/* v7.32 — 스토리 보상 의상의 실제 진행도(캠페인 스테이지 클리어 수) */
+function storyOutfitProgress(acc, id) {
+  const c = storyOutfitCamp(id);
+  const total = c >= 0 ? storyCampStages(c) : 0;
+  const cleared = (c >= 0 && acc) ? storyCampClearedCount(acc, c) : 0;
+  return { camp: c, cleared: Math.min(cleared, total), total };
+}
 function storyCampStages(c) { return STORY_CAMPAIGNS[c] ? STORY_CAMPAIGNS[c].planets.length * STORY_STAGE_COUNT : 0; }
 function storyCampClearedCount(acc, c) {
   const camp = STORY_CAMPAIGNS[c];
@@ -33548,6 +33653,7 @@ function startGameNow() {
   if (G.mode === 'online_duel') { openNetRoom(); return; }
   /* 매치에 들어가면 공용 대기장에서 내 아바타를 즉시 내린다(다른 사람 화면에 남지 않게) */
   try { lobbyPresenceLeave(); } catch (e) {}
+  try { arenaWallReset(); } catch (e) {}   /* v7.32 — 새 매치의 맵 경계로 다시 계산한다 */
   prepareArena(G.mapId);
   if (G.mode === 'range') {
     G.timeLeft = 60;
@@ -35228,6 +35334,7 @@ function updateWorldAnim(dt, t) {
 let lastFrame = 0, gameTime = 0;
 function updateGame(dt) {
   if (G.phase !== 'playing') return;
+  try { arenaWallTick(dt); } catch (e) {}   /* v7.32 — 큰 맵 투명 전투 경계 */
   try { tutGameTick(dt); } catch (e) {}
   G.input.use = !!(keys['KeyE'] || keys['KeyF'] || G.touchUse);
   if (G.cut && G.cut.active) { updateBossCutscene(dt); updateHUD(); return; }
@@ -37568,6 +37675,22 @@ window.__fps = {
   },
   setFeetY(y) { G.player.pos.y = y; G.player.vy = 0; return y; },
   jump() { G.input.jump = true; return true; },
+  /* v7.32 — 큰 맵 투명 전투 경계 검증: 연출 페이즈에서 경계가 걷히는지 */
+  wallProbe(phase, flight) {
+    const sf = FINAL.flight, sp = FINAL.phase, so = FINAL.on;
+    let wanted = false, active = false;
+    try {
+      FINAL.on = true;
+      if (phase !== undefined) FINAL.phase = phase;
+      FINAL.flight = flight ? { t: 0, dur: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), peak: 1 } : null;
+      wanted = arenaWallWanted();
+      arenaWallTick(1 / 60);
+      active = ARENA_WALL.active;
+    } catch (e) {}
+    FINAL.flight = sf; FINAL.phase = sp; FINAL.on = so;
+    try { arenaWallTick(1 / 60); } catch (e) {}
+    return { phase: phase, flight: !!flight, wanted: wanted, active: active };
+  },
   /* v7.32 — 이동 쾌감 검증용: 슬라이드 입력과 현재 카메라/이펙트 값 */
   slide(on) { G.input.slide = on === undefined ? true : !!on; return true; },
   feel() {
@@ -37586,6 +37709,7 @@ window.__fps = {
       yaw: +G.player.yaw.toFixed(3), pitch: +G.player.pitch.toFixed(3),
       lobby: { slideK: +(lobbyPlayer.slideK || 0).toFixed(3), landK: +(lobbyPlayer.landK || 0).toFixed(3), jumpK: +(lobbyPlayer.jumpK || 0).toFixed(3), roll: +(lobbyPlayer.feelRoll || 0).toFixed(4), camY: +lobbyCamera.position.y.toFixed(3), fov: +lobbyCamera.fov.toFixed(2) },
       lookSens: { play: LOOK_SENS_PLAY, lobby: LOOK_SENS_LOBBY, sens: G.sens },
+      wall: (ARENA_WALL && ARENA_WALL.active && ARENA_WALL.def) ? { x: ARENA_WALL.def.x, z: ARENA_WALL.def.z, r: ARENA_WALL.def.r, k: +(ARENA_WALL.k || 0).toFixed(3), dist: +Math.hypot(G.player.pos.x - ARENA_WALL.def.x, G.player.pos.z - ARENA_WALL.def.z).toFixed(2) } : null,
       fx: FX.items.length, lfx: lobbyFx.items.length,
     };
   },
