@@ -4,7 +4,7 @@
 // 기존 `NET` 계층이 쓰던 짧은 타입 이름(t: 'st', 'sh', 'hit', ...)을 그대로 중계합니다.
 
 export const SERVICE = 'pickle-fps-server';
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 export const DEFAULT_ROOM = 'LOBBY';
 export const ROOM_CODE_MAX = 12;

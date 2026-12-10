@@ -187,3 +187,119 @@ test('해시는 salt 마다 달라지고 같은 입력이면 같다', async () =
   assert.notEqual(a, b);
   assert.match(a, /^[0-9a-f]{64}$/);
 });
+
+/* ---------------- v1.3.0 — 아이디(닉네임) 변경 ---------------- */
+
+test('rename 은 토큰이 맞으면 닉네임과 데이터 키를 옮긴다', async () => {
+  const env = makeAccountStore(AccountStore);
+  const reg = await register(env, '선우', '1234', sampleData({ nick: '선우' }));
+  const token = reg.json.token;
+  env.advance(5000);
+  const r = await call(env.store, '/account/rename', { nick: '선우', token, newNick: '김선우' });
+  assert.equal(r.res.status, 200);
+  assert.equal(r.json.ok, true);
+  assert.equal(r.json.nick, '김선우');
+  assert.equal(r.json.previous, '선우');
+  assert.equal(env.db.accounts.length, 1);
+  assert.equal(env.db.accounts[0].nick, '김선우');
+  assert.equal(env.db.accounts[0].nick_key, '김선우');
+  assert.equal(env.db.accounts[0].token, token);
+  assert.equal(JSON.parse(env.db.accounts[0].data_json).nick, '김선우');
+  assert.equal(JSON.parse(env.db.accounts[0].data_json).money, 1250);
+  assert.equal(env.db.accounts[0].created_at, 1_800_000_000_000);
+  // 옛 닉네임으로는 로그인·저장이 안 되고, 새 닉네임 + 같은 비밀번호로 로그인된다
+  const oldLogin = await call(env.store, '/account/login', { nick: '선우', password: '1234' });
+  assert.equal(oldLogin.res.status, 401);
+  const newLogin = await call(env.store, '/account/login', { nick: '김선우', password: '1234' });
+  assert.equal(newLogin.res.status, 200);
+  assert.equal(newLogin.json.token, token);
+  const save = await call(env.store, '/account/save', { nick: '김선우', token, data: sampleData({ money: 999 }) });
+  assert.equal(save.res.status, 200);
+});
+
+test('rename 은 토큰·중복·관리자 사칭·관리자 계정 변경을 막는다', async () => {
+  const env = makeAccountStore(AccountStore);
+  const a = await register(env, '선우', '1234');
+  await register(env, '지우', '1234');
+  const token = a.json.token;
+
+  const noToken = await call(env.store, '/account/rename', { nick: '선우', token: 'deadbeef', newNick: '새이름' });
+  assert.equal(noToken.res.status, 401);
+  assert.equal(noToken.json.error, 'bad_token');
+  const emptyToken = await call(env.store, '/account/rename', { nick: '선우', newNick: '새이름' });
+  assert.equal(emptyToken.res.status, 401);
+
+  const taken = await call(env.store, '/account/rename', { nick: '선우', token, newNick: ' 지 우 ' });
+  assert.equal(taken.res.status, 409);
+  assert.equal(taken.json.error, 'nick_taken');
+
+  const reserved = await call(env.store, '/account/rename', { nick: '선우', token, newNick: '우선김부터먹어' });
+  assert.equal(reserved.res.status, 403);
+  assert.equal(reserved.json.error, 'nick_reserved');
+
+  const tooLong = await call(env.store, '/account/rename', { nick: '선우', token, newNick: '가'.repeat(13) });
+  assert.equal(tooLong.res.status, 400);
+  assert.equal(tooLong.json.error, 'nick_too_long');
+  const bad = await call(env.store, '/account/rename', { nick: '선우', token, newNick: '<b>해킹</b>' });
+  assert.equal(bad.res.status, 400);
+  assert.equal(bad.json.error, 'invalid_nick');
+
+  const same = await call(env.store, '/account/rename', { nick: '선우', token, newNick: ' 선우 ' });
+  assert.equal(same.res.status, 200);
+  assert.equal(same.json.unchanged, true);
+
+  const noAcc = await call(env.store, '/account/rename', { nick: '없는사람', token, newNick: '새이름' });
+  assert.equal(noAcc.res.status, 404);
+  assert.equal(noAcc.json.error, 'no_account');
+
+  // 관리자 계정 본인은 닉네임을 바꿀 수 없다 (닉네임 = 관리자 권한이므로)
+  const admin = await register(env, '우선김부터먹어', '1234');
+  const adminRename = await call(env.store, '/account/rename', { nick: '우선김부터먹어', token: admin.json.token, newNick: '보통사람' });
+  assert.equal(adminRename.res.status, 403);
+  assert.equal(adminRename.json.error, 'admin_protected');
+  assert.equal(env.db.accounts.filter((r) => r.nick === '우선김부터먹어').length, 1);
+});
+
+test('password 는 현재 비밀번호를 확인한 뒤 새 해시로 바꾼다', async () => {
+  const env = makeAccountStore(AccountStore);
+  const reg = await register(env, '선우', '1234');
+  const token = reg.json.token;
+  const oldSalt = env.db.accounts[0].salt;
+  const oldHash = env.db.accounts[0].pass_hash;
+  env.advance(7000);
+
+  const wrong = await call(env.store, '/account/password', { nick: '선우', token, currentPassword: '0000', newPassword: '5678' });
+  assert.equal(wrong.res.status, 401);
+  assert.equal(wrong.json.error, 'bad_credentials');
+  assert.equal(env.db.accounts[0].pass_hash, oldHash);
+
+  const short = await call(env.store, '/account/password', { nick: '선우', token, currentPassword: '1234', newPassword: '12' });
+  assert.equal(short.res.status, 400);
+  assert.equal(short.json.error, 'password_too_short');
+
+  const badToken = await call(env.store, '/account/password', { nick: '선우', token: 'deadbeef', currentPassword: '1234', newPassword: '5678' });
+  assert.equal(badToken.res.status, 401);
+  assert.equal(badToken.json.error, 'bad_token');
+
+  const ok = await call(env.store, '/account/password', { nick: '선우', token, currentPassword: '1234', newPassword: '5678' });
+  assert.equal(ok.res.status, 200);
+  assert.equal(ok.json.ok, true);
+  assert.notEqual(env.db.accounts[0].salt, oldSalt);
+  assert.notEqual(env.db.accounts[0].pass_hash, oldHash);
+  assert.equal(env.db.accounts[0].token, token, '세션 토큰은 그대로');
+
+  const oldLogin = await call(env.store, '/account/login', { nick: '선우', password: '1234' });
+  assert.equal(oldLogin.res.status, 401);
+  const newLogin = await call(env.store, '/account/login', { nick: '선우', password: '5678' });
+  assert.equal(newLogin.res.status, 200);
+  assert.equal(newLogin.json.token, token);
+});
+
+test('rename·password 는 잘못된 메서드를 405 로 막는다', async () => {
+  const env = makeAccountStore(AccountStore);
+  for (const path of ['/account/rename', '/account/password']) {
+    const r = await call(env.store, path, undefined, { method: 'GET' });
+    assert.equal(r.res.status, 405, path);
+    assert.equal(r.res.headers.get('Allow'), 'POST, OPTIONS');
+  }
+});

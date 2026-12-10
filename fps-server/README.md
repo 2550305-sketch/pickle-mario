@@ -191,7 +191,7 @@ fps-server/
 - `wrangler.jsonc` 에 `FEEDBACK` 바인딩과 `v2/new_sqlite_classes: ["FeedbackRoom"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
 - 테스트: `node --test test/feedback.test.mjs test/worker.test.mjs`
 
-## 11. 계정 API (v6.5) — 닉네임 + 비밀번호 서버 저장
+## 11. 계정 API (v6.5, server 1.3.0) — 닉네임 + 비밀번호 서버 저장
 
 기기 저장(localStorage)이 지워지거나 itch.io 임베드에서 저장이 막혀도, **닉네임 + 비밀번호**로
 코인·무기·옷·기록을 서버에서 그대로 불러옵니다.
@@ -201,14 +201,17 @@ fps-server/
 | `/account/register` | `POST` | `{ nick, password, data }` → `201 { ok, nick, token, data, updatedAt }`, 같은 닉네임이면 `409 nick_taken` |
 | `/account/login` | `POST` | `{ nick, password }` → `{ ok, nick, token, data, updatedAt }`, 틀리면 `401 bad_credentials` |
 | `/account/save` | `POST` | `{ nick, token, data }` → `{ ok, updatedAt }` (게임 중 자동 저장), 토큰이 다르면 `401 bad_token` |
+| `/account/rename` | `POST` | (v1.3.0) `{ nick, token, newNick }` → `{ ok, nick, previous, updatedAt }` · 중복 `409 nick_taken` · 관리자 예약 닉네임 `403 nick_reserved` · 관리자 계정 본인 `403 admin_protected` · 토큰 불일치 `401 bad_token` |
+| `/account/password` | `POST` | (v1.3.0) `{ nick, token, currentPassword, newPassword }` → `{ ok, nick, updatedAt }` · 현재 비밀번호가 틀리면 `401 bad_credentials` · 새 비밀번호 4~64자 |
 | `/account/check` | `GET` | `?nick=` → `{ ok, nick, available }` |
-| `/account/status` | `GET` | 저장된 계정 수 |
+| `/account/status` | `GET` | 저장된 계정 수 (v1.3.0) |
 
 - 저장소는 `AccountStore` Durable Object 의 SQLite(`accounts` 테이블: `nick_key` PK, `nick`, `pass_hash`, `salt`, `token`, `data_json`, `created_at`, `updated_at`).
 - 비밀번호는 계정마다 다른 **랜덤 salt + SHA-256(4회 스트레칭)** 으로만 저장하고 원문은 남기지 않습니다. 기기에는 세션 토큰만 보관합니다.
 - 닉네임은 공백·대소문자를 무시하고 중복을 막습니다. 로그인 실패는 닉네임이 없든 비밀번호가 틀리든 같은 `401 bad_credentials` 로 답합니다(계정 존재 여부 비노출).
 - 데이터는 JSON 객체 하나(최대 60,000바이트). 클라이언트는 2.5초 디바운스 + 앱을 닫을 때(`pagehide`) 자동 저장합니다.
 - 같은 기기에서 여러 계정(최대 8개)을 각각 서버 계정과 연결할 수 있습니다.
+- **v1.3.0 아이디·비밀번호 변경** — `nick`(아이디)을 바꾸면 같은 행을 새 `nick_key` 로 옮기고 데이터(`data_json.nick` 포함)를 그대로 이어 갑니다. 관리자 계정 `우선김부터먹어` 는 닉네임이 곧 관리자 권한이라 본인 변경을 막고(`admin_protected`), 다른 계정이 그 닉네임으로 바꾸는 사칭도 막습니다(`nick_reserved`). 비밀번호는 토큰 + 현재 비밀번호를 모두 확인한 뒤 새 salt 로 다시 해시하며 세션 토큰은 유지합니다.
 - `wrangler.jsonc` 에 `ACCOUNTS` 바인딩과 `v3/new_sqlite_classes: ["AccountStore"]` 마이그레이션이 들어 있습니다. 이미 배포한 워커라면 `npx wrangler deploy` 로 새 마이그레이션을 적용하세요.
 - 테스트: `node --test test/accounts.test.mjs test/worker.test.mjs`
 

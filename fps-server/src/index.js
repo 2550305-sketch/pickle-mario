@@ -9,6 +9,8 @@
 // POST /account/register        닉네임 + 비밀번호 계정 만들기 (Durable Object AccountStore)
 // POST /account/login           닉네임 + 비밀번호로 계정 불러오기
 // POST /account/save            토큰으로 계정 데이터 저장 (자동 동기화)
+// POST /account/rename          토큰으로 닉네임(아이디) 변경 — 데이터 키 이전
+// POST /account/password        토큰 + 현재 비밀번호 확인 후 새 비밀번호 저장
 // GET  /account/check?nick=     닉네임 사용 가능 여부
 // GET  /admin/accounts          (관리자 전용) 전체 계정 목록 — x-admin-nick/x-admin-token 또는 x-admin-key
 // DELETE /admin/accounts/:nick  (관리자 전용) 계정 삭제
@@ -52,6 +54,8 @@ export default {
           accountLogin: '/account/login',
           accountSave: '/account/save',
           accountCheck: '/account/check?nick=NAME',
+          accountRename: '/account/rename',
+          accountPassword: '/account/password',
           adminAccounts: '/admin/accounts (admin only)'
         }
       });

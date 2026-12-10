@@ -3,6 +3,8 @@
 // POST /account/register { nick, password, data }  → 새 계정 (중복 닉네임 409)
 // POST /account/login    { nick, password }        → 저장된 data + 세션 토큰
 // POST /account/save     { nick, token, data }     → 토큰 검증 후 data 갱신
+// POST /account/rename   { nick, token, newNick }  → (v1.3.0) 닉네임 변경, 데이터 키 이전
+// POST /account/password { nick, token, currentPassword, newPassword } → (v1.3.0) 비밀번호 변경
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
 // GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
 // DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
@@ -158,6 +160,15 @@ export class AccountStore {
       if (method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'POST, OPTIONS' });
       return this.save(request);
     }
+    /* v1.3.0 — 아이디(닉네임)·비밀번호 변경 */
+    if (path === '/account/rename') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'POST, OPTIONS' });
+      return this.rename(request);
+    }
+    if (path === '/account/password') {
+      if (method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'POST, OPTIONS' });
+      return this.changePassword(request);
+    }
     if (path === '/account/check') {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
@@ -191,7 +202,7 @@ export class AccountStore {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
       }
-      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.2.0' });
+      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.3.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
   }
@@ -253,7 +264,7 @@ export class AccountStore {
       };
     });
     const total = this.count();
-    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.2.0' };
+    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.3.0' };
   }
 
   count() {
@@ -382,6 +393,101 @@ export class AccountStore {
     this.sql.exec(
       'UPDATE accounts SET data_json = ?, updated_at = ? WHERE nick_key = ?',
       JSON.stringify(dataRes.value), t, row.nick_key
+    );
+    return jsonResponse({ ok: true, nick: row.nick, updatedAt: t });
+  }
+
+  /**
+   * 닉네임(아이디) 변경 — 토큰으로 본인 확인 후 데이터 행의 키를 새 닉네임으로 옮깁니다.
+   * · 관리자 계정('우선김부터먹어')은 닉네임이 곧 관리자 권한이라 변경을 막습니다.
+   * · 다른 계정이 관리자 닉네임으로 바꾸는 사칭도 막습니다.
+   * · 중복(공백·대소문자 무시)은 409, 토큰이 다르면 401.
+   */
+  async rename(request) {
+    const body = await this.readBody(request);
+    if (!body.ok) return jsonResponse({ ok: false, error: body.error }, 400);
+    const raw = body.value;
+
+    const nickRes = sanitizeNick(raw.nick);
+    if (!nickRes.ok) return jsonResponse({ ok: false, error: nickRes.error }, 400);
+    const token = String(raw.token == null ? '' : raw.token);
+    const nextRes = sanitizeNick(raw.newNick);
+    if (!nextRes.ok) return jsonResponse({ ok: false, error: nextRes.error }, 400);
+
+    const row = this.find(nickRes.value);
+    if (!row) return jsonResponse({ ok: false, error: 'no_account' }, 404);
+    if (!token || !safeEqual(token, row.token)) {
+      return jsonResponse({ ok: false, error: 'bad_token' }, 401);
+    }
+    if (nickKey(row.nick) === nickKey(ADMIN_ACCOUNT_NICK)) {
+      return jsonResponse({ ok: false, error: 'admin_protected', message: '관리자 계정은 닉네임을 바꿀 수 없어요.' }, 403);
+    }
+    if (nickKey(nextRes.value) === nickKey(ADMIN_ACCOUNT_NICK)) {
+      return jsonResponse({ ok: false, error: 'nick_reserved', message: '이 닉네임은 쓸 수 없어요.' }, 403);
+    }
+    if (nickKey(nextRes.value) === nickKey(row.nick)) {
+      return jsonResponse({ ok: true, nick: row.nick, previous: row.nick, unchanged: true, updatedAt: toInt(row.updated_at, 0) });
+    }
+    if (this.find(nextRes.value)) {
+      return jsonResponse({ ok: false, error: 'nick_taken', message: '이미 사용 중인 닉네임이에요.' }, 409);
+    }
+
+    const t = this.now();
+    const data = AccountStore.parseData(row.data_json);
+    data.nick = nextRes.value;
+    let dataJson;
+    try {
+      dataJson = JSON.stringify(data);
+    } catch (e) {
+      return jsonResponse({ ok: false, error: 'store_failed' }, 500);
+    }
+    try {
+      this.sql.exec(
+        'INSERT INTO accounts (nick_key, nick, pass_hash, salt, token, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        nickKey(nextRes.value), nextRes.value, row.pass_hash, row.salt, row.token, dataJson, toInt(row.created_at, t), t
+      );
+    } catch (e) {
+      if (this.find(nextRes.value)) {
+        return jsonResponse({ ok: false, error: 'nick_taken', message: '이미 사용 중인 닉네임이에요.' }, 409);
+      }
+      return jsonResponse({ ok: false, error: 'store_failed' }, 500);
+    }
+    this.sql.exec('DELETE FROM accounts WHERE nick_key = ?', row.nick_key);
+    return jsonResponse({ ok: true, nick: nextRes.value, previous: row.nick, token: row.token, updatedAt: t });
+  }
+
+  /**
+   * 비밀번호 변경 — 토큰(로그인 상태)과 현재 비밀번호를 모두 확인한 뒤
+   * 새 salt 로 해시를 다시 만들어 저장합니다. 세션 토큰은 그대로 둡니다.
+   */
+  async changePassword(request) {
+    const body = await this.readBody(request);
+    if (!body.ok) return jsonResponse({ ok: false, error: body.error }, 400);
+    const raw = body.value;
+
+    const nickRes = sanitizeNick(raw.nick);
+    if (!nickRes.ok) return jsonResponse({ ok: false, error: nickRes.error }, 400);
+    const token = String(raw.token == null ? '' : raw.token);
+    const current = String(raw.currentPassword == null ? '' : raw.currentPassword);
+    const nextRes = sanitizePassword(raw.newPassword);
+    if (!nextRes.ok) return jsonResponse({ ok: false, error: nextRes.error }, 400);
+
+    const row = this.find(nickRes.value);
+    if (!row) return jsonResponse({ ok: false, error: 'no_account' }, 404);
+    if (!token || !safeEqual(token, row.token)) {
+      return jsonResponse({ ok: false, error: 'bad_token' }, 401);
+    }
+    const currentHash = await hashPassword(current, row.salt);
+    if (!current || !safeEqual(currentHash, row.pass_hash)) {
+      return jsonResponse({ ok: false, error: 'bad_credentials', message: '현재 비밀번호가 맞지 않아요.' }, 401);
+    }
+
+    const salt = randomHex(16);
+    const passHash = await hashPassword(nextRes.value, salt);
+    const t = this.now();
+    this.sql.exec(
+      'UPDATE accounts SET salt = ?, pass_hash = ?, updated_at = ? WHERE nick_key = ?',
+      salt, passHash, t, row.nick_key
     );
     return jsonResponse({ ok: true, nick: row.nick, updatedAt: t });
   }

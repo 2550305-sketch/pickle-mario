@@ -400,8 +400,32 @@
   .signupRow.hidden{display:none;}
   .signupLink{padding:6px 13px;border-radius:999px;border:1px solid rgba(56,232,255,.45);background:rgba(56,232,255,.1);color:#cdf3ff;font-size:11.5px;font-weight:900;font-family:inherit;cursor:pointer;}
   .signupLink:active{transform:scale(.97);}
+  /* v7.33 — 5웨이브 무기 교체 */
+  #wSwap{z-index:41;background:rgba(2,6,12,.72);backdrop-filter:blur(4px);}
+  #wSwap .wsSheet{max-width:min(720px,94vw);}
+  .wsTag{font-size:9px;letter-spacing:.24em;color:#7df0ff;font-weight:900;}
+  .wsCur{font-size:11px;color:#ffd166;font-weight:900;margin-top:2px;}
+  .wsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin:8px 0 10px;max-height:50vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .wsCard{display:flex;flex-direction:column;gap:3px;align-items:flex-start;padding:9px 11px;border-radius:12px;border:1px solid rgba(56,232,255,.28);background:rgba(8,16,30,.88);color:#eaf6ff;cursor:pointer;text-align:left;font-family:inherit;}
+  .wsCard b{font-size:12.5px;font-weight:900;line-height:1.2;}
+  .wsCard small{font-size:9.5px;color:#8fb6d8;font-weight:800;}
+  .wsCard .wsStat{font-size:9px;color:#7df0ff;font-weight:800;letter-spacing:.02em;}
+  .wsCard:hover,.wsCard:active{border-color:rgba(120,235,255,.85);background:rgba(20,60,90,.9);}
   .accActs{display:flex;align-items:center;gap:6px;margin-top:2px;}
   .accLogout{padding:4px 10px;border-radius:8px;border:1px solid rgba(160,195,220,.35);background:rgba(255,255,255,.05);color:#cfe3f5;font-size:10.5px;font-weight:800;font-family:inherit;cursor:pointer;}
+  /* v7.33 — 계정 관리(아이디·비밀번호 변경) */
+  .accManage{padding:4px 10px;border-radius:8px;border:1px solid rgba(56,232,255,.45);background:rgba(56,232,255,.1);color:#cdf3ff;font-size:10.5px;font-weight:800;font-family:inherit;cursor:pointer;}
+  .accManage:active{transform:scale(.97);}
+  #accManage{position:fixed;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(2,6,12,.74);backdrop-filter:blur(6px);}
+  #accManage.hidden{display:none !important;}
+  .amRow{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;border:1px solid rgba(56,232,255,.22);background:rgba(255,255,255,.04);}
+  .amRow b{font-size:15px;font-weight:900;color:#eafcff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .amType{margin-left:auto;font-size:9.5px;font-weight:900;padding:2px 8px;border-radius:99px;border:1px solid rgba(160,195,220,.35);color:#a9cbe2;white-space:nowrap;}
+  .amType.on{border-color:rgba(77,255,158,.5);background:rgba(77,255,158,.12);color:#a9ffd2;}
+  .amSec{display:flex;flex-direction:column;gap:7px;}
+  .amSecT{font-size:12px;font-weight:900;color:#9fe4ff;letter-spacing:.02em;margin-top:2px;}
+  .amLinkBtn{padding:10px 12px;border-radius:11px;border:1px dashed rgba(56,232,255,.4);background:rgba(56,232,255,.06);color:#cdf3ff;font-size:11.5px;font-weight:800;font-family:inherit;cursor:pointer;}
+  .amLinkBtn.hidden{display:none;}
   .cloudTabs{display:flex;gap:6px;margin:2px 0 4px;}
   .cloudTabs button{flex:1;padding:9px 6px;border-radius:11px;border:1px solid rgba(56,232,255,.22);background:rgba(255,255,255,.04);color:#a9cbe2;font-size:12.5px;font-weight:900;font-family:inherit;cursor:pointer;}
   .cloudTabs button.on{border-color:rgba(120,235,255,.85);background:linear-gradient(135deg,rgba(56,232,255,.22),rgba(20,90,140,.28));color:#fff;}
@@ -3072,6 +3096,21 @@ body.touch #closetBtn{padding:8px 12px}
   </div>
 </div>
 
+<!-- ================= v7.33 5웨이브 무기 교체 (사격장·대전 제외) ================= -->
+<div id="wSwap" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="wsTitle">
+  <div class="sheet wsSheet">
+    <div class="wsTag">WEAPON SWAP</div>
+    <h2 id="wsTitle">무기 교체</h2>
+    <div class="subT" id="wsSub">웨이브 5 · 다른 총으로 바꾸거나 그냥 이어서 갈 수 있어요</div>
+    <div class="wsCur" id="wsCur">지금 무기</div>
+    <div class="wsGrid" id="wsGrid"></div>
+    <div class="rowBtns">
+      <button class="primaryBtn" id="wsSkip">건너뛰기</button>
+    </div>
+    <div class="pauseNote">고른 총은 이번 판에 바로 들고, 다음 판에도 그대로 써요</div>
+  </div>
+</div>
+
 <!-- ================= RESULT ================= -->
 <div id="result" class="screen hidden">
   <div class="sheet">
@@ -3442,6 +3481,46 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="netStatus" id="cloudMsg">대기 중</div>
       <button class="primaryBtn wideBtn" id="cloudGo">불러오기</button>
       <p class="pauseNote" id="cloudHint">게임을 하면서 코인·무기·옷·기록이 자동으로 서버에 저장돼요.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.33 — 계정 관리: 아이디·비밀번호 변경 ================= -->
+<div id="accManage" class="hidden" role="dialog" aria-modal="true" aria-labelledby="amTitle">
+  <div class="cloudBox">
+    <div class="fbHead">
+      <div>
+        <div class="cloudTag">ACCOUNT</div>
+        <div class="fbTitle" id="amTitle">계정 관리</div>
+        <div class="fbSub" id="amSub">아이디와 비밀번호를 여기서 바꿀 수 있어요</div>
+      </div>
+      <button id="amClose" class="sheetClose" aria-label="닫기">닫기 <span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="cloudBody">
+      <div class="amRow"><span aria-hidden="true">◈</span><b id="amNick">플레이어</b><span class="amType" id="amType">기기 계정</span></div>
+      <div class="amSec">
+        <div class="amSecT">아이디(닉네임) 변경</div>
+        <label class="cloudField"><span>새 닉네임</span>
+          <input id="amNickIn" maxlength="10" autocomplete="username" placeholder="새 닉네임 (최대 10자)" />
+        </label>
+        <button class="primaryBtn wideBtn" id="amNickGo">아이디 변경</button>
+      </div>
+      <div class="amSec" id="amPassSec">
+        <div class="amSecT">비밀번호 변경</div>
+        <label class="cloudField"><span>현재 비밀번호</span>
+          <input id="amPassCur" type="password" maxlength="64" autocomplete="current-password" placeholder="현재 비밀번호" />
+        </label>
+        <label class="cloudField"><span>새 비밀번호</span>
+          <input id="amPassNew" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호 (4자 이상)" />
+        </label>
+        <label class="cloudField"><span>새 비밀번호 확인</span>
+          <input id="amPassNew2" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더" />
+        </label>
+        <button class="primaryBtn wideBtn" id="amPassGo">비밀번호 변경</button>
+      </div>
+      <button class="amLinkBtn" id="amCloudLink">서버에 저장하고 비밀번호 정하기</button>
+      <div class="netStatus" id="amMsg">아이디는 지금 이 계정에 바로 바뀌어요.</div>
+      <p class="pauseNote" id="amHint">서버 저장 계정은 아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.</p>
     </div>
   </div>
 </div>
@@ -4446,6 +4525,30 @@ const I18N = (() => {
     '서버에 다시 저장하는 중…': 'Saving to the server again…',
     '이 기기에 없는 계정이에요.': 'That account is not on this device.',
     '저장 중…': 'Saving…',
+    /* ---------- v7.33 계정 관리(아이디·비밀번호 변경) ---------- */
+    '계정 관리': 'Manage account',
+    '아이디와 비밀번호를 여기서 바꿀 수 있어요': 'Change your ID and password here',
+    '아이디(닉네임) 변경': 'Change ID (nickname)',
+    '아이디 변경': 'Change ID',
+    '새 닉네임': 'New ID',
+    '새 닉네임 (최대 10자)': 'New ID (max 10 characters)',
+    '비밀번호 변경': 'Change password',
+    '현재 비밀번호': 'Current password',
+    '새 비밀번호': 'New password',
+    '새 비밀번호 (4자 이상)': 'New password (4+ characters)',
+    '새 비밀번호 확인': 'Confirm new password',
+    '새 비밀번호를 한 번 더': 'New password once more',
+    '서버에 저장하고 비밀번호 정하기': 'Save to the server and set a password',
+    '기기 계정': 'This device',
+    '☁ 서버 계정': '☁ Server account',
+    '아이디는 지금 이 계정에 바로 바뀌어요.': 'Your ID changes on this account right away.',
+    '서버 저장 계정은 아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.': 'For a server account, changing the ID moves the server data to the new ID too.',
+    '이 닉네임은 쓸 수 없어요.': 'That nickname cannot be used.',
+    '관리자 계정은 아이디를 바꿀 수 없어요.': 'The admin account cannot change its ID.',
+    '관리자 계정은 닉네임을 바꿀 수 없어요.': 'The admin account cannot change its nickname.',
+    '아이디·비밀번호 변경': 'Change ID and password',
+    '아이디(닉네임)·비밀번호 변경': 'Change ID (nickname) and password',
+    '바꾸는 중…': 'Changing…',
     /* ---------- 친구 방 → 공용 대기장 ---------- */
     '공용 대기장': 'Public lobby',
     '공용 대기장으로': 'To public lobby',
@@ -7325,6 +7428,10 @@ const currentArmorBonus = () => armorHpBonusFor(currentAccount());
    · 필요 XP = 80 + (레벨-1)*40, 레벨업 시 보너스 코인 = 레벨*50
    ============================================================ */
 const XP_KILL = 15, XP_WAVE = 25, XP_MATCH = 30, XP_WIN = 80;
+/* v7.33 — 코인 밸런스: 게임에서 '벌어들이는' 코인(₵)은 모두 50%만 지급한다.
+   (보유 코인·상점 가격·사망 페널티는 그대로 둔다) */
+const COIN_RATE = 0.5;
+const coinGain = (n) => Math.max(0, Math.round((Number(n) || 0) * COIN_RATE));
 const xpNeedFor = (level) => 80 + (Math.max(1, Math.round(Number(level) || 1)) - 1) * 40;
 const accountLevel = (acc) => Math.max(1, Math.round(Number(acc && acc.level) || 1));
 const accountXp = (acc) => Math.max(0, Math.round(Number(acc && acc.xp) || 0));
@@ -7348,14 +7455,14 @@ function addXP(n) {
     acc.xp -= xpNeedFor(acc.level);
     acc.level += 1;
     ups++;
-    const bonus = acc.level * 50;
+    const bonus = coinGain(acc.level * 50);   /* v7.33 — 레벨업 보너스 코인 50% */
     acc.money += bonus;
   }
   /* v7.17 — LV.10 을 처음 넘으면 대기실 복귀 시 스토리 해금 연출 */
   if (lv0 < STORY_UNLOCK_LEVEL && acc.level >= STORY_UNLOCK_LEVEL) acc.storyUnlockPending = true;
   saveDB();
   if (ups) {
-    const msg = I18N.L('레벨 업! LV.' + acc.level, 'LEVEL UP! LV.' + acc.level) + ' · +₵ ' + fmt(acc.level * 50);
+    const msg = I18N.L('레벨 업! LV.' + acc.level, 'LEVEL UP! LV.' + acc.level) + ' · +₵ ' + fmt(coinGain(acc.level * 50));
     try { Sound.buy(); } catch (e) {}
     try { bigMsg(msg, 2200); } catch (e) {}
     try { toast(msg, 'good'); } catch (e) {}
@@ -7827,71 +7934,72 @@ function ensureOutfitThumbs(cb) {
    ============================================================ */
 const ATT_MS = 86400000;
 const ATT_BREAK_MS = 48 * 3600000;
+/* v7.33 — 코인 밸런스: 모든 획득 코인(₵)은 50%만 지급한다 (출석 보상도 절반) */
 const ATT_REWARDS = [
-  { coin: 150, xp: 0 },
-  { coin: 200, xp: 40 },
-  { coin: 250, xp: 0 },
-  { coin: 300, xp: 60 },
-  { coin: 350, xp: 0 },
-  { coin: 400, xp: 80 },
-  { coin: 800, xp: 150, special: true }
+  { coin: 75, xp: 0 },
+  { coin: 100, xp: 40 },
+  { coin: 125, xp: 0 },
+  { coin: 150, xp: 60 },
+  { coin: 175, xp: 0 },
+  { coin: 200, xp: 80 },
+  { coin: 400, xp: 150, special: true }
 ];
 const QUEST_DEFS = [];
 function qdef(pool, id, metric, target, coin, xp, ko, en) {
   QUEST_DEFS.push({ id, pool, metric, target, coin, xp, ko, en });
 }
 /* ---------------- 일일 미션 35종 ---------------- */
-qdef('d', 'd_kill20', 'kills', 20, 150, 40, '적 20명 처치', 'Eliminate 20 enemies');
-qdef('d', 'd_kill50', 'kills', 50, 300, 70, '적 50명 처치', 'Eliminate 50 enemies');
-qdef('d', 'd_boss1', 'bossKills', 1, 250, 60, '보스 1회 격파', 'Defeat 1 boss');
-qdef('d', 'd_wave5', 'wavesCleared', 5, 200, 50, '웨이브 5회 클리어', 'Clear 5 waves');
-qdef('d', 'd_wave12', 'wavesCleared', 12, 350, 80, '웨이브 12회 클리어', 'Clear 12 waves');
-qdef('d', 'd_range1', 'rangeRuns', 1, 100, 30, '사격장 1판 완료', 'Finish 1 range session');
-qdef('d', 'd_range700', 'rangeScore700', 1, 250, 60, '사격장 한 판 700점', 'Score 700 in one range session');
-qdef('d', 'd_rangehit60', 'rangeHits', 60, 200, 45, '사격장 명중 60회', 'Land 60 range hits');
-qdef('d', 'd_battle1', 'battleRuns', 1, 120, 30, '배틀 1판 완료', 'Finish 1 battle match');
-qdef('d', 'd_surv1', 'survivalRuns', 1, 120, 30, '서바이벌 1판 완료', 'Finish 1 survival run');
-qdef('d', 'd_surv60', 'survSeconds', 60, 200, 45, '서바이벌 누적 60초', 'Survive 60 seconds in total');
-qdef('d', 'd_surv180', 'survRun180', 1, 300, 70, '서바이벌 한 판 3분', 'Survive 3 minutes in one run');
-qdef('d', 'd_duel1', 'duelRuns', 1, 150, 40, 'AI 대전 1판 완료', 'Finish 1 AI duel');
-qdef('d', 'd_duelwin', 'duelWins', 1, 300, 75, 'AI 대전 승리', 'Win 1 AI duel');
-qdef('d', 'd_coin500', 'coinsEarned', 500, 200, 40, '코인 500 획득', 'Earn 500 coins');
-qdef('d', 'd_coin1500', 'coinsEarned', 1500, 400, 90, '코인 1,500 획득', 'Earn 1,500 coins');
-qdef('d', 'd_up3', 'upgradesBought', 3, 150, 40, '업그레이드 3회 구매', 'Buy 3 upgrades');
-qdef('d', 'd_up8', 'upgradesBought', 8, 300, 70, '업그레이드 8회 구매', 'Buy 8 upgrades');
-qdef('d', 'd_slide3', 'slideKills', 3, 250, 60, '슬라이드 중 3명 처치', 'Kill 3 enemies while sliding');
-qdef('d', 'd_air3', 'airKills', 3, 250, 60, '점프 중 3명 처치', 'Kill 3 enemies while airborne');
-qdef('d', 'd_long5', 'longKills', 5, 250, 60, '25m 밖에서 5명 처치', 'Kill 5 enemies from 25m or more');
-qdef('d', 'd_close5', 'closeKills', 5, 200, 50, '6m 안에서 5명 처치', 'Kill 5 enemies within 6m');
-qdef('d', 'd_shotgun10', 'shotgunKills', 10, 250, 60, '샷건으로 10명 처치', 'Get 10 shotgun kills');
-qdef('d', 'd_sniper5', 'sniperKills', 5, 250, 60, '스나이퍼로 5명 처치', 'Get 5 sniper kills');
-qdef('d', 'd_multi3', 'multiKills', 3, 250, 60, '2.5초 안에 2킬 3회', 'Land 3 rapid double kills');
-qdef('d', 'd_wavekill15', 'waveKills15', 1, 300, 70, '한 웨이브에서 15명 처치', 'Kill 15 enemies in one wave');
-qdef('d', 'd_nodeath3', 'noDeathWaves', 3, 300, 70, '피해 없이 웨이브 3회 클리어', 'Clear 3 waves without taking damage');
-qdef('d', 'd_hard1', 'hardRuns', 1, 350, 80, '어려움 난이도 1판 완료', 'Finish 1 match on Hard');
-qdef('d', 'd_match3', 'matches', 3, 200, 45, '3판 완료', 'Finish 3 matches');
-qdef('d', 'd_match5', 'matches', 5, 350, 80, '5판 완료', 'Finish 5 matches');
-qdef('d', 'd_xp200', 'xpEarned', 200, 250, 50, '경험치 200 획득', 'Earn 200 XP');
-qdef('d', 'd_outfit1', 'outfitBuys', 1, 250, 50, '옷 1벌 구매', 'Buy 1 outfit piece');
-qdef('d', 'd_weapon1', 'weaponUnlocks', 1, 300, 60, '무기 1정 해금', 'Unlock 1 weapon');
-qdef('d', 'd_mapsnow', 'map_snow', 1, 250, 50, '설원 기지에서 1판', 'Play 1 match on Snow Base');
-qdef('d', 'd_maproof', 'map_rooftop', 1, 250, 50, '빌딩 옥상에서 1판', 'Play 1 match on Rooftop');
+qdef('d', 'd_kill20', 'kills', 20, 75, 40, '적 20명 처치', 'Eliminate 20 enemies');
+qdef('d', 'd_kill50', 'kills', 50, 150, 70, '적 50명 처치', 'Eliminate 50 enemies');
+qdef('d', 'd_boss1', 'bossKills', 1, 125, 60, '보스 1회 격파', 'Defeat 1 boss');
+qdef('d', 'd_wave5', 'wavesCleared', 5, 100, 50, '웨이브 5회 클리어', 'Clear 5 waves');
+qdef('d', 'd_wave12', 'wavesCleared', 12, 175, 80, '웨이브 12회 클리어', 'Clear 12 waves');
+qdef('d', 'd_range1', 'rangeRuns', 1, 50, 30, '사격장 1판 완료', 'Finish 1 range session');
+qdef('d', 'd_range700', 'rangeScore700', 1, 125, 60, '사격장 한 판 700점', 'Score 700 in one range session');
+qdef('d', 'd_rangehit60', 'rangeHits', 60, 100, 45, '사격장 명중 60회', 'Land 60 range hits');
+qdef('d', 'd_battle1', 'battleRuns', 1, 60, 30, '배틀 1판 완료', 'Finish 1 battle match');
+qdef('d', 'd_surv1', 'survivalRuns', 1, 60, 30, '서바이벌 1판 완료', 'Finish 1 survival run');
+qdef('d', 'd_surv60', 'survSeconds', 60, 100, 45, '서바이벌 누적 60초', 'Survive 60 seconds in total');
+qdef('d', 'd_surv180', 'survRun180', 1, 150, 70, '서바이벌 한 판 3분', 'Survive 3 minutes in one run');
+qdef('d', 'd_duel1', 'duelRuns', 1, 75, 40, 'AI 대전 1판 완료', 'Finish 1 AI duel');
+qdef('d', 'd_duelwin', 'duelWins', 1, 150, 75, 'AI 대전 승리', 'Win 1 AI duel');
+qdef('d', 'd_coin500', 'coinsEarned', 500, 100, 40, '코인 500 획득', 'Earn 500 coins');
+qdef('d', 'd_coin1500', 'coinsEarned', 1500, 200, 90, '코인 1,500 획득', 'Earn 1,500 coins');
+qdef('d', 'd_up3', 'upgradesBought', 3, 75, 40, '업그레이드 3회 구매', 'Buy 3 upgrades');
+qdef('d', 'd_up8', 'upgradesBought', 8, 150, 70, '업그레이드 8회 구매', 'Buy 8 upgrades');
+qdef('d', 'd_slide3', 'slideKills', 3, 125, 60, '슬라이드 중 3명 처치', 'Kill 3 enemies while sliding');
+qdef('d', 'd_air3', 'airKills', 3, 125, 60, '점프 중 3명 처치', 'Kill 3 enemies while airborne');
+qdef('d', 'd_long5', 'longKills', 5, 125, 60, '25m 밖에서 5명 처치', 'Kill 5 enemies from 25m or more');
+qdef('d', 'd_close5', 'closeKills', 5, 100, 50, '6m 안에서 5명 처치', 'Kill 5 enemies within 6m');
+qdef('d', 'd_shotgun10', 'shotgunKills', 10, 125, 60, '샷건으로 10명 처치', 'Get 10 shotgun kills');
+qdef('d', 'd_sniper5', 'sniperKills', 5, 125, 60, '스나이퍼로 5명 처치', 'Get 5 sniper kills');
+qdef('d', 'd_multi3', 'multiKills', 3, 125, 60, '2.5초 안에 2킬 3회', 'Land 3 rapid double kills');
+qdef('d', 'd_wavekill15', 'waveKills15', 1, 150, 70, '한 웨이브에서 15명 처치', 'Kill 15 enemies in one wave');
+qdef('d', 'd_nodeath3', 'noDeathWaves', 3, 150, 70, '피해 없이 웨이브 3회 클리어', 'Clear 3 waves without taking damage');
+qdef('d', 'd_hard1', 'hardRuns', 1, 175, 80, '어려움 난이도 1판 완료', 'Finish 1 match on Hard');
+qdef('d', 'd_match3', 'matches', 3, 100, 45, '3판 완료', 'Finish 3 matches');
+qdef('d', 'd_match5', 'matches', 5, 175, 80, '5판 완료', 'Finish 5 matches');
+qdef('d', 'd_xp200', 'xpEarned', 200, 125, 50, '경험치 200 획득', 'Earn 200 XP');
+qdef('d', 'd_outfit1', 'outfitBuys', 1, 125, 50, '옷 1벌 구매', 'Buy 1 outfit piece');
+qdef('d', 'd_weapon1', 'weaponUnlocks', 1, 150, 60, '무기 1정 해금', 'Unlock 1 weapon');
+qdef('d', 'd_mapsnow', 'map_snow', 1, 125, 50, '설원 기지에서 1판', 'Play 1 match on Snow Base');
+qdef('d', 'd_maproof', 'map_rooftop', 1, 125, 50, '빌딩 옥상에서 1판', 'Play 1 match on Rooftop');
 /* ---------------- 주간 미션 15종 ---------------- */
-qdef('w', 'w_kill200', 'kills', 200, 1200, 250, '적 200명 처치', 'Eliminate 200 enemies');
-qdef('w', 'w_boss5', 'bossKills', 5, 1000, 220, '보스 5회 격파', 'Defeat 5 bosses');
-qdef('w', 'w_wave30', 'wavesCleared', 30, 900, 200, '웨이브 30회 클리어', 'Clear 30 waves');
-qdef('w', 'w_range5', 'rangeRuns', 5, 700, 150, '사격장 5판 완료', 'Finish 5 range sessions');
-qdef('w', 'w_range1000', 'rangeScore1000', 1, 1000, 220, '사격장 한 판 1,000점', 'Score 1,000 in one range session');
-qdef('w', 'w_surv300', 'survSeconds', 300, 800, 180, '서바이벌 누적 5분', 'Survive 5 minutes in total');
-qdef('w', 'w_duel5', 'duelRuns', 5, 800, 180, 'AI 대전 5판 완료', 'Finish 5 AI duels');
-qdef('w', 'w_win3', 'duelWins', 3, 1200, 260, 'AI 대전 3승', 'Win 3 AI duels');
-qdef('w', 'w_coin6000', 'coinsEarned', 6000, 1200, 250, '코인 6,000 획득', 'Earn 6,000 coins');
-qdef('w', 'w_up25', 'upgradesBought', 25, 800, 170, '업그레이드 25회 구매', 'Buy 25 upgrades');
-qdef('w', 'w_slide15', 'slideKills', 15, 900, 200, '슬라이드 중 15명 처치', 'Kill 15 enemies while sliding');
-qdef('w', 'w_air15', 'airKills', 15, 900, 200, '점프 중 15명 처치', 'Kill 15 enemies while airborne');
-qdef('w', 'w_hard5', 'hardRuns', 5, 1100, 230, '어려움 난이도 5판 완료', 'Finish 5 matches on Hard');
-qdef('w', 'w_nodeath10', 'noDeathWaves', 10, 1000, 210, '피해 없이 웨이브 10회 클리어', 'Clear 10 waves without damage');
-qdef('w', 'w_match20', 'matches', 20, 1000, 210, '20판 완료', 'Finish 20 matches');
+qdef('w', 'w_kill200', 'kills', 200, 600, 250, '적 200명 처치', 'Eliminate 200 enemies');
+qdef('w', 'w_boss5', 'bossKills', 5, 500, 220, '보스 5회 격파', 'Defeat 5 bosses');
+qdef('w', 'w_wave30', 'wavesCleared', 30, 450, 200, '웨이브 30회 클리어', 'Clear 30 waves');
+qdef('w', 'w_range5', 'rangeRuns', 5, 350, 150, '사격장 5판 완료', 'Finish 5 range sessions');
+qdef('w', 'w_range1000', 'rangeScore1000', 1, 500, 220, '사격장 한 판 1,000점', 'Score 1,000 in one range session');
+qdef('w', 'w_surv300', 'survSeconds', 300, 400, 180, '서바이벌 누적 5분', 'Survive 5 minutes in total');
+qdef('w', 'w_duel5', 'duelRuns', 5, 400, 180, 'AI 대전 5판 완료', 'Finish 5 AI duels');
+qdef('w', 'w_win3', 'duelWins', 3, 600, 260, 'AI 대전 3승', 'Win 3 AI duels');
+qdef('w', 'w_coin6000', 'coinsEarned', 6000, 600, 250, '코인 6,000 획득', 'Earn 6,000 coins');
+qdef('w', 'w_up25', 'upgradesBought', 25, 400, 170, '업그레이드 25회 구매', 'Buy 25 upgrades');
+qdef('w', 'w_slide15', 'slideKills', 15, 450, 200, '슬라이드 중 15명 처치', 'Kill 15 enemies while sliding');
+qdef('w', 'w_air15', 'airKills', 15, 450, 200, '점프 중 15명 처치', 'Kill 15 enemies while airborne');
+qdef('w', 'w_hard5', 'hardRuns', 5, 550, 230, '어려움 난이도 5판 완료', 'Finish 5 matches on Hard');
+qdef('w', 'w_nodeath10', 'noDeathWaves', 10, 500, 210, '피해 없이 웨이브 10회 클리어', 'Clear 10 waves without damage');
+qdef('w', 'w_match20', 'matches', 20, 500, 210, '20판 완료', 'Finish 20 matches');
 const QUEST_BY_ID = Object.create(null);
 QUEST_DEFS.forEach((d) => { QUEST_BY_ID[d.id] = d; });
 const questDefById = (id) => (id && QUEST_BY_ID[id]) || null;
@@ -8134,8 +8242,9 @@ function attGift(acc) {
   if (!acc) return null;
   const pool = OUTFITS.filter((it) => it && ['hat', 'top', 'bottom'].indexOf(it.slot) >= 0 && it.set !== 'pickle' && !outfitOwned(acc, it.id) && outfitVisible(acc, it));
   if (!pool.length) {
-    acc.money = Math.max(0, Math.round((Number(acc.money) || 0) + 400));
-    return { kind: 'coin', coin: 400 };
+    const bonus = coinGain(400);   /* v7.33 — Day 7 보너스 코인 50% */
+    acc.money = Math.max(0, Math.round((Number(acc.money) || 0) + bonus));
+    return { kind: 'coin', coin: bonus };
   }
   pool.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
   const it = pool[0];
@@ -8538,6 +8647,12 @@ function normalizeAccountRecord(a, i) {
   } else {
     a.cloud = null;
   }
+  /* v7.33 — 계정별 설정 (없으면 null = 아직 설정한 적 없는 계정) */
+  if (a.settings && typeof a.settings === 'object' && !Array.isArray(a.settings)) {
+    try { a.settings = normalizeSettingsBlob(a.settings); } catch (e) { a.settings = null; }
+  } else {
+    a.settings = null;
+  }
   try { questNormalize(a); } catch (e) {}
   return a;
 }
@@ -8574,6 +8689,13 @@ const saveSettings = () => {
   const ok = LS.setJSON(SET_KEY, SETTINGS);
   clearTimeout(window.__setTimer);
   window.__setTimer = setTimeout(() => { try { STORE.put('settings', SETTINGS); } catch (e) {} }, 300);
+  /* v7.33 — 설정은 지금 로그인한 계정에도 함께 기록한다(계정마다 그대로 유지) */
+  try {
+    if (saveSettingsForAccount()) {
+      clearTimeout(window.__setAccTimer);
+      window.__setAccTimer = setTimeout(() => { try { saveDB({ skipCloud: true }); } catch (e) {} }, 450);
+    }
+  } catch (e) {}
   return ok;
 };
 /* 부팅 시: localStorage 가 비었거나 더 오래된 저장이면 IndexedDB 사본으로 되살린다 */
@@ -8601,6 +8723,113 @@ let CURRENT_ID = DB.loggedOut ? null : (DB.lastId && DB.accounts.some((a) => a.i
 const currentAccount = () => DB.accounts.find((a) => a.id === CURRENT_ID) || null;
 const accountById = (id) => DB.accounts.find((a) => a.id === id) || null;
 
+/* ============================================================
+   v7.33 — 계정별 설정
+   · 설정(언어·음량·화질·감도·저사양·음소거)은 계정마다 따로 남는다.
+   · acc.settings = { bgm, sfx, quality, lowSpec, sens, muted, lang, at }
+   · 계정을 바꾸면 그 계정의 설정을 그대로 복원하고, 한 번도 설정한 적 없는
+     새 계정만 기본값으로 시작한다. 바꾼 설정은 로컬 저장과 서버 저장(cloud)에 함께 실린다.
+   ============================================================ */
+function settingsDefaults() {
+  return {
+    quality: TOUCH ? 'medium' : 'high',
+    sens: 1,
+    bgm: 70,
+    sfx: 85,
+    lowSpec: false,
+    muted: false,
+    lang: LS.get(LANG_KEY, 'en') === 'ko' ? 'ko' : 'en',
+    at: 0
+  };
+}
+/** 어떤 값이 들어와도 계정 설정 모양으로 정리한다(옛 저장·서버 데이터 포함)
+    · 부팅 시 DB 정리 단계에서도 불리므로 volInit·lowSpecNorm 보다 먼저 정의된 도구만 쓴다 */
+function normalizeSettingsBlob(raw) {
+  const d = settingsDefaults();
+  const out = Object.assign({}, d);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const vol = (v, def) => {
+    if (v === undefined || v === null || v === '') return def;
+    const n = Number(v);
+    return Number.isFinite(n) ? clamp(Math.round(n), 0, 100) : def;
+  };
+  out.bgm = vol(raw.bgm, d.bgm);
+  out.sfx = vol(raw.sfx, d.sfx);
+  out.quality = ['low', 'medium', 'high'].includes(raw.quality) ? raw.quality : d.quality;
+  out.lowSpec = (raw.lowSpec === 'ultra' || raw.lowSpec === 'ULTRA') ? 'ultra' : (raw.lowSpec === true || raw.lowSpec === 'true');
+  const sens = Number(raw.sens);
+  out.sens = Number.isFinite(sens) ? clamp(sens, 0.4, 2.2) : d.sens;
+  out.muted = raw.muted === true || raw.muted === 'true';
+  out.lang = raw.lang === 'ko' ? 'ko' : raw.lang === 'en' ? 'en' : d.lang;
+  out.at = Math.max(0, Math.round(Number(raw.at) || 0));
+  return out;
+}
+/** 지금 화면에 적용돼 있는 설정을 계정에 넣을 모양으로 */
+function settingsSnapshot() {
+  let muted = false;
+  try { muted = !!Sound.muted; } catch (e) {}
+  return {
+    bgm: SETTINGS.bgm,
+    sfx: SETTINGS.sfx,
+    quality: SETTINGS.quality,
+    lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec,
+    sens: SETTINGS.sens,
+    muted: muted,
+    lang: I18N.lang,
+    at: Number(SETTINGS.settingsAt) || 0
+  };
+}
+/** 계정 설정을 화면(SETTINGS·언어·소리·화질·감도)에 그대로 적용한다 */
+function applySettingsBlob(raw, opts) {
+  const b = normalizeSettingsBlob(raw);
+  const boot = !!(opts && opts.boot);
+  SETTINGS.bgm = b.bgm;
+  SETTINGS.sfx = b.sfx;
+  SETTINGS.sens = b.sens;
+  SETTINGS.settingsAt = b.at;
+  SETTINGS.lowSpec = b.lowSpec;
+  try { if (typeof G !== 'undefined' && G) G.sens = SETTINGS.sens; } catch (e) {}
+  if (boot) {
+    SETTINGS.quality = b.quality;
+  } else {
+    try { applyQuality(b.quality); SETTINGS.quality = currentQuality; } catch (e) { SETTINGS.quality = b.quality; }
+  }
+  try { if (I18N.lang !== b.lang) I18N.setLang(b.lang); } catch (e) {}
+  try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); Sound.setMuted(!!b.muted); } catch (e) {}
+  try { renderSettings(); } catch (e) {}
+  return b;
+}
+/** 계정을 바꿀 때 그 계정의 설정을 불러온다. 저장된 적이 없으면 기본값(새 계정). */
+function loadAccountSettings(acc, opts) {
+  const blob = (acc && acc.settings && typeof acc.settings === 'object') ? acc.settings : settingsDefaults();
+  return applySettingsBlob(blob, opts);
+}
+/** 지금 설정을 계정에 적어 둔다(로컬 저장은 saveSettings 가 한다). */
+function saveSettingsForAccount(acc) {
+  const a = (acc === undefined) ? currentAccount() : acc;
+  if (!a) return null;
+  a.settings = settingsSnapshot();
+  return a.settings;
+}
+/** 서버로 보낼 설정 — 지금 계정이면 화면 값, 아니면 그 계정에 저장된 값 */
+function accountSettingsSnapshot(acc) {
+  if (acc && CURRENT_ID && acc.id === CURRENT_ID) return settingsSnapshot();
+  if (acc && acc.settings && typeof acc.settings === 'object') return normalizeSettingsBlob(acc.settings);
+  return settingsDefaults();
+}
+
+/* v7.33 — 예전(전역 설정) 버전에서 넘어온 계정들은 지금 화면 설정을 자기 것으로 한 번만 복사한다.
+   그 뒤로는 계정마다 따로 유지되고, 새로 만드는 계정만 기본값에서 시작한다. */
+if (!DB.settingsMigratedV733) {
+  try {
+    const base = settingsSnapshot();
+    DB.accounts.forEach((a) => { if (!a.settings) a.settings = Object.assign({}, base); });
+    DB.settingsMigratedV733 = true;
+    try { saveDB({ skipCloud: true }); } catch (e) {}
+  } catch (e) {}
+}
+try { const _bootAcc = currentAccount(); if (_bootAcc) loadAccountSettings(_bootAcc, { boot: true }); } catch (e) {}
+
 function createAccount(nick) {
   const name = String(nick || '').trim().replace(/\s+/g, ' ').slice(0, 10);
   if (!name) return { ok: false, error: '닉네임을 입력해 주세요.' };
@@ -8625,15 +8854,21 @@ function createAccount(nick) {
   DB.loggedOut = false;
   CURRENT_ID = acc.id;
   try { migrateStoryProgress(); } catch (e) {}
+  /* v7.33 — 새 계정은 아직 설정한 적이 없으므로 기본값에서 시작한다 */
+  acc.settings = null;
+  try { loadAccountSettings(acc); } catch (e) {}
   saveDB();
   return { ok: true, account: acc };
 }
 function selectAccount(id) {
   if (!accountById(id)) return false;
+  /* v7.33 — 떠나는 계정의 설정을 그 계정에 남기고, 들어가는 계정의 설정을 복원한다 */
+  if (id !== CURRENT_ID) { try { saveSettingsForAccount(); } catch (e) {} }
   CURRENT_ID = id;
   DB.lastId = id;
   DB.loggedOut = false;
   try { migrateStoryProgress(); } catch (e) {}
+  try { loadAccountSettings(accountById(id)); } catch (e) {}
   saveDB();
   /* v7.5 — 계정을 바꾸면 대기실 아바타 옷도 그 계정 것으로 즉시 다시 입힌다 */
   try { syncLobbyAvatarOutfit(true); } catch (e) {}
@@ -8642,6 +8877,8 @@ function selectAccount(id) {
 /* v7.1 — 한 기기에 여러 계정을 쌓지 않는다: 로그아웃하면 로그인 화면으로 돌아간다 */
 function logoutAccount() {
   try { cloudFlush(); } catch (e) {}
+  /* v7.33 — 로그아웃해도 이 계정의 설정은 계정에 남긴다(다시 들어오면 그대로) */
+  try { saveSettingsForAccount(); } catch (e) {}
   CURRENT_ID = null;
   DB.lastId = '';
   DB.loggedOut = true;
@@ -8655,8 +8892,11 @@ function deleteAccount(id) {
   const i = DB.accounts.findIndex((a) => a.id === id);
   if (i < 0) return false;
   DB.accounts.splice(i, 1);
-  if (CURRENT_ID === id) CURRENT_ID = DB.accounts[0] ? DB.accounts[0].id : null;
+  const wasCurrent = CURRENT_ID === id;
+  if (wasCurrent) CURRENT_ID = DB.accounts[0] ? DB.accounts[0].id : null;
   DB.lastId = CURRENT_ID;
+  /* v7.33 — 지금 계정을 지웠다면 남은 계정의 설정으로 바꿔 입는다 */
+  if (wasCurrent && CURRENT_ID) { try { loadAccountSettings(accountById(CURRENT_ID)); } catch (e) {} }
   saveDB();
   return true;
 }
@@ -8693,6 +8933,9 @@ function cloudErrorText(json, status) {
     case 'accounts_unavailable': return '서버 저장 기능을 준비 중이에요. 잠시 뒤 다시 시도해 주세요.';
     case 'bad_token': return '저장 권한이 만료됐어요. 불러오기로 다시 들어와 주세요.';
     case 'no_account': return '서버에 이 계정이 없어요.';
+    /* v7.33 — 계정 관리 */
+    case 'nick_reserved': return '이 닉네임은 쓸 수 없어요.';
+    case 'admin_protected': return '관리자 계정은 아이디를 바꿀 수 없어요.';
     default: return '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   }
 }
@@ -8739,8 +8982,9 @@ function cloudAccountData(acc) {
     level: accountLevel(acc),
     created: acc.created || Date.now(),
     savedAt: Date.now(),
-    /* v7.9 — 설정(소리·화질·저사양)도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
-    settings: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: SETTINGS.quality, lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec, at: Number(SETTINGS.settingsAt) || 0 },
+    /* v7.9 — 설정(소리·화질·저사양)도 계정에 함께 저장해 다른 기기에서 이어 쓴다
+       v7.33 — 이 계정에 저장된 설정을 보낸다(지금 계정이면 화면 값 그대로) */
+    settings: accountSettingsSnapshot(acc),
     /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
     quest: questCloudData(acc),
     /* v7.13 — 스토리 캠페인 진행도 */
@@ -8751,21 +8995,20 @@ function cloudAccountData(acc) {
 /** 서버 데이터를 로컬 계정에 합친다 — 다른 기기에서 번 진행을 잃지 않게 큰 값/합집합으로. */
 function cloudApplyData(acc, data) {
   if (!acc || !data || typeof data !== 'object') return acc;
-  /* v7.9 — 서버에 저장된 설정이 이 기기 것보다 최신이면 그 값을 쓴다 */
+  /* v7.9 — 서버에 저장된 설정도 이 계정의 설정으로 가져온다
+     v7.33 — 전역 설정이 아니라 '이 계정(acc)'의 설정으로만 저장하고,
+     지금 로그인한 계정일 때만 화면에 적용한다(다른 계정의 설정을 덮지 않게) */
   try {
     const s = data.settings;
     if (s && typeof s === 'object') {
-      const at = Number(s.at) || 0;
-      if (at > (Number(SETTINGS.settingsAt) || 0)) {
-        if (typeof s.bgm === 'number') SETTINGS.bgm = clamp(Math.round(s.bgm), 0, 100);
-        if (typeof s.sfx === 'number') SETTINGS.sfx = clamp(Math.round(s.sfx), 0, 100);
-        if (['low', 'medium', 'high'].includes(s.quality)) SETTINGS.quality = s.quality;
-        if (typeof s.lowSpec === 'boolean' || s.lowSpec === 'ultra' || s.lowSpec === 'true') SETTINGS.lowSpec = lowSpecNorm(s.lowSpec);
-        SETTINGS.settingsAt = at;
-        try { saveSettings(); } catch (e) {}
-        try { applyQuality(SETTINGS.quality); } catch (e) {}
-        try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
-        try { renderSettings(); } catch (e) {}
+      const blob = normalizeSettingsBlob(s);
+      const prev = (acc.settings && typeof acc.settings === 'object') ? normalizeSettingsBlob(acc.settings) : null;
+      if (!prev || blob.at > prev.at) {
+        acc.settings = blob;
+        if (CURRENT_ID && acc.id === CURRENT_ID) {
+          applySettingsBlob(blob);
+          try { SETTINGS.settingsAt = blob.at; saveSettings(); } catch (e) {}
+        }
       }
     }
   } catch (e) {}
@@ -8973,6 +9216,7 @@ async function cloudDialogGo() {
       if (!r.ok) { cloudMsg(cloudErrorText(r.json, r.status), 'err'); return; }
       acc.cloud = { token: r.json.token || '', at: Number(r.json.updatedAt) || Date.now(), state: 'ok', err: '' };
       cloudApplyData(acc, r.json.data);
+      try { loadAccountSettings(acc); } catch (e) {}
       saveDB({ skipCloud: true });
       renderHome();
       cloudMsg('서버에 저장했어요! 다른 기기에서도 이 계정으로 이어서 할 수 있어요.', 'ok');
@@ -8985,6 +9229,8 @@ async function cloudDialogGo() {
         cloudMsg('이 기기에 같은 닉네임의 계정이 있어요. 위의 로그인 탭에서 불러와 주세요.', 'err');
         return;
       }
+      /* v7.33 — 새 계정으로 넘어가기 전에 지금 계정의 설정을 그 계정에 남긴다 */
+      try { saveSettingsForAccount(); } catch (e) {}
       const cr = createAccount(nick);
       if (!cr.ok) { cloudMsg(cr.error, 'err'); return; }
       const acc = cr.account;
@@ -9005,6 +9251,7 @@ async function cloudDialogGo() {
       } else {
         acc.cloud = null;
       }
+      try { loadAccountSettings(acc); } catch (e) {}
       DB.loggedOut = false;
       CURRENT_ID = acc.id;
       DB.lastId = acc.id;
@@ -9019,9 +9266,13 @@ async function cloudDialogGo() {
       if (!r.ok) { cloudMsg(cloudErrorText(r.json, r.status), 'err'); return; }
       const res = cloudUpsertAccount(r.json.nick || nick, r.json.data, r.json.token, r.json.updatedAt);
       if (!res.ok) { cloudMsg(res.error, 'err'); return; }
+      /* v7.33 — 로그아웃 상태이거나 다른 계정에서 넘어올 때: 지금 계정 설정을 먼저 남기고
+         불러온 계정의 설정으로 바꾼다 */
+      try { saveSettingsForAccount(); } catch (e) {}
       DB.lastId = res.account.id;
       DB.loggedOut = false;
       CURRENT_ID = res.account.id;
+      try { loadAccountSettings(res.account); } catch (e) {}
       saveDB({ skipCloud: true });
       renderHome();
       cloudMsg('불러왔어요! ' + res.account.nick + ' 계정으로 이어서 할 수 있어요.', 'ok');
@@ -9060,6 +9311,189 @@ function bindCloudUI() {
   window.addEventListener('pagehide', cloudFlush);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloudFlush(); });
   CLOUD_READY = true;
+}
+
+/* ============================================================
+   v7.33 — 계정 관리: 아이디(닉네임)·비밀번호 변경
+   · 기기 계정: 이 기기 안에서 닉네임이 바뀐다(중복·관리자 예약 닉네임 차단)
+   · ☁ 서버 저장 계정: 서버에 저장된 데이터 키까지 새 아이디로 옮긴다(/account/rename)
+   · 비밀번호: 서버 저장 계정에서 현재 비밀번호를 확인한 뒤 새 4자 이상으로 바꾼다(/account/password)
+   ============================================================ */
+const AM = { busy: false };
+
+function accManageMsg(text, cls) {
+  const el = $('#amMsg');
+  if (el) { el.textContent = text; el.className = 'netStatus ' + (cls || ''); }
+}
+
+function accountIsCloudLinked(acc) {
+  return !!(acc && acc.cloud && acc.cloud.token);
+}
+
+/** 아이디 변경 전 검사 — 로컬 중복·관리자 예약 닉네임·관리자 본인 보호 */
+function accountRenameCheck(raw) {
+  const acc = currentAccount();
+  if (!acc) return { ok: false, error: L('로그인이 필요해요.', 'Sign in first.') };
+  const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 10);
+  if (!name) return { ok: false, error: L('새 닉네임을 입력해 주세요.', 'Enter a new ID.') };
+  if (isAdminAccount(acc)) return { ok: false, error: L('관리자 계정은 아이디를 바꿀 수 없어요.', 'The admin account cannot change its ID.') };
+  if (cloudNickKey(name) === cloudNickKey(ADMIN_ACCOUNT_NAME)) return { ok: false, error: L('이 닉네임은 쓸 수 없어요.', 'That nickname cannot be used.') };
+  if (cloudNickKey(name) === cloudNickKey(acc.nick)) return { ok: false, error: L('지금과 같은 닉네임이에요.', 'That is already your ID.') };
+  if (DB.accounts.some((a) => a.id !== acc.id && cloudNickKey(a.nick) === cloudNickKey(name))) {
+    return { ok: false, error: L('이 기기에 같은 닉네임의 계정이 있어요.', 'An account with that nickname already exists on this device.') };
+  }
+  return { ok: true, value: name };
+}
+
+/** 아이디가 바뀐 뒤 화면 곳곳의 이름을 다시 그린다 */
+function refreshAccountChrome() {
+  try { if (G.phase === 'home') renderHome(); } catch (e) {}
+  try { if (G.phase === 'lobby') renderLobby(); } catch (e) {}
+  const el = $('#amNick');
+  const acc = currentAccount();
+  if (el && acc) el.textContent = acc.nick;
+}
+
+function openAccountManage() {
+  const acc = currentAccount();
+  const box = $('#accManage');
+  if (!acc || !box) return;
+  AM.busy = false;
+  const linked = accountIsCloudLinked(acc);
+  const nickEl = $('#amNick'); if (nickEl) nickEl.textContent = acc.nick;
+  const typeEl = $('#amType');
+  if (typeEl) {
+    typeEl.textContent = linked ? L('☁ 서버 계정', '☁ Server account') : L('기기 계정', 'This device');
+    typeEl.classList.toggle('on', linked);
+  }
+  const nin = $('#amNickIn'); if (nin) nin.value = '';
+  ['#amPassCur', '#amPassNew', '#amPassNew2'].forEach((sel) => { const el = $(sel); if (el) el.value = ''; });
+  const passSec = $('#amPassSec'); if (passSec) passSec.classList.toggle('hidden', !linked);
+  const link = $('#amCloudLink'); if (link) link.classList.toggle('hidden', linked);
+  /* 어드민 계정은 닉네임이 곧 관리자 권한이라 아이디 변경을 잠근다(비밀번호는 바꿀 수 있다) */
+  const admin = isAdminAccount(acc);
+  const nickGo = $('#amNickGo');
+  if (nin) { nin.disabled = admin; nin.placeholder = admin ? L('관리자 계정은 아이디를 바꿀 수 없어요.', 'The admin account cannot change its ID.') : L('새 닉네임 (최대 10자)', 'New ID (max 10 characters)'); }
+  if (nickGo) nickGo.disabled = admin;
+  const hint = $('#amHint');
+  if (hint) hint.textContent = linked
+    ? L('아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.', 'Changing your ID moves the server data to the new ID too.')
+    : L('서버에 저장하면 비밀번호를 정하고 어느 기기에서든 이어서 할 수 있어요.', 'Save to the server to set a password and continue on any device.');
+  accManageMsg(admin
+    ? L('관리자 계정은 아이디를 바꿀 수 없어요 · 비밀번호는 바꿀 수 있어요.', 'The admin account cannot change its ID · the password can be changed.')
+    : linked
+      ? L('아이디는 지금 이 계정에 바로 바뀌어요.', 'Your ID changes on this account right away.')
+      : L('기기 계정이라 아이디만 바뀌어요.', 'This is a device-only account, so only the ID changes.'), '');
+  box.classList.remove('hidden');
+  setTimeout(() => { try { if (nin) nin.focus(); } catch (e) {} }, 80);
+}
+
+function closeAccountManage() {
+  const box = $('#accManage');
+  if (box) box.classList.add('hidden');
+  AM.busy = false;
+}
+
+async function accountRenameGo() {
+  if (AM.busy) return;
+  const acc = currentAccount();
+  if (!acc) return;
+  const input = $('#amNickIn');
+  const chk = accountRenameCheck(input && input.value);
+  if (!chk.ok) { accManageMsg(chk.error, 'err'); try { Sound.ui(); } catch (e) {} return; }
+  const oldNick = acc.nick;
+  const linked = accountIsCloudLinked(acc);
+  const go = $('#amNickGo');
+  AM.busy = true;
+  if (go) { go.disabled = true; go.textContent = L('바꾸는 중…', 'Changing…'); }
+  try {
+    if (linked) {
+      accManageMsg(L('서버에 아이디 변경을 요청하는 중…', 'Renaming on the server…'), '');
+      const r = await cloudPOST('/account/rename', { nick: oldNick, token: acc.cloud.token, newNick: chk.value });
+      if (!r.ok) {
+        const err = (r.json && r.json.error) || '';
+        if (err === 'bad_token') { acc.cloud.state = 'err'; acc.cloud.err = 'bad_token'; saveDB({ skipCloud: true }); }
+        accManageMsg(cloudErrorText(r.json, r.status), 'err');
+        return;
+      }
+      acc.nick = (r.json && r.json.nick) || chk.value;
+      acc.cloud.state = 'ok'; acc.cloud.err = '';
+      acc.cloud.at = Number(r.json && r.json.updatedAt) || Date.now();
+    } else {
+      acc.nick = chk.value;
+    }
+    saveDB({ skipCloud: true });
+    refreshAccountChrome();
+    if (input) input.value = '';
+    accManageMsg(L('아이디를 바꿨어요: ' + acc.nick, 'ID changed: ' + acc.nick), 'ok');
+    try { toast(L(oldNick + ' → ' + acc.nick + ' 로 아이디를 바꿨어요', 'Your ID is now ' + acc.nick), 'good'); } catch (e) {}
+    try { Sound.buy(); } catch (e) {}
+    /* 서버 계정이면 새 아이디로 바로 한 번 더 저장해 둔다 */
+    if (linked) { try { cloudSaveNow(acc); } catch (e) {} }
+  } finally {
+    AM.busy = false;
+    if (go) { go.disabled = false; go.textContent = L('아이디 변경', 'Change ID'); }
+  }
+}
+
+async function accountPasswordGo() {
+  if (AM.busy) return;
+  const acc = currentAccount();
+  if (!acc) return;
+  if (!accountIsCloudLinked(acc)) {
+    accManageMsg(L('서버에 저장한 계정만 비밀번호를 바꿀 수 있어요.', 'Only a server account has a password to change.'), 'err');
+    return;
+  }
+  const curEl = $('#amPassCur'), newEl = $('#amPassNew'), new2El = $('#amPassNew2');
+  const cur = (curEl && curEl.value) || '';
+  const n1 = (newEl && newEl.value) || '';
+  const n2 = (new2El && new2El.value) || '';
+  if (!cur) { accManageMsg(L('현재 비밀번호를 입력해 주세요.', 'Enter your current password.'), 'err'); if (curEl) curEl.focus(); return; }
+  if (n1.length < CLOUD_PASS_MIN) { accManageMsg(L('새 비밀번호는 4자 이상이어야 해요.', 'The new password must be at least 4 characters.'), 'err'); if (newEl) newEl.focus(); return; }
+  if (n1 !== n2) { accManageMsg(L('새 비밀번호가 서로 달라요.', 'The new passwords do not match.'), 'err'); if (new2El) new2El.focus(); return; }
+  const go = $('#amPassGo');
+  AM.busy = true;
+  if (go) { go.disabled = true; go.textContent = L('바꾸는 중…', 'Changing…'); }
+  accManageMsg(L('서버에 비밀번호 변경을 요청하는 중…', 'Changing your password on the server…'), '');
+  try {
+    const r = await cloudPOST('/account/password', {
+      nick: acc.nick, token: acc.cloud.token, currentPassword: cur, newPassword: n1
+    });
+    if (!r.ok) {
+      accManageMsg(cloudErrorText(r.json, r.status), 'err');
+      if (((r.json && r.json.error) || '') === 'bad_credentials' && curEl) { try { curEl.select(); } catch (e) {} }
+      return;
+    }
+    [curEl, newEl, new2El].forEach((el) => { if (el) el.value = ''; });
+    accManageMsg(L('비밀번호를 바꿨어요. 다음부터 새 비밀번호로 로그인해요.', 'Password changed. Use the new password from now on.'), 'ok');
+    try { toast(L('비밀번호를 바꿨어요', 'Password changed'), 'good'); Sound.buy(); } catch (e) {}
+  } finally {
+    AM.busy = false;
+    if (go) { go.disabled = false; go.textContent = L('비밀번호 변경', 'Change password'); }
+  }
+}
+
+function bindAccountManageUI() {
+  const close = $('#amClose');
+  if (close) close.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeAccountManage(); });
+  const box = $('#accManage');
+  if (box) box.addEventListener('click', (e) => { if (e.target === box) closeAccountManage(); });
+  const nickGo = $('#amNickGo');
+  if (nickGo) nickGo.addEventListener('click', () => { try { Sound.init(); Sound.ui(); } catch (e) {} accountRenameGo(); });
+  const passGo = $('#amPassGo');
+  if (passGo) passGo.addEventListener('click', () => { try { Sound.init(); Sound.ui(); } catch (e) {} accountPasswordGo(); });
+  const nin = $('#amNickIn');
+  if (nin) nin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); accountRenameGo(); } });
+  const p2 = $('#amPassNew2');
+  if (p2) p2.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); accountPasswordGo(); } });
+  const link = $('#amCloudLink');
+  if (link) link.addEventListener('click', () => {
+    const acc = currentAccount();
+    if (!acc) return;
+    try { Sound.ui(); } catch (e) {}
+    closeAccountManage();
+    openCloudDialog('link', acc);
+  });
 }
 
 /* ============================================================
@@ -11797,6 +12231,11 @@ scene.add(camera);
 
 /* 높이 물리 상수 */
 const STEP_UP = 0.58;      // 이 높이까지는 걸어서 올라간다
+/* v7.33 — 경사로가 탕는 얇은 낮은 데크(두께 0.5m 이하 · 높이 1.25m 이하)는
+   옆에서도 한 번에 올라서게 한다. 예전에는 데크 옆면(0.8~1.1m)이 허리 높이의
+   보이지 않는 벽처럼 막아 경사로 옆·앞으로 지나가기가 먹혔다. */
+const LOW_DECK_TOP = 1.25;
+const stepUpFor = (c) => ((c && c.h <= 0.5 && c.maxY <= LOW_DECK_TOP) ? 1.35 : STEP_UP);
 const GRAVITY = 21.5;      // 중력
 const JUMP_V = 7.35;       // 점프 초기 속도 (≈1.25m)
 const BODY_H = 1.72;       // 머리 높이(충돌 판정)
@@ -12823,7 +13262,7 @@ const MAP_DEFS = [
 const OVERLORD_SET = ['dmk_helm', 'dmk_chest', 'dmk_greaves'];
 const OVERLORD_CHEST = 'dmk_chest';
 const STORY_STAGE_COUNT = 5;
-const STORY_CLEAR_COIN = 50;
+const STORY_CLEAR_COIN = 25;   /* v7.33 — 스테이지 클리어 보상 코인 50% (50 → 25) */
 const STORY_DEATH_COIN = -100;
 const STORY_FINAL_HP = 25200;   /* v7.27 — 18000 × 1.4 */
 
@@ -13488,7 +13927,7 @@ function resolveCircle(p, r, colliders, bounds, feetY) {
   }
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
-    if (c.maxY <= fy + STEP_UP) continue;        // 밟고 올라갈 수 있는 높이
+    if (c.maxY <= fy + stepUpFor(c)) continue;   // 밟고 올라갈 수 있는 높이 (낮은 얇은 데크는 단차로)
     if (c.minY > fy + BODY_H) continue;          // 머리 위를 지나는 구조물
     /* v7.23 — 진행 방향에 맞춰 돌린 얇은 장벽(등반 코스) */
     if (c.rotA !== undefined) { pushOutRot(p, c, r); continue; }
@@ -13527,7 +13966,7 @@ function groundHeightIn(W, x, z, feetY) {
     const c = cols[i];
     if (c.noStand) continue;                  /* v7.23 — 발판으로 밟을 수 없는 장벽(등반 코스) */
     if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
-    if (c.maxY <= fy + STEP_UP + 0.16 && c.maxY > h) h = c.maxY;
+    if (c.maxY <= fy + stepUpFor(c) + 0.16 && c.maxY > h) h = c.maxY;
   }
   return h;
 }
@@ -16763,6 +17202,7 @@ function renderHome() {
         <div class="rec">${bestLine(acc)}</div>
         <div class="accActs">
           <button class="accCloud ${cs}" title="${cs === 'on' ? '서버에 저장됨' : '서버에 저장'}${acc.cloud && acc.cloud.err === 'bad_token' ? ' · 다시 불러오기 필요' : ''}">${cloudLabel}</button>
+          <button class="accManage" title="아이디(닉네임)·비밀번호 변경">계정 관리</button>
           <button class="accLogout" title="로그아웃하고 로그인 화면으로">로그아웃</button>
         </div>
       </div>
@@ -16770,8 +17210,15 @@ function renderHome() {
     /* v7.2 — 계정 카드를 눌러도 계정이 바뀌거나 게임이 시작되지 않는다(단일 계정 홈).
        게임 시작은 아래 '게임 시작' 버튼으로만 한다. */
     card.addEventListener('click', (ev) => {
-      if (ev.target.closest('.accDel') || ev.target.closest('.accLogout') || ev.target.closest('.accCloud')) return;
+      if (ev.target.closest('.accDel') || ev.target.closest('.accLogout') || ev.target.closest('.accCloud') || ev.target.closest('.accManage')) return;
       Sound.init(); Sound.ui();
+    });
+    /* v7.33 — 계정 관리(아이디·비밀번호 변경) */
+    const manageBtn = card.querySelector('.accManage');
+    if (manageBtn) manageBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      try { Sound.init(); Sound.ui(); } catch (e) {}
+      openAccountManage();
     });
     card.querySelector('.accLogout').addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -22700,6 +23147,7 @@ function clearIntroState() {
   } catch (e) {}
 }
 function enterLobby() {
+  try { if (WSWAP.open) closeWeaponSwap(); } catch (e) {}
   /* 새 계정의 튜토리얼 질문은 유지하고, 그 외에는 닫는다 */
   try { if (!tutNeeded()) tutAskHide(); } catch (e) {}
   try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 대기장으로 나가도 오버레이·타이머가 남지 않게 */
@@ -24060,7 +24508,9 @@ const ENEMY_TYPES = {
   /* 디토네이터: 자폭병 — 달려와서 몸을 터뜨린다 (광역 피해) */
   detonator: { hp: 58, speed: 3.05, dmg: 26, atkCd: 1.0, range: 2.5, radius: 0.55, hitY: 0.95, headHeight: 1.42, headR: 0.26, color: 0xffb03a, gold: 13, money: 12, explode: 3.6 },
   /* v7.17 — 와스프 드론: 머리 위 공중을 선회·비행하며 원거리 사격하는 비행 적 */
-  drone: { hp: 66, speed: 4.4, dmg: 10, atkCd: 1.75, range: 30, radius: 0.62, hitY: 1.15, headHeight: 1.5, headR: 0.34, color: 0xffd166, glow: 0x7df9ff, ranged: true, flying: true, hover: 4.6, projColor: 0xffd166, projSpeed: 26, gold: 16, money: 15 }
+  /* v7.33 — 드론: 머리 위가 아니라 눈높이 바로 위(1.9m)에 낮게 떠서 원거리에서 사격하고,
+     제자리에 머물지 않도록 좌우 스트레이핑·사인 회피·방향 전환으로 계속 움직인다(속도 약간 하향) */
+  drone: { hp: 66, speed: 3.4, dmg: 10, atkCd: 1.9, range: 34, radius: 0.62, hitY: 1.15, headHeight: 1.5, headR: 0.34, color: 0xffd166, glow: 0x7df9ff, ranged: true, flying: true, hover: 1.9, hoverAbove: 1.5, keep: 10.5, projColor: 0xffd166, projSpeed: 24, gold: 16, money: 15 }
 };
 
 /* ---------------- ENEMIES ---------------- */
@@ -24076,7 +24526,8 @@ function spawnEnemy(typeName, atPos) {
   const gy = getGroundHeightAt(sp.x, sp.z, 0.6);
   const d = diffNow();
   const hpScale = (1 + Math.max(0, G.wave - 1) * 0.16) * d.hp;
-  const flyY = type.flying ? gy + (type.hover || 4.6) + rand(0.6, 2.2) : gy;
+  /* v7.33 — 드론은 눈높이 부근에 낮게 등장한다 */
+  const flyY = type.flying ? gy + (type.hover || 1.9) + rand(0.15, 0.85) : gy;
   const e = {
     type: typeName, pos: new THREE.Vector3(sp.x, flyY, sp.z), hp: type.hp * hpScale, maxHp: type.hp * hpScale,
     flying: !!type.flying, orbitA: rand(0, 6.28),
@@ -24410,6 +24861,7 @@ function playKillFxAt(id, pos) {
 function killEnemy(e) {
   if (!e.alive) return;
   e.alive = false;
+  try { dropEnemyMark(e); } catch (err) {}
   const type = ENEMY_TYPES[e.type] || ENEMY_TYPES.scout;
   const isBoss = !!e.boss;
   if (e.p2) { try { bossP2Reset(); } catch (err) {} }   /* v7.27 — 페이즈 2 장판·배지 정리 */
@@ -24435,7 +24887,8 @@ function killEnemy(e) {
   G.kills++;
   try { addXP(XP_KILL); } catch (err) {}
   const d = diffNow();
-  const money = Math.round((type.money + G.wave * 2) * d.money);
+  /* v7.33 — 처치 보상 코인 50% */
+  const money = coinGain(Math.round((type.money + G.wave * 2) * d.money));
   const gold = Math.round((type.gold + G.wave) * 1);
   G.gold += gold; G.runGold += gold;
   G.runMoney += money;
@@ -24605,15 +25058,37 @@ function updateFlyingEnemy(e, dt, pp) {
   const T = ENEMY_TYPES[e.type] || {};
   e.dielectric = (e.dielectric || 0) + dt;
   e.attackCd = (e.attackCd || 0) - dt;
-  const ground = getGroundHeightAt(pp.x, pp.z, pp.y + 0.5);
-  e.orbitA = (e.orbitA === undefined ? rand(0, 6.28) : e.orbitA + dt * 0.62 * (e.strafeDir || 1));
-  const R = 7.0 + Math.sin(e.dielectric * 0.55) * 2.2;
-  const tx = pp.x + Math.cos(e.orbitA) * R;
-  const tz = pp.z + Math.sin(e.orbitA) * R;
-  const ty = Math.max(ground + (T.hover || 4.6), pp.y + 4.4) + Math.sin(e.dielectric * 1.9) * 0.45;
-  e.pos.x = damp(e.pos.x, tx, 1.5, dt);
-  e.pos.z = damp(e.pos.z, tz, 1.5, dt);
-  e.pos.y = damp(e.pos.y, ty, 2.2, dt);
+  /* v7.33 — 낮게 뜬 드론의 무빙:
+     · 원거리 교전 거리(keep≈10.5m)를 유지하며 플레이어 주위를 돈다 — 붙지 않는다
+     · 좌우 스트레이핑: 방향을 주기적으로 바꾸고 바꿀 때 짧게 가속(대시)한다
+     · 사인파 회피: 원 괘도에 수직 방향으로 빠르게 흔들려 조준을 피한다
+     · 고도는 눈높이 위에서 두 주파수로 천천히 흔들린다(맞히기는 쉽게)
+     · 속도는 느리게: 괘도 각속도·대시 배율을 낮춰 날렵하되 과하지 않게 */
+  e.strafeT = (e.strafeT === undefined ? rand(1.4, 2.8) : e.strafeT - dt);
+  e.dashT = Math.max(0, (e.dashT || 0) - dt);
+  if (e.strafeT <= 0) {
+    e.strafeDir = -(e.strafeDir || 1);
+    e.strafeT = 2.1 + rand(0, 1.3);
+    e.dashT = 0.45;
+  }
+  const spin = 0.4 + Math.sin(e.dielectric * 0.7) * 0.13;
+  e.orbitA = (e.orbitA === undefined ? rand(0, 6.28) : e.orbitA + dt * spin * (e.strafeDir || 1));
+  const R = (T.keep || 10.5) + Math.sin(e.dielectric * 0.9) * 1.5;
+  /* 괘도에 수직인 빠른 흔들림(사인 회피) */
+  const weave = Math.sin(e.dielectric * 1.45) * 1.0 + Math.sin(e.dielectric * 2.7 + 0.7) * 0.35;
+  const ca = Math.cos(e.orbitA), sa = Math.sin(e.orbitA);
+  const tx = pp.x + ca * R - sa * weave;
+  const tz = pp.z + sa * R + ca * weave;
+  const groundT = getGroundHeightAt(tx, tz, e.pos.y);
+  const bob = Math.sin(e.dielectric * 1.7) * 0.22 + Math.sin(e.dielectric * 0.63 + 1.1) * 0.12;
+  const ty = Math.max(groundT + (T.hover || 1.9), pp.y + (T.hoverAbove || 1.5)) + bob;
+  /* 속도(e.speed)를 반영한 추종 계수 — 방향 전환 때만 살짝 빨라진다 */
+  const k = clamp((e.speed || 3.4) * (e.dashT > 0 ? 0.62 : 0.42), 1.0, 2.0);
+  e.pos.x = damp(e.pos.x, tx, k, dt);
+  e.pos.z = damp(e.pos.z, tz, k, dt);
+  e.pos.y = damp(e.pos.y, ty, 2.0, dt);
+  /* 맵 밖·투명 전투 경계 밖으로는 나가지 않는다 */
+  try { clampToBounds(e.pos, (e.radius || 0.6) + 0.15); } catch (err) {}
   if (e.model) {
     e.model.position.copy(e.pos);
     e.model.rotation.y = Math.atan2(-(pp.x - e.pos.x), -(pp.z - e.pos.z));
@@ -24644,6 +25119,68 @@ function updateFlyingEnemy(e, dt, pp) {
     eye.material.color.setHex(0xff3d55);
     eye.material.color.multiplyScalar(0.75 + pulse * 0.6);
   }
+}
+
+/* ============================================================
+   v7.33 — 적 위치 테두리
+   · 살아 있는 적이 적으면 1마리, 많으면 2마리를 가까운 순으로 골라
+     벽·장애물 너머에서도 보이는 발광 와이어 박스(depthTest 끔)로 표시한다.
+   ============================================================ */
+const EMARK = { geo: null, mat: null, pulse: 0 };
+function enemyMarkMat() {
+  if (!EMARK.mat) {
+    EMARK.mat = new THREE.LineBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false });
+  }
+  return EMARK.mat;
+}
+function ensureEnemyMark(e) {
+  if (e.mark) return e.mark;
+  if (!EMARK.geo) EMARK.geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+  const m = new THREE.LineSegments(EMARK.geo, enemyMarkMat());
+  m.frustumCulled = false;
+  m.renderOrder = 990;
+  m.visible = false;
+  scene.add(m);
+  e.mark = m;
+  return m;
+}
+function dropEnemyMark(e) {
+  if (!e || !e.mark) return;
+  try { scene.remove(e.mark); } catch (err) {}
+  e.mark = null;
+}
+function clearEnemyMarks() {
+  if (!G.enemies) return;
+  G.enemies.forEach((e) => dropEnemyMark(e));
+}
+function updateEnemyMarks(dt) {
+  if (G.phase !== 'playing' || !G.enemies) return;
+  EMARK.pulse = (EMARK.pulse || 0) + (dt || 0.016);
+  const pp = G.player.pos;
+  const alive = [];
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
+    if (!e.alive || e.boss) continue;
+    const dx = e.pos.x - pp.x, dz = e.pos.z - pp.z;
+    alive.push({ e: e, d: dx * dx + dz * dz });
+  }
+  /* 적 수에 비례: 4마리까지는 1마리, 그보다 많으면 2마리 */
+  const want = alive.length >= 5 ? 2 : (alive.length ? 1 : 0);
+  if (want) alive.sort((a, b) => a.d - b.d);
+  const picked = want ? alive.slice(0, want).map((x) => x.e) : [];
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i];
+    const on = picked.indexOf(e) >= 0;
+    if (!on) { if (e.mark) e.mark.visible = false; continue; }
+    const m = ensureEnemyMark(e);
+    const r = Math.max(0.55, (e.radius || 0.6) * 1.45);
+    const h = Math.max(1.3, e.headHeight || 1.6);
+    m.position.set(e.pos.x, e.pos.y + h * 0.5, e.pos.z);
+    m.scale.set(r * 2, h, r * 2);
+    m.visible = true;
+  }
+  const mat = enemyMarkMat();
+  mat.opacity = 0.55 + Math.sin(EMARK.pulse * 4.2) * 0.3;
 }
 
 function updateEnemies(dt) {
@@ -25143,6 +25680,7 @@ function updateWave(dt) {
     showBanner('웨이브 ' + G.wave + ' 클리어');
     bigMsg('다음 웨이브 준비…', 1600);
     Sound.waveClear();
+    try { maybeOpenWeaponSwap(G.wave); } catch (err) {}
     try { addXP(XP_WAVE); } catch (err) {}
     try { questBump('wavesCleared', 1); if (!G.waveHit) questBump('noDeathWaves', 1); } catch (err) {}
     G.gold += 10 + G.wave * 5;
@@ -28836,8 +29374,10 @@ function finalBossDefeated() {
   try { finalVeilClear(); } catch (err) {}
   G.kills++;
   G.score += 6000;
-  addMoney(1200);
-  G.runMoney += 1200;
+  /* v7.33 — 최종 보스 격파 보상 코인 50% (1,200 → 600) */
+  const finalCoin = coinGain(1200);
+  addMoney(finalCoin);
+  G.runMoney += finalCoin;   /* 최종 보스 격파 보상 코인 50% */
   try { addXP(XP_MATCH); } catch (err) {}
   try { playKillFxAt(accountKillFx(currentAccount()), e.pos.clone()); } catch (err) {}
   bigMsg(I18N.L('오버로드 격퇴!', 'OVERLORD DEFEATED!'), 2800);
@@ -29214,6 +29754,7 @@ function updateSurvival(dt) {
     FX.popup(playerEye().add(new THREE.Vector3(0, 0.5, 0)), '+' + (8 + wave * 3) + ' ◆', 'gold');
     if (wave % 3 === 0) spawnMedkit();
     if (wave % 5 === 0) spawnBoss();
+    try { maybeOpenWeaponSwap(wave); } catch (err) {}
   }
   const bosses = G.enemies.filter((e) => e.alive && e.boss).length;
   if (bosses >= 2) return;
@@ -32653,8 +33194,8 @@ function renderStory() {
     renderStoryCampList(acc, list);
     const foot = $('#storyFoot');
     if (foot) foot.innerHTML = I18N.L(
-      '<span>스테이지 클리어 <b>+50₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">-100₵</b></span><span>행성 5스테이지 클리어 → 다음 행성 해금</span><span>캠페인 완료 → 모자 · 몸통 · 바지 · <b class="dmkOn">???</b></span><span>진행도 ' + count + '/' + STORY_TOTAL_STAGES + '</span>',
-      '<span>Stage clear <b>+50₵</b></span><span>Death in story <b style="color:#ff7d95">-100₵</b></span><span>Clear a planet\'s 5 stages → next planet</span><span>Campaign clear → helm · chest · legs · <b class="dmkOn">???</b></span><span>Progress ' + count + '/' + STORY_TOTAL_STAGES + '</span>'
+      '<span>스테이지 클리어 <b>+' + STORY_CLEAR_COIN + '₵</b></span><span>스토리에서 사망 <b style="color:#ff7d95">' + STORY_DEATH_COIN + '₵</b></span><span>행성 5스테이지 클리어 → 다음 행성 해금</span><span>캠페인 완료 → 모자 · 몸통 · 바지 · <b class="dmkOn">???</b></span><span>진행도 ' + count + '/' + STORY_TOTAL_STAGES + '</span>',
+      '<span>Stage clear <b>+' + STORY_CLEAR_COIN + '₵</b></span><span>Death in story <b style="color:#ff7d95">' + STORY_DEATH_COIN + '₵</b></span><span>Clear a planet\'s 5 stages → next planet</span><span>Campaign clear → helm · chest · legs · <b class="dmkOn">???</b></span><span>Progress ' + count + '/' + STORY_TOTAL_STAGES + '</span>'
     );
     return;
   }
@@ -32669,8 +33210,8 @@ function renderStory() {
     const cleared = storyCampAllClear(acc, campIdx);
     const rw = storyCampRewardText(campIdx);
     foot.innerHTML = I18N.L(
-      `<span>스테이지 클리어 <b>+50₵</b></span><span>사망 <b style="color:#ff7d95">-100₵</b></span><span>이야기 보상 → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>진행도 ${n}/${total}</span>`,
-      `<span>Stage clear <b>+50₵</b></span><span>Death <b style="color:#ff7d95">-100₵</b></span><span>Story reward → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>Progress ${n}/${total}</span>`
+      `<span>스테이지 클리어 <b>+${STORY_CLEAR_COIN}₵</b></span><span>사망 <b style="color:#ff7d95">${STORY_DEATH_COIN}₵</b></span><span>이야기 보상 → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>진행도 ${n}/${total}</span>`,
+      `<span>Stage clear <b>+${STORY_CLEAR_COIN}₵</b></span><span>Death <b style="color:#ff7d95">${STORY_DEATH_COIN}₵</b></span><span>Story reward → ${rw.slot} <b class="dmkOn">${rw.name}</b></span><span>Progress ${n}/${total}</span>`
     ) + (cleared ? `<span style="color:#9dffc4">${I18N.L('이야기 완료 — 보상을 받았습니다!', 'Story complete — reward earned!')}</span>` : '');
   }
 }
@@ -32901,6 +33442,7 @@ function updateStory(dt) {
       S.breakT = 2.4;
       showBanner(I18N.L('웨이브 ' + (S.wave + 1) + ' 클리어', 'WAVE ' + (S.wave + 1) + ' CLEAR'));
       Sound.waveClear();
+      try { maybeOpenWeaponSwap(S.wave + 1); } catch (err) {}
     } else {
       storyStageClear();
     }
@@ -33378,7 +33920,7 @@ function showStoryEnd(kind, info) {
   const coin = $('#seCoin');
   if (coin) {
     coin.className = 'seCoin ' + (cleared ? 'plus' : 'minus');
-    coin.textContent = cleared ? I18N.L('스테이지 클리어 보상 +50₵', 'Stage clear reward +50₵') : I18N.L('사망 페널티 ' + (info.paid || 0) + '₵ (최소 0)', 'Death penalty ' + (info.paid || 0) + '₵ (min 0)');
+    coin.textContent = cleared ? I18N.L('스테이지 클리어 보상 +' + STORY_CLEAR_COIN + '₵', 'Stage clear reward +' + STORY_CLEAR_COIN + '₵') : I18N.L('사망 페널티 ' + (info.paid || 0) + '₵ (최소 0)', 'Death penalty ' + (info.paid || 0) + '₵ (min 0)');
   }
   /* v7.17 — 스토리 결과 화면에도 이번 판에 얻은 XP 표시 */
   const sex = $('#seXp');
@@ -33534,8 +34076,9 @@ function clearMatchEntities() {
   G.survKill = null; G.lastHitBy = null;
   G.survLives = SURV_LIVES; G.downed = false;
   try { $('#downUi').classList.remove('on'); $('#reviveUi').classList.remove('on'); $('#lifeHud').classList.remove('on'); } catch (e) {}
-  G.enemies.forEach((e) => { if (e.model) { scene.remove(e.model); disposeObject(e.model); } });
+  G.enemies.forEach((e) => { if (e.model) { scene.remove(e.model); disposeObject(e.model); } try { dropEnemyMark(e); } catch (err) {} });
   G.enemies = [];
+  try { clearEnemyMarks(); } catch (err) {}
   G.projectiles.forEach((p) => { scene.remove(p.mesh); disposeObject(p.mesh); });
   G.projectiles = [];
   try { clearAcidPools(); } catch (e) {}
@@ -33710,6 +34253,7 @@ function endRun(finished) {
 }
 function showResultScreen(finished, died) {
   if (G.phase === 'result') return;
+  try { if (WSWAP.open) closeWeaponSwap(); } catch (e) {}
   try { bossP2Reset(); } catch (e) {}   /* v7.27 — 결과 화면으로 넘어가면 페이즈 2 장판 정리 */
   G.phase = 'result';
   try { Sound.battleBgm(false); Sound.musicStop(0.5); } catch (e) {}
@@ -33722,7 +34266,8 @@ function finalizeRun(finished, died) {
   if (document.pointerLockElement) document.exitPointerLock && document.exitPointerLock();
   let earned = G.runMoney, bonus = 0, newBest = false;
   if (G.mode === 'range') {
-    earned = Math.round((G.score / 18) * diffNow().money);
+    /* v7.33 — 사격장 보상 코인 50% */
+    earned = coinGain(Math.round((G.score / 18) * diffNow().money));
     addMoney(earned);
     G.runMoney += earned;
     if (G.score > (acc.best.range.score || 0) && G.score > 0) { acc.best.range.score = G.score; newBest = true; }
@@ -33942,6 +34487,93 @@ function hitmarker(kind) {
 }
 function showRotateHint(on) {
   $('#rotateHint').classList.toggle('show', !!on);
+}
+
+/* ============================================================
+   v7.33 — 5웨이브마다 무기 교체 (사격장·대전 제외)
+   · 웨이브 모드(배틀·서바이벌·스토리)에서 5·10·15… 웨이브를 마치면
+     보유한 다른 총을 골라 바로 바꿔 들 수 있다(건너뛰기 가능).
+   · 창이 열려 있는 동안 updateGame 이 멈춰 웨이브 타이머와 적도 멈춘다.
+   ============================================================ */
+const WSWAP = { open: false, lastWave: -1, list: [] };
+function weaponSwapEligible() {
+  return G.phase === 'playing' && isWaveMode() && G.mode !== 'range' && !isDuel();
+}
+function weaponSwapPool() {
+  const acc = currentAccount();
+  if (!acc) return [];
+  const cur = (G.weapon && G.weapon.id) || 'ar';
+  return allWeapons().filter((w) => w && w.id !== cur && (acc.owned || []).indexOf(w.id) >= 0 && canUseWeapon(acc, w));
+}
+function renderWeaponSwap(wave) {
+  const grid = $('#wsGrid');
+  if (!grid) return;
+  const cur = G.weapon || weaponById('ar');
+  const curEl = $('#wsCur');
+  if (curEl) curEl.textContent = I18N.L('지금 무기 · ' + cur.name, 'Now equipped · ' + (weaponEn(cur.id) || cur.name));
+  const sub = $('#wsSub');
+  if (sub) sub.textContent = I18N.L('웨이브 ' + (wave || G.wave) + ' · 다른 총으로 바꾸거나 그냥 이어서 갈 수 있어요', 'Wave ' + (wave || G.wave) + ' · swap to another weapon or keep going');
+  grid.innerHTML = '';
+  WSWAP.list.forEach((w) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wsCard';
+    b.dataset.wid = w.id;
+    b.innerHTML = '<b>' + escapeHTML(I18N.L(w.name, weaponEn(w.id) || w.name)) + '</b>' +
+      '<small>' + escapeHTML(I18N.T(w.tag || '')) + '</small>' +
+      '<span class="wsStat">DMG ' + (w.dmg || 0) + ' · RPM ' + (w.rpm || 0) + '</span>';
+    b.addEventListener('click', () => pickWeaponSwap(w.id));
+    grid.appendChild(b);
+  });
+}
+function maybeOpenWeaponSwap(wave) {
+  const wv = Math.round(Number(wave) || 0);
+  if (!wv || wv % 5 !== 0) return false;
+  if (WSWAP.open || WSWAP.lastWave === wv) return false;
+  if (!weaponSwapEligible()) return false;
+  const pool = weaponSwapPool();
+  if (!pool.length) return false;
+  WSWAP.lastWave = wv;
+  WSWAP.list = pool;
+  renderWeaponSwap(wv);
+  WSWAP.open = true;
+  const box = $('#wSwap');
+  if (box) box.classList.remove('hidden');
+  if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeWeaponSwap() {
+  WSWAP.open = false;
+  const box = $('#wSwap');
+  if (box) box.classList.add('hidden');
+  if (G.phase === 'playing' && !TOUCH && !NO_LOCK) {
+    try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {}
+  }
+}
+function pickWeaponSwap(id) {
+  const w = weaponById(id);
+  const acc = currentAccount();
+  if (!w || !acc) { closeWeaponSwap(); return false; }
+  acc.equipped = id;
+  try { saveDB(); } catch (e) {}
+  G.weapon = w;
+  try { buildWeaponRig(); } catch (e) {}
+  G.ammo = w.mag; G.reloading = false; G.burstLeft = 0; G.fireConsumed = false;
+  try { updateHUD(); } catch (e) {}
+  try { Sound.upgrade(); } catch (e) {}
+  try { toast(I18N.L('무기를 바꿨어요 · ' + w.name, 'Weapon swapped · ' + (weaponEn(id) || w.name)), 'good'); } catch (e) {}
+  closeWeaponSwap();
+  return true;
+}
+function skipWeaponSwap() {
+  try { Sound.ui(); } catch (e) {}
+  closeWeaponSwap();
+  return true;
+}
+function bindWeaponSwapUI() {
+  const skip = $('#wsSkip');
+  if (skip) skip.addEventListener('click', skipWeaponSwap);
 }
 
 /* ---------------- UPGRADES ---------------- */
@@ -34384,6 +35016,8 @@ function bindInput() {
   $('#resultLobbyBtn').addEventListener('click', () => { $('#result').classList.add('hidden'); enterLobby(); });
   $('#resultAccountBtn').addEventListener('click', () => { $('#result').classList.add('hidden'); enterHome(); });
   bindCloudUI();
+  try { bindAccountManageUI(); } catch (e) { console.warn('[account manage]', e); }
+  try { bindWeaponSwapUI(); } catch (e) { console.warn('[weapon swap]', e); }
   const hp = $('#homePlayBtn'); if (hp) hp.addEventListener('click', () => playFromHome());
   /* 철문 연출은 화면을 탭하면 건너뛴다 */
   const gw = $('#gateWrap');
@@ -34534,8 +35168,10 @@ function bindSettingsUI() {
   $$('#setLangSeg button').forEach((b) => b.addEventListener('click', () => {
     const want = b.dataset.setlang === 'ko' ? 'ko' : 'en';
     try { Sound.init(); } catch (e) {}
-    if (I18N.lang !== want) I18N.setLang(want);
+    /* v7.33 — 언어를 실제로 바꿨을 때만 그 계정 설정의 시각(at)을 올린다 */
+    if (I18N.lang !== want) { SETTINGS.settingsAt = Date.now(); I18N.setLang(want); }
     else renderSettings();
+    try { saveSettings(); cloudScheduleSave(); } catch (e) {}
     try { Sound.ui(); } catch (e) {}
   }));
   /* v7.11 — 음소거: 바깥 스피커 버튼을 대신하는 유일한 소리 켜기/끄기 */
@@ -34584,7 +35220,11 @@ function bindSettingsUI() {
     if (G.phase === 'playing') { try { togglePause(); } catch (e) {} }
     openSettings();
   });
-  window.addEventListener('spacefps:lang', () => { try { renderSettings(); renderVersionBanner(); } catch (e) {} });
+  window.addEventListener('spacefps:lang', () => {
+    try { renderSettings(); renderVersionBanner(); } catch (e) {}
+    /* v7.33 — 언어도 계정별 설정이라 바뀔 때마다 이 계정에 남긴다(기본 at 은 건드리지 않음) */
+    try { saveSettings(); } catch (e) {}
+  });
 }
 
 
@@ -34713,8 +35353,8 @@ function tutAskShow() {
   if (!el) return false;
   const t = $('#taTitle'), b = $('#taBody'), s = $('#tutAskStart'), k = $('#tutAskSkip');
   if (t) t.textContent = I18N.L('튜토리얼을 진행할까요?', 'Start the tutorial?');
-  if (b) b.textContent = I18N.L('실제 전투 맵에서 조작법을 익히고, 대기실 안내까지 받아요. (약 2분 · 완료 보너스 +100₵)',
-    'Learn the controls on a real battle map, then tour the lobby. (about 2 min · +100₵ bonus)');
+  if (b) b.textContent = I18N.L('실제 전투 맵에서 조작법을 익히고, 대기실 안내까지 받아요. (약 2분 · 완료 보너스 +' + coinGain(100) + '₵)',
+    'Learn the controls on a real battle map, then tour the lobby. (about 2 min · +' + coinGain(100) + '₵ bonus)');
   if (s) s.textContent = I18N.L('시작하기', 'START');
   if (k) k.textContent = I18N.L('건너뛰기', 'SKIP');
   el.classList.remove('hidden');
@@ -35013,7 +35653,7 @@ function tutFinish(skipped) {
   try { document.body.classList.remove('tutUiTour'); } catch (e) {}
   if (acc) {
     acc.tutorialDone = true;
-    if (!skipped) acc.money = Math.max(0, (Number(acc.money) || 0) + 100);
+    if (!skipped) acc.money = Math.max(0, (Number(acc.money) || 0) + coinGain(100));   /* v7.33 — 튜토리얼 보너스 코인 50% */
     try { saveDB(); } catch (e) {}
     try { cloudSaveNow(acc); } catch (e) {}
   }
@@ -35021,7 +35661,7 @@ function tutFinish(skipped) {
   applyTutLocks();
   if (G.phase !== 'lobby' && G.phase !== 'home') { try { enterLobby(); } catch (e) {} }
   try { toast(skipped ? I18N.L('튜토리얼을 건너뛰었어요 — 스토리·미션 해금', 'Tutorial skipped — story & missions unlocked')
-    : I18N.L('튜토리얼 완료! 보너스 +100₵', 'Tutorial complete! +100₵ bonus'), skipped ? 'warn' : 'good'); } catch (e) {}
+    : I18N.L('튜토리얼 완료! 보너스 +' + coinGain(100) + '₵', 'Tutorial complete! +' + coinGain(100) + '₵ bonus'), skipped ? 'warn' : 'good'); } catch (e) {}
   if (!skipped) { try { Sound.buy(); } catch (e) {} }
   try { renderHome(); } catch (e) {}
   try { renderLobby(); } catch (e) {}
@@ -35220,7 +35860,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.32';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.33';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -35334,6 +35974,8 @@ function updateWorldAnim(dt, t) {
 let lastFrame = 0, gameTime = 0;
 function updateGame(dt) {
   if (G.phase !== 'playing') return;
+  /* v7.33 — 5웨이브 무기 교체 창이 열려 있으면 경기 시간이 흐르지 않는다 */
+  if (WSWAP.open) return;
   try { arenaWallTick(dt); } catch (e) {}   /* v7.32 — 큰 맵 투명 전투 경계 */
   try { tutGameTick(dt); } catch (e) {}
   G.input.use = !!(keys['KeyE'] || keys['KeyF'] || G.touchUse);
@@ -35367,6 +36009,7 @@ function updateGame(dt) {
   updateAcidPools(dt);
   updateProjectiles(dt);
   updateTargets(dt);
+  try { updateEnemyMarks(dt); } catch (e) {}
   updateWave(dt);
   if (G.mode === 'survival') {
     updateSurvival(dt);
@@ -35701,7 +36344,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.32',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.33',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -36118,7 +36761,7 @@ window.__fps = {
         if (Math.abs(gy - topH) > 0.75) issues.push('ramp-top-gap:' + (gy - topH).toFixed(2));
       }
       let ticks = 0;
-      const run = (sec) => { let l = Math.min(sec, 12); while (l > 0 && (G.phase === 'playing' || G.phase === 'dying')) { if (G.phase === 'playing') updateGame(1 / 60); else updateDeath(1 / 60); l -= 1 / 60; ticks++; } };
+      const run = (sec) => { let l = Math.min(sec, 12); while (l > 0 && (G.phase === 'playing' || G.phase === 'dying')) { if (G.phase === 'playing') { updateGame(1 / 60); if (WSWAP.open) skipWeaponSwap(); } else updateDeath(1 / 60); l -= 1 / 60; ticks++; } };
       run(1.0);
       if (!Number.isFinite(G.player.pos.y)) issues.push('y-nan-after-run');
       if (mode === 'range') {
@@ -37392,6 +38035,35 @@ window.__fps = {
     }
     return { map: G.mapId, n: world.colliders.length, invisible: inv.length, list: inv.slice(0, 40), meshes: boxes.length };
   },
+  /* v7.33 — 경사로 주변 투명 벽 점검용 */
+  rampInfo() {
+    if (!world) return null;
+    const ramps = (world.ramps || []).map((r) => ({
+      minX: +r.minX.toFixed(2), maxX: +r.maxX.toFixed(2), minZ: +r.minZ.toFixed(2), maxZ: +r.maxZ.toFixed(2),
+      visMinX: +r.visMinX.toFixed(2), visMaxX: +r.visMaxX.toFixed(2), visMinZ: +r.visMinZ.toFixed(2), visMaxZ: +r.visMaxZ.toFixed(2),
+      axis: r.axis, dir: r.dir, hLow: r.hLow, hHigh: r.hHigh, width: r.width
+    }));
+    const boxes = [];
+    world.group.updateMatrixWorld(true);
+    world.group.traverse((o) => { if (o.isMesh && o.geometry && o.visible) boxes.push(new THREE.Box3().setFromObject(o)); });
+    const near = [];
+    ramps.forEach((r, i) => {
+      const pad = 1.1;
+      world.colliders.forEach((c, j) => {
+        if (c.maxX < r.minX - pad || c.minX > r.maxX + pad || c.maxZ < r.minZ - pad || c.minZ > r.maxZ + pad) return;
+        let cover = 0;
+        for (let k = 0; k < boxes.length; k++) {
+          const b = boxes[k];
+          const ox = Math.min(c.maxX, b.max.x) - Math.max(c.minX, b.min.x);
+          const oz = Math.min(c.maxZ, b.max.z) - Math.max(c.minZ, b.min.z);
+          const oy = Math.min(c.maxY, b.max.y) - Math.max(c.minY, b.min.y);
+          if (ox > 0.12 && oz > 0.12 && oy > 0.1) { cover++; if (cover > 3) break; }
+        }
+        near.push({ ramp: i, ci: j, x: +c.cx.toFixed(2), z: +c.cz.toFixed(2), w: +c.w.toFixed(2), d: +c.d.toFixed(2), y0: +c.minY.toFixed(2), y1: +c.maxY.toFixed(2), walk: !!c.walkable, covered: cover > 0 });
+      });
+    });
+    return { map: G.mapId, ramps, near };
+  },
   nearColliders(x, z, r) {
     if (!world) return [];
     return world.colliders.filter((c) => c.maxX > x - r && c.minX < x + r && c.maxZ > z - r && c.minZ < z + r)
@@ -37953,6 +38625,116 @@ window.__fps = {
   setTime(sec) { G.timeLeft = sec; },
   setGold(n) { G.gold = n; updateHUD(); return G.gold; },
   setMoney(n) { if (!currentAccount()) return 0; currentAccount().money = n; saveDB(); updateWalletHUD(); renderLobby(); return n; },
+  /* ---- v7.33 계정별 설정 · 아이디/비밀번호 변경 검증용 ---- */
+  accountSettings() {
+    const a = currentAccount();
+    let muted = null; try { muted = !!Sound.muted; } catch (e) {}
+    return {
+      nick: a ? a.nick : null, id: a ? a.id : null, money: a ? a.money : 0, cloud: !!(a && a.cloud && a.cloud.token),
+      live: { bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec, sens: G.sens, muted: muted, lang: I18N.lang, at: SETTINGS.settingsAt },
+      stored: (a && a.settings) ? Object.assign({}, a.settings) : null,
+      accounts: DB.accounts.map((x) => ({ id: x.id, nick: x.nick, settings: (x && x.settings) ? Object.assign({}, x.settings) : null }))
+    };
+  },
+  applySetting(o) { const r = this.settings(o); return { r: r, state: this.accountSettings() }; },
+  switchAccount(id) { const ok = selectAccount(id); return { ok: ok, state: this.accountSettings() }; },
+  openAccountManage() { openAccountManage(); return this.accountSettings(); },
+  renameAccount(nick) {
+    const el = $('#amNickIn'); if (el) el.value = nick;
+    return accountRenameGo().then(() => ({ nick: currentAccount() ? currentAccount().nick : null, msg: (($('#amMsg') || {}).textContent || ''), cls: (($('#amMsg') || {}).className || '') }));
+  },
+  changePassword(cur, next, next2) {
+    const a = $('#amPassCur'), b = $('#amPassNew'), c = $('#amPassNew2');
+    const v2 = (next2 === undefined ? next : next2);
+    if (a) a.value = cur == null ? '' : cur;
+    if (b) b.value = next == null ? '' : next;
+    if (c) c.value = v2 == null ? '' : v2;
+    return accountPasswordGo().then(() => ({ msg: (($('#amMsg') || {}).textContent || ''), cls: (($('#amMsg') || {}).className || '') }));
+  },
+  /* ---- v7.33 5웨이브 무기 교체 · 적 테두리 검증용 ---- */
+  weaponSwap(o) {
+    if (o && typeof o.wave === 'number') maybeOpenWeaponSwap(o.wave);
+    const box = $('#wSwap');
+    const cards = $$('#wsGrid .wsCard');
+    return {
+      open: !!WSWAP.open, visible: !!(box && !box.classList.contains('hidden')),
+      lastWave: WSWAP.lastWave, wave: G.wave, mode: G.mode,
+      list: cards.map((c) => c.dataset.wid), weapon: G.weapon ? G.weapon.id : null,
+      ammo: G.ammo, title: $('#wsCur') ? $('#wsCur').textContent : ''
+    };
+  },
+  weaponInfo(id) { const w = weaponById(id); return { id: w.id, name: w.name, dmg: w.dmg, rpm: w.rpm, mag: w.mag }; },
+  weaponSwapPick(id) { const r = pickWeaponSwap(id); return { ok: r, state: this.weaponSwap() }; },
+  weaponSwapSkip() { const r = skipWeaponSwap(); return { ok: r, state: this.weaponSwap() }; },
+  marks() {
+    const live = G.enemies.filter((e) => e.alive && e.mark && e.mark.visible);
+    return {
+      alive: G.enemies.filter((e) => e.alive && !e.boss).length,
+      marked: live.length,
+      types: live.map((e) => e.type),
+      ys: live.map((e) => +e.pos.y.toFixed(2)),
+      depthTest: EMARK.mat ? EMARK.mat.depthTest : null
+    };
+  },
+  traceMove(x, z, yaw, sec) {
+    G.player.pos.set(x, getGroundHeightAt(x, z, 6), z);
+    G.player.vy = 0; G.player.grounded = true;
+    G.player.yaw = yaw;
+    const saved = JSON.parse(JSON.stringify(G.input));
+    G.input.f = true; G.input.joyX = 0; G.input.joyZ = 0;
+    const out = [];
+    let left = Math.min(sec || 1.2, 4);
+    while (left > 0) {
+      updateGame(1 / 60); left -= 1 / 60;
+      out.push({ x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2) });
+    }
+    G.input.f = false;
+    Object.assign(G.input, saved);
+    return { early: out[Math.floor(out.length / 6)] || out[0], mid: out[Math.floor(out.length / 2)], end: out[out.length - 1], n: out.length };
+  },
+  /* 경사로 앞·옆으로 걸어가 막힘이 있는지 확인하는 도보 프로브 */
+  walkTo(x, z, tx, tz, sec) {
+    const y = getGroundHeightAt(x, z, 6);
+    G.player.pos.set(x, y, z);
+    G.player.vy = 0; G.player.grounded = true;
+    /* 이 게임의 전진 방향은 (-sin yaw, -cos yaw) — 목표를 바라보는 yaw */
+    G.player.yaw = Math.atan2(x - tx, z - tz);
+    const before = { x: G.player.pos.x, z: G.player.pos.z, d: Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z) };
+    const saved = JSON.parse(JSON.stringify(G.input));
+    G.input.f = true; G.input.b = false; G.input.l = false; G.input.r = false;
+    G.input.joyX = 0; G.input.joyZ = 0;
+    /* 방향 보정: 0.15초 걸어 보고 목표에서 멀어지면 시선을 180° 돌린다 */
+    {
+      const d0 = Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z);
+      let probe = 0.15;
+      while (probe > 0) { updateGame(1 / 60); probe -= 1 / 60; }
+      if (Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z) > d0 + 0.05) G.player.yaw += Math.PI;
+    }
+    let left = Math.min(sec || 1.5, 6), dt = 1 / 60;
+    let reached = false;
+    while (left > 0) {
+      updateGame(dt); left -= dt;
+      if (Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z) < 0.55) { reached = true; break; }
+    }
+    G.input.f = false;
+    Object.assign(G.input, saved);
+    return {
+      before: before, reached: reached,
+      after: { x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2), d: +Math.hypot(tx - G.player.pos.x, tz - G.player.pos.z).toFixed(2) }
+    };
+  },
+  droneInfo(type) {
+    const out = [];
+    G.enemies.forEach((e) => {
+      if (!e.alive || (type && e.type !== type)) return;
+      out.push({ type: e.type, x: +e.pos.x.toFixed(2), y: +e.pos.y.toFixed(2), z: +e.pos.z.toFixed(2), speed: e.speed, flying: !!e.flying });
+    });
+    const T = ENEMY_TYPES.drone || {};
+    return { drones: out, hover: T.hover, keep: T.keep, hoverAbove: T.hoverAbove, range: T.range, speed: T.speed, player: { x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2) } };
+  },
+  coinTest() {
+    return { rate: COIN_RATE, xpKill: XP_KILL, storyClear: STORY_CLEAR_COIN, storyDeath: STORY_DEATH_COIN, att: ATT_REWARDS.map((r) => r.coin), levelBonus25: coinGain(25 * 50), tutorial: coinGain(100), day7Bonus: coinGain(400), finalBoss: coinGain(1200), missions: QUEST_DEFS.map((d) => ({ id: d.id, coin: d.coin })) };
+  },
   addMoney(n) { return addMoney(n); },
   quality(q) { applyQuality(q); SETTINGS.quality = q; saveSettings(); return currentQuality; },
   hud() {
@@ -38336,6 +39118,7 @@ window.__fps = {
       if (typeof o.bgm === 'number') { SETTINGS.bgm = clamp(Math.round(o.bgm), 0, 100); const el = $('#setBgm'); if (el) el.value = SETTINGS.bgm; }
       if (typeof o.sfx === 'number') { SETTINGS.sfx = clamp(Math.round(o.sfx), 0, 100); const el = $('#setSfx'); if (el) el.value = SETTINGS.sfx; }
       if (typeof o.quality === 'string') { applyQuality(o.quality); SETTINGS.quality = currentQuality; }
+      if (typeof o.sens === 'number') { SETTINGS.sens = clamp(o.sens, 0.4, 2.2); try { G.sens = SETTINGS.sens; } catch (e) {} const el = $('#sens2'); if (el) el.value = SETTINGS.sens; }
       if (typeof o.lowSpec === 'boolean' || o.lowSpec === 'ultra') setLowSpecMode(o.lowSpec);
       if (typeof o.lang === 'string') I18N.setLang(o.lang === 'ko' ? 'ko' : 'en');
       if (typeof o.mute === 'boolean') { try { Sound.init(); Sound.setMuted(!!o.mute); } catch (e) {} }

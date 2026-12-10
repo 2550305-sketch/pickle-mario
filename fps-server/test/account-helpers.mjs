@@ -48,6 +48,12 @@ export function makeFakeSql() {
       return cursor([]);
     }
 
+    if ((m = /^UPDATE accounts SET salt = \?, pass_hash = \?, updated_at = \? WHERE nick_key = \?$/i.exec(q))) {
+      const row = db.accounts.find((r) => r.nick_key === params[3]);
+      if (row) { row.salt = params[0]; row.pass_hash = params[1]; row.updated_at = params[2]; }
+      return cursor([]);
+    }
+
     throw new Error('fake sql: 지원하지 않는 쿼리 — ' + q);
   };
 
