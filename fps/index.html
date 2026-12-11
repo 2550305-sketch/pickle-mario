@@ -615,10 +615,7 @@
   .startInfo .line1{font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fd4f0;}
   .startInfo .line3{font-size:10.5px;color:#8fb6d8;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .startInfo .line2{font-size:13px;font-weight:900;color:#eafcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
-  #startBtn{flex:none;padding:14px 30px;border-radius:14px;border:1px solid rgba(56,232,255,.75);background:linear-gradient(135deg,#1fb6e0,#0d6ea8 60%,#8a2b73);
-    color:#fff;font-size:17px;font-weight:900;letter-spacing:.05em;cursor:pointer;box-shadow:0 10px 34px rgba(18,140,200,.45),0 0 30px rgba(56,232,255,.2);}
-  #startBtn:active{transform:scale(.98);}
-  #startBtn.battle{background:linear-gradient(135deg,#ff3d7f,#a01a52 60%,#4a1a8a);box-shadow:0 10px 34px rgba(255,61,127,.4),0 0 30px rgba(255,61,127,.2);border-color:rgba(255,61,127,.8);}
+  /* v7.36 — 하단 출격 버튼(#startBtn) 삭제: 출격은 3D 로비 발판(E)·자동 카운트다운으로 한다 */
 
   /* ---------- PAUSE / RESULT ---------- */
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:6px 0 4px;}
@@ -917,7 +914,6 @@
     .stageGap{display:none;}
     .mobileStage{height:190px;pointer-events:none;border-radius:14px;overflow:hidden;}
     .lobbyBottom{position:fixed;}
-    #startBtn{padding:12px 20px;font-size:15px;}
     .lobbyTop{position:fixed;}
     .accList{grid-template-columns:1fr;}
   }
@@ -936,7 +932,6 @@
     h1{font-size:clamp(30px,7vw,44px);} .tag{margin:6px 0 12px;font-size:11px;}
     .lobbyBody{top:calc(54px + var(--st));bottom:calc(74px + var(--sb));}
     .lobbyBottom{padding-bottom:calc(8px + var(--sb));}
-    #startBtn{padding:10px 20px;font-size:14px;}
     body.touch .upBtn{width:118px;padding:5px 7px;}
   }
   /* ================= 화면 확대(줌)·화면 밀림 방지 ================= */
@@ -980,7 +975,7 @@
   body.touch .colBar{display:flex;}
   body.touch #lobby{overflow:hidden;align-items:stretch;pointer-events:none;}
   body.touch #lobby .lobbyTop,body.touch #lobby .lobbyBottom,body.touch #lobby .lobbyCol,
-  body.touch #lobby #startBtn,body.touch #lobby .accChip,body.touch #lobby .topChip{pointer-events:auto;}
+  body.touch #lobby .accChip,body.touch #lobby .topChip{pointer-events:auto;}
   body.touch #mapChip{display:none;}
   body.touch .lobbyBody{display:block;position:static;padding:0;pointer-events:none;}
   body.touch #lobbyMenu{
@@ -1222,12 +1217,11 @@
     .startInfo .line2{font-size:11.5px;}
     .startInfo .line3{display:none;}
     .startInfo .creditLine{display:none;}
-    #startBtn{padding:9px 18px;font-size:13px;border-radius:11px;}
     #lobbyHint{bottom:calc(58px + var(--sb));}
     #lobbyNet{top:calc(46px + var(--st));bottom:auto;right:calc(20px + var(--sr));}
   }
   @media (max-height: 400px) and (orientation: landscape){
-    #startBtn{padding:8px 14px;font-size:12px;}
+    .lobbyBottom{gap:5px;}
   }
   /* ============================================================
      v7.7 — iOS 자동 확대(줌) 방지
@@ -2099,7 +2093,6 @@ body.touch #closetBtn{padding:8px 12px}
     html body #poseView,html body #kfxView{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
     html body #confirm{padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l) !important;}
     html body #result .resBox,html body #pause .box{max-width:calc(100vw - var(--edge-l) - var(--edge-r));}
-    #startBtn{flex:none;}
     /* 짧은 가로 화면: 홈의 크레딧 줄을 숨겨 시작 버튼·그래픽 칩까지 스크롤 없이 한 화면에 */
     @media (max-height:460px) and (orientation:landscape){
       html body #home .creditBadge{display:none !important;}
@@ -3051,7 +3044,6 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <span class="cbTxt"><b>옷장</b><small>WARDROBE</small></span>
       </span>
     </button>
-    <button id="startBtn">출격 ▸</button>
   </div>
   <div id="lobbyRoomTag"></div>
   <div id="lobbyNet"><i></i><span id="lobbyNetTxt">친구 기다리는 중</span><button id="lobbyNetBtn">대기실</button><button id="lobbyPublicBtn" title="공용 대기장으로 돌아가기">공용 대기장</button></div>
@@ -12976,6 +12968,8 @@ function applyQuality(q) {
   try {
     if (typeof lobbyWorldGroup !== 'undefined' && lobbyWorldGroup && LB && LB.decor) LB.decor.visible = !lowSpecOn();
   } catch (e) {}
+  /* v7.36 — 숨긴 장식의 충돌 박스도 함께 끄고, 다시 켜면 원래대로 되돌린다 */
+  try { syncDecorColliders(); } catch (e) {}
   /* v7.21 — 초저사양: 재질·배경 단순화 (켜고 끌 때마다 원상복구 가능) */
   try { applyUltraLook(ultraOn()); } catch (e) {}
   /* v7.23 — 초저사양: 부유 파티클 숨기김·그림자 자동 생신 정지 */
@@ -17982,9 +17976,11 @@ function renderLobby() {
   const descMode = modeLabelOf(G.mode) + (isDuel() ? ' ' + dopt.label : '');
   $('#startDesc').textContent = `${descMode} · ${mapById(G.mapId).short} · ${diffLabel} · ${wpn.name}`;
   const sb = $('#startBtn');
-  sb.textContent = G.mode === 'range' ? '사격 시작 ▸' : G.mode === 'online_duel' ? '온라인 대기실 ▸' : '출격 ▸';
-  sb.classList.toggle('battle', G.mode === 'battle');
-  sb.classList.toggle('duel', isDuel());
+  if (sb) {
+    sb.textContent = G.mode === 'range' ? '사격 시작 ▸' : G.mode === 'online_duel' ? '온라인 대기실 ▸' : '출격 ▸';
+    sb.classList.toggle('battle', G.mode === 'battle');
+    sb.classList.toggle('duel', isDuel());
+  }
 }
 
 /* ---------------- 언어 전환 시 화면·3D 간판 다시 그리기 ---------------- */
@@ -19672,6 +19668,7 @@ function openMatchSetup(pad) {
   if (MS.open || !pad) return false;
   const acc = currentAccount();
   if (!acc) return false;
+  try { resetTouch36('match-setup'); } catch (e) {}
   resetCountdown(true);
   MS.open = true; MS.kind = pad.kind; MS.pad = pad;
   MS.map = G.mapId; MS.weapon = acc.equipped || (acc.owned && acc.owned[0]) || 'ar';
@@ -20398,6 +20395,26 @@ function buildDummy(d, parent) {
 const DECO_MATS = {};
 /* v7.9 — 대기장 방 장식 전용 그룹: 저사양 모드에서 이 그룹만 통째로 숨긴다 */
 const decoParent = () => (typeof LB !== 'undefined' && LB && LB.decor) ? LB.decor : LB.g;
+/* v7.36 — 장식 충돌도 같이 숨긴다: 화면에서 사라진 화분·벤치·소파에 보이지 않는 벽이 남지 않게.
+   장식이 만든 충돌 박스는 decor 표시를 달아 두고, 저사양 모드에서 목록에서 빼 두었다가
+   다시 켜면 그대로 되돌린다. */
+function addDecoCollider(x, z, w, h, d, y0) {
+  addCollider(LB.W.colliders, x, z, w, h, d, y0);
+  const c = LB.W.colliders[LB.W.colliders.length - 1];
+  if (c) c.decor = true;
+  return c;
+}
+function syncDecorColliders() {
+  if (typeof LB === 'undefined' || !LB || !LB.W || !Array.isArray(LB.W.colliders)) return 0;
+  const cols = LB.W.colliders;
+  if (!Array.isArray(LB.decorCols)) LB.decorCols = [];
+  for (let i = cols.length - 1; i >= 0; i--) {
+    const c = cols[i];
+    if (c && c.decor) { LB.decorCols.push(c); cols.splice(i, 1); }
+  }
+  if (!lowSpecOn()) { for (let i = 0; i < LB.decorCols.length; i++) cols.push(LB.decorCols[i]); LB.decorCols.length = 0; }
+  return cols.length;
+}
 function decoMat(key, color, opt) {
   if (DECO_MATS[key]) return DECO_MATS[key];
   opt = opt || {};
@@ -20420,7 +20437,7 @@ function decoPlant(x, z, sc) {
     const m = new THREE.Mesh(new THREE.ConeGeometry(r * sc, 0.8 * sc, 9), leaf);
     m.position.set(dx * sc, y * sc, dz * sc); m.rotation.z = (dx || 0) * 0.5; g.add(m);
   });
-  addCollider(LB.W.colliders, x, z, 0.8 * sc, 2.0 * sc, 0.8 * sc);
+  addDecoCollider(x, z, 0.8 * sc, 2.0 * sc, 0.8 * sc);
 }
 function decoGlobe(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
@@ -20431,7 +20448,7 @@ function decoGlobe(x, z) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 14), new THREE.MeshStandardMaterial({ color: 0x123246, metalness: 0.5, roughness: 0.35, emissive: 0x38e8ff, emissiveIntensity: 0.5, wireframe: true }));
   ball.position.y = 1.42; g.add(ball);
   const glow = glowSprite(0x38e8ff, 1.5, 0.35); glow.position.y = 1.42; g.add(glow);
-  addCollider(LB.W.colliders, x, z, 1.2, 1.9, 1.2);
+  addDecoCollider(x, z, 1.2, 1.9, 1.2);
 }
 function decoBench(x, z, rotY) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0; decoParent().add(g);
@@ -20440,7 +20457,7 @@ function decoBench(x, z, rotY) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.62), wood); seat.position.y = 0.48; g.add(seat);
   const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1), wood); back.position.set(0, 0.86, -0.28); g.add(back);
   [-0.85, 0.85].forEach((dx) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.5), metal); leg.position.set(dx, 0.24, 0); g.add(leg); });
-  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2.2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.2, Math.abs(Math.sin(rotY || 0)) * 2.2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
+  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.2, Math.abs(Math.sin(rotY || 0)) * 2.2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
 }
 function decoLamp(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
@@ -20449,7 +20466,7 @@ function decoLamp(x, z) {
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 14, 1, true), decoMat('lampShade', 0xffc04d, { metal: 0.45, rough: 0.4, emissive: 0xffc04d, ei: 0.5 }));
   shade.position.y = 2.34; g.add(shade);
   const glow = glowSprite(0xffd9a0, 1.1, 0.55); glow.position.y = 2.28; g.add(glow);
-  addCollider(LB.W.colliders, x, z, 0.16, 2.4, 0.16);
+  addDecoCollider(x, z, 0.16, 2.4, 0.16);
 }
 function decoBanner(text, x, y, z, rotY, color, w) {
   const s = neonSign(text, color, { w: w || 5.2, size: 110 });
@@ -20485,7 +20502,7 @@ function decoTrophyCase(x, z, rotY, color) {
   const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.05), MAT.glow(0xfff0cf, 0.85));
   lampBar.position.set(0, 2.12, 0.12); g.add(lampBar);
   const glow = glowSprite(color, 1.5, 0.16); glow.position.set(0, 1.25, -0.05); g.add(glow);
-  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2.1 + Math.abs(Math.sin(rotY || 0)) * 0.6, 2.3, Math.abs(Math.sin(rotY || 0)) * 2.1 + Math.abs(Math.cos(rotY || 0)) * 0.6);
+  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.1 + Math.abs(Math.sin(rotY || 0)) * 0.6, 2.3, Math.abs(Math.sin(rotY || 0)) * 2.1 + Math.abs(Math.cos(rotY || 0)) * 0.6);
 }
 function decoSofa(x, z, rotY, color) {
   color = color || 0x38e8ff;
@@ -20501,7 +20518,7 @@ function decoSofa(x, z, rotY, color) {
   }
   const t = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 20), decoMat('tableTop', 0x3a4655, { metal: 0.5, rough: 0.4 }));
   t.position.set(0, 0.5, 1.2); g.add(t); const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 10), MAT.metal(0x2b3742, 0.6, 0.45)); tp.position.set(0, 0.25, 1.2); g.add(tp);
-  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2.7 + Math.abs(Math.sin(rotY || 0)) * 1.0, 1.5, Math.abs(Math.sin(rotY || 0)) * 2.7 + Math.abs(Math.cos(rotY || 0)) * 1.0);
+  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.7 + Math.abs(Math.sin(rotY || 0)) * 1.0, 1.5, Math.abs(Math.sin(rotY || 0)) * 2.7 + Math.abs(Math.cos(rotY || 0)) * 1.0);
 }
 function decoCrates(x, z, n, scale) {
   scale = scale || 1;
@@ -20512,7 +20529,7 @@ function decoCrates(x, z, n, scale) {
     const cr = boxMesh(s, s, s, mat);
     const ox = (i % 2) * (s * 0.85), oz = Math.floor(i / 2) * (s * 0.8);
     cr.position.set(x + ox, s / 2 + (i === 2 ? s : 0), z + oz); cr.rotation.y = (i % 3) * 0.3; decoParent().add(cr);
-    addCollider(LB.W.colliders, x + ox, z + oz, s, s, s);
+    addDecoCollider(x + ox, z + oz, s, s, s);
   }
 }
 function decoWeaponStand(x, z, rotY, ids) {
@@ -20528,7 +20545,7 @@ function decoWeaponStand(x, z, rotY, ids) {
     g.add(m);
   });
   const glow = glowSprite(0xffcf5c, 1.5, 0.18); glow.position.set(0, 0.5, 0); g.add(glow);
-  addCollider(LB.W.colliders, x, z, Math.abs(Math.cos(rotY || 0)) * 2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.0, Math.abs(Math.sin(rotY || 0)) * 2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
+  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.0, Math.abs(Math.sin(rotY || 0)) * 2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
 }
 function decoPoster(x, y, z, rotY, color, text) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; decoParent().add(g);
@@ -20554,7 +20571,7 @@ function decoHoloPod(x, z, color, kind) {
   const glow = glowSprite(color, 2.0, 0.3); glow.position.y = 1.25; g.add(glow);
   const light = new THREE.PointLight(color, 12, 7, 2); light.position.y = 1.2; g.add(light);
   LB.decoSpin = LB.decoSpin || []; LB.decoSpin.push({ obj: inner, spd: 0.6 + (x % 5) * 0.05, y0: 1.25, off: x });
-  addCollider(LB.W.colliders, x, z, 1.0, 1.0, 1.0);
+  addDecoCollider(x, z, 1.0, 1.0, 1.0);
 }
 function decoWaterCooler(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
@@ -20562,7 +20579,7 @@ function decoWaterCooler(x, z) {
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.55, metalness: 0.2, roughness: 0.1 }));
   bottle.position.y = 1.4; g.add(bottle);
   const tap = boxMesh(0.14, 0.08, 0.12, MAT.glow(0x38e8ff, 0.6)); tap.position.set(0, 0.82, 0.28); g.add(tap);
-  addCollider(LB.W.colliders, x, z, 0.7, 1.7, 0.6);
+  addDecoCollider(x, z, 0.7, 1.7, 0.6);
 }
 function decoCone(x, z, color) {
   const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
@@ -20677,6 +20694,7 @@ function buildLobbyWorld() {
   /* v7.7 — 재생성 때 이전 간판 스프라이트 참조가 쌓이지 않게(메모리 누수 방지) */
   scriptTagRefs.length = 0;
   W.colliders.length = 0; W.ramps.length = 0;
+  LB.decorCols = [];
   W.def.bounds = { x: 63.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
   lobbyPads = []; lobbyZone = null; adminShrine = null; wardrobeBooth = null; feedbackBooth = null;
@@ -21797,6 +21815,7 @@ function closeLobbyPanels() {
 }
 function openLobbyPanel(name) {
   if (WR.open) closeWardrobe();
+  try { resetTouch36('lobby-panel'); } catch (e) {}
   resetCountdown(true);   // 패널을 열면 발판 자동 출격을 멈춘다
   document.body.classList.remove('panel-menu', 'panel-shop');
   document.body.classList.add('panel-' + name);
@@ -22579,6 +22598,7 @@ function renderWardrobe() {
 }
 function openWardrobe(slot) {
   if (!currentAccount()) return false;
+  try { resetTouch36('wardrobe'); } catch (e) {}
   if (slot && (OUTFIT_SLOTS.some((s) => s.id === slot) || slot === 'killfx')) WR.slot = slot;
   WR.open = true;
   resetCountdown(true);   // 발판 카운트다운 중 옷장을 열면 자동 출격을 멈춘다
@@ -23756,6 +23776,7 @@ function updateIntro(dt) {
 /* ---------------- STATE CHANGES ---------------- */
 function enterHome() {
   try { tutAskHide(); } catch (e) {}
+  try { resetTouch36('enter-home'); } catch (e) {}
   try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 홈으로 나가도 오버레이가 남지 않게 */
   G.phase = 'home';
   /* 홈으로 나가도 다른 사람 대기장에 내 아바타가 남지 않게 */
@@ -23791,6 +23812,7 @@ function clearIntroState() {
 }
 function enterLobby() {
   try { if (WSWAP.open) closeWeaponSwap(); } catch (e) {}
+  try { WSWAP.pending = 0; resetTouch36('enter-lobby'); } catch (e) {}
   /* 새 계정의 튜토리얼 질문은 유지하고, 그 외에는 닫는다 */
   try { if (!tutNeeded()) tutAskHide(); } catch (e) {}
   try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 대기장으로 나가도 오버레이·타이머가 남지 않게 */
@@ -26857,6 +26879,8 @@ function spawnBoss() {
 function startBossCutscene(e) {
   const def = e.theme;
   const intro = (bossForMap(G.mapId).intro) || { kind: 'holo', dur: 3.6, sub: '', tag: 'BOSS' };
+  /* v7.36 — 컷신이 시작되면 조이스틱을 놓는다(컷신 동안 HUD·터치 UI 는 숨고 이동도 잠긴다) */
+  try { resetTouch36('boss-cutscene'); } catch (err) {}
   G.cut = { active: true, t: 0, dur: intro.dur, e, intro, kind: intro.kind, start: { x: e.pos.x, y: e.pos.y, z: e.pos.z } };
   if (e.bar) e.bar.visible = false;   /* 컷신 중에는 머리 위 HP 바를 숨긴다 (상단 보스 HUD가 대신) */
   const c = G.cut;
@@ -34808,6 +34832,8 @@ function clearMatchEntities() {
   G.cut = null;
   G.spec = null;
   try { clearSpectate(); } catch (e) {}
+  WSWAP.pending = 0;
+  try { resetTouch36('match-clear'); } catch (e) {}
   try { document.body.classList.remove('cutOn'); } catch (e) {}
   try { $('#bossIntro').classList.remove('on'); $('#biWrap').classList.remove('show'); } catch (e) {}
   try {
@@ -34999,6 +35025,7 @@ function endRun(finished) {
 function showResultScreen(finished, died) {
   if (G.phase === 'result') return;
   try { if (WSWAP.open) closeWeaponSwap(); } catch (e) {}
+  try { resetTouch36('result'); } catch (e) {}
   try { bossP2Reset(); } catch (e) {}   /* v7.27 — 결과 화면으로 넘어가면 페이즈 2 장판 정리 */
   G.phase = 'result';
   try { Sound.battleBgm(false); Sound.musicStop(0.5); } catch (e) {}
@@ -35240,7 +35267,7 @@ function showRotateHint(on) {
      보유한 다른 총을 골라 바로 바꿔 들 수 있다(건너뛰기 가능).
    · 창이 열려 있는 동안 updateGame 이 멈춰 웨이브 타이머와 적도 멈춘다.
    ============================================================ */
-const WSWAP = { open: false, lastWave: -1, list: [] };
+const WSWAP = { open: false, lastWave: -1, list: [], pending: 0 };
 function weaponSwapEligible() {
   return G.phase === 'playing' && isWaveMode() && G.mode !== 'range' && !isDuel();
 }
@@ -35276,6 +35303,9 @@ function maybeOpenWeaponSwap(wave) {
   if (!wv || wv % 5 !== 0) return false;
   if (WSWAP.open || WSWAP.lastWave === wv) return false;
   if (!weaponSwapEligible()) return false;
+  /* v7.36 — 보스 등장 컷신과 겹치면 컷신이 멈춘 채 HUD·터치 UI 가 숨어 버렸다.
+     컷신이 끝난 뒤에 열도록 미뤄 둔다(updateGame → finishBossCutscene 뒤에 열림). */
+  if (G.cut && G.cut.active) { WSWAP.pending = wv; return false; }
   const pool = weaponSwapPool();
   if (!pool.length) return false;
   WSWAP.lastWave = wv;
@@ -35285,13 +35315,23 @@ function maybeOpenWeaponSwap(wave) {
   const box = $('#wSwap');
   if (box) box.classList.remove('hidden');
   if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+  /* v7.36 — 창이 게임 화면을 덮는 순간 조이스틱·발사 입력을 놓아 준다 */
+  try { resetTouch36('weapon-swap-open'); } catch (err) {}
   try { Sound.ui(); } catch (e) {}
   return true;
+}
+/* v7.36 — 미뤄 둔 무기 교체 창 (보스 컷신이 끝난 뒤 호출) */
+function openPendingWeaponSwap() {
+  if (!WSWAP.pending) return false;
+  const wv = WSWAP.pending;
+  WSWAP.pending = 0;
+  return maybeOpenWeaponSwap(wv);
 }
 function closeWeaponSwap() {
   WSWAP.open = false;
   const box = $('#wSwap');
   if (box) box.classList.add('hidden');
+  try { resetTouch36('weapon-swap-close'); } catch (err) {}
   if (G.phase === 'playing' && !TOUCH && !NO_LOCK) {
     try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {}
   }
@@ -35368,6 +35408,7 @@ function shakeUpgrade(sel) {
 function togglePause(force) {
   if (G.phase === 'playing' && force !== false) {
     G.phase = 'paused';
+    try { resetTouch36('pause-open'); } catch (err) {}
     $('#pause').classList.remove('hidden');
     $('#pauseStats').innerHTML = isDuel() ? `
       <div class="stat"><div class="k">모드</div><div class="v">${G.duel ? G.duel.label : ''}</div></div>
@@ -35390,6 +35431,7 @@ function togglePause(force) {
     try { Sound.bossBgmPause(true); } catch (e) {}
   } else if (G.phase === 'paused' && force !== true) {
     G.phase = 'playing';
+    try { resetTouch36('pause-close'); } catch (err) {}
     $('#pause').classList.add('hidden');
     try { Sound.bossBgmPause(false); } catch (e) {}
     if (!TOUCH && !NO_LOCK) { try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {} }
@@ -35552,6 +35594,27 @@ function bindInput() {
   const touchMap = new Map();
   const stickBase = $('#stickBase'), stickKnob = $('#stickKnob');
   let stick = null;
+  /* v7.36 — 조이스틱 손가락 상태 기록: 놓침 복구·검증용 */
+  const STICKDBG = { id: null, why: '', at: 0, down: 0 };
+  /* 조이스틱을 놓는다 — 어느 경로로 놓였든 이동 입력과 손잡이 위치를 반드시 함께 되돌린다 */
+  const releaseStick = (why) => {
+    const had = !!stick;
+    stick = null;
+    STICKDBG.id = null; STICKDBG.why = why || 'release';
+    STICKDBG.at = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    G.input.joyX = 0; G.input.joyZ = 0;
+    lobbyInput.joyX = 0; lobbyInput.joyZ = 0;
+    try { stickBase.classList.remove('on'); stickKnob.style.left = '50%'; stickKnob.style.top = '50%'; } catch (e) {}
+    return had;
+  };
+  const takeStick = (id, x, y) => {
+    stick = { id: id, x: x, y: y };
+    STICKDBG.id = id; STICKDBG.down = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    touchMap.set(id, { kind: 'stick' });
+    stickBase.classList.add('on');
+    stickBase.style.left = x + 'px'; stickBase.style.top = y + 'px';
+    stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
+  };
   const setJoy = (dx, dy) => {
     const max = 56;
     const d = Math.hypot(dx, dy);
@@ -35572,11 +35635,7 @@ function bindInput() {
       if (e.pointerType !== 'mouse') {
         /* 왼쪽 45%에서 조이스틱이 비어 있으면 이 손가락이 조이스틱을 잡는다 */
         if (leftZone && stick === null) {
-          stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
-          touchMap.set(e.pointerId, { kind: 'stick' });
-          stickBase.classList.add('on');
-          stickBase.style.left = e.clientX + 'px'; stickBase.style.top = e.clientY + 'px';
-          stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
+          takeStick(e.pointerId, e.clientX, e.clientY);
           canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
           return;
         }
@@ -35590,8 +35649,7 @@ function bindInput() {
       stickBase.style.left = e.clientX + 'px'; stickBase.style.top = e.clientY + 'px';
       stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
       if (leftZone) {
-        stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        touchMap.set(e.pointerId, { kind: 'stick' });
+        takeStick(e.pointerId, e.clientX, e.clientY);
       } else {
         touchMap.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY });
         stickBase.classList.remove('on');
@@ -35601,15 +35659,17 @@ function bindInput() {
     }
     if (G.phase !== 'playing' || e.pointerType === 'mouse') return;
     Sound.init();
+    /* v7.36 — 보스 등장 컷신 중에는 조이스틱·시선을 받지 않는다(화면이 연출로 덮여 있다) */
+    if (G.cut && G.cut.active) return;
     const leftZone = e.clientX < window.innerWidth * 0.45;
     /* v7.32 — 이미 조이스틱을 잡은 손가락이 있으면 두 번째 손가락은 절대 조이스틱을 빼었지 않는다.
        (예전에는 왼쪽 아래에 둘째 손가락이 닿으면 조이스틱 기준점이 바뀌어 첫 손가락 이동이 튀었다) */
+    if (stick && stick.id !== e.pointerId && !livePointers.has(stick.id)) {
+      /* v7.36 — 앞 손가락의 pointerup/pointercancel 을 놓쳤을 때: 살아 있지 않은 손가락이면 버리고 새 손가락이 이어받는다 */
+      releaseStick('stale-takeover');
+    }
     if (leftZone && e.clientY > window.innerHeight * 0.35 && stick === null) {
-      stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      touchMap.set(e.pointerId, { kind: 'stick' });
-      stickBase.classList.add('on');
-      stickBase.style.left = e.clientX + 'px'; stickBase.style.top = e.clientY + 'px';
-      stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
+      takeStick(e.pointerId, e.clientX, e.clientY);
     } else {
       touchMap.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY });
     }
@@ -35633,15 +35693,27 @@ function bindInput() {
   });
   const endPointer = (e) => {
     touchMap.delete(e.pointerId);
-    if (stick && e.pointerId === stick.id) {
-      stick = null; G.input.joyX = 0; G.input.joyZ = 0;
-      lobbyInput.joyX = 0; lobbyInput.joyZ = 0;
-      stickBase.classList.remove('on');
-      stickKnob.style.left = '50%'; stickKnob.style.top = '50%';
-    }
+    if (stick && e.pointerId === stick.id) releaseStick('pointer-end');
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  /* v7.36 — 캔버스가 아닌 곳(패널·버튼·브라우저 제스처)에서 손가락이 떨어져도 조이스틱이 묶이지 않게.
+     window 캡처 단계는 대상 요소와 상관없이 모든 포인터를 받으므로, 살아 있는 손가락 목록을
+     여기서 직접 관리한다. 조이스틱을 잡은 손가락이 이미 떠난 상태라면 새 터치가 바로 이어받는다. */
+  const livePointers = new Set();
+  window.addEventListener('pointerdown', (e) => { livePointers.add(e.pointerId); }, true);
+  const dropPointer = (why) => (e) => {
+    livePointers.delete(e.pointerId);
+    if (stick && e.pointerId === stick.id) releaseStick(why);
+  };
+  window.addEventListener('pointerup', dropPointer('window-up'), true);
+  window.addEventListener('pointercancel', dropPointer('window-cancel'), true);
+  /* 손가락이 하나도 남지 않았다면 조이스틱은 반드시 놓인 상태다 (터치 이벤트는 window 까지 올라온다).
+     phase 전환·모달·컷신으로 pointerup 을 놓쳐도 다음 터치에 조이스틱이 되살아난다. */
+  window.addEventListener('touchend', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('all-fingers-up'); } }, { passive: true, capture: true });
+  window.addEventListener('touchcancel', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('touch-cancel'); } }, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) try { resetTouchInput('hidden'); } catch (err) {} });
+  window.addEventListener('blur', () => { try { resetTouchInput('blur'); } catch (err) {} });
 
   /* v7.32 — 오른쪽 버튼(발사·점프·슬라이드·재장전·줌)을 누른 채 손가락을 밀어도 시선 회전이 끊기지 않게.
      버튼의 누름 상태는 그대로 두고, 그 손가락의 이동은 '드래그 시선'으로 함께 계산한다. */
@@ -35670,6 +35742,28 @@ function bindInput() {
   window.addEventListener('pointermove', holdLookMove);
   window.addEventListener('pointerup', (e) => holdLook.delete(e.pointerId));
   window.addEventListener('pointercancel', (e) => holdLook.delete(e.pointerId));
+
+  /* v7.36 — 화면·상태가 바뀔 때 터치 입력 상태를 통째로 되돌린다.
+     (웨이브 전환·보스 컷신·일시정지·결과 화면·패널 열기처럼 캔버스가 가려지는 순간에
+      손가락을 놓치면 조이스틱이 묶여 이후 터치가 전부 시선 회전으로만 처리되던 문제) */
+  function resetTouchInput(why) {
+    try { touchMap.clear(); } catch (e) {}
+    try { holdLook.clear(); } catch (e) {}
+    releaseStick(why || 'reset');
+    try { G.input.fire = false; G.input.jump = false; G.input.slide = false; G.input.f = 0; G.input.b = 0; G.input.l = 0; G.input.r = 0; } catch (e) {}
+    try { lobbyInput.jump = false; } catch (e) {}
+    return true;
+  }
+  window.__resetTouchInput36 = resetTouchInput;
+  window.__touchState36 = () => ({
+    stick: stick ? { id: stick.id, x: Math.round(stick.x), y: Math.round(stick.y) } : null,
+    touches: touchMap.size, live: livePointers.size,
+    joy: [+(G.input.joyX || 0).toFixed(2), +(G.input.joyZ || 0).toFixed(2)],
+    lobbyJoy: [+(lobbyInput.joyX || 0).toFixed(2), +(lobbyInput.joyZ || 0).toFixed(2)],
+    knob: stickBase.classList.contains('on'), why: STICKDBG.why,
+    phase: G.phase, cut: !!(G.cut && G.cut.active), wswap: !!WSWAP.open,
+    touchUI: $('#touchUI') ? getComputedStyle($('#touchUI')).visibility : null
+  });
 
   const bindHold = (sel, on, off) => {
     const el = $(sel);
@@ -35775,7 +35869,8 @@ function bindInput() {
   $$('#diffSeg .segBtn').forEach((b) => b.addEventListener('click', () => {
     G.diff = b.dataset.diff; Sound.ui(); renderLobby();
   }));
-  $('#startBtn').addEventListener('click', () => startGame());
+  const startBtnEl = $('#startBtn');
+  if (startBtnEl) startBtnEl.addEventListener('click', () => startGame());
   $('#accChip').addEventListener('click', () => { Sound.ui(); enterHome(); });
   $('#pauseBtn').addEventListener('click', () => togglePause());
   $('#resumeBtn').addEventListener('click', () => togglePause(false));
@@ -35804,6 +35899,12 @@ function bindInput() {
   $('#upHp').addEventListener('click', () => buyHpUpgrade());
   $('#sens2').addEventListener('input', (e) => { G.sens = parseFloat(e.target.value); SETTINGS.sens = G.sens; saveSettings(); });
   $('#sens2').value = G.sens;
+}
+/* v7.36 — 화면이 바뀌는 지점에서 터치 입력(조이스틱·시선·발사)을 확실히 놓아 준다.
+   (손가락을 놓칠 수 있는 순간: 웨이브 전환·보스 컷신·무기 교체 창·일시정지·결과·패널 열기) */
+function resetTouch36(why) {
+  try { if (typeof window !== 'undefined' && window.__resetTouchInput36) window.__resetTouchInput36(why); } catch (e) {}
+  return true;
 }
 /* v7.11 — 소리·화질·언어 버튼은 설정 창으로 통합 (바깥 화면에 두지 않는다) */
 
@@ -35917,6 +36018,7 @@ function renderSettings() {
 }
 function openSettings() {
   try { LOWTIP.hidden = true; refreshLowSpecTip(); } catch (e) {}
+  try { resetTouch36('settings'); } catch (e) {}
   const box = $('#settings');
   if (!box) return;
   SET_OPEN = true;
@@ -36906,7 +37008,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.35';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.36';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -37020,7 +37122,18 @@ function updateWorldAnim(dt, t) {
 let lastFrame = 0, gameTime = 0;
 function updateGame(dt) {
   if (G.phase !== 'playing') return;
-  /* v7.33 — 5웨이브 무기 교체 창이 열려 있으면 경기 시간이 흐르지 않는다 */
+  /* v7.36 — 보스 컷신이 먼저다: 무기 교체 창이 열려 있어도 컷신은 계속 진행한다.
+     (예전에는 WSWAP.open 이 먼저 return 해서 컷신이 t=0 에 멈춘 채 body.cutOn 이 남고,
+      HUD·터치 UI(조이스틱)가 숨겨진 채 게임이 멈춘 것처럼 보였다 — 서바이벌 15웨이브) */
+  if (G.cut && G.cut.active) {
+    try { arenaWallTick(dt); } catch (e) {}
+    G.input.use = !!(keys['KeyE'] || keys['KeyF'] || G.touchUse);
+    updateBossCutscene(dt);
+    updateHUD();
+    /* 컷신이 끝났고 미뤄 둔 무기 교체 창이 있으면 바로 이어서 연다 */
+    if (!(G.cut && G.cut.active) && WSWAP.pending) { try { openPendingWeaponSwap(); } catch (e) {} }
+    return;
+  }
   if (WSWAP.open) return;
   try { arenaWallTick(dt); } catch (e) {}   /* v7.32 — 큰 맵 투명 전투 경계 */
   try { tutGameTick(dt); } catch (e) {}
@@ -37396,7 +37509,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.35',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.36',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -37459,9 +37572,22 @@ window.__fps = {
   },
   /* v7.20 검증용 — 저사양 모드 토글 */
   lowSpec20(on) { try { setLowSpec(!!on); return lowSpecOn(); } catch (e) { return { error: String(e) }; } },
+  /* v7.36 검증용 — 조이스틱 입력 상태·로비 장식 충돌 동기화 */
+  touch36() { return (typeof window.__touchState36 === 'function') ? window.__touchState36() : null; },
+  decorCols36() {
+    const cols = (typeof LB !== 'undefined' && LB && LB.W) ? LB.W.colliders : null;
+    const parked = (typeof LB !== 'undefined' && LB && Array.isArray(LB.decorCols)) ? LB.decorCols : [];
+    const active = cols ? cols.filter((c) => c && c.decor) : [];
+    const pick = (active.length ? active : parked).slice(0, 40).map((c) => [+c.cx.toFixed(2), +c.cz.toFixed(2)]);
+    return {
+      lowSpec: lowSpecOn(), ultra: ultraOn(),
+      decorHidden: (typeof LB !== 'undefined' && LB && LB.decor) ? !LB.decor.visible : null,
+      total: cols ? cols.length : -1,
+      decorActive: active.length, decorParked: parked.length, centers: pick
+    };
+  },
   /* v7.21 검증용 — 저사양 3단계('off' · 'low' · 'ultra') */
-  lowSpec21(mode) {
-    try {
+  lowSpec21(mode) {    try {
       setLowSpecMode(mode === 'ultra' ? 'ultra' : (mode === 'low' || mode === true) ? 'low' : 'off');
       const Q = qualitySpec();
       return { mode: SETTINGS.lowSpec, ultra: ultraOn(), low: lowSpecOn(), dpr: Q.dpr, shadow: Q.shadow, pixelRatio: renderer.getPixelRatio(), env: !!scene.environment };
