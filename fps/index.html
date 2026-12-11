@@ -9441,6 +9441,8 @@ function cloudAccountData(acc) {
     kills: acc.kills || 0,
     plays: acc.plays || 0,
     tutorialDone: acc.tutorialDone === true ? true : (acc.tutorialDone === false ? false : undefined),
+    /* v7.37 — 발판 안내 경로를 아직 보여 줄지(pending) 이미 끝났는지(done) */
+    padGuide: acc.padGuide === 'done' ? 'done' : (acc.padGuide === 'pending' ? 'pending' : undefined),
     xp: accountXp(acc),
     level: accountLevel(acc),
     created: acc.created || Date.now(),
@@ -9478,6 +9480,11 @@ function cloudApplyData(acc, data) {
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
   /* v7.14 — 서버에 저장된 튜토리얼 완료 여부 */
   try { if (typeof data.tutorialDone === 'boolean') acc.tutorialDone = data.tutorialDone; } catch (e) {}
+  /* v7.37 — 발판 안내 상태: 다른 기기에서 이미 지나갔으면(done) 되살리지 않는다 */
+  try {
+    if (data.padGuide === 'done') acc.padGuide = 'done';
+    else if (data.padGuide === 'pending' && acc.padGuide !== 'done') acc.padGuide = 'pending';
+  } catch (e) {}
   /* v7.12 — 서버에 저장된 출석·미션 진행도 합치기 */
   try { if (data.quest) questCloudApply(acc, data.quest); } catch (e) {}
   /* v7.13 — 서버에 저장된 스토리 진행도 합치기 */
@@ -19325,6 +19332,199 @@ function buildDuelsHall() {
   MULTI_PAD_POS.forEach((p, i) => buildMultiPad(i, p.x, p.z, p.mode));
 }
 
+/* ============================================================
+   v7.37 — 튜토리얼을 마친 뒤 '처음 한 번만' 보여 주는 발판 안내 경로
+     · 신규 계정이 튜토리얼을 마치면(건너뛰기 포함) acc.padGuide = 'pending'
+     · 스폰 지점 → 대전 홀 입구 문 → 입구에서 가장 가까운 솔로 발판(solo-3)까지
+       바닥 발광 셰브론(>)이 발판 쪽으로 흐르고, 발판 위에는 화살표 + 짧은 안내판이 뜬다
+     · 플레이어가 매치 발판에 올라서거나 매치를 시작하면 'done' 으로 바뀌어 다시는 안 나온다
+     · 기존 계정은 이 필드가 없어(undefined) 절대 뜨지 않는다
+     · 저사양·초저사양에서도 보여야 하므로 장식 그룹(LB.decor)이 아니라 LB.g 에 넣는다
+   ============================================================ */
+const PAD_GUIDE = {
+  active: false, grp: null, chevrons: [], arrow: null, banner: null, halo: null,
+  t: 0, targetId: 'solo-3', bannerTex: null, why: ''
+};
+/* 스폰(0, 11.6)에서 실제로 걸어갈 수 있는 동선 — 중앙 홀 → 대전 홀 문 → 발판 칸 앞 → 발판
+   왼쪽(솔로 발판 2)은 대기장 '매치 발판' 패널에 가려 화살표·배너가 안 보여서
+   화면 오른쪽으로 이어지는 솔로 발판 3을 목표로 잡았다(거리는 같다). */
+const PAD_GUIDE_PATH = [
+  [1.9, 9.9], [1.2, 7.2], [0.4, 4.4], [0, 1.0], [0, -5.0], [0, -11.0], [0, -15.9],
+  [0, -17.05], [6.7, -17.05], [6.7, -18.35]
+];
+function padGuideTargetPad() {
+  return lobbyPads.find((p) => p.kind === 'solo' && p.id === PAD_GUIDE.targetId) || null;
+}
+/* 바닥 셰브론은 투명 데칼 대신 '빛나는 막대 두 개'로 만든다.
+   투명 평면은 멀리서 바닥에 묻히거나 깊이 정밀도가 낮은 기기에서 사라져서,
+   불투명 지오메트리로 바닥에 박아 넣은 안내등처럼 보이게 한다. */
+const PAD_GUIDE_COL_DIM = new THREE.Color(0x4fd6f2);
+const PAD_GUIDE_COL_HOT = new THREE.Color(0xffffff);
+function padGuideChevronMesh(mat) {
+  const g = new THREE.Group();
+  /* 어두운 받침 — 밝은 바닥 위에서도 화살표 형태가 또렷하게 보이도록 */
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.024, 1.16), new THREE.MeshBasicMaterial({ color: 0x061a24 }));
+  base.position.y = 0.036;
+  g.add(base);
+  const geo = new THREE.BoxGeometry(0.27, 0.08, 1.14);
+  const L = new THREE.Mesh(geo, mat);
+  L.position.set(-0.33, 0.078, -0.02); L.rotation.y = -0.66;
+  const R = new THREE.Mesh(geo, mat);
+  R.position.set(0.33, 0.078, -0.02); R.rotation.y = 0.66;
+  g.add(L); g.add(R);
+  return g;
+}
+function padGuideArrowTex() {
+  /* 발판 위에 떠 있는 아래 방향 화살표 */
+  const W = 256, H = 320, cv = mkCv(W, H), c = cv.getContext('2d');
+  c.clearRect(0, 0, W, H);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const chev = (w, col, blur) => {
+    c.shadowColor = col; c.shadowBlur = blur; c.strokeStyle = col; c.lineWidth = w;
+    c.beginPath(); c.moveTo(50, 90); c.lineTo(128, 196); c.lineTo(206, 90); c.stroke();
+  };
+  chev(44, 'rgba(56,232,255,.5)', 40);
+  chev(27, 'rgba(140,248,255,.92)', 22);
+  chev(14, '#f2feff', 8);
+  return texFrom(cv);
+}
+function padGuideBannerTex() {
+  const W = 1024, H = 320, cv = mkCv(W, H), c = cv.getContext('2d');
+  c.clearRect(0, 0, W, H);
+  const col = '#38e8ff';
+  c.fillStyle = 'rgba(5,12,20,.9)'; rr(c, 8, 8, W - 16, H - 16, 34); c.fill();
+  c.strokeStyle = col; c.lineWidth = 6; c.globalAlpha = 0.85;
+  rr(c, 8, 8, W - 16, H - 16, 34); c.stroke(); c.globalAlpha = 1;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = col; c.shadowBlur = 26;
+  c.fillStyle = col; c.font = '900 104px ' + NEON_FONT;
+  c.fillText(I18N.L('이쪽으로!', 'THIS WAY!'), W / 2, 108);
+  c.shadowBlur = 0;
+  c.fillStyle = '#dff8ff'; c.font = '800 60px Arial, sans-serif';
+  c.fillText(I18N.L('솔로 발판 · 5초 서 있으면 시작', 'SOLO PAD · stand 5s to start'), W / 2, 224);
+  return texFrom(cv);
+}
+function buildPadGuide() {
+  const grp = new THREE.Group();
+  grp.name = 'padGuide37';
+  grp.visible = false;
+  LB.g.add(grp);
+  PAD_GUIDE.grp = grp; PAD_GUIDE.active = false;
+  PAD_GUIDE.chevrons = []; PAD_GUIDE.arrow = null; PAD_GUIDE.banner = null; PAD_GUIDE.halo = null;
+  const SPACING = 1.6;
+  for (let i = 0; i < PAD_GUIDE_PATH.length - 1; i++) {
+    const a = PAD_GUIDE_PATH[i], b = PAD_GUIDE_PATH[i + 1];
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    const n = Math.max(1, Math.round(len / SPACING));
+    const yaw = Math.atan2(-dx / len, -dz / len);
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n;
+      const holder = new THREE.Group();
+      holder.position.set(a[0] + dx * u, 0.02, a[1] + dz * u);
+      holder.rotation.y = yaw;
+      const mat = new THREE.MeshBasicMaterial({ color: 0x2a92b0 });
+      const ch = padGuideChevronMesh(mat);
+      holder.add(ch);
+      grp.add(holder);
+      PAD_GUIDE.chevrons.push({ holder: holder, mat: mat });
+    }
+  }
+  const pad = padGuideTargetPad();
+  if (pad) {
+    /* 스프라이트 대신 카메라를 따라 도는 판(plane) — 대기장 씬에서 스프라이트가 화면에 안 잡히는 경우가 있어 메시로 처리한다 */
+    const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.3), new THREE.MeshBasicMaterial({
+      map: padGuideArrowTex(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide
+    }));
+    arrow.position.set(pad.x, 3.0, pad.z);
+    grp.add(arrow);
+    PAD_GUIDE.arrow = arrow;
+    const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.86, 48), new THREE.MeshBasicMaterial({
+      color: 0x38e8ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.set(pad.x, 0.2, pad.z);
+    grp.add(halo);
+    PAD_GUIDE.halo = halo;
+    const btex = padGuideBannerTex();
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.38), new THREE.MeshBasicMaterial({
+      map: btex, transparent: true, depthWrite: false, side: THREE.DoubleSide
+    }));
+    banner.position.set(pad.x, 4.55, pad.z);
+    grp.add(banner);
+    PAD_GUIDE.banner = banner; PAD_GUIDE.bannerTex = btex;
+  }
+  return grp;
+}
+function padGuideRelabel() {
+  if (!PAD_GUIDE.banner) return;
+  const t = padGuideBannerTex();
+  PAD_GUIDE.banner.material.map = t;
+  PAD_GUIDE.banner.material.needsUpdate = true;
+  PAD_GUIDE.bannerTex = t;
+}
+window.addEventListener('spacefps:lang', () => { try { padGuideRelabel(); } catch (e) {} });
+function padGuideWanted() {
+  const acc = currentAccount();
+  if (!acc || acc.padGuide !== 'pending') return false;
+  if (G.phase !== 'lobby') return false;
+  if (TUT.active || (TUT.phase && TUT.phase !== 'idle')) return false;   /* 훈련 중에는 안내를 잠시 숨긴다 */
+  return true;
+}
+function padGuideShow() {
+  if (!PAD_GUIDE.grp) return false;
+  PAD_GUIDE.active = true;
+  PAD_GUIDE.t = 0;
+  PAD_GUIDE.grp.visible = true;
+  try { padGuideRelabel(); } catch (e) {}
+  return true;
+}
+function padGuideHide() {
+  PAD_GUIDE.active = false;
+  if (PAD_GUIDE.grp) PAD_GUIDE.grp.visible = false;
+}
+/* 발판에 올라섰거나 매치를 시작했을 때 — 이 계정에서는 다시는 안내를 띄우지 않는다 */
+function padGuideConsume(why) {
+  const acc = currentAccount();
+  if (!acc || acc.padGuide !== 'pending') return false;
+  acc.padGuide = 'done';
+  PAD_GUIDE.why = why || '';
+  try { saveDB(); } catch (e) {}
+  padGuideHide();
+  return true;
+}
+function padGuideTick(dt, t) {
+  if (!PAD_GUIDE.grp) return;
+  if (!padGuideWanted()) { if (PAD_GUIDE.active) padGuideHide(); return; }
+  if (!PAD_GUIDE.active) padGuideShow();
+  /* 도착 판정 — 솔로/다인용 매치 발판 어디든 올라서면 안내는 끝난다 */
+  if (lobbyZone && (lobbyZone.kind === 'solo' || lobbyZone.kind === 'multi')) { padGuideConsume('pad-' + (lobbyZone.id || lobbyZone.kind)); return; }
+  const vis = !TRAIN.inside && !GATE.active && !MS.open;
+  PAD_GUIDE.grp.visible = vis;
+  if (!vis) return;
+  PAD_GUIDE.t += dt || 0;
+  const tm = PAD_GUIDE.t;
+  const n = PAD_GUIDE.chevrons.length;
+  for (let i = 0; i < n; i++) {
+    const c = PAD_GUIDE.chevrons[i];
+    const k = 0.5 + 0.5 * Math.sin(tm * 3.1 - i * 0.62);
+    c.mat.color.copy(PAD_GUIDE_COL_DIM).lerp(PAD_GUIDE_COL_HOT, k);
+    c.holder.scale.setScalar(0.96 + k * 0.08);
+  }
+  if (PAD_GUIDE.arrow) {
+    PAD_GUIDE.arrow.position.y = 3.0 + Math.sin(tm * 2.2) * 0.22;
+    PAD_GUIDE.arrow.material.opacity = 0.72 + Math.abs(Math.sin(tm * 2.2)) * 0.28;
+    PAD_GUIDE.arrow.quaternion.copy(lobbyCamera.quaternion);
+  }
+  if (PAD_GUIDE.halo) PAD_GUIDE.halo.material.opacity = 0.26 + Math.abs(Math.sin(tm * 1.8)) * 0.3;
+  if (PAD_GUIDE.banner) {
+    PAD_GUIDE.banner.position.y = 4.55 + Math.sin(tm * 1.4 + 0.6) * 0.1;
+    PAD_GUIDE.banner.quaternion.copy(lobbyCamera.quaternion);
+  }
+}
+
 /* v7.1 — 발판 칸막이: 솔로는 1칸마다, 다인용은 한 쌍(2칸)씩 구역을 나눈다.
    앞쪽(남쪽, +z)은 열어 두어 걸어 들어갈 수 있고, 뒤·양옆만 1.1m 유리 칸막이로 막는다. */
 const BOOTH_MATS = {};
@@ -20725,6 +20925,7 @@ function buildLobbyWorld() {
   try { buildMissionBoard(); } catch (e) {}
   buildWeaponsRoom();
   buildDuelsHall();
+  buildPadGuide();   /* v7.37 — 튜토리얼 직후 발판 안내 경로(계정 플래그가 없으면 숨김) */
   buildTrainingRoom();
   buildRoomDecor();
   // 아바타
@@ -23442,6 +23643,8 @@ function updateLobbyAnim(dt, t) {
      룰렛에 진짜 맵 3D 이미지가 뜨게 한다. 옷장 등 다른 3D 화면과는 겹치지 않게 그 방에서만. */
   if (lobbyRoom === 'duels' && !previewsDone && !previewsRunning) buildMapPreviews();
   updateWeaponCardUI();
+  /* v7.37 — 튜토리얼을 막 끝낸 계정에만 발판 안내 경로를 보여 준다 */
+  try { padGuideTick(dt, t); } catch (e) {}
   updateLobbyCountdown(dt);
   if (TRAIN.inside) updateTraining(dt);
   try { tutUpdate(); } catch (e) {}
@@ -34963,6 +35166,7 @@ function startMatchSkipWarp(opts) {
 function startGameNow() {
   const acc = currentAccount();
   if (!acc) return enterHome();
+  try { padGuideConsume('match'); } catch (e) {}   /* v7.37 — 매치를 시작했으면 안내 경로는 끝 */
   Sound.init();
   if (G.mode === 'online_duel') { openNetRoom(); return; }
   /* 매치에 들어가면 공용 대기장에서 내 아바타를 즉시 내린다(다른 사람 화면에 남지 않게) */
@@ -36801,6 +37005,8 @@ function tutFinish(skipped) {
   try { document.body.classList.remove('tutUiTour'); } catch (e) {}
   if (acc) {
     acc.tutorialDone = true;
+    /* v7.37 — 훈련을 마친(건너뛴) 계정은 대기장에서 발판 안내 경로를 딱 한 번 받는다 */
+    if (acc.padGuide !== 'done') acc.padGuide = 'pending';
     if (!skipped) acc.money = Math.max(0, (Number(acc.money) || 0) + coinGain(100));   /* v7.33 — 튜토리얼 보너스 코인 50% */
     try { saveDB(); } catch (e) {}
     try { cloudSaveNow(acc); } catch (e) {}
@@ -37008,7 +37214,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.36';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.37';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -37509,7 +37715,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.36',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.37',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -38383,6 +38589,48 @@ window.__fps = {
   tourUiTest() { startTourUI(); return true; },
   killAllEnemies() { G.enemies.forEach((e) => { if (e.alive) killEnemy(e); }); G.pendingSpawns.length = 0; return G.enemies.length; },
   setAccountFlag(k, v) { const a = currentAccount(); if (!a) return null; if (v === null) delete a[k]; else a[k] = v; try { saveDB({ skipCloud: true }); } catch (e) {} return { k: k, v: a[k] === undefined ? null : a[k] }; },
+  /* v7.37 검증용 — 발판 안내 경로 상태 */
+  padGuide() {
+    const acc = currentAccount();
+    const pad = padGuideTargetPad();
+    return {
+      flag: acc ? (acc.padGuide === undefined ? null : acc.padGuide) : null,
+      active: PAD_GUIDE.active, visible: !!(PAD_GUIDE.grp && PAD_GUIDE.grp.visible),
+      chevrons: PAD_GUIDE.chevrons.length, target: PAD_GUIDE.targetId,
+      targetPos: pad ? [pad.x, pad.z] : null,
+      arrowY: PAD_GUIDE.arrow ? +PAD_GUIDE.arrow.position.y.toFixed(2) : null,
+      banner: PAD_GUIDE.banner ? { y: +PAD_GUIDE.banner.position.y.toFixed(2), tex: !!PAD_GUIDE.banner.material.map } : null,
+      halo: !!PAD_GUIDE.halo, why: PAD_GUIDE.why || '',
+      op: PAD_GUIDE.chevrons.length ? +(PAD_GUIDE.chevrons[0].mat.color.getHex()).toString(16) : null,
+      parent: PAD_GUIDE.grp && PAD_GUIDE.grp.parent ? (PAD_GUIDE.grp.parent.name || 'noname') : null,
+      bannerMap: !!(PAD_GUIDE.banner && PAD_GUIDE.banner.material && PAD_GUIDE.banner.material.map),
+      screen: (() => {
+        const out = {};
+        const pr = (o) => { if (!o) return null; const v = o.position.clone(); o.parent && o.parent.localToWorld && null; v.project(lobbyCamera); return [Math.round((v.x * 0.5 + 0.5) * window.innerWidth), Math.round((-v.y * 0.5 + 0.5) * window.innerHeight), +v.z.toFixed(3)]; };
+        out.banner = pr(PAD_GUIDE.banner); out.arrow = pr(PAD_GUIDE.arrow);
+        out.cam = [+lobbyCamera.position.x.toFixed(1), +lobbyCamera.position.y.toFixed(1), +lobbyCamera.position.z.toFixed(1)];
+        out.yaw = +lobbyCamYaw.toFixed(2);
+        return out;
+      })(),
+      calls: renderer.info.render.calls,
+      pos: [+lobbyPlayer.pos.x.toFixed(2), +lobbyPlayer.pos.z.toFixed(2)],
+      zone: lobbyZone ? lobbyZone.id : null, phase: G.phase, low: lowSpecOn(), ultra: ultraOn(),
+      path: PAD_GUIDE_PATH.map((p) => p.slice())
+    };
+  },
+  lobbyWarp(x, z) {
+    if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
+    lobbyPlayer.pos.set(Number(x) || 0, 0, Number(z) || 0);
+    lobbyPlayer.pos.y = getGroundHeightAt(lobbyPlayer.pos.x, lobbyPlayer.pos.z, 2);
+    lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
+    return [+lobbyPlayer.pos.x.toFixed(2), +lobbyPlayer.pos.z.toFixed(2)];
+  },
+  /* v7.37 검증용 — 대기장 카메라 시점 돌리기 */
+  lobbyCam(yawDeg, pitch) {
+    if (yawDeg !== undefined && yawDeg !== null) lobbyCamYaw = (Number(yawDeg) || 0) * Math.PI / 180;
+    if (pitch !== undefined && pitch !== null) lobbyCamPitch = Number(pitch) || 0;
+    return { yaw: +(lobbyCamYaw * 180 / Math.PI).toFixed(1), pitch: +lobbyCamPitch.toFixed(2) };
+  },
   tutorialFinish(skip) { return tutFinish(skip !== false); },
   tutorialAbort() { return tutAbort(); },
   questOpen(tab) { return openQuest(tab || 'mission'); },
