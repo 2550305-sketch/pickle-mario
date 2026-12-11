@@ -171,7 +171,9 @@
   #bigMsg.on{opacity:1;}
 
   #damageFlash{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .16s;
-    background:radial-gradient(ellipse at center,transparent 38%,rgba(255,20,70,.55) 100%);}
+    /* v7.35 — 가장자리가 확실히 붉게 번쩍이도록 안쪽은 비우고 테두리를 진하게 */
+    background:radial-gradient(ellipse at center,transparent 30%,rgba(255,16,64,.16) 56%,rgba(255,12,58,.72) 88%,rgba(255,24,68,.88) 100%);
+    box-shadow:inset 0 0 110px 22px rgba(255,20,70,.42);}
   #damageFlash.on{opacity:1;transition:opacity .05s;}
 
   /* v7.32 — 슬라이드·질주 속도감: 화면 가장자리로 뻗는 스피드 라인.
@@ -2575,6 +2577,123 @@ body.touch #closetBtn{padding:8px 12px}
 
 </style>
 
+<style>
+/* ============================================================
+   v7.35 — 설정 통합(계정/조작/화면 효과) · HUD 위치 편집기
+   ============================================================ */
+.setSecHead{font-size:9.5px;font-weight:900;letter-spacing:.14em;color:#7df0ff;padding:5px 3px 1px;text-transform:uppercase;}
+.setAccSec{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:13px;
+  border:1px solid rgba(56,232,255,.2);background:linear-gradient(160deg,rgba(56,232,255,.07),rgba(255,255,255,.02));}
+.setAccSec.hidden{display:none !important;}
+.setAccAva{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:15px;color:#04121c;background:linear-gradient(140deg,#9df3ff,#38e8ff);box-shadow:0 0 14px rgba(56,232,255,.4);}
+.setAccId{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto;}
+.setAccId b{font-size:14.5px;color:#eafcff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.setAccId .amType{font-size:9.5px;font-weight:800;color:#8fb6d8;}
+.setAccId .amType.on{color:#7dffb8;}
+.amRow .amLogout{margin-left:auto;flex:none;padding:7px 9px;font-size:10.5px;border-style:solid;border-color:rgba(255,106,106,.4);background:rgba(255,106,106,.08);color:#ffd6d6;}
+.setAccSec .amSecT{font-size:11px;margin-top:0;}
+.setOpenBtn{padding:7px 11px;border-radius:9px;border:1px solid rgba(56,232,255,.4);background:rgba(56,232,255,.12);
+  color:#cdf6ff;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;font-family:inherit;}
+.setOpenBtn.mini{padding:7px 9px;font-size:10.5px;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:#c9dceb;}
+.setOpenBtn:active{transform:scale(.96);}
+.setKeyPanel{display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:12px;
+  border:1px solid rgba(56,232,255,.18);background:rgba(4,10,18,.45);}
+.setKeyPanel.hidden{display:none !important;}
+.keyRow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);}
+.keyRow .kName{flex:1 1 auto;min-width:0;font-size:11px;font-weight:800;color:#d6ecfa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.keyRow .kName small{display:block;font-size:8.5px;color:#7fa8c8;font-weight:700;letter-spacing:.04em;}
+.keyBtn{flex:none;min-width:64px;padding:6px 9px;border-radius:8px;border:1px solid rgba(56,232,255,.35);
+  background:rgba(56,232,255,.09);color:#dff8ff;font-size:11px;font-weight:900;font-family:inherit;cursor:pointer;
+  font-variant-numeric:tabular-nums;white-space:nowrap;}
+.keyBtn.wait{border-color:rgba(255,209,102,.9);background:rgba(255,209,102,.18);color:#ffe6a6;animation:keyWait 1s ease-in-out infinite;}
+@keyframes keyWait{50%{box-shadow:0 0 16px rgba(255,209,102,.55);}}
+.keyFoot{display:flex;gap:6px;margin-top:2px;}
+.keyFoot button{flex:1;padding:7px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#c9dceb;font-size:10.5px;font-weight:900;font-family:inherit;cursor:pointer;}
+.keyFoot button.primary{border-color:rgba(56,232,255,.55);background:rgba(56,232,255,.16);color:#dff8ff;}
+
+/* ---- HUD 버튼 위치 편집기 ---- */
+#hudEditor{position:fixed;inset:0;z-index:88;display:flex;flex-direction:column;
+  background:radial-gradient(ellipse at 50% 40%,rgba(12,28,46,.96),rgba(2,6,12,.99));}
+#hudEditor.hidden{display:none !important;}
+.heTop{display:flex;align-items:center;gap:8px;padding:calc(9px + var(--st)) calc(11px + var(--sr)) 8px calc(11px + var(--sl));
+  border-bottom:1px solid rgba(56,232,255,.22);background:rgba(4,10,18,.72);flex:none;}
+.heTop .heTitle{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto;}
+.heTop .heTitle b{font-size:14px;font-weight:900;color:#eafcff;}
+.heTop .heTitle small{font-size:9.5px;color:#8fb6d8;font-weight:700;}
+.heTop button{padding:8px 11px;border-radius:10px;border:1px solid rgba(56,232,255,.38);background:rgba(56,232,255,.1);
+  color:#dff8ff;font-size:11.5px;font-weight:900;font-family:inherit;cursor:pointer;white-space:nowrap;}
+.heTop button.primary{border-color:rgba(77,255,158,.65);background:rgba(77,255,158,.18);color:#d8ffe9;}
+.heField{position:relative;flex:1 1 auto;margin:10px;border-radius:16px;overflow:hidden;
+  border:1px solid rgba(56,232,255,.22);background:
+    radial-gradient(ellipse at 50% 45%,rgba(30,60,90,.5),rgba(5,10,18,.9)),
+    repeating-linear-gradient(0deg,rgba(56,232,255,.06) 0 1px,transparent 1px 44px),
+    repeating-linear-gradient(90deg,rgba(56,232,255,.06) 0 1px,transparent 1px 44px);}
+.heField .heHint{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:10px;font-weight:800;
+  color:rgba(159,196,226,.75);letter-spacing:.04em;white-space:nowrap;pointer-events:none;}
+.heBtn{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;
+  border-radius:50%;font-weight:900;color:#eafcff;font-size:11px;letter-spacing:.02em;user-select:none;cursor:grab;
+  border:1.5px solid rgba(56,232,255,.55);background:radial-gradient(circle at 40% 32%,rgba(56,232,255,.34),rgba(8,17,32,.85));
+  box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 0 14px rgba(56,232,255,.2);touch-action:none;z-index:1;white-space:nowrap;padding:0;}
+.heBtn.drag{cursor:grabbing;border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.35),0 8px 26px rgba(0,0,0,.55);z-index:2;}
+.heBtn.fire{width:70px;height:70px;border-color:rgba(255,106,106,.6);background:radial-gradient(circle at 40% 32%,rgba(255,80,80,.3),rgba(26,8,12,.86));}
+.heBtn.jump{width:62px;height:62px;border-color:rgba(77,255,158,.65);background:radial-gradient(circle at 38% 30%,rgba(77,255,158,.32),rgba(10,44,30,.86));}
+.heBtn.slide{width:54px;height:54px;border-color:rgba(157,123,255,.65);background:radial-gradient(circle at 38% 30%,rgba(157,123,255,.32),rgba(24,12,46,.86));}
+.heBtn.reload{width:46px;height:46px;border-color:rgba(255,209,102,.6);}
+.heBtn.zoom{width:44px;height:44px;}
+.heBtn.pause{width:60px;height:50px;border-radius:13px;border-color:rgba(255,255,255,.35);background:rgba(10,18,30,.9);font-size:9px;}
+.heBtn.weapon{width:132px;height:26px;border-radius:999px;border-color:rgba(56,232,255,.5);font-size:9.5px;
+  background:linear-gradient(90deg,rgba(8,20,34,.92),rgba(16,40,60,.92));}
+body.hudEditorOn #touchUI, body.hudEditorOn #hud{opacity:0 !important;visibility:hidden !important;}
+
+/* ============================================================
+   v7.35 — 연습장 무기 드로어 + 전투와 같은 버튼 배치
+   ============================================================ */
+body.inTraining #trainActions{display:none !important;}
+#btnTrainFire{display:none !important;}
+/* 연습장에서도 본편과 같은 자리에 발사·재장전·줌 버튼 */
+body.touch.inTraining #btnFire{display:flex !important;}
+body.touch.inTraining #btnReload{display:flex !important;}
+body.touch.inTraining #btnZoom.show{display:flex !important;}
+html body.touch.inTraining #btnJump{right:calc(var(--edge-r,16px) + 94px) !important;bottom:calc(var(--edge-b,4px) + 16px) !important;width:80px !important;height:80px !important;font-size:13px !important;}
+body.touch.inTraining #btnJump b{font-size:22px !important;}
+body.touch.inTraining #btnSlide{display:flex !important;}
+/* 연습장 정보는 화면 왼쪽 아래의 작은 카드로 */
+body.inTraining #trainHud{left:calc(10px + var(--sl));right:auto;bottom:calc(52px + var(--sb));
+  max-width:min(64vw,360px);padding:7px 10px 8px;border-radius:12px;
+  background:linear-gradient(160deg,rgba(6,14,24,.92),rgba(4,9,16,.95));border:1px solid rgba(56,232,255,.28);
+  box-shadow:0 10px 28px rgba(0,0,0,.45);gap:3px;}
+body.inTraining #trainHud .twHead{font-size:10.5px;gap:7px;}
+body.inTraining #trainHud .twHead .twTag{font-size:11px;}
+body.inTraining #trainAmmo{font-size:11px;}
+
+#trainDrawer{position:fixed;left:var(--dwx,50%);bottom:var(--dwy,0);transform:translate(-50%,calc(100% - 30px));z-index:47;
+  width:min(620px,calc(100vw - 12px));max-height:60vh;display:none;flex-direction:column;
+  border-radius:16px 16px 0 0;border:1px solid rgba(56,232,255,.4);border-bottom:none;
+  background:linear-gradient(180deg,rgba(9,22,36,.97),rgba(4,9,16,.99));
+  box-shadow:0 -14px 40px rgba(0,0,0,.55);transition:transform .24s cubic-bezier(.2,.9,.3,1);}
+body.inTraining #trainDrawer{display:flex;}
+/* 대기장(#lobby)은 터치에서 pointer-events:none 이라 드로어·손잡이를 따로 살린다 */
+body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:auto;}
+#lobby #trainDrawer, #lobby #trainDrawer *{pointer-events:auto;}
+#trainDrawer.open{transform:translate(-50%,0);}
+#trainDrawerHandle{flex:none;height:30px;display:flex;align-items:center;justify-content:center;gap:8px;
+  cursor:grab;touch-action:none;user-select:none;padding-bottom:env(safe-area-inset-bottom,0px);}
+#trainDrawerHandle .dhLine{width:42px;height:3px;border-radius:2px;background:rgba(125,240,255,.75);box-shadow:0 0 8px rgba(56,232,255,.6);}
+#trainDrawerHandle .dhTx{font-size:9.5px;font-weight:900;letter-spacing:.08em;color:#9fe4ff;}
+#trainDrawerHandle .dhN{font-size:9px;font-weight:900;color:#ffd166;}
+#trainDrawerHandle .dhArrow{font-size:10px;color:#7df0ff;transition:transform .2s;}
+#trainDrawer.open #trainDrawerHandle .dhArrow{transform:rotate(180deg);}
+#trainDrawer .dwBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:0 10px calc(10px + var(--sb));touch-action:pan-y;}
+#trainWeapons{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;padding:2px 0 4px;}
+#trainWeapons::-webkit-scrollbar{width:5px;}
+#trainWeapons::-webkit-scrollbar-thumb{background:rgba(56,232,255,.5);border-radius:4px;}
+.twChip{display:flex;align-items:center;gap:5px;padding:7px 8px;border-radius:9px;border:1px solid rgba(120,180,220,.22);
+  background:rgba(8,16,26,.85);color:#d8e9f6;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media (max-width:560px){ #trainWeapons{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));} }
+</style>
+
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -2956,8 +3075,14 @@ body.touch #closetBtn{padding:8px 12px}
       <span id="trainInfo"></span>
       <span id="trainAmmo">30 / 30</span>
     </div>
-    <div id="trainWeapons"></div>
     <div class="twHead"><span id="trainStats"></span></div>
+  </div>
+  <!-- v7.35 — 아래에서 위로 끌어 올리는 무기 선택 드로어 -->
+  <div id="trainDrawer">
+    <div id="trainDrawerHandle" role="button" aria-label="무기 선택 열기" tabindex="0">
+      <span class="dhLine"></span><span class="dhTx" id="trainDrawerTx">무기 선택</span><span class="dhN" id="trainDrawerN">26</span><span class="dhArrow">▲</span>
+    </div>
+    <div class="dwBody"><div id="trainWeapons"></div></div>
   </div>
   <div id="trainCross"><span></span></div>
   <div id="trainTop">
@@ -3271,6 +3396,53 @@ body.touch #closetBtn{padding:8px 12px}
       <button class="setX" id="setX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
     </div>
     <div class="setBody">
+      <!-- v7.35 — 계정 정보·아이디/비밀번호 변경을 설정 안으로 통합 -->
+      <div class="setSecHead" id="setAccHead">계정</div>
+      <div id="setAccSec" class="setAccSec">
+        <div class="amRow">
+          <span class="setAccAva" id="setAccAva">P</span>
+          <div class="setAccId"><b id="amNick">플레이어</b><span class="amType" id="amType">기기 계정</span></div>
+          <button class="amLinkBtn amLogout" id="setAccLogout">로그아웃</button>
+        </div>
+        <div class="amSec">
+          <div class="amSecT" id="setNickTitle">아이디(닉네임) 변경</div>
+          <label class="cloudField"><span id="setNickFieldLbl">새 닉네임</span>
+            <input id="amNickIn" maxlength="10" autocomplete="username" placeholder="새 닉네임 (최대 10자)" />
+          </label>
+          <button class="primaryBtn wideBtn" id="amNickGo">아이디 변경</button>
+        </div>
+        <div class="amSec" id="amPassSec">
+          <div class="amSecT" id="setPassTitle">비밀번호 변경</div>
+          <label class="cloudField"><span id="setPassCurLbl">현재 비밀번호</span>
+            <input id="amPassCur" type="password" maxlength="64" autocomplete="current-password" placeholder="현재 비밀번호" />
+          </label>
+          <label class="cloudField"><span id="setPassNewLbl">새 비밀번호</span>
+            <input id="amPassNew" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호 (4자 이상)" />
+          </label>
+          <label class="cloudField"><span id="setPassNew2Lbl">새 비밀번호 확인</span>
+            <input id="amPassNew2" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더" />
+          </label>
+          <button class="primaryBtn wideBtn" id="amPassGo">비밀번호 변경</button>
+        </div>
+        <button class="amLinkBtn" id="amCloudLink">서버에 저장하고 비밀번호 정하기</button>
+        <div class="netStatus" id="amMsg">아이디는 지금 이 계정에 바로 바뀌어요.</div>
+        <p class="pauseNote" id="amHint">서버 저장 계정은 아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.</p>
+      </div>
+
+      <div class="setSecHead" id="setCtrlHead">조작</div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setHudLbl">버튼 위치 조정</b><small id="setHudSub">모바일 HUD 버튼을 끌어서 옮기기</small></div>
+        <div class="setCtl">
+          <button class="setOpenBtn" id="setHudEdit">조정</button>
+          <button class="setOpenBtn mini" id="setHudReset">초기화</button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setKeyLbl">키 설정</b><small id="setKeySub">PC 키를 눌러 바꾸기</small></div>
+        <div class="setCtl"><button class="setOpenBtn" id="setKeyToggle">열기 ▾</button></div>
+      </div>
+      <div id="setKeyPanel" class="setKeyPanel hidden"></div>
+
       <div class="setRow">
         <div class="setLbl"><b id="setLangLbl">언어</b><small id="setLangSub">Language</small></div>
         <div class="setCtl">
@@ -3300,6 +3472,22 @@ body.touch #closetBtn{padding:8px 12px}
         </div>
       </div>
       <div class="setRow">
+        <div class="setLbl"><b id="setShakeLbl">화면 흔들림</b><small id="setShakeSub">발사 · 폭발 · 피격</small></div>
+        <div class="setCtl">
+          <div class="setSeg" id="setShakeSeg">
+            <button data-shake="0" id="setShakeOff">끔</button><button data-shake="60" id="setShakeMid">보통</button><button data-shake="100" id="setShakeOn">강함</button>
+          </div>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLbl"><b id="setVigLbl">피격 빨간 테두리</b><small id="setVigSub">맞으면 화면 가장자리가 번쩍</small></div>
+        <div class="setCtl">
+          <div class="setSeg" id="setVigSeg">
+            <button data-vig="0" id="setVigOff">끔</button><button data-vig="60" id="setVigMid">보통</button><button data-vig="100" id="setVigOn">강함</button>
+          </div>
+        </div>
+      </div>
+      <div class="setRow">
         <div class="setLbl"><b id="setQualLbl">화질</b><small id="setQualSub">낮을수록 가벼워요</small></div>
         <div class="setCtl">
           <div class="setSeg" id="setQualSeg">
@@ -3320,6 +3508,19 @@ body.touch #closetBtn{padding:8px 12px}
     <div class="setFoot">
       <button class="primaryBtn" id="setDone">닫기</button>
     </div>
+  </div>
+</div>
+
+<!-- ================= v7.35 — HUD 버튼 위치 편집기 ================= -->
+<div id="hudEditor" class="hidden" role="dialog" aria-modal="true" aria-labelledby="heTitle">
+  <div class="heTop">
+    <div class="heTitle"><b id="heTitle">버튼 위치 조정</b><small id="heSub">버튼을 끌어서 편한 자리에 놓으세요</small></div>
+    <button id="heReset">초기화</button>
+    <button id="heCancel">취소</button>
+    <button id="heSave" class="primary">저장</button>
+  </div>
+  <div class="heField" id="heField">
+    <div class="heHint" id="heHint">끌어서 이동 · 손을 떼면 그 자리에 저장 준비</div>
   </div>
 </div>
 
@@ -3481,46 +3682,6 @@ body.touch #closetBtn{padding:8px 12px}
       <div class="netStatus" id="cloudMsg">대기 중</div>
       <button class="primaryBtn wideBtn" id="cloudGo">불러오기</button>
       <p class="pauseNote" id="cloudHint">게임을 하면서 코인·무기·옷·기록이 자동으로 서버에 저장돼요.</p>
-    </div>
-  </div>
-</div>
-
-<!-- ================= v7.33 — 계정 관리: 아이디·비밀번호 변경 ================= -->
-<div id="accManage" class="hidden" role="dialog" aria-modal="true" aria-labelledby="amTitle">
-  <div class="cloudBox">
-    <div class="fbHead">
-      <div>
-        <div class="cloudTag">ACCOUNT</div>
-        <div class="fbTitle" id="amTitle">계정 관리</div>
-        <div class="fbSub" id="amSub">아이디와 비밀번호를 여기서 바꿀 수 있어요</div>
-      </div>
-      <button id="amClose" class="sheetClose" aria-label="닫기">닫기 <span aria-hidden="true">✕</span></button>
-    </div>
-    <div class="cloudBody">
-      <div class="amRow"><span aria-hidden="true">◈</span><b id="amNick">플레이어</b><span class="amType" id="amType">기기 계정</span></div>
-      <div class="amSec">
-        <div class="amSecT">아이디(닉네임) 변경</div>
-        <label class="cloudField"><span>새 닉네임</span>
-          <input id="amNickIn" maxlength="10" autocomplete="username" placeholder="새 닉네임 (최대 10자)" />
-        </label>
-        <button class="primaryBtn wideBtn" id="amNickGo">아이디 변경</button>
-      </div>
-      <div class="amSec" id="amPassSec">
-        <div class="amSecT">비밀번호 변경</div>
-        <label class="cloudField"><span>현재 비밀번호</span>
-          <input id="amPassCur" type="password" maxlength="64" autocomplete="current-password" placeholder="현재 비밀번호" />
-        </label>
-        <label class="cloudField"><span>새 비밀번호</span>
-          <input id="amPassNew" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호 (4자 이상)" />
-        </label>
-        <label class="cloudField"><span>새 비밀번호 확인</span>
-          <input id="amPassNew2" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더" />
-        </label>
-        <button class="primaryBtn wideBtn" id="amPassGo">비밀번호 변경</button>
-      </div>
-      <button class="amLinkBtn" id="amCloudLink">서버에 저장하고 비밀번호 정하기</button>
-      <div class="netStatus" id="amMsg">아이디는 지금 이 계정에 바로 바뀌어요.</div>
-      <p class="pauseNote" id="amHint">서버 저장 계정은 아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.</p>
     </div>
   </div>
 </div>
@@ -8857,7 +9018,8 @@ function normalizeAccountRecord(a, i) {
   try { questNormalize(a); } catch (e) {}
   return a;
 }
-const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1, bgm: 70, sfx: 85, lowSpec: false, settingsAt: 0 }, LS.getJSON(SET_KEY, {}));
+const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1, bgm: 70, sfx: 85, lowSpec: false, settingsAt: 0,
+  shake: 100, dmgVig: 100, hudLayout: null, keybinds: null }, LS.getJSON(SET_KEY, {}));
 if (!['low', 'medium', 'high'].includes(SETTINGS.quality)) SETTINGS.quality = TOUCH ? 'medium' : 'high';
 SETTINGS.sens = clamp(Number(SETTINGS.sens) || 1, 0.4, 2.2);
 /* v7.9 — 소리 크기(0~100) · 저사양 모드 */
@@ -8940,8 +9102,102 @@ function settingsDefaults() {
     lowSpec: false,
     muted: false,
     lang: LS.get(LANG_KEY, 'en') === 'ko' ? 'ko' : 'en',
+    /* v7.35 — 화면 흔들림·피격 빨간 테두리 강도(0~100) */
+    shake: 100,
+    dmgVig: 100,
+    /* v7.35 — 모바일 HUD 버튼 위치(화면 % 좌표) · PC 키 설정 */
+    hudLayout: null,
+    keybinds: null,
     at: 0
   };
+}
+
+/* ============================================================
+   v7.35 — 조작 커스터마이징
+   · hudLayout: 버튼별 {x,y} — 화면 가로/세로에 대한 %(가운데 기준)
+   · keybinds: 동작별 KeyboardEvent.code
+   두 값 모두 계정 설정(acc.settings)에 함께 저장된다.
+   ============================================================ */
+const HUD_BTN_KEYS = ['fire', 'jump', 'slide', 'reload', 'zoom', 'pause', 'weapon'];
+const HUD_BTN_LABEL = {
+  fire: ['발사', 'FIRE'], jump: ['점프', 'JUMP'], slide: ['슬라이드', 'SLIDE'],
+  reload: ['재장전', 'RELOAD'], zoom: ['줌', 'ZOOM'], pause: ['일시정지', 'PAUSE'], weapon: ['무기 선택', 'WEAPONS']
+};
+function hudLayoutDefaults() {
+  /* 현재 CSS 배치와 거의 같은 시작 위치(편집기에서 실제 버튼이 보이면 실측값을 쓴다) */
+  return {
+    fire: { x: 93, y: 83 }, jump: { x: 82, y: 85 }, slide: { x: 72, y: 86 },
+    reload: { x: 94, y: 63 }, zoom: { x: 86, y: 63 }, pause: { x: 96, y: 7 }, weapon: { x: 50, y: 97 }
+  };
+}
+function normalizeHudLayout(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  let any = false;
+  HUD_BTN_KEYS.forEach((k) => {
+    const v = raw[k];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+    const x = Number(v.x), y = Number(v.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    out[k] = { x: clamp(x, 2, 98), y: clamp(y, 2, 98) };
+    any = true;
+  });
+  return any ? out : null;
+}
+const KEYBIND_ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'slide', 'reload', 'fire', 'pause', 'wprev', 'wnext'];
+function keybindDefaults() {
+  return {
+    forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
+    jump: 'Space', slide: 'ShiftLeft', reload: 'KeyR', fire: 'KeyF',
+    pause: 'Escape', wprev: 'KeyQ', wnext: 'KeyE'
+  };
+}
+function normalizeKeybinds(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const d = keybindDefaults();
+  const used = {};
+  KEYBIND_ACTIONS.forEach((k) => {
+    const v = raw[k];
+    if (typeof v === 'string' && /^[A-Za-z0-9]{1,20}$/.test(v) && !used[v]) { d[k] = v; used[v] = 1; }
+  });
+  return d;
+}
+function activeKeybinds() {
+  return normalizeKeybinds(SETTINGS.keybinds) || keybindDefaults();
+}
+/* v7.35 — 키 하나가 어느 동작인지. 기본값일 때만 화살표·오른쪽 Shift 를 함께 허용한다. */
+function keyIs(action, code) {
+  const m = activeKeybinds();
+  if (m[action] === code) return true;
+  if (action === 'forward' && code === 'ArrowUp') return true;
+  if (action === 'back' && code === 'ArrowDown') return true;
+  if (action === 'left' && code === 'ArrowLeft') return true;
+  if (action === 'right' && code === 'ArrowRight') return true;
+  if (action === 'slide' && m.slide === 'ShiftLeft' && (code === 'ShiftRight' || code === 'KeyC')) return true;
+  return false;
+}
+function keyHeld(action) {
+  const m = activeKeybinds();
+  if (keys[m[action]]) return true;
+  if (action === 'forward' && keys.ArrowUp) return true;
+  if (action === 'back' && keys.ArrowDown) return true;
+  if (action === 'left' && keys.ArrowLeft) return true;
+  if (action === 'right' && keys.ArrowRight) return true;
+  if (action === 'slide' && m.slide === 'ShiftLeft' && (keys.ShiftRight || keys.KeyC)) return true;
+  return false;
+}
+function keyLabel(code) {
+  if (!code) return '';
+  if (code === 'Space') return 'Space';
+  if (code === 'Escape') return 'Esc';
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';
+  if (code === 'ControlLeft' || code === 'ControlRight') return 'Ctrl';
+  if (code === 'AltLeft' || code === 'AltRight') return 'Alt';
+  if (code.startsWith('Arrow')) return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[code] || code;
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return 'Num' + code.slice(6);
+  return code;
 }
 /** 어떤 값이 들어와도 계정 설정 모양으로 정리한다(옛 저장·서버 데이터 포함)
     · 부팅 시 DB 정리 단계에서도 불리므로 volInit·lowSpecNorm 보다 먼저 정의된 도구만 쓴다 */
@@ -8962,6 +9218,10 @@ function normalizeSettingsBlob(raw) {
   out.sens = Number.isFinite(sens) ? clamp(sens, 0.4, 2.2) : d.sens;
   out.muted = raw.muted === true || raw.muted === 'true';
   out.lang = raw.lang === 'ko' ? 'ko' : raw.lang === 'en' ? 'en' : d.lang;
+  out.shake = vol(raw.shake, d.shake);
+  out.dmgVig = vol(raw.dmgVig, d.dmgVig);
+  out.hudLayout = normalizeHudLayout(raw.hudLayout);
+  out.keybinds = normalizeKeybinds(raw.keybinds);
   out.at = Math.max(0, Math.round(Number(raw.at) || 0));
   return out;
 }
@@ -8977,6 +9237,10 @@ function settingsSnapshot() {
     sens: SETTINGS.sens,
     muted: muted,
     lang: I18N.lang,
+    shake: clamp(Math.round(Number(SETTINGS.shake)), 0, 100),
+    dmgVig: clamp(Math.round(Number(SETTINGS.dmgVig)), 0, 100),
+    hudLayout: normalizeHudLayout(SETTINGS.hudLayout),
+    keybinds: normalizeKeybinds(SETTINGS.keybinds),
     at: Number(SETTINGS.settingsAt) || 0
   };
 }
@@ -8989,6 +9253,10 @@ function applySettingsBlob(raw, opts) {
   SETTINGS.sens = b.sens;
   SETTINGS.settingsAt = b.at;
   SETTINGS.lowSpec = b.lowSpec;
+  SETTINGS.shake = b.shake;
+  SETTINGS.dmgVig = b.dmgVig;
+  SETTINGS.hudLayout = b.hudLayout;
+  SETTINGS.keybinds = b.keybinds;
   try { if (typeof G !== 'undefined' && G) G.sens = SETTINGS.sens; } catch (e) {}
   if (boot) {
     SETTINGS.quality = b.quality;
@@ -8998,6 +9266,7 @@ function applySettingsBlob(raw, opts) {
   try { if (I18N.lang !== b.lang) I18N.setLang(b.lang); } catch (e) {}
   try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); Sound.setMuted(!!b.muted); } catch (e) {}
   try { renderSettings(); } catch (e) {}
+  try { applyHudLayout(); } catch (e) {}
   return b;
 }
 /** 계정을 바꿀 때 그 계정의 설정을 불러온다. 저장된 적이 없으면 기본값(새 계정). */
@@ -9550,32 +9819,53 @@ function accountRenameCheck(raw) {
 function refreshAccountChrome() {
   try { if (G.phase === 'home') renderHome(); } catch (e) {}
   try { if (G.phase === 'lobby') renderLobby(); } catch (e) {}
+  try { renderAccountSection(); } catch (e) {}
   const el = $('#amNick');
   const acc = currentAccount();
   if (el && acc) el.textContent = acc.nick;
 }
 
-function openAccountManage() {
+/* v7.35 — 계정 관리는 설정 창 안에서 그린다(별도 모달 없음) */
+function renderAccountSection() {
   const acc = currentAccount();
-  const box = $('#accManage');
-  if (!acc || !box) return;
+  const guest = !!(acc && acc.cgGuest);
+  const sec = $('#setAccSec');
+  const head = $('#setAccHead');
+  const show = !!acc && !guest;
+  if (sec) sec.classList.toggle('hidden', !show);
+  if (head) head.classList.toggle('hidden', !show);
+  if (!acc || !show) return;
   AM.busy = false;
   const linked = accountIsCloudLinked(acc);
   const nickEl = $('#amNick'); if (nickEl) nickEl.textContent = acc.nick;
+  const ava = $('#setAccAva'); if (ava) ava.textContent = avatarLetter(acc.nick);
   const typeEl = $('#amType');
   if (typeEl) {
     typeEl.textContent = linked ? L('☁ 서버 계정', '☁ Server account') : L('기기 계정', 'This device');
     typeEl.classList.toggle('on', linked);
   }
+  /* 라벨(한/영) */
+  const setTx = (sel, ko, en) => { const el = $(sel); if (el) el.textContent = L(ko, en); };
+  setTx('#setNickTitle', '아이디(닉네임) 변경', 'Change ID');
+  setTx('#setNickFieldLbl', '새 닉네임', 'New ID');
+  setTx('#setPassTitle', '비밀번호 변경', 'Change password');
+  setTx('#setPassCurLbl', '현재 비밀번호', 'Current password');
+  setTx('#setPassNewLbl', '새 비밀번호', 'New password');
+  setTx('#setPassNew2Lbl', '새 비밀번호 확인', 'Confirm new password');
+  setTx('#amNickGo', '아이디 변경', 'Change ID');
+  setTx('#amPassGo', '비밀번호 변경', 'Change password');
+  setTx('#amCloudLink', '서버에 저장하고 비밀번호 정하기', 'Save to server and set a password');
   const nin = $('#amNickIn'); if (nin) nin.value = '';
   ['#amPassCur', '#amPassNew', '#amPassNew2'].forEach((sel) => { const el = $(sel); if (el) el.value = ''; });
   const passSec = $('#amPassSec'); if (passSec) passSec.classList.toggle('hidden', !linked);
   const link = $('#amCloudLink'); if (link) link.classList.toggle('hidden', linked);
-  /* 어드민 계정은 닉네임이 곧 관리자 권한이라 아이디 변경을 잠근다(비밀번호는 바꿀 수 있다) */
   const admin = isAdminAccount(acc);
   const nickGo = $('#amNickGo');
-  if (nin) { nin.disabled = admin; nin.placeholder = admin ? L('관리자 계정은 아이디를 바꿀 수 없어요.', 'The admin account cannot change its ID.') : L('새 닉네임 (최대 10자)', 'New ID (max 10 characters)'); }
-  if (nickGo) nickGo.disabled = admin;
+  if (nin) {
+    nin.disabled = admin;
+    nin.placeholder = admin ? L('관리자 계정은 아이디를 바꿀 수 없어요.', 'The admin account cannot change its ID.') : L('새 닉네임 (최대 10자)', 'New ID (max 10 characters)');
+  }
+  if (nickGo) { nickGo.disabled = admin; nickGo.textContent = L('아이디 변경', 'Change ID'); }
   const hint = $('#amHint');
   if (hint) hint.textContent = linked
     ? L('아이디를 바꾸면 서버의 데이터도 새 아이디로 함께 옮겨져요.', 'Changing your ID moves the server data to the new ID too.')
@@ -9585,13 +9875,17 @@ function openAccountManage() {
     : linked
       ? L('아이디는 지금 이 계정에 바로 바뀌어요.', 'Your ID changes on this account right away.')
       : L('기기 계정이라 아이디만 바뀌어요.', 'This is a device-only account, so only the ID changes.'), '');
-  box.classList.remove('hidden');
-  setTimeout(() => { try { if (nin) nin.focus(); } catch (e) {} }, 80);
+}
+
+function openAccountManage() {
+  openSettings();
+  try {
+    const sec = $('#setAccSec');
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  } catch (e) {}
 }
 
 function closeAccountManage() {
-  const box = $('#accManage');
-  if (box) box.classList.add('hidden');
   AM.busy = false;
 }
 
@@ -9692,7 +9986,7 @@ function bindAccountManageUI() {
     const acc = currentAccount();
     if (!acc) return;
     try { Sound.ui(); } catch (e) {}
-    closeAccountManage();
+    closeSettings();
     openCloudDialog('link', acc);
   });
 }
@@ -17396,6 +17690,7 @@ function bindAdminAccUI() {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (typeof HUDED !== 'undefined' && HUDED.open) { closeHudEditor(); return true; }
   if (AA && AA.open) { closeAdminAcc(); return true; }
   if (STORY_BOOK.open) { closeStoryBook(); return true; }
   if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
@@ -17486,7 +17781,6 @@ function renderHome() {
         <div class="rec">${bestLine(acc)}</div>
         <div class="accActs">
           <button class="accCloud ${cs}" title="${cs === 'on' ? '서버에 저장됨' : '서버에 저장'}${acc.cloud && acc.cloud.err === 'bad_token' ? ' · 다시 불러오기 필요' : ''}">${cloudLabel}</button>
-          <button class="accManage" title="아이디(닉네임)·비밀번호 변경">계정 관리</button>
           <button class="accLogout" title="로그아웃하고 로그인 화면으로">로그아웃</button>
         </div>
       </div>
@@ -17494,15 +17788,8 @@ function renderHome() {
     /* v7.2 — 계정 카드를 눌러도 계정이 바뀌거나 게임이 시작되지 않는다(단일 계정 홈).
        게임 시작은 아래 '게임 시작' 버튼으로만 한다. */
     card.addEventListener('click', (ev) => {
-      if (ev.target.closest('.accDel') || ev.target.closest('.accLogout') || ev.target.closest('.accCloud') || ev.target.closest('.accManage')) return;
+      if (ev.target.closest('.accDel') || ev.target.closest('.accLogout') || ev.target.closest('.accCloud')) return;
       Sound.init(); Sound.ui();
-    });
-    /* v7.33 — 계정 관리(아이디·비밀번호 변경) */
-    const manageBtn = card.querySelector('.accManage');
-    if (manageBtn) manageBtn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      try { Sound.init(); Sound.ui(); } catch (e) {}
-      openAccountManage();
     });
     card.querySelector('.accLogout').addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -17865,7 +18152,8 @@ const ROOM = {
   main: { x0: -15, x1: 15, z0: -13, z1: 17, h: 9.2 },
   weapons: { x0: -44, x1: -16, z0: -10, z1: 12, h: 7.4 },
   duels: { x0: -20, x1: 20, z0: -34, z1: -15, h: 10 },
-  train: { x0: 16, x1: 48, z0: -16, z1: 16, h: 9.6 }
+  /* v7.35 — 연습장 확장: 32×32 → 48×44 (바닥 2.06배), 천장 9.6 → 12 */
+  train: { x0: 16, x1: 64, z0: -16, z1: 28, h: 12 }
 };
 const ROOM_LABEL = { main: '메인 홀', weapons: '무기 상점', duels: '대전 홀', train: '사격 연습장' };
 let lobbyRoom = 'main';
@@ -17873,7 +18161,8 @@ let lobbyRoom = 'main';
 const TRAIN = {
   inside: false, weapon: null, ammo: 30, reloadT: 0, reloadStage: 0, fireCd: 0, firing: false,
   targets: [], dummies: [], frags: [], projs: [], hits: 0, shots: 0, dmg: 0, kick: 0, kickVel: 0,
-  entered: 0, lastKill: 0, fpPitch: 0, wasInside: false, burstLeft: 0, burstNext: 0, burstTimer: 0, fireLatch: false
+  entered: 0, lastKill: 0, fpPitch: 0, wasInside: false, burstLeft: 0, burstNext: 0, burstTimer: 0, fireLatch: false,
+  drawer: false, ads: false
 };
 const LOBBY_CD = { pad: null, t: 0, dur: 5, live: false, map: null, lastTick: 0 };
 const lobbyPeers = new Map();      // id -> { id, name, model, parts, pos, tgt, yaw, tyaw, walkT, moving, weaponId, tag }
@@ -19965,38 +20254,41 @@ function buildTrainingRoom() {
   lbDoorFrame('x', R.x0, 0, 4, 4.8, 0x38e8ff);
   // 뒷벽 과녁 패널 — v7.7: 같은 텍스처를 두 번 만들지 않고 한 번만 만들어 공유
   const trainBackTex = trainBackWallTex();
-  const bw = new THREE.Mesh(new THREE.PlaneGeometry(30, 9.2), new THREE.MeshStandardMaterial({ map: trainBackTex, metalness: 0.1, roughness: 0.85, emissive: 0xffffff, emissiveMap: trainBackTex, emissiveIntensity: 0.18 }));
-  bw.position.set(R.x1 - 0.5, 4.6, 0); bw.rotation.y = -Math.PI / 2; LB.g.add(bw);
-  // 천장 형광등
+  const bw = new THREE.Mesh(new THREE.PlaneGeometry(44, 11.2), new THREE.MeshStandardMaterial({ map: trainBackTex, metalness: 0.1, roughness: 0.85, emissive: 0xffffff, emissiveMap: trainBackTex, emissiveIntensity: 0.18 }));
+  bw.position.set(R.x1 - 0.5, 5.6, 0); bw.rotation.y = -Math.PI / 2; LB.g.add(bw);
+  // 천장 형광등 (확장된 48×44 공간에 4×3 으로 고르게)
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 3; c++) {
-      lbLightStrip(R.x0 + 5 + r * 8, R.h - 0.4, R.z0 + 5 + c * 8.5, 6.4, 0.7, 0xffffff);
-      const pnl = boxMesh(7.2, 0.14, 1.5, MAT.metal(0xd8e0e8, 0.4, 0.3));
-      pnl.position.set(R.x0 + 5 + r * 8, R.h - 0.28, R.z0 + 5 + c * 8.5); LB.g.add(pnl);
+      const lx = R.x0 + 6 + r * 12, lz = R.z0 + 7 + c * 16;
+      lbLightStrip(lx, R.h - 0.4, lz, 7.2, 0.7, 0xffffff);
+      const pnl = boxMesh(8.0, 0.14, 1.6, MAT.metal(0xd8e0e8, 0.4, 0.3));
+      pnl.position.set(lx, R.h - 0.28, lz); LB.g.add(pnl);
     }
   }
   // 사격 카운터
-  const counter = boxMesh(1.2, 1.05, 13.5, MAT.metal(0x2a323c, 0.4, 0.5, 0x38e8ff, 0.04));
-  counter.position.set(21, 0.52, 2.5); LB.g.add(counter);
-  addCollider(LB.W.colliders, 21, 2.5, 1.2, 1.05, 13.5);
-  const ctop = boxMesh(1.5, 0.1, 13.8, MAT.metal(0xdde5ec, 0.3, 0.35));
-  ctop.position.set(21, 1.1, 2.5); LB.g.add(ctop);
-  const cedge = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 13.9), MAT.glow(0xffcf5c, 0.75));
-  cedge.position.set(21, 1.16, 2.5); LB.g.add(cedge);
+  const counter = boxMesh(1.2, 1.05, 24, MAT.metal(0x2a323c, 0.4, 0.5, 0x38e8ff, 0.04));
+  counter.position.set(21, 0.52, 4); LB.g.add(counter);
+  addCollider(LB.W.colliders, 21, 4, 1.2, 1.05, 24);
+  const ctop = boxMesh(1.5, 0.1, 24.3, MAT.metal(0xdde5ec, 0.3, 0.35));
+  ctop.position.set(21, 1.1, 4); LB.g.add(ctop);
+  const cedge = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 24.4), MAT.glow(0xffcf5c, 0.75));
+  cedge.position.set(21, 1.16, 4); LB.g.add(cedge);
   // 레인 구분 낮은 벽
-  [-2, 2, 6].forEach((z) => {
+  [-6, -1, 4, 9, 14, 19].forEach((z) => {
     const d = boxMesh(5.2, 1.1, 0.16, MAT.metal(0x3a444f, 0.45, 0.4));
     d.position.set(24.6, 0.55, z); LB.g.add(d);
     addCollider(LB.W.colliders, 24.6, z, 5.2, 1.1, 0.16);
     const t = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.05, 0.2), MAT.glow(0xffcf5c, 0.6));
     t.position.set(24.6, 1.12, z); LB.g.add(t);
   });
-  // 2층 플랫폼 + 경사로
-  addPlatform(LB.ctx, { x: 38, z: -12.6, w: 8.4, d: 6.4, top: 3.2, kind: 'platform', legs: true, rail: true });
-  addRamp(LB.ctx, { x: 31.4, z: -12.6, len: 5.0, w: 4.6, h: 3.2, axis: 'x', dir: 1 });
+  // 2층 플랫폼 + 경사로 (넓어진 동쪽 구역으로 이동)
+  addPlatform(LB.ctx, { x: 55, z: -10.6, w: 9.4, d: 6.6, top: 3.2, kind: 'platform', legs: true, rail: true });
+  addRamp(LB.ctx, { x: 47.6, z: -10.6, len: 5.2, w: 4.8, h: 3.2, axis: 'x', dir: 1 });
   // 낮은 엄폐물
   const coverMat = MAT.metal(0x39424d, 0.5, 0.4, 0xffcf5c, 0.05);
-  [[29.5, 8.4, 2.6, 1.15, 1.0], [32.5, -0.8, 2.2, 1.1, 1.0], [39.5, 4.6, 2.4, 1.2, 1.0], [44.5, -8.4, 2.0, 1.1, 1.0]].forEach(([x, z, w, h, d]) => {
+  [[30.5, -9.4, 2.6, 1.15, 1.0], [34.5, 12.4, 2.2, 1.1, 1.0], [40.5, 2.6, 2.4, 1.2, 1.0],
+   [45.5, 20.2, 2.0, 1.1, 1.0], [52.5, 10.4, 2.4, 1.15, 1.0], [58.5, 17.6, 2.0, 1.1, 1.0],
+   [50.5, -1.4, 2.2, 1.1, 1.0]].forEach(([x, z, w, h, d]) => {
     const m = boxMesh(w, h, d, coverMat); m.position.set(x, h / 2, z); LB.g.add(m);
     addCollider(LB.W.colliders, x, z, w, h, d);
     const s = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.05, d * 0.96), MAT.glow(0xffcf5c, 0.5));
@@ -20009,31 +20301,35 @@ function buildTrainingRoom() {
     addCollider(LB.W.colliders, x, z, w, h, d, y0);
     return m;
   };
-  hi(43.2, -3.2, 0.5, 1.5, 4.6, 0);      // 아래
-  hi(43.2, -3.2, 0.5, 2.4, 4.6, 2.35);   // 위 (1.5~2.35 창틈)
-  hi(43.2, 7.4, 0.5, 4.6, 4.4, 0);
+  hi(58.6, -8.2, 0.5, 1.5, 5.0, 0);      // 아래
+  hi(58.6, -8.2, 0.5, 2.4, 5.0, 2.35);   // 위 (1.5~2.35 창틈)
+  hi(58.6, 14.6, 0.5, 4.6, 4.8, 0);
   // 기둥
-  [[28.4, -7.2], [28.4, 11.6], [40.2, 12.5], [46.6, 12.6]].forEach(([x, z]) => {
+  [[28.4, -13.4], [28.4, 23.4], [40.2, 23.6], [50.4, 23.4], [62.2, 23.4], [62.2, -13.6]].forEach(([x, z]) => {
     const p = boxMesh(0.9, R.h, 0.9, MAT.metal(0x2f3842, 0.6, 0.4));
     p.position.set(x, R.h / 2, z); LB.g.add(p);
     addCollider(LB.W.colliders, x, z, 0.9, R.h, 0.9);
   });
-  // 깨지는 과녁 6개
-  [[29.2, -3.2, 1.5], [31.4, 4.4, 1.7], [33.6, -7.4, 2.1], [36.2, 9.4, 1.6], [38.6, -4.2, 2.4], [41.2, 5.4, 1.8]].forEach(([x, z, y], i) => {
+  // 깨지는 과녁 10개 — 가까운 10m 부근부터 40m 까지
+  [[29.2, -9.2, 1.5], [31.4, 2.4, 1.7], [33.6, 14.4, 2.1], [37.2, -3.4, 1.6], [39.6, 8.4, 2.4],
+   [43.2, 18.2, 1.8], [47.6, -9.8, 2.2], [51.2, 3.4, 1.7], [55.6, 14.8, 2.5], [60.2, -2.6, 1.9]].forEach(([x, z, y], i) => {
     buildBreakTarget(x, z, y, i);
   });
   // 멈춰 있는 적 더미
   [
-    { type: 'scout', x: 37.0, z: 0.6, ry: Math.PI * 0.5 },
-    { type: 'gunner', x: 40.0, z: -6.6, ry: Math.PI * 0.5 },
-    { type: 'brute', x: 42.4, z: 2.2, ry: Math.PI * 0.5 },
-    { type: 'brute', x: 45.0, z: 3.4, ry: Math.PI * 0.5 },
-    { type: 'boss', x: 43.6, z: 10.6, ry: Math.PI * 0.5 }
+    { type: 'scout', x: 38.0, z: 3.6, ry: Math.PI * 0.5 },
+    { type: 'scout', x: 45.0, z: -6.6, ry: Math.PI * 0.5 },
+    { type: 'gunner', x: 41.0, z: 11.6, ry: Math.PI * 0.5 },
+    { type: 'gunner', x: 52.0, z: 16.4, ry: Math.PI * 0.5 },
+    { type: 'brute', x: 44.4, z: 6.2, ry: Math.PI * 0.5 },
+    { type: 'brute', x: 49.0, z: -2.4, ry: Math.PI * 0.5 },
+    { type: 'brute', x: 57.0, z: 8.4, ry: Math.PI * 0.5 },
+    { type: 'boss', x: 56.6, z: 21.2, ry: Math.PI * 0.5 }
   ].forEach((d) => buildDummy(d, LB.g));
   // 거리 표지
-  [[26, '10M'], [34, '20M'], [43, '30M']].forEach(([x, t]) => {
+  [[28, '10M'], [40, '20M'], [52, '30M'], [62, '40M']].forEach(([x, t]) => {
     const sg = neonSign(t, 0x1e2833, { w: 2.2, size: 108, plateColor: 'rgba(232,238,244,.9)', underline: false, light: false });
-    sg.position.set(x, 7.2, -15.2); LB.g.add(sg);
+    sg.position.set(x, 8.4, R.z0 + 0.8); LB.g.add(sg);
   });
   LB.wallMat = prevWall;
 }
@@ -20355,19 +20651,20 @@ function buildRoomDecor() {
   decoCeilingRing(0, 7.2, -27.0, 8.2, 0x9d7bff);
   decoCone(-4.6, -16.6); decoCone(4.6, -16.6);
   /* ================= 연습장 ================= */
-  decoPlant(17.4, -14.7); decoPlant(46.6, -14.7, 1.1);
-  decoPlant(46.6, 14.7, 0.95); decoPlant(17.4, 14.7, 0.9);
-  decoBanner('TRAINING', 47.6, 4.5, 0, -Math.PI / 2, 0x4dff9e, 5.0);
+  /* v7.35 — 확장된 연습장(16~64 · -16~28)에 맞춰 장식도 다시 배치 */
+  decoPlant(17.4, -14.7); decoPlant(62.6, -14.7, 1.1);
+  decoPlant(62.6, 26.7, 0.95); decoPlant(17.4, 26.7, 0.9);
+  decoBanner('TRAINING', 63.6, 5.4, 0, -Math.PI / 2, 0x4dff9e, 5.6);
   decoBench(17.9, 8.6, Math.PI / 2);
-  decoTrophyCase(47.2, 0.2, -Math.PI / 2, 0xffcf5c);
+  decoTrophyCase(63.2, 6.2, -Math.PI / 2, 0xffcf5c);
   decoWeaponStand(19.2, -14.2, 0, ['ar', 'smg', 'shotgun']);
-  decoCrates(19.4, 14.3, 3, 0.9); decoCrates(22.6, 14.6, 2, 0.8);
-  decoLamp(19.0, 12.0); decoLamp(45.8, -13.4);
-  decoHoloPod(30.2, 13.6, 0x4dff9e, 'cube');
-  decoPoster(33.0, 3.4, 15.55, Math.PI, 0x38e8ff, 'LIVE FIRE');
-  decoPoster(39.0, 3.4, 15.55, Math.PI, 0xffcf5c, 'SCORE');
+  decoCrates(19.4, 26.3, 3, 0.9); decoCrates(22.6, 26.6, 2, 0.8);
+  decoLamp(19.0, 22.0); decoLamp(61.8, -13.4);
+  decoHoloPod(30.2, 25.6, 0x4dff9e, 'cube');
+  decoPoster(33.0, 4.0, 27.55, Math.PI, 0x38e8ff, 'LIVE FIRE');
+  decoPoster(41.0, 4.0, 27.55, Math.PI, 0xffcf5c, 'SCORE');
   decoCone(23.2, -5.6); decoCone(23.2, 9.8);
-  decoCeilingRing(32, 7.4, 0.5, 7.0, 0x4dff9e);
+  decoCeilingRing(40, 9.4, 6.0, 10.0, 0x4dff9e);
 }
 
 function buildLobbyWorld() {
@@ -20379,7 +20676,7 @@ function buildLobbyWorld() {
   /* v7.7 — 재생성 때 이전 간판 스프라이트 참조가 쌓이지 않게(메모리 누수 방지) */
   scriptTagRefs.length = 0;
   W.colliders.length = 0; W.ramps.length = 0;
-  W.def.bounds = { x: 50.5, z: 36.5 };
+  W.def.bounds = { x: 63.5, z: 36.5 };
   W.def.pal = { wall: 0x2b333d, crate: 0x3d2c1e, accent: 0x38e8ff, accent2: 0xff2d55, metal: 0x3a4450 };
   lobbyPads = []; lobbyZone = null; adminShrine = null; wardrobeBooth = null; feedbackBooth = null;
   TRAIN.targets = []; TRAIN.dummies = []; TRAIN.frags = [];
@@ -20620,9 +20917,65 @@ function setTrainWeapon(id) {
   const muz = trainWeaponMesh.userData.muzzle;
   if (muz && trainMuzzle) trainMuzzle.position.copy(muz.position).multiplyScalar(tmsc).add(trainWeaponMesh.position);
   setLobbyHeldWeapon(wid, true);
+  TRAIN.ads = false;
+  const zb = $('#btnZoom');
+  if (zb) zb.classList.toggle('show', !!(w.zoom && TOUCH && TRAIN.inside));
   updateTrainingHud();
 }
 
+/* ---------------- v7.35 연습장 무기 드로어 ---------------- */
+function setTrainDrawer(open) {
+  const d = $('#trainDrawer');
+  TRAIN.drawer = !!open;
+  if (!d) return;
+  d.classList.toggle('open', !!open);
+  const h = $('#trainDrawerHandle');
+  if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function bindTrainDrawer() {
+  const h = $('#trainDrawerHandle');
+  const d = $('#trainDrawer');
+  if (!h || !d) return;
+  let startY = 0, moved = 0, dragging = false;
+  const down = (e) => {
+    if (e.target.closest('#trainWeapons')) return;
+    dragging = true; moved = 0; startY = e.clientY;
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault(); e.stopPropagation();
+    try { Sound.init(); } catch (err) {}
+  };
+  const move = (e) => {
+    if (!dragging) return;
+    moved += e.clientY - startY; startY = e.clientY;
+    const base = TRAIN.drawer ? 1 : 0;
+    const k = clamp(base - moved / 120, 0, 1);
+    const off = Math.max(0, d.offsetHeight - 30);
+    d.style.transition = 'none';
+    d.style.transform = 'translate(-50%, ' + (-(1 - k) * off).toFixed(1) + 'px)';
+    e.preventDefault();
+  };
+  const up = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    d.style.transition = '';
+    d.style.transform = '';
+    if (moved < -22) setTrainDrawer(true);
+    else if (moved > 22) setTrainDrawer(false);
+    else setTrainDrawer(!TRAIN.drawer);
+    if (e && e.cancelable) e.preventDefault();
+  };
+  const downWrap = (e) => {
+    down(e);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  h.addEventListener('pointerdown', downWrap);
+  h.addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); setTrainDrawer(!TRAIN.drawer); } });
+}
 /* ---------------- 연습장 입·퇴장 ---------------- */
 function enterTrainingRoom() {
   if (TRAIN.inside) return;
@@ -20634,6 +20987,7 @@ function enterTrainingRoom() {
   document.body.classList.add('inTraining');
   closeLobbyPanels();
   const hud = $('#trainHud'); if (hud) hud.classList.add('show');
+  setTrainDrawer(false);
   const cr = $('#trainCross'); if (cr) cr.classList.add('show');
   /* v7.3 — 연습장에서도 체력바(전투 HUD)는 절대 표시하지 않는다 */
   const hdT = $('#hud'); if (hdT) hdT.classList.remove('show', 'dim');
@@ -20663,6 +21017,8 @@ function exitTrainingRoom() {
   if (lobbyAvatar) lobbyAvatar.visible = true;
   document.body.classList.remove('inTraining');
   const hud = $('#trainHud'); if (hud) hud.classList.remove('show');
+  setTrainDrawer(false);
+  TRAIN.ads = false;
   const cr = $('#trainCross'); if (cr) cr.classList.remove('show');
   const hdOut = $('#hud'); if (hdOut) hdOut.classList.remove('show', 'dim');
   const acc = currentAccount();
@@ -20684,11 +21040,13 @@ function renderTrainWeapons() {
     b.className = 'twChip' + (TRAIN.weapon === w.id ? ' on' : '') + (owned ? ' owned' : '');
     b.dataset.w = w.id;
     b.innerHTML = '<i style="background:' + hexCol(w.color) + '"></i><span>' + w.name + '</span>';
-    b.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); setTrainWeapon(w.id); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); setTrainWeapon(w.id); setTrainDrawer(false); });
     host.appendChild(b);
   });
   const sub = $('#trainSub');
   if (sub) sub.textContent = I18N.L('사격 연습장 · ' + visibleWeapons().length + '종 체험', 'Firing range · ' + visibleWeapons().length + ' weapons');
+  const dn = $('#trainDrawerN'); if (dn) dn.textContent = String(visibleWeapons().length);
+  const dtx = $('#trainDrawerTx'); if (dtx) dtx.textContent = I18N.L('무기 선택', 'Weapons');
   const rtx = $('#trainReloadTx');
   if (rtx) rtx.textContent = I18N.L('재장전', 'Reload');
 }
@@ -21419,7 +21777,7 @@ function lobbyInfo() {
     colliders: lobbyWorld.colliders.length,
     ramps: lobbyWorld.ramps.length,
     previews: Object.keys(MAP_PREVIEW).length,
-    training: { inside: TRAIN.inside, weapon: TRAIN.weapon, ammo: TRAIN.ammo, targets: TRAIN.targets.length, aliveTargets: TRAIN.targets.filter((t) => t.alive).length, dummies: TRAIN.dummies.length, downed: TRAIN.dummies.filter((d) => !d.alive).length, hits: TRAIN.hits, dmg: Math.round(TRAIN.dmg) },
+    training: { inside: TRAIN.inside, weapon: TRAIN.weapon, ammo: TRAIN.ammo, targets: TRAIN.targets.length, aliveTargets: TRAIN.targets.filter((t) => t.alive).length, dummies: TRAIN.dummies.length, downed: TRAIN.dummies.filter((d) => !d.alive).length, hits: TRAIN.hits, dmg: Math.round(TRAIN.dmg), reloadT: +TRAIN.reloadT.toFixed(2), firing: !!TRAIN.firing, ads: !!TRAIN.ads, drawer: !!TRAIN.drawer },
     countdown: LOBBY_CD.live ? { map: LOBBY_CD.map, t: +LOBBY_CD.t.toFixed(2), left: Math.max(0, +(LOBBY_CD.dur - LOBBY_CD.t).toFixed(2)), shown: $('#lobbyCount') ? $('#lobbyCount').textContent : null } : null,
     peers: Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), w: p.weaponId })),
     camYaw: +lobbyCamYaw.toFixed(2)
@@ -22854,10 +23212,10 @@ function updateLobbyAnim(dt, t) {
   /* v7.2 — 홀로그램 장식이 천천히 돌고 떠 있는다 */
   if (LB.decoSpin) LB.decoSpin.forEach((d) => { d.obj.rotation.y = t * d.spd + (d.off || 0); d.obj.position.y = (d.y0 || 1.25) + Math.sin(t * 1.25 + (d.off || 0)) * 0.07; });
   let mx = 0, mz = 0;
-  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  if (keyHeld('forward')) mz -= 1;
+  if (keyHeld('back')) mz += 1;
+  if (keyHeld('left')) mx -= 1;
+  if (keyHeld('right')) mx += 1;
   mx += lobbyInput.joyX; mz += lobbyInput.joyZ;
   const len0 = Math.hypot(mx, mz);
   mx = len0 > 1 ? mx / len0 : mx; mz = len0 > 1 ? mz / len0 : mz;
@@ -23085,7 +23443,7 @@ function updateLobbyAnim(dt, t) {
   } else if (TRAIN.inside) {
     lobbyCamera.position.set(p.pos.x, eyeY, p.pos.z);
     lobbyCamera.rotation.set(-lobbyCamPitch, lobbyCamYaw, lRoll);
-    lobbyCamera.fov = lobbyCamFovTarget() + (p.slideK || 0) * 6 + (p.jumpK || 0) * 1.4 - (p.landK || 0) * 2.6;
+    lobbyCamera.fov = lobbyCamFovTarget() + (p.slideK || 0) * 6 + (p.jumpK || 0) * 1.4 - (p.landK || 0) * 2.6 - (TRAIN.ads ? 16 : 0);
   } else if (GATE.active) {
     const gc = GATE.cam(p);
     lobbyCamera.position.copy(gc.pos);
@@ -31798,11 +32156,17 @@ function damagePlayer(n, by) {
   updateHpHUD();
 }
 let damageFlashT = 0;
+/* v7.35 — 피격 빨간 테두리 강도(0~100). 0이면 아예 뜨지 않는다. */
+const dmgVigK = () => clamp((Number(SETTINGS.dmgVig) || 0) / 100, 0, 1);
 function flashDamage() {
   const el = $('#damageFlash');
+  if (!el) return;
+  const k = dmgVigK();
+  if (k <= 0) return;
+  el.style.opacity = (0.35 + 0.65 * k).toFixed(3);
   el.classList.add('on');
   clearTimeout(flashDamage._t);
-  flashDamage._t = setTimeout(() => el.classList.remove('on'), 130);
+  flashDamage._t = setTimeout(() => { el.classList.remove('on'); el.style.opacity = ''; }, 130);
 }
 /* ① 쓰러지는 1인칭 모션 + ② 글리치 + GAME OVER */
 function startDeath() {
@@ -35044,6 +35408,8 @@ function bindInput() {
     keys[e.code] = true;
     /* 모달·패널·확인창이 열려 있으면 ESC는 그것만 닫는다 */
     if (e.code === 'Escape' && overlayEscape()) { e.preventDefault(); return; }
+    /* v7.35 — 설정 창(입력칸 포함)이 열려 있는 동안에는 게임 키가 먹지 않게 */
+    if (typeof SET_OPEN !== 'undefined' && SET_OPEN && !KEYCAPTURE) return;
     /* 철문 연출 중: ESC·아무 키나 누르면 연출을 건너뛴다 */
     if (GATE.active) {
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); GATE.finish(); }
@@ -35064,17 +35430,18 @@ function bindInput() {
       if (e.code === 'KeyO') { e.preventDefault(); openWardrobe(); return; }
       const cfEl = $('#confirm');
       if (cfEl && !cfEl.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'NumpadEnter')) return;   // 확인창의 버튼이 Enter 를 받게
-      if (e.code === 'Space') { e.preventDefault(); lobbyJump(); }
+      if (keyIs('jump', e.code)) { e.preventDefault(); lobbyJump(); }
       if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); lobbyInteract(); }
       if (TRAIN.inside) {
         // 연습장: R 재장전 · 숫자키 1~9/Q/E 로 무기 휠 · ESC 나가기
-        if (e.code === 'KeyR') { e.preventDefault(); trainReload(); return; }
+        if (keyIs('reload', e.code)) { e.preventDefault(); trainReload(); return; }
+        if (keyIs('fire', e.code)) { e.preventDefault(); TRAIN.firing = true; TRAIN.fireLatch = false; return; }
         if (e.code === 'Escape') { e.preventDefault(); leaveTrainingRoomToHall(); return; }
-        if (e.code === 'KeyQ' || e.code === 'KeyE') {
+        if (keyIs('wprev', e.code) || keyIs('wnext', e.code)) {
           e.preventDefault();
           const list = visibleWeapons().map((w) => w.id);
           const cur = list.indexOf(TRAIN.weapon || list[0]);
-          const step = e.code === 'KeyQ' ? -1 : 1;
+          const step = keyIs('wprev', e.code) ? -1 : 1;
           setTrainWeapon(list[(cur + step + list.length) % list.length]);
           return;
         }
@@ -35087,29 +35454,32 @@ function bindInput() {
       }
       return;
     }
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') inp.f = 1;
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') inp.b = 1;
-    if (e.code === 'KeyA' || e.code === 'ArrowLeft') inp.l = 1;
-    if (e.code === 'KeyD' || e.code === 'ArrowRight') inp.r = 1;
+    if (keyIs('forward', e.code)) inp.f = 1;
+    if (keyIs('back', e.code)) inp.b = 1;
+    if (keyIs('left', e.code)) inp.l = 1;
+    if (keyIs('right', e.code)) inp.r = 1;
     if (e.code === 'KeyE' && G.cut && G.cut.active && G.cut.t > 0.4) { finishBossCutscene(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') inp.sprint = true;
-    if (e.code === 'Space') { e.preventDefault(); if (e.phase !== 'paused') G.input.jump = true; }
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') {
+    if (keyIs('jump', e.code)) { e.preventDefault(); if (e.phase !== 'paused') G.input.jump = true; }
+    if (keyIs('slide', e.code)) {
       if (G.phase === 'playing') G.input.slide = true;
       else if (G.phase === 'lobby' && !e.repeat) { try { lobbySlide(); } catch (e2) {} }
     }
-    if (e.code === 'KeyR') startReload();
+    if (keyIs('reload', e.code)) startReload();
+    if (keyIs('fire', e.code)) { if (G.phase === 'playing') { G.input.fire = true; G.fireConsumed = false; } }
     if (e.code === 'Digit1') buyGunUpgrade();
     if (e.code === 'Digit2') buyHpUpgrade();
-    if (e.code === 'Escape') { if (G.phase === 'playing' || G.phase === 'paused') togglePause(); }
+    if (keyIs('pause', e.code)) { if (G.phase === 'playing' || G.phase === 'paused') togglePause(); }
   });
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
     const inp = G.input;
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') inp.f = 0;
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') inp.b = 0;
-    if (e.code === 'KeyA' || e.code === 'ArrowLeft') inp.l = 0;
-    if (e.code === 'KeyD' || e.code === 'ArrowRight') inp.r = 0;
+    if (keyIs('fire', e.code) && TRAIN.inside) { TRAIN.firing = false; TRAIN.fireLatch = false; }
+    if (keyIs('forward', e.code)) inp.f = 0;
+    if (keyIs('back', e.code)) inp.b = 0;
+    if (keyIs('left', e.code)) inp.l = 0;
+    if (keyIs('right', e.code)) inp.r = 0;
+    if (keyIs('fire', e.code)) { inp.fire = false; G.fireConsumed = false; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') inp.sprint = false;
   });
 
@@ -35307,9 +35677,36 @@ function bindInput() {
     el.addEventListener('pointercancel', () => off && off());
     el.addEventListener('pointerleave', () => off && off());
   };
-  bindHold('#btnFire', () => { G.input.fire = true; G.fireConsumed = false; }, () => { G.input.fire = false; });
-  $('#btnReload').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); holdLookBegin(e, $('#btnReload')); startReload(); });
-  $('#btnZoom').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); holdLookBegin(e, $('#btnZoom')); G.ads = G.ads > 0.5 ? 0 : 1; });
+  bindHold('#btnFire', () => {
+    if (TRAIN.inside) {
+      TRAIN.firing = true; TRAIN.fireLatch = false;
+      /* v7.35 — 짧게 톡 눌러도 바로 한 발 (프레임을 기다리지 않는다) */
+      const tw = weaponById(TRAIN.weapon || 'ar');
+      if (TRAIN.reloadT <= 0 && TRAIN.ammo > 0 && TRAIN.fireCd <= 0) {
+        TRAIN.fireCd = 60 / (tw.rpm || 600);
+        trainFireOnce();
+      }
+      return;
+    }
+    G.input.fire = true; G.fireConsumed = false;
+  }, () => {
+    if (TRAIN.inside) {
+      /* v7.35 — 짧은 탭도 한 발은 나가게: 다음 프레임까지 발사를 유지한다 */
+      setTimeout(() => { TRAIN.firing = false; TRAIN.fireLatch = false; }, 90);
+      return;
+    }
+    G.input.fire = false;
+  });
+  $('#btnReload').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (TRAIN.inside) { Sound.init(); trainReload(); updateTrainingHud(); return; }
+    holdLookBegin(e, $('#btnReload')); startReload();
+  });
+  $('#btnZoom').addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (TRAIN.inside) { TRAIN.ads = !TRAIN.ads; return; }
+    holdLookBegin(e, $('#btnZoom')); G.ads = G.ads > 0.5 ? 0 : 1;
+  });
   $('#btnJump').addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); Sound.init(); holdLookBegin(e, $('#btnJump'));
     if (G.phase === 'lobby') lobbyJump();
@@ -35499,6 +35896,16 @@ function renderSettings() {
     });
   }
   set('#setLowTx', SETTINGS.lowSpec === 'ultra' ? stx('ultraOn') : SETTINGS.lowSpec ? stx('on') : stx('off'));
+  /* v7.35 — 화면 흔들림 · 피격 테두리 */
+  set('#setShakeLbl', L('화면 흔들림', 'Camera shake'));
+  set('#setShakeSub', L('발사 · 폭발 · 피격', 'Shots, explosions, hits'));
+  set('#setVigLbl', L('피격 빨간 테두리', 'Damage vignette'));
+  set('#setVigSub', L('맞으면 화면 가장자리가 번쩍', 'Red edges flash when hit'));
+  set('#setShakeOff', L('끔', 'Off')); set('#setShakeMid', L('보통', 'Normal')); set('#setShakeOn', L('강함', 'Strong'));
+  set('#setVigOff', L('끔', 'Off')); set('#setVigMid', L('보통', 'Normal')); set('#setVigOn', L('강함', 'Strong'));
+  $$('#setShakeSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.shake) === Math.round(Number(SETTINGS.shake) || 0)));
+  $$('#setVigSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.vig) === Math.round(Number(SETTINGS.dmgVig) || 0)));
+  try { renderControlSettings(); } catch (e) {}
   set('#setPauseTx', stx('gear'));
   const x = $('#setX'); if (x) { x.setAttribute('aria-label', stx('close')); x.setAttribute('title', stx('close')); }
   ['#settingsHomeBtn', '#settingsLobbyBtn', '#settingsHudBtn'].forEach((sel) => {
@@ -35513,12 +35920,14 @@ function openSettings() {
   if (!box) return;
   SET_OPEN = true;
   renderSettings();
+  try { renderAccountSection(); } catch (e) {}
   box.classList.remove('hidden');
   try { Sound.init(); Sound.ui(); } catch (e) {}
 }
 function closeSettings() {
   const box = $('#settings');
   SET_OPEN = false;
+  try { closeHudEditor(false); } catch (e) {}
   if (box) box.classList.add('hidden');
   try { SETTINGS.settingsAt = Date.now(); saveSettings(); cloudScheduleSave(); } catch (e) {}
 }
@@ -35543,6 +35952,199 @@ function setLowSpecMode(mode) {
 function setLowSpec(on) {
   return setLowSpecMode(on === 'ultra' ? 'ultra' : (on ? 'low' : 'off'));
 }
+
+/* ============================================================
+   v7.35 — 조작 설정: 모바일 버튼 위치 · PC 키 설정
+   ============================================================ */
+const HUD_SEL = { fire: '#btnFire', jump: '#btnJump', slide: '#btnSlide', reload: '#btnReload', zoom: '#btnZoom', pause: '#pauseBtn', weapon: '#trainDrawer' };
+const KEY_ACTION_LABEL = {
+  forward: ['앞으로', 'Forward'], back: ['뒤로', 'Back'], left: ['왼쪽', 'Left'], right: ['오른쪽', 'Right'],
+  jump: ['점프', 'Jump'], slide: ['슬라이드', 'Slide'], reload: ['재장전', 'Reload'],
+  fire: ['발사(키)', 'Fire (key)'], pause: ['일시정지', 'Pause'], wprev: ['이전 무기', 'Previous weapon'], wnext: ['다음 무기', 'Next weapon']
+};
+function renderControlSettings() {
+  const set = (sel, txt) => { const n = $(sel); if (n) n.textContent = txt; };
+  set('#setCtrlHead', L('조작', 'CONTROLS'));
+  set('#setHudLbl', L('버튼 위치 조정', 'Button layout'));
+  set('#setHudSub', L('모바일 HUD 버튼을 끌어서 옮기기', 'Drag the mobile HUD buttons'));
+  set('#setHudEdit', L('조정', 'Edit'));
+  set('#setHudReset', L('초기화', 'Reset'));
+  set('#setKeyLbl', L('키 설정', 'Key bindings'));
+  set('#setKeySub', L('PC 키를 눌러 바꾸기', 'Click a key, then press a new one'));
+  const panel = $('#setKeyPanel');
+  const open = panel && !panel.classList.contains('hidden');
+  set('#setKeyToggle', open ? L('접기 ▴', 'Close ▴') : L('열기 ▾', 'Open ▾'));
+  set('#setAccHead', L('계정', 'ACCOUNT'));
+  set('#setAccLogout', L('로그아웃', 'Log out'));
+  if (open) renderKeybindPanel();
+}
+function renderKeybindPanel() {
+  const host = $('#setKeyPanel');
+  if (!host) return;
+  const m = activeKeybinds();
+  host.innerHTML = KEYBIND_ACTIONS.map((a) => {
+    const lab = KEY_ACTION_LABEL[a] || [a, a];
+    return '<div class="keyRow" data-act="' + a + '"><span class="kName">' + I18N.L(lab[0], lab[1]) + '<small>' + a.toUpperCase() + '</small></span>' +
+      '<button class="keyBtn" type="button" data-key="' + a + '">' + keyLabel(m[a]) + '</button></div>';
+  }).join('') + '<div class="keyFoot"><button type="button" id="keyResetBtn">' + I18N.L('기본 키로 초기화', 'Reset to defaults') + '</button></div>';
+}
+let KEYCAPTURE = null;
+function startKeyCapture(action, btn) {
+  KEYCAPTURE = { action: action };
+  $$('#setKeyPanel .keyBtn').forEach((b) => { b.classList.remove('wait'); if (b.dataset.key === action) { b.classList.add('wait'); b.textContent = I18N.L('키 입력…', 'Press a key…'); } });
+  try { Sound.ui(); } catch (e) {}
+}
+function finishKeyCapture(code) {
+  if (!KEYCAPTURE) return;
+  const action = KEYCAPTURE.action;
+  KEYCAPTURE = null;
+  if (!code || code === 'Escape') { renderKeybindPanel(); return; }
+  if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(code)) { renderKeybindPanel(); return; }
+  const m = activeKeybinds();
+  const clash = KEYBIND_ACTIONS.find((a) => a !== action && m[a] === code);
+  if (clash) {
+    toast(I18N.L('이미 ' + (KEY_ACTION_LABEL[clash] ? KEY_ACTION_LABEL[clash][0] : clash) + '에 쓰는 키예요', 'That key is already used for ' + (KEY_ACTION_LABEL[clash] ? KEY_ACTION_LABEL[clash][1] : clash)), 'warn');
+    renderKeybindPanel();
+    return;
+  }
+  m[action] = code;
+  SETTINGS.keybinds = m;
+  SETTINGS.settingsAt = Date.now();
+  try { saveSettings(); } catch (e) {}
+  try { cloudScheduleSave(); } catch (e) {}
+  renderKeybindPanel();
+  try { Sound.buy(); } catch (e) {}
+  toast(I18N.L('키를 바꿨어요', 'Key updated'), 'good');
+}
+window.addEventListener('keydown', (e) => {
+  if (!KEYCAPTURE) return;
+  e.preventDefault(); e.stopPropagation();
+  finishKeyCapture(e.code);
+}, true);
+
+/* ---- HUD 위치 편집기 ---- */
+const HUDED = { open: false };
+function hudDefaultPositions() {
+  /* v7.35 — 기본값은 기기와 무관한 %좌표를 쓴다. 저장된 좌표가 다른 화면 크기에서도
+     같은 비율로 놓이도록, 데스크톱에서 잰 픽셀을 %로 굳히지 않는다. */
+  return hudLayoutDefaults();
+}
+function hudEditorLayout() {
+  return normalizeHudLayout(SETTINGS.hudLayout) || hudDefaultPositions();
+}
+function placeEditorBtn(btn, p) {
+  /* p 는 화면(뷰포트) 기준 % — 편집기 필드 안에서는 필드 크기로 환산해 놓는다 */
+  const f = $('#heField');
+  const x = clamp(p.x, 2, 98), y = clamp(p.y, 2, 98);
+  btn.dataset.x = String(x); btn.dataset.y = String(y);
+  if (!f) { btn.style.left = x + '%'; btn.style.top = y + '%'; return; }
+  const r = f.getBoundingClientRect();
+  const padX = ((btn.offsetWidth || 40) / 2 + 2) / Math.max(1, r.width) * 100;
+  const padY = ((btn.offsetHeight || 40) / 2 + 2) / Math.max(1, r.height) * 100;
+  const fx = clamp((x / 100 * window.innerWidth - r.left) / Math.max(1, r.width) * 100, padX, 100 - padX);
+  const fy = clamp((y / 100 * window.innerHeight - r.top) / Math.max(1, r.height) * 100, padY, 100 - padY);
+  btn.style.left = fx + '%';
+  btn.style.top = fy + '%';
+}
+function openHudEditor() {
+  const box = $('#hudEditor'), field = $('#heField');
+  if (!box || !field) return;
+  /* 먼저 보이게 해야 필드의 실제 크기로 버튼을 놓을 수 있다 */
+  box.classList.remove('hidden');
+  document.body.classList.add('hudEditorOn');
+  $$('#heField .heBtn').forEach((b) => b.remove());
+  const layout = hudEditorLayout();
+  HUD_BTN_KEYS.forEach((k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'heBtn ' + k;
+    b.dataset.k = k;
+    b.textContent = k === 'pause' ? I18N.L('정지', 'PAUSE') : I18N.L(HUD_BTN_LABEL[k][0], HUD_BTN_LABEL[k][1]);
+    placeEditorBtn(b, layout[k] || hudLayoutDefaults()[k]);
+    field.appendChild(b);
+    const down = (ev) => {
+      ev.preventDefault();
+      b.classList.add('drag');
+      const r = field.getBoundingClientRect();
+      const move = (e2) => {
+        const x = clamp(e2.clientX / window.innerWidth * 100, 2, 98);
+        const y = clamp(e2.clientY / window.innerHeight * 100, 2, 98);
+        placeEditorBtn(b, { x: x, y: y });
+      };
+      const up = () => {
+        b.classList.remove('drag');
+        b.removeEventListener('pointermove', move);
+        b.removeEventListener('pointerup', up);
+        b.removeEventListener('pointercancel', up);
+      };
+      b.setPointerCapture && b.setPointerCapture(ev.pointerId);
+      b.addEventListener('pointermove', move);
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+      if (b.setPointerCapture) { /* pointermove 는 캡처된 요소로 온다 */ }
+    };
+    /* 캡처가 풀리면 window 로도 받는다 */
+    b.addEventListener('pointerdown', down);
+  });
+  const set = (sel, txt) => { const n = $(sel); if (n) n.textContent = txt; };
+  set('#heTitle', I18N.L('버튼 위치 조정', 'Button layout'));
+  set('#heSub', I18N.L('버튼을 끌어서 편한 자리에 놓으세요', 'Drag each button to a comfortable spot'));
+  set('#heHint', I18N.L('끌어서 이동 · 저장을 누르면 적용', 'Drag to move · press Save to apply'));
+  set('#heReset', I18N.L('초기화', 'Reset'));
+  set('#heCancel', I18N.L('취소', 'Cancel'));
+  set('#heSave', I18N.L('저장', 'Save'));
+  HUDED.open = true;
+  document.body.classList.add('hudEditorOn');
+  try { Sound.ui(); } catch (e) {}
+}
+function closeHudEditor() {
+  const box = $('#hudEditor');
+  HUDED.open = false;
+  document.body.classList.remove('hudEditorOn');
+  if (box) box.classList.add('hidden');
+}
+function readEditorLayout() {
+  const out = {};
+  $$('#heField .heBtn').forEach((b) => {
+    out[b.dataset.k] = { x: Number(b.dataset.x), y: Number(b.dataset.y) };
+  });
+  return normalizeHudLayout(out);
+}
+function setHudLayout(layout, opts) {
+  SETTINGS.hudLayout = normalizeHudLayout(layout);
+  SETTINGS.settingsAt = Date.now();
+  try { saveSettings(); } catch (e) {}
+  if (!(opts && opts.skipCloud)) { try { cloudScheduleSave(); } catch (e) {} }
+  applyHudLayout();
+}
+function applyHudLayout() {
+  const layout = normalizeHudLayout(SETTINGS.hudLayout);
+  HUD_BTN_KEYS.forEach((k) => {
+    const el = $(HUD_SEL[k]);
+    if (!el) return;
+    const pos = layout && layout[k];
+    if (!pos) {
+      ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'].forEach((p) => { try { el.style.removeProperty(p); } catch (e) {} });
+      el.classList.remove('hudPos');
+      return;
+    }
+    el.classList.add('hudPos');
+    if (k === 'weapon') {
+      /* 드로어는 열림/닫힘 transform 을 유지해야 하므로 CSS 변수로 위치만 옮긴다 */
+      el.style.setProperty('--dwx', pos.x + '%');
+      el.style.setProperty('--dwy', Math.max(0, 100 - pos.y) + '%');
+      return;
+    }
+    el.style.setProperty('position', 'fixed', 'important');
+    el.style.setProperty('left', pos.x + '%', 'important');
+    el.style.setProperty('top', pos.y + '%', 'important');
+    el.style.setProperty('right', 'auto', 'important');
+    el.style.setProperty('bottom', 'auto', 'important');
+    el.style.setProperty('margin', '0', 'important');
+    el.style.setProperty('transform', 'translate(-50%,-50%)', 'important');
+  });
+}
+
 function bindSettingsUI() {
   /* v7.11 — 언어: 설정 창에서 바로 바꾸면 전체 UI(설정 창 포함)에 즉시 반영·저장 */
   $$('#setLangSeg button').forEach((b) => b.addEventListener('click', () => {
@@ -35591,6 +36193,69 @@ function bindSettingsUI() {
     try { Sound.init(); } catch (e) {}
     setLowSpecMode(b.dataset.low === 'ultra' ? 'ultra' : b.dataset.low === 'low' ? 'low' : 'off');
   }));
+  const accOut = $('#setAccLogout');
+  if (accOut) accOut.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} try { closeSettings(); } catch (e) {} logoutAccount(); });
+  /* v7.35 — 화면 흔들림·피격 테두리 */
+  $$('#setShakeSeg button').forEach((b) => b.addEventListener('click', () => {
+    SETTINGS.shake = clamp(Math.round(Number(b.dataset.shake) || 0), 0, 100);
+    SETTINGS.settingsAt = Date.now();
+    try { saveSettings(); cloudScheduleSave(); } catch (e) {}
+    renderSettings();
+    try { Sound.ui(); } catch (e) {}
+  }));
+  $$('#setVigSeg button').forEach((b) => b.addEventListener('click', () => {
+    SETTINGS.dmgVig = clamp(Math.round(Number(b.dataset.vig) || 0), 0, 100);
+    SETTINGS.settingsAt = Date.now();
+    try { saveSettings(); cloudScheduleSave(); } catch (e) {}
+    renderSettings();
+    try { Sound.ui(); } catch (e) {}
+  }));
+  const hudEdit = $('#setHudEdit');
+  if (hudEdit) hudEdit.addEventListener('click', () => { try { openHudEditor(); } catch (e) {} });
+  const hudReset = $('#setHudReset');
+  if (hudReset) hudReset.addEventListener('click', () => {
+    setHudLayout(null);
+    toast(L('버튼 위치를 기본으로 되돌렸어요', 'Button layout reset'), 'good');
+    try { Sound.ui(); } catch (e) {}
+  });
+  const keyToggle = $('#setKeyToggle');
+  if (keyToggle) keyToggle.addEventListener('click', () => {
+    const panel = $('#setKeyPanel');
+    if (!panel) return;
+    panel.classList.toggle('hidden');
+    renderControlSettings();
+    try { Sound.ui(); } catch (e) {}
+  });
+  const keyPanel = $('#setKeyPanel');
+  if (keyPanel) keyPanel.addEventListener('click', (e) => {
+    const reset = e.target.closest('#keyResetBtn');
+    if (reset) {
+      SETTINGS.keybinds = null; SETTINGS.settingsAt = Date.now();
+      try { saveSettings(); cloudScheduleSave(); } catch (er) {}
+      renderKeybindPanel();
+      toast(L('기본 키로 되돌렸어요', 'Keys reset to defaults'), 'good');
+      return;
+    }
+    const kb = e.target.closest('.keyBtn');
+    if (kb) startKeyCapture(kb.dataset.key, kb);
+  });
+  const heReset = $('#heReset');
+  if (heReset) heReset.addEventListener('click', () => {
+    setHudLayout(null, { skipCloud: true });
+    const defs = hudDefaultPositions();
+    $$('#heField .heBtn').forEach((b) => placeEditorBtn(b, defs[b.dataset.k] || hudLayoutDefaults()[b.dataset.k]));
+    try { Sound.ui(); } catch (e) {}
+  });
+  const heCancel = $('#heCancel');
+  if (heCancel) heCancel.addEventListener('click', () => { try { closeHudEditor(); Sound.ui(); } catch (e) {} });
+  const heSave = $('#heSave');
+  if (heSave) heSave.addEventListener('click', () => {
+    const lay = readEditorLayout();
+    setHudLayout(lay);
+    closeHudEditor();
+    toast(L('버튼 위치를 저장했어요', 'Button layout saved'), 'good');
+    try { Sound.buy(); } catch (e) {}
+  });
   const done = $('#setDone'); if (done) done.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
   const x = $('#setX'); if (x) x.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeSettings(); });
   const h = $('#settingsHomeBtn'); if (h) h.addEventListener('click', () => openSettings());
@@ -36137,10 +36802,10 @@ function lobbySlide() {
   const p = lobbyPlayer;
   if (p.slideT > 0 || p.slideCd > 0 || !p.grounded) return false;
   let mx = 0, mz = 0;
-  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  if (keyHeld('forward')) mz -= 1;
+  if (keyHeld('back')) mz += 1;
+  if (keyHeld('left')) mx -= 1;
+  if (keyHeld('right')) mx += 1;
   mx += lobbyInput.joyX || 0; mz += lobbyInput.joyZ || 0;
   let dx, dz;
   if (Math.hypot(mx, mz) > 0.2) {
@@ -36240,7 +36905,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.33';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.35';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -36422,9 +37087,13 @@ function updateGame(dt) {
   const feelRollNow = (G.phase === 'playing' && !G.localDown) ? (G.feelRoll || 0) : 0;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt * 2.4);
-    camera.position.x += rand(-1, 1) * G.shake * 0.045;
-    camera.position.y += rand(-1, 1) * G.shake * 0.045;
-    camera.rotation.z = rand(-1, 1) * G.shake * 0.02 + feelRollNow;
+    /* v7.35 — 설정에서 끄거나 약하게(0~100) */
+    const shakeK = clamp((Number(SETTINGS.shake) || 0) / 100, 0, 1);
+    if (shakeK > 0) {
+      camera.position.x += rand(-1, 1) * G.shake * 0.045 * shakeK;
+      camera.position.y += rand(-1, 1) * G.shake * 0.045 * shakeK;
+      camera.rotation.z = rand(-1, 1) * G.shake * 0.02 * shakeK + feelRollNow;
+    } else camera.rotation.z = feelRollNow;
   } else camera.rotation.z = feelRollNow;
   if (G.camRoll) camera.rotation.z += Math.sin(performance.now() / 21) * G.camRoll * 0.05;
   if (FINAL.on) finalCamera(dt);
@@ -36521,6 +37190,7 @@ function wpnCardEquip() {
   renderLobby(); updateLobbyStage(); refreshShowcaseCards(); refreshLobbyWeapon();
 }
 function initLobbyV5UI() {
+  try { bindTrainDrawer(); } catch (e) {}
   const tap = (sel, fn) => {
     const el = $(sel); if (!el) return;
     el.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); Sound.init(); Sound.ui(); fn(); });
@@ -36639,6 +37309,7 @@ function boot() {
   applyQuality(SETTINGS.quality);
   hydrateIcons();
   try { bindSettingsUI(); renderSettings(); } catch (e) { console.warn('[settings]', e); }
+  try { applyHudLayout(); } catch (e) { console.warn('[hudLayout]', e); }
   try { bindVersionUI(); } catch (e) { console.warn('[version]', e); }
   try { Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
   initFeedbackUI();
@@ -36724,7 +37395,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.34',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.35',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -39418,6 +40089,9 @@ window.__fps = {
     updateLobbyAnim(0.016, now());
     return at.toArray().map((v) => +v.toFixed(2));
   },
+  camPos() {
+    return { shake: G.shake, pos: camera.position.toArray().map((v) => +v.toFixed(4)), rz: +camera.rotation.z.toFixed(4) };
+  },
   camInfo() {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(lobbyCamera.quaternion);
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(lobbyCamera.quaternion);
@@ -39515,10 +40189,14 @@ window.__fps = {
       if (typeof o.sens === 'number') { SETTINGS.sens = clamp(o.sens, 0.4, 2.2); try { G.sens = SETTINGS.sens; } catch (e) {} const el = $('#sens2'); if (el) el.value = SETTINGS.sens; }
       if (typeof o.lowSpec === 'boolean' || o.lowSpec === 'ultra') setLowSpecMode(o.lowSpec);
       if (typeof o.lang === 'string') I18N.setLang(o.lang === 'ko' ? 'ko' : 'en');
+      if (typeof o.shake === 'number') SETTINGS.shake = clamp(Math.round(o.shake), 0, 100);
+      if (typeof o.dmgVig === 'number') SETTINGS.dmgVig = clamp(Math.round(o.dmgVig), 0, 100);
+      if (o.hudLayout !== undefined) SETTINGS.hudLayout = normalizeHudLayout(o.hudLayout);
+      if (o.keybinds !== undefined) SETTINGS.keybinds = normalizeKeybinds(o.keybinds);
       if (typeof o.mute === 'boolean') { try { Sound.init(); Sound.setMuted(!!o.mute); } catch (e) {} }
       try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); } catch (e) {}
       try { saveSettings(); } catch (e) {}
-      try { renderSettings(); } catch (e) {}
+      try { renderSettings(); applyHudLayout(); } catch (e) {}
     }
     return this.settingsState();
   },
@@ -39529,6 +40207,9 @@ window.__fps = {
     return {
       bgm: SETTINGS.bgm, sfx: SETTINGS.sfx, quality: currentQuality, lowSpec: SETTINGS.lowSpec === 'ultra' ? 'ultra' : !!SETTINGS.lowSpec,
       lang: I18N.lang, muted: (() => { try { return Sound.muted; } catch (e) { return null; } })(),
+      shake: SETTINGS.shake, dmgVig: SETTINGS.dmgVig,
+      hudLayout: normalizeHudLayout(SETTINGS.hudLayout), keybinds: activeKeybinds(), keybindsRaw: SETTINGS.keybinds,
+      accSettings: (() => { try { const a = currentAccount(); return a && a.settings ? { shake: a.settings.shake, dmgVig: a.settings.dmgVig, hudLayout: a.settings.hudLayout, keybinds: a.settings.keybinds } : null; } catch (e) { return null; } })(),
       dpr: renderer.getPixelRatio(), specDpr: Q.dpr, shadows: renderer.shadowMap.enabled,
       panelOpen: !!(SET_OPEN && $('#settings') && !$('#settings').classList.contains('hidden')),
       audio,
