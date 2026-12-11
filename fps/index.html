@@ -9134,7 +9134,8 @@ function normalizeHudLayout(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const out = {};
   let any = false;
-  HUD_BTN_KEYS.forEach((k) => {
+  /* 부팅 초기(DB 정리)에도 불릴 수 있으므로 뒤에 선언된 상수를 참조하지 않는다 */
+  ['fire', 'jump', 'slide', 'reload', 'zoom', 'pause', 'weapon'].forEach((k) => {
     const v = raw[k];
     if (!v || typeof v !== 'object' || Array.isArray(v)) return;
     const x = Number(v.x), y = Number(v.y);
@@ -9156,7 +9157,7 @@ function normalizeKeybinds(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const d = keybindDefaults();
   const used = {};
-  KEYBIND_ACTIONS.forEach((k) => {
+  Object.keys(d).forEach((k) => {
     const v = raw[k];
     if (typeof v === 'string' && /^[A-Za-z0-9]{1,20}$/.test(v) && !used[v]) { d[k] = v; used[v] = 1; }
   });
