@@ -12,6 +12,7 @@ export class UI {
       qTxt: document.getElementById('qTxt'),
       perfBox: document.getElementById('perfBox'),
       settingsBtn: document.getElementById('settingsBtn'),
+      mapBtn: document.getElementById('mapBtn'),
       settings: document.getElementById('settings'),
       setClose: document.getElementById('setClose'),
       qSeg: document.getElementById('qSeg'),
@@ -30,11 +31,20 @@ export class UI {
       btnFire: document.getElementById('btnFire'),
       btnMeteor: document.getElementById('btnMeteor'),
       btnTalk: document.getElementById('btnTalk'),
+      btnView: document.getElementById('btnView'),
+      btnLock: document.getElementById('btnLock'),
+      viewSeg: document.getElementById('viewSeg'),
+      lockSeg: document.getElementById('lockSeg'),
+      sens: document.getElementById('sens'),
       prompt: document.getElementById('prompt'),
       dialog: document.getElementById('dialog'),
       dlgSay: document.getElementById('dlgSay'),
       dlgOpts: document.getElementById('dlgOpts'),
       hint: document.getElementById('hint'),
+      region: document.getElementById('regionBox'),
+      storm: document.getElementById('storm'),
+      regionName: document.getElementById('regionName'),
+      regionTrait: document.getElementById('regionTrait'),
       flash: document.getElementById('flash'),
     };
     this.handlers = {};
@@ -46,6 +56,7 @@ export class UI {
     const e = this.el;
     e.startBtn.addEventListener('click', () => this.onStart && this.onStart());
     e.settingsBtn.addEventListener('click', () => this.openSettings());
+    if (e.mapBtn) e.mapBtn.addEventListener('click', () => { if (this.onMap) this.onMap(); });
     e.setClose.addEventListener('click', () => this.closeSettings());
     e.settings.addEventListener('click', (ev) => { if (ev.target === e.settings) this.closeSettings(); });
     e.qSeg.addEventListener('click', (ev) => {
@@ -64,6 +75,21 @@ export class UI {
     e.showFps.addEventListener('click', () => {
       e.showFps.classList.toggle('on');
       e.perfBox.classList.toggle('hidden', !e.showFps.classList.contains('on'));
+    });
+    e.viewSeg.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      [...e.viewSeg.children].forEach((c) => c.classList.toggle('on', c === b));
+      if (this.onViewDefault) this.onViewDefault(b.dataset.v);
+    });
+    e.lockSeg.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      [...e.lockSeg.children].forEach((c) => c.classList.toggle('on', c === b));
+      if (this.onLockMode) this.onLockMode(b.dataset.l);
+    });
+    e.sens.addEventListener('input', () => {
+      if (this.onSensitivity) this.onSensitivity(Number(e.sens.value) / 100);
     });
     e.refl.addEventListener('click', () => {
       e.refl.classList.toggle('on');
@@ -86,6 +112,8 @@ export class UI {
     bindBtn(e.btnFire, 'fire');
     bindBtn(e.btnMeteor, 'meteor');
     bindBtn(e.btnTalk, 'talk', () => this.onTalk && this.onTalk());
+    bindBtn(e.btnView, 'view', () => this.onView && this.onView());
+    bindBtn(e.btnLock, 'lock', () => this.onLock && this.onLock());
     window.addEventListener('keydown', (ev) => {
       if (ev.code === 'Escape') {
         if (!e.dialog.classList.contains('hidden')) this.closeDialog();
@@ -96,6 +124,16 @@ export class UI {
         this.onTalk && this.onTalk();
       }
     });
+  }
+
+  setViewLabel(mode) {
+    const b = this.el.btnView;
+    if (b) b.querySelector('span:last-child').textContent = mode === 'first' ? '1인칭' : '3인칭';
+  }
+
+  setLock(on) {
+    const b = this.el.btnLock;
+    if (b) b.classList.toggle('on', !!on);
   }
 
   setTouchMode(on) {
@@ -118,6 +156,20 @@ export class UI {
     this.el.boot.style.opacity = '0';
     setTimeout(() => this.el.boot.classList.add('hidden'), 820);
     this.el.hud.classList.remove('hidden');
+  }
+
+  setRegion(name, trait) {
+    if (!this.el.region) return;
+    this.el.regionName.textContent = name;
+    this.el.regionTrait.textContent = trait;
+    this.el.region.classList.remove('flash');
+    void this.el.region.offsetWidth;
+    this.el.region.classList.add('flash');
+  }
+
+  setStorm(v) {
+    if (!this.el.storm) return;
+    this.el.storm.style.opacity = Math.max(0, Math.min(0.75, v * 0.8)).toFixed(2);
   }
 
   setFps(fps, quality) {

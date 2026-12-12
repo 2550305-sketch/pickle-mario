@@ -1,7 +1,7 @@
 // AETHERIA — boot, quality tiers, the frame loop and the glue between systems.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
-import { TerrainField, createTerrain, createFarRange } from './terrain.js';
+import { TerrainField, createTerrain, createFarRange, makeBiomeTexture } from './terrain.js';
 import { grassDetail, dirtDetail, rockDetail, macroMask } from './textures.js';
 import { SkySystem } from './sky.js';
 import { GrassField } from './grass.js';
@@ -13,6 +13,12 @@ import { Magic } from './fire.js';
 import { PostFX } from './post.js';
 import { UI } from './ui.js';
 import { NPC } from './npc.js';
+import { Roads, PLACES } from './roads.js';
+import { regionAt, TRAITS } from './traits.js';
+import { updateWind, wind } from './wind.js';
+import { createLandmarks, LANDMARKS } from './landmarks.js';
+import { WorldMap } from './map.js';
+import { Cinematic } from './cinematic.js';
 
 const TIERS = {
   low: {
@@ -24,7 +30,7 @@ const TIERS = {
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
   },
   medium: {
-    label: '보통', grass: 100000, grassRadius: 50, grassPitch: 0.29, grassCards: 1, grassHeight: 0.55,
+    label: '보통', grass: 115000, grassRadius: 50, grassPitch: 0.26, grassCards: 1, grassHeight: 0.55,
     flowers: 2600, trees: 300, bushes: 190, rocks: 210, reeds: 2200, particles: 950,
     reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.55,
     bloomThreshold: 1.15, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
@@ -32,7 +38,7 @@ const TIERS = {
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
   },
   high: {
-    label: '높음', grass: 132000, grassRadius: 62, grassPitch: 0.3, grassCards: 2, grassHeight: 0.6,
+    label: '높음', grass: 150000, grassRadius: 64, grassPitch: 0.27, grassCards: 2, grassHeight: 0.6,
     flowers: 4200, trees: 430, bushes: 300, rocks: 320, reeds: 3400, particles: 1500,
     reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.75,
     bloomThreshold: 1.05, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
@@ -55,14 +61,37 @@ function detectTier() {
 }
 
 class Game {
+  loadSettings() {
+    try { return JSON.parse(localStorage.getItem('aetheria.settings') || 'null'); } catch (e) { return null; }
+  }
+  saveSettings(patch = {}) {
+    try {
+      const cur = this.loadSettings() || {};
+      localStorage.setItem('aetheria.settings', JSON.stringify({ ...cur, ...patch }));
+    } catch (e) { /* private mode */ }
+  }
+
   constructor() {
     this.canvas = document.getElementById('c');
     this.ui = new UI();
     this.tierName = detectTier();
     this.tier = { ...TIERS[this.tierName] };
     this.autoQuality = true;
-    this.timeOfDay = 0.58;
+    this.timeOfDay = 0.52;
     this.autoTod = false;
+    this.shiftLock = false;
+    this.lockMode = 'toggle';
+    this.viewMode = 'third';
+    this.settings = this.loadSettings();
+    if (this.settings) {
+      this.timeOfDay = this.settings.time ?? this.timeOfDay;
+      this.autoTod = !!this.settings.autoTod;
+      this.lockMode = this.settings.lockMode || this.lockMode;
+      this.viewMode = this.settings.view || this.viewMode;
+      this.autoQuality = this.settings.quality === 'auto' || !this.settings.quality;
+      if (this.settings.quality && this.settings.quality !== 'auto') this.tierName = this.settings.quality;
+      if (this.settings.sens) this.sensValue = this.settings.sens;
+    }
     this.started = false;
     this.frameTimes = [];
     this.fps = 0;
@@ -103,7 +132,12 @@ class Game {
       await nextFrame();
     }
 
-    ui.progress(0.46, '흙과 풀의 결을 새기는 중…');
+    ui.progress(0.45, '길을 내는 중…');
+    await nextFrame();
+    this.roads = new Roads(field);
+    this.roads.applyToField(field, 3);
+
+    ui.progress(0.48, '흙과 풀의 결을 새기는 중…');
     await nextFrame();
     const tex = {
       grass: grassDetail(512),
@@ -115,7 +149,8 @@ class Game {
 
     ui.progress(0.54, '능선과 골짜기를 깎는 중…');
     await nextFrame();
-    this.terrain = createTerrain(field, tex, this.tier);
+    this.tier.biomeTex = makeBiomeTexture(512);
+    this.terrain = createTerrain(field, tex, this.tier, this.roads);
     this.terrain.forceUpdate(0, 0);
     this.scene.add(this.terrain.group);
 
@@ -129,12 +164,17 @@ class Game {
 
     ui.progress(0.68, '숲을 심는 중…');
     await nextFrame();
-    this.scatter = createScatter(field, this.tier);
+    this.scatter = createScatter(field, this.tier, this.roads);
     this.scene.add(this.scatter.group);
+
+    ui.progress(0.73, '탑과 아치를 세우는 중…');
+    await nextFrame();
+    this.landmarkSet = createLandmarks(this.scene, field, this.tier);
+    this.landmarks = LANDMARKS;
 
     ui.progress(0.78, '바람에 풀을 세우는 중…');
     await nextFrame();
-    this.grass = new GrassField(this.scene, field, this.tier);
+    this.grass = new GrassField(this.scene, field, this.tier, this.roads);
     this.grass.place(WORLD.spawn.x, WORLD.spawn.z);
 
     ui.progress(0.86, '호수를 채우는 중…');
@@ -149,6 +189,16 @@ class Game {
     this.player = new Player(this.scene, field, this.tier);
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
+    this.magic.onImpact = (pos, big) => {
+      const r = regionAt(pos.x, pos.z);
+      if (r.key === 'forest' && (this.magic.wildfires.length < 26)) this.magic.spreadFire(pos, big ? 1.4 : 1);
+    };
+
+    ui.progress(0.92, '지도를 그리는 중…');
+    await nextFrame();
+    this.map = new WorldMap(field, this.roads, this.landmarks, this.ui);
+    this.cinematic = new Cinematic(this.ui, this.map, this);
+    this.ui.onMapClosed = () => {};
 
     ui.progress(0.94, '잔불을 피우는 중…');
     await nextFrame();
@@ -193,6 +243,20 @@ class Game {
     this.booting = false;
     this.readyToStart = true;
 
+    if (this.settings) {
+      ui.setQualityButtons(this.settings.quality || 'auto');
+      ui.el.tod.value = Math.round((this.settings.time ?? this.timeOfDay) * 100);
+      ui.el.autoTod.classList.toggle('on', !!this.settings.autoTod);
+      ui.el.sens.value = Math.round((this.settings.sens || 1) * 100);
+      [...ui.el.viewSeg.children].forEach((c) => c.classList.toggle('on', c.dataset.v === this.viewMode));
+      [...ui.el.lockSeg.children].forEach((c) => c.classList.toggle('on', c.dataset.l === this.lockMode));
+    }
+    if (this.sensValue) this.input.lookSensitivity = this.sensValue;
+    this.camRig.mode = this.viewMode;
+    this.ui.setViewLabel(this.viewMode);
+    this.camRig.shiftLock = this.shiftLock;
+    this.ui.setLock(this.shiftLock);
+
     ui.onStart = () => this.start();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -225,6 +289,7 @@ class Game {
   bindUI() {
     const ui = this.ui;
     ui.onQuality = (q) => {
+      this.saveSettings({ quality: q });
       if (q === 'auto') {
         this.autoQuality = true;
         this.applyTier(detectTier());
@@ -237,8 +302,9 @@ class Game {
     ui.onTime = (t) => {
       this.timeOfDay = t;
       this.sky.setTimeOfDay(t);
+      this.saveSettings({ time: t });
     };
-    ui.onAutoTime = (on) => { this.autoTod = on; };
+    ui.onAutoTime = (on) => { this.autoTod = on; this.saveSettings({ autoTod: on }); };
     ui.onReflection = (on) => {
       if (!this.water) return;
       this.water.enabledReflection = on && this.water.rt !== undefined;
@@ -246,8 +312,23 @@ class Game {
     };
     ui.onSettingsOpen = () => { this.paused = true; this.input.enabled = false; };
     ui.onSettingsClose = () => { this.paused = false; this.input.enabled = true; };
+    ui.onView = () => this.toggleView();
+    ui.onLock = () => this.toggleLock();
+    ui.onViewDefault = (v) => { this.setView(v); this.saveSettings({ view: v }); };
+    ui.onLockMode = (m) => {
+      this.lockMode = m;
+      if (m === 'off') this.setLock(false);
+      ui.setLock(this.shiftLock);
+      this.saveSettings({ lockMode: m });
+    };
+    ui.onSensitivity = (v) => {
+      this.sensValue = v;
+      if (this.input) this.input.lookSensitivity = v;
+      this.saveSettings({ sens: v });
+    };
     ui.onEscape = () => ui.openSettings();
     ui.onTalk = () => this.talkToNPC();
+    ui.onMap = () => this.toggleMap();
   }
 
   applyTier(name) {
@@ -315,6 +396,59 @@ class Game {
     return this.sceneRT;
   }
 
+  setView(v) {
+    this.viewMode = v;
+    if (this.camRig) { this.camRig.mode = v; this.camRig.modeBlend = v === 'first' ? 1 : 0; }
+    this.ui.setViewLabel(v);
+  }
+
+  toggleView() {
+    this.setView(this.viewMode === 'third' ? 'first' : 'third');
+    this.ui.hint(this.viewMode === 'first' ? '1인칭 시점 — 손에서 불이 뻗어 나간다' : '3인칭 시점 — 마법사의 등 뒤에서', 1800);
+  }
+
+  setLock(on) {
+    this.shiftLock = !!on;
+    this.ui.setLock(this.shiftLock);
+    if (this.camRig) this.camRig.shiftLock = this.shiftLock;
+  }
+
+  toggleLock() {
+    this.setLock(!this.shiftLock);
+    this.ui.hint(this.shiftLock ? '시점 고정 — 마우스로 마법사가 돈다' : '시점 고정 해제', 1600);
+  }
+
+  toggleMap() {
+    if (!this.map) return;
+    if (this.cinematic && this.cinematic.active) return;
+    this.map.toggle();
+    if (this.map.isOpen) this.map.explore(this.player.pos.x, this.player.pos.z, 60);
+  }
+
+  checkDiscovery() {
+    if (!this.map || (this.cinematic && this.cinematic.active)) return;
+    const p = this.player.pos;
+    for (const lm of this.landmarks) {
+      if (this.map.found.has(lm.id)) continue;
+      if (lm.id === 'camp') continue;
+      const d = Math.hypot(p.x - lm.x, p.z - lm.z);
+      if (d < lm.r) {
+        this.map.discover(lm.id, true);
+        this.cinematic.playDiscovery(lm.id);
+        break;
+      }
+    }
+  }
+
+  handleCameraInput() {
+    const i = this.input;
+    if (i.mapPressed) this.toggleMap();
+    if (this.cinematic && this.cinematic.active) return;
+    if (i.viewPressed) this.toggleView();
+    if (this.lockMode === 'hold') this.setLock(i.keys.has('KeyC'));
+    else if (i.lockPressed && this.lockMode !== 'off') this.toggleLock();
+  }
+
   start() {
     this.started = true;
     this.ui.start();
@@ -326,25 +460,18 @@ class Game {
 
   talkToNPC() {
     if (!this.npc) return;
-    const r = this.npc.interact();
-    if (!r) return;
+    const first = this.npc.interact();
+    if (!first) return;
     this.ui.openDialog();
-    this.ui.setLine(r.text);
-    this.ui.setOptions(r.options, (id) => {
-      const next = this.npc.choose(id);
-      if (!next) { this.ui.closeDialog(); return; }
-      this.ui.setLine(next.text);
-      this.ui.setOptions(next.options, (id2) => {
-        const n2 = this.npc.choose(id2);
-        if (!n2) { this.ui.closeDialog(); return; }
-        this.ui.setLine(n2.text);
-        this.ui.setOptions(n2.options, (id3) => {
-          const n3 = this.npc.choose(id3);
-          if (!n3) this.ui.closeDialog();
-          else { this.ui.setLine(n3.text); this.ui.setOptions(n3.options, () => this.ui.closeDialog()); }
-        });
+    const show = (node) => {
+      if (!node) { this.ui.closeDialog(); return; }
+      this.ui.setLine(node.text);
+      this.ui.setOptions(node.options, (id) => {
+        if (id === '__close') { this.ui.closeDialog(); this.npc.talking = false; return; }
+        show(this.npc.choose(id));
       });
-    });
+    };
+    show(first);
   }
 
   loop(now) {
@@ -378,7 +505,7 @@ class Game {
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen;
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.cinematicLock === true;
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -394,21 +521,56 @@ class Game {
     }
 
     this.camRig.zoom = this.zoom || 1;
+    this.updateRegion(dt);
+    updateWind(dt, this.player.pos.y, this.region || 'meadow');
+    if (this.grass) {
+      for (const u of [this.grass.uniforms, this.grass.fUniforms]) {
+        u.uWindDir.value.copy(wind.dir);
+        u.uWindStrength.value = 0.55 + (wind.strength + wind.gust) * 0.85;
+      }
+    }
     if (this.freezeCam) {
       if (this.camOverride) { this.camera.position.copy(this.camOverride.pos); this.camera.lookAt(this.camOverride.look); }
     } else {
-      this.camRig.update(dt, this.player, this.input, this.camRig.zoom);
+      this.camRig.shiftLock = this.shiftLock;
+      this.camRig.zoom = this.zoom || 1;
+    this.updateRegion(dt);
+    updateWind(dt, this.player.pos.y, this.region || 'meadow');
+    if (this.grass) {
+      for (const u of [this.grass.uniforms, this.grass.fUniforms]) {
+        u.uWindDir.value.copy(wind.dir);
+        u.uWindStrength.value = 0.55 + (wind.strength + wind.gust) * 0.85;
+      }
+    }
+      if (this.shiftLock) {
+        // the mouse turns the mage, the camera rides behind the shoulders
+        this.player.yaw -= this.input.lookDelta.x * 0.0026 * (this.input.lookSensitivity || 1);
+        this.input.lookDelta.x = 0;
+      }
+      this.camRig.update(dt, this.player, this.input);
+      this.player.rig.head.visible = this.camRig.modeBlend < 0.6;
+      this.player.rig.hoodGroup.visible = this.camRig.modeBlend < 0.6;
     }
     if (!paused) this.player.update(dt, this.input, this.camRig);
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
 
+    this.handleCameraInput();
     this.handleMagic(paused);
+    this.magic.setNight(this.sky.nightMix || 0);
     this.magic.update(dt);
+    this.grass.setEnvironment(
+      this.sky.sunDir, this.sky.sun.color, this.sky.hemi.color,
+      new THREE.Color(0.22, 0.19, 0.13), this.sky.fogColor, WORLD.fogDensity,
+      this.sky.sun.intensity * 0.55
+    );
+    this.grass.setFlash(this.magic.flash.pos, this.magic.flash.power);
     this.grass.update(dt, this.camera, this.player.pos);
     this.terrain.update(this.camera.position.x, this.camera.position.z);
     this.sky.update(dt, this.camera, this.player.pos);
     this.water.update(dt, this.camera, this.env());
+    if (this.post) this.post.exposure = 1.0 + (this.sky.nightMix || 0) * 0.35;
     if (this.npc) this.npc.update(dt, this.player, this.ui, this.camRig);
+    if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.renderFrame();
     this.trackFps(dt);
     this.input.endFrame();
@@ -426,6 +588,26 @@ class Game {
     const look = this.player.pos.clone().setY(this.player.pos.y + 1.6);
     this.camera.lookAt(look);
     this.camera.updateProjectionMatrix();
+  }
+
+  updateRegion(dt) {
+    this.regionTimer = (this.regionTimer || 0) - dt;
+    if (this.regionTimer > 0) return;
+    this.regionTimer = 0.4;
+    const r = regionAt(this.player.pos.x, this.player.pos.z);
+    this.camRig.trait = r;
+    if (this.region !== r.key) {
+      this.region = r.key;
+      this.ui.setRegion(r.name, r.trait);
+    }
+    // desert sandstorm rolls in every so often
+    const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
+    this.storm = (this.storm || 0) + (wantStorm - (this.storm || 0)) * Math.min(1, dt * 0.6);
+    if (this.scene.fog) {
+      this.scene.fog.density = WORLD.fogDensity * (1 + this.storm * 4.2);
+      this.scene.fog.color.copy(this.sky.fogColor).lerp(new THREE.Color(0.52, 0.42, 0.28), this.storm * 0.8);
+    }
+    if (this.ui.setStorm) this.ui.setStorm(this.storm);
   }
 
   env() {
@@ -450,6 +632,7 @@ class Game {
       // start the bolt just in front of the hand so it never clips the robe
       origin.addScaledVector(dir, 0.5);
       m.castFireball(origin, dir);
+      this.player.castFireballSeen = true;
       m.cooldown = 0.42;
       this.player.castTimer = 0.3;
       this.camRig.addShake(0.05);
@@ -460,6 +643,7 @@ class Game {
       const target = this.player.pos.clone().addScaledVector(dir.setY(0).normalize(), 20);
       target.y = this.field.sample(target.x, target.z);
       m.castMeteor(target);
+      this.player.meteorSeen = true;
       m.meteorCooldown = 9;
       this.player.castTimer = 0.5;
       this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
@@ -590,6 +774,10 @@ window.__magic = {
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
   look: (yaw, pitch) => { game.camRig.yaw = yaw; game.camRig.pitch = pitch; },
   talk: () => game.talkToNPC(),
+  map: (on) => { if (on === undefined) game.toggleMap(); else if (on) { if (!game.map.isOpen) game.toggleMap(); } else if (game.map.isOpen) game.map.close(); },
+  discover: (id) => { game.map.discover(id, true); game.cinematic.playDiscovery(id); },
+  view: (v) => game.setView(v),
+  lock: (on) => game.setLock(on),
   freeze: (on) => { game.freezeCam = on; },
   camera: (x, y, z, tx, ty, tz) => {
     game.freezeCam = true;
@@ -598,6 +786,45 @@ window.__magic = {
   auto: (on) => { game.autoQuality = on; },
   setTier: (t) => game.applyTier(t),
   THREE,
+  // deterministic physics harness for verification (no rendering involved)
+  phys: (opts = {}) => {
+    const p = game.player;
+    const dt = 1 / 60;
+    const secs = opts.seconds ?? 4;
+    const inp = {
+      move: { x: opts.x || 0, z: opts.z || 0 },
+      sprint: !!opts.sprint,
+      jumpHeld: !!opts.jumpHeld,
+      jumpPressed: false,
+      lookDelta: new THREE.Vector2(),
+      looking: false,
+    };
+    if (opts.at) { p.pos.set(opts.at[0], game.field.sample(opts.at[0], opts.at[1]) + (opts.at[2] || 0.1), opts.at[1]); p.vel.set(0, 0, 0); p.onGround = true; }
+    const start = p.pos.clone();
+    let minGap = 1e9, maxGap = -1e9, offGround = 0, glided = 0, swam = 0;
+    const steps = Math.round(secs / dt);
+    for (let i = 0; i < steps; i++) {
+      if (i === 2 && opts.jump) inp.jumpPressed = true; else inp.jumpPressed = false;
+      p.update(dt, inp, game.camRig);
+      const g = game.field.sample(p.pos.x, p.pos.z);
+      const gap = p.pos.y - g;
+      if (gap < minGap) minGap = gap;
+      if (gap > maxGap) maxGap = gap;
+      if (!p.onGround) offGround++;
+      if (p.gliding) glided++;
+      if (p.swimming) swam++;
+    }
+    const end = p.pos.clone();
+    return {
+      start: start.toArray().map((v) => +v.toFixed(2)),
+      end: end.toArray().map((v) => +v.toFixed(2)),
+      moved: +start.distanceTo(end).toFixed(2),
+      minGap: +minGap.toFixed(3), maxGap: +maxGap.toFixed(3),
+      offGroundFrames: offGround, glideFrames: glided, swimFrames: swam,
+      onGround: p.onGround, swimming: p.swimming,
+      terrainY: +game.field.sample(end.x, end.z).toFixed(2),
+    };
+  },
 };
 
 game.boot().then(() => {

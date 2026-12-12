@@ -1,17 +1,13 @@
-// The mage: a smooth robed figure with a wind-driven cloak, plus the third
-// person controller that walks, runs, jumps, glides and swims.
+// The player: a rigged mage with a run cycle, glide and swim poses, plus the
+// third/first person camera with a shift-lock look mode.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
+import { buildHumanoid, buildCloak } from './humanoid.js';
+import { speedFactor } from './traits.js';
+import { wind } from './wind.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
-
-function capsule(r, len, mat, seg = 10) {
-  const g = new THREE.CapsuleGeometry(r, len, 6, seg);
-  const m = new THREE.Mesh(g, mat);
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
+const dampen = (dt, k) => 1 - Math.exp(-k * dt);
 
 export class Player {
   constructor(scene, field, quality) {
@@ -27,234 +23,199 @@ export class Player {
     this.speed = 0;
     this.animTime = 0;
     this.castTimer = 0;
-    this.shake = 0;
+    this.landTimer = 0;
 
-    this.root = new THREE.Group();
-    this.body = new THREE.Group();
-    this.root.add(this.body);
-    scene.add(this.root);
-
-    const robeMat = new THREE.MeshStandardMaterial({ color: 0x7078c2, roughness: 0.84, metalness: 0.02 });
-    const robeDark = new THREE.MeshStandardMaterial({ color: 0x4a5090, roughness: 0.9, metalness: 0.0 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd8b06a, roughness: 0.38, metalness: 0.7 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9b295, roughness: 0.68, metalness: 0 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4c33, roughness: 0.85, metalness: 0.05 });
-    this.crystalMat = new THREE.MeshStandardMaterial({
-      color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1,
+    this.rig = buildHumanoid({
+      cloth: 0x5c6390, clothDark: 0x3f4569, gold: 0xb9924e,
+      skin: 0xd8ab8b, hair: 0x2a201c, height: 1.79, hood: false, robe: true,
     });
-    this.materials = { robeMat, robeDark, trimMat, skinMat, woodMat };
+    this.root = this.rig.root;
+    this.root.position.copy(this.pos);
+    scene.add(this.root);
+    this.bodyParts = [this.rig.spine, this.rig.neck, this.rig.head];
 
-    // ---- robe: a lathe with a flared hem, weighted so it sways when running
-    const pts = [];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      const r = 0.20 + Math.pow(t, 2.4) * 0.30 + Math.sin(t * 3.1) * 0.02;
-      pts.push(new THREE.Vector2(r, 0.06 + t * 1.18));
-    }
-    const robe = new THREE.Mesh(new THREE.LatheGeometry(pts, 26), robeMat);
-    robe.castShadow = true; robe.receiveShadow = true;
-    this.robe = robe;
-    this.body.add(robe);
+    // a circlet of the order
+    const circlet = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.008, 6, 24), this.rig.materials.goldMat);
+    circlet.rotation.x = Math.PI / 2.0;
+    circlet.position.y = 0.055;
+    circlet.scale.set(1, 1, 0.95);
+    this.rig.head.add(circlet);
 
-    // hem trim
-    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.018, 6, 30), trimMat);
-    hem.rotation.x = Math.PI / 2;
-    hem.position.y = 0.075;
-    hem.castShadow = false;
-    this.body.add(hem);
+    // cloak hangs from the shoulders
+    this.cloak = buildCloak(quality.cloakCols, 13, 0x7b83c4);
+    this.cloak.mesh.position.y = -0.94;
+    this.rig.spine.add(this.cloak.mesh);
 
-    // belt
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.032, 8, 26), trimMat);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.86;
-    this.body.add(belt);
-
-    // ---- torso / shoulders
-    const chest = capsule(0.19, 0.22, robeMat, 12);
-    chest.position.y = 1.24;
-    chest.scale.set(1.12, 1.0, 0.82);
-    this.body.add(chest);
-    for (const s of [-1, 1]) {
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), robeDark);
-      pad.position.set(0.2 * s, 1.36, 0);
-      pad.scale.set(1.05, 0.9, 1.0);
-      pad.castShadow = true;
-      this.body.add(pad);
-    }
-
-    // ---- head + hood
-    const head = new THREE.Group();
-    head.position.y = 1.52;
-    this.head = head;
-    this.body.add(head);
-
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), skinMat);
-    skull.position.y = 0.02;
-    skull.castShadow = true;
-    head.add(skull);
-
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), new THREE.MeshStandardMaterial({ color: 0x1a1526, roughness: 0.9 }));
-    face.position.set(0, 0.015, 0.045);
-    face.scale.set(1, 1.05, 0.55);
-    head.add(face);
-
-    // glowing eyes
-    this.eyeMat = new THREE.MeshStandardMaterial({ color: 0xffb066, emissive: 0xff7a20, emissiveIntensity: 3.0, roughness: 0.3 });
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), this.eyeMat);
-      eye.position.set(0.038 * s, 0.03, 0.088);
-      head.add(eye);
-    }
-
-    // hood: open at the face
-    const hoodGeo = new THREE.SphereGeometry(0.165, 18, 14, Math.PI * 0.62, Math.PI * 1.76, 0, Math.PI * 0.92);
-    const hood = new THREE.Mesh(hoodGeo, robeDark);
-    hood.position.set(0, 0.045, -0.045);
-    hood.scale.set(1.06, 1.12, 1.14);
-    hood.rotation.x = -0.16;
-    hood.castShadow = true;
-    head.add(hood);
-
-    const hoodPeak = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 12, 3, true), robeDark);
-    hoodPeak.position.set(0, 0.14, -0.06);
-    hoodPeak.rotation.x = 0.42;
-    hoodPeak.castShadow = true;
-    head.add(hoodPeak);
-
-    // ---- arms
-    const mkArm = (side) => {
-      const g = new THREE.Group();
-      g.position.set(0.21 * side, 1.33, 0);
-      const upper = capsule(0.062, 0.28, robeMat, 8);
-      upper.position.y = -0.18;
-      g.add(upper);
-      const fore = new THREE.Group();
-      fore.position.y = -0.34;
-      const foreM = capsule(0.052, 0.26, robeMat, 8);
-      foreM.position.y = -0.15;
-      fore.add(foreM);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), skinMat);
-      hand.position.y = -0.3;
-      hand.castShadow = true;
-      fore.add(hand);
-      g.add(fore);
-      this.body.add(g);
-      return { group: g, fore, hand };
-    };
-    this.armL = mkArm(-1);
-    this.armR = mkArm(1);
-    this.armR.group.rotation.z = -0.12;
-
-    // ---- staff in the right hand
+    // staff in the right hand
     const staff = new THREE.Group();
-    staff.position.set(0, -0.3, 0.02);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 1.55, 8), woodMat);
-    shaft.position.y = 0.18;
+    staff.position.set(0, -0.10, 0.03);
+    staff.rotation.set(0.1, 0, 0.06);
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.8, metalness: 0.05 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.023, 1.62, 10), woodMat);
+    shaft.position.y = 0.32;
     shaft.castShadow = true;
     staff.add(shaft);
     for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03 + i * 0.004, 0.007, 5, 10), trimMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03 + i * 0.003, 0.006, 5, 12), this.rig.materials.goldMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.72 + i * 0.05;
+      ring.position.y = 0.85 + i * 0.045;
       staff.add(ring);
     }
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 16), trimMat);
-    crown.position.y = 0.99;
-    crown.rotation.x = Math.PI * 0.35;
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 6, 18), this.rig.materials.goldMat);
+    crown.position.y = 1.11;
+    crown.rotation.x = Math.PI * 0.42;
     staff.add(crown);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.062, 0), this.crystalMat);
-    gem.position.y = 0.99;
-    gem.name = 'staffGem';
+    this.crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.1,
+    });
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), this.crystalMat);
+    gem.position.y = 1.11;
     staff.add(gem);
     this.staffGem = gem;
-    const staffLight = new THREE.PointLight(0xff7a20, 2.4, 6, 2);
-    staffLight.position.y = 0.99;
-    staff.add(staffLight);
-    this.staffLight = staffLight;
-    this.armR.fore.add(staff);
+    this.staffLight = new THREE.PointLight(0xff7a20, 2.2, 7, 2);
+    this.staffLight.position.y = 1.11;
+    staff.add(this.staffLight);
+    this.rig.armR.wrist.add(staff);
     this.staff = staff;
 
-    // ---- boots
-    this.legs = [];
-    for (const s of [-1, 1]) {
-      const g = new THREE.Group();
-      g.position.set(0.11 * s, 0.78, 0);
-      const boot = capsule(0.075, 0.4, robeDark, 8);
-      boot.position.y = -0.32;
-      g.add(boot);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.19), robeDark);
-      foot.position.set(0, -0.56, 0.03);
-      g.add(foot);
-      g.visible = false;
-      this.body.add(g);
-      this.legs.push(g);
-    }
+    // hand glow for casting
+    this.handLight = new THREE.PointLight(0xff8a3a, 0, 4.5, 2);
+    this.rig.armR.wrist.add(this.handLight);
 
-    // ---- cloak: a sheet hanging from the shoulders, deformed every frame
-    const cols = quality.cloakCols, rows = 12;
-    this.cloak = { cols, rows, base: [], geom: null };
-    const g = new THREE.BufferGeometry();
-    const verts = new Float32Array((cols + 1) * (rows + 1) * 3);
-    const uvs = new Float32Array((cols + 1) * (rows + 1) * 2);
-    const idx = [];
-    for (let j = 0; j <= rows; j++) {
-      for (let i = 0; i <= cols; i++) {
-        const k = j * (cols + 1) + i;
-        uvs[k * 2] = i / cols; uvs[k * 2 + 1] = j / rows;
-      }
-    }
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
-        idx.push(a, c, b, b, c, d);
-      }
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const cloakMat = new THREE.MeshStandardMaterial({
-      color: 0x8189d6, roughness: 0.8, metalness: 0.03, side: THREE.DoubleSide,
-    });
-    this.cloakMat = cloakMat;
-    const cloakMesh = new THREE.Mesh(g, cloakMat);
-    cloakMesh.castShadow = true;
-    cloakMesh.receiveShadow = true;
-    this.cloak.geom = g;
-    this.cloak.mesh = cloakMesh;
-    this.body.add(cloakMesh);
-    // rest shape
-    for (let j = 0; j <= rows; j++) {
-      const v = j / rows;
-      for (let i = 0; i <= cols; i++) {
-        const u = i / cols - 0.5;
-        this.cloak.base.push({ u, v, y: lerp(1.44, 0.18, v), x: u * lerp(0.44, 0.86, v), z: -0.12 - Math.abs(u) * 0.1 - v * 0.04 });
-      }
-    }
-
-    this.handLight = new THREE.PointLight(0xff8a3a, 0.0, 5, 2);
-    this.body.add(this.handLight);
-
-    this.tmpV = new THREE.Vector3();
-    this.anim = { lean: 0, stride: 0, armSwing: 0, bob: 0, glide: 0, swim: 0, cast: 0 };
+    this.pose = { lean: 0, glide: 0, swim: 0, cast: 0, run: 0 };
+    this.initCloth();
   }
 
-  get headPos() {
-    return this.root.position.clone().setY(this.pos.y + 1.62);
+  // ------------------------------------------------------------ cloth sim
+  initCloth() {
+    const { cols, rows, base } = this.cloak;
+    const w = cols + 1;
+    const p = [], q = [];
+    for (let i = 0; i < base.length; i++) {
+      const b = base[i];
+      const pos = new THREE.Vector3(b.x, b.y - 0.94, b.z);
+      p.push(pos);
+      q.push(pos.clone());
+    }
+    const cons = [];
+    const add = (a, b, k) => cons.push({ a, b, rest: p[a].distanceTo(p[b]) * k });
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= cols; i++) {
+        const idx = j * w + i;
+        if (i < cols) add(idx, idx + 1, 1);
+        if (j < rows) add(idx, idx + w, 1);
+        if (i < cols && j < rows) { add(idx, idx + w + 1, 1); add(idx + 1, idx + w, 1); }
+        // long range links keep the cape from folding into itself
+        if (i < cols && j < rows - 1) add(idx, idx + 2 * w, 1);
+      }
+    }
+    this.cloth = { p, q, cons, cols, rows, w, acc: 0, init: p.map((v) => v.clone()) };
+  }
+
+  stepCloth(dt) {
+    const c = this.cloth;
+    if (!c) return;
+    // fixed sub-steps keep the cloth stable whatever the frame rate does
+    c.acc = Math.min(c.acc + dt, 0.12);
+    let ran = 0;
+    while (c.acc >= 1 / 60 && ran < 4) {
+      this.clothStep(1 / 60);
+      c.acc -= 1 / 60;
+      ran++;
+    }
+    if (ran === 0) return;
+    this.writeCloth();
+  }
+
+  clothStep(h) {
+    const c = this.cloth;
+    const { p, q, cons, w, cols, rows } = c;
+    const yaw = this.yaw;
+    const cy = Math.cos(-yaw), sy = Math.sin(-yaw);
+    const wx = wind.dir.x * (wind.strength + wind.gust) * 3.4;
+    const wz = wind.dir.y * (wind.strength + wind.gust) * 3.4;
+    const lx = wx * cy - wz * sy;
+    const lz = wx * sy + wz * cy;
+    // the mage's own speed drags the cape backwards
+    const vx = this.vel.x * cy - this.vel.z * sy;
+    const vz = this.vel.x * sy + this.vel.z * cy;
+    const grav = -5.2;
+    const heat = this.castTimer > 0 ? 26 * (this.castTimer / 0.45) : 0;
+    const handZ = 0.6;
+    const damping = 0.94;
+
+    const dt = h;
+    for (let i = 0; i < p.length; i++) {
+      if (i < w) continue;                       // pinned at the shoulders
+      const vx0 = (p[i].x - q[i].x) * damping;
+      const vy0 = (p[i].y - q[i].y) * damping;
+      const vz0 = (p[i].z - q[i].z) * damping;
+      q[i].copy(p[i]);
+      const depth = Math.min(1, Math.abs(p[i].z + 0.12) * 1.6);
+      const turb = Math.sin(this.animTime * 5.3 + i * 0.7) * 0.6;
+      p[i].x += vx0 + (lx * 0.55 + turb * 0.3) * depth * dt * dt;
+      p[i].z += vz0 + (lz * 0.55 - vz * 2.6) * depth * dt * dt;
+      p[i].y += vy0 + grav * dt * dt + Math.abs(lx + lz) * 0.12 * depth * dt * dt;
+      // the hot blast of a spell throws the cape back
+      if (heat > 0.1) p[i].z -= heat * depth * dt * dt * 1.6;
+    }
+
+    // satisfy the distance constraints
+    for (let it = 0; it < 3; it++) {
+      for (let k = 0; k < cons.length; k++) {
+        const { a, b, rest } = cons[k];
+        const pa = p[a], pb = p[b];
+        const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-4;
+        const diff = (d - rest) / d;
+        const hx = dx * diff * 0.5, hy = dy * diff * 0.5, hz = dz * diff * 0.5;
+        if (a >= w) { pa.x += hx; pa.y += hy; pa.z += hz; }
+        if (b >= w) { pb.x -= hx; pb.y -= hy; pb.z -= hz; }
+      }
+    }
+
+  }
+
+  writeCloth() {
+    const c = this.cloth;
+    const { p, q, w, cols, rows } = c;
+    // keep the hem out of the ground
+    const verts = this.cloak.geom.getAttribute('position');
+    const tmp = this._tmpVec || (this._tmpVec = new THREE.Vector3());
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= cols; i++) {
+        const idx = j * w + i;
+        const pt = p[idx];
+        if (j > rows - 4) {
+          tmp.copy(pt);
+          this.cloak.mesh.localToWorld(tmp);
+          const gh = this.field.sample(tmp.x, tmp.z) + 0.06;
+          if (tmp.y < gh) {
+            const lift = gh - tmp.y;
+            pt.y += Math.min(lift, 0.5);
+            q[idx].y += Math.min(lift, 0.5) * 0.5;
+          }
+        }
+        verts.setXYZ(idx, pt.x, pt.y, pt.z);
+      }
+    }
+    verts.needsUpdate = true;
+    this.cloak.geom.computeVertexNormals();
   }
 
   handWorld(out = new THREE.Vector3()) {
-    this.armR.fore.getWorldPosition(out);
-    return out;
+    return this.rig.armR.wrist.getWorldPosition(out);
+  }
+  headWorld(out = new THREE.Vector3()) {
+    return this.rig.head.getWorldPosition(out);
   }
 
   update(dt, input, camera) {
     const field = this.field;
-    const move = input.move;               // {x, z} in camera space, len <= 1
+    const move = input.move;
     const sprint = input.sprint;
-    const inWaterHere = field.sample(this.pos.x, this.pos.z) < WORLD.waterLevel - 0.75;
+    const waterHere = field.sample(this.pos.x, this.pos.z) < WORLD.waterLevel - 0.75;
 
-    // camera relative basis
     const yaw = camera.yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -263,60 +224,53 @@ export class Player {
     const wl = Math.hypot(wx, wz);
     if (wl > 1) { wx /= wl; wz /= wl; }
 
-    this.swimming = inWaterHere && this.pos.y < WORLD.waterLevel + 0.05;
-    const groundSpeed = this.swimming ? 3.4 : (sprint ? 8.6 : 5.0);
-    const accel = this.onGround || this.swimming ? 16 : 6.5;
+    this.swimming = waterHere && this.pos.y < WORLD.waterLevel + 0.05;
+    const terr = camera.trait || null;
+    const slope = field.slope(this.pos.x, this.pos.z);
+    const terrMul = terr ? speedFactor(terr, slope, this.onGround) : 1;
+    const groundSpeed = (this.swimming ? 3.2 : (sprint ? 9.0 : 4.8)) * terrMul;
+    const accel = this.onGround || this.swimming ? 15 : 6.0;
 
-    const targetVX = wx * groundSpeed * (this.gliding ? 1.25 : 1);
-    const targetVZ = wz * groundSpeed * (this.gliding ? 1.25 : 1);
+    const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1);
+    const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1);
     this.vel.x += (targetVX - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (targetVZ - this.vel.z) * Math.min(1, accel * dt);
 
-    // gravity, jump, glide
     const groundY = field.sample(this.pos.x, this.pos.z);
     if (this.swimming) {
-      const floatY = WORLD.waterLevel - 0.25 + Math.sin(this.animTime * 2.2) * 0.03;
+      const floatY = WORLD.waterLevel - 0.32 + Math.sin(this.animTime * 2.1) * 0.03;
       this.vel.y += (floatY - this.pos.y) * 9 * dt - this.vel.y * 3 * dt;
       this.gliding = false;
     } else {
       this.vel.y -= 24 * dt;
       if (input.jumpPressed && this.onGround) {
-        this.vel.y = 8.6;
+        this.vel.y = 8.4;
         this.onGround = false;
-        this.jumpFlash = true;
       }
-      // hold jump in the air to spread a glide
-      const wantGlide = input.jumpHeld && !this.onGround && this.vel.y < 1.5 && (this.pos.y - groundY) > 2.2;
+      const wantGlide = input.jumpHeld && !this.onGround && this.vel.y < 1.0 && (this.pos.y - groundY) > 2.4;
       this.gliding = wantGlide;
       if (this.gliding) {
-        this.vel.y = Math.max(this.vel.y - 24 * dt, -3.1);
-        this.vel.y = lerp(this.vel.y, -2.6, Math.min(1, 2.5 * dt));
-        // gliding adds a gentle forward push
+        this.vel.y = Math.max(this.vel.y - 24 * dt, -3.4);
+        this.vel.y = lerp(this.vel.y, -2.3, Math.min(1, 2.6 * dt));
         if (wl > 0.05) {
           this.vel.x += wx * 9 * dt;
           this.vel.z += wz * 9 * dt;
-          const s = Math.hypot(this.vel.x, this.vel.z);
-          const maxS = 13.5;
-          if (s > maxS) { this.vel.x *= maxS / s; this.vel.z *= maxS / s; }
+          const sp = Math.hypot(this.vel.x, this.vel.z);
+          if (sp > 14) { this.vel.x *= 14 / sp; this.vel.z *= 14 / sp; }
         }
       }
     }
 
-    // integrate with slope blocking
-    const stepX = this.vel.x * dt;
-    const stepZ = this.vel.z * dt;
-    const nextX = this.pos.x + stepX;
-    const nextZ = this.pos.z + stepZ;
+    const stepX = this.vel.x * dt, stepZ = this.vel.z * dt;
+    const nextX = this.pos.x + stepX, nextZ = this.pos.z + stepZ;
     const nextGround = field.sample(nextX, nextZ);
     const rise = nextGround - groundY;
     const dist = Math.hypot(stepX, stepZ);
-    const blocked = this.onGround && dist > 0.0001 && rise > dist * 1.25 && rise > 0.22;
-    if (!blocked) {
+    if (!(this.onGround && dist > 0.0001 && rise > dist * 1.3 && rise > 0.25)) {
       this.pos.x = nextX; this.pos.z = nextZ;
     } else {
-      this.vel.x *= 0.2; this.vel.z *= 0.2;
+      this.vel.x *= 0.15; this.vel.z *= 0.15;
     }
-    // world bounds
     const lim = WORLD.size / 2 - 12;
     this.pos.x = Math.max(-lim, Math.min(lim, this.pos.x));
     this.pos.z = Math.max(-lim, Math.min(lim, this.pos.z));
@@ -324,171 +278,192 @@ export class Player {
     const gY = field.sample(this.pos.x, this.pos.z);
     this.pos.y += this.vel.y * dt;
     if (!this.swimming && this.pos.y <= gY) {
+      if (!this.onGround && this.vel.y < -6) this.landTimer = 0.22;
       this.pos.y = gY;
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
     } else if (!this.swimming && this.pos.y > gY + 0.02) {
       this.onGround = false;
     }
-    if (inWaterHere && this.pos.y < WORLD.waterLevel + 0.6) this.onGround = false;
+    if (waterHere && this.pos.y < WORLD.waterLevel + 0.6) this.onGround = false;
 
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.animTime += dt;
     if (this.castTimer > 0) this.castTimer -= dt;
+    if (this.landTimer > 0) this.landTimer -= dt;
 
-    // face movement direction
     if (this.speed > 0.4) {
       const want = Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      this.yaw += d * Math.min(1, 9 * dt);
-    } else if (input.looking && Math.hypot(input.lookDelta.x, input.lookDelta.y) > 2) {
-      // face where the camera looks when standing still
+      this.yaw += d * Math.min(1, 10 * dt);
+    } else if (camera.shiftLock) {
+      // shift lock: the body follows the camera even while standing
       const want = camera.yaw + Math.PI;
       let d = want - this.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      this.yaw += d * Math.min(1, 3 * dt);
+      this.yaw += d * Math.min(1, 6 * dt);
     }
 
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
-    this.animate(dt, camera);
-    this.staffLight.intensity = 2.0 + Math.sin(this.animTime * 3.1) * 0.35 + (this.castTimer > 0 ? 3.5 : 0);
+    this.animate(dt);
+    this.staffLight.intensity = 1.9 + Math.sin(this.animTime * 3.1) * 0.3 + (this.castTimer > 0 ? 3.0 : 0);
+    this.handLight.intensity = this.castTimer > 0 ? 6 : 0;
   }
 
-  animate(dt, camera) {
-    const a = this.anim;
+  animate(dt) {
+    const p = this.pose;
     const t = this.animTime;
-    const runW = Math.min(1, this.speed / 8.6);
+    const runW = Math.min(1, this.speed / 9.0);
     const moving = this.speed > 0.35;
+    p.run = lerp(p.run, moving ? runW : 0, dampen(dt, 8));
+    p.lean = lerp(p.lean, moving ? runW * 0.16 : 0, dampen(dt, 6));
+    p.glide = lerp(p.glide, this.gliding ? 1 : 0, dampen(dt, 5));
+    p.swim = lerp(p.swim, this.swimming ? 1 : 0, dampen(dt, 5));
+    p.cast = lerp(p.cast, this.castTimer > 0 ? 1 : 0, dampen(dt, 12));
 
-    a.lean = lerp(a.lean, moving ? runW * 0.16 : 0, Math.min(1, 6 * dt));
-    a.glide = lerp(a.glide, this.gliding ? 1 : 0, Math.min(1, 5 * dt));
-    a.swim = lerp(a.swim, this.swimming ? 1 : 0, Math.min(1, 5 * dt));
-    a.cast = lerp(a.cast, this.castTimer > 0 ? 1 : 0, Math.min(1, 10 * dt));
+    const cadence = 6.2 + p.run * 3.6;
+    const phase = t * cadence;
+    const stride = Math.sin(phase) * p.run;
 
-    const stride = Math.sin(t * (6 + runW * 4)) * runW;
-    a.stride = stride;
+    // hips bob and lean
+    const bob = Math.abs(Math.cos(phase)) * 0.045 * p.run;
+    const landing = this.landTimer > 0 ? (this.landTimer / 0.22) : 0;
+    this.rig.hips.position.y = (0.94 - bob - landing * 0.12);
+    this.rig.hips.rotation.z = Math.sin(phase) * 0.03 * p.run;
+    this.rig.spine.rotation.x = p.lean + p.glide * 0.34 + p.swim * 0.55;
+    this.rig.spine.rotation.z = -Math.sin(phase) * 0.02 * p.run;
+    this.rig.spine.rotation.y = Math.sin(phase) * 0.07 * p.run;
 
-    // body bob and lean
-    let bob = Math.abs(Math.sin(t * (6 + runW * 4))) * 0.05 * runW;
-    if (!this.onGround && !this.swimming) bob = this.gliding ? 0.02 : 0.0;
-    if (this.swimming) bob = Math.sin(t * 2.2) * 0.02;
-    this.body.position.y = bob;
-    this.body.rotation.x = a.lean + a.glide * 0.42 + a.swim * 0.55;
-    this.body.rotation.z = Math.sin(t * 3.1) * 0.012 * (1 - a.glide);
-
-    // cloak: billow with speed, wind and the glide pose
-    const verts = this.cloak.geom.getAttribute('position');
-    const base = this.cloak.base;
-    const wind = 0.35 + Math.sin(t * 0.8) * 0.1;
-    const spread = a.glide * 1.0 + a.swim * 0.6 + runW * 0.45;
-    for (let j = 0; j <= this.cloak.rows; j++) {
-      for (let i = 0; i <= this.cloak.cols; i++) {
-        const k = j * (this.cloak.cols + 1) + i;
-        const b = base[k];
-        const wave = Math.sin(b.v * 3.4 - t * 3.2 + b.u * 2.0) * 0.055
-          + Math.sin(b.u * 5.0 + t * 1.7 - b.v * 2.0) * 0.035;
-        const flare = Math.pow(b.v, 1.5);
-        const x = b.x * (1 + flare * spread * 1.15) + wave * (0.5 + flare);
-        const y = b.y - flare * (0.12 + spread * 0.18) + this.body.position.y;
-        const z = b.z - flare * (0.30 + spread * 0.95) - runW * flare * 0.22
-          + wave * (0.4 + flare) + Math.sin(t * 1.3 + b.u * 3) * 0.02 * wind;
-        verts.setXYZ(k, x, y, z);
-      }
-    }
-    verts.needsUpdate = true;
-    this.cloak.geom.computeVertexNormals();
-
-    // arms
-    const swing = stride * 0.55;
-    const armL = this.armL.group, armR = this.armR.group;
-    const baseZ = 0.16 + a.glide * 1.05 + a.swim * 0.75;
-    armL.rotation.z = baseZ + swing * 0.35;
-    armR.rotation.z = -baseZ - swing * 0.35 - a.cast * 0.35;
-    armL.rotation.x = -swing * 0.8;
-    armR.rotation.x = swing * 0.8 - a.cast * 1.55 - a.glide * 0.35;
-    this.armL.fore.rotation.x = -0.25 - a.glide * 0.25 + Math.abs(swing) * 0.3;
-    this.armR.fore.rotation.x = -0.3 - a.cast * 0.5 - a.glide * 0.2;
-
-    // staff tilt: upright when idle, swept back when running
-    this.staff.rotation.x = lerp(0.06, -0.5, Math.min(1, runW + a.glide));
-    this.staff.position.y = -0.3;
-
-    // head looks slightly ahead and dips when gliding
-    this.head.rotation.x = -a.lean * 0.5 - a.glide * 0.35 + Math.sin(t * 1.1) * 0.01;
-    this.head.rotation.y = Math.sin(t * 0.6) * 0.04;
-
-    // legs appear under the hem when running or airborne
-    const legW = Math.max(runW, (this.onGround ? 0 : 1) * 0.8);
+    // legs: hip swing with knee bend on the forward stroke
     for (let i = 0; i < 2; i++) {
-      const leg = this.legs[i];
-      leg.visible = legW > 0.12;
       const s = i === 0 ? 1 : -1;
-      leg.rotation.x = stride * 0.95 * s + (this.gliding ? 0.5 : 0) + (this.swimming ? 0.2 : 0);
-      leg.rotation.z = (this.gliding ? 0.25 * s : 0);
+      const leg = i === 0 ? this.rig.legL : this.rig.legR;
+      const ph = phase + (i === 0 ? 0 : Math.PI);
+      const swing = Math.sin(ph);
+      const lift = Math.max(0, Math.sin(ph + 0.6));
+      const glideOffset = p.glide * (i === 0 ? 0.55 : 0.35);
+      const swimOffset = p.swim * Math.sin(t * 3.4 + i * 2.2) * 0.3;
+      leg.hip.rotation.x = swing * 0.72 * p.run + glideOffset + swimOffset + (this.onGround ? 0 : 0.12 * p.run);
+      leg.knee.rotation.x = -Math.max(0, lift) * 1.15 * p.run - p.glide * 0.55 - p.swim * 0.5 - landing * 0.6;
+      leg.ankle.rotation.x = -swing * 0.18 * p.run + p.glide * 0.35;
     }
 
-    // staff gem glow follows the mood
-    const gem = this.crystalMat;
-    gem.emissiveIntensity = 1.6 + Math.sin(t * 2.4) * 0.35 + a.cast * 3.0 + a.glide * 0.5;
+    // arms swing opposite the legs
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 1 : -1;
+      const arm = i === 0 ? this.rig.armL : this.rig.armR;
+      const ph = phase + (i === 0 ? Math.PI : 0);
+      const swing = Math.sin(ph) * p.run;
+      arm.shoulder.rotation.x = swing * 0.62 - p.cast * (i === 1 ? 1.15 : 0.15) - p.glide * 0.35;
+      arm.shoulder.rotation.z = s * (0.10 + p.glide * 0.95 + p.swim * 0.6) + s * 0.12 * p.run;
+      arm.elbow.rotation.x = -0.18 - Math.abs(swing) * 0.55 - p.cast * (i === 1 ? 0.55 : 0.2) - p.glide * 0.25;
+      arm.wrist.rotation.x = 0.05;
+    }
+
+    // head: steady, looks slightly ahead, dips on glide
+    this.rig.neck.rotation.x = -p.lean * 0.45 - p.glide * 0.25 + Math.sin(t * 1.2) * 0.012;
+    this.rig.head.rotation.y = Math.sin(t * 0.55) * 0.05;
+    this.rig.head.rotation.x = p.cast * -0.06;
+
+    // cloak: verlet cloth, driven by the world wind and the mage's speed
+    this.stepCloth(dt);
+    // hair catches the same wind
+    if (this.rig.hair) {
+      this.rig.hair.rotation.z = Math.sin(wind.time * 2.1) * 0.02 * wind.strength;
+      this.rig.hair.rotation.x = -0.02 - wind.strength * 0.012 + Math.sin(wind.time * 3.3) * 0.01;
+    }
+
+    // staff angle follows the arm
+    this.staff.rotation.x = 0.1 - p.run * 0.55 - p.glide * 0.3;
+    this.crystalMat.emissiveIntensity = 1.5 + Math.sin(t * 2.4) * 0.3 + p.cast * 2.6 + p.glide * 0.4;
   }
 }
 
-// -------------------------------------------------------------- camera rig
+// ------------------------------------------------------------------ camera
 export class ThirdPersonCamera {
   constructor(camera, field) {
     this.camera = camera;
     this.field = field;
     this.yaw = Math.PI;
-    this.pitch = 0.3;          // camera elevation above the shoulder line
+    this.pitch = 0.26;
     this.dist = 4.6;
     this.target = new THREE.Vector3();
     this.shake = 0;
     this.fovBase = camera.fov;
-    this.cur = new THREE.Vector3().copy(camera.position);
+    this.mode = 'third';      // 'third' | 'first'
+    this.modeBlend = 0;       // 0 = third, 1 = first
+    this.shiftLock = false;
+    this.zoom = 1;
+    this._firstPos = new THREE.Vector3();
+    this._lookAt = new THREE.Vector3();
+    this._smoothPos = new THREE.Vector3(WORLD.spawn.x, 8, WORLD.spawn.z + 6);
   }
 
-  addShake(v) { this.shake = Math.min(1.2, this.shake + v); }
+  toggleMode() {
+    this.mode = this.mode === 'third' ? 'first' : 'third';
+    return this.mode;
+  }
 
-  update(dt, player, input, zoom = 1) {
-    const sens = 0.0026;
+  addShake(v) { this.shake = Math.min(1.4, this.shake + v); }
+
+  update(dt, player, input) {
+    const sens = 0.0026 * (input.lookSensitivity || 1);
     this.yaw -= input.lookDelta.x * sens;
     this.pitch += input.lookDelta.y * sens;
-    this.pitch = Math.max(-1.05, Math.min(1.2, this.pitch));
+    this.pitch = Math.max(-0.95, Math.min(1.22, this.pitch));
     input.lookDelta.set(0, 0);
 
-    const damping = 1 - Math.pow(0.0008, dt);
-    this.target.lerp(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), Math.min(1, 14 * dt));
+    this.modeBlend = lerp(this.modeBlend, this.mode === 'first' ? 1 : 0, dampen(dt, 7));
 
-    // sprint pulls the camera back a touch, glide widens it
-    const wantDist = (4.4 + (player.speed > 7 ? 0.55 : 0) + (player.gliding ? 1.1 : 0)) * zoom;
-    this.dist = lerp(this.dist, wantDist, Math.min(1, 3 * dt));
+    const headY = player.pos.y + 1.59;
+    const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.46, player.pos.z);
+    const firstTarget = new THREE.Vector3(player.pos.x, headY, player.pos.z);
+    this.target.lerp(target, dampen(dt, 16));
 
+    // third person boom
+    const wantDist = (4.5 + (player.speed > 7 ? 0.5 : 0) + (player.gliding ? 1.0 : 0)) * this.zoom;
+    this.dist = lerp(this.dist, wantDist, dampen(dt, 3));
     const cy = Math.cos(this.pitch), sy = Math.sin(this.pitch);
     const dir = new THREE.Vector3(Math.sin(this.yaw) * cy, sy, Math.cos(this.yaw) * cy);
-    const pos = this.target.clone().addScaledVector(dir, this.dist);
-    // keep the camera above the ground and out of the grass
-    const gh = this.field.sample(pos.x, pos.z) + (this.pitch < 0.1 ? 0.45 : 1.05);
-    if (pos.y < gh) pos.y = gh;
+    const thirdPos = this.target.clone().addScaledVector(dir, this.dist);
+    // keep the boom out of the ground
+    const gh = this.field.sample(thirdPos.x, thirdPos.z) + (this.pitch < 0.1 ? 0.5 : 1.02);
+    if (thirdPos.y < gh) thirdPos.y = gh;
 
-    this.camera.position.lerp(pos, Math.min(1, 12 * dt));
-    const look = this.target.clone();
-    this.camera.lookAt(look);
+    // first person sits at the eyes, nudged toward the look direction
+    const lookDir = new THREE.Vector3(
+      Math.sin(this.yaw + Math.PI) * Math.cos(-this.pitch * 0.8),
+      Math.sin(-this.pitch * 0.8),
+      Math.cos(this.yaw + Math.PI) * Math.cos(-this.pitch * 0.8)
+    );
+    this._firstPos.copy(firstTarget).addScaledVector(lookDir, 0.12);
+    this._firstPos.y += 0.02;
+
+    const pos = thirdPos.clone().lerp(this._firstPos, this.modeBlend);
+    this._smoothPos.lerp(pos, dampen(dt, 18));
+    this.camera.position.copy(this._smoothPos);
+
+    // look point: ahead of the player in first person, at the player in third
+    const thirdLook = this.target.clone();
+    const firstLook = this._firstPos.clone().addScaledVector(lookDir, 10);
+    this._lookAt.copy(thirdLook).lerp(firstLook, this.modeBlend);
+    this.camera.lookAt(this._lookAt);
 
     if (this.shake > 0.001) {
-      const s = this.shake * 0.11;
+      const s = this.shake * 0.1;
       this.camera.position.x += (Math.random() - 0.5) * s;
       this.camera.position.y += (Math.random() - 0.5) * s;
-      this.camera.rotation.z += (Math.random() - 0.5) * s * 0.09;
+      this.camera.rotation.z += (Math.random() - 0.5) * s * 0.08;
       this.shake *= Math.pow(0.0015, dt);
       if (this.shake < 0.001) this.shake = 0;
     }
-    // subtle speed fov
+
     const wantFov = this.fovBase + (player.gliding ? 6 : 0) + Math.min(4, player.speed * 0.25);
-    this.camera.fov = lerp(this.camera.fov, wantFov, Math.min(1, 2 * dt));
+    this.camera.fov = lerp(this.camera.fov, wantFov, dampen(dt, 3));
     this.camera.updateProjectionMatrix();
   }
 }

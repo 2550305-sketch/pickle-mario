@@ -1,0 +1,183 @@
+// Landmarks of the valley: their places on the map and the props that stand there.
+import * as THREE from '../vendor/three.module.min.js';
+import { WORLD } from './world.js';
+import { mulberry32, noise2 } from './noise.js';
+
+export const LANDMARKS = [
+  { id: 'camp', name: '잿불의 야영지', sub: '아셀의 불', x: 26, z: 66, r: 24, icon: 'camp' },
+  { id: 'lake', name: '거울호수', sub: '물 밑의 종탑', x: -160, z: 78, r: 95, icon: 'lake' },
+  { id: 'tower', name: '무너진 탑', sub: '검은이끼 숲', x: -235, z: -150, r: 38, icon: 'tower' },
+  { id: 'arch', name: '재의 아치', sub: '모래벌의 관문', x: 320, z: 30, r: 46, icon: 'arch' },
+  { id: 'cave', name: '서리 동굴', sub: '산기슭의 입', x: -318, z: -296, r: 34, icon: 'cave' },
+  { id: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade' },
+];
+
+function stoneMat(color = 0x6d6a63) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0.02, flatShading: true });
+}
+
+function weathered(geo, amp = 0.35, freq = 0.5) {
+  const p = geo.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = 1 + noise2(x * freq + 3.1, z * freq - 2.2) * amp + noise2(y * freq * 1.7, x * freq * 1.3) * amp * 0.5;
+    p.setXYZ(i, x * n, y + noise2(x * 0.4, z * 0.4) * amp * 0.6, z * n);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function ruinedTower(field) {
+  const g = new THREE.Group();
+  const mat = stoneMat(0x63625c);
+  const R = 3.6, H = 19;
+  const body = new THREE.CylinderGeometry(R * 0.82, R, H, 20, 6, true);
+  weathered(body, 0.06, 0.35);
+  // bite a broken top out of the rim
+  const p = body.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    const t = (y + H / 2) / H;
+    if (t > 0.55) {
+      const a = Math.atan2(p.getZ(i), p.getX(i));
+      const bite = Math.max(0, Math.sin(a * 2.3 + 1.2)) * (t - 0.55) * 26;
+      p.setY(i, y - bite);
+    }
+  }
+  body.computeVertexNormals();
+  const bodyMesh = new THREE.Mesh(body, mat);
+  bodyMesh.position.y = H / 2;
+  bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
+  g.add(bodyMesh);
+
+  // floor slab and fallen blocks
+  const slab = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.6, R + 2.0, 1.2, 20), stoneMat(0x5c5b55));
+  slab.position.y = 0.3;
+  slab.receiveShadow = true;
+  g.add(slab);
+  const rng = mulberry32(77);
+  for (let i = 0; i < 16; i++) {
+    const a = rng() * Math.PI * 2, r = R + 1.2 + rng() * 5;
+    const s = 0.4 + rng() * 1.1;
+    const b = new THREE.Mesh(weathered(new THREE.BoxGeometry(s, s * 0.6, s * 0.9), 0.2), mat);
+    b.position.set(Math.cos(a) * r, 0.2 + s * 0.2, Math.sin(a) * r);
+    b.rotation.set(rng(), rng() * 3, rng());
+    b.castShadow = true; b.receiveShadow = true;
+    g.add(b);
+  }
+  // window slits glow faintly
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x211a12, emissive: 0xff7a28, emissiveIntensity: 0.35, roughness: 0.8 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2.1;
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.4), glowMat);
+    w.position.set(Math.cos(a) * R * 0.95, 7 + i * 2.6, Math.sin(a) * R * 0.95);
+    w.rotation.y = -a;
+    g.add(w);
+  }
+  return g;
+}
+
+function desertArch(field) {
+  const g = new THREE.Group();
+  const mat = stoneMat(0x9a8465);
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Mesh(weathered(new THREE.CylinderGeometry(2.0, 3.4, 17, 8, 4), 0.12, 0.3), mat);
+    leg.position.set(s * 6.4, 8.0, 0);
+    leg.rotation.z = s * 0.16;
+    leg.castShadow = true; leg.receiveShadow = true;
+    g.add(leg);
+    legs.push(leg);
+  }
+  const top = new THREE.Mesh(weathered(new THREE.TorusGeometry(6.4, 1.9, 8, 16, Math.PI), 0.1, 0.22), mat);
+  top.position.y = 16.2;
+  top.rotation.z = 0;
+  top.castShadow = true;
+  g.add(top);
+  const rng = mulberry32(31);
+  for (let i = 0; i < 12; i++) {
+    const s = 0.5 + rng() * 1.4;
+    const b = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(s, 1), 0.3, 0.7), mat);
+    b.position.set((rng() - 0.5) * 22, s * 0.4, (rng() - 0.5) * 12);
+    b.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    b.scale.y = 0.55;
+    b.castShadow = true; b.receiveShadow = true;
+    g.add(b);
+  }
+  return g;
+}
+
+function caveMouth(field) {
+  const g = new THREE.Group();
+  const rockMat = stoneMat(0x5b5b57);
+  // a horseshoe of boulders around a black throat
+  const rng = mulberry32(53);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 1.25 + Math.PI * 0.9;
+    const s = 3.0 + rng() * 2.2;
+    const b = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(s, 1), 0.24, 0.35), rockMat);
+    b.position.set(Math.cos(a) * 8.2, s * 0.55, Math.sin(a) * 8.2);
+    b.scale.y = 1.25;
+    b.rotation.set(rng(), rng() * 6, rng());
+    b.castShadow = true; b.receiveShadow = true;
+    g.add(b);
+  }
+  // the dark throat: a black disc pushed into the rock
+  const throat = new THREE.Mesh(new THREE.CircleGeometry(5.6, 24), new THREE.MeshBasicMaterial({ color: 0x05050a }));
+  throat.position.set(0, 4.2, -0.6);
+  g.add(throat);
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(6.5, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 1, side: THREE.BackSide }));
+  inner.position.set(0, 3.2, -3.2);
+  g.add(inner);
+  const ice = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0),
+    new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x3a86c8, emissiveIntensity: 1.1, roughness: 0.3 }));
+  ice.position.set(2.6, 1.2, 4.2);
+  g.add(ice);
+  return g;
+}
+
+function overgrownShrine(field) {
+  const g = new THREE.Group();
+  const mat = stoneMat(0x6a6d63);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const col = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.42, 0.5, 4.4, 8, 3), 0.08, 0.4), mat);
+    col.position.set(Math.cos(a) * 4.2, 2.2, Math.sin(a) * 4.2);
+    col.rotation.z = (Math.random() - 0.5) * 0.08;
+    col.castShadow = true; col.receiveShadow = true;
+    g.add(col);
+  }
+  const ring = new THREE.Mesh(weathered(new THREE.TorusGeometry(4.2, 0.55, 6, 20), 0.06, 0.3), mat);
+  ring.position.y = 4.5;
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+  const moss = new THREE.Mesh(new THREE.CircleGeometry(4.0, 24),
+    new THREE.MeshStandardMaterial({ color: 0x3c5a32, roughness: 1 }));
+  moss.rotation.x = -Math.PI / 2;
+  moss.position.y = 0.06;
+  moss.receiveShadow = true;
+  g.add(moss);
+  return g;
+}
+
+export function createLandmarks(scene, field, quality) {
+  const group = new THREE.Group();
+  group.name = 'landmarks';
+  scene.add(group);
+  const built = {};
+  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine };
+  for (const l of LANDMARKS) {
+    if (!builders[l.id]) continue;
+    if (l.id === 'cave' && !quality.cave) continue;
+    const g = builders[l.id](field);
+    const y = field.sample(l.x, l.z);
+    g.position.set(l.x, y - 0.2, l.z);
+    g.rotation.y = (l.id === 'arch' ? 0.7 : l.id === 'cave' ? -0.5 : 0.2);
+    group.add(g);
+    built[l.id] = g;
+    l.y = y;
+    // an unseen destination should still be findable: a faint light at night
+  }
+  return { group, built };
+}

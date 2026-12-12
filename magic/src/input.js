@@ -11,6 +11,10 @@ export class Input {
     this.jumpPressed = false;
     this.firePressed = false;
     this.meteorPressed = false;
+    this.viewPressed = false;
+    this.lockPressed = false;
+    this.mapPressed = false;
+    this.lookSensitivity = 1;
     this.looking = false;
     this.keys = new Set();
     this.enabled = true;
@@ -19,6 +23,7 @@ export class Input {
     this.lookTouch = { id: null, x: 0, y: 0 };
     this.pointerLocked = false;
     this.sensitivity = this.touchMode ? 2.1 : 1.0;
+    this.lookSensitivity = 1;
 
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
@@ -57,6 +62,9 @@ export class Input {
     }
     if (down && (k === 'KeyF')) this.firePressed = true;
     if (down && (k === 'KeyQ' || k === 'KeyR')) this.meteorPressed = true;
+    if (down && (k === 'KeyV')) this.viewPressed = true;
+    if (down && (k === 'KeyC')) this.lockPressed = true;
+    if (down && (k === 'KeyM')) this.mapPressed = true;
     this.updateMoveFromKeys();
   }
 
@@ -158,6 +166,8 @@ export class Input {
     if (action === 'jump') { this.jumpPressed = true; this.jumpHeld = true; }
     if (action === 'fire') this.firePressed = true;
     if (action === 'meteor') this.meteorPressed = true;
+    if (action === 'view') this.viewPressed = true;
+    if (action === 'lock') this.lockPressed = true;
   }
 
   release(action) {
@@ -168,5 +178,9 @@ export class Input {
     this.jumpPressed = false;
     this.firePressed = false;
     this.meteorPressed = false;
+    this.viewPressed = false;
+    this.lockPressed = false;
+    this.mapPressed = false;
+    this.lookSensitivity = 1;
   }
 }

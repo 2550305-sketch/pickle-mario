@@ -166,9 +166,10 @@ class Explosion {
     this.ring.position.copy(pos).setY(pos.y + 0.15);
     scene.add(this.ring);
 
-    this.light = new THREE.PointLight(0xff8a3a, 0, big ? 55 : 28, 2);
+    this.light = new THREE.PointLight(0xff8a3a, 0, big ? 62 : 30, 2);
     this.light.position.copy(pos).add(new THREE.Vector3(0, 1.0, 0));
     scene.add(this.light);
+    this.night = 0;
     this.lightPeak = big ? 900 : 240;
 
     this.scene = scene;
@@ -192,7 +193,7 @@ class Explosion {
     this.ring.material.opacity = Math.max(0, 0.85 * (1 - t / 0.8));
 
     const lp = Math.max(0, 1 - t / 0.5);
-    this.light.intensity = this.lightPeak * lp * lp;
+    this.light.intensity = this.lightPeak * lp * lp * (1 + 2.2 * this.night);
 
     if (t >= this.dur) this.dispose();
   }
@@ -307,6 +308,12 @@ export class Magic {
     this.coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.25, 0.4), toneMapped: false });
     this.cooldown = 0;
     this.meteorCooldown = 0;
+    this.night = 0;
+    this.flash = { pos: new THREE.Vector3(), color: new THREE.Color(1, 0.6, 0.25), power: 0 };
+    this.wildfires = [];
+    this.wildTex = radial([[0, 'rgba(255,240,200,1)'], [0.3, 'rgba(255,170,70,0.9)'], [0.65, 'rgba(230,70,10,0.45)'], [1, 'rgba(90,10,0,0)']], 128);
+    this.wildLight = new THREE.PointLight(0xff7a2a, 0, 26, 2);
+    scene.add(this.wildLight);
     this.onImpact = null;
     this.onCast = null;
   }
@@ -409,8 +416,43 @@ export class Magic {
     if (this.onImpact) this.onImpact(pos, big, scale);
   }
 
+  setNight(n) { this.night = n; }
+
+  // fire that catches the forest floor and crawls outward
+  spreadFire(pos, scale = 1) {
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 1.2 + Math.random() * 4.4;
+      const x = pos.x + Math.cos(a) * r;
+      const z = pos.z + Math.sin(a) * r;
+      const y = this.field.sample(x, z) + 0.35;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.wildTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      }));
+      sp.position.set(x, y, z);
+      sp.scale.setScalar(1.1);
+      this.scene.add(sp);
+      this.wildfires.push({ sp, t: 0, life: 2.6 + Math.random() * 2.4, base: 0.9 + Math.random() * 0.7 });
+    }
+    this.wildLight.position.copy(pos).setY(pos.y + 1.4);
+  }
+
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
+    // the strongest fire light this frame, for shaders that do their own lighting
+    let best = 0;
+    this.flash.power = 0;
+    for (const e of this.explosions) {
+      const li = e.light.intensity;
+      if (li > best) { best = li; this.flash.pos.copy(e.light.position); this.flash.power = li * (0.6 + 0.9 * this.night); }
+    }
+    for (const p of this.projectiles) {
+      if (p.lightSlot) {
+        const li = p.lightSlot.light.intensity;
+        if (li > best * 0.6) { best = li; this.flash.pos.copy(p.lightSlot.light.position); this.flash.power = li * (0.5 + 0.9 * this.night); }
+      }
+    }
     this.meteorCooldown = Math.max(0, this.meteorCooldown - dt);
 
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -455,6 +497,33 @@ export class Magic {
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       this.explosions[i].update(dt);
       if (!this.explosions[i].alive) this.explosions.splice(i, 1);
+    }
+    // wildfires burn down and leave embers
+    if (this.wildfires.length) {
+      let lit = 0;
+      for (let i = this.wildfires.length - 1; i >= 0; i--) {
+        const w = this.wildfires[i];
+        w.t += dt;
+        const k = w.t / w.life;
+        if (this.field.sample(w.sp.position.x, w.sp.position.z) < WORLD.waterLevel - 0.2) { w.t = w.life; }
+        if (k >= 1) {
+          this.scene.remove(w.sp);
+          w.sp.material.dispose();
+          this.wildfires.splice(i, 1);
+          continue;
+        }
+        const flick = 0.75 + Math.sin(w.t * 14 + i) * 0.25;
+        w.sp.scale.setScalar(w.base * (0.9 + k * 1.1) * flick);
+        w.sp.material.opacity = (1 - k) * (0.85 + 0.2 * Math.sin(w.t * 9));
+        lit++;
+        if (Math.random() < dt * 2.2) {
+          this.particles.spawn(w.sp.position.x, w.sp.position.y + 0.3, w.sp.position.z,
+            (Math.random() - 0.5) * 1.2, 1.4 + Math.random() * 2.2, (Math.random() - 0.5) * 1.2,
+            3.0, 1.0, 0.22, 0.16, 1.1, -1.2, 0.6);
+        }
+      }
+      this.wildLight.intensity = lit > 0 ? (8 + 3 * Math.sin(performance.now() * 0.012)) * (1 + this.night) : 0;
+      if (lit > 0) this.wildLight.position.y = this.field.sample(this.wildLight.position.x, this.wildLight.position.z) + 1.3;
     }
     this.particles.update(dt);
     this.smoke.update(dt);

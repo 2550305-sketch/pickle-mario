@@ -27,6 +27,42 @@
   .hidden{display:none !important;}
   button{font-family:inherit; color:inherit;}
 
+  #storm{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.6s ease;
+    background:linear-gradient(115deg, rgba(198,164,110,.55), rgba(160,130,84,.35) 45%, rgba(120,96,60,.5));
+    mix-blend-mode:screen;filter:blur(1px);}
+
+  /* ------------ letterbox / cutscene ------------ */
+  .letter{position:fixed;left:0;right:0;height:13.5vh;background:#05050a;z-index:70;pointer-events:none;
+    transition:transform .62s cubic-bezier(.4,0,.2,1);}
+  #letterTop{top:0;transform:translateY(-100%);}
+  #letterBottom{bottom:0;transform:translateY(100%);}
+  body.cine #letterTop{transform:translateY(0);}
+  body.cine #letterBottom{transform:translateY(0);}
+  #cineCaption{position:fixed;left:0;right:0;bottom:calc(13.5vh + 18px);z-index:71;text-align:center;pointer-events:none;
+    opacity:0;transition:opacity .5s ease;}
+  #cineCaption.show{opacity:1;}
+  #cineCaption .ct{font-family:var(--serif);font-size:clamp(18px,2.6vw,30px);font-weight:600;letter-spacing:.16em;
+    color:#f4e6c8;text-shadow:0 2px 18px rgba(0,0,0,.85), 0 0 30px rgba(255,150,60,.25);}
+  #cineCaption .cs{margin-top:6px;font-size:12.5px;letter-spacing:.28em;color:#c9a35c;}
+
+  /* ------------ map ------------ */
+  #mapScreen{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 45%, rgba(8,7,6,.55), rgba(4,4,6,.85));backdrop-filter:blur(2px);}
+  #mapFrame{position:relative;width:min(88vh,82vw);height:min(88vh,82vw);max-height:88vh;border:1px solid rgba(201,163,92,.5);
+    border-radius:4px;box-shadow:0 30px 90px rgba(0,0,0,.75), inset 0 0 90px rgba(90,60,20,.35);
+    background:#2a2014;overflow:hidden;transform:scale(.97);transition:transform .35s ease, width .35s ease, height .35s ease;}
+  #mapScreen.inset{background:transparent;backdrop-filter:none;align-items:flex-start;justify-content:flex-start;
+    padding-top:calc(13.5vh + 14px);padding-left:3vw;}
+  #mapScreen.inset #mapFrame{width:min(30vw,320px);height:min(30vw,320px);box-shadow:0 18px 50px rgba(0,0,0,.8);}
+  #mapScreen.inset #mapTitle{font-size:11px;letter-spacing:.18em;}
+  #mapScreen.inset #mapHint{display:none;}
+  #mapCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #mapTitle{position:absolute;left:0;right:0;top:10px;text-align:center;font-size:13px;letter-spacing:.34em;
+    color:#f0d9ab;text-shadow:0 2px 10px #000;pointer-events:none;}
+  #mapHint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:10.5px;letter-spacing:.14em;color:#b39a72;pointer-events:none;}
+  #mapClose{position:absolute;right:8px;top:8px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+    color:#e8cfa0;border:1px solid rgba(201,163,92,.35);border-radius:3px;cursor:pointer;font-size:13px;background:rgba(10,8,6,.5);}
+
   /* ------------ loading ------------ */
   #boot{position:fixed;inset:0;z-index:60;background:
       radial-gradient(120% 90% at 50% 78%, #2a1508 0%, #120d10 42%, #07080d 100%);
@@ -55,6 +91,12 @@
     border:1px solid rgba(201,163,92,.22); border-radius:3px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);}
   .fpsbox{padding:6px 10px;font-size:11px;letter-spacing:.1em;color:#a89a84;font-variant-numeric:tabular-nums;}
   .fpsbox b{color:#f0d29a;font-weight:600;}
+  .topLeft{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+  .regionBox{padding:6px 12px;border-radius:3px;display:flex;flex-direction:column;gap:2px;transition:opacity .4s;}
+  .regionBox b{font-size:12.5px;letter-spacing:.14em;color:#f2dcb2;font-weight:600;}
+  .regionBox span{font-size:10.5px;letter-spacing:.04em;color:#a99a84;}
+  .regionBox.flash{animation:regionFlash 1.1s ease-out;}
+  @keyframes regionFlash{0%{border-color:rgba(255,200,120,.9);box-shadow:0 0 26px rgba(255,170,80,.35);}100%{border-color:rgba(201,163,92,.22);box-shadow:none;}}
   #topRight{display:flex;gap:8px;align-items:center;pointer-events:auto;}
   .gear{width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;
     font-size:15px;color:#d8c9ae;}
@@ -89,7 +131,10 @@
   #btnJump{right:calc(24px + var(--sr));bottom:calc(104px + var(--sb));}
   #btnFire{right:calc(104px + var(--sr));bottom:calc(50px + var(--sb));width:84px;height:84px;}
   #btnMeteor{right:calc(24px + var(--sr));bottom:calc(196px + var(--sb));width:60px;height:60px;}
-  #btnTalk{right:calc(24px + var(--sr));bottom:calc(196px + var(--sb));width:60px;height:60px;border-color:rgba(160,200,255,.45);font-size:11px;}
+  #btnTalk{right:calc(24px + var(--sr));bottom:calc(272px + var(--sb));width:60px;height:60px;border-color:rgba(160,200,255,.45);font-size:11px;}
+  #btnView{left:calc(26px + var(--sl));bottom:calc(160px + var(--sb));width:58px;height:58px;font-size:10.5px;}
+  #btnLock{left:calc(26px + var(--sl));bottom:calc(228px + var(--sb));width:58px;height:58px;font-size:10.5px;}
+  .tbtn.on{border-color:rgba(255,214,150,.9);box-shadow:0 0 22px rgba(255,170,80,.45);background:radial-gradient(circle at 40% 32%, rgba(120,72,26,.85), rgba(26,18,12,.85));}
 
   /* prompt */
   #prompt{position:absolute;left:50%;bottom:calc(106px + var(--sb));transform:translateX(-50%);
@@ -157,8 +202,12 @@
 
 <div id="hud" class="hidden">
   <div class="topbar">
-    <div class="fpsbox panel" id="perfBox"><span id="fpsTxt">—</span> · <b id="qTxt">보통</b></div>
+    <div class="topLeft">
+      <div class="fpsbox panel" id="perfBox"><span id="fpsTxt">—</span> · <b id="qTxt">보통</b></div>
+      <div class="regionBox panel" id="regionBox"><b id="regionName">아르덴 들판</b><span id="regionTrait">시야가 트이고 안전하다</span></div>
+    </div>
     <div id="topRight">
+      <div class="gear panel" id="mapBtn" title="지도 (M)">🗺</div>
       <div class="gear panel" id="settingsBtn" title="설정">⚙</div>
     </div>
   </div>
@@ -182,9 +231,12 @@
   <div class="tbtn" id="btnFire"><span class="ic">🔥</span><span>화염구</span></div>
   <div class="tbtn" id="btnMeteor"><span class="ic">☄</span><span>메테오</span></div>
   <div class="tbtn hidden" id="btnTalk"><span class="ic">✧</span><span>대화</span></div>
+  <div class="tbtn" id="btnView"><span class="ic">◉</span><span>시점</span></div>
+  <div class="tbtn" id="btnLock"><span class="ic">⊹</span><span>고정</span></div>
 </div>
 
 <div id="hint" class="hidden"></div>
+<div id="storm"></div>
 <div id="flash"></div>
 
 <div id="settings" class="hidden">
@@ -201,6 +253,19 @@
       <input type="range" id="todSlider" min="0" max="100" value="58" /></div>
     <div class="row"><div class="lbl">시간의 흐름<span class="sub">해가 스스로 기웁니다</span></div>
       <div class="switch" id="autoTod"></div></div>
+    <div class="row"><div class="lbl">기본 시점</div>
+      <div class="seg" id="viewSeg">
+        <button data-v="third" class="on">3인칭</button>
+        <button data-v="first">1인칭</button>
+      </div></div>
+    <div class="row"><div class="lbl">쉬프트락<span class="sub">시점 고정 · 마우스로 캐릭터 회전 (V 시점 / C 고정)</span></div>
+      <div class="seg" id="lockSeg">
+        <button data-l="off" class="on">끔</button>
+        <button data-l="toggle">토글</button>
+        <button data-l="hold">누르는 동안</button>
+      </div></div>
+    <div class="row"><div class="lbl">시점 감도</div>
+      <input type="range" id="sens" min="30" max="220" value="100" /></div>
     <div class="row"><div class="lbl">프레임 표시</div>
       <div class="switch on" id="showFps"></div></div>
     <div class="row"><div class="lbl">물결의 반사<span class="sub">호수에 비치는 하늘과 숲</span></div>
@@ -214,6 +279,19 @@
   <div class="say" id="dlgSay"></div>
   <div class="opts" id="dlgOpts"></div>
   <div class="hint">ESC 닫기</div>
+</div>
+
+<div id="letterTop" class="letter"></div>
+<div id="letterBottom" class="letter"></div>
+<div id="cineCaption" class="hidden"><div class="ct"></div><div class="cs"></div></div>
+
+<div id="mapScreen" class="hidden">
+  <div id="mapFrame">
+    <div id="mapTitle">아르덴 계곡 — 지도</div>
+    <canvas id="mapCanvas"></canvas>
+    <div id="mapHint">M 닫기 · 드래그 이동 · 휠 확대</div>
+    <div id="mapClose">✕</div>
+  </div>
 </div>
 
 <div id="boot">

@@ -274,8 +274,8 @@ export class PostFX {
     this.bloomStrength = quality.bloom;
     this.vignette = 0.5;
     this.grain = 0.016;
-    this.sat = 1.06;
-    this.contrast = 1.07;
+    this.sat = 0.9;
+    this.contrast = 1.03;
     this.chroma = 0.0016;
     this.time = 0;
     this.aoStrength = quality.ao ? 0.42 : 0;

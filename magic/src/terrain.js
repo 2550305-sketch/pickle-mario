@@ -1,12 +1,12 @@
 // Heightfield + chunked LOD terrain with a procedurally splatted ground shader.
 import * as THREE from '../vendor/three.module.min.js';
-import { terrainHeight, WORLD } from './world.js';
+import { terrainHeight, WORLD, biomeWeights } from './world.js';
 import { grassDetail, dirtDetail, rockDetail, macroMask } from './textures.js';
 
 const HALF = WORLD.size / 2;        // 600
 const TILE = 60;                    // metres per terrain tile
 const TN = 20;                      // tiles per side
-const LOD_CELLS = [40, 20, 8, 2];   // vertex cells per tile at each LOD
+const LOD_CELLS = [40, 22, 10, 4];   // vertex cells per tile at each LOD
 const LOD_DIST = [150, 320, 620];   // metres
 
 // ---------------------------------------------------------------- heightfield
@@ -168,8 +168,31 @@ function makeSkirtGeometry(field, tiles, cells) {
   return g;
 }
 
+// -------------------------------------------------------------- biome map
+export function makeBiomeTexture(res = 512) {
+  const data = new Uint8Array(res * res * 4);
+  const w = { meadow: 1, forest: 0, desert: 0 };
+  for (let j = 0; j < res; j++) {
+    const z = (j / (res - 1) - 0.5) * WORLD.size;
+    for (let i = 0; i < res; i++) {
+      const x = (i / (res - 1) - 0.5) * WORLD.size;
+      biomeWeights(x, z, w);
+      const k = (j * res + i) * 4;
+      data[k] = Math.min(255, w.meadow * 255);
+      data[k + 1] = Math.min(255, w.forest * 255);
+      data[k + 2] = Math.min(255, w.desert * 255);
+      data[k + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, res, res, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 // -------------------------------------------------------------------- splat
-export function makeTerrainMaterial(tex) {
+export function makeTerrainMaterial(tex, roadTex, biomeTex) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.97, metalness: 0.0, dithering: true,
   });
@@ -178,6 +201,9 @@ export function makeTerrainMaterial(tex) {
     shader.uniforms.tDirt = { value: tex.dirt };
     shader.uniforms.tRock = { value: tex.rock };
     shader.uniforms.tMacro = { value: tex.macro };
+    shader.uniforms.tRoad = { value: roadTex };
+    shader.uniforms.uRoadSize = { value: 1200.0 };
+    shader.uniforms.tBiome = { value: biomeTex };
     shader.uniforms.uTime = { value: 0 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
@@ -189,6 +215,25 @@ export function makeTerrainMaterial(tex) {
         varying vec3 vWPos;
         varying vec3 vWNrm;
         uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tRock; uniform sampler2D tMacro;
+        uniform sampler2D tRoad; uniform float uRoadSize;
+        uniform sampler2D tBiome;
+
+        vec3 triplanar(sampler2D tex, vec3 p, vec3 n, float scale) {
+          vec3 bw = pow(abs(n), vec3(5.0));
+          bw /= max(0.0001, bw.x + bw.y + bw.z);
+          vec3 cx = texture2D(tex, p.zy * scale).rgb;
+          vec3 cy = texture2D(tex, p.xz * scale).rgb;
+          vec3 cz = texture2D(tex, p.xy * scale).rgb;
+          return cx * bw.x + cy * bw.y + cz * bw.z;
+        }
+        float triHeight(sampler2D tex, vec3 p, vec3 n, float scale) {
+          vec3 bw = pow(abs(n), vec3(5.0));
+          bw /= max(0.0001, bw.x + bw.y + bw.z);
+          float cx = texture2D(tex, p.zy * scale).a;
+          float cy = texture2D(tex, p.xz * scale).a;
+          float cz = texture2D(tex, p.xy * scale).a;
+          return cx * bw.x + cy * bw.y + cz * bw.z;
+        }
         uniform float uTime;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
@@ -212,11 +257,12 @@ export function makeTerrainMaterial(tex) {
 
         vec3 dirt = texture2D(tDirt, wp * 0.07).rgb * (0.82 + 0.4 * macro1);
         dirt = mix(dirt, texture2D(tDirt, wp * 0.021).rgb, 0.4);
-        vec3 rock = texture2D(tRock, wp * 0.05).rgb * (0.76 + 0.42 * macro3);
-        rock = mix(rock, texture2D(tRock, wp * 0.011).rgb, 0.35);
+        // rock is projected in three directions so cliffs never smear
+        vec3 rock = triplanar(tRock, vWPos, vWNrm, 0.052) * (0.74 + 0.44 * macro3);
+        rock = mix(rock, triplanar(tRock, vWPos, vWNrm, 0.0125), 0.4);
 
         float rockW = smoothstep(0.26, 0.58, slope);
-        float dirtW = (1.0 - rockW) * smoothstep(0.10, 0.28, slope) * (0.65 + 0.55 * macro3);
+        float dirtW = (1.0 - rockW) * smoothstep(0.16, 0.40, slope) * (0.45 + 0.45 * macro3);
         float sandW = (1.0 - rockW) * smoothstep(1.35, 0.3, vWPos.y) * smoothstep(0.34, 0.08, slope) * 0.9;
         float snowW = smoothstep(118.0, 168.0, vWPos.y + macro1 * 18.0) * (1.0 - smoothstep(0.34, 0.6, slope));
         float grassW = max(0.0, 1.0 - rockW - dirtW - sandW - snowW);
@@ -226,12 +272,67 @@ export function makeTerrainMaterial(tex) {
         vec3 sand = mix(vec3(0.42, 0.37, 0.28), vec3(0.58, 0.51, 0.39), macro3) * (0.9 + 0.2 * macro2);
         vec3 snow = vec3(0.90, 0.93, 0.99) * (0.86 + 0.2 * macro2);
         gc = mix(gc, dirt, soil * grassW);
+        // ground under the sward is shaded by it, which keeps the meadow from glowing
+        gc *= mix(1.0, 0.72, grassW);
         vec3 col = gc * grassW + dirt * dirtW * 0.85 + rock * rockW + sand * sandW + snow * snowW;
         // keep the meadow from reading neon: pull a little saturation out
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(vec3(lum), col, 0.82);
-        col *= 0.9;
+        col = mix(vec3(lum), col, 0.9);
+        col *= 0.97;
+        // aerial perspective: distance drains colour and contrast before the fog does
+        float camDist = length(vWPos - cameraPosition);
+        float aerial = clamp(1.0 - exp(-pow(camDist * 0.00105, 1.55)), 0.0, 1.0);
+        float lum2 = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, mix(vec3(lum2), col, 0.55) * 1.02, aerial * 0.72);
         col = min(col, vec3(0.82));
+
+        // biome palette: mossy forest floor, dry sand, open meadow
+        vec3 biome = texture2D(tBiome, vWPos.xz / 1200.0 + 0.5).rgb;
+        float bForest = biome.g;
+        float bDesert = biome.b;
+        if (bForest > 0.01) {
+          vec3 leaf = texture2D(tDirt, wp * 0.11).rgb * vec3(0.46, 0.40, 0.28);
+          vec3 moss = texture2D(tGrass, wp * 0.09).rgb * vec3(0.44, 0.62, 0.40);
+          vec3 floorC = mix(leaf * 0.58, moss * 0.62, smoothstep(0.28, 0.72, macro2));
+          gc = mix(gc, floorC, bForest * (0.55 + 0.4 * (1.0 - clamp(slope, 0.0, 1.0))));
+          dirtW += bForest * 0.18;
+        }
+        if (bDesert > 0.01) {
+          vec3 sandC = mix(vec3(0.46, 0.39, 0.27), vec3(0.58, 0.49, 0.35), macro3);
+          sandC *= 0.92 + 0.18 * macro2;
+          gc = mix(gc, sandC, bDesert * 0.92);
+          sandW += bDesert * 0.4;
+          rockW *= 1.0 - bDesert * 0.2;
+        }
+
+        // the road: compacted earth with gravel, worn edges and less grass
+        vec2 ruv = vWPos.xz / uRoadSize + 0.5;
+        float roadMask = texture2D(tRoad, ruv).r;
+        float trailMask = texture2D(tRoad, ruv).g;
+        float road = max(roadMask, trailMask * 0.86);
+        if (road > 0.01) {
+          vec3 gravel = texture2D(tDirt, wp * 0.18).rgb * 0.82;
+          vec3 packed = mix(vec3(0.24, 0.20, 0.15), vec3(0.34, 0.28, 0.21), macro3);
+          packed = mix(packed, gravel, 0.3);
+          packed *= 0.88 + 0.28 * macro2;
+          float edge = smoothstep(0.06, 0.45, road);
+          col = mix(col, packed, edge * 0.94);
+          // wheel-worn centre and a scatter of loose stones at the verge
+          col = mix(col, col * 0.9, smoothstep(0.55, 0.95, road) * 0.35);
+          grassW *= 1.0 - edge;
+          rockW *= 1.0 - edge * 0.6;
+        }
+
+        // rock relief: gradient of the triplanar height channel, lit like a normal map
+        if (rockW > 0.02) {
+          float h0 = triHeight(tRock, vWPos, vWNrm, 0.052);
+          float hx = triHeight(tRock, vWPos + vec3(0.14, 0.0, 0.0), vWNrm, 0.052);
+          float hy = triHeight(tRock, vWPos + vec3(0.0, 0.14, 0.0), vWNrm, 0.052);
+          float hz = triHeight(tRock, vWPos + vec3(0.0, 0.0, 0.14), vWNrm, 0.052);
+          vec3 slopeN = normalize(vec3((h0 - hx) * 3.4, (h0 - hy) * 3.4, (h0 - hz) * 3.4));
+          float bump = clamp(dot(normalize(vWNrm + slopeN * 0.9), normalize(vec3(0.45, 0.85, 0.3))), 0.0, 1.4);
+          col *= mix(1.0, 0.55 + bump * 0.85, clamp(rockW, 0.0, 1.0));
+        }
 
         // a little sheen where the ground is wet near the water and in hollows
         col = mix(col, col * vec3(0.86, 0.9, 0.94), smoothstep(1.6, 0.05, vWPos.y) * 0.4);
@@ -248,10 +349,10 @@ export function makeTerrainMaterial(tex) {
 }
 
 // ---------------------------------------------------------------- terrain set
-export function createTerrain(field, tex, quality) {
+export function createTerrain(field, tex, quality, roads) {
   const group = new THREE.Group();
   group.name = 'terrain';
-  const material = makeTerrainMaterial(tex);
+  const material = makeTerrainMaterial(tex, roads ? roads.texture : null, quality.biomeTex || null);
   const meshes = LOD_CELLS.map(() => {
     const m = new THREE.Mesh(new THREE.BufferGeometry(), material);
     m.receiveShadow = true;
@@ -311,7 +412,7 @@ export function createTerrain(field, tex, quality) {
 
 // --------------------------------------------------- far mountain silhouette
 export function createFarRange(field, quality, material = null) {
-  const SEG = 192, RINGS = 30;
+  const SEG = 288, RINGS = 44;
   const vcount = (SEG + 1) * (RINGS + 1);
   const pos = new Float32Array(vcount * 3);
   const nrm = new Float32Array(vcount * 3);

@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, mulberry32, smoothstep } from './noise.js';
+import { biomeWeights } from './world.js';
 
 // ---------------------------------------------------------------- clump albedo
 function grassClumpTexture(size = 128, seed = 7) {
@@ -11,12 +12,12 @@ function grassClumpTexture(size = 128, seed = 7) {
   const g = c.getContext('2d');
   g.clearRect(0, 0, size, size);
   const rnd = mulberry32(seed);
-  const blades = 13;
+  const blades = 14;
   for (let i = 0; i < blades; i++) {
-    const baseX = size * (0.5 + (rnd() - 0.5) * 0.72);
-    const h = size * (0.55 + rnd() * 0.45);
+    const baseX = size * (0.5 + (rnd() - 0.5) * 0.86);
+    const h = size * (0.45 + rnd() * 0.5);
     const bend = (rnd() - 0.5) * size * 0.5;
-    const w = size * (0.016 + rnd() * 0.022);
+    const w = size * (0.022 + rnd() * 0.026);
     const grd = g.createLinearGradient(0, size, 0, size - h);
     const tip = 0.55 + rnd() * 0.45;
     grd.addColorStop(0, `rgba(${46 + rnd() * 14 | 0},${58 + rnd() * 16 | 0},${34 + rnd() * 10 | 0},1)`);
@@ -75,7 +76,7 @@ function flowerTexture(size = 64) {
 // ------------------------------------------------------------------- geometry
 function bladeGeometry(cards = 2) {
   // crossed billboard cards, origin at the base
-  const w = 0.42, h = 1.0;
+  const w = 0.62, h = 1.0;
   const pos = [], uv = [], nor = [], idx = [];
   for (let c = 0; c < cards; c++) {
     const a = (c / cards) * Math.PI;
@@ -108,6 +109,7 @@ const vert = /* glsl */`
   uniform vec3 uCamPos;
   uniform float uRadius;
   uniform float uHeight;
+  uniform sampler2D tBiome;
 
   float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 
@@ -146,7 +148,12 @@ const vert = /* glsl */`
     // colour variation per blade: greener low, sun-bleached tips
     float tint = h21(vec2(aPos.x * 3.1, aPos.z * 2.7));
     vCol = mix(vec3(0.30, 0.40, 0.17), vec3(0.74, 0.72, 0.36), tint * tint);
-    vCol *= mix(0.45, 1.12, uv.y);
+    vec3 biome = texture2D(tBiome, aPos.xz / 1200.0 + 0.5).rgb;
+    // forest: deeper, cooler green. desert: straw and dust
+    vCol = mix(vCol, vCol * vec3(0.62, 0.84, 0.68), biome.g * 0.8);
+    vCol = mix(vCol, mix(vec3(0.42, 0.38, 0.24), vec3(0.78, 0.70, 0.48), tint),
+               biome.b * (0.55 + 0.3 * (1.0 - uv.y)));
+    vCol *= mix(0.62, 1.15, uv.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
 `;
@@ -167,6 +174,10 @@ const frag = /* glsl */`
   uniform float uFogDensity;
   uniform vec3 uCamPos;
   uniform float uBloom;
+  uniform sampler2D tBiome;
+  uniform vec3 uFlashPos;
+  uniform vec3 uFlashColor;
+  uniform float uFlashPower;
 
   void main(){
     vec4 tex = texture2D(uTex, vUv);
@@ -181,6 +192,12 @@ const frag = /* glsl */`
     // back light through the blades when the sun is in front of the camera
     float back = pow(clamp(dot(-V, uSunDir) * 0.5 + 0.5, 0.0, 1.0), 3.0);
     col += albedo * uSunColor * back * 0.26 * uBloom;
+    // fire light: the blades catch explosions and the flying ember
+    if (uFlashPower > 0.001) {
+      float fd = length(vWorld - uFlashPos);
+      float att = uFlashPower / (1.0 + fd * fd * 0.22);
+      col += albedo * uFlashColor * att * (0.55 + 0.45 * clamp(vUv.y, 0.0, 1.0));
+    }
 
     float fogDist = length(vWorld - uCamPos);
     float fogF = 1.0 - exp(-pow(fogDist * uFogDensity, 2.0));
@@ -192,8 +209,9 @@ const frag = /* glsl */`
 `;
 
 export class GrassField {
-  constructor(scene, field, quality) {
+  constructor(scene, field, quality, roads) {
     this.field = field;
+    this.roads = roads;
     this.quality = quality;
     this.count = quality.grass;
     this.radius = quality.grassRadius;
@@ -229,6 +247,10 @@ export class GrassField {
       uFogColor: { value: new THREE.Color(0.7, 0.78, 0.9) },
       uFogDensity: { value: WORLD.fogDensity },
       uBloom: { value: 1 },
+      tBiome: { value: null },
+      uFlashPos: { value: new THREE.Vector3() },
+      uFlashColor: { value: new THREE.Color(1, 0.62, 0.28) },
+      uFlashPower: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       vertexShader: vert,
@@ -239,6 +261,7 @@ export class GrassField {
       depthWrite: true,
       depthTest: true,
     });
+    if (quality.biomeTex) { this.uniforms.tBiome.value = quality.biomeTex; }
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = false;
@@ -269,6 +292,7 @@ export class GrassField {
     this.fGeo.instanceCount = 0;
     const fUni = THREE.UniformsUtils.clone(this.uniforms);
     fUni.uTex = { value: flowerTexture(64) };
+    fUni.tBiome = { value: quality.biomeTex || null };
     fUni.uHeight = { value: 1.0 };
     this.fMesh = new THREE.Mesh(this.fGeo, new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader: frag, uniforms: fUni,
@@ -294,6 +318,7 @@ export class GrassField {
     const sx = Math.floor(cx / step) * step;
     const sz = Math.floor(cz / step) * step;
     const cells = Math.ceil(R / step);
+    const bw = { meadow: 1, forest: 0, desert: 0 };
     let budget = 0;
     for (let iz = -cells; iz <= cells; iz++) {
       const z = sz + iz * step;
@@ -310,6 +335,11 @@ export class GrassField {
         const pz = z + (h2 < 0 ? h2 + 1 : h2) * step;
         const h = field.sample(px, pz);
         if (h < minY || h > 78) continue;
+        // keep the roads clear, with a ragged grassy verge
+        if (this.roads) {
+          const rm = this.roads.at(px, pz);
+          if (rm > 0.42 + h3 * 0.22) continue;
+        }
         // slope check
         const e = 1.2;
         const nx = field.sample(px - e, pz) - field.sample(px + e, pz);
@@ -318,7 +348,9 @@ export class GrassField {
         if (slope > 0.75) continue;
         // patchiness from a low frequency field, dense meadows, thin hilltops
         const mask = noise2(px * 0.018, pz * 0.018) * 0.5 + 0.5;
-        const density = 0.45 + mask * 0.75 - smoothstep(45, 75, h) * 0.35;
+        biomeWeights(px, pz, bw);
+        const density = (0.45 + mask * 0.75 - smoothstep(45, 75, h) * 0.35)
+          * (0.55 * bw.meadow + 1.15 * bw.forest + 0.16 * bw.desert) * 1.02;
         budget++;
         const rv = (Math.sin(px * 91.7 + pz * 45.3) * 43758.5453) % 1;
         const rv01 = rv < 0 ? rv + 1 : rv;
@@ -360,6 +392,14 @@ export class GrassField {
       this.place(playerPos.x, playerPos.z);
     }
     this.mesh.position.set(0, 0, 0);
+  }
+
+  setFlash(pos, power) {
+    const u = this.uniforms, fu = this.fUniforms;
+    for (const s of [u, fu]) {
+      s.uFlashPos.value.copy(pos);
+      s.uFlashPower.value = power;
+    }
   }
 
   setEnvironment(sunDir, sunColor, skyColor, groundColor, fogColor, fogDensity, sunStrength) {

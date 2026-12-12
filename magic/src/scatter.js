@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, mulberry32 } from './noise.js';
+import { biomeWeights } from './world.js';
 
 // ------------------------------------------------------------------ helpers
 function mergeGeoms(list) {
@@ -193,7 +194,7 @@ function reeds(seed) {
 }
 
 // ----------------------------------------------------------------- placement
-export function createScatter(field, quality) {
+export function createScatter(field, quality, roads) {
   const group = new THREE.Group();
   group.name = 'scatter';
   const mat = new THREE.MeshStandardMaterial({
@@ -211,6 +212,7 @@ export function createScatter(field, quality) {
   };
 
   const rng = mulberry32(4242);
+  const bw = { meadow: 1, forest: 0, desert: 0 };
   const trees = [];  // {type, index, x, y, z, s, rot}
   const bushes = [];
   const rocks = [];
@@ -224,8 +226,11 @@ export function createScatter(field, quality) {
       const jx = gx + rng() * grid;
       const jz = gz + rng() * grid;
       const h = field.sample(jx, jz);
+      const onRoad = roads ? roads.at(jx, jz) : 0;
+      if (onRoad > 0.15) continue;
       const dSpawn = Math.hypot(jx - WORLD.spawn.x, jz - WORLD.spawn.z);
       if (dSpawn < 26) continue;
+      biomeWeights(jx, jz, bw);
       const forest = noise2(jx * 0.0042 + 3.1, jz * 0.0042 - 8.8) * 0.5 + 0.5;
       const nearLake = Math.hypot(jx - WORLD.lake.x, jz - WORLD.lake.z);
       const e = 1.2;
@@ -236,18 +241,19 @@ export function createScatter(field, quality) {
 
       if (h > WORLD.waterLevel + 0.4 && h < 100 && slope < 0.75) {
         // trees cluster into woods
-        if (r < forest * 0.72 && trees.length < MAX_TREES) {
+        const treeChance = forest * 0.6 * (0.35 * bw.meadow + 1.5 * bw.forest + 0.05 * bw.desert) + forest * 0.12;
+        if (r < treeChance && trees.length < MAX_TREES) {
           const coniferBias = Math.min(1, Math.max(0, (h - 18) / 40 + forest * 0.3));
-          const isPine = rng() < coniferBias * 0.7;
+          const isPine = rng() < coniferBias * 0.7 + bw.meadow * 0.1 - bw.forest * 0.15;
           trees.push({
             pine: isPine,
             x: jx, y: h, z: jz,
             s: 0.8 + rng() * (isPine ? 0.5 : 0.6),
             rot: rng() * Math.PI * 2,
           });
-        } else if (r < 0.28 && bushes.length < quality.bushes) {
+        } else if (r < 0.28 + bw.forest * 0.2 && bushes.length < quality.bushes) {
           bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });
-        } else if (r < 0.36 && rocks.length < quality.rocks && slope > 0.12) {
+        } else if (r < 0.36 + bw.desert * 0.25 && rocks.length < quality.rocks && slope > 0.12 - bw.desert * 0.1) {
           rocks.push({ x: jx, y: h, z: jz, s: 0.5 + rng() * 1.6, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
         }
         if (rocks.length < quality.rocks && rng() < 0.05 && slope < 0.5) {
