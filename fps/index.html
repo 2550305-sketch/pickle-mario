@@ -1318,6 +1318,33 @@
   #spotBubble b{display:block;font-size:13px;font-weight:900;color:#7df0ff;margin-bottom:3px;}
   #spotBubble span{font-size:11.5px;line-height:1.55;font-weight:700;color:#d3e8fa;}
   #ssNext{display:block;margin-top:6px;font-size:9px;font-weight:900;letter-spacing:.1em;color:#ffd166;}
+  /* v7.41 — 모바일 훈련 '이동' 단계: 회색 손을 위로 밀어 올리는 제스처 모션 */
+  #tutHand41{position:fixed;left:0;top:0;z-index:48;width:128px;height:178px;margin:-89px 0 0 -64px;
+    pointer-events:none;display:block;transform:translateZ(0);}
+  #tutHand41.hidden{display:none;}
+  #tutHand41 .th41Trail{position:absolute;left:50%;bottom:86px;width:44px;height:76px;margin-left:-22px;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;}
+  #tutHand41 .th41Trail b{width:15px;height:15px;margin-top:-2px;border-left:4px solid #a1a1aa;border-top:4px solid #a1a1aa;
+    border-radius:2px;transform:rotate(45deg);opacity:.18;animation:th41Chev 1.5s ease-in-out infinite;}
+  #tutHand41 .th41Trail b:nth-child(2){animation-delay:.16s;}
+  #tutHand41 .th41Trail b:nth-child(3){animation-delay:.32s;}
+  #tutHand41 .th41Ring{position:absolute;left:50%;bottom:20px;width:80px;height:26px;margin-left:-40px;border-radius:50%;
+    border:2px solid rgba(161,161,170,.5);animation:th41Ring 1.5s ease-out infinite;}
+  #tutHand41 .th41Hand{position:absolute;left:50%;bottom:26px;width:56px;height:56px;margin-left:-28px;
+    animation:th41Swipe 1.5s cubic-bezier(.33,.72,.36,1) infinite;}
+  #tutHand41 .th41Hand svg{display:block;width:100%;height:100%;overflow:visible;}
+  #tutHand41 .th41Hand svg path{fill:#9ca3af;stroke:#6b7280;stroke-width:1.1;stroke-linejoin:round;
+    filter:drop-shadow(0 3px 7px rgba(0,0,0,.7));}
+  @keyframes th41Swipe{0%{transform:translateY(24px) scale(.92);opacity:0}
+    16%{opacity:1}
+    52%{transform:translateY(-12px) scale(1);opacity:1}
+    74%{transform:translateY(-40px) scale(1);opacity:.95}
+    100%{transform:translateY(-54px) scale(1);opacity:0}}
+  @keyframes th41Chev{0%,100%{opacity:.14;border-color:#71717a}
+    45%{opacity:.85;border-color:#a1a1aa}}
+  @keyframes th41Ring{0%{transform:scale(.6);opacity:.55}
+    70%{transform:scale(1.05);opacity:.18}
+    100%{transform:scale(1.15);opacity:0}}
   #tourCap{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);z-index:49;
     width:min(580px,calc(100vw - 22px));padding:13px 16px 12px;border-radius:16px;
     background:linear-gradient(160deg,rgba(10,24,40,.96),rgba(5,10,20,.98));border:1px solid rgba(125,240,255,.5);
@@ -1817,6 +1844,38 @@ body.gateOn #touchUI,body.gateOn #rotateHint{opacity:0;visibility:hidden;transfo
 #matchSetup .msCard.diffCard .msPin{position:absolute;right:9px;top:8px;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(4,10,18,.8);border:1px solid var(--dc);color:#eafcff}
 #matchSetup .msDiffHint{font-size:10.5px;font-weight:800;color:#8fb4cc;margin:0 4px 9px}
 #matchSetup .msDiffHint b{color:#ffe9ae}
+/* ---------- v7.41 — 처음 고르는 사람을 위한 안내 줄 · 배틀 추천 · 추천 버튼만 남기는 스포트라이트 ---------- */
+#matchSetup .msGuide{margin:2px 2px 10px;padding:9px 12px 10px;border-radius:13px;
+  border:1px solid rgba(56,232,255,.32);background:linear-gradient(135deg,rgba(14,44,64,.72),rgba(6,16,28,.82));
+  box-shadow:inset 0 0 22px rgba(56,232,255,.08);position:relative;z-index:7;}
+#matchSetup .msGuide b{display:block;font-size:14.5px;font-weight:900;line-height:1.3;color:#eafcff;letter-spacing:.01em}
+#matchSetup .msGuide span{display:block;margin-top:3px;font-size:10.5px;font-weight:700;line-height:1.45;color:#9fc4dc}
+#matchSetup .msGuide .msRec{display:flex;align-items:center;gap:7px;margin-top:7px;padding:6px 9px;border-radius:9px;
+  border:1px solid rgba(255,209,102,.55);background:rgba(52,38,8,.55);}
+#matchSetup .msGuide .msRec em{font-style:normal;font-size:9px;font-weight:900;letter-spacing:.14em;color:#2a1c04;
+  background:linear-gradient(180deg,#ffe9ae,#ffcf5c);border-radius:5px;padding:2px 6px;white-space:nowrap}
+#matchSetup .msGuide .msRec i{font-style:normal;font-size:11.5px;font-weight:900;color:#ffe9ae;line-height:1.3}
+#matchSetup .msGuide .msRec small{margin-left:auto;font-size:9px;font-weight:800;color:#c8b58a;white-space:nowrap}
+#matchSetup .msRecChip{position:absolute;right:8px;top:8px;z-index:2;font-size:8.5px;font-weight:900;letter-spacing:.1em;
+  color:#2a1c04;background:linear-gradient(180deg,#ffe9ae,#ffcf5c);border-radius:6px;padding:2px 6px;
+  box-shadow:0 2px 10px rgba(255,207,92,.45)}
+#matchSetup .msCard.rec{border-color:#ffd166;box-shadow:0 0 0 1px rgba(255,209,102,.4),0 0 24px rgba(255,209,102,.3)}
+#matchSetup .msCoop{display:flex;gap:8px;align-items:flex-start;margin:9px 2px 2px;padding:8px 11px;border-radius:11px;
+  border:1px dashed rgba(120,200,230,.3);background:rgba(8,16,26,.6)}
+#matchSetup .msCoop b{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#9fe9ff}
+#matchSetup .msCoop span{font-size:10px;font-weight:700;line-height:1.4;color:#8fb4cc}
+#matchSetup .msSpot{position:absolute;inset:0;z-index:6;pointer-events:none}
+#matchSetup .msSpot.hidden{display:none}
+#msSpotHole{position:absolute;left:0;top:0;width:0;height:0;border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,6,12,.74),0 0 0 2px rgba(255,209,102,.85),0 0 28px rgba(255,209,102,.4);
+  transition:left .16s ease,top .16s ease,width .16s ease,height .16s ease}
+@media (orientation:landscape) and (max-height:470px){
+  #matchSetup .msGuide{padding:6px 10px 7px;margin-bottom:7px}
+  #matchSetup .msGuide b{font-size:12.5px}
+  #matchSetup .msGuide span{font-size:9.5px}
+  #matchSetup .msGuide .msRec{margin-top:5px;padding:4px 7px}
+  #matchSetup .msGuide .msRec i{font-size:10.5px}
+}
 #matchSetup .msDiffChip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 3px}
 #matchSetup .msDiffChip img{width:18px;height:18px;border-radius:50%;object-fit:cover;border:1px solid rgba(120,235,255,.45)}
 #matchSetup .msDiffChip b{font-size:9.5px;color:#dff8ff;font-weight:900;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2841,6 +2900,8 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     <button class="msBtn primary" id="msNext" disabled>NEXT</button>
     <div class="msNote" id="msNote"></div>
   </div>
+  <!-- v7.41 — 추천 버튼만 밝게 남기고 나머지를 어둡게 하는 스포트라이트 -->
+  <div class="msSpot hidden" id="msSpot" aria-hidden="true"><i id="msSpotHole"></i></div>
 </div>
 
 <!-- ================= v7: DUEL KILLCAM / SPECTATE / ROUNDS ================= -->
@@ -3381,6 +3442,16 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
 <div id="spotWrap" class="hidden">
   <div id="ssHole"></div>
   <div id="spotBubble"><b id="spotTitle"></b><span id="ssDesc"></span><i id="ssNext"></i></div>
+  <!-- v7.41 — 모바일 훈련 이동 단계: 회색 손으로 위로 미는 모션 -->
+  <div id="tutHand41" class="hidden" aria-hidden="true">
+    <i class="th41Ring"></i>
+    <i class="th41Trail"><b></b><b></b><b></b></i>
+    <div class="th41Hand">
+      <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+        <path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74a4.5 4.5 0 1 0-9 0c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6a1.5 1.5 0 0 0-3 0v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2a1.5 1.5 0 0 0-.91-1.38z"/>
+      </svg>
+    </div>
+  </div>
 </div>
 
 <!-- v7.17 대기실 3D 투어 캡션 -->
@@ -9512,6 +9583,8 @@ function cloudAccountData(acc) {
     tutorialDone: acc.tutorialDone === true ? true : (acc.tutorialDone === false ? false : undefined),
     /* v7.37 — 발판 안내 경로를 아직 보여 줄지(pending) 이미 끝났는지(done) */
     padGuide: acc.padGuide === 'done' ? 'done' : (acc.padGuide === 'pending' ? 'pending' : undefined),
+    /* v7.41 — 맵·모드 선택 화면의 '배틀 모드 추천' 안내를 이미 봤는지 */
+    modeGuide: acc.modeGuide === 'done' ? 'done' : undefined,
     xp: accountXp(acc),
     level: accountLevel(acc),
     created: acc.created || Date.now(),
@@ -9554,6 +9627,8 @@ function cloudApplyData(acc, data) {
     if (data.padGuide === 'done') acc.padGuide = 'done';
     else if (data.padGuide === 'pending' && acc.padGuide !== 'done') acc.padGuide = 'pending';
   } catch (e) {}
+  /* v7.41 — 배틀 모드 추천 안내도 다른 기기에서 이미 봤으면 다시 띄우지 않는다 */
+  try { if (data.modeGuide === 'done') acc.modeGuide = 'done'; } catch (e) {}
   /* v7.12 — 서버에 저장된 출석·미션 진행도 합치기 */
   try { if (data.quest) questCloudApply(acc, data.quest); } catch (e) {}
   /* v7.13 — 서버에 저장된 스토리 진행도 합치기 */
@@ -19604,19 +19679,32 @@ function padGuideArrowTex() {
   return texFrom(cv);
 }
 function padGuideBannerTex() {
-  const W = 1024, H = 320, cv = mkCv(W, H), c = cv.getContext('2d');
+  /* v7.41 — 안내판의 핵심 문구를 "발판을 밟아 게임을 시작하세요"로 바꾼다.
+     세 줄: 방향(이쪽으로!) → 해야 할 일(발판을 밟아…) → 발판 정보(솔로 발판 …).
+     한국어·영어 모두 폭에 맞춰 글자 크기를 자동으로 줄여 넘치지 않게 한다. */
+  const W = 1024, H = 384, cv = mkCv(W, H), c = cv.getContext('2d');
   c.clearRect(0, 0, W, H);
   const col = '#38e8ff';
-  c.fillStyle = 'rgba(5,12,20,.9)'; rr(c, 8, 8, W - 16, H - 16, 34); c.fill();
+  const K_FONT = '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif';
+  c.fillStyle = 'rgba(5,12,20,.92)'; rr(c, 8, 8, W - 16, H - 16, 34); c.fill();
   c.strokeStyle = col; c.lineWidth = 6; c.globalAlpha = 0.85;
   rr(c, 8, 8, W - 16, H - 16, 34); c.stroke(); c.globalAlpha = 1;
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.shadowColor = col; c.shadowBlur = 26;
-  c.fillStyle = col; c.font = '900 104px ' + NEON_FONT;
-  c.fillText(I18N.L('이쪽으로!', 'THIS WAY!'), W / 2, 108);
+  c.shadowColor = col; c.shadowBlur = 22;
+  c.fillStyle = col; c.font = '900 56px ' + NEON_FONT;
+  c.fillText(I18N.L('이쪽으로!', 'THIS WAY!'), W / 2, 76);
   c.shadowBlur = 0;
-  c.fillStyle = '#dff8ff'; c.font = '800 60px Arial, sans-serif';
-  c.fillText(I18N.L('솔로 발판 · 5초 서 있으면 시작', 'SOLO PAD · stand 5s to start'), W / 2, 224);
+  const main = I18N.L('발판을 밟아 게임을 시작하세요', 'Step on the pad to start the game');
+  let size = 76;
+  const fit = () => { c.font = '900 ' + size + 'px ' + K_FONT; };
+  fit();
+  while (c.measureText(main).width > W - 88 && size > 34) { size -= 2; fit(); }
+  c.shadowColor = col; c.shadowBlur = 20;
+  c.fillStyle = '#f2feff';
+  c.fillText(main, W / 2, 194);
+  c.shadowBlur = 0;
+  c.fillStyle = '#9fd8ea'; c.font = '800 38px ' + K_FONT;
+  c.fillText(I18N.L('솔로 발판 · 5초 서 있으면 시작', 'SOLO PAD · stand 5s to start'), W / 2, 312);
   return texFrom(cv);
 }
 function buildPadGuide() {
@@ -19664,7 +19752,7 @@ function buildPadGuide() {
     grp.add(halo);
     PAD_GUIDE.halo = halo;
     const btex = padGuideBannerTex();
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.38), new THREE.MeshBasicMaterial({
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), new THREE.MeshBasicMaterial({
       map: btex, transparent: true, depthWrite: false, side: THREE.DoubleSide
     }));
     banner.position.set(pad.x, 4.55, pad.z);
@@ -20015,10 +20103,10 @@ const MS = {
 const MS_STEP_LABEL = { map: 'MAP', mode: 'MODE', diff: 'DIFFICULTY', weapon: 'WEAPON', vote: 'MAP VOTE', roulette: 'ROULETTE' };
 const MS_DIFF_LABEL = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const MS_MODE_CARDS = [
-  { id: 'range', label: '사격장', en: 'Shooting Range', desc: '60초 타임어택', enDesc: '60s time attack', icon: 'aim', color: '#38e8ff' },
-  { id: 'battle', label: '배틀', en: 'Battle', desc: '웨이브 · 5웨이브 보스', enDesc: 'Waves · boss every 5', icon: 'wave', color: '#ff3d7f' },
-  { id: 'survival', label: '서바이벌', en: 'Survival', desc: '무한 웨이브 · 목숨 3', enDesc: 'Endless · 3 lives', icon: 'hazard', color: '#ff8a3d' },
-  { id: 'bot_duel', label: 'AI 봇 대전', en: 'AI Duel', desc: '5라운드 · 킬캠', enDesc: '5 rounds · killcam', icon: 'drone', color: '#4dff9e' }
+  { id: 'range', label: '사격장', en: 'Shooting Range', desc: '60초 표적 사격 연습', enDesc: '60s target practice', icon: 'aim', color: '#38e8ff' },
+  { id: 'battle', label: '배틀', en: 'Battle', desc: '웨이브 방어 · 5웨이브마다 보스', enDesc: 'Wave defense · boss every 5', icon: 'wave', color: '#ff3d7f' },
+  { id: 'survival', label: '솔로 서바이벌', en: 'Solo Survival', desc: '혼자 · 무한 웨이브 · 목숨 3', enDesc: 'Solo · endless waves · 3 lives', icon: 'hazard', color: '#ff8a3d' },
+  { id: 'bot_duel', label: 'AI 봇 대전', en: 'AI Duel', desc: 'AI 봇과 5라운드 1대1', enDesc: '5 rounds 1v1 against AI', icon: 'drone', color: '#4dff9e' }
 ];
 function msMapThumb(id) {
   if (!MS._thumbs) MS._thumbs = {};
@@ -20120,6 +20208,7 @@ MS.randMap = function () {
 function closeMatchSetup() {
   if (!MS.open) return;
   MS.open = false;
+  try { msSpotHide(); } catch (e) {}
   $('#matchSetup').classList.remove('show');
   document.body.classList.remove('msOn');
   MS.pad = null;
@@ -20127,9 +20216,15 @@ function closeMatchSetup() {
 }
 function msStepIndex() { return MS.step; }
 function msSetStep(i) {
+  const prevKind = MS.steps[MS.step];
   MS.step = clamp(i, 0, MS.steps.length - 1);
   MS.timer = 0; MS.lastSec = -1;
   const kind = MS.steps[MS.step];
+  /* v7.41 — 모드 단계를 지나갔으면(다음 단계로 넘어감) 추천 안내는 끝난 것으로 처리 */
+  if (prevKind === 'mode' && kind !== 'mode') {
+    try { if (msGuideConsume('step')) msGuideClearDOM(); } catch (e) {}
+  }
+  if (prevKind !== kind) { try { msSpotHide(); } catch (e) {} }
   MS.timerMax = (kind === 'vote' || kind === 'weapon' || (kind === 'diff' && MS.kind === 'multi')) ? 10 : 0;
   MS.timer = MS.timerMax;
   if (kind === 'roulette') {
@@ -20218,7 +20313,11 @@ function msDiffChipHTML() {
 }
 function msPick(field, value, el) {
   if (field === 'map') MS.map = value;
-  if (field === 'mode') MS.mode = value;
+  if (field === 'mode') {
+    MS.mode = value;
+    /* v7.41 — 모드를 실제로 골랐으면 추천 스포트라이트는 끝 */
+    try { if (msGuideConsume('pick')) msGuideClearDOM(); } catch (e) {}
+  }
   if (field === 'weapon') MS.weapon = value;
   if (field === 'diff') {
     MS.diff = DIFFS[value] ? value : 'normal';
@@ -20252,6 +20351,99 @@ function msChipRow() {
   }).join('');
   return `<div class="msVoteRow">${chips}</div>`;
 }
+/* ---------- v7.41 — 처음 고르는 사람을 위한 맵·모드 안내 + '배틀 추천' 스포트라이트 ----------
+   · 맵 단계: "원하는 맵을 고르세요"를 카드 위에 한 줄로 띄운다
+   · 모드 단계: 5가지 모드 설명과 함께 "배틀 모드를 골라 보세요"를 띄우고,
+     배틀 카드만 밝게 남긴 채 나머지 화면(배경·다른 카드·버튼)을 어둡게 한다
+   · 추천 안내는 계정마다 딱 한 번만(acc.modeGuide pending→done) — 매치를 다시 열 때는 안 나온다
+   · 어두운 막은 pointer-events:none 이라 다른 카드·버튼도 그대로 눌린다 */
+function msModeHintWanted() {
+  const acc = currentAccount();
+  if (!acc) return false;
+  return acc.modeGuide !== 'done';
+}
+function msGuideConsume(why) {
+  const acc = currentAccount();
+  if (!acc || acc.modeGuide === 'done') { try { msSpotHide(); } catch (e) {} return false; }
+  acc.modeGuide = 'done';
+  try { saveDB(); } catch (e) {}
+  try { cloudScheduleSave(acc); } catch (e) {}
+  try { msSpotHide(); } catch (e) {}
+  return true;
+}
+/* 추천 줄·배지·강조를 다시 그리지 않고 바로 없앤다(카드 바운스 연출을 살리려고) */
+function msGuideClearDOM() {
+  const body = $('#msBody');
+  if (!body) return;
+  const rec = body.querySelector('.msRec');
+  if (rec && rec.parentNode) rec.remove();
+  $$('#msBody .msCard.rec').forEach((c) => {
+    c.classList.remove('rec');
+    const ch = c.querySelector('.msRecChip');
+    if (ch) ch.remove();
+  });
+}
+const MS_SPOT = { raf: 0, el: null, hole: null, card: null };
+function msSpotActive() { return !!(MS_SPOT.el && !MS_SPOT.el.classList.contains('hidden')); }
+function msSpotSync() {
+  const hole = MS_SPOT.hole, card = MS_SPOT.card;
+  if (!hole || !card || !card.isConnected) return;
+  const r = card.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const pad = 5;
+  hole.style.left = Math.round(r.left - pad) + 'px';
+  hole.style.top = Math.round(r.top - pad) + 'px';
+  hole.style.width = Math.round(r.width + pad * 2) + 'px';
+  hole.style.height = Math.round(r.height + pad * 2) + 'px';
+}
+function msSpotPump() {
+  MS_SPOT.raf = 0;
+  if (!msSpotActive()) return;
+  try { msSpotSync(); } catch (e) {}
+  MS_SPOT.raf = requestAnimationFrame(msSpotPump);
+}
+function msSpotShow() {
+  if (!MS_SPOT.el) MS_SPOT.el = $('#msSpot');
+  if (!MS_SPOT.hole) MS_SPOT.hole = $('#msSpotHole');
+  if (!MS_SPOT.el || !MS_SPOT.hole) return false;
+  const card = $('#msBody .msCard[data-id="battle"]');
+  if (!card) { msSpotHide(); return false; }
+  MS_SPOT.card = card;
+  MS_SPOT.el.classList.remove('hidden');
+  msSpotSync();
+  if (!MS_SPOT.raf) MS_SPOT.raf = requestAnimationFrame(msSpotPump);
+  return true;
+}
+function msSpotHide() {
+  if (MS_SPOT.raf) { try { cancelAnimationFrame(MS_SPOT.raf); } catch (e) {} MS_SPOT.raf = 0; }
+  if (MS_SPOT.el) MS_SPOT.el.classList.add('hidden');
+  MS_SPOT.card = null;
+}
+function msSpotState() {
+  const hole = MS_SPOT.hole || $('#msSpotHole');
+  const card = MS_SPOT.card;
+  const cs = hole ? getComputedStyle(hole) : null;
+  return {
+    on: msSpotActive(),
+    hole: hole ? { l: hole.style.left, t: hole.style.top, w: hole.style.width, h: hole.style.height, shadow: cs ? cs.boxShadow : '' } : null,
+    card: card && card.isConnected ? card.getBoundingClientRect().toJSON() : null,
+    cardId: card ? (card.dataset ? card.dataset.id : null) : null,
+    want: msModeHintWanted()
+  };
+}
+function msGuideMapHTML(isVote) {
+  return `<div class="msGuide">
+    <b>${I18N.L(isVote ? '원하는 맵에 투표하세요' : '원하는 맵을 고르세요', isVote ? 'Vote for the map you want' : 'Pick the map you want')}</b>
+    <span>${I18N.L('맵마다 배경과 구조가 달라요 · 마음에 드는 썸네일을 고르면 됩니다', 'Every map has its own look and layout — pick the thumbnail you like')}</span>
+  </div>`;
+}
+function msGuideModeHTML(rec) {
+  return `<div class="msGuide">
+    <b>${I18N.L('원하는 모드를 고르세요', 'Pick the mode you want')}</b>
+    <span>${I18N.L('모드마다 노는 방식이 달라요 · 카드의 짧은 설명을 보고 고르면 됩니다', 'Each mode plays differently — read each card and pick one')}</span>
+    ${rec ? `<div class="msRec"><em>${I18N.L('추천', 'PICK')}</em><i>${I18N.L('배틀 모드를 골라 보세요', 'Choose Battle mode')}</i><small>${I18N.L('다른 모드를 눌러도 됩니다', 'Any mode works')}</small></div>` : ''}
+  </div>`;
+}
 function msRender() {
   const kind = MS.steps[MS.step];
   const body = $('#msBody');
@@ -20275,6 +20467,7 @@ function msRender() {
   let html = `<div class="msQ">${svgIcon(kind === 'weapon' ? 'bullet' : kind === 'mode' ? 'grid' : 'check', 12)}<b>${I18N.L(stepKo, stepEn)}</b></div>`;
 
   if (kind === 'map' || kind === 'vote') {
+    html += msGuideMapHTML(kind === 'vote');
     if (kind === 'vote') html += msChipRow();
     html += `<div class="msGrid maps">`;
     MAP_DEFS.forEach((m, i) => {
@@ -20287,14 +20480,20 @@ function msRender() {
     });
     html += `</div>`;
   } else if (kind === 'mode') {
+    const recOn = msModeHintWanted();
+    html += msGuideModeHTML(recOn);
     html += `<div class="msGrid modes">`;
     MS_MODE_CARDS.forEach((m) => {
-      html += `<button class="msCard modeCard${MS.mode === m.id ? ' sel' : ''}" data-ms="mode" data-id="${m.id}">
+      const isRec = recOn && m.id === 'battle';
+      html += `<button class="msCard modeCard${MS.mode === m.id ? ' sel' : ''}${isRec ? ' rec' : ''}" data-ms="mode" data-id="${m.id}">
+        ${isRec ? `<span class="msRecChip">${I18N.L('추천', 'PICK')}</span>` : ''}
         <div class="msIcon" style="color:${m.color}">${svgIcon(m.icon, 26)}</div>
         <div><div class="msName">${I18N.L(m.label, m.en)}</div><div class="msHint">${I18N.L(m.desc, m.enDesc || '')}</div></div>
       </button>`;
     });
     html += `</div>`;
+    /* 다섯 번째 모드 — 다인 서바이벌은 대기장의 서바이벌 발판에서 시작한다 */
+    html += `<div class="msCoop"><b>${I18N.L('다인 서바이벌', 'Co-op Survival')}</b><span>${I18N.L('대기장의 서바이벌 발판 · 최대 8명이 함께 무한 웨이브', 'Survival pad in the lobby · up to 8 players, endless waves')}</span></div>`;
   } else if (kind === 'diff') {
     const isDuel = MS.mode === 'bot_duel';
     html += I18N.L('<div class="msDiffHint">난이도를 고르세요 · 봇과 함께라면 <b>내가 고른 난이도</b>가 그대로 적용됩니다</div>',
@@ -20334,6 +20533,8 @@ function msRender() {
       else msPick(f, id, btn);
     });
   });
+  /* v7.41 — 모드 단계에서만 배틀 카드를 남기는 스포트라이트 */
+  try { if (kind === 'mode' && msModeHintWanted()) msSpotShow(); else msSpotHide(); } catch (e) {}
   // 하단 버튼 상태
   const next = $('#msNext'), back = $('#msBack');
   const canNext = kind === 'map' ? !!MS.map : kind === 'mode' ? !!MS.mode : kind === 'diff' ? !!(MS.diff || G.diff)
@@ -20361,6 +20562,8 @@ function msRender() {
   }
   if (kind === 'roulette') msDrawRoulette();
 }
+/* v7.41 — 매치 설정 창을 연 채로 언어를 바꾸면 안내 문구도 즉시 바뀌게 */
+window.addEventListener('spacefps:lang', () => { try { if (MS.open) msRender(); } catch (e) {} });
 function msRlImg(id) {
   MS._imgs = MS._imgs || {};
   const hit = MS._imgs[id];
@@ -36817,12 +37020,18 @@ const TUT = {
   tour: null, pend: null, asked: false
 };
 const TUT_STEPS = [
-  { id: 'move', ko: '이동', en: 'Move', hko: 'WASD · 왼쪽 조이스틱으로 3m 이동하세요', hen: 'Move 3m with WASD / left stick', el: '#stickBase' },
-  { id: 'look', ko: '시선', en: 'Look', hko: '마우스 · 오른쪽 화면을 드래그해 시선을 돌리세요', hen: 'Move the mouse / drag the right side to look around', el: null },
+  /* v7.41 — 휴대폰에서는 WASD·마우스 문구 대신 조이스틱·화면 글자만 보여 준다 */
+  { id: 'move', ko: '이동', en: 'Move', hko: 'WASD · 왼쪽 조이스틱으로 3m 이동하세요', hen: 'Move 3m with WASD / left stick',
+    tko: '왼쪽 조이스틱을 위로 밀어 3m 이동하세요', ten: 'Push the left stick up to move 3m', el: '#stickBase' },
+  { id: 'look', ko: '시선', en: 'Look', hko: '마우스 · 오른쪽 화면을 드래그해 시선을 돌리세요', hen: 'Move the mouse / drag the right side to look around',
+    tko: '오른쪽 화면을 드래그해 시선을 돌리세요', ten: 'Drag the right side of the screen to look around', el: null },
   { id: 'jump', ko: '점프', en: 'Jump', hko: 'Space · 점프 버튼으로 뛰어 보세요', hen: 'Press Space / the Jump button', el: '#btnJump' },
   { id: 'shoot', ko: '사격', en: 'Shoot', hko: '좌클릭 · 발사 버튼으로 총을 쏘세요', hen: 'Click / press Fire to shoot', el: '#btnFire' },
   { id: 'reload', ko: '재장전', en: 'Reload', hko: 'R · 재장전 버튼으로 장전하세요', hen: 'Press R / the Reload button', el: '#btnReload' }
 ];
+/* 튜토리얼 힌트 — 터치 기기에서 따로 보여 줄 문구(tko/ten)가 있으면 그걸 쓴다 */
+function tutHintKo(st) { return (TOUCH && st.tko) ? st.tko : st.hko; }
+function tutHintEn(st) { return (TOUCH && st.ten) ? st.ten : st.hen; }
 function tutNeeded(acc) { acc = acc || currentAccount(); return !!(acc && acc.tutorialDone === false); }
 function tutLocked() { return tutNeeded(); }
 function tutLockText() { return I18N.L('🔒 튜토리얼 후 해금', '🔒 Finish Tutorial First'); }
@@ -36888,7 +37097,51 @@ function spotlightSync() {
 function spotlightHide() {
   SPOT.on = false; SPOT.target = null; SPOT.adv = null;
   const wrap = $('#spotWrap'); if (wrap) wrap.classList.add('hidden');
+  try { tutHandHide(); } catch (e) {}
 }
+
+/* ---------- v7.41 — 모바일 훈련 '이동' 단계의 회색 손 제스처 ----------
+   조이스틱 위에 회색 손을 놓고 아래에서 위로 밀어 올리는 동작을 1.5초 주기로 반복한다.
+   (조이스틱을 위로 미는 것이 앞으로 걷기라는 걸 글로만 알려 주면 이해가 어려워서)
+   · 터치 기기에서 '이동' 단계에만 보이고, 이동을 마치거나 단계가 넘어가면(hideSpotlightForTut) 사라진다
+   · PC에는 조이스틱이 없어 아예 띄우지 않는다 */
+const TUT_HAND = { el: null, on: false };
+function tutHandEl() { if (!TUT_HAND.el) TUT_HAND.el = $('#tutHand41'); return TUT_HAND.el; }
+function tutHandPlace() {
+  const el = tutHandEl();
+  if (!el || el.classList.contains('hidden')) return;
+  let cx, cy;
+  const sb = $('#stickBase');
+  const r = sb ? sb.getBoundingClientRect() : null;
+  if (r && r.width > 10 && r.height > 10) {
+    cx = r.left + r.width / 2;
+    cy = r.top + r.height / 2 - r.height * 0.08;
+  } else {
+    /* 터치 전에는 조이스틱이 화면에 없다 — tutSpotForStep 이 밝히는 좌하단 조작 영역의 가운데 */
+    cx = window.innerWidth * 0.23;
+    cy = window.innerHeight * 0.74;
+  }
+  el.style.left = Math.round(cx) + 'px';
+  el.style.top = Math.round(cy) + 'px';
+}
+function tutHandShow() {
+  const el = tutHandEl();
+  if (!el) return false;
+  if (!TOUCH) { tutHandHide(); return false; }
+  el.classList.remove('hidden');
+  TUT_HAND.on = true;
+  tutHandPlace();
+  return true;
+}
+function tutHandHide() {
+  const el = tutHandEl();
+  TUT_HAND.on = false;
+  if (!el) return false;
+  el.classList.add('hidden');
+  return true;
+}
+window.addEventListener('resize', () => { try { tutHandPlace(); } catch (e) {} });
+window.addEventListener('orientationchange', () => { setTimeout(() => { try { tutHandPlace(); } catch (e) {} }, 260); });
 
 /* ---------- 튜토리얼 카드 ---------- */
 function renderTut() {
@@ -36910,7 +37163,7 @@ function renderTut() {
     const cur = TUT_STEPS[Math.min(TUT.step, TUT_STEPS.length - 1)];
     hint.textContent = TUT.step >= TUT_STEPS.length
       ? I18N.L('적 3마리를 모두 처치하면 훈련 완료!', 'Defeat all 3 enemies to finish training!')
-      : I18N.L(cur.hko, cur.hen);
+      : I18N.L(tutHintKo(cur), tutHintEn(cur));
   }
   const sk = $('#tutSkip'); if (sk) sk.textContent = I18N.L('건너뛰기 ▸', 'SKIP ▸');
 }
@@ -36996,7 +37249,9 @@ function tutSpotForStep() {
     target = () => ({ x: window.innerWidth * 0.45, y: window.innerHeight * 0.18, w: window.innerWidth * 0.52, h: window.innerHeight * 0.5 });
   }
   if (!target) { spotlightHide(); return; }
-  spotlightShow(target, I18N.L(st.ko, st.en), I18N.L(st.hko, st.hen), { radius: st.id === 'look' ? '18px' : '50%', pad: st.id === 'look' ? 4 : 10 });
+  spotlightShow(target, I18N.L(st.ko, st.en), I18N.L(tutHintKo(st), tutHintEn(st)), { radius: st.id === 'look' ? '18px' : '50%', pad: st.id === 'look' ? 4 : 10 });
+  /* v7.41 — '이동' 단계에서만 회색 손 제스처 모션을 띄운다 */
+  if (st.id === 'move') { try { tutHandShow(); } catch (e) {} } else { try { tutHandHide(); } catch (e) {} }
 }
 function hideSpotlightForTut() { spotlightHide(); }
 function tutAdvance() {
@@ -37016,6 +37271,7 @@ function tutGameTick(dt) {
   const p = G.player;
   const T = G.tutCombat;
   if (!T) return;
+  try { if (TUT_HAND.on) tutHandPlace(); } catch (e) {}
   if (TUT.step === 0) {
     if (!TUT.x0 && !TUT.z0) { TUT.x0 = p.pos.x; TUT.z0 = p.pos.z; }
     if (!TUT.asked) { tutCardShow(); tutSpotForStep(); TUT.asked = true; }
@@ -37435,7 +37691,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.40';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.41';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -37936,7 +38192,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.40',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.41',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -38803,6 +39059,23 @@ window.__fps = {
     };
   },
   tutorialStart() { return tutStart(true); },
+  /* v7.41 — 모바일 '이동' 단계 회색 손 제스처 상태 */
+  tutHand() {
+    const el = tutHandEl();
+    const hand = el ? el.querySelector('.th41Hand') : null;
+    const r = el ? el.getBoundingClientRect() : null;
+    const cs = hand ? getComputedStyle(hand) : null;
+    const sb = $('#stickBase');
+    const sbr = sb ? sb.getBoundingClientRect() : null;
+    return {
+      touch: !!TOUCH, on: !!TUT_HAND.on, hidden: el ? el.classList.contains('hidden') : null,
+      rect: r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null,
+      hand: hand ? { anim: cs.animationName, dur: cs.animationDuration, fill: getComputedStyle(hand.querySelector('path')).fill } : null,
+      stick: sbr && sbr.width > 10 ? { x: Math.round(sbr.x), y: Math.round(sbr.y), w: Math.round(sbr.width) } : null,
+      trail: el ? el.querySelectorAll('.th41Trail b').length : 0
+    };
+  },
+  tutHandBox() { const el = tutHandEl(); return el ? el.getBoundingClientRect().toJSON() : null; },
   tutorialDebug(n) { TUT.step = n | 0; if (TUT.step >= TUT_STEPS.length) tutSpawnWave(); else { renderTut(); tutSpotForStep(); } return { step: TUT.step, spawned: !!(G.tutCombat && G.tutCombat.spawned) }; },
   tutorialTourNext() { return tourAdvance(); },
   tourCam() { return { free: freeCam ? { pos: freeCam.pos.toArray().map((n)=>+n.toFixed(1)), look: freeCam.look.toArray().map((n)=>+n.toFixed(1)) } : null, i: TUT.tour ? TUT.tour.i : -1, k: TUT.tour ? +TUT.tour.k.toFixed(2) : -1 }; },
@@ -40543,7 +40816,18 @@ window.__fps = {
         steps: MS.steps.slice(), map: MS.map, mode: MS.mode, weapon: MS.weapon, opt: MS.opt, timer: +MS.timer.toFixed(2),
         voters: MS.voters.map((v) => ({ name: v.name, me: !!v.me, bot: !!v.bot, vote: v.vote })),
         roulette: MS.roulette ? { winner: MS.roulette.winner, done: MS.roulette.done, segs: MS.roulette.segs.map((s) => s.id + ':' + s.w), angle: +MS.roulette.angle.toFixed(3) } : null,
-        dom: { show: $('#matchSetup').classList.contains('show'), cards: $$('#msBody .msCard').length, bounce: $$('#msBody .msCard.bounce').length, timer: $('#msTimer').textContent, next: $('#msNext').textContent, nextDisabled: $('#msNext').disabled, title: $('#msSub').textContent }
+        dom: { show: $('#matchSetup').classList.contains('show'), cards: $$('#msBody .msCard').length, bounce: $$('#msBody .msCard.bounce').length, timer: $('#msTimer').textContent, next: $('#msNext').textContent, nextDisabled: $('#msNext').disabled, title: $('#msSub').textContent },
+        /* v7.41 — 맵·모드 안내 문구와 배틀 추천 스포트라이트 상태 */
+        guide: {
+          text: ($('#msBody .msGuide') || {}).innerText || '',
+          rec: ($('#msBody .msRec i') || {}).textContent || '',
+          chip: $('#msBody .msRecChip') ? $('#msBody .msRecChip').textContent : '',
+          coop: ($('#msBody .msCoop') || {}).innerText || '',
+          modeDescs: $$('#msBody .msCard.modeCard .msHint').map((e) => e.textContent),
+          mapGuide: ($('#msBody .msGuide b') || {}).textContent || '',
+          flag: (currentAccount() || {}).modeGuide === undefined ? null : currentAccount().modeGuide
+        },
+        spot: msSpotState()
       };
     }
   },
