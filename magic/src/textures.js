@@ -74,14 +74,14 @@ export function rockDetail(size = 256) {
         // fine stone grain, thin bedding planes and hairline joints: at a 20 m
         // tile that is 1-2 m of rock per feature, which reads as stone up close
         const warp = fbm(x * 0.012 + 3.7, y * 0.012 - 1.9, 3, 2.0, 0.55) * 9;
-        const bed = Math.sin((y + warp) * 0.62) * 0.5 + 0.5;
-        const bed2 = Math.sin((y * 1.7 + warp * 2.1) * 0.37 + 1.7) * 0.5 + 0.5;
+        const bed = Math.sin((y + warp) * 0.20) * 0.5 + 0.5;
+        const bed2 = Math.sin((y * 1.7 + warp * 2.1) * 0.13 + 1.7) * 0.5 + 0.5;
         const big = fbm(x * 0.014 - 2.1, y * 0.014 + 6.3, 4, 2.0, 0.5) * 0.5 + 0.5;
         const joint = Math.abs(fbm(x * 0.05 + 13, y * 0.028 - 5, 3, 2.0, 0.5));
         const jm = smoothstep(0.06, 0.0, joint);          // hairline fracture
         const grain = noise2(x * 1.1, y * 1.1) * 0.5 + 0.5;
         const grit = noise2(x * 0.31 + 9, y * 0.31 - 4) * 0.5 + 0.5;
-        let v = 0.34 + big * 0.26 + bed * 0.07 + bed2 * 0.04 + grain * 0.13 + grit * 0.09 - jm * 0.30;
+        let v = 0.32 + big * 0.24 + bed * 0.11 + bed2 * 0.05 + grain * 0.11 + grit * 0.08 - jm * 0.30;
         v = clamp01(v);
         // warm grey stone, cooler and darker inside a fracture
         d[i] = mix(104, 172, v) * (1 - jm * 0.16);

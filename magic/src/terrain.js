@@ -345,7 +345,7 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
         if (rockW > 0.02 && uRockRelief > 0.5) {
           float hs = rsc;
           float h0 = triHeight(tRock, vWPos, vWNrm, hs);
-          float e = mix(0.14, 0.5, farMix);
+          float e = mix(0.42, 0.9, farMix);
           // strata read as tone as well as relief
           float hx = triHeight(tRock, vWPos + vec3(e, 0.0, 0.0), vWNrm, hs);
           float hy = triHeight(tRock, vWPos + vec3(0.0, e, 0.0), vWNrm, hs);
