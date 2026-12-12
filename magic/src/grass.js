@@ -491,15 +491,19 @@ export class GrassField {
     for (const layer of [this.near, this.far]) {
       if (!layer) continue;
       this.scene.remove(layer.mesh);
+      layer.mesh.material.uniforms.uTex?.value?.dispose?.();
       layer.geo.dispose();
       layer.mesh.material.dispose();
     }
     if (this.fMesh) {
       this.scene.remove(this.fMesh);
+      this.fMesh.material.uniforms.uTex?.value?.dispose?.();
       this.fGeo.dispose();
       this.fMesh.material.dispose();
     }
+    this.nearTex = null; this.farTex = null;
     this.near = null; this.far = null; this.fMesh = null;
+    this.fUniforms = null;
   }
 
   // compatibility: the old single-mesh API still answers
