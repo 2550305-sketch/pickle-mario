@@ -23,7 +23,11 @@ import { ShadowCascades } from './shadow.js';
 
 const TIERS = {
   low: {
-    label: '낮음', grass: 34000, grassRadius: 32, grassPitch: 0.34, grassCards: 1, grassHeight: 0.52,
+    label: '낮음', grass: 18000, grassCards: 2, grassNearRadius: 12, grassNearPitch: 0.20,
+    grassNearHeight: 0.52, grassNearWidth: 1.0, grassTex: 256,
+    grassFar: 22000, grassFarCards: 1, grassFarRadius: 36, grassFarPitch: 0.44,
+    grassFarHeight: 0.58, grassFarWidth: 1.25, grassFarTex: 128,
+    grassRadius: 30, grassPitch: 0.50, grassHeight: 0.55,
     flowers: 900, trees: 140, bushes: 90, rocks: 100, reeds: 900, particles: 520,
     reflection: 0, shadowMap: 512, msaa: 0, renderScale: 0.68, bloom: 0,
     bloomThreshold: 1.4, cloudLayers: 0, cloudOctaves: 3, skySteps: 4, lights: 1,
@@ -31,7 +35,11 @@ const TIERS = {
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
   },
   medium: {
-    label: '보통', grass: 115000, grassRadius: 50, grassPitch: 0.26, grassCards: 1, grassHeight: 0.55,
+    label: '보통', grass: 30000, grassCards: 2, grassNearRadius: 16, grassNearPitch: 0.185,
+    grassNearHeight: 0.55, grassNearWidth: 1.0, grassTex: 512,
+    grassFar: 44000, grassFarCards: 1, grassFarRadius: 54, grassFarPitch: 0.44,
+    grassFarHeight: 0.62, grassFarWidth: 1.2, grassFarTex: 256,
+    grassRadius: 44, grassPitch: 0.42, grassHeight: 0.58,
     flowers: 2600, trees: 300, bushes: 190, rocks: 210, reeds: 2200, particles: 950,
     reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.55,
     bloomThreshold: 1.15, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
@@ -39,7 +47,11 @@ const TIERS = {
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
   },
   high: {
-    label: '높음', grass: 150000, grassRadius: 64, grassPitch: 0.27, grassCards: 2, grassHeight: 0.6,
+    label: '높음', grass: 36000, grassCards: 3, grassNearRadius: 18, grassNearPitch: 0.175,
+    grassNearHeight: 0.50, grassNearWidth: 1.0, grassTex: 1024,
+    grassFar: 62000, grassFarCards: 2, grassFarRadius: 72, grassFarPitch: 0.46,
+    grassFarHeight: 0.58, grassFarWidth: 1.15, grassFarTex: 512,
+    grassRadius: 56, grassPitch: 0.40, grassHeight: 0.62,
     flowers: 4200, trees: 430, bushes: 300, rocks: 320, reeds: 3400, particles: 1500,
     reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.75,
     bloomThreshold: 1.05, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
@@ -90,7 +102,11 @@ class Game {
       this.lockMode = this.settings.lockMode || this.lockMode;
       this.viewMode = this.settings.view || this.viewMode;
       this.autoQuality = this.settings.quality === 'auto' || !this.settings.quality;
-      if (this.settings.quality && this.settings.quality !== 'auto') this.tierName = this.settings.quality;
+      if (this.settings.quality && this.settings.quality !== 'auto') {
+        // the saved tier has to move the tier table too, not just the label
+        this.tierName = this.settings.quality;
+        this.tier = { ...TIERS[this.tierName] };
+      }
       if (this.settings.sens) this.sensValue = this.settings.sens;
     }
     this.started = false;
@@ -341,10 +357,7 @@ class Game {
     this.tierName = name;
     this.tier = { ...TIERS[name] };
     // what can be changed live without a reload
-    if (this.grass) {
-      this.grass.geo.instanceCount = Math.min(this.grass.geo.instanceCount, this.tier.grass);
-      this.grass.fGeo.instanceCount = Math.min(this.grass.fGeo.instanceCount, this.tier.flowers);
-    }
+    if (this.grass) this.grass.applyQuality(this.tier);
     if (this.sky) {
       this.sky.uniforms.uCloudLayers.value = this.tier.cloudLayers;
       this.sky.uniforms.uCloudOct.value = this.tier.cloudOctaves;
@@ -525,25 +538,12 @@ class Game {
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
     updateWind(dt, this.player.pos.y, this.region || 'meadow');
-    if (this.grass) {
-      for (const u of [this.grass.uniforms, this.grass.fUniforms]) {
-        u.uWindDir.value.copy(wind.dir);
-        u.uWindStrength.value = 0.55 + (wind.strength + wind.gust) * 0.85;
-      }
-    }
+    if (this.grass) this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
     if (this.freezeCam) {
       if (this.camOverride) { this.camera.position.copy(this.camOverride.pos); this.camera.lookAt(this.camOverride.look); }
     } else {
       this.camRig.shiftLock = this.shiftLock;
       this.camRig.zoom = this.zoom || 1;
-    this.updateRegion(dt);
-    updateWind(dt, this.player.pos.y, this.region || 'meadow');
-    if (this.grass) {
-      for (const u of [this.grass.uniforms, this.grass.fUniforms]) {
-        u.uWindDir.value.copy(wind.dir);
-        u.uWindStrength.value = 0.55 + (wind.strength + wind.gust) * 0.85;
-      }
-    }
       if (this.shiftLock) {
         // the mouse turns the mage, the camera rides behind the shoulders
         this.player.yaw -= this.input.lookDelta.x * 0.0026 * (this.input.lookSensitivity || 1);
@@ -560,11 +560,16 @@ class Game {
     this.handleMagic(paused);
     this.magic.setNight(this.sky.nightMix || 0);
     this.magic.update(dt);
-    this.grass.setEnvironment(
-      this.sky.sunDir, this.sky.sun.color, this.sky.hemi.color,
-      new THREE.Color(0.22, 0.19, 0.13), this.sky.fogColor, WORLD.fogDensity,
-      this.sky.sun.intensity * 0.55
-    );
+    this.grass.setLighting({
+      sunDir: this.sky.sunDir,
+      sunColor: this.sky.sun.color,
+      skyColor: this.sky.hemi.color,
+      groundColor: this.sky.hemi.groundColor,
+      fogColor: this.sky.fogColor,
+      fogDensity: WORLD.fogDensity,
+      sunStrength: this.sky.sun.intensity * 0.55,
+      ambient: 0.52 + this.sky.hemi.intensity * 0.52,
+    });
     this.grass.setFlash(this.magic.flash.pos, this.magic.flash.power);
     this.grass.update(dt, this.camera, this.player.pos);
     this.terrain.update(this.camera.position.x, this.camera.position.z);
@@ -662,7 +667,7 @@ class Game {
     const r = this.renderer;
     // reflections first (they re-render the scene from the mirrored eye)
     if (this.water && this.water.enabledReflection) {
-      const hide = [this.grass.mesh, this.grass.fMesh];
+      const hide = this.grass.meshes ? this.grass.meshes.slice() : [this.grass.mesh, this.grass.fMesh];
       if (this.npc) hide.push(this.npc.root);
       this.water.renderReflection(r, this.camera, hide);
     }
@@ -718,7 +723,7 @@ class Game {
     if (fps < 43 && this.dynLevel < 3) {
       this.dynLevel++;
       this.dynCooldown = 2.5;
-      if (this.dynLevel === 1 && g) { g.geo.instanceCount = Math.floor(g.geo.instanceCount * 0.68); }
+      if (this.dynLevel === 1 && g) g.thin(0.68);
       if (this.dynLevel === 2 && this.post) {
         this.post.bloomStrength = 0;
         this.post.quality.bloom = 0;
@@ -727,7 +732,7 @@ class Game {
         this.sky.uniforms.uCloudLayers.value = Math.max(0, this.sky.uniforms.uCloudLayers.value - 1);
       }
       if (this.dynLevel === 3) {
-        if (g) g.geo.instanceCount = Math.floor(g.geo.instanceCount * 0.55);
+        if (g) g.thin(0.55);
         if (this.water) { this.water.enabledReflection = false; this.water.uniforms.uReflStrength.value = 0; }
         this.sceneRT.setSize(Math.max(2, Math.round(this.pixelW * 0.66)), Math.max(2, Math.round(this.pixelH * 0.66)));
         this.post.setSize(this.sceneRT.width, this.sceneRT.height);
@@ -757,7 +762,9 @@ window.__magic = {
     drawCalls: game.lastInfo?.calls,
     triangles: game.lastInfo?.tris,
     info: game.lastInfo,
-    grass: game.grass?.geo.instanceCount,
+    grass: game.grass?.near?.placed,
+    grassFar: game.grass?.far?.placed,
+    grassFlowers: game.grass?.flowerPlaced,
     quality: game.tierName,
     dynLevel: game.dynLevel,
     npc: !!game.npc,
