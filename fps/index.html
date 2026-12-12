@@ -411,6 +411,7 @@
   .wsCard{display:flex;flex-direction:column;gap:3px;align-items:flex-start;padding:9px 11px;border-radius:12px;border:1px solid rgba(56,232,255,.28);background:rgba(8,16,30,.88);color:#eaf6ff;cursor:pointer;text-align:left;font-family:inherit;}
   .wsCard b{font-size:12.5px;font-weight:900;line-height:1.2;}
   .wsCard small{font-size:9.5px;color:#8fb6d8;font-weight:800;}
+  .wsCard small.wsTrait{font-weight:900;opacity:.95;}
   .wsCard .wsStat{font-size:9px;color:#7df0ff;font-weight:800;letter-spacing:.02em;}
   .wsCard:hover,.wsCard:active{border-color:rgba(120,235,255,.85);background:rgba(20,60,90,.9);}
   .accActs{display:flex;align-items:center;gap:6px;margin-top:2px;}
@@ -554,6 +555,12 @@
   .wName .nmTxt{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .wName .tag2{font-size:7.5px;padding:1px 3px;border-radius:3px;background:rgba(56,232,255,.18);color:#bff3ff;font-weight:900;flex:none;}
   .wSub{font-size:9px;color:#8fb6d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;}
+  /* ---------- v7.40 — 무기 특성 한 줄 (특수 능력이 있는 총만 표시) ---------- */
+  .wTrait{display:flex;align-items:center;gap:3px;min-width:0;font-size:8.5px;line-height:1.15;font-weight:900;
+    color:var(--tc,#7df0ff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.96;}
+  .wTrait i{flex:none;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor;}
+  .wTrait .trTx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .shopList .wCard .wTrait{margin-top:1px;}
   .wBars{display:flex;gap:3px;margin-top:3px;}
   .wBars i{display:block;height:2.5px;flex:1;border-radius:2px;background:rgba(255,255,255,.12);position:relative;overflow:hidden;}
   .wBars i b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#38e8ff,#4dff9e);border-radius:2px;}
@@ -1653,6 +1660,8 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
   .shopList .wCard .wInfo { grid-column:2; }
   .shopList .wCard .wSub { display:none; }
   .shopList .wCard .wBars { display:none; }
+  /* v7.40 — 폰 가로에서도 특성 한 줄은 보이게 (설명·스탯 막대 대신) */
+  .shopList .wCard .wTrait { font-size:8px; gap:2px; }
   .shopList .wCard .wAct { grid-column:2; margin:0; }
   .shopList .wCard .wName { font-size:11px; }
   .shopList .wCard .wBtn { padding:4px 8px; font-size:9.5px; }
@@ -5063,6 +5072,13 @@ const I18N = (() => {
         /* v7.5 — 새 무기의 설명·태그도 영어로 */
         if (w.enDesc) dict[w.desc] = w.enDesc;
         if (w.enTag) dict[w.tag] = w.enTag;
+        /* v7.40 — 특성 한 줄도 영어로 (상점 카드·훈련장 정보) */
+        if (w.traitEn && w.trait) dict[w.trait] = w.traitEn;
+      });
+      /* 어드민·스토리 전용 무기는 WEAPONS 배열 밖에 있어 따로 등록한다 */
+      [typeof ADMIN_WEAPON !== 'undefined' ? ADMIN_WEAPON : null,
+        typeof STORY_WEAPON !== 'undefined' ? STORY_WEAPON : null].forEach((sw) => {
+        if (sw && sw.trait && sw.traitEn) dict[sw.trait] = sw.traitEn;
       });
       OUTFITS.forEach((o) => {
         if (o.en) dict[o.name] = o.en;
@@ -6317,6 +6333,7 @@ const ADMIN_WEAPON = {
   dmg: 120, rpm: 1600, pellets: 1, spread: 0.0035, mag: 240, reload: 1.7,
   mode: 'auto', color: 0xffc23d, glow: 0xfff2b0, recoil: 0.004, pierce: 3,
   desc: '어드민 전용 초월 캐논 · 초고속 연사 · 전방위 관통',
+  trait: '전방위 관통', traitEn: 'All-around pierce',
   stats: [1, 1, 1], sound: 'sovereign', slot: 14
 };
 const ADMIN_SCALE = 0.6;                                   // 1인칭 뷰모델 배율(다른 총은 0.62)
@@ -6334,7 +6351,9 @@ const STORY_WEAPON = {
   id: STORY_WEAPON_ID, name: '오버로드 멸망포', en: 'Overlord Singularity', tag: '비밀', enTag: 'SECRET', price: 0, storyOnly: true,
   dmg: 160, rpm: 210, pellets: 1, spread: 0.0028, mag: 40, reload: 1.9,
   mode: 'auto', color: 0xff2d55, glow: 0x38e8ff, recoil: 0.012, pierce: 4, projectile: true, splash: 16, speed: 46,
-  desc: '특이점 탄환 · 관통 폭발 · 스토리 4 클리어 전용', enDesc: 'Singularity rounds · piercing blast · Story 4 clear reward',
+  desc: '특이점 탄환 · 관통 폭발 · 스토리 4 클리어 전용',
+  trait: '관통 폭발', traitEn: 'Piercing blast',
+  enDesc: 'Singularity rounds · piercing blast · Story 4 clear reward',
   stats: [1, 0.72, 1], sound: 'sovereign', slot: 25
 };
 /* 어드민 전용·스토리 비밀 무기는 조건을 만족할 때만 허용 */
@@ -10059,7 +10078,9 @@ const WEAPONS = [
     id: 'shotgun', name: '네온 샷건', tag: '근접', price: 1700,
     dmg: 11, rpm: 95, pellets: 7, spread: 0.075, mag: 6, reload: 2.05,
     mode: 'pump', color: 0xff8a3d, glow: 0xffb066, recoil: 0.03,
-    desc: '산탄 7발 · 근거리 폭발력', stats: [0.94, 0.28, 0.3], sound: 'shotgun', slot: 1
+    desc: '산탄 7발 · 근거리 폭발력',
+    trait: '산탄 7발', traitEn: '7 pellets',
+    stats: [0.94, 0.28, 0.3], sound: 'shotgun', slot: 1
   },
   {
     id: 'smg', name: '스톰 SMG', tag: '연사', price: 1300,
@@ -10071,19 +10092,25 @@ const WEAPONS = [
     id: 'sniper', name: '이온 스나이퍼', tag: '저격', price: 3000,
     dmg: 95, rpm: 52, pellets: 1, spread: 0.0016, mag: 5, reload: 2.35,
     mode: 'bolt', color: 0x9d7bff, glow: 0xc9b4ff, recoil: 0.045, zoom: true, pierce: 2,
-    desc: '고데미지 관통 · 줌 사격', stats: [0.98, 0.16, 0.94], sound: 'sniper', slot: 3
+    desc: '고데미지 관통 · 줌 사격',
+    trait: '2관통 · 정밀 줌', traitEn: 'Pierce 2 · zoom',
+    stats: [0.98, 0.16, 0.94], sound: 'sniper', slot: 3
   },
   {
     id: 'plasma', name: '플라즈마 라이플', tag: '에너지', price: 4400,
     dmg: 44, rpm: 205, pellets: 1, spread: 0.006, mag: 20, reload: 1.8,
     mode: 'auto', color: 0xff3d7f, glow: 0xff8ab0, recoil: 0.014, projectile: true, splash: 20,
-    desc: '발광 탄환 · 폭발 피해', stats: [0.8, 0.52, 0.66], sound: 'plasma', slot: 4
+    desc: '발광 탄환 · 폭발 피해',
+    trait: '폭발 탄환', traitEn: 'Explosive rounds',
+    stats: [0.8, 0.52, 0.66], sound: 'plasma', slot: 4
   },
   {
     id: 'flame', name: '화염방사기', tag: '화염', price: 3000,
     dmg: 3.4, rpm: 900, pellets: 1, spread: 0.075, mag: 100, reload: 2.4,
     mode: 'auto', color: 0xff7a1e, glow: 0xffb066, recoil: 0.003, range: 7.5, flame: true,
-    desc: '짧은 사거리 · 지속 화염', stats: [0.42, 1.0, 0.18], sound: 'flame', slot: 5
+    desc: '짧은 사거리 · 지속 화염',
+    trait: '화상 지속 피해', traitEn: 'Burn over time',
+    stats: [0.42, 1.0, 0.18], sound: 'flame', slot: 5
   },
   {
     id: 'minigun', name: '미니건', tag: '중화기', price: 5200,
@@ -10095,43 +10122,57 @@ const WEAPONS = [
     id: 'rocket', name: '로켓 런처', tag: '폭발', price: 6000,
     dmg: 110, rpm: 48, pellets: 1, spread: 0.004, mag: 4, reload: 2.9,
     mode: 'rocket', color: 0xff5a3d, glow: 0xffb066, recoil: 0.05, projectile: true, splash: 14, speed: 34,
-    desc: '광역 폭발 · 4발', stats: [1.0, 0.12, 0.7], sound: 'rocket', slot: 7
+    desc: '광역 폭발 · 4발',
+    trait: '광역 폭발', traitEn: 'Wide blast',
+    stats: [1.0, 0.12, 0.7], sound: 'rocket', slot: 7
   },
   {
     id: 'rail', name: '레일건', tag: '관통', price: 6800,
     dmg: 78, rpm: 38, pellets: 1, spread: 0.0008, mag: 4, reload: 2.9,
     mode: 'bolt', color: 0x8fe8ff, glow: 0xc9fbff, recoil: 0.04, pierce: 6, zoom: true, beam: true,
-    desc: '적 전원 관통 · 빔 사격', stats: [0.94, 0.1, 1.0], sound: 'rail', slot: 8
+    desc: '적 전원 관통 · 빔 사격',
+    trait: '전방 관통 빔', traitEn: 'Piercing beam',
+    stats: [0.94, 0.1, 1.0], sound: 'rail', slot: 8
   },
   {
     id: 'grenade', name: '유탄 발사기', tag: '폭발', price: 5000,
     dmg: 62, rpm: 70, pellets: 1, spread: 0.006, mag: 6, reload: 2.5,
     mode: 'auto', color: 0x9dff5c, glow: 0xc8ff8a, recoil: 0.035, projectile: true, splash: 18, speed: 26,
-    desc: '곡사 폭발탄 · 6발', stats: [0.85, 0.2, 0.5], sound: 'rocket', slot: 9
+    desc: '곡사 폭발탄 · 6발',
+    trait: '곡사 폭발', traitEn: 'Lobbed blast',
+    stats: [0.85, 0.2, 0.5], sound: 'rocket', slot: 9
   },
   {
     id: 'crossbow', name: '석궁', tag: '정밀', price: 3800,
     dmg: 88, rpm: 55, pellets: 1, spread: 0.0015, mag: 1, reload: 1.5,
     mode: 'bolt', color: 0xa0ff6a, glow: 0xd8ffb0, recoil: 0.03, pierce: 2,
-    desc: '한 발 정밀 · 2관통', stats: [0.9, 0.08, 0.82], sound: 'rail', slot: 10
+    desc: '한 발 정밀 · 2관통',
+    trait: '2관통 볼트', traitEn: 'Piercing bolt',
+    stats: [0.9, 0.08, 0.82], sound: 'rail', slot: 10
   },
   {
     id: 'burst', name: '3점사 라이플', tag: '점사', price: 3400,
     dmg: 17, rpm: 420, pellets: 1, spread: 0.009, mag: 24, reload: 1.6,
     mode: 'burst', burst: 3, burstRpm: 760, color: 0x8fb4ff, glow: 0xbcd4ff, recoil: 0.008,
-    desc: '세 발 점사 · 안정적', stats: [0.66, 0.6, 0.72], sound: 'ar', slot: 11
+    desc: '세 발 점사 · 안정적',
+    trait: '3점사', traitEn: '3-round burst',
+    stats: [0.66, 0.6, 0.72], sound: 'ar', slot: 11
   },
   {
     id: 'cryo', name: '냉기총', tag: '냉동', price: 4200,
     dmg: 6, rpm: 520, pellets: 1, spread: 0.022, mag: 60, reload: 2.0,
     mode: 'auto', color: 0x5ce8ff, glow: 0xb0f4ff, recoil: 0.004, slow: true,
-    desc: '적 이동 둔화 · 냉기', stats: [0.34, 0.78, 0.55], sound: 'smg', slot: 12
+    desc: '적 이동 둔화 · 냉기',
+    trait: '적 이동 둔화', traitEn: 'Slows enemies',
+    stats: [0.34, 0.78, 0.55], sound: 'smg', slot: 12
   },
   {
     id: 'revolver', name: '텍티컬 리볼버', tag: '권총', price: 2400,
     dmg: 58, rpm: 150, pellets: 1, spread: 0.006, mag: 6, reload: 1.9,
     mode: 'bolt', color: 0xffc04d, glow: 0xffe0a0, recoil: 0.032, pierce: 1,
-    desc: '묵직한 6발 · 관통', stats: [0.84, 0.3, 0.6], sound: 'sniper', slot: 13
+    desc: '묵직한 6발 · 관통',
+    trait: '1관통', traitEn: 'Pierce 1',
+    stats: [0.84, 0.3, 0.6], sound: 'sniper', slot: 13
   },
   /* ===== v7.5 — 신규 무기 10종 (14 → 24) ===== */
   {
@@ -10145,63 +10186,81 @@ const WEAPONS = [
     id: 'dmr', name: '하울러 DMR', tag: '정밀', price: 3700,
     dmg: 46, rpm: 175, pellets: 1, spread: 0.0026, mag: 12, reload: 1.85,
     mode: 'bolt', color: 0xff9a5c, glow: 0xffd0a8, recoil: 0.026, pierce: 1, zoom: true,
-    desc: '반자동 정밀 사격 · 1관통', enDesc: 'Semi-auto precision · pierces 1', enTag: 'Precision',
+    desc: '반자동 정밀 사격 · 1관통',
+    trait: '1관통 · 정밀 줌', traitEn: 'Pierce 1 · zoom',
+    enDesc: 'Semi-auto precision · pierces 1', enTag: 'Precision',
     stats: [0.86, 0.34, 0.88], sound: 'sniper', slot: 16
   },
   {
     id: 'twin', name: '트윈 탤론', tag: '쌍권총', price: 2700,
     dmg: 21, rpm: 430, pellets: 2, spread: 0.017, mag: 24, reload: 1.55,
     mode: 'auto', color: 0xffd25c, glow: 0xfff0b8, recoil: 0.014,
-    desc: '양손 쌍권총 · 두 발 동시', enDesc: 'Dual pistols · two rounds at once', enTag: 'Akimbo',
+    desc: '양손 쌍권총 · 두 발 동시',
+    trait: '양손 동시 사격', traitEn: 'Both guns at once',
+    enDesc: 'Dual pistols · two rounds at once', enTag: 'Akimbo',
     stats: [0.58, 0.72, 0.44], sound: 'smg', slot: 17
   },
   {
     id: 'arc', name: '아크 테이저', tag: '전격', price: 4800,
     dmg: 26, rpm: 260, pellets: 1, spread: 0.004, mag: 18, reload: 1.75,
     mode: 'auto', color: 0x7df9ff, glow: 0xe8ffff, recoil: 0.011, chain: 2,
-    desc: '번개가 주변 적으로 연쇄', enDesc: 'Lightning chains to nearby foes', enTag: 'Shock',
+    desc: '번개가 주변 적으로 연쇄',
+    trait: '번개 연쇄', traitEn: 'Chain lightning',
+    enDesc: 'Lightning chains to nearby foes', enTag: 'Shock',
     stats: [0.66, 0.5, 0.8], sound: 'rail', slot: 18
   },
   {
     id: 'acid', name: '애시드 스프레이어', tag: '산성', price: 3500,
     dmg: 4.2, rpm: 760, pellets: 1, spread: 0.07, mag: 90, reload: 2.2,
     mode: 'auto', color: 0x9dff5c, glow: 0xd8ffb0, recoil: 0.003, range: 7.2, flame: true, slow: true,
-    desc: '부식성 산성 분사 · 둔화', enDesc: 'Corrosive spray · slows enemies', enTag: 'Acid',
+    desc: '부식성 산성 분사 · 둔화',
+    trait: '산성 장판 · 지속 피해', traitEn: 'Acid pool · damage over time',
+    enDesc: 'Corrosive spray · slows enemies', enTag: 'Acid',
     stats: [0.44, 0.94, 0.22], sound: 'flame', slot: 19
   },
   {
     id: 'flak', name: '플랙 캐논', tag: '대공', price: 5400,
     dmg: 30, rpm: 72, pellets: 3, spread: 0.028, mag: 8, reload: 2.35,
     mode: 'pump', color: 0xff8a3d, glow: 0xffd0a0, recoil: 0.038, projectile: true, splash: 9, speed: 42,
-    desc: '폭발 파편 3발 산사', enDesc: 'Three explosive flak pellets', enTag: 'Flak',
+    desc: '폭발 파편 3발 산사',
+    trait: '폭발 파편 3발', traitEn: '3 blast pellets',
+    enDesc: 'Three explosive flak pellets', enTag: 'Flak',
     stats: [0.88, 0.26, 0.34], sound: 'shotgun', slot: 20
   },
   {
     id: 'voidc', name: '보이드 캐논', tag: '중화기', price: 7200,
     dmg: 96, rpm: 66, pellets: 1, spread: 0.006, mag: 8, reload: 2.7,
     mode: 'auto', color: 0xa06bff, glow: 0xe0c8ff, recoil: 0.046, projectile: true, splash: 30, speed: 30,
-    desc: '중력 붕괴 구체 · 광역', enDesc: 'Gravity-collapse orb · wide blast', enTag: 'Heavy',
+    desc: '중력 붕괴 구체 · 광역',
+    trait: '광역 중력 붕괴', traitEn: 'Gravity collapse',
+    enDesc: 'Gravity-collapse orb · wide blast', enTag: 'Heavy',
     stats: [1.0, 0.16, 0.62], sound: 'rocket', slot: 21
   },
   {
     id: 'sonic', name: '소닉 블래스터', tag: '음파', price: 5800,
     dmg: 30, rpm: 300, pellets: 1, spread: 0.0016, mag: 24, reload: 1.9,
     mode: 'auto', color: 0x5cd6ff, glow: 0xc8f4ff, recoil: 0.008, pierce: 2, beam: true,
-    desc: '음파 빔 · 2관통', enDesc: 'Sonic beam · pierces 2', enTag: 'Sonic',
+    desc: '음파 빔 · 2관통',
+    trait: '관통 음파 빔', traitEn: 'Piercing sonic beam',
+    enDesc: 'Sonic beam · pierces 2', enTag: 'Sonic',
     stats: [0.74, 0.56, 0.92], sound: 'plasma', slot: 22
   },
   {
     id: 'harpoon', name: '하푼 런처', tag: '작살', price: 4500,
     dmg: 120, rpm: 42, pellets: 1, spread: 0.0012, mag: 1, reload: 1.7,
     mode: 'bolt', color: 0xc8ff8a, glow: 0xecffcc, recoil: 0.042, pierce: 3,
-    desc: '작살 한 발 · 3관통', enDesc: 'Single harpoon · pierces 3', enTag: 'Harpoon',
+    desc: '작살 한 발 · 3관통',
+    trait: '3관통 고위력', traitEn: 'Pierce 3',
+    enDesc: 'Single harpoon · pierces 3', enTag: 'Harpoon',
     stats: [0.96, 0.1, 0.86], sound: 'rail', slot: 23
   },
   {
     id: 'swarm', name: '스웜 런처', tag: '연사', price: 6200,
     dmg: 16, rpm: 320, pellets: 1, spread: 0.012, mag: 30, reload: 2.2,
     mode: 'auto', color: 0xff5d7f, glow: 0xffb0c4, recoil: 0.012, projectile: true, splash: 10, speed: 52,
-    desc: '소형 폭발탄 연속 발사', enDesc: 'Rapid small explosive rounds', enTag: 'Swarm',
+    desc: '소형 폭발탄 연속 발사',
+    trait: '연속 폭발탄', traitEn: 'Rapid blast rounds',
+    enDesc: 'Rapid small explosive rounds', enTag: 'Swarm',
     stats: [0.7, 0.78, 0.5], sound: 'plasma', slot: 24
   },
   /* ===== v7.34 — 신규 무기 2종 (26종) =====
@@ -10211,14 +10270,18 @@ const WEAPONS = [
     id: 'disc', name: '리코셰 디스크', tag: '도탄', price: 2300,
     dmg: 42, rpm: 140, pellets: 1, spread: 0.0035, mag: 8, reload: 1.9,
     mode: 'bolt', color: 0xffc93d, glow: 0xfff0b8, recoil: 0.022, projectile: true, speed: 44, bounce: 3, slice: 3,
-    desc: '벽에 튕기며 적을 베는 에너지 원반 · 최대 3회 도탄', enDesc: 'Energy disc that ricochets off walls up to 3 times', enTag: 'Ricochet',
+    desc: '벽에 튕기며 적을 베는 에너지 원반 · 최대 3회 도탄',
+    trait: '도탄 3회 · 3명 관통', traitEn: 'Ricochet · slice 3',
+    enDesc: 'Energy disc that ricochets off walls up to 3 times', enTag: 'Ricochet',
     stats: [0.78, 0.42, 0.76], sound: 'disc', slot: 26
   },
   {
     id: 'seeker', name: '추적자 런처', tag: '유도', price: 2900,
     dmg: 34, rpm: 96, pellets: 2, spread: 0.02, mag: 8, reload: 2.3,
     mode: 'auto', color: 0xff5d7f, glow: 0xffb0c4, recoil: 0.024, projectile: true, splash: 8, speed: 26, homing: 3.6, homingRange: 38,
-    desc: '적을 스스로 찾아가는 유도 미사일 2발', enDesc: 'Twin missiles that home in on the nearest enemy', enTag: 'Homing',
+    desc: '적을 스스로 찾아가는 유도 미사일 2발',
+    trait: '유도 추적 미사일', traitEn: 'Homing missiles',
+    enDesc: 'Twin missiles that home in on the nearest enemy', enTag: 'Homing',
     stats: [0.72, 0.3, 0.8], sound: 'seeker', slot: 27
   }
 ];
@@ -17992,6 +18055,20 @@ function sortedOutfitShopList(list, slot) {
     (o) => (worn[slot] === o.id ? 0 : (outfitOwned(acc, o.id) ? 1 : 2)));
 }
 
+/* ============================================================
+   v7.40 — 무기 상점 카드에 '특성' 한 줄
+   화염 도트 · 냉기 둔화 · 전격 연쇄 · 산성 장판 · 관통 · 폭발 · 음파 빔 ·
+   도탄 · 유도 · 3점사 · 산탄 · 양손 쌍권총처럼 전투 방식이 달라지는 특수 능력이
+   있는 총은 WEAPONS[].trait(한국어) / traitEn(영어)에 짧은 설명을 갖는다.
+   순수 사격 총(펄스 돌격소총 · 스톰 SMG · 벡터 카빈 · 미니건)은 trait이 없어
+   카드에 빈 칸이 생기지 않는다.
+   ============================================================ */
+const weaponTrait = (w) => (w && w.trait ? String(w.trait) : '');
+function weaponTraitHTML(w) {
+  if (!w || !w.trait) return '';
+  return '<div class="wTrait" style="--tc:' + hexCol(w.color || 0x38e8ff) + '"><i></i><span class="trTx">' + escapeHTML(w.trait) + '</span></div>';
+}
+
 /* ---------------- LOBBY UI ---------------- */
 function renderLobby() {
   const acc = currentAccount();
@@ -18070,6 +18147,7 @@ function renderLobby() {
       <div class="wThumb">${WEAPON_THUMBS[w.id] ? `<img src="${WEAPON_THUMBS[w.id]}" alt="${w.name}" draggable="false" />` : weaponIconSVG(w.id)}</div>
       <div class="wInfo">
         <div class="wName"><span class="nmTxt">${w.name}</span><span class="tag2">${w.tag}</span></div>
+        ${weaponTraitHTML(w)}
         <div class="wSub">${w.desc}</div>
         ${statBars(w.id)}
       </div>
@@ -21397,6 +21475,8 @@ function renderTrainWeapons() {
     b.className = 'twChip' + (TRAIN.weapon === w.id ? ' on' : '') + (owned ? ' owned' : '');
     b.dataset.w = w.id;
     b.innerHTML = '<i style="background:' + hexCol(w.color) + '"></i><span>' + w.name + '</span>';
+    /* v7.40 — 무기 선택 칩에 마우스를 올리면 특성까지 보인다 */
+    b.title = w.trait ? (I18N.T(w.name) + ' · ' + I18N.T(w.trait)) : I18N.T(w.name);
     b.addEventListener('click', (e) => { e.stopPropagation(); Sound.ui(); setTrainWeapon(w.id); setTrainDrawer(false); });
     host.appendChild(b);
   });
@@ -35637,6 +35717,7 @@ function renderWeaponSwap(wave) {
     b.dataset.wid = w.id;
     b.innerHTML = '<b>' + escapeHTML(I18N.L(w.name, weaponEn(w.id) || w.name)) + '</b>' +
       '<small>' + escapeHTML(I18N.T(w.tag || '')) + '</small>' +
+      (w.trait ? '<small class="wsTrait" style="color:' + hexCol(w.color) + '">' + escapeHTML(w.trait) + '</small>' : '') +
       '<span class="wsStat">DMG ' + (w.dmg || 0) + ' · RPM ' + (w.rpm || 0) + '</span>';
     b.addEventListener('click', () => pickWeaponSwap(w.id));
     grid.appendChild(b);
@@ -37354,7 +37435,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.39';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.40';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -37855,7 +37936,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.39',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.40',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -40072,7 +40153,12 @@ window.__fps = {
       return {
         name: n ? n.textContent : '',
         price: p ? p.textContent.trim().replace(/[^0-9]/g, '') : '',
-        priceText: p ? p.textContent.trim() : ''
+        priceText: p ? p.textContent.trim() : '',
+        /* v7.40 — 카드에 실제로 그려진 특성 한 줄(없으면 '') */
+        trait: (() => { const t = c.querySelector('.wTrait'); return t ? t.textContent.trim() : ''; })(),
+        traitTx: (() => { const t = c.querySelector('.wTrait .trTx'); return t ? t.textContent.trim() : ''; })(),
+        traitClip: (() => { const t = c.querySelector('.wTrait .trTx'); return t ? { sw: t.scrollWidth, cw: t.clientWidth } : null; })(),
+        cardH: Math.round(c.getBoundingClientRect().height)
       };
     });
     const btns = (sel) => $$(sel).map((b) => ({ id: b.dataset.sort, on: b.classList.contains('on'), label: b.textContent, pressed: b.getAttribute('aria-pressed') }));
@@ -40089,6 +40175,14 @@ window.__fps = {
     };
   },
   shopSortSet(kind, id) { return setShopSort(kind, id); },
+  /* v7.40 — 특성 표시 검증용: 카탈로그의 특성 문구 목록 */
+  weaponTraits() {
+    return visibleWeapons().map((w) => ({
+      id: w.id, name: w.name, tag: w.tag || '',
+      trait: w.trait || '', traitEn: w.traitEn || '',
+      translated: w.trait ? I18N.T(w.trait) : ''
+    }));
+  },
   adminInfo() {
     const acc = currentAccount();
     return {
