@@ -157,10 +157,10 @@ class Explosion {
     this.shell.position.copy(pos);
     scene.add(this.shell);
 
-    const ringGeo = new THREE.RingGeometry(0.55, 1.0, 40, 1);
+    const ringGeo = new THREE.RingGeometry(0.88, 1.0, 48, 1);
     ringGeo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1.0, 0.62, 0.28), transparent: true, opacity: 0.9,
+      color: new THREE.Color(1.0, 0.58, 0.22), transparent: true, opacity: 0.6,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
     this.ring.position.copy(pos).setY(pos.y + 0.15);
@@ -182,15 +182,15 @@ class Explosion {
     const k = Math.min(1, t / this.dur);
     const s = this.scale;
 
-    const flashScale = s * (1.4 + Math.pow(t, 0.5) * 5.0);
+    const flashScale = s * (1.1 + Math.pow(t, 0.5) * 2.9);
     this.flash.scale.setScalar(flashScale);
     this.flash.material.opacity = Math.max(0, 1 - t / 0.55);
 
-    this.shell.scale.setScalar(s * (0.35 + Math.pow(t, 0.55) * 3.2));
+    this.shell.scale.setScalar(s * (0.18 + Math.pow(t, 0.55) * 1.55));
     this.shell.material.uniforms.uAlpha.value = Math.max(0, 1 - t / this.dur * 1.2);
 
-    this.ring.scale.setScalar(s * (0.6 + Math.pow(t, 0.6) * 7.5));
-    this.ring.material.opacity = Math.max(0, 0.85 * (1 - t / 0.8));
+    this.ring.scale.setScalar(s * (0.4 + Math.pow(t, 0.6) * 4.2));
+    this.ring.material.opacity = Math.max(0, 0.55 * (1 - t / 0.65));
 
     const lp = Math.max(0, 1 - t / 0.5);
     this.light.intensity = this.lightPeak * lp * lp * (1 + 2.2 * this.night);
@@ -412,7 +412,7 @@ export class Magic {
         0.35, 0.34, 0.33, big ? 4.2 : 2.6, 2.2 + Math.random() * 1.8, -0.8, 0.4, big ? 2.4 : 1.4
       );
     }
-    this.decals.add(pos, big ? 2.6 : 1.25 * scale * 0.55);
+    this.decals.add(pos, big ? 2.2 : 0.95 * scale);
     if (this.onImpact) this.onImpact(pos, big, scale);
   }
 
