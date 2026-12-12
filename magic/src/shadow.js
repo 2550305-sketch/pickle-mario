@@ -69,7 +69,10 @@ export const CASCADE_GLSL = /* glsl */`
 
 export class ShadowCascades {
   constructor(scene, tierName = 'high') {
-    const cfg = CONFIG[tierName] || CONFIG.high;
+    // always build the full rig; a lower tier just turns the extra cascade off,
+    // so switching quality at runtime never leaves a shader without its map
+    const full = CONFIG.high;
+    const cfg = full;
     this.cfg = cfg;
     this.lights = [];
     this.ready = false;
@@ -110,6 +113,39 @@ export class ShadowCascades {
       acShadowReady: { value: 0 },
     };
     this._patched = new Set();
+    this.applyTier(tierName);
+  }
+
+  applyTier(tierName) {
+    const cfg = CONFIG[tierName] || CONFIG.high;
+    this.lights.forEach((entry, i) => {
+      const n = cfg[i] || null;
+      const { light } = entry;
+      const on = !!n;
+      light.castShadow = on;
+      if (!on) { light.shadow.map?.dispose(); light.shadow.map = null; return; }
+      const cam = light.shadow.camera;
+      if (cam.right !== n.size) {
+        cam.left = -n.size; cam.right = n.size; cam.top = n.size; cam.bottom = -n.size;
+        cam.near = 1; cam.far = n.size * 4 + 260;
+        cam.updateProjectionMatrix();
+      }
+      if (light.shadow.mapSize.x !== n.map) {
+        light.shadow.mapSize.set(n.map, n.map);
+        light.shadow.map?.dispose();
+        light.shadow.map = null;
+      }
+      light.shadow.bias = n.bias;
+      light.shadow.radius = n.radius;
+      if (this.uniforms) {
+        if (i === 0) { this.uniforms.acShadowSize0.value.set(n.map, n.map); this.uniforms.acShadowBias0.value = n.bias; this.uniforms.acShadowRad0.value = n.radius; }
+        else { this.uniforms.acShadowSize1.value.set(n.map, n.map); this.uniforms.acShadowBias1.value = n.bias; this.uniforms.acShadowRad1.value = n.radius; }
+      }
+    });
+    if (this.uniforms) {
+      this.uniforms.acShadowSplit.value = cfg[1] ? (cfg[0].size * 0.86) : 1e6;
+    }
+    this.tier = tierName;
   }
 
   update(dir, target) {
@@ -122,11 +158,11 @@ export class ShadowCascades {
     }
     // the maps are created on the first shadow pass; until then keep shadows off
     const l0 = this.lights[0];
-    if (l0 && l0.light.shadow.map) {
+    if (l0 && l0.light.castShadow && l0.light.shadow.map) {
       this.uniforms.acShadow0.value = l0.light.shadow.map.texture;
       this.uniforms.acShadowMat0.value.copy(l0.light.shadow.matrix);
       const l1 = this.lights[1];
-      if (l1 && l1.light.shadow.map) {
+      if (l1 && l1.light.castShadow && l1.light.shadow.map) {
         this.uniforms.acShadow1.value = l1.light.shadow.map.texture;
         this.uniforms.acShadowMat1.value.copy(l1.light.shadow.matrix);
       }
@@ -135,28 +171,7 @@ export class ShadowCascades {
     }
   }
 
-  setTier(tierName) {
-    // switching quality rebuilds the boxes; maps resize on the next pass
-    const cfg = CONFIG[tierName] || CONFIG.high;
-    this.lights.forEach(({ light, cfg: c }, i) => {
-      const n = cfg[i] || cfg[cfg.length - 1];
-      if (!n) return;
-      if (n.size !== c.size) {
-        const cam = light.shadow.camera;
-        cam.left = -n.size; cam.right = n.size; cam.top = n.size; cam.bottom = -n.size;
-        cam.far = n.size * 4 + 260;
-        cam.updateProjectionMatrix();
-        c.size = n.size;
-      }
-      if (light.shadow.mapSize.x !== n.map) {
-        light.shadow.mapSize.set(n.map, n.map);
-        light.shadow.map?.dispose();
-        light.shadow.map = null;
-      }
-    });
-    const a = this.uniforms;
-    if (cfg[0]) a.acShadowSplit.value = cfg[1] ? cfg[0].size * 0.86 : 1e6;
-  }
+  setTier(tierName) { this.applyTier(tierName); }
 
   // patch one standard/physical material so it multiplies its direct light by the cascades
   patch(material) {
