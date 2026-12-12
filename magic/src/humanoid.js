@@ -2,6 +2,7 @@
 // jointed limbs, folded cloth. Shared by the player and the NPC.
 import * as THREE from '../vendor/three.module.min.js';
 import { noise2 } from './noise.js';
+import { clothNormal } from './textures.js';
 
 function mergeGeoms(list) {
   let vcount = 0, icount = 0;
@@ -47,6 +48,15 @@ function part(prims, material, cast = true) {
   return mesh;
 }
 
+let CLOTH_NORMAL = null;
+function clothNormalMap() {
+  if (!CLOTH_NORMAL) {
+    CLOTH_NORMAL = clothNormal(256, 7, 1.4);
+    CLOTH_NORMAL.repeat.set(3, 3);
+  }
+  return CLOTH_NORMAL;
+}
+
 const SPH = new THREE.SphereGeometry(1, 16, 12);
 const CAP = (r, len) => new THREE.CapsuleGeometry(r, len, 5, 12);
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -83,12 +93,22 @@ export function buildHumanoid(opts = {}) {
     ...opts,
   };
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: o.skin, roughness: 0.62, metalness: 0.0 });
-  const clothMat = new THREE.MeshStandardMaterial({ color: o.cloth, roughness: 0.92, metalness: 0.0 });
-  const clothDarkMat = new THREE.MeshStandardMaterial({ color: o.clothDark, roughness: 0.95, metalness: 0.0 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: o.leather, roughness: 0.72, metalness: 0.05 });
+  const skinMat = new THREE.MeshPhysicalMaterial({
+    color: o.skin, roughness: 0.56, metalness: 0.0,
+    sheen: 0.85, sheenRoughness: 0.62, sheenColor: new THREE.Color(0xffd7bb),
+    clearcoat: 0.06, clearcoatRoughness: 0.7,
+  });
+  const clothMat = new THREE.MeshStandardMaterial({
+    color: o.cloth, roughness: 0.9, metalness: 0.0,
+    normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.55, 0.55),
+  });
+  const clothDarkMat = new THREE.MeshStandardMaterial({
+    color: o.clothDark, roughness: 0.94, metalness: 0.0,
+    normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.45, 0.45),
+  });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: o.leather, roughness: 0.74, metalness: 0.05, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.35, 0.35) });
   const goldMat = new THREE.MeshStandardMaterial({ color: o.gold, roughness: 0.34, metalness: 0.85 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: o.hair, roughness: 0.78, metalness: 0.0 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: o.hair, roughness: 0.72, metalness: 0.0, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.8, 0.8) });
   const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.35 });
   const irisMat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.25 });
 
@@ -132,24 +152,43 @@ export function buildHumanoid(opts = {}) {
   const skullParts = [
     { geo: SPH, pos: { y: 0.03, z: 0.004 }, scale: { x: HW, y: 0.108, z: 0.097 } },      // cranium
     { geo: SPH, pos: { y: -0.032, z: 0.012 }, scale: { x: HW * 0.86, y: 0.072, z: 0.082 } }, // jaw
-    { geo: SPH, pos: { y: -0.058, z: 0.03 }, scale: { x: HW * 0.62, y: 0.038, z: 0.055 } },  // chin
+    { geo: SPH, pos: { y: -0.058, z: 0.036 }, scale: { x: HW * 0.60, y: 0.036, z: 0.052 } },  // chin
     { geo: SPH, pos: { x: -0.078, y: 0.012, z: 0.0 }, scale: { x: 0.02, y: 0.032, z: 0.022 } }, // ears
     { geo: SPH, pos: { x: 0.078, y: 0.012, z: 0.0 }, scale: { x: 0.02, y: 0.032, z: 0.022 } },
-    { geo: new THREE.SphereGeometry(1, 12, 8), pos: { y: 0.048, z: 0.076 }, scale: { x: 0.043, y: 0.017, z: 0.017 } }, // brow
+    { geo: new THREE.SphereGeometry(1, 12, 8), pos: { y: 0.046, z: 0.074 }, scale: { x: 0.049, y: 0.019, z: 0.021 } }, // brow
+    { geo: new THREE.SphereGeometry(1, 12, 8), pos: { x: -0.046, y: -0.004, z: 0.062 }, scale: { x: 0.022, y: 0.026, z: 0.02 } }, // cheekbones
+    { geo: new THREE.SphereGeometry(1, 12, 8), pos: { x: 0.046, y: -0.004, z: 0.062 }, scale: { x: 0.022, y: 0.026, z: 0.02 } },
   ];
   const skull = part(skullParts, skinMat);
   head.add(skull);
 
-  // nose: a small wedge
-  const nose = part([{ geo: CYL(0.011, 0.02, 0.045, 10), rot: { x: -0.35 }, pos: { y: -0.005, z: 0.086 }, scale: { x: 1, y: 1, z: 0.85 } }], skinMat);
+  // nose: bridge plus a tip, deep enough to cut the profile in third person
+  const nose = part([
+    { geo: CYL(0.010, 0.018, 0.055, 10), rot: { x: -0.30 }, pos: { y: 0.000, z: 0.083 }, scale: { x: 1, y: 1, z: 0.8 } },
+    { geo: new THREE.SphereGeometry(1, 10, 8), pos: { y: -0.026, z: 0.088 }, scale: { x: 0.016, y: 0.014, z: 0.016 } },
+    { geo: new THREE.SphereGeometry(1, 10, 8), pos: { x: -0.019, y: -0.024, z: 0.080 }, scale: { x: 0.008, y: 0.011, z: 0.012 } },
+    { geo: new THREE.SphereGeometry(1, 10, 8), pos: { x: 0.019, y: -0.024, z: 0.080 }, scale: { x: 0.008, y: 0.011, z: 0.012 } },
+  ], skinMat);
   head.add(nose);
+  // brows and shaded sockets give the face a readable expression from a distance
+  const browMat = new THREE.MeshStandardMaterial({ color: o.hair, roughness: 0.8 });
+  const brows = part([
+    { geo: CAP(0.0055, 0.026), rot: { z: Math.PI / 2, y: 0.12 }, pos: { x: -0.033, y: 0.040, z: 0.077 } },
+    { geo: CAP(0.0055, 0.026), rot: { z: Math.PI / 2, y: -0.12 }, pos: { x: 0.033, y: 0.040, z: 0.077 } },
+  ], browMat);
+  head.add(brows);
 
   // lips
   const lips = part([{ geo: new THREE.SphereGeometry(1, 10, 8), pos: { y: -0.048, z: 0.077 }, scale: { x: 0.026, y: 0.008, z: 0.012 } }], new THREE.MeshStandardMaterial({ color: 0xa9755e, roughness: 0.6 }));
   head.add(lips);
 
-  // eyes
+  // eye sockets (a touch darker than the cheek) then the eye itself
+  const socketMat = new THREE.MeshStandardMaterial({ color: 0xa98066, roughness: 0.7 });
   for (const side of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10), socketMat);
+    socket.position.set(0.032 * side, 0.020, 0.069);
+    socket.scale.set(1.06, 0.78, 0.42);
+    head.add(socket);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 12, 10), eyeWhiteMat);
     eye.position.set(0.032 * side, 0.016, 0.072);
     eye.scale.set(1, 0.85, 0.7);
@@ -167,8 +206,15 @@ export function buildHumanoid(opts = {}) {
 
   // hair: a cap of strands under the hood
   const hair = part([
-    { geo: new THREE.SphereGeometry(0.093, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), pos: { y: 0.028, z: -0.002 }, scale: { x: 1.02, y: 1.05, z: 1.05 } },
-    { geo: new THREE.SphereGeometry(0.06, 12, 10), pos: { y: -0.01, z: -0.055 }, scale: { x: 1.1, y: 1.2, z: 0.8 } },
+    // cap over the crown and down the sides
+    { geo: new THREE.SphereGeometry(0.096, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.74), pos: { y: 0.022, z: -0.004 }, scale: { x: 1.03, y: 1.10, z: 1.05 } },
+    // hair falling down the back of the head
+    { geo: new THREE.SphereGeometry(0.078, 14, 12), pos: { y: -0.005, z: -0.052 }, scale: { x: 1.12, y: 1.28, z: 0.78 } },
+    // a fringe brushed forward over the brow
+    { geo: new THREE.SphereGeometry(0.05, 12, 8), pos: { y: 0.062, z: 0.062 }, scale: { x: 1.35, y: 0.55, z: 0.7 }, rot: { x: 0.25 } },
+    // side locks at the temples
+    { geo: CAP(0.014, 0.05), pos: { x: -0.077, y: 0.005, z: 0.032 }, rot: { z: 0.18 } },
+    { geo: CAP(0.014, 0.05), pos: { x: 0.077, y: 0.005, z: 0.032 }, rot: { z: -0.18 } },
   ], hairMat);
   head.add(hair);
 
@@ -312,24 +358,36 @@ export function buildCloak(cols = 10, rows = 12, color = 0x6a70a8) {
   g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({
+    color, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide,
+    vertexColors: true, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.7, 0.7),
+  });
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
   const base = [];
+  const colors = new Float32Array((cols + 1) * (rows + 1) * 3);
   for (let j = 0; j <= rows; j++) {
     const v = j / rows;
     for (let i = 0; i <= cols; i++) {
       const u = i / cols - 0.5;
+      // slow folds in the rest shape so the cloth never hangs as a flat sheet
+      const fold = Math.sin(u * Math.PI * 3.2) * 0.5 + 0.5;
+      const ripple = Math.sin(u * Math.PI * 7.0 + v * 1.6) * 0.5 + 0.5;
       base.push({
         u, v,
         x: u * lerp(0.42, 0.9, v),
-        y: lerp(1.42, 0.12, v),
-        z: -0.13 - Math.abs(u) * 0.08 - v * 0.03,
+        y: lerp(1.42, 0.12, v) + fold * 0.012 * v,
+        z: -0.13 - Math.abs(u) * 0.08 - v * 0.03 - fold * 0.022 * v,
       });
+      const k = (j * (cols + 1) + i) * 3;
+      // baked shading: deeper in the folds and toward the hem
+      const shade = (0.58 + 0.42 * (1.0 - v * 0.85)) * (0.80 + 0.24 * fold) * (0.94 + 0.10 * ripple);
+      colors[k] = shade; colors[k + 1] = shade; colors[k + 2] = shade * 1.02;
     }
   }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return { mesh, geom: g, base, cols, rows, mat };
 }
 

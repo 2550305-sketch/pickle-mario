@@ -139,9 +139,10 @@ export class NPC {
     bannerPole.position.set(2.2, 1.5, -1.0);
     bannerPole.castShadow = true;
     this.root.add(bannerPole);
-    this.banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5, 6, 8), clothMat);
+    const bannerMat = new THREE.MeshStandardMaterial({ color: 0x7a3f32, roughness: 0.92, side: THREE.DoubleSide });
+    this.banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5, 6, 8), bannerMat);
     this.banner.position.set(2.66, 2.2, -1.0);
-    this.banner.castShadow = true;
+    this.banner.castShadow = false;
     this.root.add(this.banner);
     this.bannerBase = this.banner.geometry.getAttribute('position').array.slice();
 

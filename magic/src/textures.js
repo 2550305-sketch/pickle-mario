@@ -1,7 +1,7 @@
 // Procedurally generated textures. Everything the ground, water and effects use
 // is produced here at load time, so the game ships as code and three.js only.
 import * as THREE from '../vendor/three.module.min.js';
-import { noise2, fbm, mulberry32 } from './noise.js';
+import { noise2, fbm, mulberry32, smoothstep } from './noise.js';
 
 function dataTex(w, h, fill, { srgb = false, repeat = true } = {}) {
   const data = new Uint8Array(w * h * 4);
@@ -11,7 +11,7 @@ function dataTex(w, h, fill, { srgb = false, repeat = true } = {}) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
   return t;
@@ -71,13 +71,22 @@ export function rockDetail(size = 256) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
-        const big = fbm(x * 0.012, y * 0.012, 4) * 0.5 + 0.5;
-        const crack = Math.abs(fbm(x * 0.055 + 13, y * 0.045 - 5, 4));
-        const cr = clamp01(1 - crack * 3.2);
-        const v = clamp01(big * 0.55 + cr * 0.6 + noise2(x * 0.6, y * 0.6) * 0.09);
-        d[i] = mix(86, 143, v);
-        d[i + 1] = mix(84, 139, v);
-        d[i + 2] = mix(82, 136, v);
+        // fine stone grain, thin bedding planes and hairline joints: at a 20 m
+        // tile that is 1-2 m of rock per feature, which reads as stone up close
+        const warp = fbm(x * 0.012 + 3.7, y * 0.012 - 1.9, 3, 2.0, 0.55) * 9;
+        const bed = Math.sin((y + warp) * 0.62) * 0.5 + 0.5;
+        const bed2 = Math.sin((y * 1.7 + warp * 2.1) * 0.37 + 1.7) * 0.5 + 0.5;
+        const big = fbm(x * 0.014 - 2.1, y * 0.014 + 6.3, 4, 2.0, 0.5) * 0.5 + 0.5;
+        const joint = Math.abs(fbm(x * 0.05 + 13, y * 0.028 - 5, 3, 2.0, 0.5));
+        const jm = smoothstep(0.06, 0.0, joint);          // hairline fracture
+        const grain = noise2(x * 1.1, y * 1.1) * 0.5 + 0.5;
+        const grit = noise2(x * 0.31 + 9, y * 0.31 - 4) * 0.5 + 0.5;
+        let v = 0.34 + big * 0.26 + bed * 0.07 + bed2 * 0.04 + grain * 0.13 + grit * 0.09 - jm * 0.30;
+        v = clamp01(v);
+        // warm grey stone, cooler and darker inside a fracture
+        d[i] = mix(104, 172, v) * (1 - jm * 0.16);
+        d[i + 1] = mix(101, 167, v) * (1 - jm * 0.12);
+        d[i + 2] = mix(96, 160, v) * (1 - jm * 0.08);
         d[i + 3] = v * 255;
       }
     }
@@ -104,6 +113,32 @@ export function waterNormals(size = 256, period = 4, strength = 2.2) {
     const H = (x, y) => {
       const u = (x / w) * period, v = (y / h) * period;
       return fbm(u, v, 4, 2.1, 0.5) * 0.7 + noise2(u * 3.1, v * 3.4) * 0.3;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const l = H((x + w - 1) % w, y), r = H((x + 1) % w, y);
+        const dn = H(x, (y + h - 1) % h), up = H(x, (y + 1) % h);
+        let nx = (l - r) * strength, ny = (dn - up) * strength, nz = 1;
+        const len = Math.hypot(nx, ny, nz);
+        d[i] = ((nx / len) * 0.5 + 0.5) * 255;
+        d[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+        d[i + 2] = ((nz / len) * 0.5 + 0.5) * 255;
+        d[i + 3] = 255;
+      }
+    }
+  });
+}
+
+// tangent normal map for cloth: fine weave plus soft creases
+export function clothNormal(size = 256, period = 6, strength = 1.6) {
+  return dataTex(size, size, (d, w, h) => {
+    const H = (x, y) => {
+      const u = (x / w) * period, v = (y / h) * period;
+      const weave = (Math.sin(u * 26.0) * Math.sin(v * 26.0)) * 0.06;
+      const crease = fbm(u * 1.3 + 5.1, v * 3.7 - 2.4, 3, 2.1, 0.5) * 0.9;
+      const fine = noise2(u * 9.0, v * 9.0) * 0.12;
+      return crease + weave + fine;
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {

@@ -62,28 +62,35 @@ export function terrainHeight(x, z) {
   const meadowH = 9.5 + swell + knolls + fine;
   h = meadowH * bw.meadow + forestH * bw.forest + desertH * bw.desert;
 
-  // the valley wall: a ring of mountains that closes the horizon
+  // the valley wall: worn ranges that close the horizon. A broad massif field
+  // decides where a range stands; the ridged crest is softened into shoulders
+  // and cut faces; spurs hang off that crest only, so the skyline reads as
+  // eroded rock instead of a comb of identical cones.
   const d = Math.hypot(x * 0.93, z * 1.06);
-  const t = smoothstep(285, 640, d);
+  const t = smoothstep(300, 720, d);
   if (t > 0) {
-    // domain warp bends the ridges so peaks lean and interlock instead of cones
-    const warpX = fbm(x * 0.0011 + 3.1, z * 0.0011 - 7.4, 3, 2.0, 0.5) * 120;
-    const warpZ = fbm(x * 0.0011 - 11.7, z * 0.0011 + 5.2, 3, 2.0, 0.5) * 120;
-    const X = x + warpX, Z = z + warpZ;
-    const crest = ridged(X * 0.0022 + 71.2, Z * 0.0022 + 13.9, 7, 2.15, 0.56);
-    const crest2 = ridged(X * 0.0059 - 3.3, Z * 0.0059 + 9.7, 5, 2.05, 0.5);
-    const massif = 0.72 + 0.28 * (fbm(X * 0.001 + 5.1, Z * 0.001 - 3.3, 3, 2.0, 0.5) * 0.5 + 0.5);
-    // a skew term lifts one flank of each peak, so they read as worn rock
-    const skew = fbm(X * 0.0027 - 21.3, Z * 0.0027 + 8.8, 3, 2.0, 0.5);
-    const grain = fbm(X * 0.019, Z * 0.019, 4, 2.0, 0.5) * 7.5
-      + ridged(X * 0.05, Z * 0.05, 3, 2.0, 0.5) * 3.4;
-    // ridges that merge into ranges instead of standing as separate cones
-    const shape = Math.pow(crest, 1.12 + skew * 0.35);
-    const ridgeBase = Math.pow(crest2, 1.05) * 0.8 + 0.25;
-    h += Math.pow(t, 1.3) * (168 * massif * shape + 74 * ridgeBase + 52 + grain * t);
-    // a couple of passes so the wall is not a uniform bowl
-    const pass = Math.exp(-Math.pow((Math.atan2(z, x) - 0.9) * 2.2, 2));
-    h -= t * t * pass * 90;
+    // anisotropic domain warp: whole ranges lean and interlock
+    const wx = fbm(x * 0.00058 + 3.1, z * 0.00058 - 7.4, 3, 2.0, 0.5);
+    const wz = fbm(x * 0.00058 - 11.7, z * 0.00058 + 5.2, 3, 2.0, 0.5);
+    const X = x + wx * 300, Z = z + wz * 165;
+    // a tighter warp bends the crest line into spurs and bays
+    const X2 = X + fbm(X * 0.0023 + 8.3, Z * 0.0023 - 2.9, 3, 2.0, 0.5) * 62;
+    const Z2 = Z + fbm(X * 0.0019 - 6.1, Z * 0.0019 + 2.3, 3, 2.0, 0.5) * 48;
+    const range = fbm(X * 0.00046 + 5.1, Z * 0.00046 - 3.3, 3, 2.0, 0.5) * 0.5 + 0.5;
+    const crest = ridged(X2 * 0.00105 + 71.2, Z2 * 0.00105 + 13.9, 4, 2.02, 0.52);
+    const spur = ridged(X2 * 0.0034 - 3.3, Z2 * 0.0034 + 9.7, 3, 2.0, 0.5);
+    const skew = fbm(X * 0.0017 - 21.3, Z * 0.0017 + 8.8, 3, 2.0, 0.5);
+    // eroded crest: a worn shoulder rather than a spike
+    const shoulder = smoothstep(0.04, 0.80, crest);
+    const spurW = smoothstep(0.26, 0.96, spur) * smoothstep(0.12, 0.62, crest);
+    const massif = 0.52 + 0.48 * range;
+    const flank = 0.70 + 0.36 * skew;        // one flank of every ridge is cut steeper
+    const wall = massif * (252 * Math.pow(shoulder, 1.45) * flank + 58 * spurW);
+    const grain = fbm(X2 * 0.012 - 5.5, Z2 * 0.012 + 4.4, 3, 2.0, 0.5) * 4.2;
+    h += Math.pow(t, 1.35) * (44 + wall + grain * t);
+    // one wide pass so the wall is not an even bowl
+    const pass = Math.exp(-Math.pow((Math.atan2(z, x) - 2.55) * 1.45, 2));
+    h -= t * t * pass * 66;
   }
 
   // lake basin, shore line bent by noise so it is never a circle

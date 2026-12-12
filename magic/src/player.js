@@ -26,7 +26,7 @@ export class Player {
     this.landTimer = 0;
 
     this.rig = buildHumanoid({
-      cloth: 0x5c6390, clothDark: 0x3f4569, gold: 0xb9924e,
+      cloth: 0x5d6480, clothDark: 0x424a63, gold: 0xb08f52,
       skin: 0xd8ab8b, hair: 0x2a201c, height: 1.79, hood: false, robe: true,
     });
     this.root = this.rig.root;
@@ -42,7 +42,7 @@ export class Player {
     this.rig.head.add(circlet);
 
     // cloak hangs from the shoulders
-    this.cloak = buildCloak(quality.cloakCols, 13, 0x7b83c4);
+    this.cloak = buildCloak(quality.cloakCols, 13, 0x5c6688);
     this.cloak.mesh.position.y = -0.94;
     this.rig.spine.add(this.cloak.mesh);
 

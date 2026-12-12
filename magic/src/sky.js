@@ -54,6 +54,19 @@ const skyFragment = /* glsl */`
     return s;
   }
 
+  // stars: one point per cell of a dense 3D grid, only after the sun is gone
+  float starField(vec3 d) {
+    vec3 p = d * 185.0;
+    vec3 id = floor(p);
+    vec3 f = fract(p) - 0.5;
+    float h = fract(sin(dot(id, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+    if (h < 0.9855) return 0.0;
+    vec3 c = vec3(fract(h * 97.0), fract(h * 31.7), fract(h * 57.3)) - 0.5;
+    float dd = length(f - c * 0.8);
+    float bright = 0.35 + 0.65 * fract(h * 17.0);
+    return smoothstep(0.20, 0.0, dd) * bright;
+  }
+
   vec3 atmosphere(vec3 rd) {
     const float Rp = 6371e3;
     const float Ra = 6471e3;
@@ -153,6 +166,10 @@ const skyFragment = /* glsl */`
     col = mix(col, cloudCol, cov);
     col += sunAdd * (1.0 - cov * 0.92);
     col += moonAdd * (1.0 - cov * 0.9);
+    // a faint band of the galaxy and a field of stars, only deep in the night
+    float band = smoothstep(0.55, 0.0, abs(rd.y - 0.22)) * uNightMix;
+    col += vec3(0.055, 0.06, 0.085) * band * (0.5 + 0.5 * vnoise(rd.xz * 9.0 + rd.y * 4.0));
+    col += vec3(0.92, 0.94, 1.0) * starField(rd) * uNightMix * smoothstep(-0.02, 0.12, rd.y) * (1.0 - cov * 0.75) * 1.5;
 
     // horizon haze, hides the seam where the terrain ends
     float haze = pow(1.0 - clamp(rd.y, 0.0, 1.0), 8.0) * 0.40;
@@ -203,7 +220,8 @@ export class SkySystem {
 
     // lights
     this.sun = new THREE.DirectionalLight(0xffe9c9, 3.0);
-    this.sun.castShadow = true;
+    // shadowing is done by the cascade rig in shadow.js; this light only lights
+    this.sun.castShadow = false;
     this.sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
     const sc = this.sun.shadow.camera;
     sc.near = 20; sc.far = 300;
@@ -315,14 +333,16 @@ export class SkySystem {
     if (nightMix > 0.5) lightDir.copy(dir).multiplyScalar(-1).setY(Math.max(0.32, -dir.y));
     lightDir.normalize();
     this.lightDir = lightDir;
-    const dayScale = smoothstep(-0.02, 0.16, dir.y);
+    const dayScale = smoothstep(-0.09, 0.14, dir.y);
+    // golden hour: the sun sits in the haze but still pours warm light over the valley
+    const golden = smoothstep(0.34, 0.02, dir.y) * smoothstep(-0.16, -0.02, dir.y);
     this.sun.color.copy(lightC);
-    this.sun.intensity = lerp(0.0, 2.6 * (0.45 + 0.55 * dayScale), dayScale) + nightMix * 0.34;
-    this.hemi.color.copy(new THREE.Color(0x35507f)).lerp(sunC, low * 0.45 + 0.08 * (1 - nightMix));
-    this.hemi.groundColor.setRGB(0.30, 0.25, 0.17).multiplyScalar(1 - nightMix * 0.75);
-    this.hemi.intensity = lerp(1.15, 0.5, low) * (1 - nightMix * 0.72) + 0.06;
+    this.sun.intensity = dayScale * (2.60 + 0.7 * golden) + nightMix * 0.72;
+    this.hemi.color.copy(new THREE.Color(0x6d86ab)).lerp(sunC, low * 0.5 + 0.10 * (1 - nightMix));
+    this.hemi.groundColor.setRGB(0.30, 0.25, 0.17).multiplyScalar(1 - nightMix * 0.7);
+    this.hemi.intensity = lerp(1.62, 0.86, low) * (1 - nightMix * 0.74) + 0.12;
     this.fill.color.copy(new THREE.Color(0x7fa6e0));
-    this.fill.intensity = (lerp(0.8, 0.42, low)) * (1 - nightMix * 0.65) + 0.05;
+    this.fill.intensity = lerp(0.86, 0.56, low) * (1 - nightMix * 0.6) + 0.10;
 
     // fog / horizon colour, matched to the sky by eye before the probe refines it
     const dayFog = new THREE.Color(0.62, 0.72, 0.86);

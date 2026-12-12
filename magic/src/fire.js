@@ -147,20 +147,26 @@ class Explosion {
     this.shell = new THREE.Mesh(
       new THREE.SphereGeometry(1, 24, 18),
       new THREE.ShaderMaterial({
-        uniforms: { uColor: { value: new THREE.Color(1.0, 0.55, 0.18) }, uAlpha: { value: 1 } },
+        uniforms: { uColor: { value: new THREE.Color(1.0, 0.42, 0.12) }, uAlpha: { value: 1 } },
         vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
         fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec3 vN; varying vec3 vV;
-          void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.0); gl_FragColor = vec4(uColor * f, f * uAlpha * 0.85); }`,
+          void main(){
+            float f = pow(1.0 - abs(dot(vN, vV)), 3.4);
+            // the fireball fades out at its feet so it never sits as a glass dome on the grass
+            float h = clamp(vN.y * 0.5 + 0.5, 0.0, 1.0);
+            float a = f * uAlpha * 0.34 * (0.35 + 0.65 * h);
+            gl_FragColor = vec4(uColor * f * (0.45 + 0.55 * h), a);
+          }`,
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       })
     );
     this.shell.position.copy(pos);
     scene.add(this.shell);
 
-    const ringGeo = new THREE.RingGeometry(0.88, 1.0, 48, 1);
+    const ringGeo = new THREE.RingGeometry(0.93, 1.0, 64, 1);
     ringGeo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1.0, 0.58, 0.22), transparent: true, opacity: 0.6,
+      color: new THREE.Color(1.0, 0.45, 0.14), transparent: true, opacity: 0.3,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
     this.ring.position.copy(pos).setY(pos.y + 0.15);
@@ -187,10 +193,10 @@ class Explosion {
     this.flash.material.opacity = Math.max(0, 1 - t / 0.55);
 
     this.shell.scale.setScalar(s * (0.18 + Math.pow(t, 0.55) * 1.55));
-    this.shell.material.uniforms.uAlpha.value = Math.max(0, 1 - t / this.dur * 1.2);
+    this.shell.material.uniforms.uAlpha.value = Math.max(0, 1 - t / this.dur * 1.5);
 
     this.ring.scale.setScalar(s * (0.4 + Math.pow(t, 0.6) * 4.2));
-    this.ring.material.opacity = Math.max(0, 0.55 * (1 - t / 0.65));
+    this.ring.material.opacity = Math.max(0, 0.26 * (1 - t / 0.5));
 
     const lp = Math.max(0, 1 - t / 0.5);
     this.light.intensity = this.lightPeak * lp * lp * (1 + 2.2 * this.night);

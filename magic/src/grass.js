@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, mulberry32, smoothstep } from './noise.js';
 import { biomeWeights } from './world.js';
+import { CASCADE_GLSL } from './shadow.js';
 
 // ---------------------------------------------------------------- clump albedo
 function grassClumpTexture(size = 128, seed = 7) {
@@ -12,17 +13,17 @@ function grassClumpTexture(size = 128, seed = 7) {
   const g = c.getContext('2d');
   g.clearRect(0, 0, size, size);
   const rnd = mulberry32(seed);
-  const blades = 14;
+  const blades = 30;
   for (let i = 0; i < blades; i++) {
-    const baseX = size * (0.5 + (rnd() - 0.5) * 0.86);
-    const h = size * (0.45 + rnd() * 0.5);
-    const bend = (rnd() - 0.5) * size * 0.5;
-    const w = size * (0.022 + rnd() * 0.026);
+    const baseX = size * (0.5 + (rnd() - 0.5) * 0.92);
+    const h = size * (0.40 + rnd() * 0.56);
+    const bend = (rnd() - 0.5) * size * 0.55;
+    const w = size * (0.010 + rnd() * 0.016);
     const grd = g.createLinearGradient(0, size, 0, size - h);
     const tip = 0.55 + rnd() * 0.45;
-    grd.addColorStop(0, `rgba(${46 + rnd() * 14 | 0},${58 + rnd() * 16 | 0},${34 + rnd() * 10 | 0},1)`);
-    grd.addColorStop(0.5, `rgba(${128 + rnd() * 26 | 0},${148 + rnd() * 26 | 0},${86 + rnd() * 20 | 0},1)`);
-    grd.addColorStop(1, `rgba(${210 + rnd() * 30 | 0},${222 + rnd() * 26 | 0},${158 + rnd() * 34 | 0},1)`);
+    grd.addColorStop(0, `rgba(${44 + rnd() * 12 | 0},${56 + rnd() * 14 | 0},${36 + rnd() * 9 | 0},1)`);
+    grd.addColorStop(0.55, `rgba(${126 + rnd() * 20 | 0},${146 + rnd() * 20 | 0},${84 + rnd() * 16 | 0},1)`);
+    grd.addColorStop(1, `rgba(${196 + rnd() * 24 | 0},${212 + rnd() * 22 | 0},${150 + rnd() * 26 | 0},1)`);
     g.fillStyle = grd;
     g.beginPath();
     g.moveTo(baseX - w, size);
@@ -76,7 +77,7 @@ function flowerTexture(size = 64) {
 // ------------------------------------------------------------------- geometry
 function bladeGeometry(cards = 2) {
   // crossed billboard cards, origin at the base
-  const w = 0.62, h = 1.0;
+  const w = 0.55, h = 1.0;
   const pos = [], uv = [], nor = [], idx = [];
   for (let c = 0; c < cards; c++) {
     const a = (c / cards) * Math.PI;
@@ -147,13 +148,13 @@ const vert = /* glsl */`
     vWorld = world;
     // colour variation per blade: greener low, sun-bleached tips
     float tint = h21(vec2(aPos.x * 3.1, aPos.z * 2.7));
-    vCol = mix(vec3(0.30, 0.40, 0.17), vec3(0.74, 0.72, 0.36), tint * tint);
+    vCol = mix(vec3(0.32, 0.40, 0.18), vec3(0.74, 0.72, 0.38), tint * tint);
     vec3 biome = texture2D(tBiome, aPos.xz / 1200.0 + 0.5).rgb;
     // forest: deeper, cooler green. desert: straw and dust
     vCol = mix(vCol, vCol * vec3(0.62, 0.84, 0.68), biome.g * 0.8);
     vCol = mix(vCol, mix(vec3(0.42, 0.38, 0.24), vec3(0.78, 0.70, 0.48), tint),
                biome.b * (0.55 + 0.3 * (1.0 - uv.y)));
-    vCol *= mix(0.62, 1.15, uv.y);
+    vCol *= mix(0.58, 1.10, uv.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
 `;
@@ -183,12 +184,20 @@ const frag = /* glsl */`
     vec4 tex = texture2D(uTex, vUv);
     if (tex.a < 0.42) discard;
     if (vFade <= 0.01) discard;
+    // dissolve the outermost blades instead of tinting them with fog colour:
+    // a flat fog band around the field reads as a white ring on the meadow
+    if (vFade < 0.30) {
+      float dh = fract(sin(dot(vWorld.xz, vec2(12.9898, 78.233))) * 43758.5453);
+      if (dh > vFade / 0.30) discard;
+    }
 
     vec3 albedo = tex.rgb * vCol;
     vec3 V = normalize(uCamPos - vWorld);
     // grass is lit softly: the blade card has no real thickness
     float ndl = clamp(dot(vec3(0.0, 1.0, 0.0), uSunDir) * 0.55 + 0.45, 0.0, 1.0);
-    vec3 col = albedo * (uSunColor * uSunStrength * ndl * 0.48 + uSkyColor * 0.30 + uGroundColor * 0.14);
+    // trees and rocks lay their shade across the sward
+    float sh = acCascadeShadow(vWorld, vec3(0.0, 1.0, 0.0));
+    vec3 col = albedo * (uSunColor * uSunStrength * ndl * 0.60 * mix(0.28, 1.0, sh) + uSkyColor * 0.32 + uGroundColor * 0.14);
     // back light through the blades when the sun is in front of the camera
     float back = pow(clamp(dot(-V, uSunDir) * 0.5 + 0.5, 0.0, 1.0), 3.0);
     col += albedo * uSunColor * back * 0.26 * uBloom;
@@ -196,21 +205,21 @@ const frag = /* glsl */`
     if (uFlashPower > 0.001) {
       float fd = length(vWorld - uFlashPos);
       float att = uFlashPower / (1.0 + fd * fd * 0.22);
-      col += albedo * uFlashColor * att * (0.55 + 0.45 * clamp(vUv.y, 0.0, 1.0));
+      col += albedo * uFlashColor * att * (0.26 + 0.22 * clamp(vUv.y, 0.0, 1.0));
     }
 
     float fogDist = length(vWorld - uCamPos);
     float fogF = 1.0 - exp(-pow(fogDist * uFogDensity, 2.0));
     col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
-    col = mix(col, uFogColor, smoothstep(0.55, 1.0, 1.0 - vFade) * 0.9);
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
 export class GrassField {
-  constructor(scene, field, quality, roads) {
+  constructor(scene, field, quality, roads, shadowUniforms = null) {
     this.field = field;
+    this.shadowUniforms = shadowUniforms;
     this.roads = roads;
     this.quality = quality;
     this.count = quality.grass;
@@ -251,10 +260,11 @@ export class GrassField {
       uFlashPos: { value: new THREE.Vector3() },
       uFlashColor: { value: new THREE.Color(1, 0.62, 0.28) },
       uFlashPower: { value: 0 },
+      ...(shadowUniforms || {}),
     };
     const mat = new THREE.ShaderMaterial({
       vertexShader: vert,
-      fragmentShader: frag,
+      fragmentShader: frag.replace('void main(){', CASCADE_GLSL + '\n  void main(){'),
       uniforms: this.uniforms,
       side: THREE.DoubleSide,
       transparent: false,
@@ -291,11 +301,13 @@ export class GrassField {
     this.fGeo.setAttribute('aPos', this.fAttr);
     this.fGeo.instanceCount = 0;
     const fUni = THREE.UniformsUtils.clone(this.uniforms);
+    // cascade matrices are shared, not cloned, so both meshes see the same maps
+    if (shadowUniforms) for (const k of Object.keys(shadowUniforms)) fUni[k] = shadowUniforms[k];
     fUni.uTex = { value: flowerTexture(64) };
     fUni.tBiome = { value: quality.biomeTex || null };
     fUni.uHeight = { value: 1.0 };
     this.fMesh = new THREE.Mesh(this.fGeo, new THREE.ShaderMaterial({
-      vertexShader: vert, fragmentShader: frag, uniforms: fUni,
+      vertexShader: vert, fragmentShader: frag.replace('void main(){', CASCADE_GLSL + '\n  void main(){'), uniforms: fUni,
       side: THREE.DoubleSide, transparent: false,
     }));
     this.fMesh.frustumCulled = false;

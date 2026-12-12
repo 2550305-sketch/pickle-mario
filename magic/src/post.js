@@ -203,9 +203,12 @@ const finalFrag = /* glsl */`
 
     col = (col - 0.5) * uContrast + 0.5;
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    // filmic lift: the darkest tones keep a cool cast instead of crushing to black
+    float toe = 1.0 - smoothstep(0.0, 0.32, lum);
+    col += vec3(0.030, 0.034, 0.048) * toe;
     col = mix(vec3(lum), col, uSat);
-    col = mix(col, col * vec3(0.92, 0.98, 1.08), (1.0 - col.g) * 0.2);
-    col = mix(col, col * vec3(1.06, 1.0, 0.94), max(0.0, col.r - col.b) * 0.15);
+    col = mix(col, col * vec3(0.90, 0.97, 1.10), (1.0 - col.g) * 0.26);
+    col = mix(col, col * vec3(1.07, 1.0, 0.92), max(0.0, col.r - col.b) * 0.18);
 
     float vig = smoothstep(1.0, 0.32, length(d) * 1.3);
     col *= mix(1.0, vig, uVignette);
@@ -272,10 +275,10 @@ export class PostFX {
     this.quad = new FSQuad();
     this.exposure = 1.0;
     this.bloomStrength = quality.bloom;
-    this.vignette = 0.5;
-    this.grain = 0.016;
-    this.sat = 0.9;
-    this.contrast = 1.03;
+    this.vignette = 0.44;
+    this.grain = 0.012;
+    this.sat = 0.88;
+    this.contrast = 1.05;
     this.chroma = 0.0016;
     this.time = 0;
     this.aoStrength = quality.ao ? 0.42 : 0;

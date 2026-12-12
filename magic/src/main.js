@@ -19,6 +19,7 @@ import { updateWind, wind } from './wind.js';
 import { createLandmarks, LANDMARKS } from './landmarks.js';
 import { WorldMap } from './map.js';
 import { Cinematic } from './cinematic.js';
+import { ShadowCascades } from './shadow.js';
 
 const TIERS = {
   low: {
@@ -117,6 +118,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(new THREE.Color(0.7, 0.76, 0.86), WORLD.fogDensity);
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.4, 5200);
+    this.shadows = new ShadowCascades(this.scene, this.tierName);
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -174,7 +176,7 @@ class Game {
 
     ui.progress(0.78, '바람에 풀을 세우는 중…');
     await nextFrame();
-    this.grass = new GrassField(this.scene, field, this.tier, this.roads);
+    this.grass = new GrassField(this.scene, field, this.tier, this.roads, this.shadows ? this.shadows.uniforms : null);
     this.grass.place(WORLD.spawn.x, WORLD.spawn.z);
 
     ui.progress(0.86, '호수를 채우는 중…');
@@ -231,6 +233,9 @@ class Game {
     this.post.setSceneTarget(this.sceneRT);
     this.post.setSize(this.sceneRT.width, this.sceneRT.height);
     this.magic.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+
+    // every lit material samples the cascade maps itself
+    this.shadows.patchScene(this.scene);
 
     // warm up shaders so the first frames do not hitch
     try { renderer.compile(this.scene, this.camera); } catch (e) { /* ignore */ }
@@ -344,12 +349,8 @@ class Game {
       this.sky.uniforms.uCloudLayers.value = this.tier.cloudLayers;
       this.sky.uniforms.uCloudOct.value = this.tier.cloudOctaves;
       this.sky.uniforms.uSteps.value = this.tier.skySteps;
-      if (this.sky.sun.shadow.mapSize.width !== this.tier.shadowMap) {
-        this.sky.sun.shadow.mapSize.set(this.tier.shadowMap, this.tier.shadowMap);
-        this.sky.sun.shadow.map?.dispose();
-        this.sky.sun.shadow.map = null;
-      }
     }
+    if (this.shadows) this.shadows.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -496,6 +497,7 @@ class Game {
       // idle scene while the title is up: a slow drift over the meadow
       this.camRig.yaw = Math.PI + 0.35 + Math.sin(this.time * 0.05) * 0.25;
       this.sky.update(dt, this.camera, this.player.pos);
+      if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
       this.updateCameraIdle(dt);
       this.grass.update(dt, this.camera, this.player.pos);
       this.terrain.update(this.camera.position.x, this.camera.position.z);
@@ -567,8 +569,9 @@ class Game {
     this.grass.update(dt, this.camera, this.player.pos);
     this.terrain.update(this.camera.position.x, this.camera.position.z);
     this.sky.update(dt, this.camera, this.player.pos);
+    if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
     this.water.update(dt, this.camera, this.env());
-    if (this.post) this.post.exposure = 1.0 + (this.sky.nightMix || 0) * 0.35;
+    if (this.post) this.post.exposure = 1.12 + (this.sky.nightMix || 0) * 0.55;
     if (this.npc) this.npc.update(dt, this.player, this.ui, this.camRig);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.renderFrame();
