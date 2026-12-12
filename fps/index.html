@@ -567,6 +567,20 @@
   .wBtn:active{transform:scale(.96);}
   .shopFoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;font-size:9.5px;color:#7fa8c8;font-weight:700;}
   .shopFoot b{color:var(--amber);}
+  /* ---------- v7.39 — 상점 정렬 (기본순 · 낮은 가격순 · 높은 가격순 · 보유순) ---------- */
+  .srtBar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 8px;}
+  .srtBar .srtTag{flex:none;font-size:8px;letter-spacing:.16em;font-weight:900;color:#7fa8c8;opacity:.9;}
+  .srtBtn{flex:none;padding:5px 9px;border-radius:8px;border:1px solid rgba(56,232,255,.22);background:rgba(255,255,255,.035);
+    color:#bcd6ea;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;line-height:1.1;transition:all .12s;}
+  .srtBtn:hover{border-color:rgba(56,232,255,.5);color:#eafcff;}
+  .srtBtn.on{border-color:rgba(56,232,255,.85);background:linear-gradient(135deg,rgba(56,232,255,.24),rgba(20,90,140,.3));
+    color:#fff;box-shadow:0 0 14px rgba(56,232,255,.18);}
+  .srtBtn:active{transform:scale(.96);}
+  #wrSort{margin:0;padding:7px 13px 0;}
+  #wrSort .srtTag{color:#d7b073;}
+  #wrSort .srtBtn{border-color:rgba(255,192,61,.24);}
+  #wrSort .srtBtn.on{border-color:rgba(255,192,61,.85);background:linear-gradient(135deg,rgba(255,192,61,.24),rgba(120,70,10,.26));
+    color:#fff;box-shadow:0 0 14px rgba(255,192,61,.16);}
   /* ---------- 상점 모달 오버레이 (모든 화면 공통) ---------- */
   #lobbyShop{display:none !important;}
   body.panel-shop #lobbyShop{display:flex !important;position:fixed;left:50%;transform:translateX(-50%);
@@ -1626,6 +1640,11 @@ body.panel-menu #lobbyCdBg, body.panel-shop #lobbyCdBg { display:none !important
   body.touch.panel-menu #lobby .lobbyTop, body.touch.panel-shop #lobby .lobbyTop,
   body.touch.panel-menu #lobby .lobbyBottom, body.touch.panel-shop #lobby .lobbyBottom { display:none !important; }
   .shopList { grid-template-columns:repeat(auto-fill,minmax(224px,1fr)) !important; gap:7px !important; }
+  /* v7.39 — 가로 모드에서도 정렬 바가 한 줄로 들어가고 상점 목록을 밀어내지 않는다 */
+  .srtBar { margin:0 0 4px !important; gap:4px !important; flex-wrap:nowrap !important; }
+  .srtBar .srtTag { font-size:7.5px; }
+  .srtBtn { padding:4px 7px !important; font-size:9px !important; }
+  #wrSort { padding:5px 11px 0 !important; }
   .shopList .wCard {
     display:grid !important; grid-template-columns:82px minmax(0,1fr); grid-template-rows:auto auto;
     gap:2px 8px !important; padding:6px !important; align-items:center;
@@ -3019,6 +3038,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <div class="colBar"><span>무기 상점 · 기록</span><button class="colClose" data-close="shop"><i data-icon="close" data-size="13"></i></button></div>
       <div class="card">
         <div class="cardHead"><div class="t">무기 상점</div><div class="v" id="shopValue">26종</div></div>
+        <div class="srtBar" id="shopSortWeapon" role="group" aria-label="무기 정렬"></div>
         <div class="shopList" id="shopList"></div>
         <div class="shopFoot"><span>배틀에서 번 돈으로 구매</span><b id="shopMoney">₵ 0</b></div>
       </div>
@@ -3108,6 +3128,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <button data-wr="pose"><i data-icon="rank" data-size="13"></i> <span id="wrPoseLbl">승리 포즈</span> <b id="wrCntPose">15</b></button>
       <button data-wr="killfx"><i data-icon="bolt" data-size="13"></i> <span id="wrKfxLbl">폭파 모션</span> <b id="wrCntKfx">13</b></button>
     </div>
+    <div class="srtBar" id="wrSort" role="group" aria-label="옷 정렬"></div>
     <div class="wrSub" id="wrSub">코인으로 구매 · 바로 착용 · 마법사·기사 세트와 웃긴 옷까지</div>
     <div class="wrGrid" id="wrGrid"></div>
     <div class="wrFoot">
@@ -9011,7 +9032,7 @@ function normalizeAccountRecord(a, i) {
   return a;
 }
 const SETTINGS = Object.assign({ quality: TOUCH ? 'medium' : 'high', sens: 1, bgm: 70, sfx: 85, lowSpec: false, settingsAt: 0,
-  shake: 100, dmgVig: 100, hudLayout: null, keybinds: null }, LS.getJSON(SET_KEY, {}));
+  shake: 100, dmgVig: 100, hudLayout: null, keybinds: null, shopSort: null }, LS.getJSON(SET_KEY, {}));
 if (!['low', 'medium', 'high'].includes(SETTINGS.quality)) SETTINGS.quality = TOUCH ? 'medium' : 'high';
 SETTINGS.sens = clamp(Number(SETTINGS.sens) || 1, 0.4, 2.2);
 /* v7.9 — 소리 크기(0~100) · 저사양 모드 */
@@ -9027,6 +9048,8 @@ SETTINGS.sfx = volInit(SETTINGS.sfx, 85);
 const lowSpecNorm = (v) => (v === 'ultra' || v === 'ULTRA' ? 'ultra' : (v === true || v === 'true' ? true : false));
 SETTINGS.lowSpec = lowSpecNorm(SETTINGS.lowSpec);
 SETTINGS.settingsAt = Number(SETTINGS.settingsAt) || 0;
+/* v7.39 — 상점 정렬 값은 어떤 저장값이 와도 4종 안으로 정리한다 */
+SETTINGS.shopSort = normalizeShopSort(SETTINGS.shopSort);
 let CLOUD_READY = false;
 const saveDB = (opts) => {
   DB.savedAt = Date.now();
@@ -9100,8 +9123,31 @@ function settingsDefaults() {
     /* v7.35 — 모바일 HUD 버튼 위치(화면 % 좌표) · PC 키 설정 */
     hudLayout: null,
     keybinds: null,
+    /* v7.39 — 상점 정렬: 무기 상점·옷 상점이 각각 마지막으로 고른 정렬을 계정에 남긴다 */
+    shopSort: { weapon: 'default', outfit: 'default' },
     at: 0
   };
+}
+
+/* ============================================================
+   v7.39 — 상점 정렬 4종
+   · 기본순(default) — 원래 목록 순서
+   · 낮은 가격순(priceAsc) · 높은 가격순(priceDesc) — price 오름/내림, 같은 값이면 원래 순서
+   · 보유순(owned) — 장착 중 → 보유 → 미보유, 같은 상태 안에서는 원래 순서
+   무기 상점과 옷 상점이 각각 마지막 선택을 SETTINGS.shopSort 에 두고,
+   그 값이 acc.settings(계정별 설정)와 localStorage·서버 저장을 그대로 따라간다.
+   · 아래 normalizeShopSort 는 부팅 초기(DB 정리·SETTINGS 준비)에도 불리므로
+     뒤에 선언된 상수를 참조하지 않는다.
+   ============================================================ */
+function normalizeShopSort(raw) {
+  const ids = ['default', 'priceAsc', 'priceDesc', 'owned'];
+  const out = { weapon: 'default', outfit: 'default' };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  ['weapon', 'outfit'].forEach((k) => {
+    const v = raw[k];
+    if (typeof v === 'string' && ids.indexOf(v) >= 0) out[k] = v;
+  });
+  return out;
 }
 
 /* ============================================================
@@ -9215,6 +9261,7 @@ function normalizeSettingsBlob(raw) {
   out.dmgVig = vol(raw.dmgVig, d.dmgVig);
   out.hudLayout = normalizeHudLayout(raw.hudLayout);
   out.keybinds = normalizeKeybinds(raw.keybinds);
+  out.shopSort = normalizeShopSort(raw.shopSort);
   out.at = Math.max(0, Math.round(Number(raw.at) || 0));
   return out;
 }
@@ -9234,6 +9281,7 @@ function settingsSnapshot() {
     dmgVig: clamp(Math.round(Number(SETTINGS.dmgVig)), 0, 100),
     hudLayout: normalizeHudLayout(SETTINGS.hudLayout),
     keybinds: normalizeKeybinds(SETTINGS.keybinds),
+    shopSort: normalizeShopSort(SETTINGS.shopSort),
     at: Number(SETTINGS.settingsAt) || 0
   };
 }
@@ -9250,6 +9298,7 @@ function applySettingsBlob(raw, opts) {
   SETTINGS.dmgVig = b.dmgVig;
   SETTINGS.hudLayout = b.hudLayout;
   SETTINGS.keybinds = b.keybinds;
+  SETTINGS.shopSort = b.shopSort;
   try { if (typeof G !== 'undefined' && G) G.sens = SETTINGS.sens; } catch (e) {}
   if (boot) {
     SETTINGS.quality = b.quality;
@@ -9260,6 +9309,7 @@ function applySettingsBlob(raw, opts) {
   try { Sound.init(); Sound.setVolumes(SETTINGS.bgm, SETTINGS.sfx); Sound.setMuted(!!b.muted); } catch (e) {}
   try { renderSettings(); } catch (e) {}
   try { applyHudLayout(); } catch (e) {}
+  try { refreshShopSortBars(); } catch (e) {}
   return b;
 }
 /** 계정을 바꿀 때 그 계정의 설정을 불러온다. 저장된 적이 없으면 기본값(새 계정). */
@@ -17860,6 +17910,88 @@ function showScreen(name) {
   }
 }
 
+/* ============================================================
+   v7.39 — 상점 정렬 UI · 적용
+   기본순 / 낮은 가격순 / 높은 가격순 / 보유순 네 가지를 무기 상점과 옷 상점에 붙인다.
+   고른 값은 SETTINGS.shopSort(계정별 설정)에 바로 적혀서 상점을 닫았다 다시 열거나,
+   탭을 바꾸거나, 새로고침해도 그대로 남는다.
+   ============================================================ */
+const SHOP_SORT_DEFS = [
+  { id: 'default', ko: '기본순', en: 'Default' },
+  { id: 'priceAsc', ko: '낮은 가격순', en: 'Price: Low' },
+  { id: 'priceDesc', ko: '높은 가격순', en: 'Price: High' },
+  { id: 'owned', ko: '보유순', en: 'Owned' }
+];
+const shopSortValue = (kind) => normalizeShopSort(SETTINGS.shopSort)[kind === 'outfit' ? 'outfit' : 'weapon'];
+const shopSortBarEl = (kind) => (kind === 'outfit' ? $('#wrSort') : $('#shopSortWeapon'));
+function renderShopSortBar(kind) {
+  const bar = shopSortBarEl(kind);
+  if (!bar) return null;
+  const cur = shopSortValue(kind);
+  bar.innerHTML = '<span class="srtTag">' + I18N.L('정렬', 'SORT') + '</span>';
+  SHOP_SORT_DEFS.forEach((d) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'srtBtn' + (d.id === cur ? ' on' : '');
+    b.dataset.sort = d.id;
+    b.dataset.kind = kind;
+    b.dataset.label = d.en;
+    b.setAttribute('aria-pressed', d.id === cur ? 'true' : 'false');
+    b.textContent = I18N.L(d.ko, d.en);
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      try { Sound.init(); Sound.ui(); } catch (e) {}
+      setShopSort(kind, d.id);
+    });
+    bar.appendChild(b);
+  });
+  return bar;
+}
+function refreshShopSortBars() {
+  renderShopSortBar('weapon');
+  renderShopSortBar('outfit');
+}
+function setShopSort(kind, id) {
+  const k = kind === 'outfit' ? 'outfit' : 'weapon';
+  const next = normalizeShopSort(Object.assign({}, SETTINGS.shopSort, { [k]: id }));
+  SETTINGS.shopSort = next;
+  /* 설정 저장과 같은 길을 탄다 — 계정 설정에 적히고 localStorage·서버로 따라간다 */
+  SETTINGS.settingsAt = Date.now();
+  try { saveSettings(); } catch (e) {}
+  try { cloudScheduleSave(); } catch (e) {}
+  try {
+    if (k === 'outfit') { if (WR.open) renderWardrobe(); } else if (G.phase === 'lobby') renderLobby();
+  } catch (e) {}
+  try { renderShopSortBar(k); } catch (e) {}
+  return next[k];
+}
+/** 목록을 고른 정렬로 새 배열에 담아 돌려준다(원래 목록·WEAPONS·OUTFITS 순서는 건드리지 않는다) */
+function shopSortList(base, kind, priceOf, rankOf) {
+  const mode = shopSortValue(kind);
+  const arr = (base || []).slice();
+  if (mode === 'default' || arr.length < 2) return arr;
+  const order = new Map();
+  arr.forEach((it, i) => order.set(it.id, i));
+  const ord = (it) => (order.has(it.id) ? order.get(it.id) : 0);
+  arr.sort((a, b) => {
+    if (mode === 'owned') return ((rankOf ? rankOf(a) : 0) - (rankOf ? rankOf(b) : 0)) || (ord(a) - ord(b));
+    const d = priceOf(a) - priceOf(b);
+    return (mode === 'priceAsc' ? d : -d) || (ord(a) - ord(b));
+  });
+  return arr;
+}
+function sortedWeaponShopList(list) {
+  const acc = currentAccount();
+  return shopSortList(list, 'weapon', (w) => Math.max(0, Number(w.price) || 0),
+    (w) => (!acc ? 2 : (acc.equipped === w.id ? 0 : ((acc.owned || []).indexOf(w.id) >= 0 ? 1 : 2))));
+}
+function sortedOutfitShopList(list, slot) {
+  const acc = currentAccount();
+  const worn = acc ? accountOutfits(acc) : {};
+  return shopSortList(list, 'outfit', (o) => Math.max(0, Number(o.price) || 0),
+    (o) => (worn[slot] === o.id ? 0 : (outfitOwned(acc, o.id) ? 1 : 2)));
+}
+
 /* ---------------- LOBBY UI ---------------- */
 function renderLobby() {
   const acc = currentAccount();
@@ -17925,7 +18057,8 @@ function renderLobby() {
 
   const shop = $('#shopList');
   shop.innerHTML = '';
-  const vw = visibleWeapons();
+  try { renderShopSortBar('weapon'); } catch (e) {}
+  const vw = sortedWeaponShopList(visibleWeapons());
   vw.forEach((w) => {
     const owned = acc.owned.includes(w.id);
     const eq = acc.equipped === w.id;
@@ -22414,7 +22547,8 @@ function renderPoseTab(acc, grid, worn) {
     card.addEventListener('click', (ev) => { ev.stopPropagation(); equipPose('none'); });
     grid.appendChild(card);
   })();
-  POSES_VISIBLE(acc).forEach((pose) => {
+  shopSortList(POSES_VISIBLE(acc), 'outfit', (p) => Math.max(0, Number(p.price) || 0),
+    (p) => (worn.pose === p.id ? 0 : (poseOwned(acc, p.id) ? 1 : 2))).forEach((pose) => {
     const owned = poseOwned(acc, pose.id);
     const eq = worn.pose === pose.id;
     const card = document.createElement('div');
@@ -22570,7 +22704,8 @@ function renderKillFxTab(acc, grid) {
     grid.appendChild(card);
   };
   mk({ id: 'none', key: 'none', color: 0x9fc4e2, desc: I18N.L('처치 효과를 끕니다 (기본)', 'No kill effect (default)'), adminOnly: false }, 'none', I18N.L('없음', 'None'), '', 0, !worn, true);
-  killFxListFor(acc).forEach((k) => mk(k, k.id, I18N.L(k.name, k.en), '', k.price, worn === k.id, killFxOwned(acc, k.id)));
+  shopSortList(killFxListFor(acc), 'outfit', (k) => Math.max(0, Number(k.price) || 0),
+    (k) => (worn === k.id ? 0 : (killFxOwned(acc, k.id) ? 1 : 2))).forEach((k) => mk(k, k.id, I18N.L(k.name, k.en), '', k.price, worn === k.id, killFxOwned(acc, k.id)));
   const eqEl = $('#wrEqNow');
   if (eqEl) {
     const cur = killFxById(worn);
@@ -22750,6 +22885,7 @@ function renderWardrobe() {
   const worn = Object.assign(accountOutfits(acc), { pose: accountPose(acc), killFx: accountKillFx(acc) });
   const slot = WR.slot;
   $$('#wrTabs button').forEach((b) => b.classList.toggle('on', b.dataset.wr === slot));
+  try { renderShopSortBar('outfit'); } catch (e) {}
   const plbl = $('#wrPoseLbl');
   if (plbl) plbl.textContent = I18N.L('승리 포즈', 'Victory Poses');
   const klbl = $('#wrKfxLbl');
@@ -22762,7 +22898,7 @@ function renderWardrobe() {
   });
   if (slot === 'killfx') { renderKillFxTab(acc, grid); return; }
   if (slot === 'pose') { renderPoseTab(acc, grid, worn); return; }
-  const list = outfitsOfSlot(slot).filter((o) => outfitVisible(acc, o));
+  const list = sortedOutfitShopList(outfitsOfSlot(slot).filter((o) => outfitVisible(acc, o)), slot);
   grid.innerHTML = '';
   list.forEach((o) => {
     const owned = outfitOwned(acc, o.id);
@@ -37218,7 +37354,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.38';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.39';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -37719,7 +37855,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.38',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.39',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -39927,6 +40063,32 @@ window.__fps = {
     }));
   },
   visibleWeaponIds() { return visibleWeapons().map((w) => w.id); },
+  /* v7.39 — 상점 정렬 4종 검증용: 화면에 실제로 그려진 카드 순서와 저장값을 한 번에 준다 */
+  shopSortState() {
+    const a = currentAccount();
+    const cards = (sel) => $$(sel).map((c) => {
+      const n = c.querySelector('.nmTxt');
+      const p = c.querySelector('.wPrice');
+      return {
+        name: n ? n.textContent : '',
+        price: p ? p.textContent.trim().replace(/[^0-9]/g, '') : '',
+        priceText: p ? p.textContent.trim() : ''
+      };
+    });
+    const btns = (sel) => $$(sel).map((b) => ({ id: b.dataset.sort, on: b.classList.contains('on'), label: b.textContent, pressed: b.getAttribute('aria-pressed') }));
+    return {
+      live: normalizeShopSort(SETTINGS.shopSort),
+      account: a ? normalizeShopSort(a.settings && a.settings.shopSort) : null,
+      local: normalizeShopSort(normalizeSettingsBlob(LS.getJSON(SET_KEY, {})).shopSort),
+      weaponBar: btns('#shopSortWeapon .srtBtn'),
+      outfitBar: btns('#wrSort .srtBtn'),
+      weaponCards: cards('#shopList .wCard'),
+      outfitCards: cards('#wrGrid .wCard'),
+      outfitTab: WR.slot,
+      tabOn: (() => { const b = $('#wrTabs button.on'); return b ? b.dataset.wr : null; })()
+    };
+  },
+  shopSortSet(kind, id) { return setShopSort(kind, id); },
   adminInfo() {
     const acc = currentAccount();
     return {
