@@ -166,11 +166,11 @@ class Explosion {
     this.ring.position.copy(pos).setY(pos.y + 0.15);
     scene.add(this.ring);
 
-    this.light = new THREE.PointLight(0xff8a3a, 0, big ? 62 : 30, 2);
+    this.light = new THREE.PointLight(0xff8a3a, 0, big ? 34 : 16, 2);
     this.light.position.copy(pos).add(new THREE.Vector3(0, 1.0, 0));
     scene.add(this.light);
     this.night = 0;
-    this.lightPeak = big ? 900 : 240;
+    this.lightPeak = big ? 260 : 55;
 
     this.scene = scene;
     this.big = big;
@@ -312,7 +312,7 @@ export class Magic {
     this.flash = { pos: new THREE.Vector3(), color: new THREE.Color(1, 0.6, 0.25), power: 0 };
     this.wildfires = [];
     this.wildTex = radial([[0, 'rgba(255,240,200,1)'], [0.3, 'rgba(255,170,70,0.9)'], [0.65, 'rgba(230,70,10,0.45)'], [1, 'rgba(90,10,0,0)']], 128);
-    this.wildLight = new THREE.PointLight(0xff7a2a, 0, 26, 2);
+    this.wildLight = new THREE.PointLight(0xff7a2a, 0, 18, 2);
     scene.add(this.wildLight);
     this.onImpact = null;
     this.onCast = null;
@@ -469,7 +469,7 @@ export class Magic {
 
       if (p.lightSlot) {
         p.lightSlot.light.position.copy(p.pos);
-        p.lightSlot.light.intensity = p.kind === 'meteor' ? 45 : 14;
+        p.lightSlot.light.intensity = p.kind === 'meteor' ? 30 : 7;
       }
 
       const groundH = this.field.sample(p.pos.x, p.pos.z);
