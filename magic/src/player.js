@@ -232,9 +232,14 @@ export class Player {
     } else {
       this.vel.x *= 0.15; this.vel.z *= 0.15;
     }
-    const lim = WORLD.size / 2 - 12;
-    this.pos.x = Math.max(-lim, Math.min(lim, this.pos.x));
-    this.pos.z = Math.max(-lim, Math.min(lim, this.pos.z));
+    // the land is a disc: the far rim is impassable rock, this is only the last guard
+    const lim = WORLD.radius - 12;
+    const rr = Math.hypot(this.pos.x, this.pos.z);
+    if (rr > lim) {
+      const k = lim / rr;
+      this.pos.x *= k; this.pos.z *= k;
+      this.vel.x *= 0.2; this.vel.z *= 0.2;
+    }
 
     const gY = field.sample(this.pos.x, this.pos.z);
     this.pos.y += this.vel.y * dt;

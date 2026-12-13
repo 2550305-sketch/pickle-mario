@@ -29,11 +29,11 @@ const TIERS = {
     grassFar: 22000, grassFarCards: 1, grassFarRadius: 36, grassFarPitch: 0.44,
     grassFarHeight: 0.58, grassFarWidth: 1.25, grassFarTex: 128,
     grassRadius: 30, grassPitch: 0.50, grassHeight: 0.55,
-    flowers: 900, trees: 140, bushes: 90, rocks: 100, reeds: 900, particles: 520,
+    flowers: 900, trees: 250, bushes: 180, rocks: 210, reeds: 900, particles: 520,
     reflection: 0, shadowMap: 512, msaa: 0, renderScale: 0.68, bloom: 0,
     bloomThreshold: 1.4, cloudLayers: 0, cloudOctaves: 3, skySteps: 4, lights: 1,
     windStrength: 0.9, cloakCols: 6, cloakRows: 10, clothIterations: 2,
-    hairStrands: 11, hairSegs: 4, shadow: true,
+    hairStrands: 11, hairSegs: 4, shadow: true, lodCells: [24, 16, 8, 4], farRings: 58, bgCells: 5, scatterCull: 420,
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
   },
   medium: {
@@ -42,11 +42,11 @@ const TIERS = {
     grassFar: 44000, grassFarCards: 1, grassFarRadius: 54, grassFarPitch: 0.44,
     grassFarHeight: 0.62, grassFarWidth: 1.2, grassFarTex: 256,
     grassRadius: 44, grassPitch: 0.42, grassHeight: 0.58,
-    flowers: 2600, trees: 300, bushes: 190, rocks: 210, reeds: 2200, particles: 950,
+    flowers: 2600, trees: 620, bushes: 400, rocks: 420, reeds: 2200, particles: 950,
     reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.55,
     bloomThreshold: 1.15, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
     windStrength: 1.0, cloakCols: 9, cloakRows: 14, clothIterations: 3,
-    hairStrands: 26, hairSegs: 6, shadow: true,
+    hairStrands: 26, hairSegs: 6, shadow: true, lodCells: [32, 20, 10, 5], farRings: 78, bgCells: 6, scatterCull: 600,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
   },
   high: {
@@ -55,11 +55,11 @@ const TIERS = {
     grassFar: 62000, grassFarCards: 2, grassFarRadius: 72, grassFarPitch: 0.46,
     grassFarHeight: 0.58, grassFarWidth: 1.15, grassFarTex: 512,
     grassRadius: 56, grassPitch: 0.40, grassHeight: 0.62,
-    flowers: 4200, trees: 430, bushes: 300, rocks: 320, reeds: 3400, particles: 1500,
+    flowers: 4200, trees: 2200, bushes: 1250, rocks: 1150, reeds: 3400, particles: 1500,
     reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.75,
     bloomThreshold: 1.05, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
     windStrength: 1.1, cloakCols: 12, cloakRows: 18, clothIterations: 4,
-    hairStrands: 46, hairSegs: 8, shadow: true,
+    hairStrands: 46, hairSegs: 8, shadow: true, lodCells: [40, 24, 12, 5], farRings: 104, bgCells: 8, scatterCull: 1050,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
   },
 };
@@ -139,7 +139,7 @@ class Game {
     // no three.js fog: the valley has one atmosphere of its own (atmos.js) that
     // every shader shares, so distance and height read consistently
     this.atmos = new Atmosphere();
-    this.camera = new THREE.PerspectiveCamera(58, 1, 0.4, 5200);
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.5, 15000);
     this.shadows = new ShadowCascades(this.scene, this.tierName);
 
     this.resize();
@@ -148,10 +148,10 @@ class Game {
 
     // ---- heightfield (chunked so the loading screen can breathe)
     ui.progress(0.02, '대륙의 뼈대를 세우는 중…');
-    const field = new TerrainField(900);
+    const field = new TerrainField(1152);
     this.field = field;
     while (!field.ready) {
-      field.buildChunk(90);
+      field.buildChunk(110);
       ui.progress(0.02 + field._cursor / field.n * 0.42, '대륙의 뼈대를 세우는 중…');
       await nextFrame();
     }
@@ -203,7 +203,7 @@ class Game {
 
     ui.progress(0.86, '호수를 채우는 중…');
     await nextFrame();
-    const depthMap = field.depthTexture(1024);
+    const depthMap = field.depthTexture(1024, 780, WORLD.lake.x, WORLD.lake.z);
     this.water = new Water(this.scene, this.tier, depthMap, {
       fogColor: this.sky.fogColor, atmos: this.atmos,
     });
@@ -600,6 +600,7 @@ class Game {
     if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
     this.water.update(dt, this.camera, this.env());
     if (this.post) this.post.exposure = 1.12 + (this.sky.nightMix || 0) * 0.55;
+    if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
     if (this.npc) this.npc.update(dt, this.player, this.ui, this.camRig);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.renderFrame();

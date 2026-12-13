@@ -1,36 +1,46 @@
 // The shape of the world: one place, defined once, used by physics, the tile
 // terrain, grass/tree placement, water depth and the far mountain ring.
+//
+// AETHERIA is a continent, not a bowl. The playable land is a 3.2 km disc with
+// no enclosing ring close by: open meadow and forest in the middle, a high
+// plateau cut by a gorge in the north-east, a long range along the north, and
+// only at the far rim (1.3–1.6 km) do the border massifs rise — with passes
+// between them, and the ranges carrying on far past the rim into the haze.
 import { fbm, ridged, smoothstep, clamp } from './noise.js';
 
 // ---------------------------------------------------------------- biomes
 // Each region is a soft-weighted blob of terrain character; walking between them
 // blends height, palette and vegetation instead of switching at a seam.
 export const REGIONS = {
-  meadow: { name: '아르덴 들판', x: 60, z: 70, r: 250, color: 0x6f8a45 },
-  forest: { name: '검은이끼 숲', x: -205, z: -135, r: 255, color: 0x3d4f31 },
-  desert: { name: '재의 모래벌', x: 305, z: 20, r: 215, color: 0xb09a6e },
-  mountain: { name: '서리 능선', x: -20, z: -420, r: 260, color: 0x8a8f95 },
+  meadow: { name: '아르덴 들판', x: 60, z: 70, r: 430, color: 0x6f8a45 },
+  forest: { name: '검은이끼 숲', x: -430, z: -330, r: 520, color: 0x3d4f31 },
+  desert: { name: '재의 모래벌', x: 760, z: 60, r: 480, color: 0xb09a6e },
+  mountain: { name: '서리 능선', x: -40, z: -1020, r: 560, color: 0x8a8f95 },
 };
 
 export const WORLD = {
-  size: 1200,          // playable square, centred on the origin
+  size: 3200,          // playable square that holds the disc, centred on origin
+  radius: 1600,        // the playable disc: land beyond this is the far rim
   waterLevel: 0.0,     // every height is measured against this
   lake: { x: -160, z: 78, r: 122 },
   spawn: { x: 34, z: 46 },
   sunAzimuth: 2.32,    // radians, used by the sky and the shadow light
-  fogDensity: 0.00062,
+  fogDensity: 0.00052,
+  // the two landmarks of the new relief, read by traits, map and landmarks
+  plateau: { x: -760, z: -300, r: 420, h: 168 },
+  canyon: { x: 980, z: -560 },   // the gorge runs roughly north–south along here
 };
 
 // weights of each surface biome at a point (sums to ~1 outside the lake)
 export function biomeWeights(x, z, out = _bw) {
   const M = REGIONS.meadow, F = REGIONS.forest, D = REGIONS.desert;
   let meadow = 1.0;
-  let forest = smoothstep(F.r, F.r * 0.25, Math.hypot(x - F.x, z - F.z));
-  let desert = smoothstep(D.r, D.r * 0.3, Math.hypot(x - D.x, z - D.z));
+  let forest = smoothstep(F.r, F.r * 0.3, Math.hypot(x - F.x, z - F.z));
+  let desert = smoothstep(D.r, D.r * 0.34, Math.hypot(x - D.x, z - D.z));
   // break the circles up with noise
-  const n = fbm(x * 0.0032 + 17.3, z * 0.0032 - 4.1, 3, 2.0, 0.5) * 0.5 + 0.5;
-  forest *= 0.55 + 0.75 * n;
-  desert *= 0.55 + 0.75 * (1 - n);
+  const n = fbm(x * 0.0022 + 17.3, z * 0.0022 - 4.1, 3, 2.0, 0.5) * 0.5 + 0.5;
+  forest *= 0.5 + 0.85 * n;
+  desert *= 0.5 + 0.85 * (1 - n);
   meadow = Math.max(0, 1 - forest - desert);
   const total = meadow + forest + desert;
   if (total > 1) { meadow /= total; forest /= total; desert /= total; }
@@ -40,10 +50,15 @@ export function biomeWeights(x, z, out = _bw) {
 const _bw = { meadow: 1, forest: 0, desert: 0 };
 const _bw2 = { meadow: 1, forest: 0, desert: 0 };
 
+// canyon axis: the gorge wanders north–south along the east side
+function canyonAxisX(z) {
+  return 940 + 250 * Math.sin(z * 0.00155 + 0.35)
+    + 190 * fbm(3.7, z * 0.00125 - 2.4, 3, 2.0, 0.5);
+}
+
 // terrain height in metres for a world position
 export function terrainHeight(x, z) {
   const bw = biomeWeights(x, z, _bw2);
-  let h = 9.5;
   // broad meadow swells
   const swell = fbm(x * 0.00205 + 31.7, z * 0.00205 - 12.3, 4, 2.02, 0.5) * 21;
   // secondary knolls
@@ -60,37 +75,119 @@ export function terrainHeight(x, z) {
     + Math.sin(x * 0.55 + z * 0.2) * 0.35;
 
   const meadowH = 9.5 + swell + knolls + fine;
-  h = meadowH * bw.meadow + forestH * bw.forest + desertH * bw.desert;
+  let h = meadowH * bw.meadow + forestH * bw.forest + desertH * bw.desert;
 
-  // the valley wall: worn ranges that close the horizon. A broad massif field
-  // decides where a range stands; the ridged crest is softened into shoulders
-  // and cut faces; spurs hang off that crest only, so the skyline reads as
-  // eroded rock instead of a comb of identical cones.
-  const d = Math.hypot(x * 0.93, z * 1.06);
-  const t = smoothstep(300, 720, d);
-  if (t > 0) {
-    // anisotropic domain warp: whole ranges lean and interlock
-    const wx = fbm(x * 0.00058 + 3.1, z * 0.00058 - 7.4, 3, 2.0, 0.5);
-    const wz = fbm(x * 0.00058 - 11.7, z * 0.00058 + 5.2, 3, 2.0, 0.5);
-    const X = x + wx * 300, Z = z + wz * 165;
-    // a tighter warp bends the crest line into spurs and bays
-    const X2 = X + fbm(X * 0.0023 + 8.3, Z * 0.0023 - 2.9, 3, 2.0, 0.5) * 62;
-    const Z2 = Z + fbm(X * 0.0019 - 6.1, Z * 0.0019 + 2.3, 3, 2.0, 0.5) * 48;
-    const range = fbm(X * 0.00046 + 5.1, Z * 0.00046 - 3.3, 3, 2.0, 0.5) * 0.5 + 0.5;
-    const crest = ridged(X2 * 0.00105 + 71.2, Z2 * 0.00105 + 13.9, 4, 2.02, 0.52);
-    const spur = ridged(X2 * 0.0034 - 3.3, Z2 * 0.0034 + 9.7, 3, 2.0, 0.5);
-    const skew = fbm(X * 0.0017 - 21.3, Z * 0.0017 + 8.8, 3, 2.0, 0.5);
-    // eroded crest: a worn shoulder rather than a spike
-    const shoulder = smoothstep(0.04, 0.80, crest);
-    const spurW = smoothstep(0.26, 0.96, spur) * smoothstep(0.12, 0.62, crest);
-    const massif = 0.52 + 0.48 * range;
-    const flank = 0.70 + 0.36 * skew;        // one flank of every ridge is cut steeper
-    const wall = massif * (252 * Math.pow(shoulder, 1.45) * flank + 58 * spurW);
-    const grain = fbm(X2 * 0.012 - 5.5, Z2 * 0.012 + 4.4, 3, 2.0, 0.5) * 4.2;
-    h += Math.pow(t, 1.35) * (44 + wall + grain * t);
-    // one wide pass so the wall is not an even bowl
-    const pass = Math.exp(-Math.pow((Math.atan2(z, x) - 2.55) * 1.45, 2));
-    h -= t * t * pass * 66;
+  // ---- the heartland: broad hills and hollows so the continent is never one
+  // flat sheet between its big features. Kept gentle at the spawn and the lake.
+  const heartD = Math.hypot(x - 60, z - 70);
+  const heart = smoothstep(150, 620, heartD);
+  if (heart > 0) {
+    const hill = fbm(x * 0.00092 - 17.7, z * 0.00092 + 4.9, 4, 2.02, 0.5);
+    const ridgey = 1 - Math.abs(fbm(x * 0.0019 + 3.3, z * 0.0019 - 8.8, 3, 2.1, 0.5)) * 1.6;
+    h += heart * (hill * 44 + Math.max(0, ridgey) * 26);
+  }
+
+  // ---- the sunken ways: a dry gorge and its high, cracked bench
+  // the east side of the continent sits a bench higher, so the gorge floor still
+  // lies above the water line
+  const bench = smoothstep(300, 780, x);
+  if (bench > 0) h += bench * (82 + 18 * fbm(x * 0.0024 - 6.1, z * 0.0024 + 8.2, 3, 2.0, 0.5));
+  if (bench > 0.02) {
+    const cx = canyonAxisX(z);
+    const cd = Math.abs(x - cx);
+    // a winding, varying half-width: the gorge opens into bays and pinches
+    const halfW = 108 * (0.82 + 0.40 * (fbm(z * 0.0047 + 1.9, x * 0.0047 - 5.5, 3, 2.0, 0.5) * 0.5 + 0.5));
+    const t = smoothstep(halfW, halfW * 0.58, cd);
+    if (t > 0) {
+      // walls fall away in ledges, the floor is lumpy gravel
+      const ledge = 0.90 + 0.12 * fbm(x * 0.02 + 3.1, z * 0.02 - 8.4, 2, 2.0, 0.5);
+      const depth = 108 * (0.70 + 0.30 * bench) * (0.92 + 0.16 * fbm(z * 0.0031 + 4.4, 1.7, 2, 2.0, 0.5));
+      h -= Math.pow(t, 1.05) * depth * bench * ledge;
+      // the rim is a broken shelf, not a poured lip
+      h += t * (1 - t) * 7.0 * fbm(x * 0.012 - 2.2, z * 0.012 + 6.6, 3, 2.0, 0.5) * bench;
+      // crags and buttresses cut into both walls
+      h += t * (1 - t) * 11.0 * fbm(x * 0.033 - 1.7, z * 0.033 + 4.1, 3, 2.0, 0.5) * bench;
+    }
+  }
+
+  // ---- the high plateau: a raised table whose edge is cut away in cliffs
+  const px = x - WORLD.plateau.x, pz = z - WORLD.plateau.z;
+  const pr = WORLD.plateau.r;
+  let pd = Math.hypot(px * 0.97, pz * 1.08);
+  // ragged outline: the rim line wanders in and out by a quarter of its radius
+  pd *= 1 + 0.24 * fbm(px * 0.0034 + 11.2, pz * 0.0034 - 3.7, 3, 2.0, 0.5);
+  if (pd < pr * 1.5) {
+    const top = smoothstep(pr, pr * 0.93, pd);
+    if (top > 0) {
+      // the ground under the table is levelled first, so the top reads level and
+      // the rim reads as one cut edge instead of a lumpy knob
+      const level = 0.72 + 0.16 * fbm(px * 0.0031 - 4.4, pz * 0.0031 + 9.9, 3, 2.0, 0.5);
+      h = h * (1 - top * 0.82) + top * 0.82 * (34 + 8 * fbm(px * 0.006 + 2.2, pz * 0.006 - 6.6, 2, 2.0, 0.5));
+      h += Math.pow(top, 1.02) * WORLD.plateau.h * level;
+      // broken cliff face: buttresses and gullies pressed into the rim band
+      const face = smoothstep(pr, pr * 0.93, pd) * (1 - smoothstep(pr * 0.93, pr * 0.86, pd));
+      h += face * 22 * fbm(px * 0.011 + 7.3, pz * 0.011 - 1.8, 3, 2.0, 0.5);
+      h += face * 10 * fbm(px * 0.032 + 2.6, pz * 0.032 - 5.3, 3, 2.0, 0.5);
+    }
+  }
+
+  // ---- the southern buttes: three sheer-sided hills that break the plain
+  const bx = x - 360, bz = z - 980;
+  const bd = Math.hypot(bx * 0.92, bz * 1.12) * (1 + 0.22 * fbm(bx * 0.0047 - 3.3, bz * 0.0047 + 1.2, 3, 2.0, 0.5));
+  if (bd < 300) {
+    const bt = smoothstep(250, 190, bd);
+    if (bt > 0) h += Math.pow(bt, 1.5) * 118 * (0.9 + 0.2 * fbm(bx * 0.006 + 4.4, bz * 0.006 - 2.1, 3, 2.0, 0.5));
+  }
+
+  // ---- the western downs: broad, softly rounded high ground
+  const dawnX = x + 760, dawnZ = z - 720;
+  const dd = Math.hypot(dawnX * 0.8, dawnZ * 1.1);
+  if (dd < 640) {
+    const dt = smoothstep(600, 120, dd);
+    h += dt * 54 * (0.85 + 0.25 * fbm(x * 0.0022 + 8.8, z * 0.0022 - 4.4, 3, 2.0, 0.5));
+  }
+
+  // ---- the north range: one long spine, worn into shoulders and spurs
+  const nz = (z + 980) + 250 * Math.sin(x * 0.0011 + 0.3) + 180 * fbm(x * 0.0009 - 4.1, 8.8, 3, 2.0, 0.5);
+  const band = Math.exp(-(nz * nz) / (2 * 340 * 340));
+  if (band > 0.01) {
+    const range = ridged(x * 0.00115 + 31.1, z * 0.00115 - 7.3, 4, 2.02, 0.52);
+    const along = 0.55 + 0.62 * (fbm(x * 0.00062 + 6.5, z * 0.00062 + 2.8, 3, 2.0, 0.5) * 0.5 + 0.5);
+    const spur = ridged(x * 0.0034 - 3.3, z * 0.0034 + 9.7, 3, 2.0, 0.5);
+    const crest = Math.pow(smoothstep(0.12, 0.92, range), 1.25);
+    h += band * along * (110 + 380 * crest + 46 * smoothstep(0.30, 0.92, spur) * crest);
+  }
+
+  // ---- the rim and the lands beyond: one continuous range field, so the edge of
+  // the playable disc is a shoulder of mountains rather than a wall around it.
+  // Direction decides how high the rim stands (with passes), distance decides
+  // how far the chains carry on into the haze.
+  const r = Math.hypot(x, z);
+  if (r > 1150) {
+    const az = Math.atan2(z, x);
+    const lob = 0.5 + 0.5 * fbm(Math.cos(az) * 2.1 + 5.5, Math.sin(az) * 2.1 - 3.3, 3, 2.0, 0.5);
+    // passes: a few directions stay low enough to see the country beyond. Most of
+    // them come from the direction field; two are cut on purpose (east and south)
+    // so the horizon is never closed all the way round.
+    let open = 0.04 + 1.30 * Math.pow(smoothstep(0.12, 0.86, lob), 1.35);
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const pEast = Math.exp(-Math.pow(wrap(az - 0.10), 2) / 0.032);
+    const pSouth = Math.exp(-Math.pow(wrap(az - 2.02), 2) / 0.028);
+    open *= 1 - 0.90 * Math.max(pEast, pSouth);
+    const chain = 0.5 + 0.5 * fbm(x * 0.00040 + 3.3, z * 0.00040 - 9.1, 3, 2.0, 0.5);
+    const crest = ridged(x * 0.00090 + 9.9, z * 0.00090 + 2.2, 4, 2.02, 0.5);
+    const shoulder = Math.pow(smoothstep(0.05, 0.92, crest), 1.15);
+    const rise = smoothstep(1150, 1950, r);
+    // ranges stand taller further out, so they stack in layers from the meadow
+    const grow = 1 + 0.55 * smoothstep(1700, 4600, r);
+    h += rise * open * (100 + (240 + 360 * chain) * shoulder * grow);
+    h += rise * open * shoulder * 16 * fbm(x * 0.021 - 4.2, z * 0.021 + 7.7, 3, 2.0, 0.5);
+    // a second, coarser chain far away gives the horizon a second rank of peaks
+    if (r > 2600) {
+      const farT = smoothstep(2600, 5200, r);
+      const far2 = ridged(x * 0.00042 - 13.4, z * 0.00042 + 6.7, 4, 2.02, 0.52);
+      h += farT * (0.30 + 0.70 * open) * 210 * Math.pow(smoothstep(0.1, 0.9, far2), 1.2);
+    }
   }
 
   // lake basin, shore line bent by noise so it is never a circle
@@ -142,4 +239,13 @@ export function slopeAt(x, z) {
 
 export function lakeDepth(x, z) {
   return WORLD.waterLevel - terrainHeight(x, z);
+}
+
+// how deep inside the gorge a point is, 0..1 — used by the traits HUD
+export function canyonDepth(x, z) {
+  if (x < 380) return 0;
+  const bench = smoothstep(430, 900, x);
+  const cd = Math.abs(x - canyonAxisX(z));
+  const halfW = 150 * (0.82 + 0.36 * (fbm(z * 0.0047 + 1.9, x * 0.0047 - 5.5, 3, 2.0, 0.5) * 0.5 + 0.5));
+  return bench * smoothstep(halfW, halfW * 0.55, cd);
 }

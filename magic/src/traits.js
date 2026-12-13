@@ -1,11 +1,13 @@
 // Each region changes how the world plays, not just how it looks.
-import { biomeWeights, terrainHeight, WORLD } from './world.js';
+import { biomeWeights, terrainHeight, canyonDepth, WORLD } from './world.js';
 
 export const TRAITS = {
   meadow: { key: 'meadow', name: '아르덴 들판', trait: '시야가 트이고 안전하다', speed: 1.0, fire: 0 },
   forest: { key: 'forest', name: '검은이끼 숲', trait: '불이 옮겨붙는다 · 시야가 가린다', speed: 0.9, fire: 1 },
   desert: { key: 'desert', name: '재의 모래벌', trait: '모래에 발이 빠지고 모래폭풍이 분다', speed: 0.78, fire: 0.2 },
   mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 낙석이 있다', speed: 0.95, fire: 0 },
+  highland: { key: 'highland', name: '잿빛 고원', trait: '바람이 세고 발밑이 메말라 있다', speed: 0.94, fire: 0.4 },
+  canyon: { key: 'canyon', name: '재의 협곡', trait: '깎아지른 벽이 메아리를 되돌린다', speed: 0.88, fire: 0.2 },
 };
 
 const bw = { meadow: 1, forest: 0, desert: 0 };
@@ -16,9 +18,13 @@ export function regionAt(x, z) {
   const hx = terrainHeight(x + e, z) - terrainHeight(x - e, z);
   const hz = terrainHeight(x, z + e) - terrainHeight(x, z - e);
   const slope = Math.hypot(hx, hz) / (2 * e);
-  if (h > 52 + 40 * Math.max(0, 1 - Math.abs(x) / 600) * 0 || slope > 0.42) {
-    if (h > 55 || slope > 0.42) return TRAITS.mountain;
+  if (canyonDepth(x, z) > 0.45 && slope > 0.12) return TRAITS.canyon;
+  if (h > 120 && slope < 0.55) {
+    // the plateau and other high shoulders read as high country, not as a peak
+    if (Math.hypot(x - WORLD.plateau.x, z - WORLD.plateau.z) < WORLD.plateau.r * 1.15) return TRAITS.highland;
+    if (h > 150 && slope < 0.30) return TRAITS.highland;
   }
+  if (h > 95 || slope > 0.42) return TRAITS.mountain;
   biomeWeights(x, z, bw);
   let best = 'meadow', bestW = bw.meadow;
   if (bw.forest > bestW) { best = 'forest'; bestW = bw.forest; }

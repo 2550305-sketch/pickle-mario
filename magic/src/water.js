@@ -33,6 +33,7 @@ const waterFrag = /* glsl */`
   uniform float uFogDensity;
   uniform vec3 uCamPos;
   uniform float uDepthSize;
+  uniform vec2 uDepthCenter;
   uniform vec3 uShallow;
   uniform vec3 uDeep;
   uniform float uReflStrength;
@@ -54,7 +55,7 @@ const waterFrag = /* glsl */`
     vec3 V = normalize(uCamPos - vWorld);
     float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, N), 0.0, 1.0), 4.5);
 
-    vec2 depthUV = vWorld.xz / uDepthSize + 0.5;
+    vec2 depthUV = (vWorld.xz - uDepthCenter) / uDepthSize + 0.5;
     float depth = texture2D(tDepthMap, depthUV).r * 32.0;
     depth = max(depth, 0.0);
 
@@ -112,6 +113,7 @@ export class Water {
       uFogDensity: { value: WORLD.fogDensity },
       uCamPos: { value: new THREE.Vector3() },
       uDepthSize: { value: depthMap.size },
+      uDepthCenter: { value: new THREE.Vector2(depthMap.center ? depthMap.center.x : 0, depthMap.center ? depthMap.center.z : 0) },
       uShallow: { value: new THREE.Color(0.10, 0.30, 0.30) },
       uDeep: { value: new THREE.Color(0.024, 0.072, 0.098) },
       uReflStrength: { value: 1 },

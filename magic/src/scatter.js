@@ -213,19 +213,38 @@ export function createScatter(field, quality, roads) {
 
   const rng = mulberry32(4242);
   const bw = { meadow: 1, forest: 0, desert: 0 };
-  const trees = [];  // {type, index, x, y, z, s, rot}
-  const bushes = [];
-  const rocks = [];
-  const reedList = [];
+
+  // everything is bucketed into 320 m chunks so the woods can be culled by
+  // distance: the continent is 3.2 km wide, the pictures only need what is near
+  const CH = 320;
+  const NCH = Math.ceil(WORLD.size / CH);
+  const buckets = new Map();
+  const chunkOf = (x, z) => {
+    const cx = Math.max(0, Math.min(NCH - 1, Math.floor((x + WORLD.size / 2) / CH)));
+    const cz = Math.max(0, Math.min(NCH - 1, Math.floor((z + WORLD.size / 2) / CH)));
+    return cx + ',' + cz;
+  };
+  const bucket = (x, z) => {
+    const k = chunkOf(x, z);
+    let b = buckets.get(k);
+    if (!b) {
+      b = { trees: [], bushes: [], rocks: [], reeds: [], cx: Math.floor((x + WORLD.size / 2) / CH), cz: Math.floor((z + WORLD.size / 2) / CH) };
+      buckets.set(k, b);
+    }
+    return b;
+  };
 
   const MAX_TREES = quality.trees;
-  const SIZE = 560;
-  const grid = 9;
-  for (let gx = -SIZE; gx < SIZE; gx += grid) {
-    for (let gz = -SIZE; gz < SIZE; gz += grid) {
+  const lim = WORLD.radius * 0.99;
+  const grid = 11.5;
+  let trees = 0;
+  for (let gx = -lim; gx < lim; gx += grid) {
+    for (let gz = -lim; gz < lim; gz += grid) {
       const jx = gx + rng() * grid;
       const jz = gz + rng() * grid;
+      if (Math.hypot(jx, jz) > lim) continue;
       const h = field.sample(jx, jz);
+      if (h > 330) continue;                       // no woods on the high rock
       const onRoad = roads ? roads.at(jx, jz) : 0;
       if (onRoad > 0.15) continue;
       const dSpawn = Math.hypot(jx - WORLD.spawn.x, jz - WORLD.spawn.z);
@@ -239,101 +258,105 @@ export function createScatter(field, quality, roads) {
       const slope = Math.hypot(nx, nz) / (2 * e);
       const r = rng();
 
-      if (h > WORLD.waterLevel + 0.4 && h < 100 && slope < 0.75) {
+      if (h > WORLD.waterLevel + 0.4 && slope < 0.8) {
         // trees cluster into woods
-        const treeChance = forest * 0.6 * (0.35 * bw.meadow + 1.5 * bw.forest + 0.05 * bw.desert) + forest * 0.12;
-        if (r < treeChance && trees.length < MAX_TREES) {
-          const coniferBias = Math.min(1, Math.max(0, (h - 18) / 40 + forest * 0.3));
+        const treeChance = forest * 0.58 * (0.35 * bw.meadow + 1.55 * bw.forest + 0.05 * bw.desert) + forest * 0.12;
+        if (r < treeChance && trees < MAX_TREES) {
+          const coniferBias = Math.min(1, Math.max(0, (h - 18) / 90 + forest * 0.3));
           const isPine = rng() < coniferBias * 0.7 + bw.meadow * 0.1 - bw.forest * 0.15;
-          trees.push({
+          bucket(jx, jz).trees.push({
             pine: isPine,
             x: jx, y: h, z: jz,
             s: 0.8 + rng() * (isPine ? 0.5 : 0.6),
             rot: rng() * Math.PI * 2,
           });
-        } else if (r < 0.28 + bw.forest * 0.2 && bushes.length < quality.bushes) {
-          bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });
-        } else if (r < 0.36 + bw.desert * 0.25 && rocks.length < quality.rocks && slope > 0.12 - bw.desert * 0.1) {
-          rocks.push({ x: jx, y: h, z: jz, s: 0.5 + rng() * 1.6, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
+          trees++;
+        } else if (r < 0.34 + bw.forest * 0.2) {
+          bucket(jx, jz).bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });
+        } else if (r < 0.44 + bw.desert * 0.22 && slope > 0.10 - bw.desert * 0.08) {
+          bucket(jx, jz).rocks.push({ x: jx, y: h, z: jz, s: 0.5 + rng() * 1.6, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
         }
-        if (rocks.length < quality.rocks && rng() < 0.05 && slope < 0.5) {
-          rocks.push({ x: jx + 2, y: h, z: jz - 2, s: 0.3 + rng() * 0.5, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
+        if (rng() < 0.05 && slope < 0.5) {
+          bucket(jx, jz).rocks.push({ x: jx + 2, y: h, z: jz - 2, s: 0.3 + rng() * 0.5, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
         }
       }
       // reeds hug the shoreline
-      if (h > WORLD.waterLevel - 0.55 && h < WORLD.waterLevel + 0.5 && nearLake < WORLD.lake.r * 1.25 && reedList.length < quality.reeds) {
-        reedList.push({ x: jx, y: Math.max(h, WORLD.waterLevel - 0.15), z: jz, s: 0.8 + rng() * 1.1, rot: rng() * 6.28 });
+      if (h > WORLD.waterLevel - 0.55 && h < WORLD.waterLevel + 0.5 && nearLake < WORLD.lake.r * 1.25) {
+        bucket(jx, jz).reeds.push({ x: jx, y: Math.max(h, WORLD.waterLevel - 0.15), z: jz, s: 0.8 + rng() * 1.1, rot: rng() * 6.28 });
       }
     }
   }
 
-  // trees use their own species list (0 broad, 1 pine)
-  function scatterTrees() {
+  // ---- instanced meshes, one set per species per chunk
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const makeInst = (geo, material, list, shadow, yOff) => {
+    if (!list.length) return null;
+    const inst = new THREE.InstancedMesh(geo, material, list.length);
+    list.forEach((t, k) => {
+      pv.set(t.x, t.y + (yOff || 0), t.z);
+      q.setFromAxisAngle(up, t.rot);
+      sc.set(t.s, t.s, t.s);
+      m.compose(pv, q, sc);
+      inst.setMatrixAt(k, m);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = shadow;
+    inst.receiveShadow = true;
+    inst.frustumCulled = true;
+    inst.computeBoundingSphere();
+    return inst;
+  };
+
+  const chunkList = [];
+  let nTrees = 0, nBushes = 0, nRocks = 0, nReeds = 0;
+  for (const b of buckets.values()) {
+    const g = new THREE.Group();
+    const cx = b.cx * CH - WORLD.size / 2 + CH / 2;
+    const cz = b.cz * CH - WORLD.size / 2 + CH / 2;
+    g.position.set(0, 0, 0);
+    g.userData.center = { x: cx, z: cz };
     const broad = [[], [], []];
     const pine = [[], []];
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    for (const t of trees) {
+    for (const t of b.trees) {
       const arr = t.pine ? pine[Math.floor(rng() * pine.length)] : broad[Math.floor(rng() * broad.length)];
       arr.push(t);
+      nTrees++;
     }
-    const add = (geoms, buckets, castShadow = true) => {
-      geoms.forEach((geo, i) => {
-        const arr = buckets[i];
-        if (!arr.length) return;
-        const inst = new THREE.InstancedMesh(geo, mat, arr.length);
-        arr.forEach((t, k) => {
-          p.set(t.x, t.y - 0.08, t.z);
-          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
-          s.set(t.s, t.s, t.s);
-          m.compose(p, q, s);
-          inst.setMatrixAt(k, m);
-        });
-        inst.castShadow = castShadow;
-        inst.receiveShadow = true;
-        inst.frustumCulled = false;
-        group.add(inst);
-      });
-    };
-    add(species.broad, broad);
-    add(species.pine, pine);
-    return broad.reduce((a, b) => a + b.length, 0) + pine.reduce((a, b) => a + b.length, 0);
+    broad.forEach((arr, i) => { const o = makeInst(species.broad[i], mat, arr, true, -0.08); if (o) g.add(o); });
+    pine.forEach((arr, i) => { const o = makeInst(species.pine[i], mat, arr, true, -0.08); if (o) g.add(o); });
+    const rockB = [[], [], []];
+    for (const r of b.rocks) { rockB[r.v % 3].push(r); nRocks++; }
+    rockB.forEach((arr, i) => { const o = makeInst(species.rock[i], rockMat, arr, true, 0); if (o) g.add(o); });
+    const bushB = [[], []];
+    for (const r of b.bushes) { bushB[rng() < 0.5 ? 0 : 1].push(r); nBushes++; }
+    bushB.forEach((arr, i) => { const o = makeInst(species.bush[i], mat, arr, true, 0); if (o) g.add(o); });
+    nReeds += b.reeds.length;
+    const re = makeInst(species.reed[0], mat, b.reeds, false, 0);
+    if (re) g.add(re);
+    if (g.children.length) {
+      group.add(g);
+      chunkList.push(g);
+    }
   }
 
-  const nTrees = scatterTrees();
-
-  const rockBuckets = [[], [], []];
-  for (const r of rocks) rockBuckets[Math.floor(rng() * 3)].push(r);
-  const addInst = (geoms, buckets, material, shadow) => {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    geoms.forEach((geo, i) => {
-      const arr = buckets[i];
-      if (!arr || !arr.length) return;
-      const inst = new THREE.InstancedMesh(geo, material, arr.length);
-      arr.forEach((t, k) => {
-        p.set(t.x, t.y - 0.12 * t.s, t.z);
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
-        s.set(t.s, t.s, t.s);
-        m.compose(p, q, s);
-        inst.setMatrixAt(k, m);
-      });
-      inst.castShadow = shadow; inst.receiveShadow = true;
-      inst.frustumCulled = false;
-      group.add(inst);
-    });
-  };
-  addInst(species.rock, rockBuckets, rockMat, true);
-  addInst(species.bush, [bushes], mat, true);
-  addInst(species.reed, [reedList], mat, false);
 
   return {
     group,
-    counts: {
-      trees: nTrees,
-      bushes: bushes.length,
-      rocks: rocks.length,
-      reeds: reedList.length,
+    counts: { trees: nTrees, bushes: nBushes, rocks: nRocks, reeds: nReeds },
+    positions: { trees: [], rocks: [] },
+    chunks: chunkList.length,
+    // the woods are culled at a distance the tier can afford
+    update(camera, tier) {
+      const far = (tier && tier.scatterCull) || 600;
+      const cx = camera.position.x, cz = camera.position.z;
+      const f2 = far * far;
+      for (const g of chunkList) {
+        const c = g.userData.center;
+        const dx = c.x - cx, dz = c.z - cz;
+        const vis = dx * dx + dz * dz < f2;
+        if (g.visible !== vis) g.visible = vis;
+      }
     },
-    positions: { trees, rocks },
   };
 }
-

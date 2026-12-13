@@ -222,6 +222,7 @@ const vert = /* glsl */`
   uniform float uHeight;
   uniform float uWidth;
   uniform sampler2D tBiome;
+  uniform float uBiomeSize;
   uniform float uStyle;      // 0 grass, 1 flower
 
   float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -288,7 +289,7 @@ const vert = /* glsl */`
     vec3 low = mix(vec3(0.20, 0.30, 0.12), vec3(0.30, 0.38, 0.15), tint);
     vec3 high = mix(vec3(0.52, 0.62, 0.26), vec3(0.68, 0.70, 0.34), tint2);
     vCol = mix(low, high, y * (0.55 + 0.45 * tint));
-    vec3 biome = texture2D(tBiome, root / 1200.0 + 0.5).rgb;
+    vec3 biome = texture2D(tBiome, root / uBiomeSize + 0.5).rgb;
     // forest: deeper, cooler green. desert: straw and dust
     vCol = mix(vCol, vCol * vec3(0.58, 0.86, 0.66), biome.g * 0.85);
     vCol = mix(vCol, mix(vec3(0.40, 0.36, 0.22), vec3(0.72, 0.65, 0.44), tint), biome.b * 0.8);
@@ -321,6 +322,7 @@ const frag = /* glsl */`
   uniform vec3 uCamPos;
   uniform float uBloom;
   uniform sampler2D tBiome;
+  uniform float uBiomeSize;
   uniform vec3 uFlashPos;
   uniform vec3 uFlashColor;
   uniform float uFlashPower;
@@ -498,6 +500,7 @@ export class GrassField {
       uFogDensity: { value: WORLD.fogDensity },
       uBloom: { value: 1 },
       tBiome: { value: q.biomeTex || null },
+      uBiomeSize: { value: WORLD.size },
       uFlashPos: { value: new THREE.Vector3() },
       uFlashColor: { value: new THREE.Color(1, 0.62, 0.28) },
       uFlashPower: { value: 0 },
@@ -609,7 +612,7 @@ export class GrassField {
         const px = x + h1 * pitch;
         const pz = z + h2 * pitch;
         const h = field.sample(px, pz);
-        if (h < minY || h > 80) { st.lowH++; continue; }
+        if (h < minY || h > 330) { st.lowH++; continue; }
         if (this.roads) {
           const rm = this.roads.at(px, pz);
           if (rm > 0.46 + h3 * 0.20) { st.road++; continue; }
@@ -627,7 +630,7 @@ export class GrassField {
         const nx = field.sample(px - e, pz) - field.sample(px + e, pz);
         const nz = field.sample(px, pz - e) - field.sample(px, pz + e);
         const slope = Math.hypot(nx, nz) / (2 * e);
-        if (slope > 0.8) { st.slope++; continue; }
+        if (slope > 1.05) { st.slope++; continue; }
         if (n < maxN) {
           const k = n * 4;
           arr[k] = px; arr[k + 1] = h - 0.02; arr[k + 2] = pz;
