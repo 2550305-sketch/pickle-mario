@@ -2655,6 +2655,25 @@ body.touch #closetBtn{padding:8px 12px}
     html body #lobbyMenu{top:calc(102px + var(--st)) !important;}
   }
 
+  /* v7.42 — 튜토리얼을 건너뛴 계정도 첫 출격 발판을 바로 찾게,
+     화면 가장자리에서 발판 쪽을 가리키는 HUD 화살표(거리 m 표시).
+     발판의 3D 화살표·안내판이 화면 안에 가까이 보이면 스스로 사라진다. */
+  #padArrow42{position:fixed;left:0;top:0;z-index:44;pointer-events:none;display:flex;align-items:center;gap:7px;
+    padding:7px 12px 7px 9px;border-radius:999px;border:1px solid rgba(56,232,255,.62);
+    background:rgba(4,18,28,.84);box-shadow:0 0 18px rgba(56,232,255,.32),inset 0 0 12px rgba(56,232,255,.12);
+    color:#eafcff;font-weight:900;font-size:12px;letter-spacing:.01em;white-space:nowrap;
+    transform:translate(-50%,-50%);opacity:0;transition:opacity .2s;}
+  #padArrow42.on{opacity:1;}
+  #padArrow42 .pa42Chev{display:block;width:20px;height:20px;flex:0 0 20px;transform-origin:50% 50%;
+    filter:drop-shadow(0 0 6px rgba(56,232,255,.85));}
+  #padArrow42 .pa42Chev svg{display:block;width:20px;height:20px;animation:pa42Pulse 1.15s ease-in-out infinite;}
+  #padArrow42 .pa42Dist{color:#9fe9ff;font-variant-numeric:tabular-nums;}
+  @keyframes pa42Pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.16);}}
+  @media (max-width:480px){
+    #padArrow42{font-size:11px;padding:6px 10px 6px 8px;gap:6px;}
+    #padArrow42 .pa42Chev,#padArrow42 .pa42Chev svg{width:17px;height:17px;flex-basis:17px;}
+  }
+
 </style>
 
 <style>
@@ -2883,6 +2902,12 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
 
 <div id="lobbyHint"></div>
 <div id="btnLobbyAct">E</div>
+<!-- v7.42 — 튜토리얼을 건너뛰어도 첫 출격 발판을 바로 찾게 하는 방향 화살표 -->
+<div id="padArrow42" aria-hidden="true">
+  <span class="pa42Chev"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 12h13M10.5 5l7 7-7 7" stroke="#7df0ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  <span id="pa42Main">발판을 밟아 시작</span>
+  <span class="pa42Dist" id="pa42Dist">30m</span>
+</div>
 
 <!-- ================= v7: MATCH PAD SETUP ================= -->
 <div id="matchSetup" aria-label="Match setup">
@@ -19787,6 +19812,15 @@ function padGuideShow() {
 function padGuideHide() {
   PAD_GUIDE.active = false;
   if (PAD_GUIDE.grp) PAD_GUIDE.grp.visible = false;
+  try { padGuideUiHide(); } catch (e) {}
+}
+/* v7.42 — 발판 안내를 '아직 안 본 계정'으로 표시한다(이미 끝난 계정은 그대로).
+   튜토리얼을 마쳤든 건너뛰었든, 중간에 그만두었든 똑같이 한 번 안내한다. */
+function padGuideArm(acc) {
+  acc = acc || currentAccount();
+  if (!acc || acc.padGuide === 'done' || acc.padGuide === 'pending') return false;
+  acc.padGuide = 'pending';
+  return true;
 }
 /* 발판에 올라섰거나 매치를 시작했을 때 — 이 계정에서는 다시는 안내를 띄우지 않는다 */
 function padGuideConsume(why) {
@@ -19806,7 +19840,7 @@ function padGuideTick(dt, t) {
   if (lobbyZone && (lobbyZone.kind === 'solo' || lobbyZone.kind === 'multi')) { padGuideConsume('pad-' + (lobbyZone.id || lobbyZone.kind)); return; }
   const vis = !TRAIN.inside && !GATE.active && !MS.open;
   PAD_GUIDE.grp.visible = vis;
-  if (!vis) return;
+  if (!vis) { try { padGuideUiHide(); } catch (e) {} return; }
   PAD_GUIDE.t += dt || 0;
   const tm = PAD_GUIDE.t;
   const n = PAD_GUIDE.chevrons.length;
@@ -19826,6 +19860,74 @@ function padGuideTick(dt, t) {
     PAD_GUIDE.banner.position.y = 4.55 + Math.sin(tm * 1.4 + 0.6) * 0.1;
     PAD_GUIDE.banner.quaternion.copy(lobbyCamera.quaternion);
   }
+  try { padGuideUiTick(); } catch (e) {}
+}
+
+/* ---------- v7.42 — 화면 가장자리 발판 방향 화살표 ----------
+   튜토리얼을 마친 계정은 3D 투어가 발판 앞에서 끝나 화살표·안내판을 코앞에서 보지만,
+   건너뛴 계정은 스폰에서 30m 떨어진 발판을 늦게야 찾았다. 그래서 안내가 켜져 있는 동안
+   화면 가장자리에 발판 쪽 화살표와 남은 거리(m)를 띄워, 스킵한 계정도 바로 방향을 알게 한다.
+   발판의 3D 화살표·안내판이 화면 안에 가까이 들어오면 HUD 화살표는 스스로 숨는다. */
+const PAD_GUIDE_UI = { el: null, main: null, dist: null, chev: null, on: false, distM: 0, ang: 0, x: 0, y: 0 };
+function padGuideUiRefs() {
+  if (PAD_GUIDE_UI.el && PAD_GUIDE_UI.el.isConnected) return PAD_GUIDE_UI.el;
+  const el = $('#padArrow42');
+  if (!el) return null;
+  PAD_GUIDE_UI.el = el;
+  PAD_GUIDE_UI.main = $('#pa42Main');
+  PAD_GUIDE_UI.dist = $('#pa42Dist');
+  PAD_GUIDE_UI.chev = el.querySelector('.pa42Chev');
+  return el;
+}
+function padGuideUiHide() {
+  const el = PAD_GUIDE_UI.el;
+  if (!el) return;
+  if (PAD_GUIDE_UI.on) el.classList.remove('on');
+  PAD_GUIDE_UI.on = false;
+}
+function padGuideUiTick() {
+  const el = padGuideUiRefs();
+  const pad = padGuideTargetPad();
+  if (!el || !pad || !lobbyCamera || !lobbyPlayer) { padGuideUiHide(); return; }
+  const dist = Math.hypot(lobbyPlayer.pos.x - pad.x, lobbyPlayer.pos.z - pad.z);
+  const v = new THREE.Vector3(pad.x, 1.5, pad.z).project(lobbyCamera);
+  const W = window.innerWidth || 1280, H = window.innerHeight || 720;
+  const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+  const front = v.z < 1;
+  /* 3D 화살표·안내판이 화면 안쪽에 가까이 보이면 HUD 화살표는 필요 없다 */
+  const onScreen = front && sx > W * 0.12 && sx < W * 0.88 && sy > H * 0.16 && sy < H * 0.84;
+  if ((onScreen && dist < 15) || dist < 2.4) { padGuideUiHide(); return; }
+  let dx = sx - W / 2, dy = sy - H / 2;
+  if (!front) { dx = -dx; dy = -dy; }
+  if (!isFinite(dx) || !isFinite(dy)) { dx = 0; dy = H; }
+  if (Math.abs(dx) + Math.abs(dy) < 1) dy = 1;
+  const ang = Math.atan2(dy, dx);
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const mX = Math.max(60, W / 2 - Math.min(120, W * 0.24));
+  /* 상단 계정·상점 칩 바로 밑, 하단 조이스틱·서버 칩 위로만 띄운다 */
+  const topGap = 104;
+  const botGap = H < 520 ? 58 : 82;
+  const mY = Math.max(48, H / 2 - Math.max(topGap, botGap));
+  const r = Math.min(mX / Math.max(0.0001, Math.abs(c)), mY / Math.max(0.0001, Math.abs(s)));
+  let px = W / 2 + c * r, py = H / 2 + s * r;
+  px = Math.min(Math.max(px, 96), Math.max(96, W - 96));
+  py = Math.min(Math.max(py, topGap), Math.max(topGap, H - botGap));
+  /* 세로 폰은 위쪽을 대기장 패널이 차지하므로, 화살표는 패널 아래쪽 빈 곳에 둔다 */
+  if (H > W * 1.15) py = Math.min(Math.max(py, H * 0.66), Math.max(H * 0.66, H - 120));
+  /* 가로 폰은 위아래 UI가 빽빽해 화면 아래 가운데(조이스틱·발사 버튼 사이)에 둔다 */
+  else if (H < 520) py = Math.max(120, H - 74);
+  PAD_GUIDE_UI.x = px;
+  PAD_GUIDE_UI.y = py;
+  PAD_GUIDE_UI.ang = ang * 180 / Math.PI;
+  PAD_GUIDE_UI.distM = Math.round(dist);
+  el.style.left = Math.round(PAD_GUIDE_UI.x) + 'px';
+  el.style.top = Math.round(PAD_GUIDE_UI.y) + 'px';
+  if (PAD_GUIDE_UI.chev) PAD_GUIDE_UI.chev.style.transform = 'rotate(' + PAD_GUIDE_UI.ang.toFixed(1) + 'deg)';
+  const mainTxt = I18N.L('발판을 밟아 시작', 'STEP ON THE PAD');
+  const distTxt = PAD_GUIDE_UI.distM + 'm';
+  if (PAD_GUIDE_UI.main && PAD_GUIDE_UI.main.textContent !== mainTxt) PAD_GUIDE_UI.main.textContent = mainTxt;
+  if (PAD_GUIDE_UI.dist && PAD_GUIDE_UI.dist.textContent !== distTxt) PAD_GUIDE_UI.dist.textContent = distTxt;
+  if (!PAD_GUIDE_UI.on) { PAD_GUIDE_UI.on = true; el.classList.add('on'); }
 }
 
 /* v7.1 — 발판 칸막이: 솔로는 1칸마다, 다인용은 한 쌍(2칸)씩 구역을 나눈다.
@@ -37472,6 +37574,9 @@ function tutAbort() {
   G.tutCombat = null; G.god = false; freeCam = null;
   tutCardHide(); spotlightHide(); tourCaptionHide(); tutAskHide();
   try { document.body.classList.remove('tutUiTour'); } catch (e) {}
+  /* v7.42 — 튜토리얼을 중간에 그만두어도 첫 발판 안내는 한 번 받는다 */
+  try { const acc = currentAccount(); if (acc && padGuideArm(acc)) saveDB(); } catch (e) {}
+  try { renderLobby(); } catch (e) {}
   return true;
 }
 function tutFinish(skipped) {
@@ -37482,8 +37587,9 @@ function tutFinish(skipped) {
   try { document.body.classList.remove('tutUiTour'); } catch (e) {}
   if (acc) {
     acc.tutorialDone = true;
-    /* v7.37 — 훈련을 마친(건너뛴) 계정은 대기장에서 발판 안내 경로를 딱 한 번 받는다 */
-    if (acc.padGuide !== 'done') acc.padGuide = 'pending';
+    /* v7.37 — 훈련을 마친(건너뛴) 계정은 대기장에서 발판 안내 경로를 딱 한 번 받는다
+       v7.42 — 건너뛰기·중간 종료도 같은 함수로 한 번만 걸리게 모은다 */
+    padGuideArm(acc);
     if (!skipped) acc.money = Math.max(0, (Number(acc.money) || 0) + coinGain(100));   /* v7.33 — 튜토리얼 보너스 코인 50% */
     try { saveDB(); } catch (e) {}
     try { cloudSaveNow(acc); } catch (e) {}
@@ -37691,7 +37797,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.41';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.42';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -38192,7 +38298,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.41',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.42',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -39098,6 +39204,11 @@ window.__fps = {
       op: PAD_GUIDE.chevrons.length ? +(PAD_GUIDE.chevrons[0].mat.color.getHex()).toString(16) : null,
       parent: PAD_GUIDE.grp && PAD_GUIDE.grp.parent ? (PAD_GUIDE.grp.parent.name || 'noname') : null,
       bannerMap: !!(PAD_GUIDE.banner && PAD_GUIDE.banner.material && PAD_GUIDE.banner.material.map),
+      pointer: {
+        on: !!PAD_GUIDE_UI.on, dist: PAD_GUIDE_UI.distM, ang: +(PAD_GUIDE_UI.ang || 0).toFixed(1),
+        x: Math.round(PAD_GUIDE_UI.x || 0), y: Math.round(PAD_GUIDE_UI.y || 0),
+        text: PAD_GUIDE_UI.el ? String(PAD_GUIDE_UI.el.textContent || '').trim() : ''
+      },
       screen: (() => {
         const out = {};
         const pr = (o) => { if (!o) return null; const v = o.position.clone(); o.parent && o.parent.localToWorld && null; v.project(lobbyCamera); return [Math.round((v.x * 0.5 + 0.5) * window.innerWidth), Math.round((-v.y * 0.5 + 0.5) * window.innerHeight), +v.z.toFixed(3)]; };

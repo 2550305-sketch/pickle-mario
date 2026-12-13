@@ -92,10 +92,12 @@ export class Water {
     this.quality = quality;
     this.atmos = env.atmos || null;
     this.enabledReflection = quality.reflection > 0;
-    this.size = 2200;
+    this.size = 430;   // the lake only: the continent is far bigger than a puddle
     this.rtSize = quality.reflection;
 
-    const geo = new THREE.PlaneGeometry(this.size, this.size, 1, 1);
+    // a disc that only spans the basin, so no square corner of lake ever
+    // hangs over the land at the new continent scale
+    const geo = new THREE.CircleGeometry(this.size * 0.5, 64, 0, Math.PI * 2);
     geo.rotateX(-Math.PI / 2);
 
     this.uniforms = {
@@ -127,7 +129,7 @@ export class Water {
       depthWrite: true,
     });
     this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.position.y = WORLD.waterLevel;
+    this.mesh.position.set(WORLD.lake.x, WORLD.waterLevel, WORLD.lake.z);
     this.mesh.renderOrder = 5;
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
