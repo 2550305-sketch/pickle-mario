@@ -139,6 +139,7 @@ export class UI {
       el.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        if (this.onTouchPress) this.onTouchPress(action);
         if (onDown) onDown();
       });
       el.addEventListener('pointerup', (ev) => {

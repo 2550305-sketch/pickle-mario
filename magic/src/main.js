@@ -259,6 +259,7 @@ class Game {
     });
     this.input.onZoom = (dz) => { this.zoom = Math.max(0.72, Math.min(1.75, (this.zoom || 1) + dz)); };
     this.input.onStickChange = (s) => ui.updateStick(s);
+    ui.onTouchPress = (a) => this.input.press(a);
     ui.onTouchRelease = (a) => this.input.release(a);
     if (this.input.touchMode) {
       ui.setTouchMode(true);
