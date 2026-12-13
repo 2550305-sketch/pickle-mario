@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AETHERIA · UI 규격 견본 (고딕/세리프)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Hahmlet:wght@500;600;700&family=Noto+Serif+KR:wght@300;400;600;800&display=swap" />
+<style>
+  :root{
+    --ink-900:#05050a; --ink-800:#0b0d14; --slate-800:#141118; --slate-700:#191319; --slate-600:#241c12;
+    --parchment:#efe6d6; --parchment-hi:#f4e6c8; --parchment-mid:#e8d8b4; --parchment-deep:#c9b184;
+    --gold:#c9a35c; --gold-hi:#f0d29a; --gold-deep:#8a6a3a; --bronze:#a8814a;
+    --ember:#ff7a2a; --ember-deep:#c04a12; --frost:#9fd8ff; --verdant:#8aa864; --blood:#b3402e;
+    --font-display:'Cinzel','Hahmlet','Noto Serif KR','AppleMyungjo',serif;
+    --font-title:'Hahmlet','Noto Serif KR','Noto Serif SC','AppleMyungjo',serif;
+    --font-body:'Cormorant Garamond','Noto Serif KR','Gowun Batang','AppleMyungjo',serif;
+    --font-ui:'Cormorant Garamond','Noto Serif KR','AppleMyungjo',serif;
+    --font-num:'Cinzel','Cormorant Garamond',ui-serif,Georgia,serif;
+    --ui-text:#efe6d6; --ui-text-dim:#a99a84; --ui-text-mute:#8d8172;
+    --ui-gold:#c9a35c; --ui-gold-hi:#f0d29a;
+    --ui-line:rgba(201,163,92,.22); --ui-line-hi:rgba(240,210,154,.55);
+    --ui-plate:linear-gradient(180deg, rgba(26,22,24,.92), rgba(10,10,14,.96));
+    --ui-plate-warm:linear-gradient(180deg, rgba(30,23,18,.94), rgba(12,10,12,.97));
+    --ui-glow:0 0 22px rgba(255,150,60,.22);
+    --ui-shadow:0 18px 48px rgba(0,0,0,.55);
+    --r-xs:2px; --r-sm:3px; --chamfer:8px;
+    --t-fast:120ms; --t-base:180ms; --t-slow:260ms;
+    --ease:cubic-bezier(.2,.7,.2,1);
+  }
+  html[lang="zh"]{
+    --font-title:'Cinzel','Noto Serif SC','Songti SC','STSong',serif;
+    --font-body:'Cormorant Garamond','Noto Serif SC','Songti SC',serif;
+    --font-ui:'Cormorant Garamond','Noto Serif SC','Songti SC',serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+      radial-gradient(120% 70% at 50% -10%, #241407 0%, transparent 60%),
+      radial-gradient(90% 60% at 80% 110%, rgba(120,50,10,.22), transparent 60%),
+      linear-gradient(180deg,#07070c,#0b0d14 40%,#08080e);
+    color:var(--ui-text);font-family:var(--font-body);min-height:100vh;padding:28px 22px 72px;}
+  h1,h2,h3{margin:0;font-weight:600}
+  .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+  .masthead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;
+    padding-bottom:18px;border-bottom:1px solid var(--ui-line)}
+  .mark{font-family:var(--font-display);font-size:clamp(30px,5vw,52px);letter-spacing:.34em;margin-right:-.34em;
+    color:#f4e4c6;text-shadow:0 0 40px rgba(255,150,60,.28),0 2px 2px rgba(0,0,0,.6);line-height:1}
+  .sub{margin-top:8px;font-family:var(--font-title);font-size:clamp(12px,2vw,15px);letter-spacing:.46em;margin-right:-.46em;color:var(--gold)}
+  .masthead .meta{font-size:10.5px;letter-spacing:.16em;color:var(--ui-text-mute);text-align:right;line-height:1.9}
+  .langs{display:flex;gap:6px;margin-top:10px;justify-content:flex-end}
+  .langs button{font-family:var(--font-ui);min-height:32px;padding:0 14px;font-size:12px;letter-spacing:.1em;
+    color:var(--ui-text-dim);background:rgba(255,255,255,.03);border:1px solid var(--ui-line);border-radius:2px;cursor:pointer;
+    transition:all var(--t-base) var(--ease)}
+  .langs button.on{color:#ffe9c1;border-color:rgba(201,163,92,.7);background:rgba(201,163,92,.18)}
+  section{display:flex;flex-direction:column;gap:14px}
+  .secHead{display:flex;align-items:center;gap:12px;color:var(--ui-gold)}
+  .secHead b{font-family:var(--font-title);font-size:13px;letter-spacing:.24em;font-weight:600}
+  .secHead i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,163,92,.45),transparent)}
+  .secHead .dia{width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--gold)}
+
+  .plate{position:relative;background:var(--ui-plate);border:1px solid transparent;border-radius:var(--r-xs);
+    border-image:linear-gradient(180deg,rgba(240,210,154,.55),rgba(201,163,92,.18) 42%,rgba(240,210,154,.38)) 1;
+    box-shadow:var(--ui-shadow),inset 0 1px 0 rgba(255,232,196,.10),inset 0 0 44px rgba(255,140,50,.04)}
+  .plate.warm{background:var(--ui-plate-warm);border-radius:var(--r-sm)}
+  .plate::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.055;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+    background-size:160px 160px}
+  .frame{position:relative;padding:16px 20px}
+  .frame::before{content:"";position:absolute;inset:7px;pointer-events:none;border:1px solid rgba(201,163,92,.16)}
+  .frame>.c{position:absolute;width:15px;height:15px;border:1px solid var(--ui-gold);opacity:.75;pointer-events:none}
+  .c.tl{left:-1px;top:-1px;border-right:0;border-bottom:0}
+  .c.tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
+  .c.bl{left:-1px;bottom:-1px;border-right:0;border-top:0}
+  .c.br{right:-1px;bottom:-1px;border-left:0;border-top:0}
+
+  /* --- HUD --- */
+  .scene{position:relative;border-radius:2px;overflow:hidden;min-height:300px;
+    background:
+      radial-gradient(70% 50% at 30% 20%, rgba(255,196,120,.30), transparent 60%),
+      radial-gradient(60% 60% at 78% 86%, rgba(120,180,220,.16), transparent 60%),
+      linear-gradient(180deg,#1c2a33 0%,#27343a 34%,#3a3a2c 62%,#14161a 100%)}
+  .scene::after{content:"";position:absolute;inset:0;background:
+      repeating-linear-gradient(104deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px);opacity:.35;pointer-events:none}
+  .hud{position:absolute;inset:0;pointer-events:none}
+  .topbar{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .topLeft{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  .regionBox{padding:7px 12px;border-left:2px solid rgba(201,163,92,.7);
+    background:linear-gradient(180deg,rgba(14,15,22,.66),rgba(10,11,17,.55));
+    border-top:1px solid rgba(201,163,92,.2);border-right:1px solid rgba(201,163,92,.14);border-bottom:1px solid rgba(201,163,92,.14);
+    backdrop-filter:blur(8px)}
+  .regionBox b{display:block;font-family:var(--font-title);font-size:13px;letter-spacing:.14em;color:var(--gold-hi);font-weight:600}
+  .regionBox span{display:block;margin-top:2px;font-size:11px;letter-spacing:.03em;color:var(--ui-text-dim)}
+  .fpsbox{padding:5px 10px;font-size:11px;letter-spacing:.1em;color:var(--ui-text-dim);font-variant-numeric:tabular-nums;
+    background:rgba(10,11,17,.55);border:1px solid rgba(201,163,92,.18)}
+  .fpsbox b{color:var(--gold-hi);font-weight:600}
+  .icons{display:flex;gap:8px}
+  .gear{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:#d8c9ae;font-size:15px;
+    background:rgba(12,10,12,.45);border:1px solid rgba(201,163,92,.22);border-radius:2px}
+  .tracker{position:absolute;right:14px;top:96px;width:224px;padding:12px 14px;text-align:left}
+  .tracker .tk{font-size:10.5px;letter-spacing:.26em;color:var(--gold)}
+  .tracker .nm{margin-top:6px;font-family:var(--font-title);font-size:14px;color:var(--parchment);letter-spacing:.04em}
+  .tracker ul{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+  .tracker li{position:relative;padding-left:14px;font-size:11.5px;line-height:1.5;color:var(--ui-text-dim)}
+  .tracker li::before{content:"";position:absolute;left:0;top:5px;width:5px;height:5px;border:1px solid var(--bronze);transform:rotate(45deg)}
+  .tracker li.on::before{background:var(--gold);border-color:var(--gold)}
+  .tracker .pg{margin-top:9px;display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.1em;color:var(--ui-text-mute);font-variant-numeric:tabular-nums}
+  .bar{height:2px;margin-top:6px;background:rgba(201,163,92,.18);position:relative;overflow:hidden}
+  .bar i{position:absolute;inset:0 40% 0 0;background:linear-gradient(90deg,rgba(201,163,92,.5),var(--gold-hi))}
+  .magicBar{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;display:flex;gap:12px;align-items:flex-end}
+  .spell{width:64px;height:64px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+    gap:1px;padding-bottom:11px;background:linear-gradient(180deg,rgba(24,17,12,.85),rgba(10,8,8,.92));
+    border:1px solid rgba(201,163,92,.34);clip-path:polygon(0 100%,0 30%,50% 0,100% 30%,100% 100%);
+    filter:drop-shadow(0 0 1px rgba(201,163,92,.55))}
+  .spell .gl{font-size:17px;line-height:1;filter:drop-shadow(0 0 8px rgba(255,120,40,.55))}
+  .spell .lb{font-size:9px;line-height:1.2;letter-spacing:0;color:#cbbba0;max-width:58px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .spell .key{font-family:var(--font-num);font-size:9px;line-height:1.1;letter-spacing:.12em;color:#b6a68d}
+  .spell.ready{box-shadow:0 0 18px rgba(255,120,40,.20);border-color:rgba(240,210,154,.55)}
+  .prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:104px;display:flex;align-items:center;gap:8px;
+    padding:7px 16px;font-size:12.5px;letter-spacing:.08em;color:#e8d6b4;background:rgba(12,10,12,.66);
+    border:1px solid rgba(201,163,92,.35);border-radius:2px;white-space:nowrap}
+  .keycap{font-family:var(--font-num);font-size:10px;letter-spacing:.08em;padding:2px 7px;border-radius:2px;
+    color:#f0dcb6;border:1px solid rgba(168,129,74,.45);background:linear-gradient(180deg,#241c12,#15100c);
+    box-shadow:inset 0 -1px 0 rgba(0,0,0,.5)}
+
+  /* --- buttons / rows --- */
+  .rowBtns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 24px;
+    border-radius:2px;cursor:pointer;font-family:var(--font-ui);font-size:13.5px;font-weight:600;letter-spacing:.18em;
+    margin-right:-.18em;color:var(--gold-hi);background:linear-gradient(180deg,#2a1a0e,#17100c);
+    border:1px solid rgba(201,163,92,.55);box-shadow:inset 0 1px 0 rgba(255,232,196,.12),0 6px 18px rgba(0,0,0,.35);
+    transition:box-shadow var(--t-base) var(--ease),border-color var(--t-base) var(--ease),transform var(--t-fast) var(--ease)}
+  .btn:hover{border-color:rgba(240,210,154,.9);box-shadow:var(--ui-glow),inset 0 1px 0 rgba(255,232,196,.18)}
+  .btn:active{transform:translateY(1px)}
+  .btn.sec{min-height:38px;padding:0 18px;font-size:13px;color:#d9c8a8;background:transparent;border-color:rgba(201,163,92,.32);box-shadow:none}
+  .btn.ghost{min-height:36px;padding:0 12px;font-size:12.5px;font-weight:500;color:var(--ui-text-dim);background:none;border:0;box-shadow:none}
+  .btn.danger{min-height:38px;padding:0 18px;font-size:13px;color:#e7b6a8;background:transparent;border-color:rgba(179,64,46,.6);box-shadow:none}
+  .btn[disabled]{opacity:.38;cursor:default;box-shadow:none}
+
+  /* --- quest panel --- */
+  .qp{display:grid;grid-template-rows:auto auto 1fr;width:100%;max-width:880px;min-height:520px;
+    clip-path:polygon(var(--chamfer) 0,100% 0,100% calc(100% - var(--chamfer)),calc(100% - var(--chamfer)) 100%,0 100%,0 var(--chamfer))}
+  .qp .hd{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 0}
+  .qp .hd .t{display:flex;align-items:center;gap:12px;color:var(--gold)}
+  .qp .hd .t b{font-family:var(--font-title);font-size:15px;letter-spacing:.28em;margin-right:-.28em;color:var(--parchment-hi)}
+  .qp .hd .t i{display:block;width:34px;height:1px;background:linear-gradient(90deg,transparent,rgba(201,163,92,.55))}
+  .tabs{display:flex;gap:26px;padding:12px 20px 0;border-bottom:1px solid rgba(201,163,92,.16)}
+  .tabs button{appearance:none;background:none;border:0;padding:0 0 10px;cursor:pointer;font-family:var(--font-title);
+    font-size:12.5px;letter-spacing:.2em;color:var(--ui-text-mute);position:relative;margin-right:-.2em}
+  .tabs button.on{color:var(--gold-hi)}
+  .tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--gold)}
+  .qbody{display:grid;grid-template-columns:300px 1fr;min-height:0}
+  .qlist{border-right:1px solid rgba(201,163,92,.14);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+  .qitem{display:grid;grid-template-columns:16px 1fr;gap:8px;align-items:center;min-height:56px;padding:8px 10px;cursor:pointer;
+    border-left:2px solid transparent;transition:background var(--t-base) var(--ease)}
+  .qitem:hover{background:rgba(201,163,92,.07)}
+  .qitem .mk{width:8px;height:8px;border:1px solid var(--gold);transform:rotate(45deg)}
+  .qitem .mk.hollow{border-color:var(--bronze);background:none}
+  .qitem .nm{font-family:var(--font-title);font-size:13px;letter-spacing:.03em;color:var(--parchment)}
+  .qitem .st{margin-top:3px;font-size:10px;letter-spacing:.1em;color:var(--ui-text-mute)}
+  .qitem.tracked{border-left-color:var(--ember);background:linear-gradient(90deg,rgba(255,122,42,.10),transparent 60%)}
+  .qitem.tracked .st{color:#e8b48a}
+  .qdetail{padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-width:0;overflow:auto}
+  .chap{font-size:10.5px;letter-spacing:.24em;color:var(--gold)}
+  .qdetail h3{font-family:var(--font-title);font-size:22px;letter-spacing:.05em;color:var(--parchment-hi);line-height:1.3}
+  .giver{font-size:11.5px;letter-spacing:.04em;color:var(--ui-text-dim)}
+  .summary{font-size:14px;line-height:1.9;font-weight:300;color:#e3d7c2;max-width:34em}
+  .objTitle{font-size:10.5px;letter-spacing:.24em;color:var(--gold);margin-top:2px}
+  .obj{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none}
+  .obj li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--ui-text-dim)}
+  .obj li::before{content:"";flex:none;width:7px;height:7px;margin-top:6px;border:1px solid var(--bronze);transform:rotate(45deg)}
+  .obj li.done{color:var(--ui-text-mute);text-decoration:line-through;text-decoration-color:rgba(201,163,92,.4)}
+  .obj li.done::before{background:var(--gold);border-color:var(--gold);text-decoration:none}
+  .prog{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.1em;color:var(--ui-text-mute);font-variant-numeric:tabular-nums}
+  .prog .bar{flex:1;margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;font-size:11.5px;color:#e2d3b8;
+    border:1px solid rgba(201,163,92,.26);border-radius:2px;background:rgba(255,255,255,.02)}
+  .chip::before{content:"";width:5px;height:5px;background:var(--gold);transform:rotate(45deg)}
+
+  /* --- dialogue --- */
+  .dlg{width:100%;max-width:720px;padding:18px 20px 16px;position:relative}
+  .dlg .who{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+  .dlg .who b{font-family:var(--font-title);font-size:12px;letter-spacing:.28em;margin-right:-.28em;color:var(--gold)}
+  .dlg .who span{font-size:10.5px;letter-spacing:.04em;color:var(--ui-text-mute)}
+  .dlg .say{font-size:15.5px;line-height:1.95;font-weight:300;color:#eadfc9;min-height:88px;max-width:34em}
+  .dlg .opts{margin-top:14px;display:flex;flex-direction:column;gap:2px}
+  .dlg .opts button{appearance:none;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;
+    background:none;border:0;border-top:1px solid rgba(201,163,92,.10);cursor:pointer;text-align:left;
+    font-family:var(--font-body);font-size:13.5px;color:#d9c8a8;transition:all var(--t-base) var(--ease)}
+  .dlg .opts button::before{content:"";width:6px;height:6px;border:1px solid var(--bronze);transform:rotate(45deg)}
+  .dlg .opts button:hover{background:rgba(201,163,92,.10);color:#fff0d4}
+  .dlg .opts button:hover::before{background:var(--gold);border-color:var(--gold)}
+  .esc{position:absolute;right:16px;bottom:8px;font-size:10px;letter-spacing:.08em;color:#6d6459}
+
+  /* --- settings --- */
+  .set{width:100%;max-width:460px;padding:20px}
+  .set h2{font-family:var(--font-title);font-size:15px;letter-spacing:.3em;margin:-.3em 0 0;color:var(--gold-hi)}
+  .set .grp{margin-top:14px;display:flex;align-items:center;gap:10px;color:var(--gold);font-size:10.5px;letter-spacing:.26em}
+  .set .grp::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,163,92,.4),transparent)}
+  .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;
+    border-bottom:1px solid rgba(201,163,92,.10);font-size:13px;color:#cfc2ac}
+  .srow .lb{flex:1 1 auto;min-width:0;padding-right:6px}
+  .srow .lb .sub{display:block;margin-top:2px;font-size:10.5px;color:var(--ui-text-mute);letter-spacing:.02em}
+  .seg{display:flex;gap:4px}
+  .seg button{min-height:32px;padding:0 11px;font-size:11.5px;font-family:var(--font-ui);color:#b9ab95;
+    background:rgba(255,255,255,.04);border:1px solid rgba(201,163,92,.2);border-radius:2px;cursor:pointer}
+  .seg button.on{color:#ffe9c1;background:rgba(201,163,92,.2);border-color:rgba(201,163,92,.6)}
+  .sw{width:42px;height:22px;border-radius:11px;background:rgba(255,255,255,.1);border:1px solid rgba(201,163,92,.25);position:relative}
+  .sw::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;top:2px;left:2px;background:#8d8172}
+  .sw.on{background:rgba(201,163,92,.35)}
+  .sw.on::after{left:22px;background:#ffe3b0}
+  .slider{width:150px;height:2px;background:rgba(201,163,92,.28);position:relative}
+  .slider::after{content:"";position:absolute;right:34px;top:-6px;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,#ffe6b8,#b4803a);border:1px solid rgba(255,220,170,.6)}
+
+  /* --- parchment map --- */
+  .mapWrap{display:flex;gap:20px;flex-wrap:wrap}
+  .parchment{position:relative;width:min(420px,100%);aspect-ratio:1/1;color:#2a2014;border-radius:2px;
+    background:
+      radial-gradient(120% 80% at 50% -10%,rgba(255,255,255,.42),transparent 60%),
+      radial-gradient(70% 60% at 85% 95%,rgba(120,84,40,.22),transparent 70%),
+      repeating-linear-gradient(92deg,rgba(120,84,40,.045) 0 2px,transparent 2px 6px),
+      linear-gradient(168deg,#ecd9b6 0%,#ddc79c 52%,#cbb287 100%);
+    box-shadow:0 22px 60px rgba(0,0,0,.6),inset 0 0 60px rgba(90,58,22,.35),inset 0 0 6px rgba(60,38,12,.45);
+    border:1px solid rgba(201,163,92,.5)}
+  .parchment::after{content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 26px 7px rgba(70,44,16,.45);
+    background:radial-gradient(circle at 0% 0%,rgba(70,40,12,.30),transparent 18%),
+      radial-gradient(circle at 100% 0%,rgba(70,40,12,.22),transparent 16%),
+      radial-gradient(circle at 50% 100%,rgba(70,40,12,.26),transparent 22%)}
+  .parchment .ttl{position:absolute;left:0;right:0;top:12px;text-align:center;font-family:var(--font-title);
+    font-size:12px;letter-spacing:.3em;color:#3a2c18}
+  .parchment svg{position:absolute;inset:0;width:100%;height:100%}
+  .legend{position:absolute;left:14px;bottom:12px;font-size:10px;line-height:1.9;color:#3a2c18;letter-spacing:.04em}
+  .legend div{display:flex;align-items:center;gap:7px}
+  .m-main{width:8px;height:8px;background:#7d5a1e;transform:rotate(45deg)}
+  .m-sub{width:8px;height:8px;border:1px solid #7d5a1e;border-radius:50%}
+  .m-lm{width:5px;height:5px;background:#3a2c18;border-radius:50%}
+  .note{font-size:11.5px;line-height:1.9;color:var(--ui-text-mute);max-width:34em;letter-spacing:.02em}
+
+  /* --- type specimen --- */
+  .spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .specCard{padding:18px 20px}
+  .specCard .k{font-size:9.5px;letter-spacing:.2em;color:var(--ui-text-mute)}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .swatch{width:54px;height:34px;border:1px solid rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;
+    font-family:var(--font-num);font-size:8.5px;color:rgba(255,255,255,.72);padding-bottom:2px}
+  @media (max-width:760px){
+    .qbody{grid-template-columns:1fr}
+    .qlist{border-right:0;border-bottom:1px solid rgba(201,163,92,.14);max-height:196px;overflow:auto}
+    .qdetail{padding:16px}
+    .qdetail h3{font-size:19px}
+    .qp{min-height:0}
+    .tracker{display:none}
+    .scene{min-height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <div class="mark" id="wordmark">AETHERIA</div>
+      <div class="sub" id="subtitle">잿불의 서약</div>
+    </div>
+    <div class="meta">
+      UI 규격 견본 · 고딕/세리프 · docs/ui-gothic-spec.md
+      <div class="langs" id="langs"></div>
+    </div>
+  </header>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>HUD</b><i></i></div>
+    <div class="scene">
+      <div class="hud">
+        <div class="topbar">
+          <div class="topLeft">
+            <div class="fpsbox"><span>58 fps</span> · <b id="qLabel">보통</b></div>
+            <div class="regionBox"><b id="regionName"></b><span id="regionTrait"></span></div>
+          </div>
+          <div class="icons"><div class="gear">🗺</div><div class="gear">⚙</div></div>
+        </div>
+        <div class="tracker plate warm">
+          <div class="tk" id="trackLabel"></div>
+          <div class="nm" id="trackName"></div>
+          <ul><li class="on" id="trackO1"></li><li id="trackO2"></li></ul>
+          <div class="pg"><span id="trackProg"></span><span id="trackState"></span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="prompt"><span class="keycap">E</span><span id="promptText"></span></div>
+        <div class="magicBar">
+          <div class="spell ready"><div class="gl">🔥</div><div class="lb" id="s1"></div><div class="key">F</div></div>
+          <div class="spell ready"><div class="gl">☄</div><div class="lb" id="s2"></div><div class="key">Q</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>QUEST · 주 미션 / 서브 미션</b><i></i></div>
+    <div class="qp plate warm">
+      <div class="hd">
+        <div class="t"><i></i><b id="qTitle"></b><i></i></div>
+        <div class="gear">✕</div>
+      </div>
+      <div class="tabs"><button class="on" id="tabMain"></button><button id="tabSub"></button></div>
+      <div class="qbody">
+        <div class="qlist" id="qlist"></div>
+        <div class="qdetail">
+          <div class="chap" id="dChap"></div>
+          <h3 id="dTitle"></h3>
+          <div class="giver" id="dGiver"></div>
+          <div class="summary" id="dSummary"></div>
+          <div class="objTitle" id="objLabel"></div>
+          <ul class="obj" id="dObj"></ul>
+          <div class="prog"><span id="dProg"></span><div class="bar"><i style="right:60%"></i></div></div>
+          <div class="objTitle" id="rewardLabel"></div>
+          <div class="chips" id="dReward"></div>
+          <div class="rowBtns" style="margin-top:6px">
+            <button class="btn sec" id="btnTrack"></button>
+            <button class="btn ghost" id="btnAbandon"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>DIALOGUE</b><i></i></div>
+    <div class="dlg plate warm frame">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <div class="who"><b id="npcName"></b><span id="npcTitle"></span></div>
+      <div class="say" id="npcSay"></div>
+      <div class="opts">
+        <button id="opt1"></button>
+        <button id="opt2"></button>
+      </div>
+      <div class="esc" id="escHint"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>SETTINGS</b><i></i></div>
+    <div class="set plate warm frame">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <h2 id="setTitle"></h2>
+      <div class="grp" id="grpLang"></div>
+      <div class="srow">
+        <div class="lb" id="langLb"><span class="sub" id="langNote"></span></div>
+        <div class="seg" id="langSeg"></div>
+      </div>
+      <div class="grp" id="grpGfx"></div>
+      <div class="srow">
+        <div class="lb" id="qualLb"><span class="sub" id="qualNote"></span></div>
+        <div class="seg" id="qualSeg"></div>
+      </div>
+      <div class="srow"><div class="lb" id="viewLb"></div>
+        <div class="seg"><button id="v3"></button><button id="v1"></button></div>
+      </div>
+      <div class="srow"><div class="lb" id="sensLb"></div><div class="slider"></div></div>
+      <div class="srow"><div class="lb" id="subLb"></div><div class="sw on"></div></div>
+      <div class="rowBtns" style="margin-top:16px">
+        <button class="btn" style="width:100%" id="backBtn"></button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>MAP · 양피지</b><i></i></div>
+    <div class="mapWrap">
+      <div class="parchment">
+        <div class="ttl" id="mapTitle"></div>
+        <svg viewBox="0 0 420 420" aria-hidden="true">
+          <path d="M60 330 C120 290 150 250 190 214 S250 150 300 120" fill="none" stroke="#8a6a3a" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" opacity=".75"/>
+          <path d="M190 214 C210 260 250 290 292 318" fill="none" stroke="#8a6a3a" stroke-width="1.5" stroke-dasharray="1 5" opacity=".55"/>
+          <circle cx="300" cy="120" r="62" fill="rgba(60,40,14,.10)"/>
+          <g transform="translate(300 120) rotate(45)"><rect x="-4" y="-4" width="8" height="8" fill="#7d5a1e"/></g>
+          <g transform="translate(292 318)"><circle r="4.5" fill="none" stroke="#7d5a1e" stroke-width="1.4"/></g>
+          <g fill="#3a2c18">
+            <circle cx="190" cy="214" r="2.6"/><circle cx="120" cy="288" r="2.6"/><circle cx="238" cy="262" r="2.6"/>
+          </g>
+          <g font-family="Georgia, serif" font-size="9.5" fill="#3a2c18" opacity=".85">
+            <text x="196" y="210" id="lm1"></text>
+            <text x="126" y="284" id="lm2"></text>
+            <text x="244" y="258" id="lm3"></text>
+          </g>
+          <g transform="translate(46 62)" stroke="#5a4522" fill="none" opacity=".8">
+            <circle r="16" stroke-width="1"/><path d="M0 -13 L0 13 M-13 0 L13 0" stroke-width="1"/>
+            <path d="M0 -13 L3.5 -4 L0 0 L-3.5 -4 Z" fill="#5a4522" stroke="none"/>
+          </g>
+        </svg>
+        <div class="legend">
+          <div><span class="m-main"></span><span id="lgMain"></span></div>
+          <div><span class="m-sub"></span><span id="lgSub"></span></div>
+          <div><span class="m-lm"></span><span id="lgLm"></span></div>
+        </div>
+      </div>
+      <div class="note" id="mapNote"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="secHead"><span class="dia"></span><b>BUTTONS · TYPE · COLOR</b><i></i></div>
+    <div class="rowBtns">
+      <button class="btn" id="bPrimary"></button>
+      <button class="btn sec" id="bSec"></button>
+      <button class="btn ghost" id="bGhost"></button>
+      <button class="btn danger" id="bDanger"></button>
+      <button class="btn sec" disabled id="bDisabled"></button>
+      <span class="keycap">WASD</span><span class="keycap">Shift</span><span class="keycap">Esc</span>
+    </div>
+    <div class="spec">
+      <div class="specCard plate"><div class="k">DISPLAY · CINZEL</div>
+        <div style="font-family:var(--font-display);font-size:26px;letter-spacing:.18em;margin-top:8px;color:#f4e4c6">AETHERIA</div>
+        <div style="font-family:var(--font-title);font-size:17px;letter-spacing:.06em;margin-top:10px;color:var(--gold-hi)" id="typeH">잿불의 서약</div>
+        <div style="font-family:var(--font-body);font-size:13px;line-height:1.9;margin-top:8px;color:var(--ui-text-dim)" id="typeBody"></div>
+      </div>
+      <div class="specCard plate"><div class="k">PALETTE</div>
+        <div class="swatches">
+          <div class="swatch" style="background:#05050a">05050a</div>
+          <div class="swatch" style="background:#0b0d14">0b0d14</div>
+          <div class="swatch" style="background:#141118">141118</div>
+          <div class="swatch" style="background:#241c12">241c12</div>
+          <div class="swatch" style="background:#c9a35c;color:#1a1208">c9a35c</div>
+          <div class="swatch" style="background:#f0d29a;color:#1a1208">f0d29a</div>
+          <div class="swatch" style="background:#ff7a2a;color:#1a1208">ff7a2a</div>
+          <div class="swatch" style="background:#8aa864;color:#0b0d14">8aa864</div>
+          <div class="swatch" style="background:#efe6d6;color:#2a2014">efe6d6</div>
+          <div class="swatch" style="background:#c9b184;color:#2a2014">c9b184</div>
+        </div>
+        <div class="k" style="margin-top:12px">대비 실측 · 본문 15.68:1 · 금 8.20:1 · 보조 7.06:1</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+const LOCALES = ['ko','en','zh'];
+const SUB_IDS = ['secretRecipe','pavilionBell','mountainOffering','sporeLantern','worldTreeRoots','stoneWallAsh'];
+let doc, locale = 'ko';
+const t = (k, v) => {
+  let s = doc?.strings?.[locale]?.[k] ?? doc?.strings?.ko?.[k] ?? k;
+  return v ? s.replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '') : s;
+};
+const $ = id => document.getElementById(id);
+
+function paint() {
+  document.documentElement.lang = locale;
+  $('subtitle').textContent = t('app.subtitle');
+  $('qLabel').textContent = t('quality.medium');
+  $('regionName').textContent = t('region.mushroom.name');
+  $('regionTrait').textContent = t('region.mushroom.trait');
+  $('s1').textContent = t('skill.fire');
+  $('s2').textContent = t('skill.meteor');
+  $('promptText').textContent = t('npc.prompt').replace('E · ','');
+  $('trackLabel').textContent = t('quest.tab.sub');
+  $('trackName').textContent = t('sub.secretRecipe.title');
+  $('trackO1').textContent = t('sub.secretRecipe.objective1');
+  $('trackO2').textContent = t('sub.secretRecipe.objective2');
+  $('trackProg').textContent = t('quest.progress', { done: 2, total: 3 });
+  $('trackState').textContent = t('quest.tracked');
+
+  $('qTitle').textContent = t('quest.title');
+  $('tabMain').textContent = t('quest.tab.main');
+  $('tabSub').textContent = t('quest.tab.sub');
+  $('objLabel').textContent = t('quest.objective');
+  $('rewardLabel').textContent = t('quest.reward');
+  $('btnTrack').textContent = t('quest.track');
+  $('btnAbandon').textContent = t('quest.abandon');
+  $('escHint').textContent = t('menu.escHint');
+
+  // quest list: chapters as main missions, subs as side missions
+  const list = $('qlist'); list.innerHTML = '';
+  const rows = [
+    { title: t('chapter.1.title'), state: t('quest.state.turnedIn'), main: true },
+    { title: t('chapter.2.title'), state: t('quest.state.active'), main: true, tracked: true },
+    { title: t('chapter.3.title'), state: t('quest.state.locked'), main: true },
+    ...SUB_IDS.map((id, i) => ({
+      title: t('sub.' + id + '.title'),
+      state: i === 0 ? t('quest.state.active') : i < 3 ? t('quest.state.available') : t('quest.state.locked'),
+      main: false, tracked: i === 0,
+    })),
+  ];
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'qitem' + (r.tracked ? ' tracked' : '');
+    d.innerHTML = `<span class="mk${r.main ? '' : ' hollow'}"></span><div><div class="nm"></div><div class="st"></div></div>`;
+    d.querySelector('.nm').textContent = r.title;
+    d.querySelector('.st').textContent = r.state;
+    list.appendChild(d);
+  }
+
+  // detail = secret recipe
+  const k = 'sub.secretRecipe.';
+  $('dChap').textContent = t('chapter.label') + ' 2 · ' + t('chapter.2.title');
+  $('dTitle').textContent = t(k + 'title');
+  $('dGiver').textContent = t(k + 'giver') + ' · ' + t(k + 'place');
+  $('dSummary').textContent = t(k + 'summary');
+  const obj = $('dObj'); obj.innerHTML = '';
+  [1, 2, 3].forEach(n => {
+    const li = document.createElement('li');
+    li.textContent = t(k + 'objective' + n);
+    if (n === 1) li.className = 'done';
+    obj.appendChild(li);
+  });
+  $('dProg').textContent = t('quest.progress', { done: 1, total: 3 });
+  const chips = $('dReward'); chips.innerHTML = '';
+  [1, 2].forEach(n => {
+    const s = document.createElement('span'); s.className = 'chip';
+    s.textContent = t(k + 'reward' + n); chips.appendChild(s);
+  });
+
+  // dialogue
+  $('npcName').textContent = t('npc.grandmother.name');
+  $('npcTitle').textContent = t('npc.grandmother.title');
+  $('npcSay').textContent = t('sub.secretRecipe.dialogue.start1') + ' ' + t('sub.secretRecipe.dialogue.start3');
+  $('opt1').textContent = t('quest.accept');
+  $('opt2').textContent = t('quest.decline');
+
+  // settings
+  $('setTitle').textContent = t('settings.title');
+  $('grpLang').textContent = t('settings.section.language');
+  $('langLb').firstChild.textContent = t('settings.language');
+  $('langNote').textContent = t('settings.language.note');
+  $('grpGfx').textContent = t('settings.section.graphics');
+  $('qualLb').firstChild.textContent = t('settings.quality');
+  $('qualNote').textContent = t('settings.quality.note');
+  $('viewLb').textContent = t('settings.view');
+  $('v3').textContent = t('settings.view.third');
+  $('v1').textContent = t('settings.view.first');
+  $('sensLb').textContent = t('settings.sensitivity');
+  $('subLb').textContent = t('settings.subtitles');
+  $('backBtn').textContent = t('settings.back');
+
+  const langSeg = $('langSeg'); langSeg.innerHTML = '';
+  for (const l of LOCALES) {
+    const b = document.createElement('button');
+    b.textContent = t('lang.name.' + l); b.className = l === locale ? 'on' : '';
+    b.addEventListener('click', () => setLocale(l));
+    langSeg.appendChild(b);
+  }
+  const qualSeg = $('qualSeg'); qualSeg.innerHTML = '';
+  for (const q of ['auto', 'low', 'medium', 'high']) {
+    const b = document.createElement('button');
+    b.textContent = t('quality.' + q); b.className = q === 'medium' ? 'on' : '';
+    qualSeg.appendChild(b);
+  }
+
+  // map
+  $('mapTitle').textContent = t('map.title');
+  $('lgMain').textContent = t('quest.marker.main') + ' · ' + t('quest.main');
+  $('lgSub').textContent = t('quest.marker.sub') + ' · ' + t('quest.sub');
+  $('mapNote').textContent = t('landmark.discovered', { name: t('landmark.jangdokdae.name') })
+    + ' — ' + t('landmark.jangdokdae.sub') + ' · ' + t('map.hint');
+  $('lm1').textContent = t('landmark.jangdokdae.name');
+  $('lm2').textContent = t('landmark.sansindang.name');
+  $('lm3').textContent = t('landmark.pavilion.name');
+
+  // specimen
+  $('bPrimary').textContent = t('app.boot.enter');
+  $('bSec').textContent = t('quest.turnIn');
+  $('bGhost').textContent = t('quest.untrack');
+  $('bDanger').textContent = t('quest.abandon');
+  $('bDisabled').textContent = t('quest.state.locked');
+  $('typeH').textContent = t('sub.secretRecipe.title');
+  $('typeBody').textContent = t('sub.secretRecipe.dialogue.done2');
+
+  document.querySelectorAll('#langs').forEach(el => {
+    el.innerHTML = '';
+    for (const l of LOCALES) {
+      const b = document.createElement('button');
+      b.textContent = t('lang.name.' + l); b.className = l === locale ? 'on' : '';
+      b.addEventListener('click', () => setLocale(l));
+      el.appendChild(b);
+    }
+  });
+}
+
+function setLocale(l) { locale = l; paint(); }
+
+try {
+  doc = await (await fetch('./i18n-ko-en-zh.json')).json();
+  const saved = new URLSearchParams(location.search).get('lang');
+  locale = LOCALES.includes(saved) ? saved : 'ko';
+  paint();
+  document.body.dataset.ready = '1';
+} catch (e) {
+  console.error('i18n load failed', e);
+}
+</script>
+</body>
+</html>
