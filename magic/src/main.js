@@ -21,6 +21,9 @@ import { WorldMap } from './map.js';
 import { Cinematic } from './cinematic.js';
 import { ShadowCascades } from './shadow.js';
 import { Atmosphere, patchScene } from './atmos.js';
+import { Quests } from './quests.js';
+import { WindAltar } from './windaltar.js';
+import { initI18n, t, onLocale } from './i18n.js';
 
 const TIERS = {
   low: {
@@ -35,6 +38,7 @@ const TIERS = {
     windStrength: 0.9, cloakCols: 6, cloakRows: 10, clothIterations: 2,
     hairStrands: 11, hairSegs: 4, shadow: true, lodCells: [24, 16, 8, 4], farRings: 58, bgCells: 5, scatterCull: 420,
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
+    wingTier: 'low', wingFeathers: 4, wingSparks: 42, footSparks: 52, windMotes: 70,
   },
   medium: {
     label: '보통', grass: 30000, grassCards: 2, grassNearRadius: 16, grassNearPitch: 0.185,
@@ -48,6 +52,7 @@ const TIERS = {
     windStrength: 1.0, cloakCols: 9, cloakRows: 14, clothIterations: 3,
     hairStrands: 26, hairSegs: 6, shadow: true, lodCells: [32, 20, 10, 5], farRings: 78, bgCells: 6, scatterCull: 600,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
+    wingTier: 'medium', wingFeathers: 5, wingSparks: 72, footSparks: 92, windMotes: 130,
   },
   high: {
     label: '높음', grass: 36000, grassCards: 3, grassNearRadius: 18, grassNearPitch: 0.175,
@@ -61,6 +66,7 @@ const TIERS = {
     windStrength: 1.1, cloakCols: 12, cloakRows: 18, clothIterations: 4,
     hairStrands: 46, hairSegs: 8, shadow: true, lodCells: [40, 24, 12, 5], farRings: 104, bgCells: 8, scatterCull: 1050,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
+    wingTier: 'high', wingFeathers: 6, wingSparks: 110, footSparks: 140, windMotes: 200,
   },
 };
 
@@ -124,9 +130,14 @@ class Game {
   async boot() {
     const ui = this.ui;
     const canvas = this.canvas;
+    await initI18n();
+    onLocale(() => this.ui.applyLocale());
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
       stencil: false, depth: true, alpha: false,
+      // ?preserve=1 keeps the drawing buffer readable so screenshots and
+      // verification captures always see the last frame
+      preserveDrawingBuffer: new URLSearchParams(location.search).get('preserve') === '1',
     });
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -213,16 +224,22 @@ class Game {
     this.player = new Player(this.scene, field, this.tier);
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
+    this.altar = new WindAltar(this.scene, field, this.tier);
+    this.quests = new Quests();
+    this.player.glideUnlocked = this.quests.glide;
+    this.wireQuests();
     this.magic.onImpact = (pos, big) => {
       const r = regionAt(pos.x, pos.z);
       if (r.key === 'forest' && (this.magic.wildfires.length < 26)) this.magic.spreadFire(pos, big ? 1.4 : 1);
       // the blast front rolls over the mage: cape and hair take the hit
       if (this.player) this.player.blast(pos, big ? 3.4 : 1.25);
+      this.magicHitRunes(pos, big);
     };
 
     ui.progress(0.92, '지도를 그리는 중…');
     await nextFrame();
     this.map = new WorldMap(field, this.roads, this.landmarks, this.ui);
+    this.map.setQuests(this.quests);
     this.cinematic = new Cinematic(this.ui, this.map, this);
     this.ui.onMapClosed = () => {};
 
@@ -265,13 +282,19 @@ class Game {
     this.atmosMatCount = patchScene(this.scene, this.atmos);
 
     // warm up shaders so the first frames do not hitch
+    if (this.player && this.player.wings) this.player.wings.warm();
     try { renderer.compile(this.scene, this.camera); } catch (e) { /* ignore */ }
+    if (this.player && this.player.wings) this.player.wings.unwarm();
+    // three's validateProgram probe reports spurious VALIDATE_STATUS failures on
+    // software rasterisers (empty info log, GL_NO_ERROR); everything is compiled
+    // and checked above, so the debug probe is off for play
+    renderer.debug.checkShaderErrors = false;
     ui.progress(1, '대륙이 눈을 뜨기를 기다립니다.');
     ui.setQualityLabel(this.tierName);
     ui.setQualityButtons('auto');
     ui.ready(this.input.touchMode
-      ? '왼쪽 조이스틱 이동 · 오른쪽 드래그 시점 · 버튼으로 점프·화염구·메테오'
-      : '이동 WASD · 시점 마우스 · 달리기 Shift · 점프/활공 Space · 화염구 F · 메테오 Q');
+      ? '왼쪽 조이스틱 이동 · 오른쪽 드래그 시점 · 버튼으로 점프·화염구·메테오 · 공중에서 점프 버튼으로 활공'
+      : '이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 화염구 F · 메테오 Q · 임무 J');
     this.booting = false;
     this.readyToStart = true;
 
@@ -288,6 +311,8 @@ class Game {
     this.ui.setViewLabel(this.viewMode);
     this.camRig.shiftLock = this.shiftLock;
     this.ui.setLock(this.shiftLock);
+    this.ui.applyLocale();
+    this.onQuestChange(this.quests.snapshot());
 
     ui.onStart = () => this.start();
     this.loop = this.loop.bind(this);
@@ -359,7 +384,7 @@ class Game {
       this.saveSettings({ sens: v });
     };
     ui.onEscape = () => ui.openSettings();
-    ui.onTalk = () => this.talkToNPC();
+    ui.onTalk = () => this.interact();
     ui.onMap = () => this.toggleMap();
   }
 
@@ -488,6 +513,8 @@ class Game {
     if (!this.npc) return;
     const first = this.npc.interact();
     if (!first) return;
+    // the first lesson of the chapter is simply this conversation
+    if (this.quests) this.quests.noteTalk();
     this.ui.openDialog();
     const show = (node) => {
       if (!node) { this.ui.closeDialog(); return; }
@@ -498,6 +525,139 @@ class Game {
       });
     };
     show(first);
+  }
+
+  // ---------------------------------------------------------- quest wiring
+  wireQuests() {
+    const q = this.quests;
+    if (this.npc) this.npc.quests = q;
+    this.player.onGlideLocked = () => {
+      this.ui.hint(t('glide.locked'), 4600);
+      this.updateGlideHud(true);
+    };
+    q.on('change', (snap) => this.onQuestChange(snap));
+    q.on('objective', (o) => {
+      this.ui.hint(t('quest.objectiveDone', { name: t(o.key) }), 3400);
+    });
+    q.on('complete', () => this.playGlideUnlock());
+    this.altar.setReady(q.readyForTrial || q.done);
+    this._prevReady = q.readyForTrial;
+  }
+
+  onQuestChange(snap) {
+    const ready = !!(snap && snap.ready);
+    this.ui.renderQuests(snap);
+    this.ui.applyTracker(snap);
+    this.ui.setGlideState(!!(snap && snap.glide), this.player ? this.player.glideDeployed : false);
+    if (this.altar) this.altar.setReady(ready || !!(snap && snap.done));
+    if (this._prevReady === false && ready && !(snap && snap.done)) {
+      this.ui.showToast(t('quest.trialOpen'), t('landmark.altar.name'), 4400);
+    }
+    this._prevReady = ready;
+    this._glideHudKey = null;
+    this.updateGlideHud(true);
+  }
+
+  updateGlideHud(force = false) {
+    if (!this.quests || !this.player) return;
+    const key = (this.quests.glide ? '1' : '0') + (this.player.glideDeployed ? '1' : '0');
+    if (!force && key === this._glideHudKey) return;
+    this._glideHudKey = key;
+    this.ui.setGlideState(this.quests.glide, this.player.glideDeployed);
+  }
+
+  showSealedHint(force = false) {
+    if (!force && this._sealedAt !== undefined && this.time - this._sealedAt < 5) return;
+    this._sealedAt = this.time;
+    this.ui.hint(t('quest.trialSealed'), 4800);
+  }
+
+  // a fireball or a meteor found the braziers
+  magicHitRunes(pos, big) {
+    if (!this.altar || !this.quests) return;
+    const radius = big ? 6.0 : 3.0;
+    const unlit = this.altar.runes.filter((r) => !r.lit && r.pos.distanceTo(pos) < radius);
+    if (!unlit.length) return;
+    if (!this.quests.readyForTrial) { this.showSealedHint(); return; }
+    const n = this.altar.blastAt(pos, radius);
+    if (n > 0) this.onRunesLit(this.altar.litCount);
+  }
+
+  lightAltarRune(index) {
+    if (!this.altar) return;
+    if (!this.altar.lightRune(index)) return;
+    this.onRunesLit(this.altar.litCount);
+  }
+
+  onRunesLit(lit) {
+    this.camRig.addShake(0.12);
+    this.ui.pulse();
+    this.ui.hint(t('quest.trialLit', { done: lit, total: 3 }), 2400);
+    if (lit >= 3) this.ui.showToast(t('quest.trialDone'), t('landmark.altar.sub'), 3000);
+    if (this.quests) this.quests.noteAltar(lit);
+  }
+
+  // the trial is done: letterbox, the seal breaks, the wings open
+  playGlideUnlock() {
+    if (this._glideShown) return;
+    this._glideShown = true;
+    const cin = this.cinematic;
+    const c1 = t('glide.unlock.caption1');
+    const c2 = t('glide.unlock.caption2');
+    this.player.glideUnlocked = true;
+    this.player.showcaseWings = true;
+    this.altar.bless();
+    this.camRig.addShake(0.25);
+    const finish = () => {
+      if (this._glideDone) return;
+      this._glideDone = true;
+      this.player.showcaseWings = false;
+      cin.end();
+      this.ui.showToast(t('quest.unlocked', { name: t('glide.unlock.title') }), c2, 5200);
+      this.ui.hint(t('glide.deployed'), 6400);
+      this.updateGlideHud(true);
+    };
+    cin.begin();
+    cin.caption(c1, t('landmark.altar.sub'));
+    cin.later(() => cin.caption(c2, t('glide.unlock.title')), 1900);
+    cin.later(finish, 4500);
+    cin._finish = finish;
+  }
+
+  // the keeper's prompt and the rune prompt share one line: whoever is closer
+  updateNpcAndTrial(dt) {
+    const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
+    const npcNear = this.npc
+      ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
+      : false;
+    if (this.npc) {
+      this.npc.suppressPrompt = !!(rune && !npcNear);
+      this.npc.update(dt, this.player, this.ui, this.camRig);
+    }
+    if (!rune || npcNear) return;
+    if (this.ui.dialogOpen || (this.cinematic && this.cinematic.active)) return;
+    const lit = this.altar.runes[rune.index].lit;
+    if (lit) { this.ui.showPrompt(null); return; }
+    const key = this.quests && this.quests.readyForTrial ? 'glide.trial.prompt' : 'glide.trial.promptSealed';
+    this.ui.showPrompt(t(key), t('glide.trial.interact'));
+  }
+
+  // the E key: a wind rune if one is under the crosshair, otherwise the keeper
+  interact() {
+    if (this.altar && this.quests) {
+      const near = this.altar.nearestRune(this.player.pos, 3.8);
+      const npcNear = this.npc
+        ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
+        : false;
+      if (near && !npcNear) {
+        const rune = this.altar.runes[near.index];
+        if (rune.lit) { this.ui.hint(t('quest.trialLit', { done: this.altar.litCount, total: 3 }), 2000); return; }
+        if (!this.quests.readyForTrial) { this.showSealedHint(true); return; }
+        this.lightAltarRune(near.index);
+        return;
+      }
+    }
+    this.talkToNPC();
   }
 
   loop(now) {
@@ -531,12 +691,13 @@ class Game {
       this.grass.update(dt, this.camera, this.player.pos);
       this.terrain.update(this.camera.position.x, this.camera.position.z);
       this.water.update(dt, this.camera, this.env());
+      if (this.altar) this.altar.update(dt, this.player.pos);
       this.renderFrame();
       this.trackFps(dt);
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.cinematicLock === true;
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true;
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -601,8 +762,11 @@ class Game {
     this.water.update(dt, this.camera, this.env());
     if (this.post) this.post.exposure = 1.12 + (this.sky.nightMix || 0) * 0.55;
     if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
-    if (this.npc) this.npc.update(dt, this.player, this.ui, this.camRig);
+    if (this.quests) this.quests.update(dt, this.player);
+    if (this.altar) this.altar.update(dt, this.player.pos);
+    this.updateNpcAndTrial(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
+    this.updateGlideHud();
     this.renderFrame();
     this.trackFps(dt);
     this.input.endFrame();
@@ -779,6 +943,17 @@ window.__magic = {
     onGround: game.player?.onGround,
     swimming: game.player?.swimming,
     gliding: game.player?.gliding,
+    glideUnlocked: game.player?.glideUnlocked,
+    glideDeployed: game.player?.glideDeployed,
+    wings: game.player && game.player.wings ? {
+      open: +game.player.wings.open.toFixed(2),
+      feathers: game.player.wings.wings.length,
+    } : null,
+    quests: game.quests ? {
+      glide: game.quests.glide, done: game.quests.done,
+      ready: game.quests.readyForTrial, objectives: { ...game.quests.objectives },
+    } : null,
+    altar: game.altar ? game.altar.snapshot() : null,
     drawCalls: game.lastInfo?.calls,
     triangles: game.lastInfo?.tris,
     info: game.lastInfo,
@@ -824,6 +999,75 @@ window.__magic = {
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
   look: (yaw, pitch) => { game.camRig.yaw = yaw; game.camRig.pitch = pitch; },
   talk: () => game.talkToNPC(),
+  interact: () => game.interact(),
+  lightRune: (i) => game.lightAltarRune(i),
+  altar: () => game.altar && game.altar.snapshot(),
+  quests: () => game.quests && game.quests.snapshot(),
+  questState: () => game.quests && ({
+    ...game.quests.objectives, ready: game.quests.readyForTrial,
+    done: game.quests.done, glide: game.quests.glide,
+  }),
+  questReset: () => {
+    if (!game.quests) return;
+    game.quests.reset();
+    game._glideShown = false; game._glideDone = false; game._glideHudKey = null;
+    if (game.player) { game.player.glideUnlocked = false; game.player.glideDeployed = false; game.player.castFireballSeen = false; }
+    if (game.altar) {
+      game.altar.resetTrial();
+      game.altar.setReady(game.quests.readyForTrial);
+    }
+  },
+  questOpen: (tab) => { if (tab) game.ui.questTab = tab; game.ui.openQuests(); },
+  questClose: () => game.ui.closeQuests(),
+  t: (key, vars) => t(key, vars),
+  locale: (l) => { game.ui.el.langSeg.querySelector(`[data-l="${l}"]`)?.click(); },
+  // teleport onto a wind rune so the trial can be played by hand in a test
+  runeAt: (i) => {
+    if (!game.altar) return;
+    const r = game.altar.runes[i];
+    game.player.pos.set(r.pos.x, game.field.sample(r.pos.x, r.pos.z) + 0.1, r.pos.z);
+    game.player.vel.set(0, 0, 0);
+    game.player.onGround = true;
+  },
+  // deterministic glide harness: no rendering, fixed 60 Hz steps
+  glideTest: (opts = {}) => {
+    const g = game, p = g.player, field = g.field, T = window.__magic.THREE;
+    const x = opts.x !== undefined ? opts.x : 60;
+    const z = opts.z !== undefined ? opts.z : 200;
+    p.pos.set(x, field.sample(x, z) + (opts.height !== undefined ? opts.height : 120), z);
+    p.vel.set(0, 0, 0);
+    p.onGround = false;
+    p.glideDeployed = false;
+    p.wings.setDeployed(false);
+    p.wings.open = 0;
+    p.lockCooldown = 0;
+    if (opts.unlock !== undefined) p.glideUnlocked = !!opts.unlock;
+    if (opts.pitch !== undefined) g.camRig.pitch = opts.pitch;
+    const presses = new Set(opts.pressAt || [6]);
+    const inp = {
+      move: { x: 0, z: opts.forward === false ? 0 : -1 }, sprint: !!opts.boost,
+      jumpPressed: false, jumpHeld: false, lookDelta: new T.Vector2(), looking: false,
+    };
+    const dt = 1 / 60;
+    const frames = opts.frames || 120;
+    const startY = p.pos.y;
+    let deployedAt = null, retractedAt = null, minVy = 0, maxSpeed = 0;
+    for (let i = 0; i < frames; i++) {
+      inp.jumpPressed = presses.has(i);
+      p.update(dt, inp, g.camRig);
+      if (p.glideDeployed && deployedAt === null) deployedAt = i;
+      if (!p.glideDeployed && deployedAt !== null && retractedAt === null) retractedAt = i;
+      minVy = Math.min(minVy, p.vel.y);
+      maxSpeed = Math.max(maxSpeed, Math.hypot(p.vel.x, p.vel.z));
+    }
+    return {
+      unlocked: p.glideUnlocked, deployed: p.glideDeployed,
+      deployedAt, retractedAt,
+      fell: +(startY - p.pos.y).toFixed(2), vy: +p.vel.y.toFixed(2), maxFall: +minVy.toFixed(2),
+      speed: +maxSpeed.toFixed(2), wingOpen: +p.wings.open.toFixed(2),
+      onGround: p.onGround, hint: (document.getElementById('hint') || {}).textContent || '',
+    };
+  },
   map: (on) => { if (on === undefined) game.toggleMap(); else if (on) { if (!game.map.isOpen) game.toggleMap(); } else if (game.map.isOpen) game.map.close(); },
   discover: (id) => { game.map.discover(id, true); game.cinematic.playDiscovery(id); },
   view: (v) => game.setView(v),

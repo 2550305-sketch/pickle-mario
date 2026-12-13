@@ -249,6 +249,8 @@ export function createScatter(field, quality, roads) {
       if (onRoad > 0.15) continue;
       const dSpawn = Math.hypot(jx - WORLD.spawn.x, jz - WORLD.spawn.z);
       if (dSpawn < 26) continue;
+      // the wind altar keeps its stone ring clear of woods and boulders
+      if (Math.hypot(jx - 120, jz + 8) < 15) continue;
       biomeWeights(jx, jz, bw);
       const forest = noise2(jx * 0.0042 + 3.1, jz * 0.0042 - 8.8) * 0.5 + 0.5;
       const nearLake = Math.hypot(jx - WORLD.lake.x, jz - WORLD.lake.z);

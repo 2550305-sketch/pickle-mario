@@ -7,6 +7,7 @@ import { speedFactor } from './traits.js';
 import { wind } from './wind.js';
 import { CloakCloth } from './cloth.js';
 import { Hair } from './hair.js';
+import { EtherWings } from './wings.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const dampen = (dt, k) => 1 - Math.exp(-k * dt);
@@ -22,6 +23,11 @@ export class Player {
     this.onGround = true;
     this.swimming = false;
     this.gliding = false;
+    this.glideUnlocked = false;   // opened by the wind altar trial
+    this.glideDeployed = false;   // wings out right now
+    this.glideTime = 0;
+    this.lockCooldown = 0;
+    this.onGlideLocked = null;
     this.speed = 0;
     this.animTime = 0;
     this.castTimer = 0;
@@ -64,6 +70,10 @@ export class Player {
     });
     this.prevVel = new THREE.Vector3();
     this.airLocal = new THREE.Vector3();
+
+    // the ether wings ride on the shoulder blades: folded until the altar trial
+    // is done, then they open in the air instead of the old parachute
+    this.wings = new EtherWings(this.rig.spine, this.root, quality);
 
     // staff in the right hand
     const staff = new THREE.Group();
@@ -139,6 +149,58 @@ export class Player {
       this.hair.segs = quality.hairSegs;
       this.hair.build();
     }
+    if (this.wings) this.wings.applyQuality(quality);
+  }
+
+  // ------------------------------------------------------------- glide
+  deployGlide() {
+    this.glideDeployed = true;
+    this.glideTime = 0;
+    // the wings catch the air: a short lift instead of a dead drop
+    if (this.vel.y < -1.2) this.vel.y = -1.2;
+    this.wings.setDeployed(true);
+  }
+
+  retractGlide(reason = 'manual') {
+    if (!this.glideDeployed) return;
+    this.glideDeployed = false;
+    this.wings.setDeployed(false);
+    this.glideRetractReason = reason;
+  }
+
+  refuseGlide() {
+    if (this.lockCooldown > 0) return;
+    this.lockCooldown = 2.2;
+    this.wings.showSeal();
+    if (this.onGlideLocked) this.onGlideLocked();
+  }
+
+  stepGlide(dt, input, camera, wx, wz, wl, groundY) {
+    const pitch = camera && typeof camera.pitch === 'number' ? camera.pitch : 0;
+    // the resting chase camera already looks a little down: level flight is that
+    // pitch, looking further down dives and gathers speed, looking up floats
+    const dive = Math.max(-1, Math.min(1, (pitch - 0.26) * 1.6));
+    const boost = !!input.sprint;
+    const want = (boost ? 23.5 : 15.5) * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
+    if (wl > 0.05) {
+      const k = Math.min(1, 3.4 * dt);
+      this.vel.x += (wx * want - this.vel.x) * k;
+      this.vel.z += (wz * want - this.vel.z) * k;
+    } else {
+      // no stick input: keep flying the line, bleeding a little speed
+      const sp = Math.hypot(this.vel.x, this.vel.z);
+      const dx = sp > 0.2 ? this.vel.x / sp : Math.sin(this.yaw);
+      const dz = sp > 0.2 ? this.vel.z / sp : Math.cos(this.yaw);
+      const keep = Math.max(10.5, sp - 2.4 * dt);
+      this.vel.x = dx * keep;
+      this.vel.z = dz * keep;
+    }
+    // no climbing under the wings: the air only slows the fall
+    const targetVy = Math.min(-0.6, -2.1 - dive * 4.8 - (boost ? 0.4 : 0));
+    this.vel.y += (targetVy - this.vel.y) * Math.min(1, 2.6 * dt);
+    // do not let the last two metres turn into a slam
+    if (this.pos.y - groundY < 2.2 && this.vel.y < -2.4) this.vel.y = -2.4;
+    this.glideTime += dt;
   }
 
   // a spell went off: throw the cloth and the hair back from the front
@@ -154,6 +216,8 @@ export class Player {
     air.copy(wind.vec3).addScaledVector(this.vel, -1);
     const heat = this.castTimer > 0 ? Math.min(1, this.castTimer / 0.3) : 0;
     const land = this.landTimer > 0 ? Math.min(1, this.landTimer / 0.22) : 0;
+    // under the wings the air is pushed down past the body and lifts the cloth
+    if (this.glideDeployed) air.y += 2.2;
     const ctx = {
       air, heat, land,
       field: this.field,
@@ -194,32 +258,37 @@ export class Player {
 
     const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1);
     const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1);
-    this.vel.x += (targetVX - this.vel.x) * Math.min(1, accel * dt);
-    this.vel.z += (targetVZ - this.vel.z) * Math.min(1, accel * dt);
+    // under the wings the glide model owns the horizontal velocity
+    if (!this.glideDeployed) {
+      this.vel.x += (targetVX - this.vel.x) * Math.min(1, accel * dt);
+      this.vel.z += (targetVZ - this.vel.z) * Math.min(1, accel * dt);
+    }
 
     const groundY = field.sample(this.pos.x, this.pos.z);
     if (this.swimming) {
       const floatY = WORLD.waterLevel - 0.32 + Math.sin(this.animTime * 2.1) * 0.03;
       this.vel.y += (floatY - this.pos.y) * 9 * dt - this.vel.y * 3 * dt;
+      this.glideDeployed = false;
       this.gliding = false;
     } else {
-      this.vel.y -= 24 * dt;
-      if (input.jumpPressed && this.onGround) {
-        this.vel.y = 8.4;
-        this.onGround = false;
-      }
-      const wantGlide = input.jumpHeld && !this.onGround && this.vel.y < 1.0 && (this.pos.y - groundY) > 2.4;
-      this.gliding = wantGlide;
-      if (this.gliding) {
-        this.vel.y = Math.max(this.vel.y - 24 * dt, -3.4);
-        this.vel.y = lerp(this.vel.y, -2.3, Math.min(1, 2.6 * dt));
-        if (wl > 0.05) {
-          this.vel.x += wx * 9 * dt;
-          this.vel.z += wz * 9 * dt;
-          const sp = Math.hypot(this.vel.x, this.vel.z);
-          if (sp > 14) { this.vel.x *= 14 / sp; this.vel.z *= 14 / sp; }
+      if (!this.glideDeployed) this.vel.y -= 24 * dt;
+      if (input.jumpPressed) {
+        if (this.onGround) {
+          this.vel.y = 8.4;
+          this.onGround = false;
+        } else if (this.glideDeployed) {
+          // a second press folds the wings again
+          this.retractGlide('manual');
+        } else if ((this.pos.y - groundY) > 1.25 && this.vel.y < 2.6) {
+          if (this.glideUnlocked) this.deployGlide();
+          else this.refuseGlide();
         }
       }
+      if (this.glideDeployed) {
+        if (this.onGround) this.retractGlide('ground');
+        else this.stepGlide(dt, input, camera, wx, wz, wl, groundY);
+      }
+      this.gliding = this.glideDeployed;
     }
 
     const stepX = this.vel.x * dt, stepZ = this.vel.z * dt;
@@ -245,6 +314,11 @@ export class Player {
     this.pos.y += this.vel.y * dt;
     if (!this.swimming && this.pos.y <= gY) {
       if (!this.onGround && this.vel.y < -6) this.landTimer = 0.22;
+      if (this.glideDeployed) {
+        // touching down folds the wings; a fast arrival still reads as a landing
+        if (this.vel.y < -2.0) this.landTimer = Math.max(this.landTimer, 0.18);
+        this.retractGlide('land');
+      }
       this.pos.y = gY;
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
@@ -257,6 +331,7 @@ export class Player {
     this.animTime += dt;
     if (this.castTimer > 0) this.castTimer -= dt;
     if (this.landTimer > 0) this.landTimer -= dt;
+    if (this.lockCooldown > 0) this.lockCooldown -= dt;
 
     if (this.speed > 0.4) {
       const want = Math.atan2(this.vel.x, this.vel.z);
@@ -287,7 +362,7 @@ export class Player {
     const moving = this.speed > 0.35;
     p.run = lerp(p.run, moving ? runW : 0, dampen(dt, 8));
     p.lean = lerp(p.lean, moving ? runW * 0.16 : 0, dampen(dt, 6));
-    p.glide = lerp(p.glide, this.gliding ? 1 : 0, dampen(dt, 5));
+    p.glide = lerp(p.glide, this.glideDeployed ? 1 : 0, dampen(dt, 5));
     p.swim = lerp(p.swim, this.swimming ? 1 : 0, dampen(dt, 5));
     p.cast = lerp(p.cast, this.castTimer > 0 ? 1 : 0, dampen(dt, 12));
 
@@ -337,6 +412,12 @@ export class Player {
 
     // cloak: verlet cloth, driven by the world wind, the mage's motion and spell blasts
     this.stepCloakAndHair(dt, camRig);
+
+    // ether wings: unfold/fold, flicker and shed motes
+    if (this.wings) {
+      this.wings.setDeployed(this.glideDeployed || !!this.showcaseWings);
+      this.wings.update(dt, { speed: this.speed, glide: this.glideDeployed, time: t });
+    }
 
     // staff angle follows the arm
     this.staff.rotation.x = 0.1 - p.run * 0.55 - p.glide * 0.3;

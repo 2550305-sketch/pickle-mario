@@ -1,4 +1,6 @@
 // DOM layer: boot screen, HUD, settings, touch buttons and the dialog box.
+import { t, getLocale, setLocale, LOCALES } from './i18n.js';
+
 export class UI {
   constructor() {
     this.el = {
@@ -46,9 +48,26 @@ export class UI {
       regionName: document.getElementById('regionName'),
       regionTrait: document.getElementById('regionTrait'),
       flash: document.getElementById('flash'),
+      questBtn: document.getElementById('questBtn'),
+      questScreen: document.getElementById('questScreen'),
+      questCard: document.getElementById('questCard'),
+      questTitle: document.getElementById('questTitle'),
+      questTabs: document.getElementById('questTabs'),
+      questList: document.getElementById('questList'),
+      questDetail: document.getElementById('questDetail'),
+      questClose: document.getElementById('questClose'),
+      questHint: document.getElementById('questHint'),
+      tracker: document.getElementById('tracker'),
+      toast: document.getElementById('toast'),
+      glide: document.getElementById('spellGlide'),
+      langSeg: document.getElementById('langSeg'),
     };
     this.handlers = {};
     this._hintTimer = 0;
+    this.questTab = 'main';
+    this.questSel = null;
+    this.questsOpen = false;
+    this.questSnap = null;
     this.bind();
   }
 
@@ -57,6 +76,26 @@ export class UI {
     e.startBtn.addEventListener('click', () => this.onStart && this.onStart());
     e.settingsBtn.addEventListener('click', () => this.openSettings());
     if (e.mapBtn) e.mapBtn.addEventListener('click', () => { if (this.onMap) this.onMap(); });
+    if (e.questBtn) e.questBtn.addEventListener('click', () => this.toggleQuests());
+    if (e.questClose) e.questClose.addEventListener('click', () => this.closeQuests());
+    if (e.questTabs) e.questTabs.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      this.questTab = b.dataset.tab;
+      this.questSel = null;
+      this.renderQuests(this.questSnap);
+    });
+    if (e.questList) e.questList.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.qItem');
+      if (!b) return;
+      this.questSel = b.dataset.id;
+      this.renderQuests(this.questSnap);
+    });
+    if (e.langSeg) e.langSeg.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      setLocale(b.dataset.l);
+    });
     e.setClose.addEventListener('click', () => this.closeSettings());
     e.settings.addEventListener('click', (ev) => { if (ev.target === e.settings) this.closeSettings(); });
     e.qSeg.addEventListener('click', (ev) => {
@@ -115,8 +154,15 @@ export class UI {
     bindBtn(e.btnView, 'view', () => this.onView && this.onView());
     bindBtn(e.btnLock, 'lock', () => this.onLock && this.onLock());
     window.addEventListener('keydown', (ev) => {
+      if (ev.code === 'KeyJ') {
+        if (!this.el.dialog.classList.contains('hidden')) return;
+        ev.preventDefault();
+        this.toggleQuests();
+        return;
+      }
       if (ev.code === 'Escape') {
         if (!e.dialog.classList.contains('hidden')) this.closeDialog();
+        else if (this.questsOpen) this.closeQuests();
         else if (!e.settings.classList.contains('hidden')) this.closeSettings();
         else if (this.onEscape) this.onEscape();
       }
@@ -124,6 +170,169 @@ export class UI {
         this.onTalk && this.onTalk();
       }
     });
+  }
+
+  applyLocale() {
+    if (!this.el.questTabs) return;
+    this.el.questTitle.textContent = t('quest.title');
+    this.el.questHint.textContent = t('quest.hint');
+    if (this.el.questBtn) this.el.questBtn.title = t('quest.title') + ' (J)';
+    [...this.el.langSeg.children].forEach((b) => b.classList.toggle('on', b.dataset.l === getLocale()));
+    if (this.questSnap) this.renderQuests(this.questSnap);
+    this.applyTracker(this.questSnap);
+    this.applyGlideSlot();
+  }
+
+  // ---------------------------------------------------------- quest journal
+  toggleQuests() { this.questsOpen ? this.closeQuests() : this.openQuests(); }
+
+  openQuests() {
+    this.questsOpen = true;
+    this.el.questScreen.classList.remove('hidden');
+    this.renderQuests(this.questSnap);
+    if (this.onQuestsOpen) this.onQuestsOpen();
+  }
+
+  closeQuests() {
+    this.questsOpen = false;
+    this.el.questScreen.classList.add('hidden');
+    if (this.onQuestsClose) this.onQuestsClose();
+  }
+
+  stateLabel(state) {
+    if (state === 'done' || state === 'turnedIn') return t('quest.state.done');
+    if (state === 'locked') return t('quest.state.locked');
+    if (state === 'active') return t('quest.state.active');
+    return t('quest.state.available');
+  }
+
+  chapterLabel(n) {
+    const l = getLocale();
+    return l === 'en' ? `${t('chapter.label')} ${n}` : `${n}${t('chapter.label')}`;
+  }
+
+  renderQuests(snap) {
+    this.questSnap = snap;
+    const e = this.el;
+    if (!e.questList) return;
+    this.applyLocaleLabels();
+    const tab = this.questTab;
+    [...e.questTabs.children].forEach((b) => {
+      b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main') : t('quest.tab.sub');
+      b.classList.toggle('on', b.dataset.tab === tab);
+    });
+    const items = snap ? (tab === 'main' ? snap.main : snap.subs) : [];
+    e.questList.innerHTML = '';
+    if (!items.length) {
+      e.questList.innerHTML = `<div class="qEmpty"><span class="dm">◆</span>${t(tab === 'main' ? 'quest.empty.main' : 'quest.empty.sub')}</div>`;
+      e.questDetail.innerHTML = '';
+      return;
+    }
+    if (!items.some((q) => q.id === this.questSel)) this.questSel = items[0].id;
+    for (const q of items) {
+      const b = document.createElement('button');
+      b.className = 'qItem' + (tab === 'sub' ? ' sub' : '') + (q.id === this.questSel ? ' sel' : '') + (q.state === 'locked' ? ' locked' : '');
+      b.dataset.id = q.id;
+      b.type = 'button';
+      const mk = tab === 'main' ? '◆' : '◇';
+      b.innerHTML = `<span class="mk">${mk}</span><span class="ti">${t(q.titleKey)}</span>`
+        + `<span class="st">${this.stateLabel(q.state)}</span>`;
+      e.questList.appendChild(b);
+    }
+    const q = items.find((x) => x.id === this.questSel) || items[0];
+    this.renderDetail(q, tab);
+  }
+
+  applyLocaleLabels() {
+    this.el.questTitle.textContent = t('quest.title');
+    this.el.questHint.textContent = t('quest.hint');
+    if (this.el.questClose) this.el.questClose.setAttribute('aria-label', t('ui.close'));
+  }
+
+  renderDetail(q, tab) {
+    const d = this.el.questDetail;
+    if (!q) { d.innerHTML = ''; return; }
+    const locked = q.state === 'locked';
+    let html = '';
+    if (tab === 'main') {
+      html += `<div class="ch">${this.chapterLabel(q.chapter)}</div>`;
+      html += `<h3>${t(q.titleKey)}<span class="qState ${q.state === 'done' ? 'done' : ''}">${this.stateLabel(q.state)}</span></h3>`;
+      html += `<div class="giver">${t('quest.main')}</div>`;
+      html += `<div class="sum">${t(q.summaryKey)}</div>`;
+      if (locked) {
+        html += `<div class="sum" style="color:#8d8172">${t('quest.chapterLocked')}</div>`;
+      } else {
+        html += `<ul class="qObj">`;
+        for (const o of q.objectives) {
+          const num = o.counter ? `<span class="num">${t('quest.progress', { done: o.count, total: o.total })}</span>` : '';
+          html += `<li class="${o.done ? 'done' : ''}"><span class="dm">${o.done ? '◆' : '◇'}</span><span>${t(o.key)}</span>${num}</li>`;
+        }
+        html += `</ul>`;
+        const done = q.objectives.filter((o) => o.done).length;
+        const pct = Math.round((done / Math.max(1, q.objectives.length)) * 100);
+        html += `<div class="qBar"><i style="width:${pct}%"></i></div>`;
+        html += `<div class="qRewards">`;
+        for (const r of q.rewards || []) html += `<span class="qReward">◆ ${t(r)}</span>`;
+        html += `</div>`;
+      }
+    } else {
+      html += `<div class="ch">${t('quest.tab.sub')}</div>`;
+      html += `<h3>${t(q.titleKey)}<span class="qState locked">${this.stateLabel(q.state)}</span></h3>`;
+      html += `<div class="giver">${t(q.giverKey)} · ${t(q.placeKey)}</div>`;
+      html += `<div class="sum">${t(q.summaryKey)}</div>`;
+      html += `<div class="sum" style="color:#8d8172">${t('quest.subLocked')}</div>`;
+      html += `<ul class="qObj">`;
+      for (const k of q.objectiveKeys) html += `<li><span class="dm">◇</span><span>${t(k)}</span></li>`;
+      html += `</ul><div class="qRewards">`;
+      for (const r of q.rewardKeys) html += `<span class="qReward">◆ ${t(r)}</span>`;
+      html += `</div>`;
+    }
+    d.innerHTML = html;
+  }
+
+  // the small always-on tracker on the right of the HUD
+  applyTracker(snap) {
+    const box = this.el.tracker;
+    if (!box) return;
+    const tr = snap && snap.tracker;
+    if (!tr) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.querySelector('.k').textContent = t(tr.kickerKey);
+    box.querySelector('.t').textContent = t(tr.titleKey);
+    const o = box.querySelector('.o');
+    const count = tr.total > 1 ? ` <b>${tr.count}/${tr.total}</b>` : '';
+    o.innerHTML = `◇ ${t(tr.objectiveKey)}${count}`;
+    o.classList.remove('done');
+  }
+
+  showToast(title, sub, ms = 4200) {
+    const b = this.el.toast;
+    if (!b) return;
+    b.querySelector('.tt').textContent = title;
+    b.querySelector('.ts').textContent = sub || '';
+    b.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => b.classList.remove('show'), ms);
+  }
+
+  applyGlideSlot() {
+    const g = this.el.glide;
+    if (!g) return;
+    const unlocked = !!(this.questSnap && this.questSnap.glide);
+    g.classList.toggle('locked', !unlocked);
+    g.classList.toggle('deployed', !!(this.glideDeployed && unlocked));
+    g.querySelector('.key').textContent = 'Space';
+    const label = unlocked ? t('glide.slot') : t('glide.locked');
+    g.title = label;
+    g.setAttribute('aria-label', label);
+  }
+
+  setGlideState(unlocked, deployed) {
+    this.glideState = { unlocked, deployed };
+    this.glideDeployed = deployed;
+    if (!this.questSnap) this.questSnap = { glide: unlocked };
+    else this.questSnap.glide = unlocked;
+    this.applyGlideSlot();
   }
 
   setViewLabel(mode) {
@@ -215,11 +424,13 @@ export class UI {
     }, ms);
   }
 
-  showPrompt(text) {
+  showPrompt(text, label) {
     if (!text) { this.el.prompt.classList.remove('show'); this.el.btnTalk.classList.add('hidden'); this.talkAvailable = false; return; }
     this.el.prompt.textContent = text;
     this.el.prompt.classList.add('show');
     this.el.btnTalk.classList.remove('hidden');
+    const span = this.el.btnTalk.querySelector('span:last-child');
+    if (span) span.textContent = label || '대화';
     this.talkAvailable = true;
   }
 

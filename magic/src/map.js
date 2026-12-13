@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights, terrainHeight } from './world.js';
 import { LANDMARKS } from './landmarks.js';
+import { t } from './i18n.js';
 
 const CELL = 26;              // metres per fog cell
 const STORE = 'aetheria.map';
@@ -22,6 +23,7 @@ export class WorldMap {
     this.found = new Set();
     this.ink = null;
     this.fadeIn = 0;
+    this.quests = null;
     this.load();
 
     this.el = {
@@ -78,6 +80,9 @@ export class WorldMap {
   isExplored(x, z) {
     return this.explored.has(this.cellKey(x, z));
   }
+
+  // ------------------------------------------------------------------ quests
+  setQuests(quests) { this.quests = quests; }
 
   // ------------------------------------------------------------------- base
   buildBase() {
@@ -325,6 +330,51 @@ export class WorldMap {
       ctx.restore();
     }
 
+    // quest markers: the tracked main mission in gold, taken sub missions in bronze
+    if (this.quests) {
+      const snap = this.quests.snapshot();
+      const now = performance.now();
+      const drawMark = (x, zz, symbol, gold) => {
+        const [px, py] = toC(x, zz);
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.003);
+        ctx.save();
+        ctx.translate(px, py);
+        if (gold) {
+          ctx.beginPath();
+          ctx.moveTo(0, -12); ctx.lineTo(9, 0); ctx.lineTo(0, 12); ctx.lineTo(-9, 0); ctx.closePath();
+          ctx.fillStyle = 'rgba(214,166,74,.95)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(42,26,10,.9)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          // a soft gold breath around the tracked objective
+          ctx.beginPath();
+          ctx.arc(0, 0, 16 + pulse * 9, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,204,120,${0.40 - pulse * 0.24})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, -8); ctx.lineTo(6, 0); ctx.lineTo(0, 8); ctx.lineTo(-6, 0); ctx.closePath();
+          ctx.strokeStyle = 'rgba(140,104,60,.9)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+        ctx.font = '600 13px "Noto Serif KR", serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = gold ? 'rgba(255,232,184,.96)' : 'rgba(120,92,56,.9)';
+        ctx.fillText(symbol, 0, -20);
+        ctx.restore();
+      };
+      if (snap.tracker && snap.tracker.target) {
+        drawMark(snap.tracker.target.x, snap.tracker.target.z, t('quest.marker.main'), true);
+      }
+      for (const s of snap.subs) {
+        if (s.state !== 'active' || !s.place) continue;
+        drawMark(s.place.x, s.place.z, t('quest.marker.sub'), false);
+      }
+    }
+
     // player
     if (player) {
       const [px, py] = toC(player.pos.x, player.pos.z);
@@ -357,5 +407,27 @@ export class WorldMap {
     ctx.restore();
 
     ctx.restore();
+
+    // quest legend in screen space on its own slip of parchment, so it stays
+    // legible over the fog and at any zoom
+    if (this.quests) {
+      ctx.save();
+      ctx.font = '600 19px "Noto Serif KR", serif';
+      const line1 = '◆ ' + t('quest.marker.main');
+      const line2 = '◇ ' + t('quest.marker.sub') + ' · ' + t('chapter.label') + ' 2';
+      const wmax = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
+      const x0 = 16, y0 = n - 86, w = wmax + 26, hgt = 66;
+      ctx.fillStyle = 'rgba(228,206,168,0.92)';
+      ctx.fillRect(x0, y0, w, hgt);
+      ctx.strokeStyle = 'rgba(86,62,30,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 + 3, y0 + 3, w - 6, hgt - 6);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(46,30,12,0.95)';
+      ctx.fillText(line1, x0 + 13, y0 + 29);
+      ctx.fillStyle = 'rgba(74,52,26,0.95)';
+      ctx.fillText(line2, x0 + 13, y0 + 54);
+      ctx.restore();
+    }
   }
 }

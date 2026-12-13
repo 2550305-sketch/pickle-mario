@@ -10,6 +10,8 @@ export const LANDMARKS = [
   { id: 'arch', name: '재의 아치', sub: '모래벌의 관문', x: 320, z: 30, r: 46, icon: 'arch' },
   { id: 'cave', name: '서리 동굴', sub: '산기슭의 입', x: -318, z: -296, r: 34, icon: 'cave' },
   { id: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade' },
+  // the first story site: fenced in by the WindAltar prop (windaltar.js)
+  { id: 'altar', name: '바람의 제단', sub: '에테르의 시련', x: 120, z: -8, r: 30, icon: 'altar' },
 ];
 
 function stoneMat(color = 0x6d6a63) {

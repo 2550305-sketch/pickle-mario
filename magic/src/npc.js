@@ -18,6 +18,8 @@ export class NPC {
     this.mem = { talks: 0, seenFire: false, seenMeteor: false, visitedLake: false, known: false };
     this.talking = false;
     this.cooldown = 0;
+    this.quests = null;
+    this.suppressPrompt = false;
 
     const y = field.sample(CAMP.x, CAMP.z);
     this.pos = new THREE.Vector3(CAMP.x, y, CAMP.z);
@@ -194,6 +196,7 @@ export class NPC {
     bp.needsUpdate = true;
 
     // interaction prompt
+    if (this.suppressPrompt) return;
     const near = d < this.talkRadius && !this.talking;
     if (near && !this.ui.dialogOpen) {
       this.ui.showPrompt('E · 아셀과 대화');
@@ -232,6 +235,7 @@ export class NPC {
           options: [
             { id: 'who', label: '당신은 누구십니까' },
             { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
+            { id: 'task', label: '내가 무엇을 해야 합니까' },
             { id: 'fire', label: '내 마법을 보시겠습니까' },
           ],
         };
@@ -243,6 +247,7 @@ export class NPC {
               ? '그 불씨, 아직 뜨겁구나. 잿더미에서 피어난 것이 맞다.'
               : '아직 불을 다루지 않는구나. 두려워 말라. 잔불은 기다린다.',
           options: [
+            { id: 'task', label: '내가 무엇을 해야 합니까' },
             { id: 'oath', label: '이 서약은 무엇입니까' },
             { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
             { id: 'bye', label: '가겠습니다' },
@@ -274,9 +279,38 @@ export class NPC {
             { id: 'bye', label: '가겠습니다' },
           ],
         };
-      case 'task':
+      case 'task': {
+        const q = this.quests ? this.quests.mainState() : null;
+        if (q && q.done) {
+          return {
+            text: '바람이 그대의 등에 붙었구나. 제단이 사백 년 만에 주인을 찾았다. 날개는 이제 그대 몫이다.',
+            options: [
+              { id: 'oath', label: '이 서약은 무엇입니까' },
+              { id: 'bye', label: '가겠습니다' },
+            ],
+          };
+        }
+        if (q && q.ready) {
+          return {
+            text: '이제 제단이 그대를 받아들일 것이다. 돌기둥 사이 세 룬에 불을 붙여라. 바람이 그 불을 읽고 봉인을 풀리라.',
+            options: [
+              { id: 'altarhint', label: '바람의 제단은 어디에 있습니까' },
+              { id: 'bye', label: '가겠습니다' },
+            ],
+          };
+        }
         return {
-          text: '아직은 아무것도 하지 마라. 이 계곡을 걸어 보고, 불을 피워 보고, 어둠이 어떻게 오는지 보아라. 준비가 되면 내가 길을 열겠다.',
+          text: '아직은 이르다. 이 계곡을 걸어 보고, 해가 지는 쪽 물가에 이르고, 손안의 불을 보여라. 그 뒤에야 바람의 제단이 그대를 받아들인다.',
+          options: [
+            { id: 'altarhint', label: '바람의 제단은 어디에 있습니까' },
+            { id: 'lakehint', label: '호수는 어디에 있습니까' },
+            { id: 'bye', label: '가겠습니다' },
+          ],
+        };
+      }
+      case 'altarhint':
+        return {
+          text: '북쪽 길을 따라 조금만 걸으면 돌기둥이 둘러선 언덕이 나온다. 바람이 돌 사이로 숨 쉬는 곳, 그곳이 바람의 제단이다.',
           options: [
             { id: 'lakehint', label: '호수는 어디에 있습니까' },
             { id: 'bye', label: '가겠습니다' },

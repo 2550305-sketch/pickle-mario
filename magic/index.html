@@ -186,6 +186,80 @@
 
   /* damage / flash */
   #flash{position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle at 50% 60%, rgba(255,170,90,.55), transparent 62%);opacity:0;}
+
+  /* ------------ quest journal (main / sub tabs) ------------ */
+  .spell.locked{opacity:.5;filter:saturate(.4);}
+  .spell.locked .key{color:#7e7466;}
+  .spell.locked::after{content:"🔒";position:absolute;right:4px;top:3px;font-size:9px;line-height:1;opacity:.9;}
+  .spell.deployed{border-color:rgba(255,214,150,.85);box-shadow:0 0 24px rgba(255,150,60,.35);}
+  #questScreen{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:18px;
+    background:rgba(5,6,10,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);}
+  #questCard{position:relative;width:min(880px,94vw);height:min(620px,88vh);display:flex;flex-direction:column;
+    background:linear-gradient(180deg, rgba(27,22,17,.975), rgba(12,11,13,.985));
+    border:1px solid rgba(201,163,92,.34);border-radius:3px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.7), inset 0 0 90px rgba(90,58,20,.16);
+    clip-path:polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);}
+  .qHead{display:flex;align-items:center;gap:12px;padding:15px 18px 9px;}
+  .qHead::before,.qHead::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,rgba(201,163,92,.5),transparent);}
+  .qHead h2{margin:0;font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.24em;color:#f2dcb2;}
+  #questClose{position:absolute;right:11px;top:9px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,8,6,.4);border:1px solid rgba(201,163,92,.28);border-radius:2px;color:#e8cfa0;font-size:12px;cursor:pointer;}
+  .qTabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid rgba(201,163,92,.16);}
+  .qTabs button{padding:9px 14px 8px;background:none;border:none;border-bottom:1px solid transparent;
+    font-family:inherit;font-size:12.5px;letter-spacing:.14em;color:#8d8172;cursor:pointer;}
+  .qTabs button.on{color:#f0d29a;border-bottom-color:var(--gold);}
+  .qBody{flex:1;display:flex;min-height:0;}
+  .qList{width:300px;flex:0 0 300px;border-right:1px solid rgba(201,163,92,.13);overflow:auto;padding:8px;}
+  .qItem{display:block;width:100%;text-align:left;padding:10px 12px;background:none;cursor:pointer;
+    border:1px solid transparent;border-left:2px solid transparent;color:#cfc2ac;}
+  .qItem:hover{background:rgba(201,163,92,.06);}
+  .qItem.sel{background:rgba(201,163,92,.11);border-color:rgba(201,163,92,.24);border-left-color:var(--ember);}
+  .qItem .ti{font-size:13.5px;font-weight:600;letter-spacing:.02em;color:#eadfc9;}
+  .qItem .mk{color:var(--gold);margin-right:7px;}
+  .qItem.sub .mk{color:#b08a5a;}
+  .qItem .st{display:block;margin-top:3px;font-size:10px;letter-spacing:.1em;color:#8d8172;}
+  .qItem.locked .ti{color:#a2957f;}
+  .qDetail{flex:1;overflow:auto;padding:18px 22px 22px;}
+  .qDetail .ch{font-size:10.5px;letter-spacing:.22em;color:var(--gold);}
+  .qDetail h3{margin:6px 0 3px;font-size:22px;font-weight:600;letter-spacing:.02em;color:#f4e6c8;}
+  .qDetail .giver{font-size:11.5px;letter-spacing:.04em;color:#8d8172;}
+  .qDetail .sum{margin:12px 0 16px;font-size:13px;line-height:1.95;font-weight:300;color:#c9bca8;letter-spacing:.02em;}
+  .qObj{list-style:none;margin:0 0 14px;padding:0;}
+  .qObj li{display:flex;gap:9px;padding:4px 0;font-size:12.5px;line-height:1.65;color:#c2b5a3;}
+  .qObj li .dm{flex:0 0 12px;color:#7e7466;}
+  .qObj li.done{color:#8a8071;text-decoration:line-through;}
+  .qObj li.done .dm{color:var(--gold-bright);text-decoration:none;}
+  .qObj li .num{margin-left:auto;font-variant-numeric:tabular-nums;font-size:11px;color:#b19a74;letter-spacing:.06em;}
+  .qBar{position:relative;height:1px;background:rgba(201,163,92,.18);margin:8px 0 16px;}
+  .qBar i{position:absolute;left:0;top:-1px;height:3px;background:linear-gradient(90deg,rgba(201,163,92,.5),var(--gold-bright));}
+  .qRewards{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+  .qReward{padding:4px 9px;border:1px solid rgba(201,163,92,.26);font-size:11px;color:#e2cfa8;letter-spacing:.02em;}
+  .qState{display:inline-block;margin-left:8px;padding:2px 7px;border:1px solid rgba(201,163,92,.3);
+    font-size:9.5px;letter-spacing:.14em;color:#c9a35c;vertical-align:middle;}
+  .qState.done{color:#8fd6a0;border-color:rgba(143,214,160,.4);}
+  .qState.locked{color:#8d8172;border-color:rgba(141,129,114,.35);}
+  .qEmpty{text-align:center;padding:44px 0;color:#8d8172;font-size:11.5px;letter-spacing:.06em;}
+  .qEmpty .dm{display:block;font-size:16px;opacity:.45;margin-bottom:8px;}
+  .qHint{padding:8px 18px;border-top:1px solid rgba(201,163,92,.1);font-size:10px;letter-spacing:.12em;color:#6d6459;}
+
+  /* quest tracker */
+  #tracker{position:absolute;right:calc(18px + var(--sr));top:41%;width:236px;padding:9px 12px;
+    border-left:2px solid rgba(201,163,92,.55);pointer-events:none;
+    background:linear-gradient(90deg, rgba(10,10,14,.58), rgba(10,10,14,.06));}
+  #tracker .k{font-size:9.5px;letter-spacing:.22em;color:var(--gold);}
+  #tracker .t{margin:4px 0 6px;font-size:12.5px;letter-spacing:.04em;color:#ecdcbc;font-weight:600;}
+  #tracker .o{font-size:11.5px;line-height:1.55;color:#b3a696;}
+  #tracker .o b{color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;}
+  #tracker .o.done{color:#8d8172;}
+
+  /* unlock toast, above even the letterbox */
+  #toast{position:fixed;left:50%;top:24%;transform:translate(-50%,6px);z-index:72;text-align:center;
+    pointer-events:none;opacity:0;transition:opacity .55s ease, transform .55s ease;}
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+  #toast .tt{font-family:var(--serif);font-size:clamp(19px,2.6vw,28px);font-weight:600;letter-spacing:.2em;
+    color:#f8e7c4;text-shadow:0 0 28px rgba(255,150,60,.5), 0 2px 12px rgba(0,0,0,.9);}
+  #toast .ts{margin-top:7px;font-size:11.5px;letter-spacing:.18em;color:#c9a35c;}
+  #toast .ln{width:130px;height:1px;margin:9px auto 0;background:linear-gradient(90deg,transparent,rgba(240,210,154,.85),transparent);}
   #hint{position:fixed;left:50%;top:calc(16px + var(--st));transform:translateX(-50%);z-index:9;
     font-size:11.5px;letter-spacing:.12em;color:rgba(232,214,180,.86);background:rgba(10,10,14,.45);
     border:1px solid rgba(201,163,92,.18);padding:7px 14px;border-radius:2px;transition:opacity .6s;}
@@ -194,6 +268,20 @@
     #magicBar{bottom:calc(14px + var(--sb));gap:9px;}
     .spell{width:54px;height:54px;}
     .spell .glyph{font-size:17px;}
+    #tracker{display:none;}
+    #questCard{height:min(92vh,720px);}
+    .qBody{flex-direction:column;}
+    .qList{width:auto;flex:0 0 auto;max-height:38%;border-right:none;border-bottom:1px solid rgba(201,163,92,.13);}
+    .qDetail{padding:14px 16px 18px;}
+    .qDetail h3{font-size:19px;}
+  }
+  @media (max-width: 560px){
+    .qList{max-height:42%;}
+    .qItem{padding:8px 10px;}
+  }
+  @media (max-height: 560px){
+    /* landscape phones: the tracker would sit under the touch buttons */
+    #tracker{display:none;}
   }
 </style>
 </head>
@@ -207,6 +295,7 @@
       <div class="regionBox panel" id="regionBox"><b id="regionName">아르덴 들판</b><span id="regionTrait">시야가 트이고 안전하다</span></div>
     </div>
     <div id="topRight">
+      <div class="gear panel" id="questBtn" title="임무 (J)">❖</div>
       <div class="gear panel" id="mapBtn" title="지도 (M)">🗺</div>
       <div class="gear panel" id="settingsBtn" title="설정">⚙</div>
     </div>
@@ -221,6 +310,15 @@
       <div class="glyph">☄</div><div class="key">Q</div>
       <div class="cd" style="transform:scaleY(0)"></div>
     </div>
+    <div class="spell locked" id="spellGlide" title="공중에서 Space · 해금 전에는 시련이 필요하다">
+      <div class="glyph">✧</div><div class="key">Space</div>
+      <div class="cd" style="transform:scaleY(0)"></div>
+    </div>
+  </div>
+  <div id="tracker" class="hidden">
+    <div class="k">주 미션</div>
+    <div class="t"></div>
+    <div class="o"></div>
   </div>
   <div id="prompt"></div>
 </div>
@@ -270,6 +368,12 @@
       <div class="switch on" id="showFps"></div></div>
     <div class="row"><div class="lbl">물결의 반사<span class="sub">호수에 비치는 하늘과 숲</span></div>
       <div class="switch on" id="reflToggle"></div></div>
+    <div class="row"><div class="lbl">언어<span class="sub">다시 시작하지 않아도 바로 바뀝니다</span></div>
+      <div class="seg" id="langSeg">
+        <button data-l="ko" class="on">한국어</button>
+        <button data-l="en">English</button>
+        <button data-l="zh">中文</button>
+      </div></div>
     <button id="setClose">돌아가기</button>
   </div>
 </div>
@@ -283,7 +387,24 @@
 
 <div id="letterTop" class="letter"></div>
 <div id="letterBottom" class="letter"></div>
-<div id="cineCaption" class="hidden"><div class="ct"></div><div class="cs"></div></div>
+<div id="cineCaption"><div class="ct"></div><div class="cs"></div></div>
+<div id="toast"><div class="tt"></div><div class="ts"></div><div class="ln"></div></div>
+
+<div id="questScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="questTitle">
+  <div id="questCard">
+    <div class="qHead"><h2 id="questTitle">임무</h2></div>
+    <button id="questClose" aria-label="닫기">✕</button>
+    <div class="qTabs" id="questTabs">
+      <button data-tab="main" class="on">주 미션</button>
+      <button data-tab="sub">서브 미션</button>
+    </div>
+    <div class="qBody">
+      <div class="qList" id="questList"></div>
+      <div class="qDetail" id="questDetail"></div>
+    </div>
+    <div class="qHint" id="questHint">J 닫기 · 탭으로 전환</div>
+  </div>
+</div>
 
 <div id="mapScreen" class="hidden">
   <div id="mapFrame">
@@ -301,7 +422,7 @@
   <div class="bar"><i id="bootBar"></i></div>
   <div class="status" id="bootStatus">대륙을 빚는 중…</div>
   <button class="start" id="startBtn" disabled>대륙으로 들어서다</button>
-  <div class="fine" id="fine">이동 WASD · 시점 마우스 · 달리기 Shift · 점프/활공 Space · 화염구 F · 메테오 Q</div>
+  <div class="fine" id="fine">이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 활공 중 Shift 가속 · 화염구 F · 메테오 Q · 임무 J</div>
 </div>
 
 <script type="module" src="./src/main.js"></script>
