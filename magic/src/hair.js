@@ -42,19 +42,18 @@ export class Hair {
     this.color = new THREE.Color(opts.color !== undefined ? opts.color : 0x34281f);
 
     const lowTier = !!opts.low;
-    this.mat = new THREE.MeshPhysicalMaterial({
+    const base = {
       color: this.color,
-      roughness: lowTier ? 0.6 : 0.44,
+      roughness: lowTier ? 0.62 : 0.44,
       metalness: 0.0,
-      sheen: lowTier ? 0.0 : 0.85,
-      sheenRoughness: 0.38,
-      sheenColor: new THREE.Color(0x8a6f5c),
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.55,
       normalMap: lowTier ? null : hairNormalMap(),
       normalScale: new THREE.Vector2(0.35, 0.35),
       vertexColors: true,
       side: THREE.DoubleSide,
+    };
+    this.mat = lowTier ? new THREE.MeshStandardMaterial(base) : new THREE.MeshPhysicalMaterial({
+      ...base, sheen: 0.85, sheenRoughness: 0.38,
+      sheenColor: new THREE.Color(0x8a6f5c), clearcoat: 0.08, clearcoatRoughness: 0.55,
     });
 
     this.group = new THREE.Group();

@@ -60,7 +60,7 @@ export class Player {
 
     // hair: layered strands with their own verlet physics
     this.hair = new Hair(this.rig.head, quality, {
-      low: quality.hairStrands <= 10, color: 0x2a201c,
+      low: (quality.hairStrands || 0) <= 12, color: 0x34281f,
     });
     this.prevVel = new THREE.Vector3();
     this.airLocal = new THREE.Vector3();
@@ -116,7 +116,7 @@ export class Player {
       this.cloak.cols = cols;
       this.cloak.rows = rows;
     } else {
-      this.cloak = buildCloak(cols, rows, 0x5c6688);
+      this.cloak = buildCloak(cols, rows, 0x5c6688, { low: cols <= 6 });
       this.cloak.mesh.position.y = -0.94;
       this.rig.spine.add(this.cloak.mesh);
     }

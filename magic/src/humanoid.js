@@ -406,14 +406,19 @@ export function buildCloak(cols = 10, rows = 14, color = 0x5c6688, opts = {}) {
   g.setIndex(idx);
   g.computeVertexNormals();
 
-  const mat = opts.mat || new THREE.MeshPhysicalMaterial({
+  const common = {
     color, roughness: 0.93, metalness: 0.02, side: THREE.DoubleSide,
     vertexColors: true,
     map: fabricMap(),
     normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.85, 0.85),
-    sheen: 0.55, sheenRoughness: 0.72, sheenColor: new THREE.Color(0x93a0c4),
-    clearcoat: 0.03, clearcoatRoughness: 0.8,
-  });
+  };
+  const mat = opts.mat || (opts.low
+    ? new THREE.MeshStandardMaterial(common)
+    : new THREE.MeshPhysicalMaterial({
+      ...common,
+      sheen: 0.55, sheenRoughness: 0.72, sheenColor: new THREE.Color(0x93a0c4),
+      clearcoat: 0.03, clearcoatRoughness: 0.8,
+    }));
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
