@@ -78,7 +78,6 @@ const waterFrag = /* glsl */`
     col += specCol;
     col = mix(col, vec3(0.92, 0.95, 0.97) * 0.85, clamp(foam, 0.0, 1.0) * 0.7);
 
-    float dist = length(vWorld - uCamPos);
     // the lake surface is fogged by the same air as the shore it meets; the
     // mirror pass itself runs without it, so distance is never counted twice
     col = atmosphere(col, vWorld);

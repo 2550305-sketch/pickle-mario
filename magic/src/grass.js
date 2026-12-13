@@ -371,7 +371,6 @@ const frag = /* glsl */`
       col += albedo * uFlashColor * att * (0.42 + 0.30 * clamp(vUv.y, 0.0, 1.0));
     }
 
-    float fogDist = camDist;
     // the valley's one atmosphere (atmos.js): distance, height, sun in-scatter and
     // the blast that lights the air — the same call the hill behind it makes
     col = atmosphere(col, vWorld);
