@@ -296,11 +296,8 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(lum), col, 0.9);
         col *= 0.97;
-        // aerial perspective: distance drains colour and contrast before the fog does
-        float camDist = length(vWPos - cameraPosition);
-        float aerial = clamp(1.0 - exp(-pow(camDist * 0.00105, 1.55)), 0.0, 1.0);
-        float lum2 = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(col, mix(vec3(lum2), col, 0.55) * 1.02, aerial * 0.72);
+        // aerial perspective and the valley haze are one shared function now
+        // (atmos.js), applied after the light so every surface fades together
         col = min(col, vec3(0.82));
 
         // biome palette: mossy forest floor, dry sand, open meadow
@@ -379,7 +376,7 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-v3';
+  mat.customProgramCacheKey = () => 'terrain-splat-v4';
   return mat;
 }
 

@@ -7,6 +7,7 @@ import { WORLD } from './world.js';
 import { noise2, mulberry32, smoothstep } from './noise.js';
 import { biomeWeights } from './world.js';
 import { CASCADE_GLSL } from './shadow.js';
+import { ATMOS_PARS } from './atmos.js';
 
 // ---------------------------------------------------------------- clump albedo
 // One clump: a fan of curved tapered blades, dark and dense at the root, pale and
@@ -123,6 +124,45 @@ function flowerTexture(size = 128) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+// ------------------------------------------------ near / far tone calibration
+// The near and far fields use different atlases and different root shading. The
+// seam between them only reads as a change of detail when both carry the same
+// average light, so both are measured here and the far tint is solved from the
+// near one instead of being guessed.
+function clumpStats(tex) {
+  const img = tex.image;
+  const W = img.width, H = img.height;
+  const d = img.getContext('2d').getImageData(0, 0, W, H).data;
+  const rows = new Float32Array(H);
+  let lum = 0, wa = 0;
+  for (let y = 0; y < H; y++) {
+    let rowa = 0;
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const a = d[i + 3] / 255;
+      if (a <= 0.02) continue;
+      lum += ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255) * a;
+      wa += a; rowa += a;
+    }
+    rows[y] = rowa;
+  }
+  return { mean: lum / Math.max(1e-6, wa), rows, H };
+}
+
+// how much the root-to-tip shading multiplies the atlas, averaged over the card
+function rootGradient(stats, baseDark) {
+  const { rows, H } = stats;
+  let s = 0, w = 0;
+  for (let y = 0; y < H; y++) {
+    const a = rows[y];
+    if (a <= 0) continue;
+    const t = 1 - y / (H - 1);                 // uv.y: 0 buried, 1 tip
+    s += a * (baseDark + (1.04 - baseDark) * Math.pow(t, 0.65));
+    w += a;
+  }
+  return w > 0 ? s / w : 1;
 }
 
 // ------------------------------------------------------------------- geometry
@@ -288,6 +328,8 @@ const frag = /* glsl */`
   uniform float uBaseDark;
   uniform float uTint;
 
+  ${ATMOS_PARS}
+
   void main(){
     vec4 tex = texture2D(uTex, vUv);
     // far away the texture is minified into its dark, dense base; lowering the
@@ -330,14 +372,9 @@ const frag = /* glsl */`
     }
 
     float fogDist = camDist;
-    float fogF = 1.0 - exp(-pow(fogDist * uFogDensity, 2.0));
-    col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
-    // aerial perspective, matched to the terrain shader: without it the far
-    // sward stays black while the hills behind it wash out into the haze
-    float aerial = clamp(1.0 - exp(-pow(camDist * 0.00105, 1.55)), 0.0, 1.0);
-    col = mix(col, mix(uFogColor * 0.92, col, 0.35), aerial * 0.62);
-    // the mip average is still a little dark: lift the distance slightly
-    col *= 1.0 + 0.16 * smoothstep(12.0, 45.0, camDist);
+    // the valley's one atmosphere (atmos.js): distance, height, sun in-scatter and
+    // the blast that lights the air — the same call the hill behind it makes
+    col = atmosphere(col, vWorld);
 
     gl_FragColor = vec4(col, tex.a);
   }
@@ -357,10 +394,11 @@ function makeMaterial(uniforms) {
 }
 
 export class GrassField {
-  constructor(scene, field, quality, roads, shadowUniforms = null) {
+  constructor(scene, field, quality, roads, shadowUniforms = null, atmos = null) {
     this.scene = scene;
     this.field = field;
     this.shadowUniforms = shadowUniforms;
+    this.atmos = atmos;
     this.roads = roads;
     this.lastX = 1e9;
     this.lastZ = 1e9;
@@ -379,16 +417,27 @@ export class GrassField {
     this.nearTex = clumpTexture(q.grassTex || 1024, 7, 1.0, { bright: 0.98 });
     this.farTex = clumpTexture(q.grassFarTex || 512, 19, 1.05, { bright: 1.12 });
 
+    const nearBaseDark = 0.56, farBaseDark = 0.84;
+    // solve the far tint so both layers carry the same average light at the seam
+    const nearStats = clumpStats(this.nearTex);
+    const farStats = clumpStats(this.farTex);
+    const nearMean = nearStats.mean * rootGradient(nearStats, nearBaseDark);
+    const farMean = farStats.mean * rootGradient(farStats, farBaseDark);
+    const farTint = Math.max(0.55, Math.min(1.42, nearMean / Math.max(1e-4, farMean)));
+    this.lodTone = {
+      nearMean: +nearMean.toFixed(4), farMean: +farMean.toFixed(4), farTint: +farTint.toFixed(3),
+    };
+
     this.near = this.makeLayer({
       cards, segs: 3, count: q.grass, tex: this.nearTex,
       radius: q.grassNearRadius, fadeInStart: 0, fadeInDist: 0.001,
-      height: q.grassNearHeight, width: q.grassNearWidth, style: 0, tint: 1.0, baseDark: 0.56,
+      height: q.grassNearHeight, width: q.grassNearWidth, style: 0, tint: 1.0, baseDark: nearBaseDark,
     });
     this.far = this.makeLayer({
       cards: farCards, segs: 2, count: q.grassFar, tex: this.farTex,
       radius: q.grassFarRadius, fadeInStart: q.grassNearRadius * 0.68,
       fadeInDist: q.grassNearRadius * 0.30,
-      height: q.grassFarHeight, width: q.grassFarWidth, style: 0, tint: 1.02, baseDark: 0.84,
+      height: q.grassFarHeight, width: q.grassFarWidth, style: 0, tint: farTint, baseDark: farBaseDark,
     });
 
     // ---- wildflowers
@@ -454,6 +503,7 @@ export class GrassField {
       uFlashColor: { value: new THREE.Color(1, 0.62, 0.28) },
       uFlashPower: { value: 0 },
       ...(this.shadowUniforms || {}),
+      ...(this.atmos ? this.atmos.uniforms : {}),
     };
     return u;
   }

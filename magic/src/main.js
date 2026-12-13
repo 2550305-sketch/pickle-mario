@@ -20,6 +20,7 @@ import { createLandmarks, LANDMARKS } from './landmarks.js';
 import { WorldMap } from './map.js';
 import { Cinematic } from './cinematic.js';
 import { ShadowCascades } from './shadow.js';
+import { Atmosphere, patchScene } from './atmos.js';
 
 const TIERS = {
   low: {
@@ -132,7 +133,9 @@ class Game {
     this.renderer = renderer;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(new THREE.Color(0.7, 0.76, 0.86), WORLD.fogDensity);
+    // no three.js fog: the valley has one atmosphere of its own (atmos.js) that
+    // every shader shares, so distance and height read consistently
+    this.atmos = new Atmosphere();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.4, 5200);
     this.shadows = new ShadowCascades(this.scene, this.tierName);
 
@@ -192,14 +195,14 @@ class Game {
 
     ui.progress(0.78, '바람에 풀을 세우는 중…');
     await nextFrame();
-    this.grass = new GrassField(this.scene, field, this.tier, this.roads, this.shadows ? this.shadows.uniforms : null);
+    this.grass = new GrassField(this.scene, field, this.tier, this.roads, this.shadows ? this.shadows.uniforms : null, this.atmos);
     this.grass.place(WORLD.spawn.x, WORLD.spawn.z);
 
     ui.progress(0.86, '호수를 채우는 중…');
     await nextFrame();
     const depthMap = field.depthTexture(1024);
     this.water = new Water(this.scene, this.tier, depthMap, {
-      fogColor: this.sky.fogColor,
+      fogColor: this.sky.fogColor, atmos: this.atmos,
     });
 
     ui.progress(0.9, '마지막 수호자를 깨우는 중…');
@@ -252,6 +255,9 @@ class Game {
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
+    // …and the same aerial perspective: one atmosphere for terrain, sward,
+    // trees, stone, cloth and skin alike
+    this.atmosMatCount = patchScene(this.scene, this.atmos);
 
     // warm up shaders so the first frames do not hitch
     try { renderer.compile(this.scene, this.camera); } catch (e) { /* ignore */ }
@@ -510,6 +516,10 @@ class Game {
       // idle scene while the title is up: a slow drift over the meadow
       this.camRig.yaw = Math.PI + 0.35 + Math.sin(this.time * 0.05) * 0.25;
       this.sky.update(dt, this.camera, this.player.pos);
+      this.atmos.update({
+        timeOfDay: this.timeOfDay, sunDir: this.sky.sunDir, sunColor: this.sky.sun.color,
+        nightMix: this.sky.nightMix || 0, fogColor: this.sky.fogColor, storm: this.storm || 0,
+      });
       if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
       this.updateCameraIdle(dt);
       this.grass.update(dt, this.camera, this.player.pos);
@@ -530,10 +540,16 @@ class Game {
       this.ui.el.tod.value = Math.round(this.timeOfDay * 100);
     }
     this.sky.setTimeOfDay(this.timeOfDay);
-    if (this.sky.tickFog(this.renderer) && this.scene.fog) {
-      this.scene.fog.color.copy(this.sky.fogColor);
-      if (this.water) this.water.uniforms.uFogColor.value.copy(this.sky.fogColor);
-    }
+    this.sky.tickFog(this.renderer);
+    if (this.water) this.water.uniforms.uFogColor.value.copy(this.sky.fogColor);
+    this.atmos.update({
+      timeOfDay: this.timeOfDay,
+      sunDir: this.sky.sunDir,
+      sunColor: this.sky.sun.color,
+      nightMix: this.sky.nightMix || 0,
+      fogColor: this.sky.fogColor,
+      storm: this.storm || 0,
+    });
 
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
@@ -571,6 +587,7 @@ class Game {
       ambient: 0.52 + this.sky.hemi.intensity * 0.52,
     });
     this.grass.setFlash(this.magic.flash.pos, this.magic.flash.power);
+    this.atmos.setFire(this.magic.flash.pos, this.magic.flash.power);
     this.grass.update(dt, this.camera, this.player.pos);
     this.terrain.update(this.camera.position.x, this.camera.position.z);
     this.sky.update(dt, this.camera, this.player.pos);
@@ -611,10 +628,6 @@ class Game {
     // desert sandstorm rolls in every so often
     const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
     this.storm = (this.storm || 0) + (wantStorm - (this.storm || 0)) * Math.min(1, dt * 0.6);
-    if (this.scene.fog) {
-      this.scene.fog.density = WORLD.fogDensity * (1 + this.storm * 4.2);
-      this.scene.fog.color.copy(this.sky.fogColor).lerp(new THREE.Color(0.52, 0.42, 0.28), this.storm * 0.8);
-    }
     if (this.ui.setStorm) this.ui.setStorm(this.storm);
   }
 
@@ -770,6 +783,17 @@ window.__magic = {
     npc: !!game.npc,
     sun: game.sky ? { y: +game.sky.sunDir.y.toFixed(3), intensity: +game.sky.sun.intensity.toFixed(2), night: +(game.sky.nightMix || 0).toFixed(2) } : null,
     fog: game.scene.fog ? game.scene.fog.color.toArray().map((v) => +v.toFixed(3)) : null,
+    atmos: game.atmos ? {
+      haze: game.atmos.uniforms.uAtmHaze.value.toArray().map((v) => +v.toFixed(3)),
+      mist: game.atmos.uniforms.uAtmMist.value.toArray().map((v) => +v.toFixed(3)),
+      sun: game.atmos.uniforms.uAtmSunCol.value.toArray().map((v) => +v.toFixed(3)),
+      hazeDensity: +game.atmos.uniforms.uAtmHazeDensity.value.toFixed(6),
+      mistDensity: +game.atmos.uniforms.uAtmMistDensity.value.toFixed(6),
+      scatter: +game.atmos.uniforms.uAtmScatter.value.toFixed(3),
+      fire: +game.atmos.uniforms.uAtmFirePower.value.toFixed(3),
+      patched: game.atmosMatCount,
+      lodTone: game.grass?.lodTone || null,
+    } : null,
     ao: game.post ? game.post.aoStrength : null,
     exposure: game.post ? game.post.exposure : null,
   }),
@@ -795,6 +819,20 @@ window.__magic = {
   },
   auto: (on) => { game.autoQuality = on; },
   setTier: (t) => game.applyTier(t),
+  // atmosphere tuning hook for verification shots
+  atmos: (p = {}) => {
+    const u = game.atmos.uniforms;
+    if ('freeze' in p) game.atmos.frozen = !!p.freeze;
+    for (const [k, v] of Object.entries(p)) {
+      if (k === 'freeze') continue;
+      if (k in game.atmos.tune && typeof v === 'number') { game.atmos.tune[k] = v; continue; }
+      const key = 'uAtm' + k[0].toUpperCase() + k.slice(1);
+      if (!u[key]) continue;
+      if (typeof v === 'number') u[key].value = v;
+      else if (Array.isArray(v)) u[key].value.setRGB(v[0], v[1], v[2]);
+    }
+    return game.atmos;
+  },
   THREE,
   // deterministic physics harness for verification (no rendering involved)
   phys: (opts = {}) => {

@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { waterNormals } from './textures.js';
+import { ATMOS_PARS } from './atmos.js';
 
 const waterVert = /* glsl */`
   varying vec3 vWorld;
@@ -35,6 +36,8 @@ const waterFrag = /* glsl */`
   uniform vec3 uShallow;
   uniform vec3 uDeep;
   uniform float uReflStrength;
+
+  ${ATMOS_PARS}
 
   vec3 sampleNormal(sampler2D tex, vec2 uv) {
     vec3 n = texture2D(tex, uv).xyz * 2.0 - 1.0;
@@ -76,8 +79,9 @@ const waterFrag = /* glsl */`
     col = mix(col, vec3(0.92, 0.95, 0.97) * 0.85, clamp(foam, 0.0, 1.0) * 0.7);
 
     float dist = length(vWorld - uCamPos);
-    float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-    col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
+    // the lake surface is fogged by the same air as the shore it meets; the
+    // mirror pass itself runs without it, so distance is never counted twice
+    col = atmosphere(col, vWorld);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -86,6 +90,7 @@ const waterFrag = /* glsl */`
 export class Water {
   constructor(scene, quality, depthMap, env) {
     this.quality = quality;
+    this.atmos = env.atmos || null;
     this.enabledReflection = quality.reflection > 0;
     this.size = 2200;
     this.rtSize = quality.reflection;
@@ -111,6 +116,7 @@ export class Water {
       uShallow: { value: new THREE.Color(0.10, 0.30, 0.30) },
       uDeep: { value: new THREE.Color(0.024, 0.072, 0.098) },
       uReflStrength: { value: 1 },
+      ...(env.atmos ? env.atmos.uniforms : {}),
     };
     const mat = new THREE.ShaderMaterial({
       vertexShader: waterVert,
@@ -194,10 +200,14 @@ export class Water {
     const prevVisible = hidden.map((o) => o.visible);
     hidden.forEach((o) => { o.visible = false; });
     const prevRT = renderer.getRenderTarget();
+    // the atmosphere is applied once, on the water surface itself
+    const atm = this.atmos && this.atmos.uniforms.uAtmEnabled;
+    if (atm) atm.value = 0;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     renderer.render(this.scene, mc);
     renderer.setRenderTarget(prevRT);
+    if (atm) atm.value = 1;
     hidden.forEach((o, i) => { o.visible = prevVisible[i]; });
   }
 
