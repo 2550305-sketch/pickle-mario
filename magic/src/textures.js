@@ -156,6 +156,23 @@ export function clothNormal(size = 256, period = 6, strength = 1.6) {
   });
 }
 
+// woven wool for the cloak: soft vertical folds, a thread weave and fibres
+export function fabricDetail(size = 256) {
+  return dataTex(size, size, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const fold = Math.sin((x / w) * Math.PI * 2 * 5.0 + Math.sin((y / h) * 6.283) * 0.9) * 0.5 + 0.5;
+        const weave = (Math.sin(x * 2.7) * 0.5 + 0.5) * (Math.sin(y * 2.3) * 0.5 + 0.5);
+        const fibre = noise2(x * 0.7 + 3.1, y * 0.14) * 0.5 + 0.5;
+        const v = clamp01(0.80 + (fold - 0.5) * 0.22 + (weave - 0.25) * 0.10 + (fibre - 0.5) * 0.13);
+        const m = Math.round(v * 255);
+        d[i] = m; d[i + 1] = m; d[i + 2] = Math.min(255, m + 2); d[i + 3] = 255;
+      }
+    }
+  }, { srgb: true });
+}
+
 // --- sprites -----------------------------------------------------------------
 export function radialSprite(size = 128, inner = '#ffffff', outer = 'rgba(255,255,255,0)') {
   const c = document.createElement('canvas');

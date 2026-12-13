@@ -2,7 +2,7 @@
 // jointed limbs, folded cloth. Shared by the player and the NPC.
 import * as THREE from '../vendor/three.module.min.js';
 import { noise2 } from './noise.js';
-import { clothNormal } from './textures.js';
+import { clothNormal, fabricDetail } from './textures.js';
 
 function mergeGeoms(list) {
   let vcount = 0, icount = 0;
@@ -57,6 +57,15 @@ function clothNormalMap() {
   return CLOTH_NORMAL;
 }
 
+let FABRIC = null;
+function fabricMap() {
+  if (!FABRIC) {
+    FABRIC = fabricDetail(256);
+    FABRIC.repeat.set(1.6, 2.4);
+  }
+  return FABRIC;
+}
+
 const SPH = new THREE.SphereGeometry(1, 16, 12);
 const CAP = (r, len) => new THREE.CapsuleGeometry(r, len, 5, 12);
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -108,7 +117,12 @@ export function buildHumanoid(opts = {}) {
   });
   const leatherMat = new THREE.MeshStandardMaterial({ color: o.leather, roughness: 0.74, metalness: 0.05, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.35, 0.35) });
   const goldMat = new THREE.MeshStandardMaterial({ color: o.gold, roughness: 0.34, metalness: 0.85 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: o.hair, roughness: 0.72, metalness: 0.0, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.8, 0.8) });
+  const hairMat = new THREE.MeshPhysicalMaterial({
+    color: o.hair, roughness: 0.52, metalness: 0.0,
+    normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.6, 0.6),
+    sheen: 0.65, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x8a6c58),
+    clearcoat: 0.05, clearcoatRoughness: 0.6,
+  });
   const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.35 });
   const irisMat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.25 });
 
@@ -204,14 +218,15 @@ export function buildHumanoid(opts = {}) {
     head.add(lid);
   }
 
-  // hair: a cap of strands under the hood
+  // hair: a scalp cap open at the face, a fringe and a mass at the nape. The
+  // strands the hair system simulates are rooted over this shell.
   const hair = part([
-    // cap over the crown and down the sides
-    { geo: new THREE.SphereGeometry(0.096, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.74), pos: { y: 0.022, z: -0.004 }, scale: { x: 1.03, y: 1.10, z: 1.05 } },
+    // cap over the crown and down the sides, open around the face
+    { geo: new THREE.SphereGeometry(0.1015, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.40), pos: { y: 0.030, z: -0.004 }, scale: { x: 1.05, y: 1.18, z: 1.06 } },
     // hair falling down the back of the head
-    { geo: new THREE.SphereGeometry(0.078, 14, 12), pos: { y: -0.005, z: -0.052 }, scale: { x: 1.12, y: 1.28, z: 0.78 } },
+    { geo: new THREE.SphereGeometry(0.079, 16, 14), pos: { y: -0.004, z: -0.050 }, scale: { x: 1.14, y: 1.30, z: 0.80 } },
     // a fringe brushed forward over the brow
-    { geo: new THREE.SphereGeometry(0.05, 12, 8), pos: { y: 0.062, z: 0.062 }, scale: { x: 1.35, y: 0.55, z: 0.7 }, rot: { x: 0.25 } },
+    { geo: new THREE.SphereGeometry(0.05, 16, 10), pos: { y: 0.058, z: 0.058 }, scale: { x: 1.52, y: 0.60, z: 0.80 }, rot: { x: 0.22 } },
     // side locks at the temples
     { geo: CAP(0.014, 0.05), pos: { x: -0.077, y: 0.005, z: 0.032 }, rot: { z: 0.18 } },
     { geo: CAP(0.014, 0.05), pos: { x: 0.077, y: 0.005, z: 0.032 }, rot: { z: -0.18 } },
@@ -337,57 +352,72 @@ export function buildHumanoid(opts = {}) {
 }
 
 // ------------------------------------------------------------------ cloak
-export function buildCloak(cols = 10, rows = 12, color = 0x6a70a8) {
+export function buildCloak(cols = 10, rows = 14, color = 0x5c6688, opts = {}) {
+  const w = cols + 1;
+  const count = (cols + 1) * (rows + 1);
   const g = new THREE.BufferGeometry();
-  const verts = new Float32Array((cols + 1) * (rows + 1) * 3);
-  const uvs = new Float32Array((cols + 1) * (rows + 1) * 2);
+  const verts = new Float32Array(count * 3);
+  const uvs = new Float32Array(count * 2);
+  const colors = new Float32Array(count * 3);
   const idx = [];
+  const base = [];
+  for (let j = 0; j <= rows; j++) {
+    const v = j / rows;
+    for (let i = 0; i <= cols; i++) {
+      const k = j * w + i;
+      const u = i / cols - 0.5;
+      const au = Math.abs(u) * 2;                   // 0 down the spine, 1 at the edge
+      const half = lerp(0.205, 0.40, Math.pow(v, 0.82));
+      // vertical folds give the rest shape a woven drape instead of a flat sheet
+      const fold = Math.cos(u * Math.PI * 7.4 + v * 1.35) * 0.5 + 0.5;
+      const wrap = 1 - au * au;                      // the collar wraps the shoulders
+      base.push({
+        u, v,
+        x: u * half * 2,
+        y: lerp(1.44, 0.235, v) + (fold - 0.5) * 0.008 * v,
+        z: -0.092 - 0.05 * wrap - 0.085 * v + (fold - 0.5) * 0.036 * (0.3 + 0.7 * v),
+      });
+      uvs[k * 2] = i / cols;
+      uvs[k * 2 + 1] = j / rows;
+      // a smooth, continuous shade: dark where the folds meet and toward the hem
+      const shade = (0.88 - 0.27 * v) * (0.965 + 0.05 * fold) * (0.985 + 0.02 * (1 - au));
+      colors[k * 3] = shade;
+      colors[k * 3 + 1] = shade;
+      colors[k * 3 + 2] = shade * 1.03;
+    }
+  }
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= cols; i++) {
-      const k = j * (cols + 1) + i;
-      uvs[k * 2] = i / cols; uvs[k * 2 + 1] = j / rows;
+      const k = j * w + i;
+      verts[k * 3] = base[k].x;
+      verts[k * 3 + 1] = base[k].y;
+      verts[k * 3 + 2] = base[k].z;
     }
   }
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
+      const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
   }
   g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({
-    color, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide,
-    vertexColors: true, normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.7, 0.7),
+
+  const mat = opts.mat || new THREE.MeshPhysicalMaterial({
+    color, roughness: 0.93, metalness: 0.02, side: THREE.DoubleSide,
+    vertexColors: true,
+    map: fabricMap(),
+    normalMap: clothNormalMap(), normalScale: new THREE.Vector2(0.85, 0.85),
+    sheen: 0.55, sheenRoughness: 0.72, sheenColor: new THREE.Color(0x93a0c4),
+    clearcoat: 0.03, clearcoatRoughness: 0.8,
   });
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-
-  const base = [];
-  const colors = new Float32Array((cols + 1) * (rows + 1) * 3);
-  for (let j = 0; j <= rows; j++) {
-    const v = j / rows;
-    for (let i = 0; i <= cols; i++) {
-      const u = i / cols - 0.5;
-      // slow folds in the rest shape so the cloth never hangs as a flat sheet
-      const fold = Math.sin(u * Math.PI * 3.2) * 0.5 + 0.5;
-      const ripple = Math.sin(u * Math.PI * 7.0 + v * 1.6) * 0.5 + 0.5;
-      base.push({
-        u, v,
-        x: u * lerp(0.42, 0.9, v),
-        y: lerp(1.42, 0.12, v) + fold * 0.012 * v,
-        z: -0.13 - Math.abs(u) * 0.08 - v * 0.03 - fold * 0.022 * v,
-      });
-      const k = (j * (cols + 1) + i) * 3;
-      // baked shading: deeper in the folds and toward the hem
-      const shade = (0.58 + 0.42 * (1.0 - v * 0.85)) * (0.80 + 0.24 * fold) * (0.94 + 0.10 * ripple);
-      colors[k] = shade; colors[k + 1] = shade; colors[k + 2] = shade * 1.02;
-    }
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  mesh.frustumCulled = false;
   return { mesh, geom: g, base, cols, rows, mat };
 }
 

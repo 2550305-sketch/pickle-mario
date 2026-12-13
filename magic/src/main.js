@@ -32,7 +32,8 @@ const TIERS = {
     flowers: 900, trees: 140, bushes: 90, rocks: 100, reeds: 900, particles: 520,
     reflection: 0, shadowMap: 512, msaa: 0, renderScale: 0.68, bloom: 0,
     bloomThreshold: 1.4, cloudLayers: 0, cloudOctaves: 3, skySteps: 4, lights: 1,
-    windStrength: 0.9, cloakCols: 6, shadow: true,
+    windStrength: 0.9, cloakCols: 6, cloakRows: 10, clothIterations: 2,
+    hairStrands: 11, hairSegs: 4, shadow: true,
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
   },
   medium: {
@@ -44,7 +45,8 @@ const TIERS = {
     flowers: 2600, trees: 300, bushes: 190, rocks: 210, reeds: 2200, particles: 950,
     reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.55,
     bloomThreshold: 1.15, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
-    windStrength: 1.0, cloakCols: 8, shadow: true,
+    windStrength: 1.0, cloakCols: 9, cloakRows: 14, clothIterations: 3,
+    hairStrands: 26, hairSegs: 6, shadow: true,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
   },
   high: {
@@ -56,7 +58,8 @@ const TIERS = {
     flowers: 4200, trees: 430, bushes: 300, rocks: 320, reeds: 3400, particles: 1500,
     reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.75,
     bloomThreshold: 1.05, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
-    windStrength: 1.1, cloakCols: 10, shadow: true,
+    windStrength: 1.1, cloakCols: 12, cloakRows: 18, clothIterations: 4,
+    hairStrands: 46, hairSegs: 8, shadow: true,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
   },
 };
@@ -213,6 +216,8 @@ class Game {
     this.magic.onImpact = (pos, big) => {
       const r = regionAt(pos.x, pos.z);
       if (r.key === 'forest' && (this.magic.wildfires.length < 26)) this.magic.spreadFire(pos, big ? 1.4 : 1);
+      // the blast front rolls over the mage: cape and hair take the hit
+      if (this.player) this.player.blast(pos, big ? 3.4 : 1.25);
     };
 
     ui.progress(0.92, '지도를 그리는 중…');
@@ -364,6 +369,7 @@ class Game {
     this.tier = { ...TIERS[name] };
     // what can be changed live without a reload
     if (this.grass) this.grass.applyQuality(this.tier);
+    if (this.player) this.player.applyQuality(this.tier);
     if (this.sky) {
       this.sky.uniforms.uCloudLayers.value = this.tier.cloudLayers;
       this.sky.uniforms.uCloudOct.value = this.tier.cloudOctaves;
@@ -778,6 +784,15 @@ window.__magic = {
     grass: game.grass?.near?.placed,
     grassFar: game.grass?.far?.placed,
     grassFlowers: game.grass?.flowerPlaced,
+    cloak: game.player ? {
+      cols: game.player.cloak.cols, rows: game.player.cloak.rows,
+      points: game.player.cloth.p.length, links: game.player.cloth.cons.length,
+      live: !!(game.player.cloth.blasts || []).length,
+    } : null,
+    hair: game.player && game.player.hair ? {
+      strands: game.player.hair.strands.length, segs: game.player.hair.segs,
+      points: game.player.hair.strands.reduce((n, s) => n + s.pts.length, 0),
+    } : null,
     quality: game.tierName,
     dynLevel: game.dynLevel,
     npc: !!game.npc,

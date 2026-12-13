@@ -5,6 +5,8 @@ import { WORLD } from './world.js';
 import { buildHumanoid, buildCloak } from './humanoid.js';
 import { speedFactor } from './traits.js';
 import { wind } from './wind.js';
+import { CloakCloth } from './cloth.js';
+import { Hair } from './hair.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const dampen = (dt, k) => 1 - Math.exp(-k * dt);
@@ -27,7 +29,7 @@ export class Player {
 
     this.rig = buildHumanoid({
       cloth: 0x5d6480, clothDark: 0x424a63, gold: 0xb08f52,
-      skin: 0xd8ab8b, hair: 0x2a201c, height: 1.79, hood: false, robe: true,
+      skin: 0xd8ab8b, hair: 0x34281f, height: 1.79, hood: false, robe: true,
     });
     this.root = this.rig.root;
     this.root.position.copy(this.pos);
@@ -42,9 +44,26 @@ export class Player {
     this.rig.head.add(circlet);
 
     // cloak hangs from the shoulders
-    this.cloak = buildCloak(quality.cloakCols, 13, 0x5c6688);
-    this.cloak.mesh.position.y = -0.94;
-    this.rig.spine.add(this.cloak.mesh);
+    this.quality = quality;
+    // body colliders in the cape's own frame (metres above the feet): the back,
+    // the shoulders and the robe skirt the cape has to drape over
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    this.colliders = [
+      { a: V(0, 1.395, -0.015), b: V(0, 1.25, -0.022), r: 0.098, sx: 1.95, sz: 1.15 },
+      { a: V(0, 1.25, -0.005), b: V(0, 1.00, 0.0), r: 0.148, sx: 1.02, sz: 0.86 },
+      { a: V(0, 1.00, 0.0), b: V(0, 0.86, -0.005), r: 0.17, sx: 1.04, sz: 0.9 },
+      { a: V(0, 0.74, -0.01), b: V(0, 0.74, -0.01), r: 0.235, sx: 1.02, sz: 1.0 },
+      { a: V(0, 0.56, -0.01), b: V(0, 0.56, -0.01), r: 0.315, sx: 1.02, sz: 1.0 },
+      { a: V(0, 0.38, -0.01), b: V(0, 0.38, -0.01), r: 0.40, sx: 1.02, sz: 1.0 },
+    ];
+    this.buildCloakMesh(quality);
+
+    // hair: layered strands with their own verlet physics
+    this.hair = new Hair(this.rig.head, quality, {
+      low: quality.hairStrands <= 10, color: 0x2a201c,
+    });
+    this.prevVel = new THREE.Vector3();
+    this.airLocal = new THREE.Vector3();
 
     // staff in the right hand
     const staff = new THREE.Group();
@@ -72,7 +91,7 @@ export class Player {
     gem.position.y = 1.11;
     staff.add(gem);
     this.staffGem = gem;
-    this.staffLight = new THREE.PointLight(0xff7a20, 2.2, 7, 2);
+    this.staffLight = new THREE.PointLight(0xff7a20, 1.05, 6, 2);
     this.staffLight.position.y = 1.11;
     staff.add(this.staffLight);
     this.rig.armR.wrist.add(staff);
@@ -83,124 +102,66 @@ export class Player {
     this.rig.armR.wrist.add(this.handLight);
 
     this.pose = { lean: 0, glide: 0, swim: 0, cast: 0, run: 0 };
-    this.initCloth();
   }
 
-  // ------------------------------------------------------------ cloth sim
-  initCloth() {
-    const { cols, rows, base } = this.cloak;
-    const w = cols + 1;
-    const p = [], q = [];
-    for (let i = 0; i < base.length; i++) {
-      const b = base[i];
-      const pos = new THREE.Vector3(b.x, b.y - 0.94, b.z);
-      p.push(pos);
-      q.push(pos.clone());
+  buildCloakMesh(quality) {
+    const cols = quality.cloakCols || 8;
+    const rows = quality.cloakRows || 13;
+    if (this.cloak) {
+      const fresh = buildCloak(cols, rows, 0x5c6688, { mat: this.cloak.mesh.material });
+      this.cloak.mesh.geometry.dispose();
+      this.cloak.mesh.geometry = fresh.geom;
+      this.cloak.geom = fresh.geom;
+      this.cloak.base = fresh.base;
+      this.cloak.cols = cols;
+      this.cloak.rows = rows;
+    } else {
+      this.cloak = buildCloak(cols, rows, 0x5c6688);
+      this.cloak.mesh.position.y = -0.94;
+      this.rig.spine.add(this.cloak.mesh);
     }
-    const cons = [];
-    const add = (a, b, k) => cons.push({ a, b, rest: p[a].distanceTo(p[b]) * k });
-    for (let j = 0; j <= rows; j++) {
-      for (let i = 0; i <= cols; i++) {
-        const idx = j * w + i;
-        if (i < cols) add(idx, idx + 1, 1);
-        if (j < rows) add(idx, idx + w, 1);
-        if (i < cols && j < rows) { add(idx, idx + w + 1, 1); add(idx + 1, idx + w, 1); }
-        // long range links keep the cape from folding into itself
-        if (i < cols && j < rows - 1) add(idx, idx + 2 * w, 1);
-      }
-    }
-    this.cloth = { p, q, cons, cols, rows, w, acc: 0, init: p.map((v) => v.clone()) };
+    this.cloth = new CloakCloth(this.cloak, {
+      iterations: quality.clothIterations || 4,
+      colliders: this.colliders,
+    });
   }
 
-  stepCloth(dt) {
-    const c = this.cloth;
-    if (!c) return;
-    // fixed sub-steps keep the cloth stable whatever the frame rate does
-    c.acc = Math.min(c.acc + dt, 0.12);
-    let ran = 0;
-    while (c.acc >= 1 / 60 && ran < 4) {
-      this.clothStep(1 / 60);
-      c.acc -= 1 / 60;
-      ran++;
+  // swap the cloth and hair grids when the player changes quality tier
+  applyQuality(quality) {
+    this.quality = quality;
+    if (quality.cloakCols !== this.cloak.cols || quality.cloakRows !== this.cloak.rows) {
+      this.buildCloakMesh(quality);
+    } else {
+      this.cloth.iters = quality.clothIterations || 4;
     }
-    if (ran === 0) return;
-    this.writeCloth();
+    if (this.hair && (this.hair.count !== quality.hairStrands || this.hair.segs !== quality.hairSegs)) {
+      this.hair.count = quality.hairStrands;
+      this.hair.segs = quality.hairSegs;
+      this.hair.build();
+    }
   }
 
-  clothStep(h) {
-    const c = this.cloth;
-    const { p, q, cons, w, cols, rows } = c;
-    const yaw = this.yaw;
-    const cy = Math.cos(-yaw), sy = Math.sin(-yaw);
-    const wx = wind.dir.x * (wind.strength + wind.gust) * 3.4;
-    const wz = wind.dir.y * (wind.strength + wind.gust) * 3.4;
-    const lx = wx * cy - wz * sy;
-    const lz = wx * sy + wz * cy;
-    // the mage's own speed drags the cape backwards
-    const vx = this.vel.x * cy - this.vel.z * sy;
-    const vz = this.vel.x * sy + this.vel.z * cy;
-    const grav = -5.2;
-    const heat = this.castTimer > 0 ? 26 * (this.castTimer / 0.45) : 0;
-    const handZ = 0.6;
-    const damping = 0.94;
-
-    const dt = h;
-    for (let i = 0; i < p.length; i++) {
-      if (i < w) continue;                       // pinned at the shoulders
-      const vx0 = (p[i].x - q[i].x) * damping;
-      const vy0 = (p[i].y - q[i].y) * damping;
-      const vz0 = (p[i].z - q[i].z) * damping;
-      q[i].copy(p[i]);
-      const depth = Math.min(1, Math.abs(p[i].z + 0.12) * 1.6);
-      const turb = Math.sin(this.animTime * 5.3 + i * 0.7) * 0.6;
-      p[i].x += vx0 + (lx * 0.55 + turb * 0.3) * depth * dt * dt;
-      p[i].z += vz0 + (lz * 0.55 - vz * 2.6) * depth * dt * dt;
-      p[i].y += vy0 + grav * dt * dt + Math.abs(lx + lz) * 0.12 * depth * dt * dt;
-      // the hot blast of a spell throws the cape back
-      if (heat > 0.1) p[i].z -= heat * depth * dt * dt * 1.6;
-    }
-
-    // satisfy the distance constraints
-    for (let it = 0; it < 3; it++) {
-      for (let k = 0; k < cons.length; k++) {
-        const { a, b, rest } = cons[k];
-        const pa = p[a], pb = p[b];
-        const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-4;
-        const diff = (d - rest) / d;
-        const hx = dx * diff * 0.5, hy = dy * diff * 0.5, hz = dz * diff * 0.5;
-        if (a >= w) { pa.x += hx; pa.y += hy; pa.z += hz; }
-        if (b >= w) { pb.x -= hx; pb.y -= hy; pb.z -= hz; }
-      }
-    }
-
+  // a spell went off: throw the cloth and the hair back from the front
+  blast(worldPos, power) {
+    this.cloth.blast(worldPos, power);
+    if (this.hair) this.hair.blast(worldPos, power);
   }
 
-  writeCloth() {
-    const c = this.cloth;
-    const { p, q, w, cols, rows } = c;
-    // keep the hem out of the ground
-    const verts = this.cloak.geom.getAttribute('position');
-    const tmp = this._tmpVec || (this._tmpVec = new THREE.Vector3());
-    for (let j = 0; j <= rows; j++) {
-      for (let i = 0; i <= cols; i++) {
-        const idx = j * w + i;
-        const pt = p[idx];
-        if (j > rows - 4) {
-          tmp.copy(pt);
-          this.cloak.mesh.localToWorld(tmp);
-          const gh = this.field.sample(tmp.x, tmp.z) + 0.06;
-          if (tmp.y < gh) {
-            const lift = gh - tmp.y;
-            pt.y += Math.min(lift, 0.5);
-            q[idx].y += Math.min(lift, 0.5) * 0.5;
-          }
-        }
-        verts.setXYZ(idx, pt.x, pt.y, pt.z);
-      }
-    }
-    verts.needsUpdate = true;
-    this.cloak.geom.computeVertexNormals();
+  // the air the mage's body and clothes move through: world wind minus its own
+  // velocity, so running, jumping, gliding and landing all read on the fabric
+  stepCloakAndHair(dt, camRig) {
+    const air = this._air || (this._air = new THREE.Vector3());
+    air.copy(wind.vec3).addScaledVector(this.vel, -1);
+    const heat = this.castTimer > 0 ? Math.min(1, this.castTimer / 0.3) : 0;
+    const land = this.landTimer > 0 ? Math.min(1, this.landTimer / 0.22) : 0;
+    const ctx = {
+      air, heat, land,
+      field: this.field,
+      time: this.animTime,
+      camera: camRig && camRig.camera ? camRig.camera : null,
+    };
+    this.cloth.step(dt, ctx);
+    if (this.hair) this.hair.update(dt, ctx);
   }
 
   handWorld(out = new THREE.Vector3()) {
@@ -309,12 +270,12 @@ export class Player {
 
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
-    this.animate(dt);
-    this.staffLight.intensity = 1.9 + Math.sin(this.animTime * 3.1) * 0.3 + (this.castTimer > 0 ? 3.0 : 0);
+    this.animate(dt, camera);
+    this.staffLight.intensity = 0.95 + Math.sin(this.animTime * 3.1) * 0.15 + (this.castTimer > 0 ? 1.8 : 0);
     this.handLight.intensity = this.castTimer > 0 ? 6 : 0;
   }
 
-  animate(dt) {
+  animate(dt, camRig) {
     const p = this.pose;
     const t = this.animTime;
     const runW = Math.min(1, this.speed / 9.0);
@@ -369,13 +330,8 @@ export class Player {
     this.rig.head.rotation.y = Math.sin(t * 0.55) * 0.05;
     this.rig.head.rotation.x = p.cast * -0.06;
 
-    // cloak: verlet cloth, driven by the world wind and the mage's speed
-    this.stepCloth(dt);
-    // hair catches the same wind
-    if (this.rig.hair) {
-      this.rig.hair.rotation.z = Math.sin(wind.time * 2.1) * 0.02 * wind.strength;
-      this.rig.hair.rotation.x = -0.02 - wind.strength * 0.012 + Math.sin(wind.time * 3.3) * 0.01;
-    }
+    // cloak: verlet cloth, driven by the world wind, the mage's motion and spell blasts
+    this.stepCloakAndHair(dt, camRig);
 
     // staff angle follows the arm
     this.staff.rotation.x = 0.1 - p.run * 0.55 - p.glide * 0.3;
