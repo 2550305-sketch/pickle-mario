@@ -13,6 +13,7 @@ export class Input {
     this.meteorPressed = false;
     this.viewPressed = false;
     this.lockPressed = false;
+    this.slidePressed = false;
     this.mapPressed = false;
     this.lookSensitivity = 1;
     this.looking = false;
@@ -54,7 +55,7 @@ export class Input {
   onKey(e, down) {
     if (!this.enabled) return;
     const k = e.code;
-    if (down && ['Space', 'KeyF', 'KeyQ', 'KeyR', 'ShiftLeft', 'ShiftRight'].includes(k)) e.preventDefault();
+    if (down && ['Space', 'KeyF', 'KeyQ', 'KeyR', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(k)) e.preventDefault();
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (k === 'Space') {
       if (down && !this.jumpHeld) this.jumpPressed = true;
@@ -63,7 +64,7 @@ export class Input {
     if (down && (k === 'KeyF')) this.firePressed = true;
     if (down && (k === 'KeyQ' || k === 'KeyR')) this.meteorPressed = true;
     if (down && (k === 'KeyV')) this.viewPressed = true;
-    if (down && (k === 'KeyC')) this.lockPressed = true;
+    if (down && (k === 'KeyC')) this.slidePressed = true;
     if (down && (k === 'KeyM')) this.mapPressed = true;
     this.updateMoveFromKeys();
   }
@@ -104,6 +105,7 @@ export class Input {
       if (this.pointerLocked) this.firePressed = true;
       else if (!this.dragLook) { this.dragLook = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; }
     }
+    if (e.button === 1) { this.lockPressed = true; e.preventDefault(); }
     if (e.button === 2) this.meteorPressed = true;
   }
 
@@ -168,6 +170,7 @@ export class Input {
     if (action === 'meteor') this.meteorPressed = true;
     if (action === 'view') this.viewPressed = true;
     if (action === 'lock') this.lockPressed = true;
+    if (action === 'slide') this.slidePressed = true;
   }
 
   release(action) {
@@ -180,6 +183,7 @@ export class Input {
     this.meteorPressed = false;
     this.viewPressed = false;
     this.lockPressed = false;
+    this.slidePressed = false;
     this.mapPressed = false;
     this.lookSensitivity = 1;
   }

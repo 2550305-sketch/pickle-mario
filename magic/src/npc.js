@@ -32,6 +32,7 @@ export class NPC {
     this.rig = buildHumanoid({
       cloth: 0x4a4438, clothDark: 0x2f2c26, gold: 0x8a7038, skin: 0xc59f80,
       hair: 0x6b6560, height: 1.74, hood: true, robe: true, build: 1.02,
+      leather: 0x3a2e22, steel: 0x8d9298, detail: 0.5,
     });
     this.root.add(this.rig.root);
     this.rig.spine.rotation.x = 0.03;

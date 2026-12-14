@@ -32,6 +32,7 @@ export class UI {
       btnJump: document.getElementById('btnJump'),
       btnFire: document.getElementById('btnFire'),
       btnMeteor: document.getElementById('btnMeteor'),
+      btnSlide: document.getElementById('btnSlide'),
       btnTalk: document.getElementById('btnTalk'),
       btnView: document.getElementById('btnView'),
       btnLock: document.getElementById('btnLock'),
@@ -151,6 +152,7 @@ export class UI {
     bindBtn(e.btnJump, 'jump');
     bindBtn(e.btnFire, 'fire');
     bindBtn(e.btnMeteor, 'meteor');
+    bindBtn(e.btnSlide, 'slide');
     bindBtn(e.btnTalk, 'talk', () => this.onTalk && this.onTalk());
     bindBtn(e.btnView, 'view', () => this.onView && this.onView());
     bindBtn(e.btnLock, 'lock', () => this.onLock && this.onLock());

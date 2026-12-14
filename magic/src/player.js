@@ -32,10 +32,21 @@ export class Player {
     this.animTime = 0;
     this.castTimer = 0;
     this.landTimer = 0;
+    this.landImpact = 0;
+    this.airTime = 0;
+    this.stridePhase = 0;
+    // slide: a low skid with its own momentum
+    this.sliding = false;
+    this.slideTimer = 0;
+    this.slideCooldown = 0;
+    this.slideSpeed = 0;
+    this.slideDir = new THREE.Vector3(0, 0, 1);
+    this.castAnim = null;
 
     this.rig = buildHumanoid({
       cloth: 0x5d6480, clothDark: 0x424a63, gold: 0xb08f52,
       skin: 0xd8ab8b, hair: 0x34281f, height: 1.79, hood: false, robe: true,
+      leather: 0x4d3828, steel: 0xa8aeb6, detail: quality.charDetail ?? 1,
     });
     this.root = this.rig.root;
     this.root.position.copy(this.pos);
@@ -56,6 +67,8 @@ export class Player {
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
     this.colliders = [
       { a: V(0, 1.395, -0.015), b: V(0, 1.25, -0.022), r: 0.098, sx: 1.95, sz: 1.15 },
+      { a: V(-0.20, 1.40, -0.01), b: V(-0.20, 1.40, -0.01), r: 0.104, sx: 1.0, sz: 1.0 },
+      { a: V(0.20, 1.40, -0.01), b: V(0.20, 1.40, -0.01), r: 0.104, sx: 1.0, sz: 1.0 },
       { a: V(0, 1.25, -0.005), b: V(0, 1.00, 0.0), r: 0.148, sx: 1.02, sz: 0.86 },
       { a: V(0, 1.00, 0.0), b: V(0, 0.86, -0.005), r: 0.17, sx: 1.04, sz: 0.9 },
       { a: V(0, 0.74, -0.01), b: V(0, 0.74, -0.01), r: 0.235, sx: 1.02, sz: 1.0 },
@@ -111,7 +124,7 @@ export class Player {
     this.handLight = new THREE.PointLight(0xff8a3a, 0, 4.5, 2);
     this.rig.armR.wrist.add(this.handLight);
 
-    this.pose = { lean: 0, glide: 0, swim: 0, cast: 0, run: 0 };
+    this.pose = { lean: 0, glide: 0, swim: 0, cast: 0, run: 0, slide: 0, air: 0 };
   }
 
   buildCloakMesh(quality) {
@@ -203,6 +216,65 @@ export class Player {
     this.glideTime += dt;
   }
 
+  // ------------------------------------------------------------- slide
+  // C: from a run the mage drops into a low skid. It carries more speed than
+  // running, decays with friction, and can be steered a little; a jump breaks
+  // out of it.
+  trySlide() {
+    if (!this.onGround || this.swimming || this.glideDeployed) return false;
+    if (this.slideTimer > 0 || this.slideCooldown > 0) return false;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp < 2.4) return false;
+    this.slideDir.set(this.vel.x, 0, this.vel.z).normalize();
+    this.slideSpeed = Math.max(sp * 1.16, 9.2);
+    this.slideTimer = 0.95;
+    this.slideCooldown = 1.85;
+    this.sliding = true;
+    this.slideStart = this.slideSpeed;
+    return true;
+  }
+
+  endSlide(cancel = false) {
+    if (!this.sliding) return;
+    this.sliding = false;
+    this.slideTimer = 0;
+    if (cancel) this.slideCooldown = Math.min(this.slideCooldown, 0.45);
+  }
+
+  stepSlide(dt, input) {
+    this.slideTimer -= dt;
+    // downhill adds speed, uphill eats it
+    const n = this.field.normal(this.pos.x, this.pos.z, this._slideN || (this._slideN = new THREE.Vector3()));
+    const fall = -(n.x * this.slideDir.x + n.z * this.slideDir.z) * 6.5;
+    this.slideSpeed -= (5.4 + fall) * dt;
+    // a little steering, the body still follows the slide line
+    const steer = input.move ? input.move.x : 0;
+    if (Math.abs(steer) > 0.05) {
+      const a = steer * 1.35 * dt;
+      const cs = Math.cos(a), sn = Math.sin(a);
+      const dx = this.slideDir.x * cs - this.slideDir.z * sn;
+      const dz = this.slideDir.x * sn + this.slideDir.z * cs;
+      this.slideDir.set(dx, 0, dz).normalize();
+    }
+    if (this.slideSpeed < 4.2 || this.slideTimer <= 0) {
+      this.endSlide();
+      return;
+    }
+    this.vel.x = this.slideDir.x * this.slideSpeed;
+    this.vel.z = this.slideDir.z * this.slideSpeed;
+  }
+
+  // ------------------------------------------------------------- casting
+  // the projectile leaves at the end of the wind-up, not the instant the key
+  // goes down, so the staff is already up when the fire appears
+  beginCast(kind) {
+    const fire = kind !== 'meteor';
+    const dur = fire ? 0.52 : 1.02;
+    const windup = fire ? 0.15 : 0.42;
+    this.castAnim = { kind: fire ? 'fire' : 'meteor', t: 0, dur };
+    return windup;
+  }
+
   // a spell went off: throw the cloth and the hair back from the front
   blast(worldPos, power) {
     this.cloth.blast(worldPos, power);
@@ -256,10 +328,25 @@ export class Player {
     const groundSpeed = (this.swimming ? 3.2 : (sprint ? 9.0 : 4.8)) * terrMul;
     const accel = this.onGround || this.swimming ? 15 : 6.0;
 
-    const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1);
-    const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1);
-    // under the wings the glide model owns the horizontal velocity
-    if (!this.glideDeployed) {
+    // ---- slide: C drops into a fast low skid on the ground
+    if (input.slidePressed) this.trySlide();
+    if (this.sliding) {
+      this.stepSlide(dt, input);
+      if (this.sliding && input.jumpPressed && this.onGround) {
+        this.endSlide(true);
+        this.vel.y = 7.2;
+        this.onGround = false;
+        this.airTime = 0;
+      }
+    } else if (this.slideCooldown > 0) {
+      this.slideCooldown -= dt;
+    }
+
+    const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1);
+    const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1);
+    // under the wings the glide model owns the horizontal velocity, and a slide
+    // keeps its own momentum
+    if (!this.glideDeployed && !this.sliding) {
       this.vel.x += (targetVX - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (targetVZ - this.vel.z) * Math.min(1, accel * dt);
     }
@@ -313,7 +400,10 @@ export class Player {
     const gY = field.sample(this.pos.x, this.pos.z);
     this.pos.y += this.vel.y * dt;
     if (!this.swimming && this.pos.y <= gY) {
-      if (!this.onGround && this.vel.y < -6) this.landTimer = 0.22;
+      if (!this.onGround && this.vel.y < -3.5) {
+        this.landTimer = 0.26;
+        this.landImpact = Math.min(1, (-this.vel.y - 3.5) / 11);
+      }
       if (this.glideDeployed) {
         // touching down folds the wings; a fast arrival still reads as a landing
         if (this.vel.y < -2.0) this.landTimer = Math.max(this.landTimer, 0.18);
@@ -323,8 +413,11 @@ export class Player {
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
     } else if (!this.swimming && this.pos.y > gY + 0.02) {
+      if (this.onGround) this.airTime = 0;
       this.onGround = false;
     }
+    if (!this.onGround) this.airTime += dt;
+    else this.airTime = 0;
     if (waterHere && this.pos.y < WORLD.waterLevel + 0.6) this.onGround = false;
 
     this.speed = Math.hypot(this.vel.x, this.vel.z);
@@ -332,8 +425,19 @@ export class Player {
     if (this.castTimer > 0) this.castTimer -= dt;
     if (this.landTimer > 0) this.landTimer -= dt;
     if (this.lockCooldown > 0) this.lockCooldown -= dt;
+    if (this.castAnim) {
+      this.castAnim.t += dt;
+      if (this.castAnim.t >= this.castAnim.dur) this.castAnim = null;
+    }
 
-    if (this.speed > 0.4) {
+    if (this.sliding) {
+      // the body keeps facing the line of the slide
+      const want = Math.atan2(this.slideDir.x, this.slideDir.z);
+      let d = want - this.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      this.yaw += d * Math.min(1, 16 * dt);
+    } else if (this.speed > 0.4) {
       const want = Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
@@ -358,59 +462,143 @@ export class Player {
   animate(dt, camRig) {
     const p = this.pose;
     const t = this.animTime;
-    const runW = Math.min(1, this.speed / 9.0);
-    const moving = this.speed > 0.35;
-    p.run = lerp(p.run, moving ? runW : 0, dampen(dt, 8));
-    p.lean = lerp(p.lean, moving ? runW * 0.16 : 0, dampen(dt, 6));
+    const speed = this.speed;
+    const runW = Math.min(1, speed / 9.0);
+    const moving = speed > 0.32 && this.onGround;
+    p.run = lerp(p.run, this.onGround ? Math.min(1, runW * 1.15) : p.run * 0.9, dampen(dt, 8));
+    p.lean = lerp(p.lean, moving ? 0.06 + runW * 0.18 : 0, dampen(dt, 5));
     p.glide = lerp(p.glide, this.glideDeployed ? 1 : 0, dampen(dt, 5));
     p.swim = lerp(p.swim, this.swimming ? 1 : 0, dampen(dt, 5));
-    p.cast = lerp(p.cast, this.castTimer > 0 ? 1 : 0, dampen(dt, 12));
+    p.slide = lerp(p.slide, this.sliding ? 1 : 0, dampen(dt, this.sliding ? 16 : 9));
+    p.air = lerp(p.air, (!this.onGround && !this.glideDeployed && !this.swimming) ? 1 : 0, dampen(dt, 9));
 
-    const cadence = 6.2 + p.run * 3.6;
-    const phase = t * cadence;
-    const stride = Math.sin(phase) * p.run;
+    // stride: the phase advances with ground speed so the feet do not skate
+    const strideLen = 1.55 + speed * 0.24;
+    if (this.onGround && speed > 0.32) this.stridePhase += dt * (speed / strideLen) * Math.PI * 2;
+    const phase = this.stridePhase;
+    const breath = Math.sin(t * 1.55);
+    const idle = Math.max(0, 1 - p.run * 1.6) * (1 - p.slide) * (1 - p.glide) * (1 - p.swim);
+    const landing = this.landTimer > 0 ? (this.landTimer / 0.26) * this.landImpact : 0;
+    const s = this.rig.scale;
 
-    // hips bob and lean
-    const bob = Math.abs(Math.cos(phase)) * 0.045 * p.run;
-    const landing = this.landTimer > 0 ? (this.landTimer / 0.22) : 0;
-    this.rig.hips.position.y = (0.94 - bob - landing * 0.12);
-    this.rig.hips.rotation.z = Math.sin(phase) * 0.03 * p.run;
-    this.rig.spine.rotation.x = p.lean + p.glide * 0.34 + p.swim * 0.55;
-    this.rig.spine.rotation.z = -Math.sin(phase) * 0.02 * p.run;
-    this.rig.spine.rotation.y = Math.sin(phase) * 0.07 * p.run;
+    // ---- hips: bob with the stride, drop for the slide and the landing
+    const bob = (0.5 - 0.5 * Math.cos(phase * 2)) * (0.010 + 0.026 * p.run);
+    this.rig.hips.position.y = 0.94 * s - bob
+      - p.slide * 0.56 - landing * 0.20 + p.air * 0.02
+      + breath * 0.0035 * idle;
+    this.rig.hips.position.x = Math.sin(phase) * 0.018 * p.run + Math.sin(t * 0.37) * 0.010 * idle;
+    this.rig.hips.rotation.y = Math.sin(phase) * 0.10 * p.run * (1 - p.slide);
+    this.rig.hips.rotation.z = Math.sin(phase) * 0.025 * p.run * (1 - p.slide) + p.slide * 0.10;
 
-    // legs: hip swing with knee bend on the forward stroke
+    // ---- spine: lean into the run, arch on the glide, lay back in the slide
+    const castTwist = this.castPose ? this.castPose.twist : 0;
+    const castPitch = this.castPose ? this.castPose.pitch : 0;
+    this.rig.spine.rotation.x = p.lean + p.glide * 0.30 + p.swim * 0.55
+      - p.slide * 0.42 + p.air * 0.06 - landing * 0.34 + castPitch
+      + breath * 0.008 * idle;
+    this.rig.spine.rotation.y = -Math.sin(phase) * 0.075 * p.run * (1 - p.slide) + castTwist;
+    this.rig.spine.rotation.z = -Math.sin(phase) * 0.028 * p.run * (1 - p.slide) + p.slide * 0.06;
+    this.rig.spine.position.y = breath * 0.006 * idle;
+
+    // ---- shoulders rise and fall with the breath
+    const shRise = breath * 0.010 * idle - p.glide * 0.02;
+    this.rig.armL.shoulder.position.y = 0.44 + shRise;
+    this.rig.armR.shoulder.position.y = 0.44 + shRise;
+
+    // ---- legs
     for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? 1 : -1;
       const leg = i === 0 ? this.rig.legL : this.rig.legR;
       const ph = phase + (i === 0 ? 0 : Math.PI);
       const swing = Math.sin(ph);
-      const lift = Math.max(0, Math.sin(ph + 0.6));
-      const glideOffset = p.glide * (i === 0 ? 0.55 : 0.35);
-      const swimOffset = p.swim * Math.sin(t * 3.4 + i * 2.2) * 0.3;
-      leg.hip.rotation.x = swing * 0.72 * p.run + glideOffset + swimOffset + (this.onGround ? 0 : 0.12 * p.run);
-      leg.knee.rotation.x = -Math.max(0, lift) * 1.15 * p.run - p.glide * 0.55 - p.swim * 0.5 - landing * 0.6;
-      leg.ankle.rotation.x = -swing * 0.18 * p.run + p.glide * 0.35;
+      const lift = Math.max(0, Math.sin(ph + 0.55));
+      // run: hips drive the thigh, the knee folds on the recovery, the ankle rolls
+      let hipX = swing * 0.70 * p.run - 0.02;
+      let kneeX = -(0.10 + 0.95 * Math.pow(lift, 1.35) * p.run + 0.18 * p.run);
+      let ankX = -swing * 0.16 * p.run + 0.06;
+      // air: the legs tuck under and trail a little
+      const tuck = p.air * (i === 0 ? 0.42 : 0.28);
+      hipX += tuck * 0.55 - 0.05 * p.air;
+      kneeX -= tuck * 1.15;
+      ankX += 0.20 * p.air;
+      // glide: legs trail behind, slightly apart
+      hipX += p.glide * (i === 0 ? 0.30 : 0.18) - p.glide * 0.12;
+      kneeX -= p.glide * (i === 0 ? 0.30 : 0.45);
+      // swim
+      hipX += p.swim * Math.sin(t * 3.2 + i * 2.4) * 0.28;
+      kneeX -= p.swim * 0.35;
+      // slide: left leg shoots forward, right folds under
+      const slideHip = i === 0 ? -1.30 : -0.30;
+      const slideKnee = i === 0 ? -0.12 : -1.85;
+      const slideAnk = i === 0 ? 0.34 : 0.16;
+      hipX = lerp(hipX, slideHip, p.slide);
+      kneeX = lerp(kneeX, slideKnee, p.slide);
+      ankX = lerp(ankX, slideAnk, p.slide);
+      // landing: both knees give
+      kneeX -= landing * (i === 0 ? 0.75 : 0.55);
+      hipX -= landing * 0.22;
+      leg.hip.rotation.x = hipX;
+      leg.hip.rotation.z = (i === 0 ? -1 : 1) * (0.02 + p.run * 0.02 + p.slide * 0.05);
+      leg.knee.rotation.x = kneeX;
+      leg.ankle.rotation.x = ankX;
     }
 
-    // arms swing opposite the legs
+    // ---- arms
     for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? 1 : -1;
       const arm = i === 0 ? this.rig.armL : this.rig.armR;
+      const side = i === 0 ? -1 : 1;
       const ph = phase + (i === 0 ? Math.PI : 0);
       const swing = Math.sin(ph) * p.run;
-      arm.shoulder.rotation.x = swing * 0.62 - p.cast * (i === 1 ? 1.15 : 0.15) - p.glide * 0.35;
-      arm.shoulder.rotation.z = s * (0.10 + p.glide * 0.95 + p.swim * 0.6) + s * 0.12 * p.run;
-      arm.elbow.rotation.x = -0.18 - Math.abs(swing) * 0.55 - p.cast * (i === 1 ? 0.55 : 0.2) - p.glide * 0.25;
-      arm.wrist.rotation.x = 0.05;
+      let shX = swing * 0.64;
+      let shZ = side * (0.09 + 0.02 * p.run) + side * 0.10 * p.run;
+      let elX = -(0.16 + Math.abs(swing) * 0.45 + 0.55 * p.run);
+      let wrX = 0.04 + Math.sin(t * 0.8 + i) * 0.01 * idle;
+      // idle: the staff hand drifts a little
+      shX += Math.sin(t * 0.62 + i * 1.7) * 0.012 * idle;
+      // air: arms come out for balance
+      shX -= 0.25 * p.air;
+      shZ += side * 0.35 * p.air;
+      elX -= 0.25 * p.air;
+      // glide: arms spread under the wings
+      shX -= 0.42 * p.glide;
+      shZ += side * 0.95 * p.glide;
+      elX -= 0.30 * p.glide;
+      // swim
+      shZ += side * 0.55 * p.swim;
+      // slide: the staff arm trails back, the other reaches ahead
+      shX = lerp(shX, i === 1 ? 0.95 : -0.85, p.slide);
+      shZ = lerp(shZ, side * 0.42, p.slide);
+      elX = lerp(elX, i === 1 ? -0.30 : -0.55, p.slide);
+      // casting overrides the staff arm (and both for the meteor)
+      if (this.castPose) {
+        const cp = this.castPose;
+        if (i === 1) {
+          shX = lerp(shX, cp.armX, cp.weight);
+          shZ = lerp(shZ, cp.armZ, cp.weight);
+          elX = lerp(elX, cp.elbowX, cp.weight);
+          wrX = lerp(wrX, cp.wristX, cp.weight);
+        } else if (cp.both) {
+          shX = lerp(shX, cp.armX - 0.15, cp.weight);
+          shZ = lerp(shZ, -cp.armZ, cp.weight);
+          elX = lerp(elX, cp.elbowX - 0.1, cp.weight);
+        }
+      }
+      // landing: the arms swing forward to catch the weight
+      shX -= landing * 0.45;
+      arm.shoulder.rotation.x = shX;
+      arm.shoulder.rotation.z = shZ;
+      arm.elbow.rotation.x = elX;
+      arm.wrist.rotation.x = wrX;
     }
 
-    // head: steady, looks slightly ahead, dips on glide
-    this.rig.neck.rotation.x = -p.lean * 0.45 - p.glide * 0.25 + Math.sin(t * 1.2) * 0.012;
-    this.rig.head.rotation.y = Math.sin(t * 0.55) * 0.05;
-    this.rig.head.rotation.x = p.cast * -0.06;
+    // ---- head and neck: stay level while the body works
+    const headSteady = -this.rig.spine.rotation.x * 0.55;
+    this.rig.neck.rotation.x = headSteady - p.glide * 0.20 + Math.sin(t * 1.1) * 0.010 * idle
+      + p.slide * 0.34 + landing * 0.16;
+    this.rig.neck.rotation.y = -this.rig.spine.rotation.y * 0.5;
+    this.rig.head.rotation.y = Math.sin(t * 0.42) * 0.06 * idle + (this.castPose ? this.castPose.headY : 0);
+    this.rig.head.rotation.x = (this.castPose ? this.castPose.headX : 0) + p.slide * 0.10;
 
-    // cloak: verlet cloth, driven by the world wind, the mage's motion and spell blasts
+    // cloak and hair follow the body through the air it moves in
     this.stepCloakAndHair(dt, camRig);
 
     // ether wings: unfold/fold, flicker and shed motes
@@ -420,10 +608,56 @@ export class Player {
     }
 
     // staff angle follows the arm
-    this.staff.rotation.x = 0.1 - p.run * 0.55 - p.glide * 0.3;
+    this.staff.rotation.x = 0.1 - p.run * 0.5 - p.glide * 0.28 - p.slide * 0.35
+      + (this.castPose ? this.castPose.staffX : 0);
     this.crystalMat.emissiveIntensity = 1.5 + Math.sin(t * 2.4) * 0.3 + p.cast * 2.6 + p.glide * 0.4;
   }
+
+  // the pose the upper body takes for the spell being cast: a short draw back,
+  // a thrust at the release, then a recoil that settles
+  get castPose() {
+    const a = this.castAnim;
+    if (!a) return null;
+    const u = Math.min(1, a.t / a.dur);
+    if (a.kind === 'meteor') {
+      // both arms lift the staff overhead, then drive it down
+      const up = u < 0.42 ? smooth01(u / 0.42) : Math.max(0, 1 - (u - 0.42) / 0.16);
+      const drive = u < 0.42 ? 0 : Math.max(0, 1 - (u - 0.42) / 0.30);
+      const settle = u < 0.72 ? 0 : 1 - (u - 0.72) / 0.28;
+      return {
+        weight: Math.min(1, u * 6),
+        armX: -2.25 * up - 0.55 * drive,
+        armZ: 0.42 * up,
+        elbowX: -0.75 * up - 0.1,
+        wristX: -0.2 * up,
+        staffX: -0.55 * up + 0.5 * drive,
+        twist: -0.18 * up,
+        pitch: -0.22 * up + 0.34 * drive + settle * 0,
+        headX: 0.28 * up - 0.25 * drive,
+        headY: 0,
+        both: true,
+      };
+    }
+    const draw = u < 0.30 ? smooth01(u / 0.30) : 0;
+    const k = Math.max(0, (u - 0.30) / 0.70);
+    const thrust = u < 0.30 ? 0 : -1.55 * Math.exp(-4.2 * k) * Math.cos(3.4 * k);
+    return {
+      weight: Math.min(1, u * 8),
+      armX: 0.42 * draw + thrust,
+      armZ: 0.20 * draw + 0.10 * thrust,
+      elbowX: -0.55 * draw - 0.15 * Math.abs(thrust),
+      wristX: -0.35 * draw - 0.4 * thrust,
+      staffX: -0.30 * draw - 0.55 * thrust,
+      twist: -0.16 * draw + 0.10 * thrust,
+      pitch: -0.05 * draw + 0.06 * thrust,
+      headX: -0.04 * draw,
+      headY: 0,
+      both: false,
+    };
+  }
 }
+
+function smooth01(x) { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }
 
 // ------------------------------------------------------------------ camera
 export class ThirdPersonCamera {

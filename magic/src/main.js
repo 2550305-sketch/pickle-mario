@@ -38,7 +38,7 @@ const TIERS = {
     windStrength: 0.9, cloakCols: 6, cloakRows: 10, clothIterations: 2,
     hairStrands: 11, hairSegs: 4, shadow: true, lodCells: [24, 16, 8, 4], farRings: 58, bgCells: 5, scatterCull: 420,
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
-    wingTier: 'low', wingFeathers: 4, wingSparks: 42, footSparks: 52, windMotes: 70,
+    wingTier: 'low', wingFeathers: 4, wingSparks: 42, footSparks: 52, windMotes: 70, charDetail: 0.35,
   },
   medium: {
     label: '보통', grass: 30000, grassCards: 2, grassNearRadius: 16, grassNearPitch: 0.185,
@@ -52,7 +52,7 @@ const TIERS = {
     windStrength: 1.0, cloakCols: 9, cloakRows: 14, clothIterations: 3,
     hairStrands: 26, hairSegs: 6, shadow: true, lodCells: [32, 20, 10, 5], farRings: 78, bgCells: 6, scatterCull: 600,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
-    wingTier: 'medium', wingFeathers: 5, wingSparks: 72, footSparks: 92, windMotes: 130,
+    wingTier: 'medium', wingFeathers: 5, wingSparks: 72, footSparks: 92, windMotes: 130, charDetail: 0.75,
   },
   high: {
     label: '높음', grass: 36000, grassCards: 3, grassNearRadius: 18, grassNearPitch: 0.175,
@@ -66,7 +66,7 @@ const TIERS = {
     windStrength: 1.1, cloakCols: 12, cloakRows: 18, clothIterations: 4,
     hairStrands: 46, hairSegs: 8, shadow: true, lodCells: [40, 24, 12, 5], farRings: 104, bgCells: 8, scatterCull: 1050,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
-    wingTier: 'high', wingFeathers: 6, wingSparks: 110, footSparks: 140, windMotes: 200,
+    wingTier: 'high', wingFeathers: 6, wingSparks: 110, footSparks: 140, windMotes: 200, charDetail: 1.0,
   },
 };
 
@@ -497,7 +497,7 @@ class Game {
     if (i.mapPressed) this.toggleMap();
     if (this.cinematic && this.cinematic.active) return;
     if (i.viewPressed) this.toggleView();
-    if (this.lockMode === 'hold') this.setLock(i.keys.has('KeyC'));
+    if (this.lockMode === 'hold') this.setLock(i.keys.has('ShiftLeft') && i.keys.has('AltLeft'));
     else if (i.lockPressed && this.lockMode !== 'off') this.toggleLock();
   }
 
@@ -741,7 +741,7 @@ class Game {
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
 
     this.handleCameraInput();
-    this.handleMagic(paused);
+    this.handleMagic(paused, dt);
     this.magic.setNight(this.sky.nightMix || 0);
     this.magic.update(dt);
     this.grass.setLighting({
@@ -814,10 +814,32 @@ class Game {
     };
   }
 
-  handleMagic(paused) {
-    if (paused) return;
+  handleMagic(paused, dt) {
+    if (paused) { this.castQueue = []; return; }
     const m = this.magic;
-    if (this.input.firePressed && m.cooldown <= 0) {
+    const p = this.player;
+    if (!this.castQueue) this.castQueue = [];
+    // the mage winds up first; the spell leaves at the end of it
+    if (this.input.firePressed && m.cooldown <= 0 && !this.castQueue.some((c) => c.kind === 'fire')) {
+      this.castQueue.push({ kind: 'fire', t: p.beginCast('fire') });
+    }
+    if (this.input.meteorPressed && m.meteorCooldown <= 0 && !this.castQueue.some((c) => c.kind === 'meteor')) {
+      this.castQueue.push({ kind: 'meteor', t: p.beginCast('meteor') });
+    }
+    for (const c of this.castQueue) {
+      c.t -= dt;
+      if (c.t > 0) continue;
+      c.done = true;
+      if (c.kind === 'fire') this.releaseFireball();
+      else this.releaseMeteor();
+    }
+    this.castQueue = this.castQueue.filter((c) => !c.done);
+  }
+
+  releaseFireball() {
+    const m = this.magic;
+    if (m.cooldown > 0) return;
+    {
       const origin = this.player.handWorld(new THREE.Vector3());
       origin.y += 0.12;
       const dir = new THREE.Vector3();
@@ -830,17 +852,20 @@ class Game {
       this.player.castTimer = 0.3;
       this.camRig.addShake(0.05);
     }
-    if (this.input.meteorPressed && m.meteorCooldown <= 0) {
-      const dir = new THREE.Vector3();
-      this.camera.getWorldDirection(dir);
-      const target = this.player.pos.clone().addScaledVector(dir.setY(0).normalize(), 20);
-      target.y = this.field.sample(target.x, target.z);
-      m.castMeteor(target);
-      this.player.meteorSeen = true;
-      m.meteorCooldown = 9;
-      this.player.castTimer = 0.5;
-      this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
-    }
+  }
+
+  releaseMeteor() {
+    const m = this.magic;
+    if (m.meteorCooldown > 0) return;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const target = this.player.pos.clone().addScaledVector(dir.setY(0).normalize(), 20);
+    target.y = this.field.sample(target.x, target.z);
+    m.castMeteor(target);
+    this.player.meteorSeen = true;
+    m.meteorCooldown = 9;
+    this.player.castTimer = 0.5;
+    this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
   }
 
   updateSpellHud() {
@@ -1095,6 +1120,46 @@ window.__magic = {
     return game.atmos;
   },
   THREE,
+  // deterministic pose harness: step the animation with a chosen input
+  anim: (o = {}) => {
+    const p = game.player, dt = 1 / 60;
+    const inp = {
+      move: { x: o.x || 0, z: o.z || 0 }, sprint: !!o.sprint,
+      jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false, slidePressed: false,
+    };
+    if (o.at) { p.pos.set(o.at[0], game.field.sample(o.at[0], o.at[1]) + 0.1, o.at[1]); p.vel.set(0, 0, 0); p.onGround = true; }
+    else if (!o.glide && !o.keepAir) { p.pos.y = game.field.sample(p.pos.x, p.pos.z); p.vel.set(0, 0, 0); p.onGround = true; }
+    if (o.cast) p.beginCast(o.cast);
+    const n = o.frames || 60;
+    let slideStartSpeed = 0, maxSpeed = 0;
+    for (let i = 0; i < n; i++) {
+      inp.slidePressed = !!(o.slide && i === (o.slideAt || 0));
+      inp.jumpPressed = !!(o.jump && i === (o.jumpAt || 0));
+      p.update(dt, inp, game.camRig);
+      if (o.slide && i === (o.slideAt || 0)) slideStartSpeed = p.slideSpeed;
+      maxSpeed = Math.max(maxSpeed, p.speed);
+    }
+    return {
+      sliding: p.sliding, slideSpeed: +p.slideSpeed.toFixed(2), slideStart: +slideStartSpeed.toFixed(2),
+      speed: +p.speed.toFixed(2), maxSpeed: +maxSpeed.toFixed(2),
+      pose: Object.fromEntries(Object.entries(p.pose).map(([k, v]) => [k, +v.toFixed(2)])),
+      cast: p.castAnim ? p.castAnim.kind + '@' + p.castAnim.t.toFixed(2) : null,
+      airTime: +p.airTime.toFixed(2), onGround: p.onGround,
+      hipsY: +p.rig.hips.position.y.toFixed(3), spineX: +p.rig.spine.rotation.x.toFixed(2),
+      legL: +p.rig.legL.hip.rotation.x.toFixed(2), legR: +p.rig.legR.hip.rotation.x.toFixed(2),
+      armR: +p.rig.armR.shoulder.rotation.x.toFixed(2),
+      yaw: +p.yaw.toFixed(3),
+      bones: (() => {
+        const r = p.rig, o = {};
+        const g = ['hips', 'spine', 'neck', 'head'];
+        for (const k of g) o[k] = [r[k].position.x, r[k].position.y, r[k].position.z, r[k].rotation.x, r[k].rotation.y, r[k].rotation.z];
+        for (const side of ['armL', 'armR']) for (const j of ['shoulder', 'elbow', 'wrist']) o[side + '.' + j] = [0, r[side][j].position.y, 0, r[side][j].rotation.x, r[side][j].rotation.y, r[side][j].rotation.z];
+        for (const side of ['legL', 'legR']) for (const j of ['hip', 'knee', 'ankle']) o[side + '.' + j] = [0, r[side][j].position.y, 0, r[side][j].rotation.x, r[side][j].rotation.y, r[side][j].rotation.z];
+        o.staff = [0, 0, 0, p.staff.rotation.x, p.staff.rotation.y, p.staff.rotation.z];
+        return o;
+      })(),
+    };
+  },
   // deterministic physics harness for verification (no rendering involved)
   phys: (opts = {}) => {
     const p = game.player;

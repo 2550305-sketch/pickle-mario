@@ -173,6 +173,172 @@ export function fabricDetail(size = 256) {
   }, { srgb: true });
 }
 
+// tangent normal map from any height field: shared by the skin, leather and
+// brushed-metal maps so each surface gets its own grain from one loop
+export function normalFromHeight(size, H, strength = 1.4, period = 1) {
+  return dataTex(size, size, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const l = H((x + w - 1) % w, y), r = H((x + 1) % w, y);
+        const dn = H(x, (y + h - 1) % h), up = H(x, (y + 1) % h);
+        const nx = (l - r) * strength, ny = (dn - up) * strength, nz = 1;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        d[i] = ((nx / len) * 0.5 + 0.5) * 255;
+        d[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+        d[i + 2] = ((nz / len) * 0.5 + 0.5) * 255;
+        d[i + 3] = 255;
+      }
+    }
+  });
+}
+
+// skin: pores, a little cross-hatch of fine lines and shallow laugh lines
+export function skinNormal(size = 256) {
+  const H = (x, y) => {
+    const u = (x / size) * 1, v = (y / size) * 1;
+    const pore = Math.pow(Math.max(0, noise2(u * 210 + 11, v * 210 - 7)), 1.4);
+    const pore2 = Math.pow(Math.max(0, noise2(u * 96 - 31, v * 96 + 19)), 1.2) * 0.55;
+    const wrinkle = Math.sin((u * 26 + fbm(u * 3.1, v * 3.7, 2) * 2.4) * Math.PI * 2) * 0.10;
+    const crease = fbm(u * 7.0 + 2.3, v * 5.0 - 1.1, 3) * 0.22;
+    return pore * 0.55 + pore2 * 0.35 + wrinkle * (0.35 + crease) + crease * 0.4;
+  };
+  return normalFromHeight(size, H, 2.1);
+}
+
+// skin roughness: oily sheen on the nose and brow, drier cheeks and jaw
+export function skinRoughness(size = 128) {
+  return dataTex(size, size, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const n = fbm(x * 0.02, y * 0.02, 3) * 0.5 + 0.5;
+        const pore = noise2(x * 0.9, y * 0.9) * 0.5 + 0.5;
+        const v = clamp01(0.52 + (n - 0.5) * 0.22 + (pore - 0.5) * 0.10);
+        const m = Math.round(v * 255);
+        d[i] = m; d[i + 1] = m; d[i + 2] = m; d[i + 3] = 255;
+      }
+    }
+  });
+}
+
+// leather: pebbled grain, a few deeper scars and the creases of a worn hide
+export function leatherNormal(size = 256) {
+  const H = (x, y) => {
+    const u = x / size, v = y / size;
+    const grain = Math.pow(Math.abs(noise2(u * 62 + 5, v * 62 - 9)), 0.75) * 0.55;
+    const grain2 = noise2(u * 24 - 17, v * 24 + 3) * 0.30;
+    const crease = -Math.pow(Math.max(0, fbm(u * 9 + 4.1, v * 4.6 - 2.2, 3) - 0.16), 1.2) * 1.9;
+    const scar = -Math.pow(Math.max(0, noise2(u * 8.5 - 6, v * 1.6 + 2) - 0.30), 2) * 2.4;
+    return grain + grain2 + crease + scar;
+  };
+  return normalFromHeight(size, H, 2.4);
+}
+
+export function leatherRoughness(size = 128) {
+  return dataTex(size, size, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const n = fbm(x * 0.03 + 2, y * 0.03 - 5, 3) * 0.5 + 0.5;
+        const grain = noise2(x * 0.8, y * 0.8) * 0.5 + 0.5;
+        const v = clamp01(0.66 + (n - 0.5) * 0.24 + (grain - 0.5) * 0.12);
+        const m = Math.round(v * 255);
+        d[i] = m; d[i + 1] = m; d[i + 2] = m; d[i + 3] = 255;
+      }
+    }
+  });
+}
+
+// brushed metal: long horizontal polish lines plus a scatter of scratches
+export function metalNormal(size = 256) {
+  const H = (x, y) => {
+    const u = x / size, v = y / size;
+    const brush = noise2(u * 6, v * 190) * 0.5 + noise2(u * 12 + 3, v * 330) * 0.3;
+    const dent = fbm(u * 11 + 1.7, v * 11 - 3.1, 3) * 0.35;
+    const scratch = -Math.pow(Math.max(0, noise2(u * 3.2 + 8, v * 150 - 4) - 0.45), 2) * 1.6;
+    return brush * 0.45 + dent + scratch;
+  };
+  return normalFromHeight(size, H, 0.85);
+}
+
+export function metalRoughness(size = 128) {
+  return dataTex(size, size, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const brush = noise2(x * 0.05, y * 1.9) * 0.5 + 0.5;
+        const patch = fbm(x * 0.02 + 7, y * 0.02 - 3, 3) * 0.5 + 0.5;
+        const v = clamp01(0.40 + (brush - 0.5) * 0.20 + (patch - 0.5) * 0.16);
+        const m = Math.round(v * 255);
+        d[i] = m; d[i + 1] = m; d[i + 2] = m; d[i + 3] = 255;
+      }
+    }
+  });
+}
+
+// a soft equirectangular sky used only as the reflection probe for armour:
+// zenith blue, a warm sun band at the horizon, dark earth below
+export function metalSkyEnv(size = 256) {
+  return dataTex(size, size / 2, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const v = y / (h - 1);            // 0 = up, 1 = down
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const az = (x / w) * Math.PI * 2;
+        const sun = Math.pow(Math.max(0, Math.cos(az - 2.1)), 6) * Math.max(0, 1 - Math.abs(v - 0.47) * 7);
+        let r, g, b;
+        if (v < 0.5) {
+          const t = v / 0.5;                       // zenith -> horizon
+          r = mix(96, 216, Math.pow(t, 1.6));
+          g = mix(132, 198, Math.pow(t, 1.3));
+          b = mix(206, 170, Math.pow(t, 1.1));
+        } else {
+          const t = (v - 0.5) / 0.5;               // horizon -> ground
+          r = mix(196, 54, Math.pow(t, 0.55));
+          g = mix(184, 50, Math.pow(t, 0.55));
+          b = mix(158, 42, Math.pow(t, 0.55));
+        }
+        r += sun * 70; g += sun * 52; b += sun * 22;
+        d[i] = clamp01(r / 255) * 255;
+        d[i + 1] = clamp01(g / 255) * 255;
+        d[i + 2] = clamp01(b / 255) * 255;
+        d[i + 3] = 255;
+      }
+    }
+  }, { srgb: true, repeat: false });
+}
+
+// iris: radial fibres in an amber ring around a dark pupil
+export function irisTexture(size = 64) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  const cx = size / 2, cy = size / 2, R = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const dx = (x - cx) / R, dy = (y - cy) / R;
+      const r = Math.hypot(dx, dy);
+      const a = Math.atan2(dy, dx);
+      const fibre = noise2(Math.cos(a) * 9 + 4, Math.sin(a) * 9 + r * 26) * 0.5 + 0.5;
+      const ring = clamp01((0.98 - r) * 6);
+      let cr = mix(58, 132, fibre), cg = mix(34, 78, fibre), cb = mix(14, 30, fibre);
+      // darker rim, warm centre
+      cr *= 0.55 + ring * 0.55; cg *= 0.55 + ring * 0.55; cb *= 0.55 + ring * 0.5;
+      if (r < 0.34) { cr = 8; cg = 6; cb = 5; }        // pupil
+      if (r > 0.94) { cr *= 0.5; cg *= 0.5; cb *= 0.5; }
+      img.data[i] = cr; img.data[i + 1] = cg; img.data[i + 2] = cb;
+      img.data[i + 3] = r <= 1 ? 255 : 0;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // --- sprites -----------------------------------------------------------------
 export function radialSprite(size = 128, inner = '#ffffff', outer = 'rgba(255,255,255,0)') {
   const c = document.createElement('canvas');
