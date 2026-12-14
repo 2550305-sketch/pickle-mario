@@ -83,6 +83,96 @@
   #boot .start:disabled{opacity:.35;cursor:default;}
   #boot .fine{font-size:11px;color:#6c6357;letter-spacing:.08em;line-height:1.8;}
 
+  /* ------------ title screen ------------ */
+  #title{position:fixed;inset:0;z-index:20;opacity:0;pointer-events:none;
+    transition:opacity 1.5s cubic-bezier(.4,0,.2,1);}
+  #title.show{opacity:1;}
+  #title.out{opacity:0;transition:opacity .85s ease;}
+  #title.hidden{display:none;}
+  #title .tl-vignette{position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(85% 70% at 15% 52%, rgba(3,3,6,.90) 0%, rgba(4,4,8,.66) 30%, rgba(5,5,9,.10) 62%, transparent 78%),
+      linear-gradient(180deg, rgba(3,3,7,.72) 0%, rgba(4,4,8,.10) 22%, rgba(5,5,9,.05) 55%, rgba(3,3,6,.82) 100%);}
+  #titleLogo{position:absolute;left:calc(5.2vw + var(--sl));top:calc(9vh + var(--st));pointer-events:none;
+    display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:74vw;}
+  #titleLogo .tl-orn{width:clamp(150px,20vw,240px);height:14px;color:rgba(201,163,92,.85);margin-bottom:8px;}
+  #titleLogo .tl-orn svg{width:100%;height:100%;display:block;overflow:visible;}
+  #titleLogo .tl-orn path{fill:none;stroke:currentColor;stroke-width:1;}
+  #titleLogo .tl-orn .dia{fill:rgba(240,210,154,.9);stroke:none;}
+  #titleLogo .tl-name{margin:0;font-family:var(--latin);font-weight:800;
+    font-size:clamp(30px,4.5vw,58px);letter-spacing:.30em;margin-right:-.30em;line-height:1.02;
+    background:linear-gradient(178deg,#fff6e2 4%,#f2d7a4 38%,#c9a35c 64%,#a8814a 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 10px rgba(0,0,0,.85)) drop-shadow(0 0 34px rgba(255,150,60,.22));}
+  #titleLogo .tl-sub{font-family:var(--serif);font-size:clamp(12px,1.6vw,17px);font-weight:600;
+    letter-spacing:.42em;margin-right:-.42em;color:#e7cfa2;text-shadow:0 2px 12px rgba(0,0,0,.9), 0 0 24px rgba(255,150,60,.16);}
+  #titleLogo .tl-tag{margin-top:12px;font-family:var(--serif);font-size:clamp(10px,1.05vw,12.5px);font-weight:300;
+    letter-spacing:.16em;color:rgba(198,182,156,.72);line-height:1.9;max-width:27em;word-break:keep-all;text-shadow:0 1px 8px rgba(0,0,0,.9);}
+
+  #titleMenu{position:absolute;left:calc(5.2vw + var(--sl));bottom:calc(11vh + var(--sb));
+    display:flex;flex-direction:column;gap:2px;width:min(320px,62vw);pointer-events:auto;}
+  .tBtn{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;
+    padding:10px 20px 9px 18px;border:none;border-left:1px solid rgba(201,163,92,.42);cursor:pointer;
+    background:linear-gradient(90deg, rgba(20,15,12,.62), rgba(12,10,12,.24) 72%, transparent);
+    text-align:left;transition:background .24s cubic-bezier(.2,.7,.2,1), border-color .24s, padding-left .24s;}
+  .tBtn::after{content:"";position:absolute;left:0;right:22%;bottom:0;height:1px;
+    background:linear-gradient(90deg, rgba(201,163,92,.26), transparent);
+    transition:right .24s cubic-bezier(.2,.7,.2,1), background .24s;}
+  .tBtn:hover,.tBtn:focus-visible{background:linear-gradient(90deg, rgba(74,44,18,.78), rgba(18,14,12,.34) 72%, transparent);
+    border-left-color:var(--gold-bright);padding-left:24px;outline:none;}
+  .tBtn:hover::after,.tBtn:focus-visible::after{right:0;background:linear-gradient(90deg,rgba(240,210,154,.55),transparent);}
+  .tb-main{font-family:var(--latin);font-size:clamp(15px,1.6vw,19px);font-weight:600;letter-spacing:.30em;
+    color:#eddfc2;text-shadow:0 2px 10px rgba(0,0,0,.8);transition:color .22s, text-shadow .22s;}
+  .tb-sub{font-family:var(--serif);font-size:clamp(9.5px,.85vw,11px);font-weight:300;letter-spacing:.14em;
+    color:rgba(176,159,132,.82);}
+  .tBtn:hover .tb-main{color:#fff6e0;text-shadow:0 0 22px rgba(255,168,70,.65), 0 2px 10px rgba(0,0,0,.85);}
+  .tBtn.primary .tb-main{font-size:clamp(19px,2.3vw,27px);letter-spacing:.34em;
+    background:linear-gradient(178deg,#fff6e2,#f0cf94 55%,#c9a35c);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .tBtn.primary:hover .tb-main{filter:drop-shadow(0 0 16px rgba(255,170,70,.6));}
+  #titleLangs{display:flex;gap:4px;margin:7px 0 0 18px;}
+  #titleLangs button{padding:4px 10px;font-family:var(--serif);font-size:10.5px;letter-spacing:.10em;
+    background:rgba(255,255,255,.03);border:1px solid rgba(201,163,92,.22);color:#a89a84;
+    border-radius:2px;cursor:pointer;transition:.18s;}
+  #titleLangs button:hover{color:#f4e4c6;border-color:rgba(201,163,92,.5);}
+  #titleLangs button.on{background:rgba(201,163,92,.18);border-color:rgba(201,163,92,.62);color:#ffe9c1;}
+  #titleFoot{position:absolute;right:calc(3.4vw + var(--sr));bottom:calc(3.2vh + var(--sb));max-width:56vw;
+    text-align:right;font-family:var(--serif);font-size:9.5px;font-weight:300;letter-spacing:.18em;
+    color:rgba(176,160,136,.55);line-height:1.7;text-shadow:0 1px 8px rgba(0,0,0,.9);pointer-events:none;}
+  body.title-mode #hud,body.title-mode #touchUI{display:none !important;}
+
+  #wakeFlash{position:fixed;inset:0;z-index:75;pointer-events:none;opacity:0;
+    background:
+      radial-gradient(circle at 50% 44%, rgba(255,246,226,.98) 0%, rgba(255,196,124,.92) 13%, rgba(255,120,44,.62) 30%, rgba(150,52,12,.30) 52%, rgba(6,4,8,0) 76%);}
+
+  /* portrait: the logo goes on top, the menu along the bottom */
+  @media (max-aspect-ratio: 1/1){
+    #title .tl-vignette{background:
+      radial-gradient(120% 70% at 50% 42%, rgba(3,3,6,.10) 0%, rgba(3,3,6,.18) 44%, rgba(3,3,6,.72) 82%, rgba(3,3,6,.92) 100%),
+      linear-gradient(180deg, rgba(3,3,7,.86) 0%, rgba(4,4,8,.20) 24%, rgba(5,5,9,.06) 48%, rgba(3,3,6,.90) 100%);}
+    #titleLogo{left:0;right:0;top:calc(7vh + var(--st));align-items:center;text-align:center;max-width:none;}
+    #titleLogo .tl-orn{width:clamp(130px,42vw,190px);}
+    #titleLogo .tl-name{font-size:clamp(30px,9.4vw,44px);}
+    #titleLogo .tl-tag{display:none;}
+    #titleMenu{left:50%;transform:translateX(-50%);bottom:calc(6.5vh + var(--sb));width:min(300px,80vw);
+      align-items:stretch;gap:1px;}
+    .tBtn{align-items:center;text-align:center;border-left:none;padding:10px 14px 9px;
+      background:linear-gradient(180deg, rgba(20,15,12,.62), rgba(12,10,12,.22));}
+    .tBtn::after{left:12%;right:12%;}
+    .tBtn:hover,.tBtn:focus-visible{padding-left:14px;background:linear-gradient(180deg, rgba(74,44,18,.78), rgba(18,14,12,.32));}
+    #titleLangs{margin:8px 0 0 0;justify-content:center;}
+    #titleFoot{display:none;}
+  }
+  @media (max-height: 470px) and (min-aspect-ratio: 1/1){
+    #titleLogo{top:calc(6vh + var(--st));}
+    #titleLogo .tl-name{font-size:clamp(22px,3.2vw,34px);}
+    #titleLogo .tl-tag{display:none;}
+    #titleMenu{bottom:calc(8vh + var(--sb));width:min(270px,44vw);}
+    .tBtn{padding:7px 16px 6px 16px;}
+    .tBtn.primary .tb-main{font-size:clamp(17px,2vw,22px);}
+    #titleLangs{margin-top:4px;}
+  }
+
   /* ------------ hud ------------ */
   #hud{position:fixed;inset:0;z-index:10;pointer-events:none;}
   .topbar{position:absolute;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));
@@ -261,7 +351,7 @@
     color:#f8e7c4;text-shadow:0 0 28px rgba(255,150,60,.5), 0 2px 12px rgba(0,0,0,.9);}
   #toast .ts{margin-top:7px;font-size:11.5px;letter-spacing:.18em;color:#c9a35c;}
   #toast .ln{width:130px;height:1px;margin:9px auto 0;background:linear-gradient(90deg,transparent,rgba(240,210,154,.85),transparent);}
-  #hint{position:fixed;left:50%;top:calc(16px + var(--st));transform:translateX(-50%);z-index:9;
+  #hint{position:fixed;left:50%;top:calc(16px + var(--st));transform:translateX(-50%);z-index:73;
     font-size:11.5px;letter-spacing:.12em;color:rgba(232,214,180,.86);background:rgba(10,10,14,.45);
     border:1px solid rgba(201,163,92,.18);padding:7px 14px;border-radius:2px;transition:opacity .6s;}
   @media (max-aspect-ratio: 1/1){
@@ -423,9 +513,45 @@
   <div class="line">마법이 저물어 가는 대륙.<br/>무너진 왕국의 마지막 잔불이, 이제 당신의 손에서 깨어납니다.</div>
   <div class="bar"><i id="bootBar"></i></div>
   <div class="status" id="bootStatus">대륙을 빚는 중…</div>
-  <button class="start" id="startBtn" disabled>대륙으로 들어서다</button>
+  <button class="start hidden" id="startBtn" disabled>대륙으로 들어서다</button>
   <div class="fine" id="fine">이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 활공 중 Shift 가속 · 화염구 F · 메테오 Q · 임무 J</div>
 </div>
+
+<div id="title" class="hidden" role="main" aria-label="AETHERIA — 잿불의 서약">
+  <div class="tl-vignette"></div>
+  <div id="titleLogo">
+    <div class="tl-orn" aria-hidden="true">
+      <svg viewBox="0 0 260 22" preserveAspectRatio="none">
+        <path d="M2 11 H88" />
+        <path class="dia" d="M96 5 L102 11 L96 17 L90 11 Z" />
+        <path d="M112 11 H176" />
+        <path class="dia" d="M186 6.5 L191 11 L186 15.5 L181 11 Z" />
+        <path d="M196 11 H258" />
+      </svg>
+    </div>
+    <h1 class="tl-name">AETHERIA</h1>
+    <div class="tl-sub">잿불의 서약</div>
+    <div class="tl-tag">마법이 저물어 가는 대륙. 마지막 잔불이 그대의 손에서 깨어납니다.</div>
+  </div>
+  <nav id="titleMenu">
+    <button class="tBtn primary" id="titlePlay" type="button">
+      <span class="tb-main">PLAY</span><span class="tb-sub">여정을 시작하다</span>
+    </button>
+    <button class="tBtn" id="titleSettings" type="button">
+      <span class="tb-main">설정</span><span class="tb-sub">화질 · 소리 · 조작</span>
+    </button>
+    <button class="tBtn" id="titleLang" type="button">
+      <span class="tb-main">언어</span><span class="tb-sub">한국어 · English · 中文</span>
+    </button>
+    <div id="titleLangs">
+      <button type="button" data-l="ko">한국어</button>
+      <button type="button" data-l="en">English</button>
+      <button type="button" data-l="zh">中文</button>
+    </div>
+  </nav>
+  <div id="titleFoot">WASD 이동 · 마우스 시점 · Space 점프·활공 · F 화염구 · Q 메테오 · M 지도 · Esc 설정</div>
+</div>
+<div id="wakeFlash"></div>
 
 <script type="module" src="./src/main.js"></script>
 </body>

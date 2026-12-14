@@ -28,11 +28,11 @@ export class Cinematic {
 
   later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
 
-  begin() {
+  begin(hintText) {
     this.active = true;
     document.body.classList.add('cine');
     if (this.game) this.game.cinematicLock = true;
-    this.game?.ui.hint('탭 또는 ESC로 건너뛰기', 1500);
+    this.game?.ui.hint(hintText || '탭 또는 ESC로 건너뛰기', 1500);
   }
 
   end() {

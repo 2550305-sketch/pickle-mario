@@ -45,6 +45,12 @@ export class Player {
     this.slideSpeed = 0;
     this.slideDir = new THREE.Vector3(0, 0, 1);
     this.castAnim = null;
+    // title screen: he sits on a stone with his eyes shut until the player
+    // wakes the ember in them
+    this.sit = 0;            // 1 = seated on the title rock
+    this.eyeOpen = 1;        // 0 = lids shut
+    this.eyeGlow = 0;        // ember light in the irises
+    this.titleLift = 0;      // 1 = his head comes up as the eyes open
 
     this.rig = buildHumanoid({
       cloth: 0x5d6480, clothDark: 0x424a63, gold: 0xb08f52,
@@ -126,6 +132,11 @@ export class Player {
     // hand glow for casting
     this.handLight = new THREE.PointLight(0xff8a3a, 0, 4.5, 2);
     this.rig.armR.wrist.add(this.handLight);
+
+    // the ember that wakes in the eyes: a small warm light on the face
+    this.eyeLight = new THREE.PointLight(0xffb060, 0, 0.55, 2);
+    this.eyeLight.position.set(0, -0.012, 0.16);
+    this.rig.head.add(this.eyeLight);
 
     this.pose = { lean: 0, glide: 0, swim: 0, cast: 0, run: 0, slide: 0, air: 0 };
   }
@@ -291,6 +302,8 @@ export class Player {
   stepCloakAndHair(dt, camRig) {
     const air = this._air || (this._air = new THREE.Vector3());
     air.copy(wind.vec3).addScaledVector(this.vel, -1);
+    // the title's night wind: it combs the hair back off the face and lifts the cape
+    if (this.extraAir) air.add(this.extraAir);
     const heat = this.castTimer > 0 ? Math.min(1, this.castTimer / 0.3) : 0;
     const land = this.landTimer > 0 ? Math.min(1, this.landTimer / 0.22) : 0;
     // under the wings the air is pushed down past the body and lifts the cloth
@@ -310,6 +323,62 @@ export class Player {
   }
   headWorld(out = new THREE.Vector3()) {
     return this.rig.head.getWorldPosition(out);
+  }
+
+  // ------------------------------------------------------------- title pose
+  setEyeOpen(v) {
+    this.eyeOpen = Math.max(0, Math.min(1, v));
+    if (this.rig.setEyeOpen) this.rig.setEyeOpen(this.eyeOpen);
+  }
+
+  setEyeGlow(v) {
+    this.eyeGlow = Math.max(0, v);
+    if (this.rig.setEyeGlow) this.rig.setEyeGlow(this.eyeGlow);
+    this.eyeLight.intensity = this.eyeGlow * 0.012;
+  }
+
+  // the title: no physics, just breath, cloth and the seated pose
+  updateIdle(dt, opts = {}) {
+    this.speed = 0;
+    this.animTime += dt;
+    if (opts.sit !== undefined) this.sit = opts.sit;
+    this.animate(dt, opts.camRig || null);
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+  }
+
+  // blend the whole rig toward sitting on a low stone: hips dropped, thighs
+  // forward, shins down, forearms on the knees, head bowed
+  applySeatedPose(w) {
+    if (w <= 0.001) return;
+    const r = this.rig;
+    const mix = (obj, key, target) => { obj[key] = lerp(obj[key], target, w); };
+    const l = this.rig.legL, rr = this.rig.legR, aL = this.rig.armL, aR = this.rig.armR;
+    // the seat
+    r.hips.position.y = lerp(r.hips.position.y, 0.455 * r.scale, w);
+    r.hips.position.z = lerp(r.hips.position.z || 0, -0.06, w);
+    r.hips.position.x = lerp(r.hips.position.x, 0, w);
+    mix(r.hips.rotation, 'y', 0.10);
+    mix(r.hips.rotation, 'z', 0.02);
+    // the back bows a little, the shoulders carry the arms
+    const lift = this.titleLift || 0;
+    mix(r.spine.rotation, 'x', lerp(0.17, 0.05, lift));
+    mix(r.spine.rotation, 'y', 0.05);
+    mix(r.spine.rotation, 'z', -0.015);
+    mix(r.neck.rotation, 'x', lerp(0.11, -0.03, lift));
+    mix(r.head.rotation, 'x', lerp(0.17, -0.10, lift));
+    mix(r.head.rotation, 'y', lerp(-0.08, -0.02, lift));
+    mix(r.head.rotation, 'z', 0.03);
+    // left leg folded a touch tighter than the right
+    mix(l.hip.rotation, 'x', -1.46); mix(l.hip.rotation, 'z', -0.15);
+    mix(l.knee.rotation, 'x', 1.34); mix(l.ankle.rotation, 'x', 0.16);
+    mix(rr.hip.rotation, 'x', -1.33); mix(rr.hip.rotation, 'z', 0.19);
+    mix(rr.knee.rotation, 'x', 1.44); mix(rr.ankle.rotation, 'x', 0.10);
+    // hands resting on the thighs (the staff is swapped for a planted one)
+    mix(aL.shoulder.rotation, 'x', -0.62); mix(aL.shoulder.rotation, 'z', -0.20);
+    mix(aL.elbow.rotation, 'x', -0.92); mix(aL.wrist.rotation, 'x', 0.10);
+    mix(aR.shoulder.rotation, 'x', -0.50); mix(aR.shoulder.rotation, 'z', 0.22);
+    mix(aR.elbow.rotation, 'x', -0.86); mix(aR.wrist.rotation, 'x', 0.06);
   }
 
   update(dt, input, camera) {
@@ -463,7 +532,9 @@ export class Player {
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
     this.animate(dt, camera);
-    this.staffLight.intensity = 0.95 + Math.sin(this.animTime * 3.1) * 0.15 + (this.castTimer > 0 ? 1.8 : 0);
+    this.staffLight.intensity = this.staff.visible
+      ? 0.95 + Math.sin(this.animTime * 3.1) * 0.15 + (this.castTimer > 0 ? 1.8 : 0)
+      : 0;
     this.handLight.intensity = this.castTimer > 0 ? 6 : 0;
   }
 
@@ -605,6 +676,10 @@ export class Player {
     this.rig.neck.rotation.y = -this.rig.spine.rotation.y * 0.5;
     this.rig.head.rotation.y = Math.sin(t * 0.42) * 0.06 * idle + (this.castPose ? this.castPose.headY : 0);
     this.rig.head.rotation.x = (this.castPose ? this.castPose.headX : 0) + p.slide * 0.10;
+
+    // sitting on the title stone: the pose above is standing, so fold the body
+    // into the seat on top of it
+    this.applySeatedPose(this.sit);
 
     // cloak and hair follow the body through the air it moves in
     this.stepCloakAndHair(dt, camRig);

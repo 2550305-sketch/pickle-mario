@@ -25,6 +25,7 @@ import { Atmosphere, patchScene } from './atmos.js';
 import { Quests } from './quests.js';
 import { WindAltar } from './windaltar.js';
 import { initI18n, t, onLocale } from './i18n.js';
+import { TitleScreen, TITLE_NIGHT } from './title.js';
 
 const TIERS = {
   low: {
@@ -134,6 +135,7 @@ class Game {
     await initI18n();
     onLocale(() => {
       this.ui.applyLocale();
+      if (this.title) this.title.applyLocale();
       if (this.roadside && this.roadside.group.userData.repaint) this.roadside.group.userData.repaint();
     });
     const renderer = new THREE.WebGLRenderer({
@@ -325,6 +327,20 @@ class Game {
     this.onQuestChange(this.quests.snapshot());
 
     ui.onStart = () => this.start();
+    // the dark title screen: the loading veil lifts onto him sitting by the fire
+    this.title = new TitleScreen(this);
+    const params = new URLSearchParams(location.search);
+    const skipTitle = params.get('skipTitle') === '1';
+    if (skipTitle) {
+      this.title.state = 'done';
+      this.title.group.visible = false;
+      this.beginPlay({});
+    } else {
+      this.title.enter();
+      // verification affordances: hold the title at one moment of the wake
+      if (params.get('wake')) this.title.seek(parseFloat(params.get('wake')) || 0);
+    }
+    if (params.get('settings') === '1') this.ui.openSettings();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
   }
@@ -378,7 +394,7 @@ class Game {
       this.water.uniforms.uReflStrength.value = on ? 1 : 0.0;
     };
     ui.onSettingsOpen = () => { this.paused = true; this.input.enabled = false; };
-    ui.onSettingsClose = () => { this.paused = false; this.input.enabled = true; };
+    ui.onSettingsClose = () => { this.paused = false; this.input.enabled = true; this.onSettingsClosed(); };
     ui.onView = () => this.toggleView();
     ui.onLock = () => this.toggleLock();
     ui.onViewDefault = (v) => { this.setView(v); this.saveSettings({ view: v }); };
@@ -510,13 +526,48 @@ class Game {
     else if (i.lockPressed && this.lockMode !== 'off') this.toggleLock();
   }
 
-  start() {
+  start(opts = {}) {
+    if (this.title && this.title.state !== 'done' && this.title.state !== 'loading') {
+      this.title.finish({ skipped: true, instant: opts.instant !== false });
+      return;
+    }
+    this.beginPlay(opts);
+  }
+
+  // the world takes over from the title (or from a plain start)
+  beginPlay(opts = {}) {
+    if (this.started || !this.input) return;
+    if (opts.fromTitle && this.title) {
+      // the title held the sun down at night: give the world its own hour back
+      this.timeOfDay = this.title.savedTod ?? this.timeOfDay;
+      this.autoTod = !!this.title.savedAutoTod;
+      this.sky.setTimeOfDay(this.timeOfDay);
+      this.sky.tickFog(this.renderer);
+      if (this.ui.el.autoTod) this.ui.el.autoTod.classList.toggle('on', this.autoTod);
+      this.ui.el.tod.value = Math.round(this.timeOfDay * 100);
+    }
     this.started = true;
     this.ui.start();
     this.ui.hint(this.input.touchMode ? '오른쪽을 드래그해 둘러보세요' : '마우스를 움직여 둘러보세요 · 클릭하면 시점이 고정됩니다', 5200);
     if (!this.input.touchMode) this.input.requestLock();
     this.input.enabled = true;
-    this.camRig.yaw = Math.PI + 0.35;
+    this.camRig.yaw = this.player.yaw + Math.PI + 0.35;
+    this.camRig.pitch = 0.26;
+    this.camRig.dist = 4.5;
+    // start the boom where the title camera left off, so nothing snaps
+    this.camRig._smoothPos.copy(this.camera.position);
+    this.camRig.target.set(this.player.pos.x, this.player.pos.y + 1.46, this.player.pos.z);
+    this.camera.fov = this.camRig.fovBase;
+    this.camera.updateProjectionMatrix();
+  }
+
+  onSettingsClosed() {
+    // the title keeps its own hour while its menu is up
+    if (this.title && (this.title.state === 'title' || this.title.state === 'waking')) {
+      this.timeOfDay = TITLE_NIGHT;
+      this.sky.setTimeOfDay(TITLE_NIGHT);
+      this.sky.tickFog(this.renderer);
+    }
   }
 
   talkToNPC() {
@@ -689,19 +740,38 @@ class Game {
     this.time += dt;
 
     if (!this.started) {
-      // idle scene while the title is up: a slow drift over the meadow
-      this.camRig.yaw = Math.PI + 0.35 + Math.sin(this.time * 0.05) * 0.25;
+      // the title screen: he sits by the fire while the menu waits in the dark
+      this.player.updateIdle(dt, { camRig: this.camRig });
+      if (this.title) this.title.update(dt);
       this.sky.update(dt, this.camera, this.player.pos);
       this.atmos.update({
         timeOfDay: this.timeOfDay, sunDir: this.sky.sunDir, sunColor: this.sky.sun.color,
         nightMix: this.sky.nightMix || 0, fogColor: this.sky.fogColor, storm: this.storm || 0,
       });
       if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
-      this.updateCameraIdle(dt);
-      this.grass.update(dt, this.camera, this.player.pos);
+      updateWind(dt, this.player.pos.y, 'meadow');
+      if (this.grass) {
+        this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
+        this.grass.setLighting({
+          sunDir: this.sky.sunDir,
+          sunColor: this.sky.sun.color,
+          skyColor: this.sky.hemi.color,
+          groundColor: this.sky.hemi.groundColor,
+          fogColor: this.sky.fogColor,
+          fogDensity: WORLD.fogDensity,
+          sunStrength: this.sky.sun.intensity * 0.55,
+          ambient: 0.52 + this.sky.hemi.intensity * 0.52,
+        });
+        this.grass.update(dt, this.camera, this.player.pos);
+      }
       this.terrain.update(this.camera.position.x, this.camera.position.z);
-      this.water.update(dt, this.camera, this.env());
+      if (this.water) {
+        this.water.uniforms.uFogColor.value.copy(this.sky.fogColor);
+        this.water.update(dt, this.camera, this.env());
+      }
+      if (this.post) this.post.exposure = this.title ? this.title.exposure : 1.2;
       if (this.altar) this.altar.update(dt, this.player.pos);
+      if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
       this.renderFrame();
       this.trackFps(dt);
       return;
@@ -1028,6 +1098,14 @@ window.__magic = {
     } : null,
     quality: game.tierName,
     dynLevel: game.dynLevel,
+    title: game.title ? {
+      state: game.title.state,
+      wake: +game.title.wake.toFixed(2),
+      eyeOpen: +(game.player ? game.player.eyeOpen : 1).toFixed(2),
+      eyeGlow: +(game.player ? game.player.eyeGlow : 0).toFixed(2),
+      sit: +(game.player ? game.player.sit : 0).toFixed(2),
+      menu: !!(game.title.dom.root && !game.title.dom.root.classList.contains('hidden')),
+    } : null,
     npc: !!game.npc,
     sun: game.sky ? { y: +game.sky.sunDir.y.toFixed(3), intensity: +game.sky.sun.intensity.toFixed(2), night: +(game.sky.nightMix || 0).toFixed(2) } : null,
     fog: game.scene.fog ? game.scene.fog.color.toArray().map((v) => +v.toFixed(3)) : null,
@@ -1045,7 +1123,15 @@ window.__magic = {
     ao: game.post ? game.post.aoStrength : null,
     exposure: game.post ? game.post.exposure : null,
   }),
-  start: () => game.start(),
+  start: (o) => game.start(o),
+  titlePlay: () => (game.title ? game.title.play() : null),
+  titleSkip: () => (game.title ? game.title.finish({ skipped: true }) : null),
+  titleSeek: (w) => (game.title ? game.title.seek(w) : null),
+  titleState: () => (game.title ? {
+    state: game.title.state, wake: game.title.wake,
+    eyeOpen: game.player && game.player.eyeOpen, eyeGlow: game.player && game.player.eyeGlow,
+    sit: game.player && game.player.sit,
+  } : null),
   teleport: (x, z, y) => {
     if (!game.player) return;
     game.player.pos.set(x, y !== undefined ? y : game.field.sample(x, z) + 0.1, z);

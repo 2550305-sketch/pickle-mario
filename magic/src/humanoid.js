@@ -299,9 +299,17 @@ export function buildHumanoid(opts = {}) {
     sheen: 0.65, sheenRoughness: 0.45, sheenColor: new THREE.Color(0x8a6c58),
     clearcoat: 0.05, clearcoatRoughness: 0.6,
   });
-  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d6, roughness: 0.22, metalness: 0.0 });
-  const irisMat = new THREE.MeshStandardMaterial({ color: 0x6a3d18, roughness: 0.22, metalness: 0.0 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x070505, roughness: 0.1 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xbdb4a6, roughness: 0.34, metalness: 0.0 });
+  // the iris carries an ember that can be lit: 0 is an ordinary brown eye, and
+  // the title screen wakes it into a gilded glow
+  const irisMat = new THREE.MeshStandardMaterial({
+    color: 0x6a3d18, roughness: 0.22, metalness: 0.0,
+    emissive: new THREE.Color(0xffa94a), emissiveIntensity: 0,
+  });
+  const pupilMat = new THREE.MeshStandardMaterial({
+    color: 0x070505, roughness: 0.1,
+    emissive: new THREE.Color(0xff7a20), emissiveIntensity: 0,
+  });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const browMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.hair).multiplyScalar(0.82), roughness: 0.85 });
   const lipMat = new THREE.MeshStandardMaterial({ color: 0xa25f4e, roughness: 0.52, normalMap: T.skinN, normalScale: new THREE.Vector2(0.3, 0.3) });
@@ -441,14 +449,19 @@ export function buildHumanoid(opts = {}) {
     g.computeVertexNormals();
     return g;
   };
+  const eyes = [];
   for (const side of [-1, 1]) {
     const ex = 0.0320 * side, ey = 0.0123, ez = 0.0818;
     const ER = 0.0132;
+    // everything that belongs to the eyeball sits in one group at the eye
+    // centre, so the whole eye can be shut by squashing it vertically
+    const eyeGroup = new THREE.Group();
+    eyeGroup.position.set(ex, ey, ez);
+    head.add(eyeGroup);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(ER, 20, 16), eyeWhiteMat);
-    eye.position.set(ex, ey, ez);
     eye.scale.set(1, 0.95, 0.76);
     eye.castShadow = false;
-    head.add(eye);
+    eyeGroup.add(eye);
     // discs that follow the eyeball instead of floating in front of it
     const disc = (r, mat, lift) => {
       const g = new THREE.CircleGeometry(r, 22);
@@ -459,21 +472,72 @@ export function buildHumanoid(opts = {}) {
         p.setZ(i, z + lift);
       }
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, mat);
-      m.position.set(ex, ey, ez);
-      return m;
+      return new THREE.Mesh(g, mat);
     };
-    head.add(disc(0.0068, irisMat, 0.0004));
-    head.add(disc(0.0022, pupilMat, 0.0008));
+    const iris = disc(0.0068, irisMat, 0.0004);
+    const pupil = disc(0.0022, pupilMat, 0.0008);
+    eyeGroup.add(iris);
+    eyeGroup.add(pupil);
     const glint = new THREE.Mesh(new THREE.CircleGeometry(0.0009, 8), glintMat);
-    glint.position.set(ex - 0.0016, ey + 0.0027, ez + ER * 0.76 * 0.92);
-    head.add(glint);
+    glint.position.set(-0.0016, 0.0027, ER * 0.76 * 0.92);
+    eyeGroup.add(glint);
+    // the closed lid: a skin lens over the aperture, grown from nothing as the
+    // eye shuts, and a dark lash line along the join
+    const lidBand = new THREE.Mesh(SPH, skinMat);
+    lidBand.position.set(0, 0.0002, 0.0022);
+    lidBand.scale.set(0.0215, 0.0002, 0.0098);
+    lidBand.castShadow = false;
+    lidBand.visible = false;
+    eyeGroup.add(lidBand);
+    const lashes = new THREE.Mesh(BOX, browMat);
+    lashes.position.set(0, -0.0007, ER * 0.76 * 0.94);
+    lashes.scale.set(0.0185, 0.0015, 0.0022);
+    lashes.visible = false;
+    eyeGroup.add(lashes);
     const lids = new THREE.Mesh(lidShell(ER), skinMat);
     lids.position.set(ex, ey, ez);
     lids.scale.set(1, 0.95, 0.78);
     lids.castShadow = false;
     head.add(lids);
+    // the ember halo that blooms out of the iris when it wakes
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: eyeGlowTexture(), color: 0xffb350, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false,
+    }));
+    glow.position.set(0, 0, ER * 0.9);
+    glow.scale.setScalar(0.06);
+    glow.visible = false;
+    eyeGroup.add(glow);
+    eyes.push({ group: eyeGroup, iris, pupil, glint, lidBand, lashes, glow, side });
   }
+
+  // 1 = wide awake, 0 = shut: the eyeball squashes to a slit, the lid grows
+  // across it and the lash line appears
+  const setEyeOpen = (v) => {
+    const o = Math.max(0, Math.min(1, v));
+    for (const e of eyes) {
+      e.group.scale.y = 0.10 + 0.90 * o;
+      const shut = Math.max(0, 1 - o / 0.92);
+      e.lidBand.visible = shut > 0.005;
+      e.lidBand.scale.y = 0.0002 + 0.0104 * shut;
+      e.lashes.visible = o < 0.42;
+      e.lashes.scale.y = 0.0011 + 0.0011 * Math.min(1, (0.42 - o) / 0.2);
+    }
+  };
+  const setEyeGlow = (v) => {
+    const g = Math.max(0, v);
+    irisMat.emissiveIntensity = g * 6.0;
+    pupilMat.emissiveIntensity = g * 0.5;
+    for (const e of eyes) {
+      e.glint.scale.setScalar(1 + g * 1.8);
+      if (e.glow) {
+        e.glow.visible = g > 0.02;
+        e.glow.material.opacity = Math.min(1, g * 1.1) * 0.85;
+        e.glow.scale.setScalar((0.045 + 0.03 * g) / (e.group.scale.y || 1));
+        e.glow.scale.y = (0.045 + 0.03 * g) / (e.group.scale.y || 1);
+      }
+    }
+  };
 
   // hair: a shell that follows the skull with the face left open, a swept
   // fringe over the brow and a mass at the nape
@@ -686,6 +750,7 @@ export function buildHumanoid(opts = {}) {
   return {
     root, hips, spine, torso, neck, head, hoodGroup, hair, cuirass,
     armL, armR, legL, legR, skirt,
+    eyes, setEyeOpen, setEyeGlow,
     materials: { skinMat, faceMat, clothMat, clothDarkMat, leatherMat, leatherDarkMat, goldMat, steelMat, hairMat },
     scale: s,
   };
@@ -782,6 +847,25 @@ function fabricMap() {
     FABRIC.repeat.set(1.6, 2.4);
   }
   return FABRIC;
+}
+
+// a soft radial sprite used for the waking eye's halo
+let EYE_GLOW = null;
+function eyeGlowTexture() {
+  if (EYE_GLOW) return EYE_GLOW;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,240,214,1)');
+  g.addColorStop(0.22, 'rgba(255,190,110,0.85)');
+  g.addColorStop(0.52, 'rgba(255,120,40,0.28)');
+  g.addColorStop(1, 'rgba(255,90,20,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  EYE_GLOW = new THREE.CanvasTexture(c);
+  EYE_GLOW.colorSpace = THREE.SRGBColorSpace;
+  return EYE_GLOW;
 }
 
 function lerp(a, b, t) { return a + (b - a) * t; }

@@ -17,8 +17,8 @@
   },
   "zhVariant": "zh-Hans (Simplified)",
   "keyStyle": "flat dot-separated keys; {placeholders} use single braces",
-  "keyCount": 373,
-  "stringCount": 1119,
+  "keyCount": 381,
+  "stringCount": 1143,
   "missingPolicy": "fall back to ko",
   "groups": {
    "app": 10,
@@ -39,7 +39,8 @@
    "item": 15,
    "npc": 15,
    "glide": 11,
-   "road": 2
+   "road": 2,
+   "title": 8
   }
  },
  "strings": {
@@ -416,7 +417,15 @@
    "map.legend.sign": "이정표",
    "road.hint.paved": "왕도 — 돌이 깔린 길이라 발이 가볍다",
    "road.hint.earth": "다져진 흙길 — 발이 덜 묻히고 잘 달린다",
-   "map.inset": "지도에 새겨지는 중"
+   "map.inset": "지도에 새겨지는 중",
+   "title.play": "PLAY",
+   "title.play.sub": "여정을 시작하다",
+   "title.settings.sub": "화질 · 시점 · 조작",
+   "title.lang.sub": "한국어 · English · 中文",
+   "title.foot": "WASD 이동 · 마우스 시점 · Space 점프·활공 · F 화염구 · Q 메테오 · M 지도 · Esc 설정",
+   "title.tagline": "마법이 저물어 가는 대륙. 마지막 잔불이 그대의 손에서 깨어납니다.",
+   "title.skip": "탭 또는 ESC로 건너뛰기",
+   "title.wake": "잿불이 눈을 뜬다"
   },
   "en": {
    "app.title": "AETHERIA",
@@ -791,7 +800,15 @@
    "map.legend.sign": "Signpost",
    "road.hint.paved": "The king's road — paved stone carries you faster",
    "road.hint.earth": "A packed-earth road — firmer footing, a faster stride",
-   "map.inset": "Being marked on the map"
+   "map.inset": "Being marked on the map",
+   "title.play": "PLAY",
+   "title.play.sub": "Begin the journey",
+   "title.settings.sub": "Graphics · view · controls",
+   "title.lang.sub": "한국어 · English · 中文",
+   "title.foot": "Move WASD · Look mouse · Jump/glide Space · Fireball F · Meteor Q · Map M · Settings Esc",
+   "title.tagline": "A continent where magic is fading. The last ember wakes in your hands.",
+   "title.skip": "Tap or press ESC to skip",
+   "title.wake": "The ember opens its eyes"
   },
   "zh": {
    "app.title": "AETHERIA",
@@ -1166,7 +1183,15 @@
    "map.legend.sign": "路标",
    "road.hint.paved": "王道 — 石板路上脚步更轻",
    "road.hint.earth": "夯实土路 — 落脚更稳，奔行更快",
-   "map.inset": "正在记入地图"
+   "map.inset": "正在记入地图",
+   "title.play": "PLAY",
+   "title.play.sub": "踏上旅程",
+   "title.settings.sub": "画质 · 视角 · 操作",
+   "title.lang.sub": "中文 · 한국어 · English",
+   "title.foot": "移动 WASD · 视角 鼠标 · 跳跃/滑翔 Space · 火球 F · 陨石 Q · 地图 M · 设置 Esc",
+   "title.tagline": "魔法正在褪去的大陆。最后的余烬在你手中苏醒。",
+   "title.skip": "点击或按 Esc 跳过",
+   "title.wake": "余烬睁开双眼"
   }
  }
 }

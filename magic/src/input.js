@@ -48,7 +48,11 @@ export class Input {
   requestLock() {
     if (this.touchMode) return;
     if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
-      try { this.canvas.requestPointerLock(); } catch (e) { /* drag fallback */ }
+      try {
+        // newer browsers return a promise that rejects without a user gesture
+        const p = this.canvas.requestPointerLock();
+        if (p && typeof p.catch === 'function') p.catch(() => { /* drag-look fallback */ });
+      } catch (e) { /* drag-look fallback */ }
     }
   }
 

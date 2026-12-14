@@ -363,6 +363,15 @@ export class UI {
     if (fineText) this.el.fine.textContent = fineText;
   }
 
+  // the loading veil lifts onto the title screen
+  hideBoot() {
+    const b = this.el.boot;
+    b.style.pointerEvents = 'none';
+    b.style.transition = 'opacity 1.25s ease';
+    b.style.opacity = '0';
+    setTimeout(() => b.classList.add('hidden'), 1300);
+  }
+
   start() {
     this.el.boot.style.transition = 'opacity .8s ease';
     this.el.boot.style.opacity = '0';
