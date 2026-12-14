@@ -59,7 +59,7 @@ export class Input {
   onKey(e, down) {
     if (!this.enabled) return;
     const k = e.code;
-    if (down && ['Space', 'KeyF', 'KeyQ', 'KeyR', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(k)) e.preventDefault();
+    if (down && ['Space', 'KeyF', 'KeyQ', 'KeyR', 'KeyC', 'ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'].includes(k)) e.preventDefault();
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (k === 'Space') {
       if (down && !this.jumpHeld) this.jumpPressed = true;
@@ -109,7 +109,8 @@ export class Input {
       if (this.pointerLocked) this.firePressed = true;
       else if (!this.dragLook) { this.dragLook = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; }
     }
-    if (e.button === 1) { this.lockPressed = true; e.preventDefault(); }
+    // the middle button is the shift-lock key: no autoscroll, no paste
+    if (e.button === 1) { this.lockPressed = true; e.preventDefault(); e.stopPropagation(); }
     if (e.button === 2) this.meteorPressed = true;
   }
 

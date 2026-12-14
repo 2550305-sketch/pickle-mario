@@ -8,6 +8,7 @@ import { GrassField } from './grass.js';
 import { createScatter } from './scatter.js';
 import { Water } from './water.js';
 import { Player, ThirdPersonCamera } from './player.js';
+import { FirstPersonView } from './viewmodel.js';
 import { Input } from './input.js';
 import { Magic } from './fire.js';
 import { PostFX } from './post.js';
@@ -168,6 +169,8 @@ class Game {
     // every shader shares, so distance and height read consistently
     this.atmos = new Atmosphere();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.5, 15000);
+    // the camera lives in the scene so the first-person hands can ride on it
+    this.scene.add(this.camera);
     this.shadows = new ShadowCascades(this.scene, this.tierName);
 
     this.resize();
@@ -245,6 +248,7 @@ class Game {
     this.player = new Player(this.scene, field, this.tier);
     this.player.roads = this.roads;
     this.camRig = new ThirdPersonCamera(this.camera, field);
+    this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
     this.altar = new WindAltar(this.scene, field, this.tier);
     this.quests = new Quests();
@@ -284,7 +288,7 @@ class Game {
     await nextFrame();
     try {
       this.bandits = new Bandits(this.scene, field, this.roads, this.tier, {
-        onHurtPlayer: (dmg, from) => this.hurtPlayer(dmg, from),
+        onHurtPlayer: (dmg, from, at) => this.hurtPlayer(dmg, from, at),
         onKill: (b, camp) => this.onBanditKill(b, camp),
         onAlert: (kind, b) => this.onBanditAlert(kind, b),
         onSpark: (x, y, z, n, heat) => this.spark(x, y, z, n, heat),
@@ -508,13 +512,19 @@ class Game {
 
   setView(v) {
     this.viewMode = v;
-    if (this.camRig) { this.camRig.mode = v; this.camRig.modeBlend = v === 'first' ? 1 : 0; }
+    // the rig blends between the two eyes on its own: no snap, and the body
+    // steps in or out of the frame as the eye travels
+    if (this.camRig) this.camRig.mode = v;
     this.ui.setViewLabel(v);
+    this.applyViewVisibility();
   }
 
   toggleView() {
+    // a cutscene or the title never reads a view key
+    if (this.cinematic && this.cinematic.active) return;
+    if (!this.started) return;
     this.setView(this.viewMode === 'third' ? 'first' : 'third');
-    this.ui.hint(this.viewMode === 'first' ? '1인칭 시점 — 손에서 불이 뻗어 나간다' : '3인칭 시점 — 마법사의 등 뒤에서', 1800);
+    this.ui.hint(t(this.viewMode === 'first' ? 'view.hint.first' : 'view.hint.third'), 1800);
   }
 
   setLock(on) {
@@ -524,8 +534,26 @@ class Game {
   }
 
   toggleLock() {
+    if (this.cinematic && this.cinematic.active) return;
+    if (!this.started) return;
     this.setLock(!this.shiftLock);
-    this.ui.hint(this.shiftLock ? '시점 고정 — 마우스로 마법사가 돈다' : '시점 고정 해제', 1600);
+    this.ui.hint(t(this.shiftLock ? 'lock.hint.on' : 'lock.hint.off'), 1600);
+  }
+
+  // first person: the body would sit in the lens, so it steps out of the frame
+  // and the hands-and-staff viewmodel takes its place
+  applyViewVisibility() {
+    if (!this.camRig) return;
+    // hysteresis: on the way in the body steps out as soon as the eye starts to
+    // move, on the way out it only returns once the boom is far enough back
+    const fp = this.viewMode === 'first'
+      ? this.camRig.modeBlend > 0.02
+      : this.camRig.modeBlend > 0.55;
+    if (fp === this._fpOn) return;
+    this._fpOn = fp;
+    if (this.player) this.player.root.visible = !fp;
+    if (this.fpHands) this.fpHands.setActive(fp);
+    if (this.ui) this.ui.setReticle(fp);
   }
 
   toggleMap() {
@@ -555,7 +583,7 @@ class Game {
     if (i.mapPressed) this.toggleMap();
     if (this.cinematic && this.cinematic.active) return;
     if (i.viewPressed) this.toggleView();
-    if (this.lockMode === 'hold') this.setLock(i.keys.has('ShiftLeft') && i.keys.has('AltLeft'));
+    if (this.lockMode === 'hold') this.setLock(i.keys.has('AltLeft') || i.keys.has('AltRight'));
     else if (i.lockPressed && this.lockMode !== 'off') this.toggleLock();
   }
 
@@ -594,6 +622,16 @@ class Game {
     this.ui.hint(this.input.touchMode ? '오른쪽을 드래그해 둘러보세요' : '마우스를 움직여 둘러보세요 · 클릭하면 시점이 고정됩니다', 5200);
     if (!this.input.touchMode) this.input.requestLock();
     this.input.enabled = true;
+    // anything pressed during the title must not fire on the first frame of play
+    this.input.viewPressed = false;
+    this.input.lockPressed = false;
+    this.input.firePressed = false;
+    this.input.meteorPressed = false;
+    this.input.slidePressed = false;
+    this.input.jumpPressed = false;
+    this.camRig.mode = this.viewMode;
+    this.camRig.modeBlend = this.viewMode === 'first' ? 1 : 0;
+    this.applyViewVisibility();
     this.camRig.yaw = this.player.yaw + Math.PI + 0.35;
     this.camRig.pitch = 0.26;
     this.camRig.dist = 4.5;
@@ -679,12 +717,21 @@ class Game {
   // ---------------------------------------------------------- the fight
   // the keeper is struck: the world stops for a breath, the edge of the screen
   // runs red, and the health he keeps is spent
-  hurtPlayer(dmg, from) {
+  hurtPlayer(dmg, from, at) {
     if (this.playerDown || !this.started) return;
     this.hp = Math.max(0, this.hp - dmg);
     this.hurtAt = this.time;
     this.ui.setHp(this.hp, this.hpMax);
     this.ui.hurt(Math.min(1, dmg / 11));
+    // which side the blow came from: a red arc on that edge of the screen
+    const src = at || (from && from.pos ? from.pos : null);
+    if (src && this.camRig && this.player) {
+      const dx = src.x - this.player.pos.x, dz = src.z - this.player.pos.z;
+      const cy = this.camRig.yaw;
+      const right = dx * Math.cos(cy) - dz * Math.sin(cy);
+      const fwd = -dx * Math.sin(cy) - dz * Math.cos(cy);
+      this.ui.hurtDir(Math.atan2(right, fwd) * 180 / Math.PI);
+    }
     if (this.camRig) this.camRig.addShake(0.16 + dmg * 0.022);
     this.hitstop = Math.max(this.hitstop, 0.045);
     sfx.hurt();
@@ -967,8 +1014,10 @@ class Game {
       this.player.rig.head.visible = this.camRig.modeBlend < 0.6;
       this.player.rig.hoodGroup.visible = this.camRig.modeBlend < 0.6;
     }
+    this.applyViewVisibility();
     if (!paused && !this.playerDown) this.player.update(dt, this.input, this.camRig);
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
+    if (this.fpHands && !this.freezeCam) this.fpHands.update(dt, this.camRig, this.input);
 
     this.handleCameraInput();
     this.handleMagic(paused, dt);
@@ -1087,7 +1136,10 @@ class Game {
     const m = this.magic;
     if (m.cooldown > 0) return;
     {
-      const origin = this.player.handWorld(new THREE.Vector3());
+      // first person: the bolt leaves the gem of the staff in the hand on screen
+      const origin = (this.fpHands && this.fpHands.root.visible)
+        ? this.fpHands.tipWorld(new THREE.Vector3())
+        : this.player.handWorld(new THREE.Vector3());
       origin.y += 0.12;
       const dir = new THREE.Vector3();
       this.camera.getWorldDirection(dir);
@@ -1127,6 +1179,9 @@ class Game {
     if (this.water && this.water.enabledReflection) {
       const hide = this.grass.meshes ? this.grass.meshes.slice() : [this.grass.mesh, this.grass.fMesh];
       if (this.npc) hide.push(this.npc.root);
+      // the first-person hands ride the eye: a mirrored camera would hang them
+      // in the water, so they step out of the reflection
+      if (this.fpHands && this.fpHands.root.visible) hide.push(this.fpHands.root);
       this.water.renderReflection(r, this.camera, hide);
     }
     r.setRenderTarget(this.sceneRT);
@@ -1303,6 +1358,16 @@ window.__magic = {
       );
     }
   },
+  // hold a cast pose for a capture: the frame loop is stopped, the viewmodel is
+  // stepped into the pose and one frame is drawn
+  castPose: (kind = 'fire', t = 0.22, frames = 30) => {
+    const g = game, p = g.player;
+    p.castAnim = { kind: kind === 'meteor' ? 'meteor' : 'fire', t, dur: kind === 'meteor' ? 1.02 : 0.52 };
+    p.castTimer = 0.4;
+    for (let i = 0; i < frames; i++) g.fpHands.update(1 / 60, g.camRig, g.input);
+    return { kind, t, vis: g.fpHands.root.visible };
+  },
+  drawOnce: () => { game.renderFrame(); return true; },
   castFire: () => { game.input.firePressed = true; },
   castMeteor: () => { game.input.meteorPressed = true; },
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
@@ -1421,6 +1486,43 @@ window.__magic = {
   discover: (id) => { game.map.discover(id, true); game.cinematic.playDiscovery(id); },
   view: (v) => game.setView(v),
   lock: (on) => game.setLock(on),
+  viewState: () => ({
+    mode: game.viewMode, blend: +game.camRig.modeBlend.toFixed(2),
+    shiftLock: game.shiftLock, lockMode: game.lockMode,
+    bodyVisible: game.player.root.visible,
+    handsVisible: !!(game.fpHands && game.fpHands.root.visible),
+    reticle: !!(game.ui.el.reticle && game.ui.el.reticle.classList.contains('on')),
+    camYaw: +game.camRig.yaw.toFixed(3), playerYaw: +game.player.yaw.toFixed(3),
+    pitch: +game.camRig.pitch.toFixed(3),
+    cam: game.camera.position.toArray().map((v) => +v.toFixed(2)),
+    viewLabel: (game.ui.el.btnView && game.ui.el.btnView.querySelector('span:last-child').textContent) || '',
+    lockLabel: (game.ui.el.btnLock && game.ui.el.btnLock.querySelector('span:last-child').textContent) || '',
+    lockOn: game.ui.el.btnLock ? game.ui.el.btnLock.classList.contains('on') : false,
+    strafe: +(game.player.strafe || 0).toFixed(2),
+    tip: (game.fpHands && game.fpHands.root.visible)
+      ? game.fpHands.tipWorld(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2))
+      : null,
+    swing: game.player.rig.armL.shoulder.rotation.x,
+  }),
+  // a mouse movement as the pointer-lock handler would hand it over
+  lookDelta: (dx, dy = 0) => { game.input.lookDelta.x += dx; game.input.lookDelta.y += dy; return true; },
+  // first-person/camera deterministic step: no rendering, fixed 60 Hz
+  viewSim: (frames = 30, input = {}) => {
+    const T = window.__magic.THREE;
+    const inp = { move: { x: input.x || 0, z: input.z || 0 }, sprint: !!input.sprint,
+      jumpHeld: false, jumpPressed: false, lookDelta: new T.Vector2(input.lookX || 0, input.lookY || 0), looking: false };
+    for (let i = 0; i < frames; i++) {
+      if (game.shiftLock) {
+        game.player.yaw -= inp.lookDelta.x * 0.0026;
+        inp.lookDelta.x = 0;
+      }
+      game.camRig.update(1 / 60, game.player, inp);
+      game.player.update(1 / 60, inp, game.camRig);
+      game.fpHands.update(1 / 60, game.camRig, inp);
+      game.applyViewVisibility();
+    }
+    return window.__magic.viewState();
+  },
   freeze: (on) => { game.freezeCam = on; },
   pauseSim: (on) => { game.simPaused = !!on; return !!game.simPaused; },
   // hold the last drawn frame: the loop stops touching the buffer, so a capture

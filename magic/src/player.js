@@ -509,6 +509,10 @@ export class Player {
       if (this.castAnim.t >= this.castAnim.dur) this.castAnim = null;
     }
 
+    // first person has no visible body, and shift lock puts the mouse on the
+    // mage himself: in both the body is square to the look direction, so walking
+    // sideways is a strafe instead of a turn
+    const faceLook = camera.shiftLock || (camera.modeBlend || 0) > 0.5;
     if (this.sliding) {
       // the body keeps facing the line of the slide
       const want = Math.atan2(this.slideDir.x, this.slideDir.z);
@@ -516,20 +520,25 @@ export class Player {
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       this.yaw += d * Math.min(1, 16 * dt);
+    } else if (faceLook) {
+      const want = camera.yaw + Math.PI;
+      let d = want - this.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      this.yaw += d * Math.min(1, (camera.shiftLock ? 11 : 16) * dt);
     } else if (this.speed > 0.4) {
       const want = Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       this.yaw += d * Math.min(1, 10 * dt);
-    } else if (camera.shiftLock) {
-      // shift lock: the body follows the camera even while standing
-      const want = camera.yaw + Math.PI;
-      let d = want - this.yaw;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      this.yaw += d * Math.min(1, 6 * dt);
     }
+
+    // how much of the motion is sideways in his own frame (1 = pure strafe)
+    const lat = this.speed > 0.25
+      ? (this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) / this.speed
+      : 0;
+    this.strafe = lerp(this.strafe || 0, lat, dampen(dt, 9));
 
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
@@ -568,8 +577,10 @@ export class Player {
       - p.slide * 0.56 - landing * 0.20 + p.air * 0.02
       + breath * 0.0035 * idle;
     this.rig.hips.position.x = Math.sin(phase) * 0.018 * p.run + Math.sin(t * 0.37) * 0.010 * idle;
-    this.rig.hips.rotation.y = Math.sin(phase) * 0.10 * p.run * (1 - p.slide);
-    this.rig.hips.rotation.z = Math.sin(phase) * 0.025 * p.run * (1 - p.slide) + p.slide * 0.10;
+    // a strafe leans him into the side step instead of turning him
+    const strafe = (this.strafe || 0) * p.run * (1 - p.slide);
+    this.rig.hips.rotation.y = Math.sin(phase) * 0.10 * p.run * (1 - p.slide) - strafe * 0.16;
+    this.rig.hips.rotation.z = Math.sin(phase) * 0.025 * p.run * (1 - p.slide) + p.slide * 0.10 - strafe * 0.05;
 
     // ---- spine: lean into the run, arch on the glide, lay back in the slide
     const castTwist = this.castPose ? this.castPose.twist : 0;
@@ -578,7 +589,7 @@ export class Player {
       - p.slide * 0.42 + p.air * 0.06 - landing * 0.34 + castPitch
       + breath * 0.008 * idle;
     this.rig.spine.rotation.y = -Math.sin(phase) * 0.075 * p.run * (1 - p.slide) + castTwist;
-    this.rig.spine.rotation.z = -Math.sin(phase) * 0.028 * p.run * (1 - p.slide) + p.slide * 0.06;
+    this.rig.spine.rotation.z = -Math.sin(phase) * 0.028 * p.run * (1 - p.slide) + p.slide * 0.06 - strafe * 0.07;
     this.rig.spine.position.y = breath * 0.006 * idle;
 
     // ---- shoulders rise and fall with the breath
@@ -618,7 +629,9 @@ export class Player {
       kneeX -= landing * (i === 0 ? 0.75 : 0.55);
       hipX -= landing * 0.22;
       leg.hip.rotation.x = hipX;
-      leg.hip.rotation.z = (i === 0 ? -1 : 1) * (0.02 + p.run * 0.02 + p.slide * 0.05);
+      // sideways: the outside leg swings out, the inside one trails
+      const side = (i === 0 ? 1 : -1) * strafe;
+      leg.hip.rotation.z = (i === 0 ? -1 : 1) * (0.02 + p.run * 0.02 + p.slide * 0.05) + side * 0.16;
       leg.knee.rotation.x = kneeX;
       leg.ankle.rotation.x = ankX;
     }
@@ -773,14 +786,25 @@ export class ThirdPersonCamera {
 
   update(dt, player, input) {
     const sens = 0.0026 * (input.lookSensitivity || 1);
-    this.yaw -= input.lookDelta.x * sens;
     this.pitch += input.lookDelta.y * sens;
     this.pitch = Math.max(-0.95, Math.min(1.22, this.pitch));
+    if (this.shiftLock) {
+      // shift lock: the mage leads and the boom settles behind his shoulders.
+      // The mouse has already turned him (main.js), so the camera only follows.
+      let d = (player.yaw - Math.PI) - this.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      this.yaw += d * dampen(dt, 11 + 16 * this.modeBlend);
+    } else {
+      this.yaw -= input.lookDelta.x * sens;
+    }
     input.lookDelta.set(0, 0);
 
     this.modeBlend = lerp(this.modeBlend, this.mode === 'first' ? 1 : 0, dampen(dt, 7));
 
-    const headY = player.pos.y + 1.59;
+    // first person rides the head, and a slide takes the head down with the body
+    const duck = (player.pose ? player.pose.slide : 0) * 0.62;
+    const headY = player.pos.y + 1.59 - duck;
     const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.46, player.pos.z);
     const firstTarget = new THREE.Vector3(player.pos.x, headY, player.pos.z);
     this.target.lerp(target, dampen(dt, 16));

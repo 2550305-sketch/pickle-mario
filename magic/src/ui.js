@@ -64,6 +64,8 @@ export class UI {
       coinTxt: document.getElementById('coinTxt'),
       shardTxt: document.getElementById('shardTxt'),
       dmg: document.getElementById('dmgVignette'),
+      hurtDir: document.getElementById('hurtDir'),
+      reticle: document.getElementById('reticle'),
       downVeil: document.getElementById('downVeil'),
       toast: document.getElementById('toast'),
       glide: document.getElementById('spellGlide'),
@@ -146,7 +148,9 @@ export class UI {
       el.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        if (this.onTouchPress) this.onTouchPress(action);
+        // view and lock own their action here; routing them through the input
+        // queue as well would flip them twice in one tap
+        if (action && this.onTouchPress) this.onTouchPress(action);
         if (onDown) onDown();
       });
       el.addEventListener('pointerup', (ev) => {
@@ -160,8 +164,8 @@ export class UI {
     bindBtn(e.btnMeteor, 'meteor');
     bindBtn(e.btnSlide, 'slide');
     bindBtn(e.btnTalk, 'talk', () => this.onTalk && this.onTalk());
-    bindBtn(e.btnView, 'view', () => this.onView && this.onView());
-    bindBtn(e.btnLock, 'lock', () => this.onLock && this.onLock());
+    bindBtn(e.btnView, null, () => this.onView && this.onView());
+    bindBtn(e.btnLock, null, () => this.onLock && this.onLock());
     window.addEventListener('keydown', (ev) => {
       if (ev.code === 'KeyJ') {
         if (!this.el.dialog.classList.contains('hidden')) return;
@@ -192,6 +196,7 @@ export class UI {
     if (this.questSnap) this.renderQuests(this.questSnap);
     this.applyTracker(this.questSnap);
     this.applyGlideSlot();
+    this.refreshTouchLabels();
   }
 
   // ---------------------------------------------------------- quest journal
@@ -347,13 +352,62 @@ export class UI {
   }
 
   setViewLabel(mode) {
+    this.viewModeLabel = mode;
     const b = this.el.btnView;
-    if (b) b.querySelector('span:last-child').textContent = mode === 'first' ? '1인칭' : '3인칭';
+    if (b) {
+      const span = b.querySelector('span:last-child');
+      if (span) span.textContent = mode === 'first' ? t('touch.view.first') : t('touch.view.third');
+      b.classList.toggle('on', mode === 'first');
+      b.title = mode === 'first' ? t('view.hint.first') : t('view.hint.third');
+    }
+    if (this.el.viewSeg) {
+      [...this.el.viewSeg.children].forEach((c) => c.classList.toggle('on', c.dataset.v === mode));
+    }
   }
 
   setLock(on) {
+    this.lockState = !!on;
     const b = this.el.btnLock;
-    if (b) b.classList.toggle('on', !!on);
+    if (b) {
+      b.classList.toggle('on', !!on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const span = b.querySelector('span:last-child');
+      if (span) span.textContent = on ? t('touch.lock.on') : t('touch.lock');
+    }
+  }
+
+  // the crosshair belongs to the first-person eye: it marks where the bolt goes
+  setReticle(on) {
+    const r = this.el.reticle;
+    if (!r) return;
+    r.classList.toggle('on', !!on);
+    this.reticleOn = !!on;
+  }
+
+  // a red arc on the edge the blow came from (deg: 0 ahead, +right)
+  hurtDir(deg) {
+    const d = this.el.hurtDir;
+    if (!d) return;
+    const arc = d.querySelector('i');
+    if (arc) arc.style.transform = `translate(-50%,-50%) rotate(${Math.round(deg)}deg)`;
+    d.classList.add('on');
+    clearTimeout(this._hurtDirTimer);
+    this._hurtDirTimer = setTimeout(() => d.classList.remove('on'), 780);
+  }
+
+  refreshTouchLabels() {
+    const set = (el, key) => {
+      if (!el || !key) return;
+      const s = el.querySelector('span:last-child');
+      if (s) s.textContent = t(key);
+    };
+    set(this.el.btnJump, 'touch.jump');
+    set(this.el.btnFire, 'touch.fire');
+    set(this.el.btnMeteor, 'touch.meteor');
+    set(this.el.btnSlide, 'touch.slide');
+    set(this.el.btnTalk, 'touch.talk');
+    if (this.viewModeLabel) this.setViewLabel(this.viewModeLabel);
+    this.setLock(this.lockState || false);
   }
 
   setTouchMode(on) {

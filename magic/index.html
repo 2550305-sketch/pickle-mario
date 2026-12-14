@@ -208,6 +208,23 @@
     background:radial-gradient(circle at 50% 55%, transparent 34%, rgba(150,16,8,.58) 100%);}
   #downVeil{position:fixed;inset:0;z-index:74;pointer-events:none;opacity:0;transition:opacity .7s ease;background:#04040a;}
   #downVeil.on{opacity:1;}
+  /* ------------ first-person eye: crosshair and the blow direction ---------- */
+  #reticle{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:8;
+    pointer-events:none;opacity:0;transition:opacity .28s ease;}
+  #reticle.on{opacity:.92;}
+  #reticle i{position:absolute;background:rgba(255,236,206,.92);box-shadow:0 0 3px rgba(0,0,0,.9);}
+  #reticle .d{left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;
+    background:#ffe9c4;box-shadow:0 0 6px rgba(255,150,60,.95), 0 0 2px rgba(0,0,0,.95);}
+  #reticle .t{left:50%;top:0;width:1.5px;height:7px;margin-left:-.75px;}
+  #reticle .b{left:50%;bottom:0;width:1.5px;height:7px;margin-left:-.75px;}
+  #reticle .l{top:50%;left:0;height:1.5px;width:7px;margin-top:-.75px;}
+  #reticle .r{top:50%;right:0;height:1.5px;width:7px;margin-top:-.75px;}
+  #hurtDir{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .16s ease-out;}
+  #hurtDir.on{opacity:1;}
+  #hurtDir i{position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;border-radius:50%;
+    box-sizing:border-box;border:21px solid transparent;border-top-color:rgba(234,54,26,.92);
+    transform:translate(-50%,-50%) rotate(0deg);
+    filter:blur(5px) drop-shadow(0 0 14px rgba(255,70,30,.55));}
   #topRight{display:flex;gap:8px;align-items:center;pointer-events:auto;}
   .gear{width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;
     font-size:15px;color:#d8c9ae;}
@@ -399,6 +416,11 @@
   @media (max-height: 560px){
     /* landscape phones: the tracker would sit under the touch buttons */
     #tracker{display:none;}
+    /* and the tall vitals panel reaches down to the left buttons: the view and
+       lock pair drops into the gap between that panel and the stick */
+    #btnView{left:26px;bottom:176px;width:46px;height:46px;font-size:9.5px;gap:0;}
+    #btnLock{left:78px;bottom:176px;width:46px;height:46px;font-size:9.5px;gap:0;}
+    #btnView .ic,#btnLock .ic{font-size:14px;}
   }
 </style>
 </head>
@@ -459,6 +481,8 @@
 <div id="storm"></div>
 <div id="flash"></div>
 <div id="dmgVignette"></div>
+<div id="hurtDir"><i></i></div>
+<div id="reticle"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
 <div id="downVeil"></div>
 
 <div id="settings" class="hidden">
