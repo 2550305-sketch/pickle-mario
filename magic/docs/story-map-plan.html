@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AETHERIA · 스토리 × 지도 × 스킬 설계</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Hahmlet:wght@500;600;700&family=Noto+Serif+KR:wght@300;400;600;800&display=swap" />
+<style>
+  :root{
+    --ink-900:#05050a; --ink-800:#0b0d14; --slate-800:#141118; --slate-700:#191319; --slate-600:#241c12;
+    --parchment:#efe6d6; --parchment-hi:#f4e6c8; --parchment-deep:#c9b184;
+    --gold:#c9a35c; --gold-hi:#f0d29a; --gold-deep:#8a6a3a; --bronze:#a8814a;
+    --ember:#ff7a2a; --ember-deep:#c04a12; --frost:#9fd8ff; --verdant:#8aa864; --blood:#b3402e;
+    --font-display:'Cinzel','Hahmlet','Noto Serif KR','AppleMyungjo',serif;
+    --font-title:'Hahmlet','Noto Serif KR','Noto Serif SC','AppleMyungjo',serif;
+    --font-body:'Cormorant Garamond','Noto Serif KR','Gowun Batang','AppleMyungjo',serif;
+    --font-ui:'Cormorant Garamond','Noto Serif KR','AppleMyungjo',serif;
+    --ui-text:#efe6d6; --ui-text-dim:#a99a84; --ui-text-mute:#8d8172;
+    --ui-line:rgba(201,163,92,.22); --ui-line-hi:rgba(240,210,154,.55);
+    --ui-plate:linear-gradient(180deg, rgba(26,22,24,.92), rgba(10,10,14,.96));
+    --ui-plate-warm:linear-gradient(180deg, rgba(30,23,18,.94), rgba(12,10,12,.97));
+    --ui-shadow:0 18px 48px rgba(0,0,0,.55);
+    --ease:cubic-bezier(.2,.7,.2,1);
+  }
+  html[lang="zh"]{
+    --font-title:'Cinzel','Noto Serif SC','Songti SC','STSong',serif;
+    --font-body:'Cormorant Garamond','Noto Serif SC','Songti SC',serif;
+    --font-ui:'Cormorant Garamond','Noto Serif SC','Songti SC',serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 20px 64px;min-height:100vh;color:var(--ui-text);
+    font-family:var(--font-body);font-size:15px;line-height:1.7;
+    background:
+      radial-gradient(120% 70% at 50% -10%, #241407 0%, transparent 60%),
+      radial-gradient(90% 60% at 84% 112%, rgba(120,50,10,.22), transparent 60%),
+      linear-gradient(180deg,#07070c,#0b0d14 40%,#08080e);
+    -webkit-font-smoothing:antialiased}
+  h1,h2,h3,h4{margin:0;font-weight:600}
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+
+  /* ---------- masthead ---------- */
+  .masthead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;
+    padding-bottom:16px;border-bottom:1px solid var(--ui-line)}
+  .mark{font-family:var(--font-display);font-size:clamp(26px,4.4vw,44px);letter-spacing:.32em;margin-right:-.32em;
+    color:#f4e4c6;text-shadow:0 0 42px rgba(255,150,60,.28),0 2px 2px rgba(0,0,0,.6);line-height:1}
+  .sub{margin-top:8px;font-family:var(--font-title);font-size:clamp(11px,1.6vw,14px);letter-spacing:.34em;
+    margin-right:-.34em;color:var(--gold)}
+  .masthead .meta{font-size:10.5px;letter-spacing:.14em;color:var(--ui-text-mute);text-align:right;line-height:1.9}
+  .langs{display:flex;gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap}
+  .langs button{font-family:var(--font-ui);min-height:32px;padding:0 13px;font-size:12px;letter-spacing:.08em;
+    color:var(--ui-text-dim);background:rgba(255,255,255,.03);border:1px solid var(--ui-line);border-radius:2px;
+    cursor:pointer;transition:all .18s var(--ease)}
+  .langs button:hover{color:var(--parchment-hi);border-color:var(--ui-line-hi)}
+  .langs button.on{color:#ffe9c1;border-color:rgba(201,163,92,.7);background:rgba(201,163,92,.18)}
+
+  /* ---------- chips ---------- */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chips .lbl{font-family:var(--font-title);font-size:11px;letter-spacing:.22em;color:var(--ui-text-mute);margin-right:4px}
+  .chip{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;cursor:pointer;
+    font-family:var(--font-ui);font-size:12.5px;letter-spacing:.06em;color:var(--ui-text-dim);
+    background:rgba(255,255,255,.025);border:1px solid var(--ui-line);border-radius:2px;transition:all .18s var(--ease)}
+  .chip .dot{width:8px;height:8px;transform:rotate(45deg);border:1px solid currentColor;opacity:.9}
+  .chip:hover{color:var(--parchment-hi);border-color:var(--ui-line-hi)}
+  .chip.on{color:#ffe9c1;border-color:rgba(201,163,92,.72);background:rgba(201,163,92,.16)}
+
+  /* ---------- plates ---------- */
+  .plate{position:relative;background:var(--ui-plate);border:1px solid transparent;border-radius:2px;
+    border-image:linear-gradient(180deg,rgba(240,210,154,.55),rgba(201,163,92,.16) 42%,rgba(240,210,154,.36)) 1;
+    box-shadow:var(--ui-shadow),inset 0 1px 0 rgba(255,232,196,.09),inset 0 0 44px rgba(255,140,50,.035)}
+  .plate.warm{background:var(--ui-plate-warm)}
+  .plate::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+    background-size:160px 160px}
+  .frame{position:relative;padding:16px 18px}
+  .frame::before{content:"";position:absolute;inset:7px;pointer-events:none;border:1px solid rgba(201,163,92,.14)}
+  .frame>.c{position:absolute;width:14px;height:14px;border:1px solid var(--gold);opacity:.7;pointer-events:none}
+  .c.tl{left:-1px;top:-1px;border-right:0;border-bottom:0}
+  .c.tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
+  .c.bl{left:-1px;bottom:-1px;border-right:0;border-top:0}
+  .c.br{right:-1px;bottom:-1px;border-left:0;border-top:0}
+
+  .secHead{display:flex;align-items:center;gap:10px;color:var(--ui-gold);margin-bottom:2px}
+  .secHead b{font-family:var(--font-title);font-size:12px;letter-spacing:.22em;font-weight:600;white-space:nowrap}
+  .secHead i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,163,92,.42),transparent)}
+  .secHead .dia{width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--gold);flex:none}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+
+  /* ---------- map ---------- */
+  .mapWrap{position:relative;margin-top:10px;border:1px solid rgba(201,163,92,.28);border-radius:2px;overflow:hidden;
+    background:radial-gradient(70% 70% at 50% 40%, #101018, #06060a 70%)}
+  canvas#map{display:block;width:100%;height:auto;aspect-ratio:1/1;cursor:crosshair}
+  .mapNote{position:absolute;left:10px;bottom:8px;right:10px;font-size:10px;letter-spacing:.04em;color:rgba(240,228,200,.62);
+    line-height:1.45;text-shadow:0 1px 3px #000;pointer-events:none}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11px;color:var(--ui-text-dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:11px;height:11px;border-radius:1px;display:inline-block;border:1px solid rgba(0,0,0,.4)}
+  .sw.dim{width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--gold)}
+  .sw.dim.plan{background:transparent;border-style:dashed}
+  .sw.hatch{background:repeating-linear-gradient(45deg,rgba(201,163,92,.75) 0 1px,transparent 1px 3px);border:0}
+
+  /* ---------- card ---------- */
+  .cardBody{padding:16px 18px 18px}
+  .cBadge{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-title);font-size:10.5px;letter-spacing:.24em;
+    color:var(--gold);border:1px solid var(--ui-line);padding:3px 9px;border-radius:2px;background:rgba(201,163,92,.08)}
+  .cTitle{font-family:var(--font-title);font-size:clamp(19px,2.4vw,26px);letter-spacing:.06em;margin-top:10px;color:#f6ead2;line-height:1.3}
+  .cRegion{font-size:12px;letter-spacing:.04em;color:var(--ui-text-dim);margin-top:6px}
+  .cRule{height:1px;background:linear-gradient(90deg,rgba(201,163,92,.45),transparent);margin:14px 0 12px}
+  .row{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:7px 0;border-bottom:1px dotted rgba(201,163,92,.14);font-size:13.5px;line-height:1.62}
+  .row:last-child{border-bottom:0}
+  .k{font-family:var(--font-title);font-size:10.5px;letter-spacing:.16em;color:var(--ui-text-mute);padding-top:3px}
+  .v{color:#e9dfcd}
+  .v .q{display:block;color:var(--ui-text-dim);font-size:12.5px}
+  .v .q .tag{display:inline-block;font-family:var(--font-title);font-size:9.5px;letter-spacing:.12em;color:var(--gold);
+    border:1px solid var(--ui-line);padding:0 5px;border-radius:2px;margin-right:6px;vertical-align:1px}
+  .v .hl{color:var(--gold-hi)}
+  .stateTag{display:inline-block;font-size:10px;letter-spacing:.12em;padding:1px 7px;border:1px solid;border-radius:2px;margin-left:6px;vertical-align:2px}
+  .stateTag.live{color:var(--verdant);border-color:rgba(138,168,100,.6)}
+  .stateTag.plan{color:var(--ember);border-color:rgba(255,122,42,.55)}
+  .reason{margin-top:12px;padding:10px 12px;background:rgba(255,140,50,.05);border-left:2px solid rgba(255,122,42,.5);
+    font-size:12.5px;color:var(--ui-text-dim);line-height:1.7}
+  .keys{margin-top:10px;font-family:var(--font-ui);font-size:10.5px;letter-spacing:.02em;color:var(--ui-text-mute);
+    word-break:break-word;line-height:1.8}
+  .keys code{color:rgba(240,210,154,.72);background:rgba(201,163,92,.08);padding:0 3px;border-radius:2px}
+
+  /* ---------- timeline ---------- */
+  .tlWrap{overflow-x:auto;padding:6px 2px 2px;position:relative;scrollbar-width:thin}
+  @media (max-width:820px){ .tlWrap::after{content:"";position:sticky;right:0;top:0;float:right;width:34px;height:110px;
+    margin-top:-110px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(10,10,14,.92))} }
+  .tlRow{position:relative;display:flex;gap:0;min-width:760px;padding:34px 8px 10px}
+  .tlRow::before{content:"";position:absolute;left:16px;right:16px;top:52px;height:1px;
+    background:linear-gradient(90deg,rgba(201,163,92,.15),rgba(201,163,92,.55),rgba(201,163,92,.15))}
+  .node{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;
+    background:none;border:0;padding:0;font-family:inherit;color:inherit}
+  .node .gem{width:15px;height:15px;transform:rotate(45deg);border:1px solid #000;box-shadow:0 0 0 3px rgba(10,10,14,.9);
+    transition:all .18s var(--ease)}
+  .node .gem.plan{background:transparent!important;border-style:dashed}
+  .node .nm{font-family:var(--font-title);font-size:12px;letter-spacing:.04em;color:#e9dfcd;text-align:center}
+  .node .wh{font-size:10px;letter-spacing:.05em;color:var(--ui-text-mute);text-align:center;line-height:1.5}
+  .node .kc{font-family:var(--font-ui);font-size:9.5px;letter-spacing:.1em;color:rgba(240,210,154,.62)}
+  .node:hover .nm{color:#fff2d6}
+  .node.on .gem{box-shadow:0 0 0 3px rgba(10,10,14,.9),0 0 18px rgba(255,150,60,.65)}
+  .node .tick{position:absolute;top:-22px;font-size:9px;letter-spacing:.14em;color:var(--ui-text-mute)}
+  .tlNote{font-size:11px;color:var(--ui-text-mute);margin-top:6px;letter-spacing:.03em}
+  .kindKey{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--ui-text-dim);margin-top:8px}
+  .kindKey i{width:9px;height:9px;transform:rotate(45deg);display:inline-block;margin-right:6px}
+
+  @media (max-width:480px){
+    body{padding:16px 12px 48px}
+    .frame{padding:12px 12px}
+    .cardBody{padding:14px 14px 16px}
+    .wrap{gap:16px}
+  }
+  footer{font-size:10.5px;color:var(--ui-text-mute);letter-spacing:.06em;line-height:1.9;text-align:center;padding-top:6px}
+  a{color:rgba(240,210,154,.85)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <div class="mark">AETHERIA</div>
+      <div class="sub" data-i18n="subtitle">스토리 · 지도 · 스킬 설계</div>
+    </div>
+    <div class="meta">
+      <div data-i18n="metaLine">2026-12-14 · 잿불의 서약 · 설계 도해 v1</div>
+      <div class="langs" role="group" aria-label="language">
+        <button data-lang="ko" class="on">한국어</button>
+        <button data-lang="en">English</button>
+        <button data-lang="zh">中文</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="chips" id="chips"><span class="lbl" data-i18n="journey">여정</span></nav>
+
+  <section class="grid">
+    <div class="plate">
+      <div class="frame">
+        <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+        <div class="secHead"><span class="dia"></span><b data-i18n="mapTitle">대륙 구역 도해</b><i></i><b style="color:var(--ui-text-mute);letter-spacing:.1em" data-i18n="mapScale">지름 3.2 km</b></div>
+        <div class="mapWrap">
+          <canvas id="map" width="760" height="760" aria-label="AETHERIA continent chapter map"></canvas>
+          <div class="mapNote" data-i18n="mapNote">실제 좌표 비율 · 높이 실측 지형 위에 장 구역을 얹은 개략 도해입니다. 정확한 지형 렌더가 아닙니다.</div>
+        </div>
+        <div class="legend">
+          <span><i class="sw" style="background:#ff7a2a"></i><span data-i18n="lgPrologue">프롤로그</span></span>
+          <span><i class="sw" style="background:#9fd8ff"></i><span data-i18n="lgCh1">1장</span></span>
+          <span><i class="sw" style="background:#8aa864"></i><span data-i18n="lgCh2">2장</span></span>
+          <span><i class="sw" style="background:#c9a35c"></i><span data-i18n="lgCh3">3장</span></span>
+          <span><i class="sw" style="background:#b3402e"></i><span data-i18n="lgCh4">4장</span></span>
+          <span><i class="sw dim"></i><span data-i18n="lgLive">지금 있는 곳</span></span>
+          <span><i class="sw dim plan"></i><span data-i18n="lgPlan">앞으로 만들 곳</span></span>
+          <span><i class="sw hatch"></i><span data-i18n="lgNoFoot">걸어서 갈 수 없는 땅</span></span>
+        </div>
+      </div>
+    </div>
+
+    <aside class="plate warm" id="card" aria-live="polite"></aside>
+  </section>
+
+  <section class="plate">
+    <div class="frame">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <div class="secHead"><span class="dia"></span><b data-i18n="tlTitle">스킬 해금 타임라인</b><i></i></div>
+      <div class="tlWrap"><div class="tlRow" id="tl"></div></div>
+      <div class="kindKey">
+        <span><i style="background:#ff7a2a"></i><span data-i18n="kCombat">전투</span></span>
+        <span><i style="background:#9fd8ff"></i><span data-i18n="kMove">이동</span></span>
+        <span><i style="background:#8aa864"></i><span data-i18n="kDef">방어</span></span>
+        <span><i style="background:#f0d29a"></i><span data-i18n="kBoost">강화</span></span>
+        <span><i style="background:transparent;border:1px dashed rgba(201,163,92,.8)"></i><span data-i18n="kPlan">계획</span></span>
+      </div>
+      <div class="tlNote" data-i18n="tlNote">Space 한 키로 세 동작 — 지상 점프 → 공중 도약 → 활공. 키 규정을 늘리지 않습니다.</div>
+    </div>
+  </section>
+
+  <footer>
+    <div data-i18n="footLine">설계 문서: magic/docs/story-map-skill-plan.md · 근거: src/world.js의 terrainHeight() 실측 + 플레이어 이동 규칙(경사 52.4° 한계)</div>
+    <div>2550305-sketch / pickle-mario / magic</div>
+  </footer>
+</div>
+
+<script id="mapdata" type="application/json">{"N":160,"CELL":20,"R":1600,"hmin":-15.328522013306845,"hmax":497.32424752781844,"reachCells":20108,"walkCells":18809,"maxReachH":507.782470703125,"maxReachAt":[-1120,-1095],"heightB64":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQl3bmBZV2BgYWBiXV1bV1RJREIJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJSlljaG1xcXFrXFlfa19aXWBjZV9dUkdMSEZKTVRiCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlDPzo6PkdRXGNoa29ybWFgZmdjYGRjY1xbVFJLSUtKSkxRY3d6foSACQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJOz9BPzo4PEBHUFphYGVucnBmZGlraWdnYlpVVE5NS0tOTExNWGuAg4iHhIJ+dwkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCUpDOzs9Pzw6OTo+S1FYXlteanF2enFzdm5jX11UU1FRU1FUVlNUWWJug4mVkpOOgX6KlI0JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmGcFhJQDg5PkFDPzo4OkVMUlVZW2Zwe3x4c31yXl1dVFJZW1RdYFtbW11sfomOnaCkqZ+hqZOLdmxdCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJZW1tcF9USUM9PUJFREI9PEFEREdRUlVgcHZ1fHV/cl1ZX1ZcX1ZTYmVoaWpvgomOl6Our7a6q5SFgXlpXllWUAkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlPVFpeYl9XR0A7ODtGTEZFQz08OztATlFUW2R0d32Bf3ViW2RdXlpXXWt3dXd/fXuIj5qsubWxppWFgIZtYWhlZlZJSgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCVNXUU1SWGFaSUI8ODY6RVJKTEQ/Pjo4OUNPU11fa3V/hXxzcGZpaF5fXGZ0c2dtbW9uc3uKq8G5q6WUj4iSgmxxcVxQRkhnhQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJTU9eWVRPUVthVUhEQD47PUhbTktFQDs5ODhARktUXGRpcniAenh9dG9nYmNzc2JdZWFpYmRygZi3squkrZOOk5qHe3dgTkVHXoF/dQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlTVFdVUVddWF1rZVhNTElQSEVMTUxMSEA7NjQ6QUBJUFRcY21yhYaJiXh1d21zg2teXl5cZVpXX26PsZ+jsKampKerkXp0a0xFSlR1g3BvdQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlQTlBYWFNYXGZ3bmNfVFZPUlFLR0VHQkM+NTExNzk/SE1XZmRpb4CVnox7foiDjIpqY1pbZFxbVFlslJ2IiY+hubq3urGLg29SSExPZn9vb3N6CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCV1WVk9PWGZhX2NxdWRZWV5cVltWSEVARD5AOzIvNjI3P0xbY2ZvbnqKopiSe3iAhY6Wd2JgaVxTVltgdouXfHN8mJmpwMTYsot5ZlhRW155dG5veHZ4CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCXZ0ZGBaVl1scXd/eHRqX1tdXVxhVklIQz06PTkzMTUyO0FMXFxkdH2Jmp+flImEfHaAlYp3dmBUUVVhbHeJpXlufIx7h6u/382okIR2amNbeX1xcXh8f38JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJaXp3bWppY2Foc3t/hYV+dW1taGhpa1tQT0k/Pjs5NTU9OkNRV1NbZ2x1hZedo6SNgnZye3yRkG5aUlFWY1lmfJWEdXhvcniZuNHZy6+doHBjZm5+f4CEf32Dg4MJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJQ1h1al1dVVhgbGx9g4iSiYOGgX55dW5pYl5aTkU/PztASU9ISElTXGdnaXqRkaCpnod6cmp0jX99ZVdVYFxTWm6Xh3VpYWl1jbvQ1c/LvKh9bW9zmYiAf3l5fYSLhgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkzMz9VbWBVSkZHTl1jaXaNjoaPj5WUkIR9eWlgX1JZU1JRW1hOSEBETVlnY2h5gYegpJmHdmVwdW1kaXpuZ2ddU1dtko1/Zl5ldoiMm7TJytG+nYdxfaiajXt2d3Z2eoeTpQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk7Nzc/SWReTkhIR0tRT1plfY2Ni5GWn6Cbl5B/cW9bXVtjaGRcUUpAR0teZl1je3h6mq2flnBhamNXWmFsfHZkX1hfbYB9cWFeaHp0e4eYwMbIzLSWkZKppoJ0d3Z0cnV0eo6PCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk8NDE2PUpebldKRkZNSUdLU2l9iIeJjpKdmp+dloh9aWRiW1haWUlHQkZWbWtkb39/eoGfopuDeGpSSEpTYXWCd19gZ36FemJdYGxva3WPn7e5ur/GpJaEn5p/eHl2cHJvdnaAgpAJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlnRDczMzo9SlFOTk9LQT1ARExidH56eXp8io+Ym56Qf29dYVlaY2JNSUxPY3qCdm+FeHWAkKGjh3ZaS0RJWGJcYmxyf4SDhHReWl5kcGRsiKSnnri616OGg5OggXZ0eW5xb291fHuHuQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmSdlNEPDxAQEZHQkVIRD49QUROW1hedm9ubHyBj5aeiX2AaWRpX11oY1tcYXJ+j318i4J/ioibt6V+YVBJUl5TWF9pd4lsZW1wYVtcYHFkcYeDko6eucuhgHaGnn50c3Vra2xwb3F1i7m/CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCcKxlod2W1JBOjtFS0FCQkM9PkVOTk9MT19qXl9wf4yYnYNub2JpfmllanVpa3CEj6WWlp6alYaJo7OYfGtka2BTS01abXhsX1dcYFpZWVlha3V/hoZ+j7CvmHp0g6KHeXVzamVnc3Vxe5eurci3CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCcrJr6ObgGFVSkRARklIRkVGQkJHQT9IRUteYVtdaH+UnqGTcmxqcnd9cnWBkYmJlq63rKSkpJGFjaW/ooRza2lYV1ZaYW9qV1hQVFhYVFFSYGh4hZSBf5iRk55/c4ainnpzdmdnaWt5foWcnrPCr5cJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCcvNzrGqpo1yW1JLVVdaRj8/Q0RERUJAQkJMXVZXZXSHoK2unXxzd3WHinl6hpusnpuvtqyioaWil5uqvZyLgn9yYWRdY3xiYFFRT1JWXVVRWF5peYaZf5OYhoqRh3mIlJx1c29paWxrdoKLlJ2ruaqejQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCc/h4tC9rKmKaVhcU2BeVEA6PEFDRENDQUZMWVJQU2B+lauvqpyXh4h+maSIe3h9ipyqsLivo5GRnK7BycGlhn2SkHd2jn14XVhVVlJUV2BcW2twgIWVmoSIjoCOlYR+gIKff3VtcG5tb3eEjaGZsa6gooRyCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCdvW5unaz8G3k21fY19jZFdFPT4/QUNIQ0VMTUpOVFxulKKrrpiGh5igmqSfh353dXmLlKG+tpCEhpCnwMy8r5CJnZuboKCTgGRbWFJWUldfaG90f56YnJCSloWFnauOd4Z/lZd5cXxzb3R/ipitrcOvn5qAc3gJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQnKu8ni08u2p5V9ZWdwbGJeUENDPT5GRzs7Q0lSYmp1iqOoqrOUenV+i5ugk319dnV9inuGp6mLgoaQq7eyt7ukoqeuwr62qpJ4aF5ZX1RZYGNseIOlnIqDk5maqKyXfGhtgZGWe3Z9fnB2fomfrMDQs5yTjHx7CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQnMs6y12cfCtqiZhXJucGlyaWtXUUFBSUE8QEVNZXuCk5GMi5WolIZ4eYKZo5OBjX+Din50eIuqmZKXlJGdjIyfvLnH0+Pg0tO/r5J7bHBkaHSAiIqXnZ+KjY6SmpGUfHBoYXCElX93fIFycn6ImaSmuLeLg4OIho0JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmps7GutMbJy8C6pZaOeXBtdnWChGNOS0hHRERQYX99f4OBc3qUrJyXf4OUqJydk5uakZqBcHJ/pop+eXyDfnZ6jKe+zdjj19HWzMG2pYmHiImLjp6toZ6gloyPm46Pi3FnY15zdZaJfH6FdG92jp+gqK+wiYF1fJChkQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmdm6CfqKOuuL/AvK+ciISBgnx1eJZ7ZlRcYFdSWnuWln1zcWh8k5iRmpGYpK2vram/rJKXiG9vfIB6bWVjZGtveZWtxtfp0MjDyM3R0s+uo6eyuLW0qpKTopWan5mNjol0bXBngHWKln17jXhxd5Oel52or5F/eIKSk4yGCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmempSZoaKcnKGfr7q7q4+CfpCQenaanYVsaox7cnqdoY54bXd7iYGPh4yYr7PBy7isupGFnJRyb2dteWhZVlRaYGuHq8zq6MGqoZ2mv8/FvaylqbCypp6Sl6Wem6ObkIN/fHN7bH2Hk5uAfZN9f32Ompibn6SLgISFmYuFiIsJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQm3s6SfoZ6cnJqVlKGxrLGhkI+rmoeFo7evpZmmnqGkpYmDeHB3gGx1jIGWur+1yMu0sJB6fYaMg2Nfb3BpUU5OU1xoibDd6M2qm4+Lj6CusJyZjI6Ok4p9fIOSk5GUkn57hIJ8gHBykaWslISDgH59j5iVp6Ojj5GIjoyXi4+LfgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJwrawtLiwqKGblpegm5utioeBk4mChpq3u8DCuqqnjoF6e4WAfHFygYaEnZutvbfHuqZ/eWt1jHxpY2BeVlBMTFBhdJi83ty5rJWAbXN/hIGFg3lvbXhzeHh6d3R7iYd9hI+HhIJ0dpensaCKh4WBjZmTmqanpZeQkIqJk4eEkYoJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJwc3Btba6tr66rq6ypJ2el3pxdXx1amh2jqO3taaQhHlvfIaJcGl6fHyBoIeOiJKourifim5qdoVza19WVFFRTEpPXnWly9jLonhpb2dgaWBla2pmYWNgVFpeXmBrfJCNiI6XmZCIfn2ZobGyp5eSj5iWmKGfo6SXmJeOipGHhpKlmQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJtsHKysO8ucPOwrq0r6+ypotzZGNxb15bZm6CoKGNhXFuanBybmJqZmJyeG99enN9iqS+nIOBeX90XFRWTk1MUVJTXG6HsdTUt4ljU1NTU1JOWldbUlVLRERQT01WXnqLiIaNmpycjX6CoJ6lsa6koZWPlJucoKWjoZmLi4eQkYmSqaCNCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCbjAvsG2qqu5y7jAv7arno6BbF9fYGRVS05db4eHeGhlWFVmcmBhX1FUa2NeZWtsc36bxJOHeXF5Yk9QTkdFQEVNUV50hazVy5t3ZE5IT0RGS0tOU1JDOjc7TkxIUF1+fWFidIaRlY+Hlqehp6+toZyRjZCSoaSfnp+UioqNl5iQlp2RjgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCa+0uqm2wrGwsb2ypZ+ppZyJeWlgVlJaSkRITV6GemZeU0xMXWdbVlBNTU9NVVpvZ113nb6XjoSDgVRMVUhDQT5ARUVRbICx0L+Uc1pJRk0+QEVGSUI9PTc0OEFHSVFnfmpTWGJ2gIuFepKdo6apraidmJeMkp+iopaRlpKRl5+llY+LiYyLCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCY+tsrefob28sq65uKyanJ2UiHpnW1BSXElER0ZcZ3BdV0hGSlRYV1BGSk1HRkZbfF9YZIS2pYWCfG5WVElDQD9BREdHV2aIv8jAomtTSkpDPj1AR0I7OTg2NTY+RU9bZWhUSFJbbHyBfXB4gIqcnqiimJyYk5ieopqKg4OLlJiUlouHjIR8fHoJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQmBmbW1pZqpsKulsrassq2jkn9yXVxVV01KRkpKXlxoVk5GR0VDSlZYSUhOQz5ATmpqW19+rJqEi4dvY1JFQj8+REtVUmF2psO7tplrWElNPjk6P0I9OTY3NzY5QktTWFlfWE5aYHB5d3Jjb3J4jY2SmpqXmJqZnZuQjIWCgoeHhYeGiY6CeW9vCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQl4fZPDt6+TlJijpqqon56aoKuLZ1thWU9ITEdLT2JiXUtLT0g+PEBHUEdITUU/P0FUe2dskqOgjZaaeWNURUI/QExDSllzna2nrKOUdlJFR0A6PD49Ozg2Njc2OkNIV1JRXFtMVmlzdHZqUF9vc3t4hYmWmp6Zm5mTiYOAgX15fn+Ci5OUgHBoa2UJCQkJCQkJCQkJCQkJCQkJCQkJCQl/hICRxb6oiISGg46bpKmwnaSzkGxnWUpLSEtPTE5YYVVLTEw/Ozo/Q05FRUVCPz0/UWp0cYiUqZecm3xqTkJAREhHQUVWbYODkZeak3lVSkVIQ0NBPDo2NTg2NTpAR1dTUl5nW1ldXWxwYlFSbG1nbHp/j5SVkpSVi4aDfXh1b3F5goR+dm5vamlqagkJCQkJCQkJCQkJCQkJCQkJCQkJi4KUl8O+oYSFfXx2d5antrS8pIx2YU1GR0pMUU9NV2hYTEhGQT48PEFJRj9CQz4/QENafXmUmaihpJR6ck5EQkVQSElKVWl1bHiHmI99YFVLTkxHQj05NTY0MTAzPURWVlZZbW5rWVxmaU9FO05cX2ZpeIKJjo6PhHh1eHlwbm1ueHx1amZnbmxqbmoJCQkJCQkJCQkJCQkJCQkJCQkJo6SQmK3CspWDdWtocmiFqa7KwJ+JcldORkhMTFJQS1BbVEtHSEZBPTtAQ0Q+PUJCQT1DWImGnaizt6+OeG1SSUlNUU1UVFtnaWhqd36LgmlfVlRMRkE6NjczMC0rLzlBUVZVYXBzV0tQZGZKOixBVVVaYXB3g4aGg3lxbnJvampscX1yamVrcGthYWlsbQkJCQkJCQkJCQkJCQkJCQkJCZOosLLCqKOAcnRwbGlng6HAycS6poZjUkxLUE5TTUpRTUZKRkRKQj46PEVFQDw+REA/S11+kZq9trSkjXpsVElHRUZJVlppbWZrbGxzfYZyaV5aU0hCOjU0MC0rKzM9RlNWVl95dFdGTF9WNy8nM0xRVmJsdoKIh392b29tYmZqbHV3cWljY2NeV1dgYWYJCQkJCQkJCQkJCQkJCQkJCYqTrb28pYmZdGhlYGBpZXefwru7spF6c2pjVlhSXWJdWkdER0RCREI+OzxLT0A7QEJESlRZd5SeuMG2po54aVVGSkVERUxPXmViYFlcY2p6f3ZtaFtLQz43OTYyMTI9PUhXWFtlbnJUP0VNSTQnJCY8TlZibXZ/g4J/eHNxZlxdZGtrbG1mYF5cV1JTV1phaAkJCQkJCQkJCQkJCQkJCQmNnbDTtI98iW9hZ2BnaGt9oa+trq6Wem5tcmZeWI6jjYJeU0tDQUNBPT5BUGJPQEBDQT5EWXiCh5StrZN9fmtcR0lKSEZHT1hfVVdNT01SYHN2dndpXU1DPT1AOj07PUBJVV1iZmRpX0A6PjU0KCUmLUpaZXFwd3x+d29paWJZVl9kYWBfXVxcW1NPTlFUV10JCQkJCQkJCQkJCQkJCQmbjK+6vreOfYFrXGFpdHJ+l6uYj5Wkq5B/dn2DhpqPlYl+e3RwbXN4Zz48OUBSVFZFPjs8P0tlb255lJaDdH5zXktKTUpFRkhMWU9ORUVAQEdTZGxxZ1NFPD05Pjk4PT1CSlFaYWFeXFlPPDUsMSwlJCNBY2xqZWp1dnNrZmVfV1ZdX1xbWlhXWVlUUE1NUVFVXgkJCQkJCQkJCQkJCQkJm53Co6u7loiJZVpnYVhbYXFygYGRnrCupcnPy5qOf4KEiX+Ce3d2eXFQXG97cVdfRz88PkNMZGlmbHWHgHJ4c15LR0dGR0RDRlJNRD88Ozs6Pk1aYl1URzk4OTczMzg7QUZOU1RWVldVVT4sLTAmKisuPl9hXFtkbW5pYmJgXF1bX11XVlVTVFhbWVRST1NTU1sJCQkJCQkJCQkJCQkJdpq/rJelwp6KbF9ea1lbY2ZaVl1udIiny+Ls08KYf3d8foGAfXx6dnqIgHqAgoqLektDRUdGS19kXGBof31ua21WTURCQUBAQUZMRzs6OjYyMzc/S05NSEg8Nzg2NDM1O0JIS0tMTlBOTUxBKisuJycvLzVOV1RXYWdoYl5aW1hcXl9hXVhTUlBVW1xbWFVXWVpgZAkJCQkJCQkJCQkJCW6Hr6ecl7GheF5YXHBsaFtVVEpTV15xjN3p3s6ujXp3eXh7gn96dnN2gZOEiZCXn5FYS0lNUlVhX1RTY3h8aWFeUklDQT46OTk+REM2NTY1MC4yO0JAOj05NzU1NTc3NjpAREVGRkNEQ0JDRi4nKCQnKigrPFRUVl9hX1xVVFVVV1ZZWl9aVldVWFpYVVVSU1lbY2QJCQkJCQkJCQkJCQlleJiZnpiaqX9lWlhhcmZjXFBKU01WaG/DxNLBoIuAfHl6e3x9eXx/fYShkJCZn6KYak9LU1NdamteW2llZFxYVVVJQDo5Ojc5Pzw8NC4uMjAtMDc7ODExMTQtLzMyMTI4Pj5APzw8Ozw+P0M5JSMdJigmKS5FVltcVlVQT1FRTU5PUFRYXFZWVllVUk9OTk9SU1tjCQkJCQkJCQkJCQlVZHSTlZahma+ce3FqYlRHQUNFTk9OVV1hr626tZmRi4GCg4CHg4CFkImOqZyRkpyTlIhJSkhLUWZqY2hrYF1TU0NDST44Ozo4ODw4OTEsKy0tLC4wNDkwLCwpJyoxMC4uMzc7PToyMTAxNzxBRzQgICskJiYkKEdaVlNTSkpOTUtLS0xNUVdVVVZXU05MSktMTVBZX2QJCQkJCQkJCQkJV2t2jKOUkKnMr4t6Z1NCPTg4OkRGT2JqlKKkraadlJeOgnt0d4GEkJegpaiWj5CUk5iUdkk6Pk9gcmtqaWJfVEo/PkA8OTIyMTIzNjUwKSgoKScoKikuMyssKCYmLi4rLC4yODkyKyosLzI4QUZINSEnIiMnIyIpSVJSUEpJSEhJSktMTVBTVVRXVE9MSklMTU1UXGRrCQkJCQkJCQkJCWJ0eYqjiY2txb+pgFtMOTU2NTVARXymkouXpZqZnZudkH55eXV4eXyFm6OSjoyKjpWRk4d4NDVDWG1vZ2JlY1NMQzg0NC0rLC4vMDEwMiknJiQiIyYpJiouLy0pKSwsKSksLzU0LSoqLTAzNz5DRko7IiMeIiYmIy9JUU1LSUhISEhKTU1PT1JTUU9NS0lKT1RXXGVudQkJCQkJCQkJCYOFg4eNpYyaorS8qoJeUj46ODQ0QUOGmYZ/f4iWlZenp4t8dHN1cnZ2f46Qf4B5hI+TkZGDd0A1Qk9ZYWBcW1xUVkI1MyspKSgpLTAtLTItKiYiICEiJCMlKS8wLSoqLCosLS4xMCsqLC8xNDY7P0JFTDokHSQkJycnLUdLSEZISEZGR0tMTExNTEpHSElISlJVWV1jbXSDCQkJCQkJCQmcnpOVm6yjl5yvs5B3UkI7NDM1Njtuiol6dXV+koyapqSLfnd2dnN2d3yJj3l4c3mMhoqciHt4bEI9SFVdYFlUTUVCPC0nJyUmJysoKCsyMi0pJCEhIyQkJCMjKCgqKysqKysrKywrLC4vMTQ1Oj5AQkVILR8mJyknIiMtQURDRkdHRUdJSEhHR0ZDQkRHSU5UUlVZXmZxgwkJCQkJCQkJkI6ooqazoZOfrKeSglhEOS8uLy9Qgnd/d3N2e4OMmKSfjYGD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FhgaGx0fICAiJSgpKi0wLy4sLS8vMDEzNDU2NTY4OigSEhATFRQUGzJFSExOT1JXWFZWUlNTUlNWVAkJCQl8al9aVUM8NjYyKiYlJSEbGBcTERAQEBQYHBwbGhgXFRUUEhERExMTFRcbGxscGRgWFxcWFRMREA4MCgoKCgwOEA8ODg4ODg0NDQ0PEBITEhMTEhAQERAREA8PDxESEhITFRcaGxsdICEgIiQnKCotMDAxLiwuLy8xMzU3NzY5PD08JxUSEhUZFxwgOExTVVdZW1pZWFVWVlZWWVcJCQkJbWBYV1FDPDc1LikmJSYjIRwXExMTEhMWGx8fHhwbGxoYFRQVFBYXFxcZGxwcHBkXFxcXFhUVExENCwoKCgoMDg8PDxAPDw4NDA0ODxISEhISExMREREREhIREBITEhISEhQXGx0eICMjIiEjJikrLjEyMi8uLy4uMDI0NjY5PD8/QDcfFBYVGhodGypKV1xdXl9eXVlXV1hZXF1bCQkJCWpgWlhVRT03OC4rKSgnJSMeGRQUFhcXGR0hISAeHyAeHBkXGBgZGhoZGhoaGxwYFhcXFhUWFRMRDAoKCgsNDhAQEREREBEQDg0NDxASExMSExQTEhEQERESEhIUFBMTEhIUFx0fHyEkJSQiIiUoLDAzNDIwLy8tLS8yNTc5Oz5AQEA9JRQPEBoZGx0iPldZXmFiYV5ZWVlbW19gXgkJCQleW15eWktBPjcwLSkqKigmIRwYFxgZGh0gIiIhISIjIh8cHBsbGxsbGhoYFxgaFxYWFhYVFhYUEQ0KCgsMDxEREhMUExITEg4ODhAREhQUFRUVExEREBEREhITFRUUFBMTExgeISIiIyQlIyMlKCwuMDExMTAvLy8xNDY5PT4/QEA/PScTEBEYGx4fHTdSVFlgYmBeXFtYV1pfYGEJCQkJCVZgaVpSSkg7My4qKyooKCYhHRwcHR4gIyUkIyMjJCMhHx8eHh4bGhkZGBYWGRcVFhYVFRYWFBEOCwoLDQ8QERMVFBUTFBQREBAREhIUFhgXFhQSERAREhMTFBYWFhUVFBQXHSEjISIkJSQkJigqLC4uLS8wMDAyNDU3Oj5APz4/PzkjEBIWGBgcHB8yTFBWXGBeXl5XU1NWW1wJCQkJCQlbbF9TTEY+NTIxLi8tLCopJyQiICAhISMnJiYmJSUkIyIhISIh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GBwcHiAiJCgvNz9ES1VVUU5PT1FUXGFncnp0bWlubG0JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkmIiAfHRsbHx8fIB8fHx8gHhsYGBcWFhcYGh0fHx0aGhobGxscHR0cHBscHBsbGxweHx8gIiQlJCQjIyMiHh0bGRcWFRMSExUZHR4hIyQpMjxDSVJaXllVUU9QUldeYWVuc2lob20JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCR4cHBwaGx0eHR0eHR0eHh0aFxcXFxcXGBseHx4cGxsaGxwbHR8gISAfHx4dHR0fICAfHyImJycmJiYlJCEeGxcVFBMSERETFx0fISMlKTE6RE1XXmViW1VTU1RXXF9fZnVtam0JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJGhobGRobHB0dHRwdHhwbGBUVFhYUFBUZHSAfHRwdGxweHyEjJCQjIyMjIiIhISIiIB8iJignJicnJSUkIRsXFRMRERAQEhYeIiEjJSguNj9JVWFubGReW1lZV1dbX2NwdW8JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJGBgYGRkbHR0dHR0bGBUTExMTEhETFxwfHx4eHh0eISQmKCkmJSUmJSQkJSYnJyQhIiUnJygoKCYlJSIdGRcVEhAPDxIYHyQkJCcqLTM9SlVhbXBybGReW1xZW19hbgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkYGBkZGx4dHx0bGBYTERISEREQEhUaHh0cHR4eICMpKiosKykoKCUhIiMkJScpJSQmKCoqKiknJyclIBwZFhIQDxEUGiAmJygqLS81PklaY292d3FrYFpcWVpgZgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkaGx0dHR8dGRYTEhESEhEREBAUGR0dHB0fICElKi8vMC4sKykjICAhIyQmKCckJSYqKysrKCYlJiEdGhYSERITFx0iKSsrLTAzOEFNXWl2gnhybGRcW1tdCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCRwbHR0eGxcTEhAREhIREhIRFBgcHR4gISEkKCwwNDIuLCsoIyEgISMkJycnJyYmKCssLCkmJSYjHhoWEhITFRogJywsLS4xNjxGUV5tgYyAeGtlY19dCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCRwcHBgVExEQEhMTFBQUFRcaHB8gIiMmKCswNDUxLCorKCUjIiIkJygnKCgoJykuMS4sKicmIx8bFxQTFRYbISgtLC0vMTc+RU1dc4aRinxsZWQJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJGxsXFBQTEhQVExQWFhgZGRseISQmKS4vMzg1MC4sLConJiUmJygnKCgqKywwODUtKyopJyQgHBoYFxgaHiQqLi8uMDM5QUdPYnSMm56DcmwJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJFhQUFRcWExITFhgYFxgbHyQoLjI1Njk6NjIxLS0tKignJyoqKCkrLDA0OzszLCsrKyspJCAeHBwdHyMpLjQ1NDY5P0VNWGZ9maqkkAkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJFRcVEhARExUXFxYYHCEpMDY4Oz5AOzc2Mi4uLiwpKiwrLCstLDA2Ozs3MysqKCovLiklISEhISImLDQ6QD8/QERHUFxvi6OrCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJEA4OEBITFBYXGh4lLTU1NztBQ0A8ODMxMjMwLS8xLy8wMC8zNjg3MS4sKyosLjApIyEjJyYoKzE4QEhNSEdKUFpnepAJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJDQ4ODxEVGRshJy0yODxAREZFQjw4ODg4NTM1NzY2NTQxLzEzMConJSUoKCktKSMfIiUqLjA1PkhUWFJPUFdfawkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ0PExkcIicsMzpBRElLSUdFPzw8Ozo4OTs8PToxLS0rLCsnJSQjIyYnKSomIiEkKCwxOkVUXl9YVVQJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkZICUrMDc/RUtPVFFLSERBPjs7Ozo+QkA7MSwuKSoqJicmJCQoJyknJSYjJCcqMDpIVmFiCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJNDtCR0xPVVpWUEpFQ0M/PTs9QUM+NzIrLzEwLy0sKikpLi4wKicoJicoKzI8SwkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCU5UV1hZVE5JR0ZHQj89PUBCOjEtKiwzPTcwLi4wLjI7Ny0nJikpKy8JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCVFOTEpKSEZCPjw+QjgvLCkqMDo+Ojc3NzU7PjQsJgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQlGQz8+Pj84MC0qKzA2O0FFRkIJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ==","walkB64":"AAAAAAAAAADA//8DAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAADw/////w8AAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAADg////////BwAAAAAAAAAAAAAAAPD///////8/AAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAMD//////////wMAAAAAAAAAAAAA8P//////////DwAAAAAAAAAAAAD8//////////8/AAAAAAAAAAAAAP////////////8AAAAAAAAAAACA/////////////wMAAAAAAAAAAOD/////////////BwAAAAAAAAAA+P////////////8fAAAAAAAAAAD8/////////////z8AAAAAAAAAAP7//////////////wAAAAAAAACA////////////////AAAAAAAAAMD///////////////8DAAAAAAAA4P///////////////w8AAAAAAADw////////////////DwAAAAAAAPz/////////f/////8fAAAAAAAA/v///////////////38AAAAAAAD//////////////////wAAAAAAgP//////////////////AQAAAADA//////////////////8DAAAAAOD//////////////////wcAAAAA8P//////////////////DwAAAADw//////////////////8fAAAAAPj//////////////////z8AAAAA/P//////////////////PwAAAAD+//////////////////9/AAAAAP//+/////////////////8AAAAA/////////////////////wEAAID/////////////////////AQAAwP////////////////////8DAADg/////////////////////wcAAOD/////////////////////BwAA8P////////////////////8PAADw/////////////////////x8AAPj/////////////////////HwAA/P////////////////////8/AAD8/////////////////////z8AAP7/////////////////////fwAA/v//////////////////////AAD///////////////////////8AAP///x/8/////////////////wGA////DwD/////////////////AYD///8AAOP///////////////8BwP//fwAAgP///////////////wPA//8/AACA////////////////A8D//z8AAAD///////////////8H4P//PwAAAP///////////////wfg//8fAAAA/v//////////////B/D//wMAAAD8//////////////8P8P//AwAAAPz//////////////w/w//8BAAAA8P//////////////D/j//wEAAADA//////////////8f+P//AAAAAID//////////////x/4/38AAAAAgP//////////////H/j/HwAAAACA//////////////8//P8HAAAAAAD//////////////z/8/wcAAAAAAP7/////////////P/z/HwAAAAAA//////////////8//P8/AAAAAID//////////////3/+/x8AAAAAwP//////////////f/7/HwAAAADA//////////////9//v8fAAAAAMD//////////////3/+/x8AAAAAwP//////////////f/7/PwAAAACA/////////////////v8fAAAAAID//////////////////x8AAAAAwP//////////////////HwAAAADA//////////////////8fAAAAAMD//////////////////x8AAAAAwP//////////////////PwAAAADA////////////////////AwAAAMD///////////////////8DAAAAwP///////////////////wcAAADA////////////////////DwAAAPj///////////////////8PAAAA/////////////////////x8AAAD//////////////////////wAA4P//////////////////////AQDw//////////////////////8HvPv//////////////////////z/+////////////////////////f/7//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////v/////////////////////////+//////////////////////////7///////////////////////9//v///////////////////////3/+////////////////////////f/7///////////////////////9//P///////////////////////3/8////////////////////////P/z///////////////////////8//P///////////////////////z/4////////////////////////P/j///////////////////////8f+P///////////////////////x/4////////////////////////H/D///////////////////////8f8P///////////////////////w/w////////////////////////D+D///////////////////////8P4P///////////////////////wfg////////////////////////B8D///////////////////////8DwP///////////////////////wOA////////////////////////A4D///////////////////////8BAP///////////////////////wEA////////////////////////AAD+//////////////////////8AAP7/////////////////////fwAA/P////////////////////9/AAD8/////////////////////z8AAPj/////////////////////HwAA+P////////////////////8fAADw/////////////////////w8AAOD/////////////////////DwAA4P////////////////////8HAADA/////////////////////wMAAID/////////////////////AwAAgP////////////////////8BAAAA/////////////////////wAAAAD+//////////////////9/AAAAAPz//////////////////38AAAAA/P//////////////////PwAAAAD4//////////////////8fAAAAAPD//////////////////w8AAAAA4P//////////////////BwAAAADA//////////////////8DAAAAAID//////////////////wEAAAAAAP//////////////////AAAAAAAA/v///////////////38AAAAAAAD8////////////////PwAAAAAAAPj///////////////8fAAAAAAAA8P///////////////w8AAAAAAADA////////////////BwAAAAAAAID///////////////8BAAAAAAAAAP///////////////wAAAAAAAAAA/P////////////9/AAAAAAAAAAD4/////////////x8AAAAAAAAAAOD/////////////DwAAAAAAAAAAwP////////////8DAAAAAAAAAAAA/////////////wAAAAAAAAAAAAD8//////////9/AAAAAAAAAAAAAPj//////////x8AAAAAAAAAAAAA4P//////////BwAAAAAAAAAAAAAA//////////8BAAAAAAAAAAAAAAD8////////PwAAAAAAAAAAAAAAAOD///////8PAAAAAAAAAAAAAAAAgP///////wEAAAAAAAAAAAAAAAAA+P////8fAAAAAAAAAAAAAAAAAACA/////wEAAAAAAAAAAAAAAAAAAADw//8PAAAAAAAAAAA=","zones":{"prologue":[[-14,6],[62,-26],[152,26],[160,120],[74,178],[-24,126]],"ch1":[[-262,-196],[-120,-232],[-30,-150],[96,-146],[236,-36],[302,116],[236,306],[52,338],[-146,252],[-268,54]],"ch2":[[-238,-138],[-146,-232],[-52,-256],[64,-348],[-60,-508],[-236,-612],[-470,-742],[-706,-772],[-812,-690],[-772,-560],[-624,-486],[-520,-402],[-436,-300],[-360,-232],[-300,-172]],"ch3":[[-1180,-700],[-940,-760],[-780,-700],[-640,-580],[-560,-420],[-580,-240],[-700,-96],[-880,-40],[-1060,-120],[-1200,-320],[-1240,-520]],"ch4":[[268,-26],[386,-166],[566,-312],[772,-436],[1000,-448],[1150,-286],[1200,-30],[1120,206],[880,330],[646,252],[430,140],[330,54]]}}</script>
+<script>
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------------ data
+  var DATA = JSON.parse(document.getElementById('mapdata').textContent);
+  var N = DATA.N, CELL = DATA.CELL, WORLD_R = DATA.R;
+  var HG = (function () {
+    var bin = atob(DATA.heightB64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  })();
+  var WALK = (function () {
+    var bin = atob(DATA.walkB64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  })();
+  function heightAt(i, j) { return -20 + (HG[j * N + i] / 255) * 560; }
+  function isWalk(i, j) { var k = j * N + i; return !!(WALK[k >> 3] & (1 << (k & 7))); }
+
+  // ------------------------------------------------------------------ text
+  var T = {
+    ko: {
+      subtitle: '스토리 · 지도 · 스킬 설계', journey: '여정',
+      metaLine: '2026-12-14 · 잿불의 서약 · 설계 도해 v1',
+      mapTitle: '대륙 구역 도해', mapScale: '지름 3.2 km',
+      mapNote: '실제 좌표 비율 · 높이 실측 지형 위에 장 구역을 얹은 개략 도해입니다. 정확한 지형 렌더가 아닙니다. 2장과 3장은 같은 북서 고지(빗금 친 도보 불가 분지) 안에서 구역만 나뉩니다.',
+      lgPrologue: '프롤로그', lgCh1: '1장', lgCh2: '2장', lgCh3: '3장', lgCh4: '4장',
+      lgLive: '지금 있는 곳', lgPlan: '앞으로 만들 곳', lgNoFoot: '걸어서 갈 수 없는 땅',      tlTitle: '스킬 해금 타임라인', kCombat: '전투', kMove: '이동', kDef: '방어', kBoost: '강화', kPlan: '계획',
+      tlNote: 'Space 한 키로 세 동작 — 지상 점프 → 공중 도약 → 활공. 키 규정을 늘리지 않습니다.',
+      footLine: '설계 문서: magic/docs/story-map-skill-plan.md · 근거: src/world.js의 terrainHeight() 실측 + 플레이어 이동 규칙(경사 52.4° 한계)',
+      fRegion: '지역', fSkill: '스킬', fTrial: '시련', fGate: '통행', fSub: '서브', fTime: '시간', fState: '상태',
+      gBefore: '전 — 못 가는 곳', gAfter: '후 — 처음 가는 곳',
+      gBeforeTag: '전', gAfterTag: '후',
+      live: '구현됨', plan: '계획', mixed: '지형 구현 · 요소 계획',
+      pickHint: '지도에서 구역을 누르면 그 장의 카드가 열립니다.'
+    },
+    en: {
+      subtitle: 'STORY · MAP · SKILLS', journey: 'JOURNEY',
+      metaLine: '2026-12-14 · The Ember Oath · design sheet v1',
+      mapTitle: 'Chapter Map of the Continent', mapScale: '3.2 km across',
+      mapNote: 'True scale and measured relief, with chapter zones laid over it. A schematic, not a terrain render. Ch.2 and Ch.3 share one north-west highland (the hatched, foot-less basin) and only split it into zones.',
+      lgPrologue: 'Prologue', lgCh1: 'Ch.1', lgCh2: 'Ch.2', lgCh3: 'Ch.3', lgCh4: 'Ch.4',
+      lgLive: 'built now', lgPlan: 'to be built', lgNoFoot: 'no way on foot',
+      tlTitle: 'Skill Unlock Timeline', kCombat: 'combat', kMove: 'movement', kDef: 'defence', kBoost: 'empower', kPlan: 'planned',
+      tlNote: 'One key, three moves — ground jump → air leap → glide. No new key bindings.',
+      footLine: 'Design doc: magic/docs/story-map-skill-plan.md · Based on terrainHeight() measurements and the player slope limit (52.4°).',
+      fRegion: 'Region', fSkill: 'Skill', fTrial: 'Trial', fGate: 'Passage', fSub: 'Subquests', fTime: 'Time', fState: 'State',
+      gBefore: 'Before — closed', gAfter: 'After — first path',
+      gBeforeTag: 'BEFORE', gAfterTag: 'AFTER',
+      live: 'built', plan: 'planned', mixed: 'terrain built · content planned',
+      pickHint: 'Tap a zone on the map to open its chapter card.'
+    },
+    zh: {
+      subtitle: '故事 · 地图 · 技能设计', journey: '旅程',
+      metaLine: '2026-12-14 · 余烬之誓 · 设计图解 v1',
+      mapTitle: '大陆章节地图', mapScale: '直径 3.2 km',
+      mapNote: '真实比例与实测地形，叠加章节区域。这是示意图，不是地形渲染。第二、三章同在西北高地（斜线区，步行不可达），只是分区不同。',
+      lgPrologue: '序章', lgCh1: '第一章', lgCh2: '第二章', lgCh3: '第三章', lgCh4: '第四章',
+      lgLive: '已建成', lgPlan: '待建造', lgNoFoot: '步行无法到达',
+      tlTitle: '技能解锁时间轴', kCombat: '战斗', kMove: '移动', kDef: '防御', kBoost: '强化', kPlan: '计划',
+      tlNote: '一个键三种动作 — 地面跳跃 → 空中跃 → 滑翔。不增加按键。',
+      footLine: '设计文档：magic/docs/story-map-skill-plan.md · 依据 terrainHeight() 实测与玩家坡度上限（52.4°）。',
+      fRegion: '地区', fSkill: '技能', fTrial: '试炼', fGate: '通行', fSub: '支线', fTime: '时长', fState: '状态',
+      gBefore: '之前 — 无法进入', gAfter: '之后 — 首次通行',
+      gBeforeTag: '之前', gAfterTag: '之后',
+      live: '已实现', plan: '计划', mixed: '地形已建 · 内容计划',
+      pickHint: '点击地图上的区域，打开该章卡片。'
+    }
+  };
+
+  // ------------------------------------------------------------------ chapters
+  var CH = [
+    {
+      id: 'p', label: { ko: '프롤로그', en: 'PROLOGUE', zh: '序章' },
+      name: { ko: '잿불의 밤', en: 'Night of Embers', zh: '余烬之夜' },
+      region: { ko: '왕도 아르덴 · (34, 46) 6m', en: 'Royal Arden · (34, 46) 6 m', zh: '阿登王都 · (34, 46) 6m' },
+      skill: { ko: '화염구 F · 메테오 Q', en: 'Fireball F · Meteor Q', zh: '火球 F · 陨石 Q' },
+      kind: 'combat',
+      trial: {
+        ko: ['왕궁으로 달려가기 (이동 튜토리얼)', '왕 알현 — 닉네임·직업·속성', '습격 — 시민 구출과 탈출'],
+        en: ['Run to the palace (movement tutorial)', 'Audience — name, class, element', 'The raid — save citizens, escape'],
+        zh: ['奔向王宫（移动教学）', '觐见国王 — 名字·职业·属性', '突袭 — 救出居民并逃离']
+      },
+      before: { ko: '없음 (튜토리얼)', en: 'None (tutorial)', zh: '无（教学）' },
+      after: { ko: '마을 밖 들판 — 잿불의 야영지', en: 'The field outside — Asel\u2019s camp', zh: '村外原野 — 余烬营地' },
+      sub: { ko: '성문의 돌장승 · 장독대의 불', en: 'Gate Guardians · The Jangdok Fire', zh: '城门石像 · 酱缸之火' },
+      time: '20~25', state: 'plan', color: '#ff7a2a',
+      reason: { ko: '첫 5분에 걷기·점프·마법을 다 보여 주고, 마을이 타는 걸 눈앞에서 보게 해 복수할 이유를 만든다.', en: 'Five minutes teach walking, jumping and fire — then the village burns in front of you.', zh: '前五分钟教会移动与火焰，然后让你亲眼看着村庄烧毁。' },
+      keys: 'prologue.title · prologue.objective1~3 · sub.gateGuardian.* · sub.jangdokFire.*',
+      poly: [[-14,6],[62,-26],[152,26],[160,120],[74,178],[-24,126]], bx: 100, bz: 34
+    },
+    {
+      id: 'c1', label: { ko: '1장', en: 'CHAPTER 1', zh: '第一章' },
+      name: { ko: '잿불의 눈뜸', en: 'The Ember Wakes', zh: '余烬初醒' },
+      region: { ko: '아르덴 들판 · 거울호수 · 바람의 제단 (120, −8)', en: 'Arden Fields · Mirror Lake · Wind Altar (120, −8)', zh: '阿登原野 · 镜湖 · 风之祭坛 (120, −8)' },
+      skill: { ko: '마법 활공 (공중 Space)', en: 'Ether Wings (Space in air)', zh: '魔法滑翔（空中 Space）' },
+      kind: 'move',
+      trial: {
+        ko: ['아셀과 대화', '거울호수 물가', '바람 룬 3개 점화'],
+        en: ['Speak with Asel', 'Reach Mirror Lake', 'Light the three runes'],
+        zh: ['与亚瑟尔对话', '抵达镜湖', '点亮三枚符文']
+      },
+      before: { ko: '북서 분지 전체 — 0.52 km², 실측 도보 불가', en: 'The whole north-west basin — 0.52 km², unreachable on foot', zh: '整个西北盆地 — 0.52 km²，实测步行不可达' },
+      after: { ko: '이끼 절벽 180m 아래로 활공해 내려가기', en: 'Glide down the 180 m moss cliff', zh: '沿苔藓断崖 180m 滑翔而下' },
+      sub: { ko: '물밑의 종탑 · 제단의 재', en: 'The Sunken Belfry · Ash of the Altar', zh: '水底钟楼 · 祭坛之灰' },
+      time: '25~35', state: 'live', color: '#9fd8ff',
+      reason: { ko: '호수와 제단이 다 낮은 땅이라, 활공을 얻은 순간 "여기서 뛰어내리면 어디까지 갈까"를 시험하게 된다.', en: 'Lake and altar sit low, so the new wings beg to be tested from height.', zh: '湖泊与祭坛都在低地，得到滑翔后立刻会想从高处试飞。' },
+      keys: 'chapter.1.* (기존) · sub.sunkenBell.* · sub.altarAsh.* · landmark.mill.*',
+      poly: [[-262,-196],[-120,-232],[-30,-150],[96,-146],[236,-36],[302,116],[236,306],[52,338],[-146,252],[-268,54]], bx: 282, bz: 250
+    },
+    {
+      id: 'c2', label: { ko: '2장', en: 'CHAPTER 2', zh: '第二章' },
+      name: { ko: '검은이끼의 속삭임', en: 'Whispers of Black Moss', zh: '黑苔低语' },
+      region: { ko: '무너진 탑 → 숲 어깨 250m → 버섯 숲 305m → 세계수 322m → 마을터 187m', en: 'Ruined Tower → moss shoulder 250 m → mushroom grove 305 m → world tree 322 m → village 187 m', zh: '残塔 → 苔藓肩 250m → 蘑菇林 305m → 世界树 322m → 村落 187m' },
+      skill: { ko: '① 화염 폭풍 (전투) ② 공중 도약 (이동)', en: '1) Firestorm (combat)  2) Air Leap (movement)', zh: '① 火焰风暴（战斗）② 空中跃（移动）' },
+      kind: 'move',
+      trial: {
+        ko: ['무너진 탑의 봉인 풀기 — 이끼 바람이 열린다', '버섯 숲 건너기 — 갓에서 갓으로', '마을터 닿기 — 종을 쳐 안개 걷기'],
+        en: ['Break the tower seal — the moss wind opens', 'Cross the mushroom grove, cap to cap', 'Reach the village — ring away the mist'],
+        zh: ['解开残塔封印 — 苔风开启', '穿越蘑菇林 — 从伞盖到伞盖', '抵达村落 — 钟声驱散迷雾']
+      },
+      before: { ko: '분지 전체 · 탑 옥상 · 버섯 갓 위 · 세계수 가지', en: 'The basin · tower roof · mushroom caps · tree branches', zh: '盆地 · 塔顶 · 蘑菇伞盖 · 世界树枝' },
+      after: { ko: '이끼 바람으로 분지 왕복 · 서브 보상으로 세계수 꼭대기', en: 'Ride the moss wind in and out · the tree top with the updraft', zh: '借苔风往返盆地 · 以上升气流登顶世界树' },
+      sub: { ko: '비밀 레시피 · 포자의 등불 · 정자에 남은 종 · 세계수의 뿌리 · 돌담에 스민 재 · 탑의 서고', en: 'Secret Recipe · Spore Lantern · Bell of the Pavilion · Roots of the World Tree · Ash in the Wall · Tower Archive', zh: '秘密食谱 · 孢子灯 · 亭中残钟 · 世界树之根 · 石墙余灰 · 塔中书房' },
+      time: '60~75', state: 'mixed', color: '#8aa864',
+      reason: { ko: '활공만으로는 180m 벽을 오를 수 없다. 그래서 상승 기류가 이야기 안에서 반드시 필요해진다.', en: 'Wings alone cannot climb a 180 m wall, so the updraft becomes a story necessity.', zh: '仅靠滑翔爬不上 180m 的墙，上升气流因此成为故事必需。' },
+      keys: 'chapter.2.* · sub.secretRecipe.* · sub.sporeLantern.* · sub.pavilionBell.* · sub.worldTreeRoots.* · sub.stoneWallAsh.* · skill.storm · skill.leap',
+      poly: [[-140,-350],[-182,-181],[-304,-39],[-486,56],[-700,90],[-914,56],[-1096,-39],[-1218,-181],[-1260,-350],[-1218,-519],[-1096,-661],[-914,-756],[-700,-790],[-486,-756],[-304,-661],[-182,-519]],
+      hole: 'c3', bx: -330, bz: -430
+    },
+    {
+      id: 'c3', label: { ko: '3장', en: 'CHAPTER 3', zh: '第三章' },
+      name: { ko: '잿빛 고원', en: 'The Ash Tableland', zh: '灰烬高原' },
+      region: { ko: '고원 테이블 190~228m · 잿빛 성소 284m · 재못 209m · 산신당 325m', en: 'Tableland 190–228 m · Ash Shrine 284 m · Ash Pool 209 m · Mountain Shrine 325 m', zh: '高原台地 190–228m · 灰烬圣所 284m · 灰池 209m · 山神堂 325m' },
+      skill: { ko: '화염 창 (전투 · 관통)', en: 'Ember Lance (combat · pierce)', zh: '火焰枪（战斗·贯穿）' },
+      kind: 'combat',
+      trial: {
+        ko: ['재의 고개를 넘어 고원 오르기', '재 기둥 3개 → 재 수호자 격파 (첫 보스)', '재못 수문 열기 → 남벽 하강로'],
+        en: ['Cross the ash pass onto the tableland', 'Three pillars → defeat the Ash Warden (first boss)', 'Open the sluice → a way down the south wall'],
+        zh: ['越过灰烬隘口登上高原', '三根灰柱 → 击破灰烬守卫（首个首领）', '开启灰池水门 → 南壁下坡路']
+      },
+      before: { ko: '성소 안쪽 · 재못 아래 수로 · 능선 오솔길', en: 'The shrine inner ring · the channel under the pool · the ridge trail', zh: '圣所内部 · 灰池下水道 · 山脊小径' },
+      after: { ko: '고원 남벽 170m 하강로 · 산신당 뒤 오솔길', en: 'The 170 m south-wall descent · the trail behind the mountain shrine', zh: '高原南壁 170m 下坡 · 山神堂后小径' },
+      sub: { ko: '산신당의 촛불 · 재못의 수문 · 고원 망루의 횃불', en: 'Candles of the Mountain Shrine · The Ash Sluice · Watchfires of the Tableland', zh: '山神堂烛火 · 灰池水门 · 高原烽火' },
+      time: '45~60', state: 'plan', color: '#c9a35c',
+      reason: { ko: '이동 스킬만 세 번 이어지면 지루해진다. 바람 세고 발밑이 마른 고원에서 전투로 장을 바꾼다.', en: 'Three movement skills in a row would drag; the windy, dry tableland switches to combat.', zh: '连续三个移动技能会乏味，在风大干燥的高原转为战斗。' },
+      keys: 'chapter.3.* (신규) · sub.ashSluice.* · sub.watchfire.* · region.highland.* · skill.lance',
+      poly: [[-780,-690],[-620,-620],[-470,-520],[-390,-390],[-380,-250],[-450,-130],[-580,-40],[-730,-20],[-880,-60],[-1010,-160],[-1120,-300],[-1160,-450],[-1080,-590],[-940,-660]], bx: -1000, bz: -420
+    },
+    {
+      id: 'c4', label: { ko: '4장', en: 'CHAPTER 4', zh: '第四章' },
+      name: { ko: '재의 왕관', en: 'The Crown of Ash', zh: '灰烬王冠' },
+      region: { ko: '재의 아치 12m → 모래벌 95m → 협곡 108m 깊이 → 수정 동굴', en: 'Ash Arch 12 m → sand flats 95 m → gorge 108 m deep → crystal cave', zh: '灰烬拱门 12m → 沙原 95m → 峡谷深 108m → 水晶洞窟' },
+      skill: { ko: '수정 방패 (방어 · 조명)', en: 'Crystal Ward (defence · light)', zh: '水晶盾（防御·照明）' },
+      kind: 'def',
+      trial: {
+        ko: ['장승에 재를 털고 아치 통과', '모래폭풍 돌파 — 방패 없이는 30초', '협곡 건너 동굴 심연 → 잿불의 서약'],
+        en: ['Clear the jangseung and pass the arch', 'Break the sandstorm — 30 s without a ward', 'Cross the gorge to the abyss → the Ember Oath'],
+        zh: ['拂去长丞上的灰，穿过拱门', '突破沙暴 — 无盾难撑 30 秒', '越过峡谷进入深渊 → 余烬之誓']
+      },
+      before: { ko: '모래폭풍 너머 · 협곡 동벽 동굴 입구 · 심연', en: 'Beyond the storm · the cave mouth on the gorge\u2019s east wall · the abyss', zh: '沙暴之外 · 峡谷东壁洞口 · 深渊' },
+      after: { ko: '동굴 심연 · 서약의 방', en: 'The cave abyss · the oath chamber', zh: '洞窟深渊 · 誓约之室' },
+      sub: { ko: '모래벌의 장승 · 협곡의 메아리 · 수정 장인의 마지막 불씨', en: 'Jangseung of the Sands · Echoes of the Gorge · The Smith\u2019s Last Ember', zh: '沙原长丞 · 峡谷回声 · 水晶匠最后的火种' },
+      time: '60~75', state: 'plan', color: '#b3402e',
+      reason: { ko: '마지막 장에서는 때리는 법이 아니라 버티는 법을 배우게 해 보스전의 무게를 바꾼다.', en: 'The last chapter teaches endurance, not damage — the boss weighs differently.', zh: '最后一章教的是坚守而非输出，首领战的分量因此不同。' },
+      keys: 'chapter.3.* → chapter.4.* (이름만 이동) · sub.sandJangseung.* · region.canyon.* · skill.ward · skill.oath',
+      poly: [[268,-26],[386,-166],[566,-312],[772,-436],[1000,-448],[1150,-286],[1200,-30],[1120,206],[880,330],[646,252],[430,140],[330,54]], bx: 930, bz: 130
+    }
+  ];
+
+  // route through the world, in story order
+  var ROUTE = [[60,20],[26,66],[-160,78],[120,-8],[-235,-150],[-310,-260],[-430,-330],[-520,-520],[-630,-600],[-560,-180],[-800,-60],[-860,-340],[-760,60],[320,30],[700,60],[860,40],[960,-300],[1045,-330]];
+  var MARKS = [
+    { x: 26, z: 66, ch: 'p', always: true, ko: '잿불의 야영지', en: 'Ember Camp', zh: '余烬营地', live: true },
+    { x: -160, z: 78, ch: 'c1', ko: '거울호수', en: 'Mirror Lake', zh: '镜湖', live: true },
+    { x: 120, z: -8, ch: 'c1', always: true, ko: '바람의 제단', en: 'Wind Altar', zh: '风之祭坛', live: true },
+    { x: -235, z: -150, ch: 'c2', ko: '무너진 탑', en: 'Ruined Tower', zh: '残塔', live: true },
+    { x: -430, z: -330, ch: 'c2', ko: '숲 어깨 250 m', en: 'Moss Shoulder 250 m', zh: '苔藓肩 250m', live: false },
+    { x: -520, z: -520, ch: 'c2', ko: '버섯 숲 305 m', en: 'Mushroom Grove 305 m', zh: '蘑菇林 305m', live: false },
+    { x: -630, z: -600, ch: 'c2', ko: '세계수 322 m', en: 'World Tree 322 m', zh: '世界树 322m', live: false },
+    { x: -560, z: -180, ch: 'c2', ko: '고목 정자 마을터', en: 'Pavilion Village', zh: '古木亭村落', live: false },
+    { x: -760, z: -300, ch: 'c3', ko: '잿빛 고원', en: 'Ash Tableland', zh: '灰烬高原', live: true },
+    { x: -910, z: -585, ch: 'c3', ko: '산신당', en: 'Mountain Shrine', zh: '山神堂', live: false },
+    { x: 320, z: 30, ch: 'c4', always: true, ko: '재의 아치', en: 'Ash Arch', zh: '灰烬拱门', live: true },
+    { x: 760, z: 60, ch: 'c4', ko: '재의 모래벌', en: 'Sand Flats', zh: '灰烬沙原', live: true },
+    { x: 1045, z: -330, ch: 'c4', ko: '수정 동굴', en: 'Crystal Cave', zh: '水晶洞窟', live: false }
+  ];
+
+  // ------------------------------------------------------------------ language
+  var lang = 'ko';
+  var sel = 'c2';
+  function t(k) { return (T[lang] && T[lang][k]) || T.ko[k] || k; }
+  function L(o) { return (o && (o[lang] || o.ko)) || ''; }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    [].forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    [].forEach.call(document.querySelectorAll('.langs button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === lang);
+    });
+    if (lang === 'zh' && !document.querySelector('link[data-i18n-font="zh"]')) {
+      var l = document.createElement('link');
+      l.rel = 'stylesheet'; l.setAttribute('data-i18n-font', 'zh');
+      l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap';
+      document.head.appendChild(l);
+    }
+    buildChips(); buildTimeline(); renderCard(); drawMap();
+  }
+
+  // ------------------------------------------------------------------ chips
+  function buildChips() {
+    var nav = document.getElementById('chips');
+    while (nav.children.length > 1) nav.removeChild(nav.lastChild);
+    CH.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'chip' + (c.id === sel ? ' on' : '');
+      b.type = 'button';
+      b.innerHTML = '<i class="dot" style="color:' + c.color + ';border-color:' + c.color + '"></i>' +
+        '<span>' + L(c.label) + '</span>';
+      b.addEventListener('click', function () { select(c.id); });
+      nav.appendChild(b);
+    });
+  }
+
+  // ------------------------------------------------------------------ card
+  function renderCard() {
+    var c = CH.filter(function (x) { return x.id === sel; })[0] || CH[0];
+    var tag = c.state === 'live'
+      ? '<span class="stateTag live">' + t('live') + '</span>'
+      : c.state === 'mixed'
+        ? '<span class="stateTag plan">' + t('mixed') + '</span>'
+        : '<span class="stateTag plan">' + t('plan') + '</span>';
+    var trials = (c.trial[lang] || c.trial.ko).map(function (s, i) {
+      return '<span class="q">' + (i + 1) + '. ' + s + '</span>';
+    }).join('');
+    var html =
+      '<div class="cardBody">' +
+        '<span class="cBadge"><i class="sw" style="background:' + c.color + ';width:8px;height:8px"></i>' + L(c.label) + '</span>' + tag +
+        '<div class="cTitle">' + L(c.name) + '</div>' +
+        '<div class="cRegion">' + L(c.region) + '</div>' +
+        '<div class="cRule"></div>' +
+        '<div class="row"><div class="k">' + t('fSkill') + '</div><div class="v hl">' + L(c.skill) + '</div></div>' +
+        '<div class="row"><div class="k">' + t('fTrial') + '</div><div class="v">' + trials + '</div></div>' +
+        '<div class="row"><div class="k">' + t('fGate') + '</div><div class="v">' +
+          '<span class="q"><span class="tag">' + t('gBeforeTag') + '</span>' + L(c.before) + '</span>' +
+          '<span class="q"><span class="tag">' + t('gAfterTag') + '</span>' + L(c.after) + '</span></div></div>' +
+        '<div class="row"><div class="k">' + t('fSub') + '</div><div class="v">' + L(c.sub) + '</div></div>' +
+        '<div class="row"><div class="k">' + t('fTime') + '</div><div class="v">' + c.time + ' min</div></div>' +
+        '<div class="reason">' + L(c.reason) + '</div>' +
+        '<div class="keys"><code>' + c.keys + '</code></div>' +
+      '</div>';
+    document.getElementById('card').innerHTML = html;
+  }
+
+  function select(id) {
+    sel = id;
+    [].forEach.call(document.querySelectorAll('#chips .chip'), function (b, i) {
+      b.classList.toggle('on', CH[i] && CH[i].id === id);
+    });
+    [].forEach.call(document.querySelectorAll('#tl .node'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-ch') === id);
+    });
+    renderCard(); drawMap();
+  }
+
+  // ------------------------------------------------------------------ timeline
+  var SKILLS = [
+    { kind: 'combat', color: '#ff7a2a', ch: 'p', key: 'F / LMB', live: true, nm: { ko: '화염구', en: 'Fireball', zh: '火球' }, wh: { ko: '프롤로그', en: 'Prologue', zh: '序章' } },
+    { kind: 'combat', color: '#ff7a2a', ch: 'p', key: 'Q', live: true, nm: { ko: '메테오', en: 'Meteor', zh: '陨石' }, wh: { ko: '프롤로그', en: 'Prologue', zh: '序章' } },
+    { kind: 'move', color: '#9fd8ff', ch: 'c1', key: 'SPACE', live: true, nm: { ko: '마법 활공', en: 'Ether Wings', zh: '魔法滑翔' }, wh: { ko: '1장 · 바람의 제단', en: 'Ch.1 · Wind Altar', zh: '第一章 · 风之祭坛' } },
+    { kind: 'combat', color: '#ff7a2a', ch: 'c2', key: '1', live: false, nm: { ko: '화염 폭풍', en: 'Firestorm', zh: '火焰风暴' }, wh: { ko: '2장 · 무너진 탑', en: 'Ch.2 · Ruined Tower', zh: '第二章 · 残塔' } },
+    { kind: 'move', color: '#9fd8ff', ch: 'c2', key: 'SPACE ×2', live: false, nm: { ko: '공중 도약', en: 'Air Leap', zh: '空中跃' }, wh: { ko: '2장 · 버섯 숲', en: 'Ch.2 · Mushroom Grove', zh: '第二章 · 蘑菇林' } },
+    { kind: 'combat', color: '#ff7a2a', ch: 'c3', key: '2', live: false, nm: { ko: '화염 창', en: 'Ember Lance', zh: '火焰枪' }, wh: { ko: '3장 · 잿빛 성소', en: 'Ch.3 · Ash Shrine', zh: '第三章 · 灰烬圣所' } },
+    { kind: 'def', color: '#8aa864', ch: 'c4', key: 'RMB / 4', live: false, nm: { ko: '수정 방패', en: 'Crystal Ward', zh: '水晶盾' }, wh: { ko: '4장 · 모래폭풍', en: 'Ch.4 · Sandstorm', zh: '第四章 · 沙暴' } },
+    { kind: 'boost', color: '#f0d29a', ch: 'c4', key: 'PASSIVE', live: false, nm: { ko: '잿불의 서약', en: 'Ember Oath', zh: '余烬之誓' }, wh: { ko: '4장 · 심연', en: 'Ch.4 · The Abyss', zh: '第四章 · 深渊' } }
+  ];
+  function buildTimeline() {
+    var tl = document.getElementById('tl');
+    tl.innerHTML = '';
+    SKILLS.forEach(function (s) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'node' + (s.ch === sel ? ' on' : '');
+      b.setAttribute('data-ch', s.ch);
+      b.innerHTML = '<span class="gem' + (s.live ? '' : ' plan') + '" style="background:' + (s.live ? s.color : 'transparent') +
+        ';border-color:' + s.color + '"></span>' +
+        '<span class="nm">' + L(s.nm) + '</span>' +
+        '<span class="wh">' + L(s.wh) + '</span>' +
+        '<span class="kc">' + s.key + '</span>';
+      b.addEventListener('click', function () { select(s.ch); });
+      tl.appendChild(b);
+    });
+  }
+
+  // ------------------------------------------------------------------ map
+  var cv = document.getElementById('map');
+  var base = document.createElement('canvas');
+  function drawTerrain() {
+    base.width = N; base.height = N;
+    var bx = base.getContext('2d');
+    var img = bx.createImageData(N, N);
+    var lo = [64, 74, 58], mid = [110, 110, 92], hi = [178, 172, 156], top = [206, 200, 186];
+    for (var j = 0; j < N; j++) {
+      for (var i = 0; i < N; i++) {
+        var k = (j * N + i) * 4;
+        var h = heightAt(i, j);
+        var hl = heightAt(Math.max(0, i - 1), j), hr = heightAt(Math.min(N - 1, i + 1), j);
+        var hd = heightAt(i, Math.max(0, j - 1)), hu = heightAt(i, Math.min(N - 1, j + 1));
+        var nx = (hl - hr) / (2 * CELL), nz = (hd - hu) / (2 * CELL);
+        var len = Math.sqrt(nx * nx + 1 + nz * nz);
+        nx /= len; nz /= len;
+        var ny = 1 / len;
+        var shade = nx * -0.55 + ny * 0.72 + nz * -0.42;
+        shade = Math.max(0, Math.min(1, shade * 1.15 + 0.12));
+        var r, g, b;
+        if (h < 0) {
+          var d = Math.max(0, Math.min(1, -h / 14));
+          r = 20 + 8 * (1 - d); g = 36 + 14 * (1 - d); b = 46 + 18 * (1 - d);
+          var ws = 0.72 + 0.4 * shade;
+          r *= ws; g *= ws; b *= ws;
+        } else {
+          var f = Math.min(1, h / 500);
+          var c0, c1, t;
+          if (f < 0.25) { c0 = lo; c1 = mid; t = f / 0.25; }
+          else if (f < 0.62) { c0 = mid; c1 = hi; t = (f - 0.25) / 0.37; }
+          else { c0 = hi; c1 = top; t = (f - 0.62) / 0.38; }
+          r = c0[0] + (c1[0] - c0[0]) * t;
+          g = c0[1] + (c1[1] - c0[1]) * t;
+          b = c0[2] + (c1[2] - c0[2]) * t;
+          var s = 0.55 + 0.72 * shade;
+          r *= s; g *= s; b *= s;
+          // faint ember warmth in the low heartland
+          if (h < 60) { r += 10 * (1 - h / 60); b -= 2; }
+        }
+        img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = 255;
+      }
+    }
+    bx.putImageData(img, 0, 0);
+  }
+
+  function toPx(x, z, s, pad) {
+    return [pad + (x + WORLD_R) / (2 * WORLD_R) * s, pad + (z + WORLD_R) / (2 * WORLD_R) * s];
+  }
+  function polyPath(ctx, poly, s, pad) {
+    ctx.beginPath();
+    poly.forEach(function (p, i) {
+      var q = toPx(p[0], p[1], s, pad);
+      if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+    });
+    ctx.closePath();
+  }
+  function inPoly(x, z, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+      if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  var lastGeom = null;
+  function drawMap() {
+    if (!base.width) drawTerrain();
+    var cssW = cv.clientWidth || 720;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var px = Math.round(cssW * dpr);
+    if (cv.width !== px) { cv.width = px; cv.height = px; }
+    var ctx = cv.getContext('2d');
+    var S = cv.width, pad = 0;
+    ctx.clearRect(0, 0, S, S);
+
+    // terrain
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(base, 0, 0, S, S);
+
+    // vignette + rim
+    var vg = ctx.createRadialGradient(S / 2, S / 2, S * 0.34, S / 2, S / 2, S * 0.64);
+    vg.addColorStop(0, 'rgba(6,6,10,0)');
+    vg.addColorStop(1, 'rgba(6,6,10,.62)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, S, S);
+
+    // clip to the playable disc
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(S / 2, S / 2, S / 2 - 1, 0, Math.PI * 2);
+    ctx.clip();
+
+    // hatching over land you cannot walk to
+    var hp = new Path2D();
+    var cs = S / N;
+    for (var j = 0; j < N; j++) {
+      for (var i = 0; i < N; i++) {
+        if (!isWalk(i, j)) hp.rect(i * cs, j * cs, cs + 0.6, cs + 0.6);
+      }
+    }
+    ctx.save();
+    ctx.clip(hp);
+    ctx.strokeStyle = 'rgba(214,182,124,.9)';
+    ctx.lineWidth = Math.max(1, dpr * 0.75);
+    ctx.globalAlpha = 0.5;
+    for (var d = -S; d < S * 2; d += 8.5 * dpr) {
+      ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + S, S); ctx.stroke();
+    }
+    ctx.restore();
+
+    // chapter zones
+    CH.slice().reverse().forEach(function (c) {
+      var on = c.id === sel;
+      var hole = c.hole ? CH.filter(function (h) { return h.id === c.hole; })[0] : null;
+      ctx.beginPath();
+      c.poly.forEach(function (p, i) {
+        var q = toPx(p[0], p[1], S, pad);
+        if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+      });
+      ctx.closePath();
+      if (hole) {
+        hole.poly.forEach(function (p, i) {
+          var q = toPx(p[0], p[1], S, pad);
+          if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.closePath();
+      }
+      ctx.globalAlpha = on ? 0.24 : 0.1;
+      ctx.fillStyle = c.color;
+      ctx.fill(hole ? 'evenodd' : 'nonzero');
+      // outline (outer ring only)
+      ctx.beginPath();
+      c.poly.forEach(function (p, i) {
+        var q = toPx(p[0], p[1], S, pad);
+        if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+      });
+      ctx.closePath();
+      ctx.globalAlpha = on ? 0.95 : 0.45;
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = (on ? 2.4 : 1.1) * dpr;
+      ctx.setLineDash(on ? [] : [7 * dpr, 6 * dpr]);
+      if (on) { ctx.shadowColor = c.color; ctx.shadowBlur = 16 * dpr; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.setLineDash([]);
+    });
+
+    // route
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = 'rgba(255,206,150,.95)';
+    ctx.lineWidth = 1.9 * dpr;
+    ctx.setLineDash([2.5 * dpr, 5.5 * dpr]);
+    ctx.shadowColor = 'rgba(255,140,60,.6)';
+    ctx.shadowBlur = 6 * dpr;
+    ctx.beginPath();
+    ROUTE.forEach(function (p, i) {
+      var q = toPx(p[0], p[1], S, pad);
+      if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.setLineDash([]);
+
+    // landmarks (labels only for the selected chapter, nudged apart)
+    var placed = [];
+    CH.forEach(function (c) {
+      var q = toPx(c.bx, c.bz, S, pad);
+      var r = 14 * dpr;
+      placed.push([q[0] - r, q[1] - r, 2 * r, 2 * r + 12 * dpr]);
+    });
+    function free(x, y, w, h) {
+      for (var i = 0; i < placed.length; i++) {
+        var b = placed[i];
+        if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) return false;
+      }
+      return true;
+    }
+    MARKS.forEach(function (m) {
+      var q = toPx(m.x, m.z, S, pad);
+      var r = 3.6 * dpr;
+      ctx.save();
+      ctx.translate(q[0], q[1]);
+      ctx.rotate(Math.PI / 4);
+      if (m.live) { ctx.fillStyle = 'rgba(240,210,154,.95)'; ctx.fillRect(-r / 2, -r / 2, r, r); }
+      else {
+        ctx.strokeStyle = 'rgba(240,210,154,.75)';
+        ctx.lineWidth = 1.1 * dpr;
+        ctx.setLineDash([2 * dpr, 2 * dpr]);
+        ctx.strokeRect(-r / 2, -r / 2, r, r);
+      }
+      ctx.restore();
+      if (!(m.always || m.ch === sel)) return;
+      if (cv.clientWidth < 430 && !m.always) return;
+      ctx.font = (9.6 * dpr) + 'px "Noto Serif KR", serif';
+      var w = ctx.measureText(L(m)).width + 5 * dpr, hh = 12 * dpr;
+      var lx = q[0] - w / 2, ly = q[1] + 4.5 * dpr;
+      for (var k = 0; k < 4 && !free(lx, ly, w, hh); k++) ly += hh + 1.5 * dpr;
+      if (!free(lx, ly, w, hh)) ly = q[1] - 16 * dpr;
+      placed.push([lx, ly, w, hh]);
+      ctx.fillStyle = 'rgba(8,8,12,.82)';
+      ctx.fillRect(lx, ly, w, hh);
+      ctx.fillStyle = 'rgba(240,228,200,.9)';
+      ctx.textAlign = 'center';
+      ctx.fillText(L(m), q[0], ly + 9.1 * dpr);
+    });
+
+    // wilds outside the campaign (dim annotations, desktop only)
+    if (S > 470 * (window.devicePixelRatio || 1)) {
+      var WILD = [
+        { x: -20, z: -1010, ko: '서리 능선', en: 'Frost Ridge', zh: '霜脊' },
+        { x: 360, z: 1000, ko: '남쪽 세 봉우리', en: 'South Buttes', zh: '南峰' },
+        { x: -790, z: 700, ko: '서남 다운스', en: 'South-west Downs', zh: '西南丘陵' },
+        { x: -1120, z: 250, ko: '잿빛 고원 아래 벽', en: 'under the tableland', zh: '高原下崖' }
+      ];
+      ctx.textAlign = 'center';
+      ctx.font = 'italic ' + (9 * dpr) + 'px "Noto Serif KR", serif';
+      WILD.forEach(function (w) {
+        var q = toPx(w.x, w.z, S, pad);
+        ctx.fillStyle = 'rgba(214,198,168,.34)';
+        ctx.fillText(L(w), q[0], q[1]);
+      });
+    }
+
+    // chapter badges at hand-placed anchors
+    CH.forEach(function (c) {
+      var q = toPx(c.bx, c.bz, S, pad);
+      var on = c.id === sel;
+      var r = (on ? 15.5 : 12.5) * dpr;
+      ctx.beginPath();
+      ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
+      ctx.fillStyle = on ? 'rgba(14,11,10,.94)' : 'rgba(10,9,12,.78)';
+      ctx.fill();
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = (on ? 2 : 1.2) * dpr;
+      if (on) { ctx.shadowColor = c.color; ctx.shadowBlur = 12 * dpr; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = on ? '#fff1d6' : 'rgba(240,228,200,.85)';
+      ctx.font = '600 ' + (on ? 12.5 : 11) * dpr + 'px "Cinzel", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.id === 'p' ? 'P' : c.id.replace('c', ''), q[0], q[1] + 0.5 * dpr);
+      if (S > 470 * (window.devicePixelRatio || 1)) {
+        ctx.font = (9.4 * dpr) + 'px "Noto Serif KR", serif';
+        ctx.fillStyle = on ? 'rgba(255,238,206,.95)' : 'rgba(232,218,190,.6)';
+        ctx.fillText(L(c.name), q[0], q[1] + r + 9 * dpr);
+      }
+    });
+    ctx.textBaseline = 'alphabetic';
+
+    // scale bar + north
+    ctx.globalAlpha = 1;
+    var barM = 500, barPx = barM / (2 * WORLD_R) * S;
+    var bx0 = S * 0.08, by0 = S * 0.94;
+    ctx.strokeStyle = 'rgba(240,228,200,.7)';
+    ctx.lineWidth = 1.4 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(bx0, by0); ctx.lineTo(bx0 + barPx, by0);
+    ctx.moveTo(bx0, by0 - 4 * dpr); ctx.lineTo(bx0, by0 + 4 * dpr);
+    ctx.moveTo(bx0 + barPx, by0 - 4 * dpr); ctx.lineTo(bx0 + barPx, by0 + 4 * dpr);
+    ctx.stroke();
+    ctx.font = (9.5 * dpr) + 'px "Cinzel", serif';
+    ctx.fillStyle = 'rgba(240,228,200,.72)';
+    ctx.textAlign = 'left';
+    ctx.fillText('500 m', bx0, by0 - 7 * dpr);
+    ctx.textAlign = 'center';
+    ctx.fillText('N', S * 0.92, S * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(S * 0.92, S * 0.11); ctx.lineTo(S * 0.92 - 5 * dpr, S * 0.15); ctx.lineTo(S * 0.92 + 5 * dpr, S * 0.15); ctx.closePath();
+    ctx.fillStyle = 'rgba(240,228,200,.72)'; ctx.fill();
+
+    ctx.restore();
+    lastGeom = { S: S, scale: S };
+  }
+
+  // click / tap on the map
+  function hit(ev) {
+    var rect = cv.getBoundingClientRect();
+    var px = (ev.clientX - rect.left) / rect.width * cv.width;
+    var pz = (ev.clientY - rect.top) / rect.height * cv.height;
+    var S = cv.width;
+    var x = px / S * 2 * WORLD_R - WORLD_R;
+    var z = pz / S * 2 * WORLD_R - WORLD_R;
+    var order = ['p', 'c3', 'c2', 'c1', 'c4'];
+    for (var i = 0; i < order.length; i++) {
+      var c = CH.filter(function (cc) { return cc.id === order[i]; })[0];
+      if (c && inPoly(x, z, c.poly)) { select(c.id); return; }
+    }
+  }
+  cv.addEventListener('click', hit);
+  cv.addEventListener('mousemove', function (ev) {
+    var rect = cv.getBoundingClientRect();
+    var S = cv.width;
+    var x = (ev.clientX - rect.left) / rect.width * S / S * 2 * WORLD_R - WORLD_R;
+    var z = (ev.clientY - rect.top) / rect.height * 2 * WORLD_R - WORLD_R;
+    var hitAny = CH.some(function (c) { return inPoly(x, z, c.poly); });
+    cv.style.cursor = hitAny ? 'pointer' : 'crosshair';
+  });
+
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { drawMap(); }, 120);
+  });
+
+  // ------------------------------------------------------------------ boot
+  [].forEach.call(document.querySelectorAll('.langs button'), function (b) {
+    b.addEventListener('click', function () {
+      lang = b.getAttribute('data-lang');
+      applyLang();
+    });
+  });
+
+  drawTerrain();
+  applyLang();
+})();
+</script>
+</body>
+</html>
