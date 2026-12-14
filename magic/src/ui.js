@@ -59,6 +59,12 @@ export class UI {
       questClose: document.getElementById('questClose'),
       questHint: document.getElementById('questHint'),
       tracker: document.getElementById('tracker'),
+      vitals: document.getElementById('vitals'),
+      hpFill: document.getElementById('hpFill'),
+      coinTxt: document.getElementById('coinTxt'),
+      shardTxt: document.getElementById('shardTxt'),
+      dmg: document.getElementById('dmgVignette'),
+      downVeil: document.getElementById('downVeil'),
       toast: document.getElementById('toast'),
       glide: document.getElementById('spellGlide'),
       langSeg: document.getElementById('langSeg'),
@@ -177,6 +183,8 @@ export class UI {
 
   applyLocale() {
     if (!this.el.questTabs) return;
+    const hpLabel = document.querySelector('#vitals .lb');
+    if (hpLabel) hpLabel.textContent = t('hud.hp');
     this.el.questTitle.textContent = t('quest.title');
     this.el.questHint.textContent = t('quest.hint');
     if (this.el.questBtn) this.el.questBtn.title = t('quest.title') + ' (J)';
@@ -350,6 +358,40 @@ export class UI {
 
   setTouchMode(on) {
     this.el.touch.classList.toggle('hidden', !on);
+    // the round buttons carry the spells on a touch screen; the key bar is a
+    // PC hint and would sit under them on a phone
+    document.body.classList.toggle('touch', !!on);
+  }
+
+  setHp(hp, max) {
+    const f = this.el.hpFill;
+    if (!f) return;
+    const k = Math.max(0, Math.min(1, hp / Math.max(1, max)));
+    f.style.width = (k * 100).toFixed(1) + '%';
+    if (this.el.vitals) this.el.vitals.classList.toggle('low', k < 0.32);
+  }
+
+  setPurse(coins, shards) {
+    if (this.el.coinTxt) this.el.coinTxt.textContent = String(coins);
+    if (this.el.shardTxt) this.el.shardTxt.textContent = String(shards);
+  }
+
+  // the keeper is struck: a red edge creeps in and falls away
+  hurt(power = 1) {
+    const d = this.el.dmg;
+    if (!d) return;
+    d.style.transition = 'none';
+    d.style.opacity = String(Math.min(0.95, 0.35 + 0.55 * power));
+    requestAnimationFrame(() => {
+      d.style.transition = 'opacity .5s ease-out';
+      d.style.opacity = '0';
+    });
+  }
+
+  // fallen: the world goes dark, then the camp returns
+  veil(on) {
+    if (!this.el.downVeil) return;
+    this.el.downVeil.classList.toggle('on', !!on);
   }
 
   progress(pct, label) {
@@ -422,6 +464,12 @@ export class UI {
     const cd = sp.querySelector('.cd');
     cd.style.transform = `scaleY(${Math.max(0, Math.min(1, frac))})`;
     sp.classList.toggle('ready', frac <= 0.001);
+    // the phone button dims for the same time, so casting there reads as well
+    const b = which === 'fire' ? this.el.btnFire : this.el.btnMeteor;
+    if (b) {
+      b.classList.toggle('cooling', frac > 0.02);
+      b.style.setProperty('--cd', (Math.max(0, Math.min(1, frac)) * 360).toFixed(0) + 'deg');
+    }
   }
 
   hint(text, ms = 5200) {

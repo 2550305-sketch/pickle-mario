@@ -1,6 +1,12 @@
 // Three languages for the interface: the dictionary in docs/ is the single
 // source (Korean, English, Simplified Chinese), the chosen language is kept in
 // localStorage, and `t()` fills {placeholders}. Korean is the fallback.
+//
+// Groups in the dictionary: app, menu, ui, quality, settings, lang, keys, skill,
+// touch, region, landmark, map, quest, chapter, sub, item, npc, glide, road,
+// bandit (the road gangs: names, camps, sighting, kill, loot, fall) and hud.
+// New copy belongs in docs/i18n-ko-en-zh.json for all three tongues —
+// `python3 magic/docs/i18n-check.py` checks parity, placeholders and groups.
 const STORE = 'aetheria.locale';
 export const LOCALES = ['ko', 'en', 'zh'];
 

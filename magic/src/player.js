@@ -117,20 +117,22 @@ export class Player {
     crown.rotation.x = Math.PI * 0.42;
     staff.add(crown);
     this.crystalMat = new THREE.MeshStandardMaterial({
-      color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.1,
+      color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 1.05, roughness: 0.28, metalness: 0.1,
     });
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), this.crystalMat);
     gem.position.y = 1.11;
     staff.add(gem);
     this.staffGem = gem;
-    this.staffLight = new THREE.PointLight(0xff7a20, 1.05, 6, 2);
+    // a candle, not a torch: the gem lights the hand and the staff head, and the
+    // bloom pass picks up a glint — never a screen-filling flare
+    this.staffLight = new THREE.PointLight(0xff7a20, 0.42, 4.2, 2);
     this.staffLight.position.y = 1.11;
     staff.add(this.staffLight);
     this.rig.armR.wrist.add(staff);
     this.staff = staff;
 
     // hand glow for casting
-    this.handLight = new THREE.PointLight(0xff8a3a, 0, 4.5, 2);
+    this.handLight = new THREE.PointLight(0xff8a3a, 0, 3.4, 2);
     this.rig.armR.wrist.add(this.handLight);
 
     // the ember that wakes in the eyes: a small warm light on the face
@@ -533,9 +535,9 @@ export class Player {
     this.root.rotation.y = this.yaw;
     this.animate(dt, camera);
     this.staffLight.intensity = this.staff.visible
-      ? 0.95 + Math.sin(this.animTime * 3.1) * 0.15 + (this.castTimer > 0 ? 1.8 : 0)
+      ? 0.42 + Math.sin(this.animTime * 3.1) * 0.06 + (this.castTimer > 0 ? 0.75 : 0)
       : 0;
-    this.handLight.intensity = this.castTimer > 0 ? 6 : 0;
+    this.handLight.intensity = this.castTimer > 0 ? 2.6 : 0;
   }
 
   animate(dt, camRig) {
@@ -693,7 +695,7 @@ export class Player {
     // staff angle follows the arm
     this.staff.rotation.x = 0.1 - p.run * 0.5 - p.glide * 0.28 - p.slide * 0.35
       + (this.castPose ? this.castPose.staffX : 0);
-    this.crystalMat.emissiveIntensity = 1.5 + Math.sin(t * 2.4) * 0.3 + p.cast * 2.6 + p.glide * 0.4;
+    this.crystalMat.emissiveIntensity = 0.95 + Math.sin(t * 2.4) * 0.14 + p.cast * 1.15 + p.glide * 0.2;
   }
 
   // the pose the upper body takes for the spell being cast: a short draw back,

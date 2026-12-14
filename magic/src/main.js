@@ -26,6 +26,8 @@ import { Quests } from './quests.js';
 import { WindAltar } from './windaltar.js';
 import { initI18n, t, onLocale } from './i18n.js';
 import { TitleScreen, TITLE_NIGHT } from './title.js';
+import { Bandits } from './bandits.js';
+import { sfx, unlockAudio } from './sfx.js';
 
 const TIERS = {
   low: {
@@ -49,8 +51,8 @@ const TIERS = {
     grassFarHeight: 0.62, grassFarWidth: 1.2, grassFarTex: 256,
     grassRadius: 44, grassPitch: 0.42, grassHeight: 0.58,
     flowers: 2600, trees: 620, bushes: 400, rocks: 420, reeds: 2200, particles: 950,
-    reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.55,
-    bloomThreshold: 1.15, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
+    reflection: 512, shadowMap: 1024, msaa: 0, renderScale: 0.92, bloom: 0.34,
+    bloomThreshold: 1.45, cloudLayers: 1, cloudOctaves: 4, skySteps: 6, lights: 2,
     windStrength: 1.0, cloakCols: 9, cloakRows: 14, clothIterations: 3,
     hairStrands: 26, hairSegs: 6, shadow: true, lodCells: [32, 20, 10, 5], farRings: 78, bgCells: 6, scatterCull: 600,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
@@ -63,8 +65,8 @@ const TIERS = {
     grassFarHeight: 0.58, grassFarWidth: 1.15, grassFarTex: 512,
     grassRadius: 56, grassPitch: 0.40, grassHeight: 0.62,
     flowers: 4200, trees: 2200, bushes: 1250, rocks: 1150, reeds: 3400, particles: 1500,
-    reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.75,
-    bloomThreshold: 1.05, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
+    reflection: 1024, shadowMap: 2048, msaa: 0, renderScale: 1.0, bloom: 0.46,
+    bloomThreshold: 1.38, cloudLayers: 2, cloudOctaves: 5, skySteps: 10, lights: 3,
     windStrength: 1.1, cloakCols: 12, cloakRows: 18, clothIterations: 4,
     hairStrands: 46, hairSegs: 8, shadow: true, lodCells: [40, 24, 12, 5], farRings: 104, bgCells: 8, scatterCull: 1050,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
@@ -124,6 +126,14 @@ class Game {
     this.started = false;
     this.frameTimes = [];
     this.fps = 0;
+    this.hpMax = 100;
+    this.hp = 100;
+    this.hurtAt = -99;
+    this.playerDown = false;
+    this.downT = 0;
+    this.coins = 0;
+    this.shards = 0;
+    this.hitstop = 0;
     this.dynLevel = 0;
     this.dynCooldown = 0;
     this.time = 0;
@@ -137,6 +147,7 @@ class Game {
       this.ui.applyLocale();
       if (this.title) this.title.applyLocale();
       if (this.roadside && this.roadside.group.userData.repaint) this.roadside.group.userData.repaint();
+      if (this.bandits) this.bandits.repaint();
     });
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
@@ -238,6 +249,7 @@ class Game {
     this.altar = new WindAltar(this.scene, field, this.tier);
     this.quests = new Quests();
     this.player.glideUnlocked = this.quests.glide;
+    this.bandits = null;
     this.wireQuests();
     this.magic.onImpact = (pos, big) => {
       const r = regionAt(pos.x, pos.z);
@@ -245,7 +257,11 @@ class Game {
       // the blast front rolls over the mage: cape and hair take the hit
       if (this.player) this.player.blast(pos, big ? 3.4 : 1.25);
       this.magicHitRunes(pos, big);
+      if (this.bandits) this.bandits.blast(pos, big);
+      sfx.hit(big ? 1.25 : 1);
     };
+    // a fireball or meteor that meets a body bursts there, not behind it
+    this.magic.onProjectileHit = (p) => (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
     ui.progress(0.92, '지도를 그리는 중…');
     await nextFrame();
@@ -262,6 +278,23 @@ class Game {
     } catch (err) {
       console.warn('npc unavailable', err);
       this.npc = null;
+    }
+
+    // the gangs that hold the roads
+    await nextFrame();
+    try {
+      this.bandits = new Bandits(this.scene, field, this.roads, this.tier, {
+        onHurtPlayer: (dmg, from) => this.hurtPlayer(dmg, from),
+        onKill: (b, camp) => this.onBanditKill(b, camp),
+        onAlert: (kind, b) => this.onBanditAlert(kind, b),
+        onSpark: (x, y, z, n, heat) => this.spark(x, y, z, n, heat),
+        onDust: (x, y, z, n) => this.dust(x, y, z, n),
+      });
+      this.ui.setHp(this.hp, this.hpMax);
+      this.ui.setPurse(this.coins, this.shards);
+    } catch (err) {
+      console.warn('bandits unavailable', err);
+      this.bandits = null;
     }
 
     // ---- input
@@ -537,6 +570,15 @@ class Game {
   // the world takes over from the title (or from a plain start)
   beginPlay(opts = {}) {
     if (this.started || !this.input) return;
+    // the wake flash must not outlive the hand-off: on a phone the frame loop
+    // already belongs to the world, so the overlay fades itself out from here
+    const wf = this.title && this.title.dom && this.title.dom.flash;
+    if (wf) {
+      if (this.title) this.title.flashT = undefined;
+      wf.style.transition = 'opacity 1.15s ease-out';
+      wf.style.opacity = '0';
+      setTimeout(() => { wf.style.transition = ''; wf.style.opacity = '0'; }, 1300);
+    }
     if (opts.fromTitle && this.title) {
       // the title held the sun down at night: give the world its own hour back
       this.timeOfDay = this.title.savedTod ?? this.timeOfDay;
@@ -547,6 +589,7 @@ class Game {
       this.ui.el.tod.value = Math.round(this.timeOfDay * 100);
     }
     this.started = true;
+    unlockAudio();
     this.ui.start();
     this.ui.hint(this.input.touchMode ? '오른쪽을 드래그해 둘러보세요' : '마우스를 움직여 둘러보세요 · 클릭하면 시점이 고정됩니다', 5200);
     if (!this.input.touchMode) this.input.requestLock();
@@ -631,6 +674,105 @@ class Game {
     if (!force && this._sealedAt !== undefined && this.time - this._sealedAt < 5) return;
     this._sealedAt = this.time;
     this.ui.hint(t('quest.trialSealed'), 4800);
+  }
+
+  // ---------------------------------------------------------- the fight
+  // the keeper is struck: the world stops for a breath, the edge of the screen
+  // runs red, and the health he keeps is spent
+  hurtPlayer(dmg, from) {
+    if (this.playerDown || !this.started) return;
+    this.hp = Math.max(0, this.hp - dmg);
+    this.hurtAt = this.time;
+    this.ui.setHp(this.hp, this.hpMax);
+    this.ui.hurt(Math.min(1, dmg / 11));
+    if (this.camRig) this.camRig.addShake(0.16 + dmg * 0.022);
+    this.hitstop = Math.max(this.hitstop, 0.045);
+    sfx.hurt();
+    if (this.hp <= 0) this.fall();
+  }
+
+  fall() {
+    this.playerDown = true;
+    this.downT = 0;
+    this.ui.veil(true);
+    this.ui.showToast(t('bandit.death'), t('bandit.deathSub'), 2600);
+    if (this.bandits) this.bandits.reset();
+  }
+
+  respawn() {
+    const p = this.player.pos;
+    p.set(WORLD.spawn.x, this.field.sample(WORLD.spawn.x, WORLD.spawn.z) + 0.1, WORLD.spawn.z);
+    this.player.vel.set(0, 0, 0);
+    this.player.onGround = true;
+    this.hp = Math.round(this.hpMax * 0.7);
+    this.ui.setHp(this.hp, this.hpMax);
+    this.camRig.yaw = this.player.yaw + Math.PI;
+    this.camRig.pitch = 0.22;
+    this.playerDown = false;
+    this.downT = 0;
+    this.hurtAt = this.time - 2;
+    this.ui.veil(false);
+    this.ui.hint(t('bandit.revive'), 4600);
+  }
+
+  updateVitals(dt) {
+    if (this.playerDown) {
+      this.downT += dt;
+      if (this.downT > 1.25) this.respawn();
+      return;
+    }
+    if (this.hp < this.hpMax && this.time - this.hurtAt > 6) {
+      this.hp = Math.min(this.hpMax, this.hp + 6 * dt);
+      this.ui.setHp(this.hp, this.hpMax);
+    }
+  }
+
+  onBanditKill(b, camp) {
+    this.hitstop = Math.max(this.hitstop, 0.13);
+    if (this.camRig) this.camRig.addShake(0.44);
+    sfx.kill();
+    this.spark(b.pos.x, b.pos.y + 1.1, b.pos.z, 16, 1.5);
+    this.dust(b.pos.x, b.pos.y + 0.6, b.pos.z, 4);
+    const coins = 8 + Math.floor(Math.random() * 11);
+    const shard = Math.random() < 0.45 ? 1 : 0;
+    this.coins += coins;
+    this.shards += shard;
+    this.ui.setPurse(this.coins, this.shards);
+    this.ui.showToast(t('bandit.kill'), shard ? t('bandit.lootShard', { coins, shards: shard }) : t('bandit.loot', { coins }), 2600);
+    if (camp) this.ui.showToast(t('bandit.cleared'), t(camp.key), 4600);
+  }
+
+  onBanditAlert(kind, b) {
+    if (kind === 'shot') { sfx.shot(); return; }
+    if (this.time - (this._alertAt || -99) < 7) return;
+    this._alertAt = this.time;
+    sfx.alert();
+    this.ui.hint(t('bandit.alert'), 3400);
+  }
+
+  spark(x, y, z, n, heat = 1) {
+    if (!this.magic) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 1.2 + Math.random() * 3.4;
+      this.magic.particles.spawn(
+        x, y, z,
+        Math.cos(a) * s, 1.4 + Math.random() * 2.6, Math.sin(a) * s,
+        3.0 * heat, 1.15 * heat, 0.4, 0.22 + Math.random() * 0.26,
+        0.3 + Math.random() * 0.35, 3.6, 1.1
+      );
+    }
+  }
+
+  dust(x, y, z, n) {
+    if (!this.magic) return;
+    for (let i = 0; i < n; i++) {
+      this.magic.smoke.spawn(
+        x + (Math.random() - 0.5) * 0.4, y + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.4,
+        (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 1.2,
+        0.34, 0.32, 0.30, 1.1, 0.7 + Math.random() * 0.6, -0.4, 0.6
+      );
+    }
   }
 
   // a fireball or a meteor found the braziers
@@ -732,11 +874,19 @@ class Game {
   }
 
   frame(now) {
+    if (this.holdFrame) { this.last = now; return; }
     if (this.last === undefined) this.last = now;
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (!(dt > 0)) dt = 0.016;
     dt = Math.min(dt, 0.06);
+    // hit-stop: a struck body holds the whole world for two or three frames
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      if (this.hitstop > 0) dt *= 0.2;
+    }
+    // a verification freeze: the world holds still while the frame keeps drawing
+    if (this.simPaused) dt = 1e-5;
     this.time += dt;
 
     if (!this.started) {
@@ -817,7 +967,7 @@ class Game {
       this.player.rig.head.visible = this.camRig.modeBlend < 0.6;
       this.player.rig.hoodGroup.visible = this.camRig.modeBlend < 0.6;
     }
-    if (!paused) this.player.update(dt, this.input, this.camRig);
+    if (!paused && !this.playerDown) this.player.update(dt, this.input, this.camRig);
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
 
     this.handleCameraInput();
@@ -846,6 +996,8 @@ class Game {
     if (this.quests) this.quests.update(dt, this.player);
     if (this.altar) this.altar.update(dt, this.player.pos);
     this.updateNpcAndTrial(dt);
+    if (this.bandits) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
+    this.updateVitals(dt);
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.updateGlideHud();
@@ -970,6 +1122,7 @@ class Game {
 
   renderFrame() {
     const r = this.renderer;
+    this.frames = (this.frames || 0) + 1;
     // reflections first (they re-render the scene from the mirrored eye)
     if (this.water && this.water.enabledReflection) {
       const hide = this.grass.meshes ? this.grass.meshes.slice() : [this.grass.mesh, this.grass.fMesh];
@@ -1107,6 +1260,8 @@ window.__magic = {
       menu: !!(game.title.dom.root && !game.title.dom.root.classList.contains('hidden')),
     } : null,
     npc: !!game.npc,
+    hp: game.hp, hpMax: game.hpMax, down: game.playerDown, coins: game.coins, shards: game.shards,
+    bandits: game.bandits ? game.bandits.snapshot() : null,
     sun: game.sky ? { y: +game.sky.sunDir.y.toFixed(3), intensity: +game.sky.sun.intensity.toFixed(2), night: +(game.sky.nightMix || 0).toFixed(2) } : null,
     fog: game.scene.fog ? game.scene.fog.color.toArray().map((v) => +v.toFixed(3)) : null,
     atmos: game.atmos ? {
@@ -1136,12 +1291,63 @@ window.__magic = {
     if (!game.player) return;
     game.player.pos.set(x, y !== undefined ? y : game.field.sample(x, z) + 0.1, z);
     game.player.vel.set(0, 0, 0);
+    // the boom follows at once, so a jump across the map does not leave the
+    // camera flying in from the old place
+    if (game.camRig) {
+      game.camRig.target.set(x, game.player.pos.y + 1.46, z);
+      const cy = Math.cos(game.camRig.pitch), sy = Math.sin(game.camRig.pitch);
+      game.camRig._smoothPos.set(
+        x + Math.sin(game.camRig.yaw) * cy * game.camRig.dist,
+        game.player.pos.y + 1.46 + sy * game.camRig.dist,
+        z + Math.cos(game.camRig.yaw) * cy * game.camRig.dist
+      );
+    }
   },
   castFire: () => { game.input.firePressed = true; },
   castMeteor: () => { game.input.meteorPressed = true; },
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
   look: (yaw, pitch) => { game.camRig.yaw = yaw; game.camRig.pitch = pitch; },
   talk: () => game.talkToNPC(),
+  bandits: () => (game.bandits ? game.bandits.snapshot() : null),
+  lookAtCamp: (i = 0) => {
+    if (!game.bandits) return null;
+    const c = game.bandits.camps[i];
+    if (!c) return null;
+    const dx = c.x - game.player.pos.x, dz = c.z - game.player.pos.z;
+    game.camRig.yaw = Math.atan2(-dx, -dz);
+    game.camRig.pitch = 0.12;
+    return { x: c.x, z: c.z, d: +Math.hypot(dx, dz).toFixed(1) };
+  },
+  aimBandit: (i = 0) => {
+    if (!game.bandits) return null;
+    const alive = game.bandits.list.filter((x) => !x.dead);
+    const b = alive[i];
+    if (!b) return null;
+    const dx = b.pos.x - game.player.pos.x, dz = b.pos.z - game.player.pos.z;
+    game.camRig.yaw = Math.atan2(-dx, -dz);
+    game.camRig.pitch = -0.02;
+    return { x: +b.pos.x.toFixed(1), z: +b.pos.z.toFixed(1), hp: b.hp, state: b.state };
+  },
+  banditCamp: (i = 0, dist = 7) => {
+    if (!game.bandits) return null;
+    const c = game.bandits.camps[i];
+    if (!c) return null;
+    const x = c.x + Math.sin(c.yaw) * dist, z = c.z + Math.cos(c.yaw) * dist;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    game.player.vel.set(0, 0, 0);
+    game.camRig.yaw = Math.atan2(c.x - x, c.z - z) + Math.PI;
+    game.camRig.pitch = 0.14;
+    game.camRig.target.set(x, game.player.pos.y + 1.46, z);
+    const cy = Math.cos(game.camRig.pitch), sy = Math.sin(game.camRig.pitch);
+    game.camRig._smoothPos.set(
+      x + Math.sin(game.camRig.yaw) * cy * game.camRig.dist,
+      game.player.pos.y + 1.46 + sy * game.camRig.dist,
+      z + Math.cos(game.camRig.yaw) * cy * game.camRig.dist
+    );
+    return { id: c.id, x: c.x, z: c.z };
+  },
+  hurt: (n = 10) => game.hurtPlayer(n, null),
+  hp: (n) => { game.hp = Math.max(1, Math.min(game.hpMax, n)); game.ui.setHp(game.hp, game.hpMax); return game.hp; },
   interact: () => game.interact(),
   lightRune: (i) => game.lightAltarRune(i),
   altar: () => game.altar && game.altar.snapshot(),
@@ -1216,6 +1422,35 @@ window.__magic = {
   view: (v) => game.setView(v),
   lock: (on) => game.setLock(on),
   freeze: (on) => { game.freezeCam = on; },
+  pauseSim: (on) => { game.simPaused = !!on; return !!game.simPaused; },
+  // hold the last drawn frame: the loop stops touching the buffer, so a capture
+  // sees exactly the moment the caller asked for
+  hold: (on) => { game.holdFrame = !!on; return !!game.holdFrame; },
+  // resolve once the loop has drawn n more frames (verification captures)
+  nextFrames: (n = 2) => new Promise((resolve) => {
+    const start = game.frames || 0;
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      if ((game.frames || 0) - start >= n || Date.now() - t0 > 60000) { clearInterval(id); resolve((game.frames || 0) - start); }
+    }, 150);
+  }),
+  // deterministic world steps for verification: the fight is advanced without
+  // waiting for frames to render
+  simStep: (dt = 1 / 60) => {
+    const T = window.__magic.THREE;
+    if (!game._zeroInput) game._zeroInput = { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new T.Vector2(), looking: false };
+    game.player.update(dt, game._zeroInput, game.camRig);
+    game.camRig.update(dt, game.player, { lookDelta: new T.Vector2(), lookSensitivity: 1 });
+    if (game.bandits) game.bandits.update(dt, game.player, { paused: false, playerAlive: !game.playerDown });
+    game.magic.update(dt);
+    game.updateVitals(dt);
+    game.time += dt;
+  },
+  sim: (seconds = 3) => {
+    const n = Math.max(1, Math.round(seconds * 60));
+    for (let i = 0; i < n; i++) window.__magic.simStep(1 / 60);
+    return game.bandits ? game.bandits.snapshot() : null;
+  },
   camera: (x, y, z, tx, ty, tz) => {
     game.freezeCam = true;
     game.camOverride = { pos: new THREE.Vector3(x, y, z), look: new THREE.Vector3(tx, ty, tz) };

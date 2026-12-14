@@ -56,6 +56,40 @@ function canyonAxisX(z) {
     + 190 * fbm(3.7, z * 0.00125 - 2.4, 3, 2.0, 0.5);
 }
 
+// level shelves under the things that stand on the land: a 13 m gate cannot
+// hang one end over a slope, so the ground around a big ruin is levelled before
+// the heightfield is filled. The pad blends over 2.6 radii so no step appears.
+const PADS = [
+  { id: 'palace', x: 60, z: 10, r: 15 },
+  { id: 'tower', x: -235, z: -150, r: 12 },
+  { id: 'glade', x: -160, z: -60, r: 8 },
+  { id: 'cave', x: -318, z: -296, r: 10 },
+  { id: 'arch', x: 320, z: 30, r: 13 },
+  { id: 'altar', x: 120, z: -8, r: 13 },
+  // a lake-bank mill and a pavilion only need a small, softly worn plinth
+  { id: 'mill', x: -160, z: 210, r: 7, blend: 2.8, k: 0.9 },
+  { id: 'pavilion', x: -215, z: 185, r: 6, blend: 2.8, k: 0.88 },
+];
+const _padCache = new Map();
+let _inPad = false;
+// the plinth height is the average of the untouched ground around the site, so
+// the pad meets its hillside without a step
+function padTarget(p) {
+  let v = _padCache.get(p.id);
+  if (v !== undefined) return v;
+  _inPad = true;
+  let sum = terrainHeight(p.x, p.z), n = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    sum += terrainHeight(p.x + Math.cos(a) * p.r, p.z + Math.sin(a) * p.r);
+    n++;
+  }
+  _inPad = false;
+  v = sum / n;
+  _padCache.set(p.id, v);
+  return v;
+}
+
 // terrain height in metres for a world position
 export function terrainHeight(x, z) {
   const bw = biomeWeights(x, z, _bw2);
@@ -85,6 +119,26 @@ export function terrainHeight(x, z) {
     const hill = fbm(x * 0.00092 - 17.7, z * 0.00092 + 4.9, 4, 2.02, 0.5);
     const ridgey = 1 - Math.abs(fbm(x * 0.0019 + 3.3, z * 0.0019 - 8.8, 3, 2.1, 0.5)) * 1.6;
     h += heart * (hill * 44 + Math.max(0, ridgey) * 26);
+  }
+
+  // ---- the folded fields: short grassy ridges, hollows and rocky knolls laid
+  // over the open plain. Their crests are 80–330 m apart, so from the road the
+  // country keeps rising in front of the walker and the far edge stays hidden —
+  // a new crest to climb, a new hollow behind it. Gentle around the spawn and
+  // scaled back in the dunes and on the high benches, where other relief rules.
+  const spawnD = Math.hypot(x - WORLD.spawn.x, z - WORLD.spawn.z);
+  const foldRamp = smoothstep(30, 155, spawnD);
+  if (foldRamp > 0.001) {
+    const open = 0.34 + 0.66 * (bw.meadow + bw.forest * 0.62);
+    const crest = ridged(x * 0.00245 + 6.4, z * 0.00245 - 9.1, 3, 2.05, 0.52);
+    const shoulder = ridged(x * 0.0043 - 12.3, z * 0.0043 + 3.6, 3, 2.1, 0.5);
+    const hollow = fbm(x * 0.0034 - 5.8, z * 0.0034 + 11.2, 3, 2.0, 0.5);
+    const knoll = ridged(x * 0.0092 + 2.2, z * 0.0092 - 6.8, 2, 2.0, 0.5);
+    const lift = Math.pow(smoothstep(0.10, 0.90, crest), 1.25) * 17.0
+      + Math.pow(smoothstep(0.30, 0.95, shoulder), 1.4) * 7.0
+      + Math.pow(smoothstep(0.46, 0.97, knoll), 1.7) * 2.8;
+    const dip = Math.max(0, hollow) * 7.0;
+    h += foldRamp * open * (lift - dip);
   }
 
   // ---- the sunken ways: a dry gorge and its high, cracked bench
@@ -190,13 +244,15 @@ export function terrainHeight(x, z) {
     }
   }
 
-  // lake basin, shore line bent by noise so it is never a circle
+  // lake basin, shore line bent by noise so it is never a circle. The bank is
+  // wide and shallow rather than a wall: a walker, a road and the grass all
+  // have somewhere to stand between the meadow and the water.
   const ld = Math.hypot(x - WORLD.lake.x, z - WORLD.lake.z);
   const warp = fbm(x * 0.0075 + 2.1, z * 0.0075 - 7.7, 3, 2.0, 0.5);
   const rr = WORLD.lake.r * (1 + warp * 0.19);
-  const b = smoothstep(rr * 0.99, rr * 0.84, ld);
+  const b = smoothstep(rr * 1.02, rr * 0.60, ld);
   if (b > 0) {
-    h = h * (1 - b * 0.87) - b * 15.5;
+    h = h * (1 - b * 0.80) - b * 16.5;
   }
 
   // keep every hollow outside the lake above the water line, so the only water
@@ -206,6 +262,19 @@ export function terrainHeight(x, z) {
     const floor = 1.15, k = 1.1;
     const smax = 0.5 * (h + floor + Math.sqrt((h - floor) * (h - floor) + k * k));
     h = h * guard + smax * (1 - guard);
+  }
+
+  // the ruins, the gate and the mill stand on level shelves
+  if (!_inPad) {
+    for (const p of PADS) {
+      const dx = x - p.x, dz = z - p.z;
+      if (dx > p.r * (p.blend || 2.0) || dx < -p.r * (p.blend || 2.0) || dz > p.r * (p.blend || 2.0) || dz < -p.r * (p.blend || 2.0)) continue;
+      const d = Math.hypot(dx, dz);
+      const blend = p.blend || 2.0;
+      if (d > p.r * blend) continue;
+      const t = smoothstep(p.r * blend, p.r * 0.8, d) * (p.k || 0.92);
+      if (t > 0.001) h = h * (1 - t) + padTarget(p) * t;
+    }
   }
 
   // flatten the spawning meadow a little so the first seconds read clean

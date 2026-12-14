@@ -24,7 +24,9 @@ export function regionAt(x, z) {
     if (Math.hypot(x - WORLD.plateau.x, z - WORLD.plateau.z) < WORLD.plateau.r * 1.15) return TRAITS.highland;
     if (h > 150 && slope < 0.30) return TRAITS.highland;
   }
-  if (h > 95 || slope > 0.42) return TRAITS.mountain;
+  // the folded meadow rolls up to 150 m and still reads as meadow: only ground
+  // that is high or properly steep becomes mountain country
+  if (h > 165 || slope > 0.62) return TRAITS.mountain;
   biomeWeights(x, z, bw);
   let best = 'meadow', bestW = bw.meadow;
   if (bw.forest > bestW) { best = 'forest'; bestW = bw.forest; }

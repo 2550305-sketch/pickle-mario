@@ -322,6 +322,7 @@ export class Magic {
     scene.add(this.wildLight);
     this.onImpact = null;
     this.onCast = null;
+    this.onProjectileHit = null;
   }
 
   spawnTrail(pos, dir, amount, heat = 1) {
@@ -465,6 +466,11 @@ export class Magic {
       const p = this.projectiles[i];
       p.life -= dt;
       const speed = p.vel.length();
+      // keep the last position so another system can test the swept segment
+      if (this.onProjectileHit) {
+        if (!p._prev) p._prev = new THREE.Vector3();
+        p._prev.copy(p.pos);
+      }
       p.vel.y -= (p.kind === 'meteor' ? 6 : 9) * dt;
       p.pos.addScaledVector(p.vel, dt);
       p.mesh.position.copy(p.pos);
@@ -480,13 +486,17 @@ export class Magic {
 
       const groundH = this.field.sample(p.pos.x, p.pos.z);
       let hit = false;
+      let claim = null;
+      // a bolt that reached a body detonates there instead of on the ground
+      if (this.onProjectileHit) claim = this.onProjectileHit(p);
+      if (claim) hit = true;
       if (p.pos.y <= groundH + 0.1) hit = true;
       if (p.pos.y <= WORLD.waterLevel - 0.5) hit = true;
       if (p.life <= 0) hit = true;
       if (hit) {
         const big = p.kind === 'meteor';
-        const impactPos = p.pos.clone();
-        if (p.pos.y < groundH) impactPos.y = groundH + 0.2;
+        const impactPos = claim ? claim.clone() : p.pos.clone();
+        if (!claim && p.pos.y < groundH) impactPos.y = groundH + 0.2;
         this.explode(impactPos, big ? 3.4 : 1.0, big);
         if (p.kind === 'meteor') {
           // a second smaller blast a moment later
