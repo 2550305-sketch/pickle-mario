@@ -87,7 +87,8 @@
   #title{position:fixed;inset:0;z-index:20;opacity:0;pointer-events:none;
     transition:opacity 1.5s cubic-bezier(.4,0,.2,1);}
   #title.show{opacity:1;}
-  #title.out{opacity:0;transition:opacity .85s ease;}
+  #title.out{opacity:0;pointer-events:none;transition:opacity .85s ease;}
+  #title.out #titleMenu{pointer-events:none;}
   #title.hidden{display:none;}
   #title .tl-vignette{position:absolute;inset:0;pointer-events:none;
     background:

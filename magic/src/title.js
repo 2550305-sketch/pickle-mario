@@ -359,6 +359,8 @@ export class TitleScreen {
     if (g.npc && g.npc.root) g.npc.root.visible = true;
     if (this.dom.root) {
       this.dom.root.classList.add('out');
+      // never let the vanished menu eat a click meant for the world
+      this.dom.root.style.pointerEvents = 'none';
       setTimeout(() => this.dom.root.classList.add('hidden'), 900);
     }
     document.body.classList.remove('title-mode');
