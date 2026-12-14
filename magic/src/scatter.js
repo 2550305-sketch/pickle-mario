@@ -281,9 +281,10 @@ export function createScatter(field, quality, roads) {
           if (onRoad > 0.16) continue;
           bucket(jx, jz).bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });
         } else if (r < 0.44 + bw.desert * 0.22 && slope > 0.10 - bw.desert * 0.08) {
+          if (onRoad > 0.26) continue;
           bucket(jx, jz).rocks.push({ x: jx, y: h, z: jz, s: 0.5 + rng() * 1.6, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
         }
-        if (rng() < 0.05 && slope < 0.5) {
+        if (rng() < 0.05 && slope < 0.5 && onRoad < 0.18) {
           bucket(jx, jz).rocks.push({ x: jx + 2, y: h, z: jz - 2, s: 0.3 + rng() * 0.5, rot: rng() * 6.28, v: Math.floor(rng() * 3) });
         }
       }
