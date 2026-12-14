@@ -351,20 +351,60 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           rockW *= 1.0 - bDesert * 0.2;
         }
 
-        // the road: compacted earth with gravel, worn edges and less grass
+        // the road: cut stone near the city, packed earth with wheel ruts past the
+        // wall, a trampled verge, and stepped bands where it climbs a slope
         vec2 ruv = vWPos.xz / uRoadSize + 0.5;
-        float roadMask = texture2D(tRoad, ruv).r;
-        float trailMask = texture2D(tRoad, ruv).g;
+        vec4 rmask = texture2D(tRoad, ruv);
+        float roadMask = rmask.r;
+        float trailMask = rmask.g;
+        float paveMask = rmask.b;
+        float rutMask = rmask.a;
         float road = max(roadMask, trailMask * 0.86);
         if (road > 0.01) {
+          // a wagon road is wide and its verge broad; a footpath is a single
+          // tread, so it keeps a tight edge and hardly any worn shoulder
+          float mainSel = smoothstep(0.16, 0.55, roadMask);
           vec3 gravel = texture2D(tDirt, wp * 0.18).rgb * 0.82;
-          vec3 packed = mix(vec3(0.24, 0.20, 0.15), vec3(0.34, 0.28, 0.21), macro3);
+          vec3 packed = mix(vec3(0.23, 0.19, 0.14), vec3(0.33, 0.27, 0.20), macro3);
           packed = mix(packed, gravel, 0.3);
           packed *= 0.88 + 0.28 * macro2;
-          float edge = smoothstep(0.06, 0.45, road);
+          packed = mix(packed * vec3(0.86, 0.92, 0.82), packed, mainSel);
+          // the verge: grass worn to dry earth at the edge of the bed
+          vec3 vergeC = mix(vec3(0.26, 0.23, 0.16), vec3(0.36, 0.31, 0.22), macro1);
+          vergeC = mix(vergeC, texture2D(tDirt, wp * 0.12).rgb * 0.72, 0.45);
+          float verge = smoothstep(0.02, 0.16, road) * (1.0 - smoothstep(0.30, 0.72, road));
+          verge *= mix(0.40, 1.0, mainSel);
+          col = mix(col, vergeC, verge * 0.62);
+          float edge = mix(smoothstep(0.14, 0.62, trailMask), smoothstep(0.08, 0.46, roadMask), mainSel);
           col = mix(col, packed, edge * 0.94);
-          // wheel-worn centre and a scatter of loose stones at the verge
-          col = mix(col, col * 0.9, smoothstep(0.55, 0.95, road) * 0.35);
+          // cut stone: a worn flagstone pattern, broken here and there so the
+          // royal road reads as ruined rather than poured
+          float paveW = smoothstep(0.20, 0.62, paveMask) * edge;
+          // stones are missing where the road was never repaired
+          paveW *= 0.35 + 0.65 * smoothstep(0.22, 0.62, macro1 + macro2 * 0.4);
+          if (paveW > 0.01) {
+            vec2 pw = wp * 1.42;
+            vec2 cid = floor(pw);
+            vec2 pf = abs(fract(pw) - 0.5);
+            float joint = smoothstep(0.44, 0.495, max(pf.x, pf.y));
+            float tone = 0.60 + 0.52 * texture2D(tMacro, cid * 0.37 + 0.2).r;
+            vec3 stone = texture2D(tRock, pw * 0.30).rgb * tone * 0.92;
+            stone *= 0.86 + 0.26 * texture2D(tMacro, pw * 0.11).g;
+            stone = mix(stone, stone * 0.58, joint * 0.9);
+            // frost, dust and grass creep into the joints of a road nobody sweeps
+            stone = mix(stone, packed * 1.05, smoothstep(0.40, 0.74, macro3) * 0.6);
+            stone *= 0.90 + 0.14 * macro1;
+            stone *= vec3(0.88, 0.84, 0.76);
+            col = mix(col, stone, paveW * 0.90);
+          }
+          // wheel-worn ruts: two darker lanes with a drier crown between them
+          col *= 1.0 - rutMask * 0.20;
+          col = mix(col, col * 1.06, smoothstep(0.55, 0.95, road) * 0.35 * (1.0 - rutMask));
+          // a road that climbs is cut into steps, and the steps catch the light
+          float steep = smoothstep(0.22, 0.46, 1.0 - clamp(vWNrm.y, 0.0, 1.0));
+          float band = fract(vWPos.y * 2.3);
+          float stepShade = mix(0.80, 1.05, smoothstep(0.0, 0.30, band));
+          col *= mix(1.0, stepShade, steep * edge * 0.85);
           grassW *= 1.0 - edge;
           rockW *= 1.0 - edge * 0.6;
         }
@@ -407,7 +447,7 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-v5';
+  mat.customProgramCacheKey = () => 'terrain-splat-v6-roads';
   return mat;
 }
 

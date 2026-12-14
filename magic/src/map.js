@@ -129,19 +129,39 @@ export class WorldMap {
       }
     }
     ctx.putImageData(img, 0, 0);
-    // roads
+    // roads: a wagon road is drawn as ink with a lighter worn core, a footpath
+    // as a dotted thread. The lines come from the same polyline the world walks.
     const toPx = (v) => ((v + span / 2) / span) * n;
-    for (const p of this.roads.paths) {
+    const tracePath = (pts) => {
       ctx.beginPath();
-      p.pts.forEach((pt, i) => {
-        const X = toPx(pt.x), Z = toPx(pt.z);
+      pts.forEach((pt, i) => {
+        const X = toPx(pt[0]), Z = toPx(pt[1]);
         if (i === 0) ctx.moveTo(X, Z); else ctx.lineTo(X, Z);
       });
-      ctx.strokeStyle = p.kind === 'main' ? 'rgba(122,102,72,0.95)' : 'rgba(128,110,82,0.8)';
-      ctx.lineWidth = p.kind === 'main' ? 4.2 : 2.2;
-      ctx.lineCap = 'round';
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const p of this.roads.mapLines()) {
+      if (p.kind !== 'main') continue;
+      tracePath(p.pts);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(92,72,46,0.95)';
+      ctx.lineWidth = p.paved ? 5.0 : 4.4;
+      ctx.stroke();
+      tracePath(p.pts);
+      ctx.strokeStyle = p.paved ? 'rgba(196,176,138,0.85)' : 'rgba(168,144,104,0.80)';
+      ctx.lineWidth = p.paved ? 2.5 : 2.0;
       ctx.stroke();
     }
+    for (const p of this.roads.mapLines()) {
+      if (p.kind === 'main') continue;
+      tracePath(p.pts);
+      ctx.setLineDash([1.6, 3.4]);
+      ctx.strokeStyle = 'rgba(104,84,54,0.9)';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
     // parchment tint + grain
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = 'rgba(226,205,168,0.55)';
@@ -196,7 +216,7 @@ export class WorldMap {
     this.fadeIn = 0;
     this.el.screen.classList.remove('hidden');
     this.el.screen.classList.toggle('inset', inset);
-    this.el.title.textContent = inset ? '지도에 새겨지는 중' : '아르덴 계곡 — 지도';
+    this.el.title.textContent = inset ? t('map.inset') : t('map.title');
     if (!inset) { this.zoom = Math.max(this.zoom, 1.1); }
     this.draw();
   }
@@ -330,6 +350,28 @@ export class WorldMap {
       ctx.restore();
     }
 
+    // the forks: a signpost glyph exactly where the signpost stands in the world
+    for (const f of this.roads.forks) {
+      if (!this.isExplored(f.x, f.z)) continue;
+      const [px, py] = toC(f.x, f.z);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.strokeStyle = 'rgba(40,28,14,0.9)';
+      ctx.fillStyle = 'rgba(40,28,14,0.9)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 5); ctx.lineTo(0, -5);
+      ctx.stroke();
+      // two little boards hanging off the post
+      ctx.beginPath();
+      ctx.moveTo(0, -4.4); ctx.lineTo(5.2, -4.4); ctx.lineTo(5.2, -2.0); ctx.lineTo(0, -2.0);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -1.2); ctx.lineTo(-4.6, -1.2); ctx.lineTo(-4.6, 1.0); ctx.lineTo(0, 1.0);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
     // quest markers: the tracked main mission in gold, taken sub missions in bronze
     if (this.quests) {
       const snap = this.quests.snapshot();
@@ -410,23 +452,62 @@ export class WorldMap {
 
     // quest legend in screen space on its own slip of parchment, so it stays
     // legible over the fog and at any zoom
-    if (this.quests) {
+    {
+      // one legend slip for the whole sheet: the two kinds of road, the signpost,
+      // and the quest marks once the journal is open
       ctx.save();
-      ctx.font = '600 19px "Noto Serif KR", serif';
-      const line1 = '◆ ' + t('quest.marker.main');
-      const line2 = '◇ ' + t('quest.marker.sub') + ' · ' + t('chapter.label') + ' 2';
-      const wmax = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
-      const x0 = 16, y0 = n - 86, w = wmax + 26, hgt = 66;
+      ctx.font = '600 18px "Noto Serif KR", serif';
+      const lines = [
+        { label: t('map.legend.road'), kind: 'road' },
+        { label: t('map.legend.trail'), kind: 'trail' },
+        { label: t('map.legend.sign'), kind: 'sign' },
+      ];
+      if (this.quests) {
+        lines.push({ label: '◆ ' + t('quest.marker.main'), kind: 'text' });
+        lines.push({ label: '◇ ' + t('quest.marker.sub'), kind: 'text' });
+      }
+      let wmax = 0;
+      for (const l of lines) wmax = Math.max(wmax, ctx.measureText(l.label).width);
+      const rowH = 25;
+      const hgt = 16 + lines.length * rowH;
+      const x0 = 16, y0 = n - hgt - 16, w = wmax + 74;
       ctx.fillStyle = 'rgba(228,206,168,0.92)';
       ctx.fillRect(x0, y0, w, hgt);
       ctx.strokeStyle = 'rgba(86,62,30,0.55)';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x0 + 3, y0 + 3, w - 6, hgt - 6);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(46,30,12,0.95)';
-      ctx.fillText(line1, x0 + 13, y0 + 29);
-      ctx.fillStyle = 'rgba(74,52,26,0.95)';
-      ctx.fillText(line2, x0 + 13, y0 + 54);
+      let y = y0 + 16 + rowH * 0.5;
+      for (const l of lines) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(46,30,12,0.92)';
+        if (l.kind === 'text') {
+          ctx.fillText(l.label, x0 + 12, y + 6);
+        } else {
+          ctx.fillText(l.label, x0 + 52, y + 6);
+          // a sample of the very line the map draws
+          if (l.kind === 'road') {
+            ctx.strokeStyle = 'rgba(92,72,46,0.95)'; ctx.lineWidth = 4.4;
+            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
+            ctx.strokeStyle = 'rgba(196,176,138,0.9)'; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
+          } else if (l.kind === 'trail') {
+            ctx.setLineDash([1.6, 3.4]);
+            ctx.strokeStyle = 'rgba(104,84,54,0.9)'; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.save();
+            ctx.translate(x0 + 29, y);
+            ctx.strokeStyle = 'rgba(40,28,14,0.9)'; ctx.fillStyle = 'rgba(40,28,14,0.9)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, -5); ctx.stroke();
+            ctx.fillRect(0, -4.4, 5.2, 2.4);
+            ctx.fillRect(-4.6, -1.2, 4.6, 2.2);
+            ctx.restore();
+          }
+        }
+        y += rowH;
+      }
       ctx.restore();
     }
   }

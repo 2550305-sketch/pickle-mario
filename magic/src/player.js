@@ -16,6 +16,9 @@ export class Player {
   constructor(scene, field, quality) {
     this.field = field;
     this.quality = quality;
+    // set from the game once the road network exists: gives the beds their speed
+    this.roads = null;
+    this.roadHere = 0;
     this.pos = new THREE.Vector3(WORLD.spawn.x, 0, WORLD.spawn.z);
     this.pos.y = field.sample(this.pos.x, this.pos.z);
     this.vel = new THREE.Vector3();
@@ -246,7 +249,9 @@ export class Player {
     // downhill adds speed, uphill eats it
     const n = this.field.normal(this.pos.x, this.pos.z, this._slideN || (this._slideN = new THREE.Vector3()));
     const fall = -(n.x * this.slideDir.x + n.z * this.slideDir.z) * 6.5;
-    this.slideSpeed -= (5.4 + fall) * dt;
+    // the road holds a slide longer: less bite from grass and stones
+    const road = this.roads ? this.roads.walkAt(this.pos.x, this.pos.z) : 0;
+    this.slideSpeed -= (5.4 - Math.min(1.4, road * 1.8) + fall) * dt;
     // a little steering, the body still follows the slide line
     const steer = input.move ? input.move.x : 0;
     if (Math.abs(steer) > 0.05) {
@@ -325,7 +330,10 @@ export class Player {
     const terr = camera.trait || null;
     const slope = field.slope(this.pos.x, this.pos.z);
     const terrMul = terr ? speedFactor(terr, slope, this.onGround) : 1;
-    const groundSpeed = (this.swimming ? 3.2 : (sprint ? 9.0 : 4.8)) * terrMul;
+    // a kept road is faster than raw ground: harder footing, no tussocks
+    this.roadHere = this.roads && this.onGround && !this.swimming ? this.roads.walkAt(this.pos.x, this.pos.z) : 0;
+    const roadMul = 1 + 0.14 * Math.min(1, Math.max(0, (this.roadHere - 0.12) / 0.55));
+    const groundSpeed = (this.swimming ? 3.2 : (sprint ? 9.0 : 4.8)) * terrMul * roadMul;
     const accel = this.onGround || this.swimming ? 15 : 6.0;
 
     // ---- slide: C drops into a fast low skid on the ground

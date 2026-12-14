@@ -613,15 +613,20 @@ export class GrassField {
         const pz = z + h2 * pitch;
         const h = field.sample(px, pz);
         if (h < minY || h > 330) { st.lowH++; continue; }
+        // the road thins the sward instead of stopping it at a line: bare bed in
+        // the middle, sparse tufts on the verge, full grass a couple of metres out
+        let roadCut = 0;
         if (this.roads) {
           const rm = this.roads.at(px, pz);
-          if (rm > 0.46 + h3 * 0.20) { st.road++; continue; }
+          roadCut = Math.min(1, Math.max(0, (rm - 0.05) / 0.62));
+          if (rm > 0.34 + h3 * 0.22) { st.road++; continue; }
         }
         const mask = noise2(px * 0.018, pz * 0.018) * 0.5 + 0.5;
         const mask2 = noise2(px * 0.062 + 11.0, pz * 0.062 - 4.0) * 0.5 + 0.5;
         biomeWeights(px, pz, bw);
         let density = (0.40 + mask * 0.55 + (mask2 - 0.5) * 0.22)
           * (0.98 * bw.meadow + 1.14 * bw.forest + 0.10 * bw.desert);
+        density *= 1 - Math.min(1, roadCut * 1.25);
         density *= opts.densityScale || 1;
         const h4 = GrassField.hash(px, pz, 4);
         if (h4 > density) { st.dens++; continue; }
@@ -675,7 +680,10 @@ export class GrassField {
         const pz = z + h2 * pitch;
         const h = field.sample(px, pz);
         if (h < WORLD.waterLevel + 0.3 || h > 70) continue;
-        if (this.roads && this.roads.at(px, pz) > 0.5) continue;
+        if (this.roads) {
+          const rm = this.roads.at(px, pz);
+          if (rm > 0.30 + h3 * 0.15) continue;
+        }
         biomeWeights(px, pz, bw);
         const patch = noise2(px * 0.05 + 3.0, pz * 0.05 - 8.0) * 0.5 + 0.5;
         const chance = 0.055 * (0.5 + patch) * (bw.meadow + bw.forest * 0.55);

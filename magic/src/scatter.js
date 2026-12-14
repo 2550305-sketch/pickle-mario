@@ -246,7 +246,11 @@ export function createScatter(field, quality, roads) {
       const h = field.sample(jx, jz);
       if (h > 330) continue;                       // no woods on the high rock
       const onRoad = roads ? roads.at(jx, jz) : 0;
-      if (onRoad > 0.15) continue;
+      // no trunk on the bed, and no canopy closing over it either: the verge is
+      // checked a couple of metres either side so the road stays open to the sky
+      if (onRoad > 0.08) continue;
+      if (roads && (roads.at(jx + 2.4, jz) > 0.20 || roads.at(jx - 2.4, jz) > 0.20
+        || roads.at(jx, jz + 2.4) > 0.20 || roads.at(jx, jz - 2.4) > 0.20)) continue;
       const dSpawn = Math.hypot(jx - WORLD.spawn.x, jz - WORLD.spawn.z);
       if (dSpawn < 26) continue;
       // the wind altar keeps its stone ring clear of woods and boulders
@@ -274,6 +278,7 @@ export function createScatter(field, quality, roads) {
           });
           trees++;
         } else if (r < 0.34 + bw.forest * 0.2) {
+          if (onRoad > 0.16) continue;
           bucket(jx, jz).bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });
         } else if (r < 0.44 + bw.desert * 0.22 && slope > 0.10 - bw.desert * 0.08) {
           bucket(jx, jz).rocks.push({ x: jx, y: h, z: jz, s: 0.5 + rng() * 1.6, rot: rng() * 6.28, v: Math.floor(rng() * 3) });

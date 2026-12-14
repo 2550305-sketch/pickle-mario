@@ -17,6 +17,7 @@ import { Roads, PLACES } from './roads.js';
 import { regionAt, TRAITS } from './traits.js';
 import { updateWind, wind } from './wind.js';
 import { createLandmarks, LANDMARKS } from './landmarks.js';
+import { createRoadside } from './signposts.js';
 import { WorldMap } from './map.js';
 import { Cinematic } from './cinematic.js';
 import { ShadowCascades } from './shadow.js';
@@ -131,7 +132,10 @@ class Game {
     const ui = this.ui;
     const canvas = this.canvas;
     await initI18n();
-    onLocale(() => this.ui.applyLocale());
+    onLocale(() => {
+      this.ui.applyLocale();
+      if (this.roadside && this.roadside.group.userData.repaint) this.roadside.group.userData.repaint();
+    });
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
       stencil: false, depth: true, alpha: false,
@@ -207,6 +211,10 @@ class Game {
     this.landmarkSet = createLandmarks(this.scene, field, this.tier);
     this.landmarks = LANDMARKS;
 
+    ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
+    await nextFrame();
+    this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
+
     ui.progress(0.78, '바람에 풀을 세우는 중…');
     await nextFrame();
     this.grass = new GrassField(this.scene, field, this.tier, this.roads, this.shadows ? this.shadows.uniforms : null, this.atmos);
@@ -222,6 +230,7 @@ class Game {
     ui.progress(0.9, '마지막 수호자를 깨우는 중…');
     await nextFrame();
     this.player = new Player(this.scene, field, this.tier);
+    this.player.roads = this.roads;
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
     this.altar = new WindAltar(this.scene, field, this.tier);
@@ -721,6 +730,7 @@ class Game {
 
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
+    this.updateRoadHint(dt);
     updateWind(dt, this.player.pos.y, this.region || 'meadow');
     if (this.grass) this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
     if (this.freezeCam) {
@@ -766,6 +776,7 @@ class Game {
     if (this.quests) this.quests.update(dt, this.player);
     if (this.altar) this.altar.update(dt, this.player.pos);
     this.updateNpcAndTrial(dt);
+    if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.updateGlideHud();
     this.renderFrame();
@@ -785,6 +796,20 @@ class Game {
     const look = this.player.pos.clone().setY(this.player.pos.y + 1.6);
     this.camera.lookAt(look);
     this.camera.updateProjectionMatrix();
+  }
+
+  // stepping onto a kept road for the first time: say what it does
+  updateRoadHint(dt) {
+    this._roadTimer = (this._roadTimer || 0) - dt;
+    if (this._roadTimer > 0 || !this.player || !this.roads) return;
+    this._roadTimer = 0.4;
+    const on = (this.player.roadHere || 0) > 0.42;
+    if (on === this._wasOnRoad) return;
+    this._wasOnRoad = on;
+    if (!on || this._roadHinted) return;
+    this._roadHinted = true;
+    const paved = this.roads.atMask(this.player.pos.x, this.player.pos.z, 2);
+    this.ui.hint(t(paved > 0.3 ? 'road.hint.paved' : 'road.hint.earth'), 4200);
   }
 
   updateRegion(dt) {
@@ -980,6 +1005,12 @@ window.__magic = {
       ready: game.quests.readyForTrial, objectives: { ...game.quests.objectives },
     } : null,
     altar: game.altar ? game.altar.snapshot() : null,
+    roads: game.roads ? {
+      ...game.roads.snapshot(),
+      signs: game.roadside ? game.roadside.snapshot().signs : [],
+      props: game.roadside ? game.roadside.snapshot().props : [],
+      here: +((game.player && game.player.roadHere) || 0).toFixed(2),
+    } : null,
     drawCalls: game.lastInfo?.calls,
     triangles: game.lastInfo?.tris,
     info: game.lastInfo,
