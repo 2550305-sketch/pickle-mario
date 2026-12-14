@@ -536,6 +536,8 @@ class Game {
   toggleLock() {
     if (this.cinematic && this.cinematic.active) return;
     if (!this.started) return;
+    // the setting "off" means the lock is not part of this player's controls
+    if (this.lockMode === 'off') return;
     this.setLock(!this.shiftLock);
     this.ui.hint(t(this.shiftLock ? 'lock.hint.on' : 'lock.hint.off'), 1600);
   }
