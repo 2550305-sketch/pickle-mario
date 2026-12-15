@@ -2791,6 +2791,116 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
 .twChip{display:flex;align-items:center;gap:5px;padding:7px 8px;border-radius:9px;border:1px solid rgba(120,180,220,.22);
   background:rgba(8,16,26,.85);color:#d8e9f6;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media (max-width:560px){ #trainWeapons{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));} }
+
+  /* ===== v7.43 — 순위표 · 총 훈련 · 리뷰 탭 · 스토리 보상 카드 ===== */
+  #lead,#wup{position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;padding:16px;
+    background:rgba(2,6,14,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #lead.hidden,#wup.hidden{display:none !important;}
+  .lbBox,.wuBox{width:min(540px,100%);max-height:min(88vh,760px);display:flex;flex-direction:column;overflow:hidden;
+    border-radius:20px;border:1px solid rgba(56,232,255,.42);background:linear-gradient(165deg,rgba(10,24,40,.985),rgba(5,9,18,.99));
+    box-shadow:0 24px 70px rgba(0,0,0,.62),0 0 0 1px rgba(56,232,255,.1) inset;}
+  .lbHead,.wuHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 17px 11px;
+    border-bottom:1px solid rgba(56,232,255,.18);background:linear-gradient(90deg,rgba(56,232,255,.1),transparent 72%);}
+  .lbTag,.wuTag{font-size:9px;font-weight:900;letter-spacing:.22em;color:#7df0ff;}
+  .lbTitle,.wuTitle{font-size:17px;font-weight:900;color:#eafcff;margin-top:3px;}
+  .lbSub,.wuSub{font-size:10.5px;color:#9fc4e2;margin-top:3px;font-weight:700;line-height:1.45;}
+  .lbX,.wuX{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.06);color:#dff3ff;font-size:15px;cursor:pointer;}
+  .lbBody,.wuBody{padding:11px 15px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .lbTabs{display:flex;gap:6px;margin-bottom:9px;flex-wrap:wrap;}
+  .lbTab{flex:1;min-width:86px;padding:8px 6px;border-radius:10px;border:1px solid rgba(56,232,255,.24);
+    background:rgba(8,18,32,.72);color:#bfe4ff;font-size:11.5px;font-weight:900;cursor:pointer;}
+  .lbTab.on{background:linear-gradient(180deg,rgba(56,232,255,.26),rgba(56,232,255,.1));border-color:rgba(56,232,255,.85);
+    color:#fff;box-shadow:0 0 16px rgba(56,232,255,.25);}
+  .lbList{display:flex;flex-direction:column;gap:5px;}
+  .lbRow{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;
+    border:1px solid rgba(56,232,255,.16);background:rgba(10,22,36,.68);}
+  .lbRow.top1{border-color:rgba(255,207,92,.75);background:linear-gradient(100deg,rgba(60,44,8,.55),rgba(12,20,30,.7));}
+  .lbRow.top2{border-color:rgba(200,220,240,.55);}
+  .lbRow.top3{border-color:rgba(214,150,90,.55);}
+  .lbRow.me{border-color:rgba(77,255,158,.8);box-shadow:0 0 14px rgba(77,255,158,.16);}
+  .lbNo{font-size:10px;font-weight:900;color:#8fb6d8;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
+  .lbNick{font-size:12.5px;font-weight:900;color:#eafcff;display:flex;align-items:center;gap:5px;flex-wrap:wrap;word-break:break-all;}
+  .lbMeta{font-size:9.5px;font-weight:800;color:#8fb6d8;margin-top:2px;line-height:1.45;}
+  .lbVal{font-size:13px;font-weight:900;color:#ffd166;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .lbVal small{display:block;font-size:8.5px;color:#9fc4e2;font-weight:800;}
+  .lbFoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+  .lbNote{flex:1;min-width:150px;font-size:10px;font-weight:700;color:#8fb6d8;line-height:1.5;}
+  .lbBtn{padding:9px 14px;border-radius:10px;border:1px solid rgba(56,232,255,.5);background:rgba(56,232,255,.14);
+    color:#dff9ff;font-size:11.5px;font-weight:900;cursor:pointer;}
+  .lbBtn.primary{background:linear-gradient(180deg,#7df0ff,#38a8d8);color:#04202c;border-color:rgba(220,250,255,.85);}
+  .lbEmpty{font-size:11.5px;font-weight:800;color:#8fb6d8;padding:10px 2px;line-height:1.6;}
+  .lbMyRow{margin-top:9px;padding-top:9px;border-top:1px dashed rgba(56,232,255,.25);}
+  .lbMyHead{font-size:9.5px;font-weight:900;letter-spacing:.16em;color:#8fb6d8;margin-bottom:6px;}
+  .wuTop{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;}
+  .wuPill{font-size:10.5px;font-weight:900;padding:5px 9px;border-radius:8px;background:rgba(56,232,255,.1);
+    border:1px solid rgba(56,232,255,.3);color:#dff9ff;}
+  .wuPill b{color:#fff;}
+  .wuPill.frag{background:rgba(157,123,255,.14);border-color:rgba(157,123,255,.5);color:#e6d8ff;}
+  .wuList{display:flex;flex-direction:column;gap:6px;}
+  .wuRow{padding:9px 10px;border-radius:11px;border:1px solid rgba(56,232,255,.16);background:rgba(10,22,36,.66);}
+  .wuRow.eq{border-color:rgba(56,232,255,.5);box-shadow:0 0 12px rgba(56,232,255,.12);}
+  .wuRow.max{border-color:rgba(255,207,92,.7);background:linear-gradient(100deg,rgba(56,40,8,.5),rgba(10,20,30,.7));}
+  .wuRowTop{display:flex;align-items:center;gap:7px;justify-content:space-between;}
+  .wuName{display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px;font-weight:900;color:#eafcff;}
+  .wuName svg{width:30px;height:20px;flex:none;opacity:.92;}
+  .wuEq{font-size:8px;font-weight:900;padding:1px 5px;border-radius:5px;background:rgba(77,255,158,.18);
+    border:1px solid rgba(77,255,158,.5);color:#c8ffd8;}
+  .wuLv{flex:none;font-size:9.5px;font-weight:900;padding:2px 6px;border-radius:6px;background:rgba(56,232,255,.16);
+    border:1px solid rgba(56,232,255,.4);color:#bff4ff;}
+  .wuLv.max{background:linear-gradient(180deg,#ffe79a,#ffb42a);border-color:rgba(255,238,170,.85);color:#2a1a00;}
+  .wuStats{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+  .wuStat{font-size:9px;font-weight:900;color:#9fc4e2;background:rgba(8,18,32,.8);border:1px solid rgba(56,232,255,.16);
+    border-radius:6px;padding:2px 6px;}
+  .wuStat.up{color:#8dffc4;border-color:rgba(77,255,158,.4);}
+  .wuRowFoot{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap;}
+  .wuCost{flex:1;min-width:120px;font-size:10px;font-weight:900;color:#ffd166;}
+  .wuCost u{text-decoration:none;color:#c7b0ff;}
+  .wuCost.bad{color:#ff8aa8;}
+  .wuCost.bad u{color:#ff8aa8;}
+  .wuGo{padding:7px 13px;border-radius:9px;border:1px solid rgba(77,255,158,.6);background:rgba(77,255,158,.16);
+    color:#c8ffd8;font-size:11px;font-weight:900;cursor:pointer;}
+  .wuGo:disabled{opacity:.42;cursor:default;}
+  .wuMsg{font-size:10.5px;font-weight:900;color:#8dffc4;margin-top:8px;min-height:14px;}
+  .wuMsg.bad{color:#ff8aa8;}
+  .fbTabs{display:flex;gap:6px;margin-bottom:9px;}
+  .fbTab{flex:1;padding:8px 6px;border-radius:10px;border:1px solid rgba(56,232,255,.24);background:rgba(8,18,32,.72);
+    color:#bfe4ff;font-size:11.5px;font-weight:900;cursor:pointer;}
+  .fbTab.on{background:linear-gradient(180deg,rgba(157,123,255,.3),rgba(157,123,255,.12));border-color:rgba(157,123,255,.85);
+    color:#fff;box-shadow:0 0 16px rgba(157,123,255,.25);}
+  .fbTab b{color:#ffd166;font-size:10px;margin-left:4px;}
+  .fbRevHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+  .fbRevSum{font-size:10.5px;font-weight:900;color:#cfe9ff;}
+  .fbRevSum b{color:#ffd166;}
+  .fbRevList{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .fbRevTop{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .fbRevStars{color:#ffd166;letter-spacing:.08em;font-size:10.5px;}
+  .fbRevNick{font-size:10.5px;font-weight:900;color:#bff4ff;word-break:break-all;}
+  .fbRevCat{font-size:9px;font-weight:900;padding:1px 6px;border-radius:6px;background:rgba(157,123,255,.2);
+    border:1px solid rgba(157,123,255,.45);color:#e6d8ff;}
+  .fbRevWhen{font-size:9px;font-weight:800;color:#7fa8c8;margin-left:auto;}
+  .fbRevText{font-size:12px;color:#eafcff;margin-top:4px;line-height:1.45;white-space:pre-wrap;word-break:break-word;}
+  .seRewards{margin-top:9px;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,207,92,.5);
+    background:linear-gradient(120deg,rgba(48,36,8,.82),rgba(14,20,30,.86));}
+  .seRewards.hidden{display:none !important;}
+  .seRewHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;
+    letter-spacing:.14em;color:#ffd98a;font-weight:900;}
+  .seRewHead b{font-size:10.5px;letter-spacing:.06em;}
+  .seRewList{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+  .seRewItem{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:900;color:#fff3d2;
+    padding:3px 8px;border-radius:8px;background:rgba(255,207,92,.12);border:1px solid rgba(255,207,92,.32);}
+  .seRewItem i{font-style:normal;font-size:12px;}
+  .seRewItem.frag{color:#e6d8ff;background:rgba(157,123,255,.14);border-color:rgba(157,123,255,.4);}
+  .seRewItem.xp{color:#c8ff9a;background:rgba(77,255,158,.1);border-color:rgba(77,255,158,.34);}
+  .seRewItem.first{color:#ffc2e2;background:rgba(255,93,157,.13);border-color:rgba(255,93,157,.38);}
+  .duoRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 2px;}
+  .duoRow .questHero{margin:0;}
+  .duoRow .questHero .qhTxt b{font-size:11.5px;}
+  .duoRow .questHero .qhTxt small{font-size:9px;white-space:normal;line-height:1.25;}
+  @media (max-height:560px){
+    .lbBox,.wuBox{max-height:94vh;} .lbHead,.wuHead{padding:9px 13px 7px;} .lbTitle,.wuTitle{font-size:15px;}
+    .lbSub,.wuSub{display:none;} .fbRevList{max-height:38vh;}
+  }
 </style>
 
 </head>
@@ -3033,6 +3143,18 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <span class="lockTag" id="homeQuestLock" style="display:none">🔒</span>
       <span class="qhGo" aria-hidden="true">→</span>
     </button>
+    <div class="duoRow">
+      <button class="questHero" id="homeLeadBtn" aria-label="순위표">
+        <span class="qhIco" aria-hidden="true"><i data-icon="rank" data-size="16"></i></span>
+        <span class="qhTxt"><b id="homeLeadTitle">순위표</b><small id="homeLeadSub">서버 순위 · 내 기록</small></span>
+        <span class="qhGo" aria-hidden="true">→</span>
+      </button>
+      <button class="questHero" id="homeWupBtn" aria-label="총 훈련">
+        <span class="qhIco" aria-hidden="true"><i data-icon="bolt" data-size="16"></i></span>
+        <span class="qhTxt"><b id="homeWupTitle">총 훈련</b><small id="homeWupSub">코인·파편으로 강화</small></span>
+        <span class="qhGo" aria-hidden="true">→</span>
+      </button>
+    </div>
     <div class="cloudRow">
       <span class="cloudNote" id="cloudNoteHome">닉네임 + 비밀번호로 서버에 저장돼요</span>
     </div>
@@ -3069,6 +3191,8 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
+    <button class="topChip" id="leadBtn" title="순위표 (Leaderboard)" aria-label="순위표"><i data-icon="rank" data-size="13"></i><span id="leadTx">순위표</span></button>
+    <button class="topChip" id="wupBtn" title="총 훈련 (Weapon training)" aria-label="총 훈련"><i data-icon="bolt" data-size="13"></i><span id="wupTx">훈련</span></button>
     <button class="topChip" id="missionBtn" title="출석 보상 · 미션 (Rewards &amp; Missions)" aria-label="출석 보상과 미션">
       <i data-icon="gift" data-size="13"></i><span id="missionTx">미션</span><span class="lockTag" id="missionLockLobby" style="display:none">🔒</span><b class="qBadge" id="qBadgeLobby"></b>
     </button>
@@ -3396,6 +3520,10 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     <div class="subT" id="seSub"></div>
     <div class="seLine" id="seLine"></div>
     <div class="stats" id="seStats"></div>
+    <div class="seRewards hidden" id="seRewards">
+      <div class="seRewHead"><b id="seRewTitle">이번 클리어 보상</b><span id="seRewTotal"></span></div>
+      <div class="seRewList" id="seRewList"></div>
+    </div>
     <div class="seCoin">
       <span id="seCoin"></span>
     </div>
@@ -3838,6 +3966,11 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <button id="fbClose" aria-label="닫기 (ESC)">✕</button>
     </div>
     <div class="fbBody">
+      <div class="fbTabs" id="fbTabs" role="tablist">
+        <button class="fbTab on" id="fbTabWrite" type="button" role="tab" aria-selected="true">의견 쓰기</button>
+        <button class="fbTab" id="fbTabList" type="button" role="tab" aria-selected="false">리뷰 보기<b id="fbRevCount"></b></button>
+      </div>
+      <div id="fbWritePane">
       <div class="fbLabel"><span>별점</span><b id="fbRatingVal">5 / 5</b></div>
       <div class="fbStars" id="fbStars"></div>
       <div class="fbLabel"><span>카테고리</span></div>
@@ -3848,9 +3981,68 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <span id="fbStatus"></span>
         <button id="fbSend">보내기</button>
       </div>
+      </div>
+      <div id="fbListPane" class="hidden">
+        <div class="fbRevHead">
+          <span class="fbRevSum" id="fbRevSummary">불러오는 중…</span>
+          <button class="ghostBtn" id="fbRevRefresh" type="button">새로고침</button>
+        </div>
+        <div class="fbRevList" id="fbRevList"></div>
+      </div>
       <div id="fbAdmin" class="hidden">
         <div class="fbAdminHead"><b>받은 피드백</b><button class="ghostBtn" id="fbAdminRefresh">새로고침</button></div>
         <div id="fbAdminList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.43 순위표 (LEADERBOARD) ================= -->
+<div id="lead" class="hidden" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+  <div class="lbBox">
+    <div class="lbHead">
+      <div>
+        <div class="lbTag">LEADERBOARD</div>
+        <div class="lbTitle" id="lbTitle">순위표</div>
+        <div class="lbSub" id="lbSub">서버에 저장된 계정을 스토리 진행도·레벨·처치 수로 매깁니다.</div>
+      </div>
+      <button class="lbX" id="lbClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="lbBody">
+      <div class="lbTabs" id="lbTabs" role="tablist">
+        <button class="lbTab on" type="button" data-board="story">스토리</button>
+        <button class="lbTab" type="button" data-board="level">레벨</button>
+        <button class="lbTab" type="button" data-board="kills">처치 수</button>
+      </div>
+      <div class="lbList" id="lbList"></div>
+      <div class="lbMyRow" id="lbMyRow"></div>
+      <div class="lbFoot">
+        <span class="lbNote" id="lbNote">닉네임으로 내 순위를 찾습니다. 서버 계정을 만들면 순위에 올라요.</span>
+        <button class="lbBtn primary" id="lbRefresh" type="button">새로고침</button>
+        <button class="lbBtn" id="lbClose2" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.43 총 훈련 (WEAPON TRAINING) ================= -->
+<div id="wup" class="hidden" role="dialog" aria-modal="true" aria-labelledby="wuTitle">
+  <div class="wuBox">
+    <div class="wuHead">
+      <div>
+        <div class="wuTag">WEAPON TRAINING</div>
+        <div class="wuTitle" id="wuTitle">총 훈련</div>
+        <div class="wuSub" id="wuSub">코인과 강화 파편으로 보유 무기를 단련합니다. 훈련은 계정에 저장되어 모든 모드에 적용돼요.</div>
+      </div>
+      <button class="wuX" id="wuClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="wuBody">
+      <div class="wuTop" id="wuTop"></div>
+      <div class="wuList" id="wuList"></div>
+      <div class="wuMsg" id="wuMsg"></div>
+      <div class="lbFoot">
+        <span class="lbNote" id="wuNote">Lv.10까지 · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어요.</span>
+        <button class="lbBtn" id="wuClose2" type="button">닫기</button>
       </div>
     </div>
   </div>
@@ -9474,6 +9666,7 @@ function createAccount(nick) {
     outfit: { hat: '', top: '', bottom: '' },
     best: { range: { score: 0, acc: 0 }, battle: { easy: { wave: 0 }, normal: { wave: 0 }, hard: { wave: 0 } } },
     kills: 0, plays: 0, xp: 0, level: 1, created: Date.now(),
+    /* v7.43 — 강화 파편(acc.frags)과 총 훈련 레벨(acc.wlv) */
     /* v7.14 — 갓 만든 계정만 기본 훈련(튜토리얼)을 연다. 기존 계정은 이 값이 없어 그대로 통과. */
     tutorialDone: false
   };
@@ -9619,6 +9812,9 @@ function cloudAccountData(acc) {
     settings: accountSettingsSnapshot(acc),
     /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
     quest: questCloudData(acc),
+    /* v7.43 — 강화 파편 · 총 훈련 레벨도 계정에 함께 저장 */
+    frags: fragCount(acc),
+    wlv: (function () { const m = {}; const src = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {}; Object.keys(src).forEach((k) => { const v = Math.max(0, Math.min(WUP_MAX, Math.round(Number(src[k]) || 0))); if (v) m[k] = v; }); return m; })(),
     /* v7.13 — 스토리 캠페인 진행도 */
     story: { cleared: (storyProgress(acc).cleared || []).slice(0, 140), allClear: !!(acc.story && acc.story.allClear), secretWeapon: !!(acc.story && acc.story.secretWeapon), last: (acc.story && acc.story.last) || '' }
   };
@@ -9671,6 +9867,16 @@ function cloudApplyData(acc, data) {
     ids.forEach((id) => { if (typeof id === 'string' && id && list.indexOf(id) < 0) list.push(id); });
   };
   if (num(data.money) !== null) acc.money = Math.max(acc.money || 0, Math.max(0, Math.round(data.money)));
+  /* v7.43 — 강화 파편은 큰 값, 훈련 레벨은 높은 쪽으로 합친다 */
+  if (num(data.frags) !== null) acc.frags = Math.max(fragCount(acc), Math.max(0, Math.round(data.frags)));
+  if (data.wlv && typeof data.wlv === 'object' && !Array.isArray(data.wlv)) {
+    acc.wlv = (acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
+    Object.keys(data.wlv).forEach((k) => {
+      if (!k || k.length > 24) return;
+      const v = Math.max(0, Math.min(WUP_MAX, Math.round(Number(data.wlv[k]) || 0)));
+      if (v > wupLevel(acc, k)) acc.wlv[k] = v;
+    });
+  }
   /* v7.3 — 레벨·경험치는 더 높은 쪽으로 합친다 (다른 기기 진행 보존) */
   if (num(data.level) !== null) {
     const lv = Math.max(1, Math.round(data.level));
@@ -10436,6 +10642,58 @@ function refreshScriptTags() {
   });
 }
 const weaponById = (id) => WEAPONS.find((w) => w.id === id) || (id === ADMIN_WEAPON_ID ? ADMIN_WEAPON : id === STORY_WEAPON_ID ? STORY_WEAPON : WEAPONS[0]);
+
+/* ============================================================
+   v7.43 — 총 훈련(무기 강화) · 강화 파편
+   · 보유 무기를 코인 + 강화 파편으로 단련한다 (최대 Lv.10)
+   · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어든다
+   · 계정(acc.wlv)에 저장되어 새로고침·다른 기기에서도 유지된다
+   ============================================================ */
+const WUP_MAX = 10;
+const WUP_TIERS = [
+  { lv: 0, ko: '기본', en: 'Standard' },
+  { lv: 3, ko: '숙련', en: 'Skilled' },
+  { lv: 6, ko: '정예', en: 'Elite' },
+  { lv: 9, ko: '전설', en: 'Legendary' }
+];
+function wupTier(lv) { let t = WUP_TIERS[0]; WUP_TIERS.forEach((x) => { if ((lv | 0) >= x.lv) t = x; }); return t; }
+function fragCount(acc) { return Math.max(0, Math.round(Number(acc && acc.frags) || 0)); }
+function wupLevel(acc, id) {
+  const m = (acc && acc.wlv && typeof acc.wlv === 'object' && !Array.isArray(acc.wlv)) ? acc.wlv : null;
+  const v = m ? Number(m[id]) : 0;
+  return Math.max(0, Math.min(WUP_MAX, Math.round(Number.isFinite(v) ? v : 0)));
+}
+function wupTotalLevel(acc) {
+  const m = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
+  return Object.keys(m).reduce((a, k) => a + Math.max(0, Math.min(WUP_MAX, Math.round(Number(m[k]) || 0))), 0);
+}
+function wupCostCoins(lv) { return 50 + Math.max(0, Math.min(WUP_MAX, lv | 0)) * 40; }       /* 50 … 410 */
+function wupCostFrag(lv) { return 1 + Math.floor(Math.max(0, Math.min(WUP_MAX, lv | 0)) / 3); } /* 1,1,1,2,2,2,3,3,3,4 */
+function wupMul(lv) {
+  const k = Math.max(0, Math.min(WUP_MAX, lv | 0));
+  return { dmg: 1 + 0.06 * k, rpm: 1 + 0.02 * k, mag: 1 + 0.05 * k, reload: 1 - 0.025 * k, spread: 1 - 0.015 * k };
+}
+const WUP_CACHE = {};
+/* 훈련 레벨을 반영한 무기 정의(읽기 전용 사본). 레벨 0 이면 원본 그대로. */
+function trainedWeapon(id) {
+  const base = weaponById(id);
+  let lv = 0;
+  try { lv = wupLevel(currentAccount(), base.id); } catch (e) { lv = 0; }
+  if (!lv) return base;
+  const key = base.id + ':' + lv;
+  if (WUP_CACHE[key]) return WUP_CACHE[key];
+  const m = wupMul(lv);
+  const w = Object.assign({}, base, {
+    dmg: Math.round(base.dmg * m.dmg * 1000) / 1000,
+    rpm: Math.round(base.rpm * m.rpm),
+    mag: Math.max(1, Math.round(base.mag * m.mag)),
+    reload: Math.max(0.35, Math.round(base.reload * m.reload * 1000) / 1000),
+    spread: Math.round(base.spread * m.spread * 10000) / 10000,
+    wlv: lv
+  });
+  WUP_CACHE[key] = w;
+  return w;
+}
 
 /* ============================================================
    MATERIAL / MESH HELPERS
@@ -14058,8 +14316,50 @@ const OVERLORD_SET = ['dmk_helm', 'dmk_chest', 'dmk_greaves'];
 const OVERLORD_CHEST = 'dmk_chest';
 const STORY_STAGE_COUNT = 5;
 const STORY_CLEAR_COIN = 25;   /* v7.33 — 스테이지 클리어 보상 코인 50% (50 → 25) */
+/* v7.43 — 스토리 클리어 보상 강화: 보스 보너스 · 첫 클리어 보너스 · 강화 파편 · 스테이지 경험치 */
+const STORY_BOSS_CLEAR_COIN = 40;
+const STORY_FIRST_CLEAR_COIN = 50;
+const STORY_STAGE_FRAG = 1;
+const STORY_BOSS_FRAG = 3;
+const STORY_FIRST_CLEAR_FRAG = 3;
+function storyStageXp(pIdx, stage) {
+  const p = STORY_PLANETS[pIdx] || { local: 0, camp: 0 };
+  return 25 + (p.local || 0) * 5 + (p.camp || 0) * 8 + (stage || 1) * 6;
+}
+/* 이번 클리어로 지급할 보상 묶음 — 클리어 처리(markStoryClear) 전에 불러야 '첫 클리어'가 맞다 */
+function storyClearRewards(acc, pIdx, stage) {
+  const boss = (stage || 0) >= STORY_STAGE_COUNT;
+  const first = acc ? !storyStageCleared(acc, pIdx, stage) : true;
+  const rows = [{ kind: 'coin', icon: '₵', ko: '스테이지 클리어', en: 'Stage clear', amount: STORY_CLEAR_COIN }];
+  let coins = STORY_CLEAR_COIN;
+  let frags = STORY_STAGE_FRAG;
+  if (boss) {
+    coins += STORY_BOSS_CLEAR_COIN;
+    frags += STORY_BOSS_FRAG;
+    rows.push({ kind: 'coin', icon: '♛', ko: '보스 격파', en: 'Boss defeated', amount: STORY_BOSS_CLEAR_COIN });
+  }
+  if (first) {
+    coins += STORY_FIRST_CLEAR_COIN;
+    frags += STORY_FIRST_CLEAR_FRAG;
+    rows.push({ kind: 'first', icon: '✦', ko: '첫 클리어', en: 'First clear', amount: STORY_FIRST_CLEAR_COIN });
+  }
+  return { coins: coins, frags: frags, xp: storyStageXp(pIdx, stage), rows: rows, first: first, boss: boss };
+}
 const STORY_DEATH_COIN = -100;
 const STORY_FINAL_HP = 25200;   /* v7.27 — 18000 × 1.4 */
+
+/* v7.43 — 스토리 보스 난이도 조정 (친구 박도준 제보: 5-5 가 너무 어렵다)
+   · 캠페인 마지막 행성의 보스(5-5 · 10-5 자리)는 체력·공격력·공격 주기·탄속을 확실히 낮춘다
+   · 그 밖의 보스 스테이지도 체력·공격력을 조금만 낮춰 후반 진입 장벽을 부드럽게 한다 */
+const STORY_BOSS_NERF_FINAL = { hp: 0.6, dmg: 0.7, cd: 1.35, pspeed: 0.82 };
+const STORY_BOSS_NERF_BOSS = { hp: 0.9, dmg: 0.94, cd: 1.08, pspeed: 0.96 };
+function storyBossNerf(pIdx, stage) {
+  const p = STORY_PLANETS[pIdx];
+  if (!p) return STORY_BOSS_NERF_BOSS;
+  const camp = STORY_CAMPAIGNS[p.camp];
+  const last = camp && camp.planets && p.local === camp.planets.length - 1;
+  return last ? STORY_BOSS_NERF_FINAL : STORY_BOSS_NERF_BOSS;
+}
 
 /* ============================================================
    v7.15 — 스토리 4개 캠페인
@@ -14532,7 +14832,11 @@ function storyPlan(pIdx, stage) {
   if (!p) return { boss: false, waves: [], total: 0 };
   const rank = p.local + p.camp * 2;
   if (stage >= 5) {
-    const escorts = Math.min(22, 4 + Math.round(p.local * 1.2) + p.camp * 2);
+    /* v7.43 — 캠페인 마지막 행성(5-5) 보스전은 호위 병력을 줄여 보스에 집중하게 한다 */
+    const campDef = STORY_CAMPAIGNS[p.camp];
+    const isLastPlanet = !!campDef && !!campDef.planets && p.local === campDef.planets.length - 1;
+    let escorts = Math.min(22, 4 + Math.round(p.local * 1.2) + p.camp * 2);
+    if (isLastPlanet) escorts = Math.min(escorts, 7);
     const types = [];
     for (let k = 0; k < escorts; k++) types.push(p.mix[(k + 1) % p.mix.length]);
     return { boss: true, waves: [{ types, count: escorts }], total: escorts + 1, final: storyFinalPlanet(pIdx) };
@@ -17255,7 +17559,7 @@ const FB_QUEUE_KEY = 'spacefps.feedback.queue';
 const FB_CATS = ['bug', 'gameplay', 'graphics', 'balance', 'ui', 'audio', 'other'];
 const FB_CAT_LABEL = { bug: '버그', gameplay: '게임플레이', graphics: '그래픽', balance: '밸런스', ui: 'UI', audio: '사운드', other: '기타' };
 const FB = {
-  open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true,
+  open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true, tab: 'write',
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
 const FB_VER = 'v6.3';
@@ -17597,6 +17901,16 @@ function initFeedbackUI() {
   const box = $('#feedback');
   if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeFeedback(); });
   const ref = $('#fbAdminRefresh'); if (ref) ref.addEventListener('click', () => loadFeedbackInbox(true));
+  /* v7.43 — 의견 쓰기 / 리뷰 보기 탭 */
+  const tabs = $('#fbTabs');
+  if (tabs) tabs.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.fbTab');
+    if (!b) return;
+    fbTabSet(b.id === 'fbTabList' ? 'list' : 'write', true);
+    try { Sound.ui(); } catch (e) {}
+  });
+  const revRef = $('#fbRevRefresh'); if (revRef) revRef.addEventListener('click', () => fbLoadReviews(true));
+  try { fbTabSet('write', false); } catch (e) {}
   renderFeedbackForm(false);
 }
 
@@ -17651,6 +17965,7 @@ function openFeedback(force) {
   const adm = $('#fbAdmin');
   if (adm) adm.classList.toggle('hidden', !admin);
   if (admin) loadFeedbackInbox(false);
+  try { fbTabSet((FB.tab === 'list') ? 'list' : 'write', false); } catch (e) {}
   flushFeedbackQueue(true).then(() => { if (FB.open) updateFbQueueNote(); });
   try { if (!TOUCH) $('#fbText').focus({ preventScroll: true }); } catch (_) {}
   return true;
@@ -17707,6 +18022,134 @@ async function submitFeedback() {
   }
   const n = fbQueuePush(payload);
   setFbStatus('지금은 서버에 보낼 수 없어요. 이 기기에 저장해 두었다가 나중에 보낼게요.', 'warn');
+}
+
+
+/* ---------------- v7.43 리뷰 보기 (다른 사람이 남긴 피드백) ----------------
+   · GET /feedback?limit=30 — 공개 목록(닉네임·별점·카테고리·내용·날짜)
+   · 외부 사용자 입력이므로 textContent 로만 그린다(HTML 삽입 없음)
+   ============================================================================ */
+const FBR = { items: null, at: 0, loading: false, err: '', total: 0, avg: 0, shown: 0 };
+function fbTabSet(tab, load) {
+  FB.tab = tab === 'list' ? 'list' : 'write';
+  const write = $('#fbWritePane'), list = $('#fbListPane');
+  const tw = $('#fbTabWrite'), tl = $('#fbTabList');
+  const isList = FB.tab === 'list';
+  /* v7.43 — 탭·제목도 언어에 맞춘다 */
+  try {
+    if (tw) tw.textContent = I18N.L('의견 쓰기', 'Write a review');
+    if (tl) {
+      tl.textContent = I18N.L('리뷰 보기', 'Read reviews');
+      const cnt = document.createElement('b');
+      cnt.id = 'fbRevCount';
+      cnt.textContent = (FBR && FBR.items) ? String(FBR.items.length) : '';
+      tl.appendChild(cnt);
+    }
+    setTxt($('#fbTitle'), isList ? I18N.L('리뷰 보기', 'Player reviews') : I18N.L('피드백 보내기', 'Send feedback'));
+    setTxt($('#fbSub'), isList
+      ? I18N.L('다른 플레이어가 남긴 의견을 그대로 봅니다', 'Read what other players wrote')
+      : I18N.L('이 게임을 더 좋게 만드는 데 도움이 됩니다', 'Helps us make the game better'));
+  } catch (e) {}
+  if (write) write.classList.toggle('hidden', isList);
+  if (list) list.classList.toggle('hidden', !isList);
+  if (tw) { tw.classList.toggle('on', !isList); tw.setAttribute('aria-selected', isList ? 'false' : 'true'); }
+  if (tl) { tl.classList.toggle('on', isList); tl.setAttribute('aria-selected', isList ? 'true' : 'false'); }
+  if (isList) {
+    if (load !== false) fbLoadReviews(false);
+    else fbRenderReviews();
+  }
+  return true;
+}
+async function fbLoadReviews(force) {
+  if (FBR.loading) return;
+  if (!force && FBR.items && Date.now() - FBR.at < 30000) { fbRenderReviews(); return; }
+  FBR.loading = true; FBR.err = '';
+  fbRenderReviews();
+  const t = fbTimeout(8000);
+  try {
+    const res = await fetch(FB_URL + '?limit=30&t=' + Date.now(), { cache: 'no-store', credentials: 'omit', signal: t.signal });
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('http_' + res.status));
+    const items = Array.isArray(data.items) ? data.items : [];
+    FBR.items = items;
+    FBR.at = Date.now();
+    FBR.total = Math.max(0, Number(data.count) || items.length);
+    let sum = 0;
+    items.forEach((it) => { sum += Math.max(0, Math.min(5, Math.round(Number(it.rating) || 0))); });
+    FBR.avg = items.length ? (sum / items.length) : 0;
+  } catch (e) {
+    FBR.err = 'fetch';
+    FBR.items = null;
+  } finally {
+    t.done();
+    FBR.loading = false;
+    fbRenderReviews();
+  }
+}
+function fbStarsText(n) {
+  const k = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+  return '★★★★★'.slice(0, k) + '☆☆☆☆☆'.slice(0, 5 - k);
+}
+function fbRenderReviews() {
+  const list = $('#fbRevList'), sumEl = $('#fbRevSummary'), cnt = $('#fbRevCount');
+  if (!list) return;
+  const ko = I18N.lang === 'ko';
+  if (cnt) cnt.textContent = FBR.items ? String(FBR.items.length) : '';
+  if (sumEl) {
+    if (FBR.items && FBR.items.length) {
+      sumEl.textContent = '';
+      const star = document.createElement('b');
+      star.textContent = '★ ' + FBR.avg.toFixed(1);
+      const rest = document.createElement('span');
+      rest.textContent = I18N.L(' · 최근 ' + FBR.items.length + '개', ' · latest ' + FBR.items.length)
+        + (FBR.total > FBR.items.length ? I18N.L(' (전체 ' + FBR.total + '개)', ' (of ' + FBR.total + ')') : '');
+      sumEl.appendChild(star); sumEl.appendChild(rest);
+    } else if (FBR.loading) {
+      sumEl.textContent = I18N.L('불러오는 중…', 'Loading…');
+    } else if (FBR.err) {
+      sumEl.textContent = I18N.L('리뷰를 불러오지 못했어요.', 'Could not load reviews.');
+    } else {
+      sumEl.textContent = I18N.L('아직 공개된 리뷰가 없어요.', 'No reviews yet.');
+    }
+  }
+  list.textContent = '';
+  const items = FBR.items || [];
+  if (!items.length) {
+    if (!FBR.loading) {
+      const e = document.createElement('div');
+      e.className = 'fbEmpty';
+      e.textContent = FBR.err ? I18N.L('지금은 리뷰를 불러올 수 없어요. 잠시 뒤 새로고침해 주세요.', 'Reviews are unavailable right now. Try refreshing in a moment.')
+        : I18N.L('첫 리뷰를 남겨 주세요!', 'Be the first to leave a review!');
+      list.appendChild(e);
+    }
+    return;
+  }
+  items.forEach((it) => {
+    const card = document.createElement('div');
+    card.className = 'fbItem';
+    const top = document.createElement('div');
+    top.className = 'fbRevTop';
+    const st = document.createElement('span');
+    st.className = 'fbRevStars';
+    st.textContent = fbStarsText(it.rating);
+    const nick = document.createElement('span');
+    nick.className = 'fbRevNick';
+    nick.textContent = String(it.nick || 'Anonymous');
+    const cat = document.createElement('span');
+    cat.className = 'fbRevCat';
+    cat.textContent = feedbackCategoryLabel(String(it.category || 'other'));
+    const when = document.createElement('span');
+    when.className = 'fbRevWhen';
+    when.textContent = fbWhen(it.at);
+    top.appendChild(st); top.appendChild(nick); top.appendChild(cat); top.appendChild(when);
+    const body = document.createElement('div');
+    body.className = 'fbRevText';
+    body.textContent = String(it.text || '');
+    card.appendChild(top); card.appendChild(body);
+    list.appendChild(card);
+  });
+  try { void ko; } catch (e) {}
 }
 
 /* ---------------- 어드민: 받은 피드백 ---------------- */
@@ -17911,6 +18354,8 @@ function bindAdminAccUI() {
 function overlayEscape() {
   if (typeof HUDED !== 'undefined' && HUDED.open) { closeHudEditor(); return true; }
   if (AA && AA.open) { closeAdminAcc(); return true; }
+  if (typeof LBD !== 'undefined' && LBD && LBD.open) { closeLeaderboard(); return true; }
+  if (typeof WU !== 'undefined' && WU && WU.open) { closeWup(); return true; }
   if (STORY_BOOK.open) { closeStoryBook(); return true; }
   if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
   if (KFXPV && KFXPV.open) { closeKillFxPreview(); return true; }
@@ -21612,7 +22057,7 @@ function setTrainWeapon(id) {
   let wid = id || TRAIN.weapon || (acc ? acc.equipped : 'ar');
   if (!canUseWeapon(acc, weaponById(wid))) wid = 'ar';
   TRAIN.weapon = wid;
-  const w = weaponById(wid);
+  const w = trainedWeapon(wid);
   TRAIN.ammo = w.mag; TRAIN.reloadT = 0; TRAIN.reloadStage = 0;
   if (trainWeaponMesh) { trainRig.remove(trainWeaponMesh); disposeObject(trainWeaponMesh); trainWeaponMesh = null; }
   trainWeaponMesh = buildWeaponModel(wid);
@@ -21794,7 +22239,7 @@ function renderTrainWeapons() {
 }
 function updateTrainingHud() {
   renderTrainWeapons();
-  const w = weaponById(TRAIN.weapon || 'ar');
+  const w = trainedWeapon(TRAIN.weapon || 'ar');
   const info = $('#trainInfo');
   if (info) {
     const acc = currentAccount();
@@ -21808,7 +22253,7 @@ function updateTrainingHud() {
 
 /* ---------------- 연습장 사격 ---------------- */
 function trainReload() {
-  const w = weaponById(TRAIN.weapon || 'ar');
+  const w = trainedWeapon(TRAIN.weapon || 'ar');
   if (TRAIN.reloadT > 0) return;
   TUT.reloads++;
   TRAIN.reloadT = w.reload;
@@ -21822,7 +22267,7 @@ function trainKick(w) {
   TRAIN.kick += 0.35;
 }
 function trainFireOnce() {
-  const w = weaponById(TRAIN.weapon || 'ar');
+  const w = trainedWeapon(TRAIN.weapon || 'ar');
   if (TRAIN.reloadT > 0) return;
   if (TRAIN.ammo <= 0) { trainReload(); return; }
   TRAIN.ammo--;
@@ -22045,7 +22490,7 @@ function updateTrainStats() {
 }
 function updateTraining(dt) {
   if (TRAIN.reloadT > 0) {
-    const rw = weaponById(TRAIN.weapon || 'ar');
+    const rw = trainedWeapon(TRAIN.weapon || 'ar');
     const rdur = rw.reload || 1;
     TRAIN.reloadT -= dt;
     if (TRAIN.reloadHold != null) TRAIN.reloadT = Math.max(0.0001, (1 - clamp(TRAIN.reloadHold, 0, 0.985)) * rdur);
@@ -22070,7 +22515,7 @@ function updateTraining(dt) {
   }
   TRAIN.fireCd -= dt;
   if (TRAIN.firing && TRAIN.reloadT <= 0) {
-    const w = weaponById(TRAIN.weapon || 'ar');
+    const w = trainedWeapon(TRAIN.weapon || 'ar');
     const interval = 60 / (w.rpm || 600);
     if (w.burst) {
       /* v7.14 — 연습장에서도 점사는 누를 때마다 3발만 */
@@ -22103,7 +22548,7 @@ function updateTraining(dt) {
   TRAIN.kickVel += (-TRAIN.kick) * 46 * dt;
   TRAIN.kickVel *= Math.exp(-9 * dt);
   TRAIN.kick += TRAIN.kickVel * dt;
-  const trainW = weaponById(TRAIN.weapon || 'ar');
+  const trainW = trainedWeapon(TRAIN.weapon || 'ar');
   const trainRel = trainW.reload || 1;
   const trainK = TRAIN.reloadT > 0 ? clamp(1 - TRAIN.reloadT / trainRel, 0, 1) : 0;
   if (trainRig) {
@@ -24552,7 +24997,7 @@ function enterLobby() {
   if (!canUseWeapon(acc, weaponById(acc.equipped))) { acc.equipped = 'ar'; saveDB(); }
   NET.started = false;
   closeNetRoom();
-  G.weapon = weaponById(acc.equipped);
+  G.weapon = trainedWeapon(acc.equipped);
   physWorldRef = lobbyWorld;
   clearIntroState();
   showScreen('lobby');
@@ -24629,7 +25074,7 @@ let muzzlePoint = new THREE.Object3D();
 weaponRig.add(muzzlePoint);
 function buildWeaponRig() {
   const acc = currentAccount();
-  const w = weaponById(acc ? acc.equipped : G.weapon.id);
+  const w = trainedWeapon(acc ? acc.equipped : G.weapon.id);
   G.weapon = w;
   if (weaponModel) { weaponRig.remove(weaponModel); disposeObject(weaponModel); weaponModel = null; }
   weaponModel = buildWeaponModel(w.id);
@@ -26332,6 +26777,16 @@ function killEnemy(e) {
   FX.popup(pos.clone().add(new THREE.Vector3(0.4, 0.4, 0)), '+' + fmt(money) + '₵', 'money');
   FX.popup(pos.clone().add(new THREE.Vector3(-0.4, 0.7, 0)), '+' + gold + ' ◆', 'gold');
   if (isBoss) {
+    /* v7.43 — 보스 격파는 강화 파편을 남긴다 */
+    try {
+      const meFrag = currentAccount();
+      const gain = G.mode === 'story' ? 1 : 2;
+      if (meFrag) {
+        meFrag.frags = fragCount(meFrag) + gain;
+        saveDB();
+        FX.popup(pos.clone().add(new THREE.Vector3(0, 1.0, 0)), '+' + gain + ' ❖', 'gold');
+      }
+    } catch (err) {}
     showBanner('BOSS 격파');
     bigMsg((e.name || '보스') + ' 처치 · +' + fmt(money) + '₵ +' + gold + ' ◆', 2400);
     G.shake = 1;
@@ -26444,7 +26899,8 @@ function steerEnemy(e, dx, dz, dt) {
 }
 function enemyShoot(e, tgt, mate) {
   const T = ENEMY_TYPES[e.type] || {};
-  const pc = T.projColor || 0x9d7bff, ps = T.projSpeed || 17;
+  const pc = T.projColor || 0x9d7bff;
+  const ps = (T.projSpeed || 17) * (e.projSpeedK || 1);
   const tp = tgt || G.player.pos;
   const origin = new THREE.Vector3(e.pos.x, e.pos.y + 1.25, e.pos.z);
   const target = new THREE.Vector3(tp.x, tp.y + (mate ? 1.05 : 1.25), tp.z);
@@ -27587,6 +28043,18 @@ function spawnBoss() {
       }
     } catch (err) {}
   }
+  /* v7.43 — 스토리 보스 난이도 하향(5-5 는 확실히, 나머지 보스는 조금) */
+  if (G.mode === 'story' && G.story && G.story.plan && G.story.plan.boss && !e.final) {
+    const nerf = storyBossNerf(G.story.p, G.story.s || 5);
+    if (nerf) {
+      e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * nerf.hp));
+      e.dmg = Math.max(1, e.dmg * nerf.dmg);
+      e.cdK = 1 / Math.max(0.2, nerf.cd);       /* 쿨다운 감소 속도 — 1보다 작을수록 패턴이 느려진다 */
+      e.projSpeedK = nerf.pspeed;                /* 원거리 탄속 */
+      e.nerfed = true;
+      try { window.__bossNerf = { p: G.story.p, s: G.story.s, hp: e.maxHp, dmg: e.dmg, cdK: e.cdK }; } catch (err) {}
+    }
+  }
   e.model = buildBossModel(theme);
   e.bar = e.model.userData.bar;
   e.model.position.copy(e.pos);
@@ -27860,7 +28328,7 @@ function bossShockwave(e, radius, dmg, color) {
 /* 맵별 고유 패턴 */
 function bossSpecial(e, dt, dist, nx, nz) {
   if (e.p2on) return;   /* v7.27 — 페이즈 2는 전용 패턴 5종만 쓴다 */
-  e.specialCd -= dt;
+  e.specialCd -= dt * (e.cdK || 1);
   if (e.specialState !== 'idle') {
     e.specialT -= dt;
     if (e.specialState === 'pullwind') {
@@ -28544,7 +29012,8 @@ function updateBossEnemy(e, dt) {
   const faceYaw = Math.atan2(-dx, -dz);
   e.model.rotation.y = damp(e.model.rotation.y, faceYaw, 5, dt);
 
-  e.attackCd -= dt; e.chargeCd -= dt; e.stompCd -= dt; e.meleeCd -= dt;
+  const cdK = e.cdK || 1;
+  e.attackCd -= dt * cdK; e.chargeCd -= dt * cdK; e.stompCd -= dt * cdK; e.meleeCd -= dt * cdK;
 
   /* 돌진 패턴 */
   if (e.charge.state !== 'idle') {
@@ -34962,9 +35431,12 @@ function storyStageClear() {
   S.cleared = true;
   const acc = currentAccount();
   const planet = STORY_PLANETS[S.p];
-  addMoney(STORY_CLEAR_COIN);
-  G.runMoney += STORY_CLEAR_COIN;
-  S.coins += STORY_CLEAR_COIN;
+  /* v7.43 — 보상은 클리어 즉시 확정 지급한다(코인 + 첫 클리어/보스 보너스 + 강화 파편) */
+  const rw = storyClearRewards(acc, S.p, S.s);
+  addMoney(rw.coins);
+  G.runMoney += rw.coins;
+  S.coins += rw.coins;
+  if (acc && rw.frags) acc.frags = fragCount(acc) + rw.frags;
   const camp = STORY_CAMPAIGNS[planet.camp];
   const campBefore = storyCampAllClear(acc, planet.camp);
   const res = markStoryClear(acc, S.p, S.s) || { granted: [], campCleared: false };
@@ -34972,19 +35444,19 @@ function storyStageClear() {
   const afterAll = storyAllClear(acc);
   STORY_UI.anim = { p: S.p, from: Math.max(0, S.s - 1), to: Math.min(STORY_STAGE_COUNT - 1, S.s) };
   if (acc) { acc.plays = (acc.plays || 0) + 1; acc.kills = (acc.kills || 0) + G.kills; }
-  try { addXP(XP_MATCH); } catch (e) {}
+  try { addXP(XP_MATCH + rw.xp); } catch (e) {}
   try { questOnRunEnd(); } catch (e) {}
   saveDB();
   G.phase = 'storyEnd';
   G.lastResult = {
     mode: 'story', map: planet.id, stage: S.s, planet: S.p, kills: G.kills, score: G.score,
-    shots: G.shots, hits: G.hits, money: G.runMoney, cleared: true, died: false, allClear: afterAll, campCleared: res.campCleared, beforeAll: campBefore, campAfter: campAfter
+    shots: G.shots, hits: G.hits, money: G.runMoney, cleared: true, died: false, allClear: afterAll, campCleared: res.campCleared, beforeAll: campBefore, campAfter: campAfter, rewards: rw
   };
   radioSay(I18N.L('오퍼레이터 하늘', 'OPERATOR HANEUL'), planet.radio.clearKo, planet.radio.clearEn, 4.6);
   RADIO.hold = 0;
   try { Sound.bossBgm(false); Sound.musicStop(0.35); } catch (e) {}
   try { playStoryVictory({ allClear: afterAll, campCleared: res.campCleared }); } catch (e) {}
-  const endInfo = { planet, S, allClear: afterAll, campCleared: res.campCleared, granted: res.granted || [], campBefore: campBefore, campAfter: campAfter };
+  const endInfo = { planet, S, allClear: afterAll, campCleared: res.campCleared, granted: res.granted || [], campBefore: campBefore, campAfter: campAfter, rewards: rw };
   const afterClear = () => {
     /* v7.17 — 마지막 캠페인을 모두 끝냈으면 결과 화면 전에 에필로그(옛날 책)가 먼저 이어진다 */
     if (afterAll && planet.camp === STORY_FINAL_CAMP) {
@@ -35414,6 +35886,42 @@ function showStoryEnd(kind, info) {
       <div class="stat"><div class="k">${I18N.L('웨이브', 'WAVES')}</div><div class="v">${Math.min(S.waves, S.wave + 1)}<small>/${S.waves}</small></div></div>
       <div class="stat"><div class="k">${I18N.L('계정 잔액', 'BALANCE')}</div><div class="v">₵ ${fmt(acc ? acc.money : 0)}</div></div>`;
   }
+  /* v7.43 — 이번 클리어 보상을 결과 화면에 또렷하게 */
+  const rewBox = $('#seRewards'), rewList = $('#seRewList'), rewTotal = $('#seRewTotal'), rewTitle = $('#seRewTitle');
+  if (rewBox && rewList && rewTotal) {
+    const rw = (info && info.rewards) || null;
+    if (cleared && rw) {
+      if (rewTitle) rewTitle.textContent = I18N.L('이번 클리어 보상', 'CLEAR REWARDS');
+      rewList.textContent = '';
+      (rw.rows || []).forEach((r) => {
+        const d = document.createElement('div');
+        d.className = 'seRewItem' + (r.kind === 'first' ? ' first' : '');
+        const ic = document.createElement('i');
+        ic.textContent = r.icon || '₵';
+        const tx = document.createElement('span');
+        tx.textContent = I18N.L(r.ko, r.en) + ' +' + fmt(r.amount) + '₵';
+        d.appendChild(ic); d.appendChild(tx); rewList.appendChild(d);
+      });
+      const frag = document.createElement('div');
+      frag.className = 'seRewItem frag';
+      const fi = document.createElement('i'); fi.textContent = '❖';
+      const ft = document.createElement('span');
+      ft.textContent = I18N.L('강화 파편 +', 'Upgrade shards +') + fmt(rw.frags);
+      frag.appendChild(fi); frag.appendChild(ft); rewList.appendChild(frag);
+      const xp = document.createElement('div');
+      xp.className = 'seRewItem xp';
+      const xi = document.createElement('i'); xi.textContent = '✦';
+      const xt = document.createElement('span');
+      xt.textContent = I18N.L('경험치 +', 'XP +') + fmt(rw.xp);
+      xp.appendChild(xi); xp.appendChild(xt); rewList.appendChild(xp);
+      rewTotal.textContent = I18N.L('코인 합계 +' + fmt(rw.coins) + '₵', 'TOTAL +' + fmt(rw.coins) + '₵');
+      rewBox.classList.remove('hidden');
+    } else {
+      rewBox.classList.add('hidden');
+      rewList.textContent = '';
+      rewTotal.textContent = '';
+    }
+  }
   const coin = $('#seCoin');
   if (coin) {
     coin.className = 'seCoin ' + (cleared ? 'plus' : 'minus');
@@ -35609,7 +36117,7 @@ function prepareArena(mapId) {
     const tc = $('#trainCross'); if (tc) tc.classList.remove('show');
   }
   const acc = currentAccount();
-  G.weapon = weaponById(acc ? acc.equipped : 'ar');
+  G.weapon = trainedWeapon(acc ? acc.equipped : 'ar');
   G.runXp = 0; G.levelAtStart = accountLevel(acc);
   G.gold = 0; G.gunLv = 0; G.hpLv = 0;
   G.kills = 0; G.score = 0; G.shots = 0; G.hits = 0;
@@ -36067,7 +36575,7 @@ function closeWeaponSwap() {
   }
 }
 function pickWeaponSwap(id) {
-  const w = weaponById(id);
+  const w = trainedWeapon(id);
   const acc = currentAccount();
   if (!w || !acc) { closeWeaponSwap(); return false; }
   acc.equipped = id;
@@ -36175,12 +36683,36 @@ const keys = {};
 /* v7.32 — 터치 시선 회전 감도(본편·대기실). 사용자 요청("진짜 살짝만")대로 본편 0.0032→0.0041,
    대기실 0.0045→0.0052 만큼만 올렸다(설정의 감도 배율 G.sens 는 그대로 곱해진다). */
 const LOOK_SENS_PLAY = 0.0041, LOOK_SENS_LOBBY = 0.0052;
+/* ============================================================
+   v7.43 — 텍스트 입력 중에는 게임 키를 가로채지 않는다
+   · 입력창(input/textarea/select/contenteditable)에 포커스가 있으면 게임 키를 쓰지 않는다
+   · FEEDBACK 창이 열려 있는 동안에도 게임 키(점프 등)를 막는다
+   ============================================================ */
+function isTypingTarget(el) {
+  try {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (el.isContentEditable === true) return true;
+    if (el.getAttribute && String(el.getAttribute('contenteditable') || '').toLowerCase() === 'true') return true;
+  } catch (e) {}
+  return false;
+}
+function typingNow() {
+  try { if (isTypingTarget(document.activeElement)) return true; } catch (e) {}
+  try { if (typeof FB !== 'undefined' && FB && FB.open) return true; } catch (e) {}
+  return false;
+}
 function bindInput() {
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) { if (['Space', 'Digit1', 'Digit2'].includes(e.code)) e.preventDefault(); return; }
-    keys[e.code] = true;
     /* 모달·패널·확인창이 열려 있으면 ESC는 그것만 닫는다 */
     if (e.code === 'Escape' && overlayEscape()) { e.preventDefault(); return; }
+    /* v7.43 — 입력창에 글자를 쓰는 중에는 게임 키를 가로채지 않는다
+       (친구 제보: FEEDBACK 입력창에서 Space 가 점프로 먹혀 띄어쓰기가 안 됐다.
+        계정·닉네임 입력창의 숫자키 1/2 업그레이드도 같은 이유로 함께 막는다) */
+    if (typingNow()) return;
+    if (e.repeat) { if (['Space', 'Digit1', 'Digit2'].includes(e.code)) e.preventDefault(); return; }
+    keys[e.code] = true;
     /* v7.35 — 설정 창(입력칸 포함)이 열려 있는 동안에는 게임 키가 먹지 않게 */
     if (typeof SET_OPEN !== 'undefined' && SET_OPEN && !KEYCAPTURE) return;
     /* 철문 연출 중: ESC·아무 키나 누르면 연출을 건너뛴다 */
@@ -36506,7 +37038,7 @@ function bindInput() {
     if (TRAIN.inside) {
       TRAIN.firing = true; TRAIN.fireLatch = false;
       /* v7.35 — 짧게 톡 눌러도 바로 한 발 (프레임을 기다리지 않는다) */
-      const tw = weaponById(TRAIN.weapon || 'ar');
+      const tw = trainedWeapon(TRAIN.weapon || 'ar');
       if (TRAIN.reloadT <= 0 && TRAIN.ammo > 0 && TRAIN.fireCd <= 0) {
         TRAIN.fireCd = 60 / (tw.rpm || 600);
         trainFireOnce();
@@ -37797,7 +38329,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.42';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.43';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -38206,6 +38738,375 @@ function scheduleFirstPaintWarm() {
   [300, 800, 1500, 2600].forEach((ms) => setTimeout(firstPaintWarm, ms));
 }
 
+
+/* ============================================================
+   v7.43 — 순위표 (LEADERBOARD)
+   · GET {CLOUD_BASE}/leaderboard?board=story|level|kills&limit=20&nick=내닉
+   · 서버에 저장된 계정만 순위에 들어가고, 비밀번호·토큰 같은 값은 서버가 내보내지 않는다
+   · CrazyGames 게스트처럼 서버 계정이 없으면 목록만 보고 '내 순위'는 안내 문구로 대신한다
+   ============================================================ */
+const LBD = { open: false, board: 'story', data: null, at: 0, loading: false, err: '' };
+const LB_BOARDS = [
+  { id: 'story', ko: '스토리', en: 'Story' },
+  { id: 'level', ko: '레벨', en: 'Level' },
+  { id: 'kills', ko: '처치 수', en: 'Kills' }
+];
+function lbBoardLabel(id) { const b = LB_BOARDS.find((x) => x.id === id); return b ? I18N.L(b.ko, b.en) : String(id); }
+function lbStageText(raw) {
+  const key = String(raw || '');
+  const dash = key.lastIndexOf('-');
+  if (dash < 1) return '';
+  const id = key.slice(0, dash), st = key.slice(dash + 1);
+  const pIdx = STORY_PLANETS.findIndex((p) => p.id === id);
+  if (pIdx < 0) return '';
+  const p = STORY_PLANETS[pIdx];
+  return I18N.L('최고 ' + (p.local + 1) + '-' + st, 'Best ' + (p.local + 1) + '-' + st);
+}
+function openLeaderboard(board) {
+  const el = $('#lead');
+  if (!el) return false;
+  if (board && LB_BOARDS.some((b) => b.id === board)) LBD.board = board;
+  LBD.open = true;
+  el.classList.remove('hidden');
+  try { closeLobbyPanels(); } catch (e) {}
+  try { resetCountdown(true); } catch (e) {}
+  try {
+    setTxt($('#lbTitle'), I18N.L('순위표', 'Leaderboard'));
+    setTxt($('#lbSub'), I18N.L('서버에 저장된 계정을 스토리 진행도·레벨·처치 수로 매깁니다.', 'Server accounts ranked by story progress, level and kills.'));
+    setTxt($('#lbNote'), I18N.L('닉네임으로 내 순위를 찾습니다. 서버 계정을 만들면 순위에 올라요.', 'We look up your rank by nickname. Create a server account to join the board.'));
+    setTxt($('#lbRefresh'), I18N.L('새로고침', 'Refresh'));
+    setTxt($('#lbClose2'), I18N.L('닫기', 'Close'));
+  } catch (e) {}
+  lbRender();
+  lbFetch(true);
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeLeaderboard() {
+  if (!LBD.open) return false;
+  LBD.open = false;
+  const el = $('#lead'); if (el) el.classList.add('hidden');
+  return true;
+}
+async function lbFetch(force) {
+  if (LBD.loading) return;
+  if (!force && LBD.data && Date.now() - LBD.at < 20000) { lbRender(); return; }
+  LBD.loading = true; LBD.err = '';
+  lbRender();
+  const acc = currentAccount();
+  const nick = acc ? String(acc.nick || '') : '';
+  const url = CLOUD_BASE + '/leaderboard?board=' + encodeURIComponent(LBD.board) + '&limit=20'
+    + (nick ? '&nick=' + encodeURIComponent(nick) : '') + '&t=' + Date.now();
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+  try {
+    const res = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) { LBD.err = (data && data.error) || ('http_' + res.status); LBD.data = null; }
+    else { LBD.data = data; LBD.at = Date.now(); }
+  } catch (e) {
+    LBD.err = 'network'; LBD.data = null;
+  } finally {
+    if (timer) clearTimeout(timer);
+    LBD.loading = false;
+    lbRender();
+  }
+}
+function lbRowValue(it) {
+  if (LBD.board === 'level') return { main: 'LV.' + fmt(it.level || 1), sub: 'XP ' + fmt(it.xp || 0) };
+  if (LBD.board === 'kills') return { main: fmt(it.kills || 0), sub: I18N.L('처치', 'kills') };
+  return { main: (it.storyCleared || 0) + ' / ' + (it.storyTotal || STORY_TOTAL_STAGES), sub: lbStageText(it.storyLast) };
+}
+function lbRowNode(it, mine) {
+  const row = document.createElement('div');
+  row.className = 'lbRow' + (it.rank === 1 ? ' top1' : it.rank === 2 ? ' top2' : it.rank === 3 ? ' top3' : '') + (mine ? ' me' : '');
+  const no = document.createElement('div');
+  no.className = 'lbNo';
+  no.textContent = '#' + (it.rank || 0);
+  const mid = document.createElement('div');
+  const nick = document.createElement('div');
+  nick.className = 'lbNick';
+  nick.textContent = String(it.nick || '—');
+  if (it.admin) { const b = document.createElement('b'); b.className = 'adminTag'; b.textContent = 'ADMIN'; nick.appendChild(b); }
+  const meta = document.createElement('div');
+  meta.className = 'lbMeta';
+  meta.textContent = I18N.L('LV.' + (it.level || 1), 'LV.' + (it.level || 1))
+    + ' · ' + I18N.L('스토리 ' + (it.storyCleared || 0) + '/' + (it.storyTotal || STORY_TOTAL_STAGES),
+      'Story ' + (it.storyCleared || 0) + '/' + (it.storyTotal || STORY_TOTAL_STAGES))
+    + ' · ' + I18N.L('처치 ' + fmt(it.kills || 0), 'Kills ' + fmt(it.kills || 0));
+  mid.appendChild(nick); mid.appendChild(meta);
+  const val = document.createElement('div');
+  val.className = 'lbVal';
+  const v = lbRowValue(it);
+  val.textContent = v.main;
+  if (v.sub) { const sm = document.createElement('small'); sm.textContent = v.sub; val.appendChild(sm); }
+  row.appendChild(no); row.appendChild(mid); row.appendChild(val);
+  return row;
+}
+function lbRender() {
+  const list = $('#lbList'), my = $('#lbMyRow');
+  if (!list) return;
+  Array.from($$('#lbTabs .lbTab')).forEach((b) => {
+    b.classList.toggle('on', b.dataset.board === LBD.board);
+    b.textContent = lbBoardLabel(b.dataset.board);
+  });
+  const acc = currentAccount();
+  const myNick = acc ? String(acc.nick || '') : '';
+  list.textContent = '';
+  if (LBD.loading && !LBD.data) {
+    const e = document.createElement('div'); e.className = 'lbEmpty';
+    e.textContent = I18N.L('불러오는 중…', 'Loading…'); list.appendChild(e);
+  } else if (!LBD.data) {
+    const e = document.createElement('div'); e.className = 'lbEmpty';
+    e.textContent = (LBD.err === 'network' || LBD.err === 'http_503')
+      ? I18N.L('순위표 서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.', 'Could not reach the leaderboard server. Try refreshing soon.')
+      : I18N.L('순위표를 불러오지 못했어요.', 'Could not load the leaderboard.');
+    list.appendChild(e);
+  } else {
+    const items = LBD.data.items || [];
+    if (!items.length) {
+      const e = document.createElement('div'); e.className = 'lbEmpty';
+      e.textContent = I18N.L('아직 순위가 없어요. 첫 번째 기록을 세워 보세요!', 'No ranks yet. Set the first record!');
+      list.appendChild(e);
+    }
+    items.forEach((it) => list.appendChild(lbRowNode(it, !!myNick && it.nick === myNick)));
+  }
+  if (my) {
+    my.textContent = '';
+    const head = document.createElement('div');
+    head.className = 'lbMyHead';
+    head.textContent = I18N.L('내 순위', 'MY RANK');
+    my.appendChild(head);
+    if (!LBD.data) {
+      const n = document.createElement('div'); n.className = 'lbEmpty';
+      n.textContent = I18N.L('—', '—'); my.appendChild(n);
+    } else if (LBD.data.me) {
+      my.appendChild(lbRowNode(LBD.data.me, true));
+    } else if (LBD.data.meAdmin) {
+      const n = document.createElement('div'); n.className = 'lbEmpty';
+      n.textContent = I18N.L('관리자 계정은 순위표에서 제외됩니다.', 'The admin account is left off the board.');
+      my.appendChild(n);
+    } else {
+      const n = document.createElement('div'); n.className = 'lbEmpty';
+      n.textContent = myNick
+        ? I18N.L('아직 서버 순위에 없어요 — 서버 계정을 만들면 순위에 오릅니다.', 'Not on the server board yet — create a server account to join.')
+        : I18N.L('계정을 선택하면 내 순위를 볼 수 있어요.', 'Pick an account to see your rank.');
+      my.appendChild(n);
+    }
+  }
+}
+function bindLeadUI() {
+  const open = () => openLeaderboard();
+  const hb = $('#homeLeadBtn'); if (hb) hb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(); });
+  const lb2 = $('#leadBtn'); if (lb2) lb2.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(); });
+  const x1 = $('#lbClose'); if (x1) x1.addEventListener('click', closeLeaderboard);
+  const x2 = $('#lbClose2'); if (x2) x2.addEventListener('click', closeLeaderboard);
+  const rf = $('#lbRefresh'); if (rf) rf.addEventListener('click', () => lbFetch(true));
+  const box = $('#lead');
+  if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeLeaderboard(); });
+  const tabs = $('#lbTabs');
+  if (tabs) tabs.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.lbTab');
+    if (!b) return;
+    LBD.board = b.dataset.board || 'story';
+    LBD.data = null;
+    lbRender();
+    lbFetch(true);
+    try { Sound.ui(); } catch (e) {}
+  });
+}
+
+/* ============================================================
+   v7.43 — 총 훈련 UI
+   ============================================================ */
+const WU = { open: false, at: 0 };
+function wupWeaponIds(acc) {
+  if (!acc) return [];
+  const src = (Array.isArray(acc.owned) && acc.owned.length) ? acc.owned : ['ar'];
+  const ids = [];
+  src.forEach((id) => {
+    const w = weaponById(id);
+    if (!w || !w.id || ids.indexOf(w.id) >= 0) return;
+    try { if (!canUseWeapon(acc, w)) return; } catch (e) { return; }
+    ids.push(w.id);
+  });
+  if (ids.indexOf('ar') < 0) ids.unshift('ar');
+  return ids.sort((a, b) => (weaponById(a).slot || 0) - (weaponById(b).slot || 0));
+}
+function openWup() {
+  const el = $('#wup');
+  if (!el) return false;
+  if (!currentAccount()) { toast(I18N.L('계정이 필요해요', 'Pick an account first'), 'warn'); return false; }
+  WU.open = true;
+  el.classList.remove('hidden');
+  try { closeLobbyPanels(); } catch (e) {}
+  try { resetCountdown(true); } catch (e) {}
+  wupRender();
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeWup() {
+  if (!WU.open) return false;
+  WU.open = false;
+  const el = $('#wup'); if (el) el.classList.add('hidden');
+  return true;
+}
+function wupMsg(text, bad) {
+  const el = $('#wuMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'wuMsg' + (bad ? ' bad' : '');
+}
+function wupTrain(id) {
+  const acc = currentAccount();
+  if (!acc) { wupMsg(I18N.L('계정이 필요해요.', 'Pick an account first.'), true); return false; }
+  const lv = wupLevel(acc, id);
+  if (lv >= WUP_MAX) { wupMsg(I18N.L('이미 최대 레벨이에요.', 'Already at max level.'), true); return false; }
+  const cc = wupCostCoins(lv), cf = wupCostFrag(lv);
+  const money = Math.max(0, Math.round(Number(acc.money) || 0));
+  if (money < cc || fragCount(acc) < cf) {
+    wupMsg(I18N.L('코인이나 강화 파편이 부족해요. 스토리를 깨면 파편을 받아요.', 'Not enough coins or shards. Clear story stages to earn shards.'), true);
+    try { Sound.deny(); } catch (e) {}
+    wupRender();
+    return false;
+  }
+  acc.money = money - cc;
+  acc.frags = fragCount(acc) - cf;
+  acc.wlv = (acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
+  acc.wlv[id] = lv + 1;
+  try { saveDB(); } catch (e) {}
+  try { cloudScheduleSave(); } catch (e) {}
+  try { if (acc.equipped === id) G.weapon = trainedWeapon(id); } catch (e) {}
+  try { Sound.buy(); } catch (e) {}
+  try { if (G.phase === 'lobby') renderLobby(); else if (G.phase === 'home') renderHome(); } catch (e) {}
+  wupMsg(I18N.L('훈련 완료 · ' + weaponById(id).name + ' Lv.' + (lv + 1), 'Trained · ' + (weaponEn(id) || weaponById(id).name) + ' Lv.' + (lv + 1)), false);
+  wupRender();
+  return true;
+}
+function wupRender() {
+  const acc = currentAccount();
+  const list = $('#wuList'), top = $('#wuTop');
+  if (!list || !top) return;
+  try {
+    setTxt($('#wuTitle'), I18N.L('총 훈련', 'Weapon Training'));
+    setTxt($('#wuSub'), I18N.L('코인과 강화 파편으로 보유 무기를 단련합니다. 훈련은 계정에 저장되어 모든 모드에 적용돼요.',
+      'Spend coins and upgrade shards to train your weapons. Training is saved to your account and applies in every mode.'));
+    setTxt($('#wuNote'), I18N.L('Lv.10까지 · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어요.',
+      'Up to Lv.10 · each level raises damage, fire rate and magazine, and lowers reload time and spread.'));
+    setTxt($('#wuClose2'), I18N.L('닫기', 'Close'));
+  } catch (e) {}
+  top.textContent = '';
+  const pill = (cls, label, value) => {
+    const d = document.createElement('div');
+    d.className = 'wuPill ' + (cls || '');
+    d.textContent = label;
+    const b = document.createElement('b');
+    b.textContent = ' ' + value;
+    d.appendChild(b);
+    return d;
+  };
+  top.appendChild(pill('', I18N.L('코인', 'Coins'), '₵ ' + fmt(Math.max(0, Math.round(Number(acc && acc.money) || 0)))));
+  top.appendChild(pill('frag', I18N.L('강화 파편', 'Shards'), '❖ ' + fmt(fragCount(acc))));
+  top.appendChild(pill('', I18N.L('훈련 합계', 'Total'), wupTotalLevel(acc) + ' Lv'));
+  list.textContent = '';
+  if (!acc) {
+    const e = document.createElement('div'); e.className = 'lbEmpty';
+    e.textContent = I18N.L('계정을 선택하면 훈련할 수 있어요.', 'Pick an account to train weapons.');
+    list.appendChild(e);
+    return;
+  }
+  const money = Math.max(0, Math.round(Number(acc.money) || 0));
+  const frags = fragCount(acc);
+  const ids = wupWeaponIds(acc);
+  if (!ids.length) {
+    const e = document.createElement('div'); e.className = 'lbEmpty';
+    e.textContent = I18N.L('보유한 무기가 없어요. 상점에서 무기를 먼저 사세요.', 'You own no weapons yet. Buy one in the shop.');
+    list.appendChild(e);
+    return;
+  }
+  const r1 = (n) => (Math.round(Number(n) * 10) / 10).toString();
+  ids.forEach((id) => {
+    const w = weaponById(id);
+    const lv = wupLevel(acc, id);
+    const max = lv >= WUP_MAX;
+    const m = wupMul(lv), mNext = wupMul(Math.min(WUP_MAX, lv + 1));
+    const row = document.createElement('div');
+    row.className = 'wuRow' + (max ? ' max' : '') + (acc.equipped === id ? ' eq' : '');
+    const head = document.createElement('div');
+    head.className = 'wuRowTop';
+    const nm = document.createElement('div');
+    nm.className = 'wuName';
+    const ico = document.createElement('span');
+    try { ico.innerHTML = weaponIconSVG(id); } catch (e) {}
+    const nmTx = document.createElement('span');
+    nmTx.textContent = I18N.L(w.name, weaponEn(id) || w.name);
+    nm.appendChild(ico); nm.appendChild(nmTx);
+    if (acc.equipped === id) {
+      const eq = document.createElement('b'); eq.className = 'wuEq'; eq.textContent = I18N.L('장착', 'EQUIPPED');
+      nm.appendChild(eq);
+    }
+    const lvB = document.createElement('b');
+    lvB.className = 'wuLv' + (max ? ' max' : '');
+    const tier = wupTier(lv);
+    lvB.textContent = max ? 'MAX' : ('LV.' + lv + ' · ' + I18N.L(tier.ko, tier.en));
+    head.appendChild(nm); head.appendChild(lvB);
+    row.appendChild(head);
+    const stats = document.createElement('div');
+    stats.className = 'wuStats';
+    const chip = (text, up) => {
+      const s = document.createElement('span');
+      s.className = 'wuStat' + (up ? ' up' : '');
+      s.textContent = text;
+      return s;
+    };
+    const dmgNow = r1(w.dmg * m.dmg), dmgNext = r1(w.dmg * mNext.dmg);
+    stats.appendChild(chip(I18N.L('공격력 ', 'DMG ') + dmgNow + (max ? '' : ' → ' + dmgNext), dmgNow !== dmgNext));
+    const rpmNow = Math.round(w.rpm * m.rpm), rpmNext = Math.round(w.rpm * mNext.rpm);
+    stats.appendChild(chip(I18N.L('연사 ', 'RPM ') + rpmNow + (max ? '' : ' → ' + rpmNext), rpmNow !== rpmNext));
+    const magNow = Math.round(w.mag * m.mag), magNext = Math.round(w.mag * mNext.mag);
+    stats.appendChild(chip(I18N.L('탄창 ', 'MAG ') + magNow + (max ? '' : ' → ' + magNext), magNow !== magNext));
+    const rlNow = (Math.round(w.reload * m.reload * 100) / 100) + 's', rlNext = (Math.round(w.reload * mNext.reload * 100) / 100) + 's';
+    stats.appendChild(chip(I18N.L('재장전 ', 'RELOAD ') + rlNow + (max ? '' : ' → ' + rlNext), rlNow !== rlNext));
+    if ((w.pellets || 1) > 1) stats.appendChild(chip(I18N.L('산탄 ', 'Pellets ') + (w.pellets || 1)));
+    row.appendChild(stats);
+    const foot = document.createElement('div');
+    foot.className = 'wuRowFoot';
+    if (max) {
+      const c = document.createElement('div');
+      c.className = 'wuCost';
+      c.textContent = I18N.L('최대 레벨이에요.', 'Max level reached.');
+      foot.appendChild(c);
+    } else {
+      const cc = wupCostCoins(lv), cf = wupCostFrag(lv);
+      const ok = money >= cc && frags >= cf;
+      const cost = document.createElement('div');
+      cost.className = 'wuCost' + (ok ? '' : ' bad');
+      cost.textContent = I18N.L('비용 ', 'Cost ') + '₵ ' + fmt(cc);
+      const u = document.createElement('u');
+      u.textContent = ' · ❖ ' + cf;
+      cost.appendChild(u);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wuGo';
+      btn.textContent = I18N.L('훈련', 'TRAIN');
+      btn.disabled = !ok;
+      btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); wupTrain(id); });
+      foot.appendChild(cost); foot.appendChild(btn);
+    }
+    row.appendChild(foot);
+    list.appendChild(row);
+  });
+}
+function bindWupUI() {
+  const hb = $('#homeWupBtn'); if (hb) hb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWup(); });
+  const lb2 = $('#wupBtn'); if (lb2) lb2.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWup(); });
+  const x1 = $('#wuClose'); if (x1) x1.addEventListener('click', closeWup);
+  const x2 = $('#wuClose2'); if (x2) x2.addEventListener('click', closeWup);
+  const box = $('#wup');
+  if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeWup(); });
+}
+
 /* ---------------- BOOT ---------------- */
 function boot() {
   I18N.init();
@@ -38219,6 +39120,7 @@ function boot() {
   bindPoseUI();
   bindClosetUI();
   try { bindAdminAccUI(); } catch (e) { console.warn('[admin]', e); }
+  try { bindLeadUI(); bindWupUI(); } catch (e) { console.warn('[v743]', e); }
   bindKillFxUI();
   setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
@@ -38298,7 +39200,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.42',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.43',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -39243,7 +40145,7 @@ window.__fps = {
   tutorialStep(n) { TUT.step = Math.max(0, Math.min(TUT_STEPS.length - 1, n | 0)); renderTut(); return TUT.step; },
   tutorialTick() { tutUpdate(); return TUT.step; },
   lobbySlide() { return lobbySlide(); },
-  trainSet(w) { const ok = setTrainWeapon(w); TRAIN.ammo = weaponById(TRAIN.weapon || 'ar').mag; TRAIN.burstLeft = 0; TRAIN.fireLatch = false; return { w: TRAIN.weapon, ammo: TRAIN.ammo }; },
+  trainSet(w) { const ok = setTrainWeapon(w); TRAIN.ammo = trainedWeapon(TRAIN.weapon || 'ar').mag; TRAIN.burstLeft = 0; TRAIN.fireLatch = false; return { w: TRAIN.weapon, ammo: TRAIN.ammo }; },
   trainFireFlag(on) { TRAIN.firing = !!on; if (!on) TRAIN.fireLatch = false; return { ammo: TRAIN.ammo, shots: TRAIN.shots, burst: TRAIN.burstLeft }; },
   fireFlag(on, weaponId) {
     if (weaponId) { G.weapon = weaponById(weaponId); G.ammo = G.weapon.mag; G.burstLeft = 0; G.fireConsumed = false; }
@@ -39252,7 +40154,7 @@ window.__fps = {
   },
   trainHoldFire(sec) { TRAIN.firing = true; const dt = 1 / 60; let left = Math.min(sec || 1, 10); while (left > 0) { updateTraining(dt); left -= dt; } TRAIN.firing = false; updateTraining(dt); return { ammo: TRAIN.ammo, hits: TRAIN.hits, shots: TRAIN.shots }; },
   trainReload() { trainReload(); updateTrainingHud(); return { reloadT: TRAIN.reloadT, reloads: TUT.reloads }; },
-  trainBreak(n) { let k = 0; TRAIN.targets.forEach((tg) => { if (k < (n || 1) && tg.alive) { trainBreakTarget(tg, new THREE.Vector3(tg.pos.x, tg.pos.y, tg.pos.z), weaponById(TRAIN.weapon || 'ar')); k++; } }); return { hits: TRAIN.hits, alive: TRAIN.targets.filter((t) => t.alive).length }; },
+  trainBreak(n) { let k = 0; TRAIN.targets.forEach((tg) => { if (k < (n || 1) && tg.alive) { trainBreakTarget(tg, new THREE.Vector3(tg.pos.x, tg.pos.y, tg.pos.z), trainedWeapon(TRAIN.weapon || 'ar')); k++; } }); return { hits: TRAIN.hits, alive: TRAIN.targets.filter((t) => t.alive).length }; },
   tickN(sec) { const dt = 1 / 60; let left = Math.min(sec || 0.2, 10); while (left > 0) { updateGame(dt); left -= dt; } return { phase: G.phase, slide: (G.slideT || 0) > 0, slideT: +(G.slideT || 0).toFixed(2), slideK: +(G.slideK || 0).toFixed(2), pos: [+G.player.pos.x.toFixed(2), +G.player.pos.z.toFixed(2)] }; },
   fireHold(sec, weaponId) { if (weaponId) { G.weapon = weaponById(weaponId); G.ammo = G.weapon.mag; G.burstLeft = 0; G.fireConsumed = false; } G.nextShot = 0; G.input.fire = true; const dt = 1 / 60; let left = Math.min(sec || 1, 10); while (left > 0) { updateGame(dt); left -= dt; } G.input.fire = false; G.fireConsumed = false; return { ammo: G.ammo, weapon: G.weapon.id, shots: G.shots }; },
   missionBoard() {
@@ -40501,7 +41403,7 @@ window.__fps = {
   sovReloadStart() { startReload(); return { reloading: G.reloading, k: +(G.reloadT / G.weapon.reload).toFixed(3) }; },
   trainReloadStart() { trainReload(); return { reloadT: +TRAIN.reloadT.toFixed(2) }; },
   trainSettle(k, frames) {
-    const w = weaponById(TRAIN.weapon || 'ar');
+    const w = trainedWeapon(TRAIN.weapon || 'ar');
     TRAIN.reloadHold = clamp(k, 0, 0.985);
     TRAIN.reloadT = Math.max(0.0001, (1 - TRAIN.reloadHold) * (w.reload || 1));
     const n = frames || 90;
@@ -40847,6 +41749,69 @@ window.__fps = {
     lang() { return I18N.lang; },
     setLang(l) { I18N.setLang(l); },
     inbox() { return loadFeedbackInbox(true); }
+  },
+  /* ---- v7.43 검증용: 순위표 · 총 훈련 · 스토리 보상 · 5-5 난이도 · 리뷰 탭 ---- */
+  v743: {
+    lbOpen(board) { return openLeaderboard(board); },
+    lbClose() { return closeLeaderboard(); },
+    lbBoard(b) { LBD.board = b || 'story'; LBD.data = null; lbFetch(true); return LBD.board; },
+    lbState() {
+      return {
+        open: LBD.open, board: LBD.board, loading: LBD.loading, err: LBD.err,
+        total: LBD.data ? LBD.data.total : null,
+        rows: Array.from(document.querySelectorAll('#lbList .lbRow')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+        me: LBD.data ? LBD.data.me : null, meAdmin: LBD.data ? !!LBD.data.meAdmin : null,
+        myRow: (document.querySelector('#lbMyRow') || {}).textContent ? document.querySelector('#lbMyRow').textContent.replace(/\s+/g, ' ').trim() : ''
+      };
+    },
+    wupOpen() { return openWup(); },
+    wupClose() { return closeWup(); },
+    wupState() {
+      const acc = currentAccount();
+      return {
+        open: WU.open, money: acc ? acc.money : null, frags: fragCount(acc), total: wupTotalLevel(acc),
+        levels: (acc && acc.wlv) ? Object.assign({}, acc.wlv) : {},
+        rows: Array.from(document.querySelectorAll('#wuList .wuRow')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+        msg: (document.querySelector('#wuMsg') || {}).textContent || ''
+      };
+    },
+    wupTrain(id) { return wupTrain(id || 'ar'); },
+    frags(n) { const a = currentAccount(); if (!a) return null; a.frags = Math.max(0, Math.round(Number(n) || 0)); saveDB(); if (WU.open) wupRender(); return a.frags; },
+    trained(id) { const w = trainedWeapon(id || 'ar'); return { id: w.id, wlv: w.wlv || 0, dmg: w.dmg, rpm: w.rpm, mag: w.mag, reload: w.reload, spread: w.spread, carried: G.weapon ? G.weapon.id : null, carriedDmg: G.weapon ? G.weapon.dmg : null, carriedMag: G.weapon ? G.weapon.mag : null }; },
+    base(id) { const w = weaponById(id || 'ar'); return { id: w.id, dmg: w.dmg, rpm: w.rpm, mag: w.mag, reload: w.reload, spread: w.spread }; },
+    plan(p, s) { const pl = storyPlan(p | 0, s | 0); return { boss: pl.boss, total: pl.total, waves: pl.waves.length, escorts: pl.waves[0] ? pl.waves[0].count : 0 }; },
+    nerf(p, s) { return storyBossNerf(p | 0, s | 0); },
+    bossNerf() { return window.__bossNerf || null; },
+    boss() { const b = G.enemies.find((e) => e.alive && e.boss); return b ? { name: b.name, hp: Math.round(b.hp), max: Math.round(b.maxHp), dmg: +b.dmg.toFixed(2), cdK: b.cdK || 1, projSpeedK: b.projSpeedK || 1, nerfed: !!b.nerfed, p2: !!b.p2 } : null; },
+    rewards(p, s) { return storyClearRewards(currentAccount(), p | 0, s | 0); },
+    rewardCard() {
+      const box = document.querySelector('#seRewards');
+      return {
+        visible: !!box && !box.classList.contains('hidden'),
+        rows: Array.from(document.querySelectorAll('#seRewList .seRewItem')).map((r) => r.textContent),
+        total: (document.querySelector('#seRewTotal') || {}).textContent || '',
+        lastRewards: G.lastResult ? (G.lastResult.rewards || null) : null
+      };
+    },
+    fbTab(t) { return fbTabSet(t === 'list' ? 'list' : 'write', true); },
+    fbTabState() {
+      const w = document.querySelector('#fbWritePane'), l = document.querySelector('#fbListPane');
+      return { tab: FB.tab, write: !!w && !w.classList.contains('hidden'), list: !!l && !l.classList.contains('hidden') };
+    },
+    reviews() {
+      return {
+        loading: FBR.loading, err: FBR.err, n: FBR.items ? FBR.items.length : null,
+        avg: +(FBR.avg || 0).toFixed(2), total: FBR.total,
+        cards: Array.from(document.querySelectorAll('#fbRevList .fbItem')).map((c) => c.textContent.replace(/\s+/g, ' ').trim()),
+        summary: (document.querySelector('#fbRevSummary') || {}).textContent || ''
+      };
+    },
+    reviewsLoad() { return fbLoadReviews(true); },
+    typing() {
+      const a = document.activeElement;
+      return { active: (a && (a.id || a.tagName)) || '', typing: typingNow() };
+    },
+    keys() { return { jump: !!G.input.jump, down: Object.keys(keys || {}).filter((k) => keys[k]) }; }
   },
   /* ---- v7 매치 발판 · 설정 화면 검증용 ---- */
   pads() {
