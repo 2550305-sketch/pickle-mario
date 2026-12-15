@@ -446,6 +446,18 @@ export class Prologue {
     cin.duration = cin.elapsed + Math.max(0.2, dur);
   }
 
+  // a camera that walks a curve of keyframes (positions and look targets), so a
+  // shot can swing across a hall or drift down a window without a hard cut
+  pathShot(keys, looks, dur, tension = 0.4) {
+    const cin = this.game.cinematic;
+    const path = new THREE.CatmullRomCurve3(
+      keys.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', tension);
+    const aim = new THREE.CatmullRomCurve3(
+      looks.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', tension);
+    cin.shot = { at: (k) => ({ pos: path.getPoint(k), look: aim.getPoint(k) }) };
+    cin.duration = cin.elapsed + Math.max(0.2, dur);
+  }
+
   // ---------------------------------------------------------------- stage 1
   startStage1() {
     const g = this.game;
@@ -538,19 +550,40 @@ export class Prologue {
     };
     cin.begin({ hint: t('cine.skip') });
     cin._finish = openModal;
-    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, th.z);
-    const gy = this.field.sample(th.x, th.z);
-    // from the mage's shoulder, drifting up the dais to the king's face
-    const from = v3(px - 3.2, this.field.sample(px, pz) + 4.4, pz + 5.0);
-    const to = v3(px - 1.4, gy + 4.6, pz - 1.0);
-    const look = v3(kingLook.x, kingLook.y - 2.2, kingLook.z);
-    const lookTo = v3(kingLook.x, kingLook.y - 0.1, kingLook.z);
-    this.shot(from, to, look, lookTo, 14.0);
+    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, this.field.sample(th.x, th.z) + 2, th.z);
+    const face = v3(kingLook.x, kingLook.y - 0.1, kingLook.z);
+    // The audience is three looks on the same beat: the king in his hall over
+    // the mage's shoulder, then the tall windows of the south wall — and the
+    // village far below them — then the slow push in to the king's face.
+    this.pathShot(
+      [[th.x + 3.8, kingLook.y - 0.5, th.z + 9.6], [th.x + 2.8, kingLook.y - 0.5, th.z + 8.4]],
+      [[th.x + 0.4, kingLook.y - 0.4, th.z], [th.x + 0.2, kingLook.y - 0.2, th.z]],
+      3.4
+    );
+    const village = this.palace && this.palace.villageView ? this.palace.villageView : PLACES.market;
+    const vy = this.field.sample(village.x, village.z);
+    const pf = this.palace ? this.palace.floorY : this.field.sample(th.x, th.z);
+    cin.cue(3.4, () => {
+      // out on the terrace: over the balustrade and down onto the village
+      const tx2 = PLACES.palace.x - 11.5, tz2 = PLACES.palace.z + 10.2;
+      this.pathShot(
+        [[tx2, pf + 3.2, tz2], [tx2 + 0.4, pf + 3.15, tz2 - 0.8]],
+        [[village.x, vy + 2.2, village.z - 4], [village.x - 1, vy + 1.6, village.z - 2]],
+        3.6
+      );
+    });
+    cin.cue(7.0, () => {
+      this.pathShot(
+        [[th.x + 3.6, kingLook.y - 0.4, th.z + 4.6], [th.x + 1.8, kingLook.y - 0.2, th.z + 2.0]],
+        [[th.x + 0.2, kingLook.y - 0.5, th.z], [th.x, face.y, face.z]],
+        7.2
+      );
+    });
     const lines = ['prologue.king.line1', 'prologue.king.line2', 'prologue.king.line3', 'prologue.king.line4'];
     g.ui.setSpeaker(t('prologue.king.name'), t('prologue.king.title'));
     cin.caption(t(lines[0]), t('prologue.king.name'));
-    for (let i = 1; i < lines.length; i++) cin.cue(i * 3, () => cin.caption(t(lines[i]), t('prologue.king.name')));
-    cin.cue(lines.length * 3 + 0.4, openModal);
+    for (let i = 1; i < lines.length; i++) cin.cue([0, 3.5, 7.1, 10.3][i], () => cin.caption(t(lines[i]), t('prologue.king.name')));
+    cin.cue(14.4, openModal);
   }
 
   openHeroModal() {
@@ -619,8 +652,8 @@ export class Prologue {
     const gy = this.field.sample(th.x, th.z);
     const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, gy + 2, th.z);
     this.shot(
-      v3(th.x + 3.2, gy + 3.2, th.z + 4.6), v3(th.x + 1.6, gy + 3.0, th.z + 3.4),
-      v3(kingLook.x, kingLook.y - 0.4, kingLook.z), v3(kingLook.x, kingLook.y - 0.2, kingLook.z),
+      v3(th.x + 3.8, gy + 5.0, th.z + 5.6), v3(th.x + 2.2, gy + 4.6, th.z + 4.2),
+      v3(kingLook.x - 0.1, kingLook.y - 0.5, kingLook.z), v3(kingLook.x, kingLook.y - 0.2, kingLook.z),
       5.2
     );
     cin.caption(t('prologue.king.bless1', { name: this.heroName }), t('prologue.king.name'));
@@ -680,12 +713,29 @@ export class Prologue {
     };
     const gy = this.field.sample(px, pz);
     const mk = PLACES.market;
-    // up over the shoulder, then across the burning roofs
-    const from = v3(px - 4.5, gy + 5.2, pz + 7.5);
-    const to = v3(px - 2.0, gy + 7.4, pz + 4.0);
-    const look = v3(mk.x, this.field.sample(mk.x, mk.z) + 2.0, mk.z);
-    const lookTo = v3(mk.x, this.field.sample(mk.x, mk.z) + 6.0, mk.z);
-    this.shot(from, to, look, lookTo, 13.0);
+    const mkY = this.field.sample(mk.x, mk.z);
+    const th = this.palace ? this.palace.throne : { x: PLACES.palace.x, z: PLACES.palace.z - 7 };
+    const pf = this.palace ? this.palace.floorY : gy;
+    // the first look is from inside the hall: the village catches fire below the
+    // tall windows while the king's palace still stands; then the mage, already
+    // out in the yard, watches it burn
+    // the first look is from the terrace: over the balustrade the village below
+    // catches fire while the king's palace still stands; then the mage, already
+    // out in the yard, watches it burn
+    const tvx = PLACES.palace.x - 11.5, tvz = PLACES.palace.z + 10.2;
+    this.pathShot(
+      [[tvx, pf + 3.2, tvz], [tvx + 0.4, pf + 3.15, tvz - 0.8]],
+      [[mk.x, mkY + 2.4, mk.z - 4], [mk.x - 1, mkY + 1.6, mk.z - 2]],
+      5.2
+    );
+    cin.cue(5.2, () => {
+      // and then the mage himself, out on the stair, with the village burning
+      this.pathShot(
+        [[px - 0.2, pf + 2.3, pz - 4.4], [px + 0.4, pf + 2.6, pz - 2.8]],
+        [[mk.x + 5, mkY + 1.4, mk.z - 4], [mk.x + 3, mkY + 1.2, mk.z - 2]],
+        6.6
+      );
+    });
     cin.caption(t('prologue.raid.caption1'), t('prologue.stage3.name'));
     cin.cue(0.90, () => { if (this.veil) this.veil.style.opacity = '0.78'; });
     cin.cue(1.40, igniteNext);
@@ -702,7 +752,7 @@ export class Prologue {
       if (this.village) this.village.fell(3);
     });
     cin.cue(7.80, () => cin.caption(t('prologue.raid.caption4'), t('prologue.stage3.name')));
-    cin.cue(9.40, finish);
+    cin.cue(10.60, finish);
     // the dark bolts that start the fires: embers thrown over the roofs
     for (let i = 0; i < 10; i++) {
       cin.cue(0.90 + i * 0.62, () => {
@@ -866,11 +916,11 @@ export class Prologue {
     };
     const yard = PLACES.palace;
     const gy = this.field.sample(yard.x, yard.z);
-    // the hall from outside, then the road away
-    const from = v3(yard.x + 16, gy + 9, yard.z + 26);
-    const to = v3(yard.x + 12, gy + 11, yard.z + 34);
-    const look = v3(yard.x, gy + 4, yard.z);
-    const lookTo = v3(yard.x, gy + 3, yard.z);
+    // the palace from outside — its towers and its tall windows — and the road away
+    const from = v3(yard.x + 21, gy + 15, yard.z + 31);
+    const to = v3(yard.x + 15, gy + 17, yard.z + 41);
+    const look = v3(yard.x - 1, gy + 11, yard.z - 2);
+    const lookTo = v3(yard.x - 1, gy + 8, yard.z - 2);
     this.shot(from, to, look, lookTo, 11.0);
     cin.caption(t('prologue.stage4.caption1'), t('prologue.stage4.name'));
     cin.cue(3.20, () => cin.caption(t('prologue.stage4.caption2'), t('prologue.stage4.name')));
@@ -973,7 +1023,7 @@ export class Prologue {
       this.wasDown = false;
       g.hp = g.hpMax;
       g.ui.setHp(g.hp, g.hpMax);
-      this.place(PLACES.palace.x + 2, PLACES.palace.z + 16, Math.PI);
+      this.place(PLACES.palace.x + 7, PLACES.palace.z + 16, Math.PI);
       g.ui.hint(t('prologue.raid.down'), 3600);
     }
   }
