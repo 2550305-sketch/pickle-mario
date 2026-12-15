@@ -31,6 +31,15 @@
     background:linear-gradient(115deg, rgba(198,164,110,.55), rgba(160,130,84,.35) 45%, rgba(120,96,60,.5));
     mix-blend-mode:screen;filter:blur(1px);}
 
+  /* the raid: the sky over the village turns to blood */
+  #raidVeil{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity 2.4s ease;
+    background:
+      radial-gradient(120% 90% at 50% 10%, rgba(150,22,10,.62) 0%, rgba(96,12,8,.52) 38%, rgba(30,4,6,.72) 100%);
+    mix-blend-mode:multiply;}
+  #raidVeil::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(90% 70% at 50% 88%, rgba(255,120,40,.30), transparent 70%);
+    mix-blend-mode:screen;}
+
   /* ------------ letterbox / cutscene ------------ */
   .letter{position:fixed;left:0;right:0;height:13.5vh;background:#05050a;z-index:70;pointer-events:none;
     transition:transform .62s cubic-bezier(.4,0,.2,1);}
@@ -212,6 +221,9 @@
   .regionBox b{font-size:12.5px;letter-spacing:.14em;color:#f2dcb2;font-weight:600;}
   .regionBox span{font-size:10.5px;letter-spacing:.04em;color:#a99a84;}
   .regionBox.flash{animation:regionFlash 1.1s ease-out;}
+  .heroBox{padding:6px 12px;border-radius:3px;display:flex;flex-direction:column;gap:1px;}
+  .heroBox b{font-size:12.5px;letter-spacing:.10em;color:#f6e3bc;font-weight:600;}
+  .heroBox span{font-size:10px;letter-spacing:.16em;color:#c9a35c;}
   @keyframes regionFlash{0%{border-color:rgba(255,200,120,.9);box-shadow:0 0 26px rgba(255,170,80,.35);}100%{border-color:rgba(201,163,92,.22);box-shadow:none;}}
   /* vitals: the keeper's own breath and what the road has paid him */
   .vitals{padding:7px 12px 8px;border-radius:3px;display:flex;flex-direction:column;gap:6px;min-width:168px;}
@@ -396,6 +408,9 @@
   .qEmpty .dm{display:block;font-size:16px;opacity:.45;margin-bottom:8px;}
   .qHint{padding:8px 18px;border-top:1px solid rgba(201,163,92,.1);font-size:10px;letter-spacing:.12em;color:#6d6459;}
 
+  .qDetail .heroTag{display:inline-block;margin:8px 0 2px;padding:3px 9px;border:1px solid rgba(201,163,92,.3);
+    font-size:10.5px;letter-spacing:.12em;color:#e2c68e;}
+
   /* quest tracker */
   #tracker{position:absolute;right:calc(18px + var(--sr));top:41%;width:236px;padding:9px 12px;
     border-left:2px solid rgba(201,163,92,.55);pointer-events:none;
@@ -405,6 +420,68 @@
   #tracker .o{font-size:11.5px;line-height:1.55;color:#b3a696;}
   #tracker .o b{color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;}
   #tracker .o.done{color:#8d8172;}
+
+  /* prologue stage panel: the four lessons, on the right of the HUD */
+  #stageBox{position:absolute;right:calc(18px + var(--sr));top:41%;width:246px;padding:9px 12px;
+    border-left:2px solid rgba(255,150,70,.6);pointer-events:none;
+    background:linear-gradient(90deg, rgba(16,10,10,.62), rgba(10,10,14,.05));}
+  #stageBox .k{font-size:9.5px;letter-spacing:.24em;color:#e0a35c;}
+  #stageBox .t{margin:4px 0 6px;font-size:13px;letter-spacing:.04em;color:#f2ddba;font-weight:600;}
+  #stageBox .o{font-size:11.5px;line-height:1.6;color:#c5b39c;}
+  #stageBox .n{float:right;font-variant-numeric:tabular-nums;font-size:11px;color:#f0d29a;}
+  body.cine #stageBox,body.cine #tracker,body.cine #heroBox{opacity:0;}
+
+  /* ------------ the hero card: name and element, in the gothic frame ------------ */
+  #heroModal{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;
+    padding:18px;background:radial-gradient(circle at 50% 44%, rgba(10,7,8,.55), rgba(4,4,8,.86));
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+  #heroCard{position:relative;width:min(560px,94vw);max-height:90vh;overflow:auto;padding:26px 26px 20px;
+    background:linear-gradient(180deg, rgba(29,23,22,.985), rgba(13,11,14,.99));
+    border:1px solid rgba(201,163,92,.42);
+    box-shadow:0 30px 90px rgba(0,0,0,.75), inset 0 0 90px rgba(120,60,20,.16);
+    clip-path:polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);}
+  #heroCard::before,#heroCard::after{content:"";position:absolute;left:16px;right:16px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(201,163,92,.55),transparent);}
+  #heroCard::before{top:9px;} #heroCard::after{bottom:9px;}
+  #heroCard h2{margin:2px 0 4px;text-align:center;font-family:var(--serif);font-size:20px;font-weight:600;
+    letter-spacing:.26em;color:#f4e2bc;text-shadow:0 0 26px rgba(255,150,60,.28);}
+  #heroCard .hs{text-align:center;font-size:11px;letter-spacing:.14em;color:#a4937b;line-height:1.7;margin-bottom:16px;}
+  #heroCard .who{margin:0 auto 14px;text-align:center;font-size:11px;letter-spacing:.3em;color:var(--gold);}
+  #heroCard .who span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.16em;color:#7d7264;}
+  .hmLb{display:block;font-size:10.5px;letter-spacing:.2em;color:#c9a35c;margin:12px 0 6px;}
+  #heroName{width:100%;padding:11px 13px;background:rgba(6,5,8,.72);color:#f6e8cd;
+    border:1px solid rgba(201,163,92,.38);border-radius:2px;font-family:var(--serif);font-size:16px;
+    letter-spacing:.06em;text-align:center;outline:none;}
+  #heroName:focus{border-color:rgba(240,210,154,.8);box-shadow:0 0 24px rgba(255,150,60,.18);}
+  #heroName::placeholder{color:#6d6459;letter-spacing:.18em;font-size:13px;}
+  #heroEls{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:2px;}
+  .hmEl{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 8px;cursor:pointer;
+    background:linear-gradient(180deg, rgba(30,23,20,.8), rgba(14,11,12,.85));
+    border:1px solid rgba(201,163,92,.24);border-radius:2px;color:#c9bca6;transition:.18s;}
+  .hmEl .g{font-size:19px;line-height:1;filter:drop-shadow(0 0 8px rgba(255,140,50,.4));}
+  .hmEl .n{font-size:11.5px;letter-spacing:.1em;}
+  .hmEl .d{font-size:9px;letter-spacing:.02em;color:#857a6b;line-height:1.4;text-align:center;}
+  .hmEl:hover{border-color:rgba(201,163,92,.6);color:#f6e8cd;}
+  .hmEl.on{border-color:rgba(240,210,154,.9);color:#fff3d8;background:linear-gradient(180deg, rgba(74,44,18,.9), rgba(24,16,12,.92));
+    box-shadow:0 0 26px rgba(255,150,60,.28), inset 0 0 24px rgba(255,150,60,.10);}
+  .hmEl.on .d{color:#c2a986;}
+  #heroNote{margin:12px 0 4px;min-height:34px;font-size:11.5px;line-height:1.75;letter-spacing:.02em;color:#b3a38c;
+    border-left:1px solid rgba(201,163,92,.35);padding-left:10px;}
+  #heroConfirm{margin-top:14px;width:100%;padding:13px;cursor:pointer;font-family:var(--serif);font-size:14px;
+    letter-spacing:.26em;color:#f6e4bd;border:1px solid rgba(201,163,92,.6);border-radius:2px;
+    background:linear-gradient(180deg, rgba(74,44,18,.9), rgba(26,17,12,.92));transition:.2s;}
+  #heroConfirm:hover{color:#fff6e2;box-shadow:0 0 32px rgba(255,150,60,.3);}
+  #heroCard .hint{margin-top:9px;text-align:center;font-size:9.5px;letter-spacing:.14em;color:#6d6459;}
+  @media (max-width:520px), (max-height:520px){
+    #heroCard{padding:18px 16px 14px;}
+    #heroCard h2{font-size:17px;}
+    #heroCard .hs{margin-bottom:10px;font-size:10px;}
+    #heroEls{grid-template-columns:repeat(2,1fr);gap:6px;}
+    .hmEl{padding:8px 4px 6px;}
+    .hmEl .d{display:none;}
+    #heroName{padding:9px 11px;font-size:15px;}
+    #heroConfirm{padding:11px;}
+  }
 
   /* unlock toast, above even the letterbox */
   #toast{position:fixed;left:50%;top:24%;transform:translate(-50%,6px);z-index:72;text-align:center;
@@ -457,6 +534,7 @@
     <div class="topLeft">
       <div class="fpsbox panel" id="perfBox"><span id="fpsTxt">—</span> · <b id="qTxt">보통</b></div>
       <div class="regionBox panel" id="regionBox"><b id="regionName">아르덴 들판</b><span id="regionTrait">시야가 트이고 안전하다</span></div>
+      <div class="heroBox panel hidden" id="heroBox"><b id="heroNameTxt">—</b><span id="heroElTxt">마술사</span></div>
       <div class="vitals panel" id="vitals">
         <div class="hpRow"><span class="lb">생명</span><div class="hpBar"><i id="hpFill"></i></div></div>
         <div class="purse"><span>🪙</span><b id="coinTxt">0</b><span class="sep"></span><span>✦</span><b id="shardTxt">0</b></div>
@@ -488,6 +566,11 @@
     <div class="t"></div>
     <div class="o"></div>
   </div>
+  <div id="stageBox" class="hidden">
+    <div class="k"></div>
+    <div class="t"></div>
+    <div class="o"></div>
+  </div>
   <div id="prompt"></div>
 </div>
 
@@ -504,6 +587,7 @@
 
 <div id="hint" class="hidden"></div>
 <div id="storm"></div>
+<div id="raidVeil"></div>
 <div id="flash"></div>
 <div id="dmgVignette"></div>
 <div id="hurtDir"><i></i></div>
@@ -547,12 +631,14 @@
         <button data-l="en">English</button>
         <button data-l="zh">中文</button>
       </div></div>
+    <div class="row"><div class="lbl" id="prologueLb">프롤로그<span class="sub" id="prologueSub">왕궁행부터 다시 본다</span></div>
+      <button class="seg" id="prologueReplay" type="button">다시 보기</button></div>
     <button id="setClose">돌아가기</button>
   </div>
 </div>
 
 <div id="dialog" class="hidden">
-  <div class="who">아셀 <span>잿불의 마지막 수호자</span></div>
+  <div class="who" id="dlgWho">아셀 <span>잿불의 마지막 수호자</span></div>
   <div class="say" id="dlgSay"></div>
   <div class="opts" id="dlgOpts"></div>
   <div class="hint">ESC 닫기</div>
@@ -592,6 +678,26 @@
     <div id="mapInfo" class="hidden"><b class="it"></b><span class="is"></span><span class="im"></span></div>
     <div id="mapHint">M 닫기 · 드래그 이동 · 휠 확대</div>
     <div id="mapClose">✕</div>
+  </div>
+</div>
+
+<div id="heroModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="heroTitle">
+  <div id="heroCard">
+    <h2 id="heroTitle">이름과 속성</h2>
+    <div class="who" id="heroWho">아르덴의 왕<span>잿더미 위의 왕좌</span></div>
+    <div class="hs" id="heroSub">왕이 묻는다 — 이름과, 다룰 마법의 속성</div>
+    <label class="hmLb" for="heroName" id="heroNameLb">이름</label>
+    <input id="heroName" type="text" maxlength="16" autocomplete="off" placeholder="이름을 적어라" />
+    <div class="hmLb" id="heroElLb">마법 속성</div>
+    <div id="heroEls">
+      <button class="hmEl on" type="button" data-el="fire"><span class="g">🔥</span><span class="n">화염</span><span class="d">타오르는 불꽃</span></button>
+      <button class="hmEl" type="button" data-el="frost"><span class="g">❄</span><span class="n">서리</span><span class="d">얼어붙는 숨결</span></button>
+      <button class="hmEl" type="button" data-el="wind"><span class="g">🍃</span><span class="n">바람</span><span class="d">가르는 바람</span></button>
+      <button class="hmEl" type="button" data-el="earth"><span class="g">⛰</span><span class="n">대지</span><span class="d">무거운 대지</span></button>
+    </div>
+    <div id="heroNote"></div>
+    <button id="heroConfirm" type="button">서약을 새기다</button>
+    <div class="hint" id="heroHint">이름과 속성은 저장되어 모험 내내 따라온다</div>
   </div>
 </div>
 

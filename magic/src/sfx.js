@@ -98,4 +98,12 @@ export const sfx = {
     if (muted) return;
     try { tone(330, 262, 0.10, 0.02, 0.22, 'triangle'); } catch (e) { /* ignore */ }
   },
+  // a clean two-note bell: a lesson learned, a gate passed, an oath sealed
+  chime(power = 1) {
+    if (muted) return;
+    try {
+      tone(660, 990, 0.10 * power, 0.008, 0.34, 'triangle');
+      setTimeout(() => { try { tone(990, 1320, 0.07 * power, 0.008, 0.42, 'sine'); } catch (e) { /* ignore */ } }, 90);
+    } catch (e) { /* ignore */ }
+  },
 };

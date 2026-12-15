@@ -70,6 +70,25 @@ export class UI {
       toast: document.getElementById('toast'),
       glide: document.getElementById('spellGlide'),
       langSeg: document.getElementById('langSeg'),
+      heroBox: document.getElementById('heroBox'),
+      heroNameTxt: document.getElementById('heroNameTxt'),
+      heroElTxt: document.getElementById('heroElTxt'),
+      stageBox: document.getElementById('stageBox'),
+      prologueLb: document.getElementById('prologueLb'),
+      prologueSub: document.getElementById('prologueSub'),
+      prologueReplay: document.getElementById('prologueReplay'),
+      dlgWho: document.getElementById('dlgWho'),
+      heroModal: document.getElementById('heroModal'),
+      heroTitle: document.getElementById('heroTitle'),
+      heroSub: document.getElementById('heroSub'),
+      heroWho: document.getElementById('heroWho'),
+      heroNameLb: document.getElementById('heroNameLb'),
+      heroName: document.getElementById('heroName'),
+      heroElLb: document.getElementById('heroElLb'),
+      heroEls: document.getElementById('heroEls'),
+      heroNote: document.getElementById('heroNote'),
+      heroConfirm: document.getElementById('heroConfirm'),
+      heroHint: document.getElementById('heroHint'),
     };
     this.handlers = {};
     this._hintTimer = 0;
@@ -85,6 +104,24 @@ export class UI {
     e.startBtn.addEventListener('click', () => this.onStart && this.onStart());
     e.settingsBtn.addEventListener('click', () => this.openSettings());
     if (e.mapBtn) e.mapBtn.addEventListener('click', () => { if (this.onMap) this.onMap(); });
+    if (e.prologueReplay) e.prologueReplay.addEventListener('click', () => {
+      if (this.onPrologueReplay) this.onPrologueReplay();
+    });
+    // the hero card: choose an element, write a name, seal the oath
+    if (e.heroEls) {
+      e.heroEls.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.hmEl');
+        if (!b) return;
+        this.pickElement(b.dataset.el);
+      });
+    }
+    if (e.heroConfirm) e.heroConfirm.addEventListener('click', () => this.confirmHero());
+    if (e.heroName) {
+      e.heroName.addEventListener('keydown', (ev) => {
+        if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { ev.preventDefault(); this.confirmHero(); }
+        ev.stopPropagation();
+      });
+    }
     if (e.questBtn) e.questBtn.addEventListener('click', () => this.toggleQuests());
     if (e.questClose) e.questClose.addEventListener('click', () => this.closeQuests());
     if (e.questTabs) e.questTabs.addEventListener('click', (ev) => {
@@ -199,6 +236,131 @@ export class UI {
     this.applyTracker(this.questSnap);
     this.applyGlideSlot();
     this.refreshTouchLabels();
+    this.applyPrologueLabels();
+    if (this.el.stageBox) this.applyStageLabels();
+    if (this.heroOpen) this.applyHeroLabels();
+  }
+
+  // the settings row that replays the prologue, and the stage panel's kicker
+  applyPrologueLabels() {
+    const e = this.el;
+    if (e.prologueLb) {
+      e.prologueLb.childNodes[0].nodeValue = t('prologue.replay.label');
+      if (e.prologueSub) e.prologueSub.textContent = t('prologue.replay.sub');
+      if (e.prologueReplay) e.prologueReplay.textContent = t('prologue.replay.button');
+    }
+    if (this.stageData) this.renderStage();
+  }
+
+  // ------------------------------------------------------------ hero plate
+  setHero(name, element, tint) {
+    const e = this.el;
+    this.hero = name ? { name, element } : null;
+    if (!e.heroBox) return;
+    if (!name) { e.heroBox.classList.add('hidden'); this.renderQuests(this.questSnap); return; }
+    e.heroBox.classList.remove('hidden');
+    if (e.heroNameTxt) e.heroNameTxt.textContent = name;
+    if (e.heroElTxt) e.heroElTxt.textContent = `${element || ''} ${t('prologue.hud.hero')}`.trim();
+    if (tint !== undefined && e.heroBox.style) {
+      const c = '#' + (tint >>> 0).toString(16).padStart(6, '0');
+      e.heroBox.style.borderColor = c + '88';
+      e.heroBox.style.boxShadow = `inset 0 0 22px ${c}22`;
+    }
+    this.renderQuests(this.questSnap);
+  }
+
+  // ------------------------------------------------------------ stage panel
+  // kept as dictionary keys so a language change re-prints it in place
+  setStagePanel(kickerKey, titleKey, lines, count) {
+    this.stageData = { kickerKey, titleKey, lines: lines || [], count: count || '' };
+    this.renderStage();
+  }
+
+  renderStage() {
+    const b = this.el.stageBox;
+    const d = this.stageData;
+    if (!b || !d) return;
+    b.classList.remove('hidden');
+    b.querySelector('.k').textContent = t(d.kickerKey);
+    b.querySelector('.t').textContent = t(d.titleKey);
+    const body = d.lines.map((l) => `${l.done ? '◆' : '◇'} ${t(l.key)}`).join(' · ');
+    b.querySelector('.o').innerHTML = body + (d.count ? ` <span class="n">${d.count}</span>` : '');
+  }
+
+  applyStageLabels() { this.renderStage(); }
+
+  hideStagePanel() {
+    if (this.el.stageBox) this.el.stageBox.classList.add('hidden');
+  }
+
+  // ------------------------------------------------------------ the hero card
+  openHeroModal(opts = {}) {
+    const e = this.el;
+    if (!e.heroModal) return;
+    this._heroCb = opts.onConfirm || null;
+    this.heroOpen = true;
+    this.heroPick = opts.element || 'fire';
+    if (e.heroName) e.heroName.value = opts.name || '';
+    this.applyHeroLabels();
+    this.pickElement(this.heroPick);
+    e.heroModal.classList.remove('hidden');
+    if (this.onHeroOpen) this.onHeroOpen();
+    setTimeout(() => { try { e.heroName.focus(); } catch (err) { /* ignore */ } }, 120);
+  }
+
+  applyHeroLabels() {
+    const e = this.el;
+    if (!e.heroModal) return;
+    if (e.heroTitle) e.heroTitle.textContent = t('prologue.hero.title');
+    if (e.heroSub) e.heroSub.textContent = t('prologue.hero.sub');
+    if (e.heroWho) e.heroWho.innerHTML = `${t('prologue.king.name')}<span>${t('prologue.king.title')}</span>`;
+    if (e.heroNameLb) e.heroNameLb.textContent = t('prologue.hero.nameLabel');
+    if (e.heroElLb) e.heroElLb.textContent = t('prologue.hero.elementLabel');
+    if (e.heroName) {
+      e.heroName.placeholder = t('prologue.hero.namePlaceholder');
+      e.heroName.setAttribute('aria-label', t('prologue.hero.nameLabel'));
+    }
+    if (e.heroConfirm) e.heroConfirm.textContent = t('prologue.hero.confirm');
+    if (e.heroHint) e.heroHint.textContent = t('prologue.hero.hint');
+    if (e.heroEls) {
+      [...e.heroEls.children].forEach((b) => {
+        const el = b.dataset.el;
+        const n = b.querySelector('.n');
+        const d = b.querySelector('.d');
+        if (n) n.textContent = t(`element.${el}`);
+        if (d) d.textContent = t(`element.${el}.desc`);
+        b.title = t(`element.${el}`);
+      });
+    }
+    this.refreshHeroNote();
+  }
+
+  pickElement(el) {
+    this.heroPick = el;
+    const box = this.el.heroEls;
+    if (box) [...box.children].forEach((b) => b.classList.toggle('on', b.dataset.el === el));
+    this.refreshHeroNote();
+  }
+
+  refreshHeroNote() {
+    const n = this.el.heroNote;
+    if (!n) return;
+    const el = this.heroPick || 'fire';
+    n.textContent = el === 'fire'
+      ? t('prologue.hero.note.fire')
+      : t('prologue.hero.note.other', { el: t(`element.${el}`) });
+  }
+
+  confirmHero() {
+    if (!this.heroOpen) return;
+    const name = (this.el.heroName && this.el.heroName.value || '').trim();
+    const el = this.heroPick || 'fire';
+    const cb = this._heroCb;
+    this._heroCb = null;
+    this.heroOpen = false;
+    if (this.el.heroModal) this.el.heroModal.classList.add('hidden');
+    if (this.onHeroClose) this.onHeroClose();
+    if (cb) cb(name, el);
   }
 
   // ---------------------------------------------------------- quest journal
@@ -274,6 +436,7 @@ export class UI {
     let html = '';
     if (tab === 'main') {
       html += `<div class="ch">${this.chapterLabel(q.chapter)}</div>`;
+      if (this.hero) html += `<div class="heroTag">${this.hero.name} · ${this.hero.element}</div>`;
       html += `<h3>${t(q.titleKey)}<span class="qState ${q.state === 'done' ? 'done' : ''}">${this.stateLabel(q.state)}</span></h3>`;
       html += `<div class="giver">${t('quest.main')}</div>`;
       html += `<div class="sum">${t(q.summaryKey)}</div>`;
@@ -321,6 +484,11 @@ export class UI {
     const count = tr.total > 1 ? ` <b>${tr.count}/${tr.total}</b>` : '';
     o.innerHTML = `◇ ${t(tr.objectiveKey)}${count}`;
     o.classList.remove('done');
+  }
+
+  setPrologueActive(on) {
+    this.prologueActive = !!on;
+    if (on && this.el.tracker) this.el.tracker.classList.add('hidden');
   }
 
   showToast(title, sub, ms = 4200) {
@@ -587,6 +755,12 @@ export class UI {
     this.dialogOpen = false;
   }
   setLine(text) { this.el.dlgSay.textContent = text; }
+  // who is speaking: Asel by default, the king or a villager when the scene says so
+  setSpeaker(name, title) {
+    const w = this.el.dlgWho;
+    if (!w) return;
+    w.innerHTML = `${name || t('npc.asel.name')}<span>${title || ''}</span>`;
+  }
   setOptions(opts, onPick) {
     const box = this.el.dlgOpts;
     box.innerHTML = '';

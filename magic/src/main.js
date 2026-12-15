@@ -28,6 +28,9 @@ import { WindAltar } from './windaltar.js';
 import { initI18n, t, onLocale, setLocale, getLocale } from './i18n.js';
 import { TitleScreen, TITLE_NIGHT } from './title.js';
 import { Bandits } from './bandits.js';
+import { createPalace } from './palace.js';
+import { createVillage } from './village.js';
+import { Prologue } from './prologue.js';
 import { sfx, unlockAudio } from './sfx.js';
 
 const TIERS = {
@@ -267,11 +270,13 @@ class Game {
       // the blast front rolls over the mage: cape and hair take the hit
       if (this.player) this.player.blast(pos, big ? 3.4 : 1.25);
       this.magicHitRunes(pos, big);
+      if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
       sfx.hit(big ? 1.25 : 1);
     };
     // a fireball or meteor that meets a body bursts there, not behind it
-    this.magic.onProjectileHit = (p) => (this.bandits ? this.bandits.onProjectileHit(p) : null);
+    this.magic.onProjectileHit = (p) => (this.prologue && this.prologue.onProjectileHit(p))
+      || (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
     ui.progress(0.92, '지도를 그리는 중…');
     await nextFrame();
@@ -279,6 +284,18 @@ class Game {
     this.map.setQuests(this.quests);
     this.cinematic = new Cinematic(this.ui, this.map, this);
     this.ui.onMapClosed = () => {};
+
+    // the royal seat above the road and the village beneath it: the prologue's stage
+    ui.progress(0.93, '왕좌와 성문을 세우는 중…');
+    await nextFrame();
+    try {
+      this.palace = createPalace(this.scene, field, this.tier);
+      this.village = createVillage(this.scene, field, this.roads, this.tier);
+    } catch (err) {
+      console.warn('palace unavailable', err);
+      this.palace = null;
+      this.village = null;
+    }
 
     ui.progress(0.94, '잔불을 피우는 중…');
     await nextFrame();
@@ -308,6 +325,10 @@ class Game {
       console.warn('bandits unavailable', err);
       this.bandits = null;
     }
+
+    // the prologue drives the world until it is finished, then chapter one does
+    this.prologue = new Prologue(this);
+    if (this.palace && this.village) this.prologue.setPieces(this.palace, this.village);
 
     // ---- input
     this.input = new Input(canvas, {
@@ -457,6 +478,23 @@ class Game {
     ui.onEscape = () => ui.openSettings();
     ui.onTalk = () => this.interact();
     ui.onMap = () => this.toggleMap();
+    ui.onPrologueReplay = () => {
+      if (!this.prologue) return;
+      ui.closeSettings();
+      this.prologue.restart();
+    };
+    ui.onHeroOpen = () => {
+      this.paused = true;
+      if (this.input) this.input.enabled = false;
+      if (this.castQueue) this.castQueue.length = 0;
+    };
+    ui.onHeroClose = () => {
+      this.paused = false;
+      if (this.input) {
+        this.input.enabled = true;
+        this.input.firePressed = this.input.meteorPressed = false;
+      }
+    };
   }
 
   applyTier(name) {
@@ -575,6 +613,8 @@ class Game {
 
   checkDiscovery() {
     if (!this.map || (this.cinematic && this.cinematic.active)) return;
+    // the prologue owns the palace gate: no place-card while it is running
+    if (this.prologue && this.prologue.running) return;
     const p = this.player.pos;
     for (const lm of this.landmarks) {
       if (this.map.found.has(lm.id)) continue;
@@ -650,6 +690,11 @@ class Game {
     this.camRig.target.set(this.player.pos.x, this.player.pos.y + 1.46, this.player.pos.z);
     this.camera.fov = this.camRig.fovBase;
     this.camera.updateProjectionMatrix();
+    // the prologue takes the mage from here: the road to the gate, or the camp
+    if (this.prologue) {
+      this.ui.setPrologueActive(!this.prologue.done);
+      this.prologue.onPlayStart();
+    }
   }
 
   onSettingsClosed() {
@@ -699,8 +744,7 @@ class Game {
   onQuestChange(snap) {
     const ready = !!(snap && snap.ready);
     this.ui.renderQuests(snap);
-    this.ui.applyTracker(snap);
-    this.ui.setGlideState(!!(snap && snap.glide), this.player ? this.player.glideDeployed : false);
+    this.ui.applyTracker(snap);    this.ui.setGlideState(!!(snap && snap.glide), this.player ? this.player.glideDeployed : false);
     if (this.altar) this.altar.setReady(ready || !!(snap && snap.done));
     if (this._prevReady === false && ready && !(snap && snap.done)) {
       this.ui.showToast(t('quest.trialOpen'), t('landmark.altar.name'), 4400);
@@ -984,7 +1028,7 @@ class Game {
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true;
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen;
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -1006,6 +1050,7 @@ class Game {
     });
 
     this.cinematic.update(dt);
+    if (this.prologue) this.prologue.update(dt);
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
     this.updateRoadHint(dt);
@@ -1053,10 +1098,13 @@ class Game {
     this.water.update(dt, this.camera, this.env());
     if (this.post) this.post.exposure = 1.12 + (this.sky.nightMix || 0) * 0.55;
     if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
-    if (this.quests) this.quests.update(dt, this.player);
+    // chapter one only begins to count once the prologue has handed over
+    if (this.quests && !(this.prologue && this.prologue.running)) this.quests.update(dt, this.player);
     if (this.altar) this.altar.update(dt, this.player.pos);
+    if (this.palace) this.palace.update(dt, { time: this.time, lookAt: this.player.pos, lightScale: this.prologue && this.prologue.running ? 0.9 : 1 });
+    if (this.village) this.village.update(dt, { time: this.time });
     this.updateNpcAndTrial(dt);
-    if (this.bandits) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
+    if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
     this.updateVitals(dt);
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
@@ -1169,10 +1217,16 @@ class Game {
     if (m.meteorCooldown > 0) return;
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
-    const target = this.player.pos.clone().addScaledVector(dir.setY(0).normalize(), 20);
+    let target = this.player.pos.clone().addScaledVector(dir.setY(0).normalize(), 20);
+    // the raid tutorial: the sky's fire falls on the apostles, not behind them
+    if (this.prologue && this.prologue.running && this.prologue.stage === 3) {
+      const focus = this.prologue.meteorTarget();
+      if (focus) target = focus.clone();
+    }
     target.y = this.field.sample(target.x, target.z);
     m.castMeteor(target);
     this.player.meteorSeen = true;
+    if (this.prologue) this.prologue.onMeteorCast();
     m.meteorCooldown = 9;
     this.player.castTimer = 0.5;
     this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
@@ -1453,6 +1507,115 @@ window.__magic = {
   },
   questOpen: (tab) => { if (tab) game.ui.questTab = tab; game.ui.openQuests(); },
   questClose: () => game.ui.closeQuests(),
+  // ------------------------------------------------ prologue harness
+  prologue: () => (game.prologue ? game.prologue.snapshot() : null),
+  prologueStart: () => { if (game.prologue) game.prologue.startStage1(); return game.prologue && game.prologue.snapshot(); },
+  prologueReplay: () => { if (game.prologue) game.prologue.restart(); return game.prologue && game.prologue.snapshot(); },
+  prologueHero: (name, el) => {
+    if (!game.ui.el.heroName) return null;
+    game.ui.el.heroName.value = name || '';
+    game.ui.pickElement(el || 'fire');
+    game.ui.confirmHero();
+    return game.prologue && game.prologue.snapshot();
+  },
+  prologueGate: (i) => {
+    const g = game.prologue && game.prologue.gates[i];
+    if (!g) return null;
+    game.player.pos.set(g.x, game.field.sample(g.x, g.z) + 0.1, g.z);
+    game.player.vel.set(0, 0, 0);
+    game.player.onGround = true;
+    return { x: +g.x.toFixed(1), z: +g.z.toFixed(1), kind: g.kind };
+  },
+  prologueTo: (stage, opts = {}) => {
+    if (!game.prologue) return null;
+    if (stage === 2) game.prologue.startStage2();
+    else if (stage === 3) game.prologue.startStage3();
+    else if (stage === 4) game.prologue.startStage4();
+    else if (stage === 1) game.prologue.startStage1();
+    return game.prologue.snapshot();
+  },
+  prologuePlace: (x, z) => { if (game.prologue) game.prologue.place(x, z, Math.PI); },
+  // stand a few metres short of a tutorial gate, facing it along the road
+  prologueApproach: (i = 0, dist = 8) => {
+    const pl = game.prologue;
+    if (!pl || !pl.gates[i]) return null;
+    const gt = pl.gates[i];
+    const x = gt.x - Math.sin(gt.yaw) * dist;
+    const z = gt.z - Math.cos(gt.yaw) * dist;
+    pl.place(x, z, gt.yaw);
+    return { x: +x.toFixed(1), z: +z.toFixed(1), kind: gt.kind, yaw: +gt.yaw.toFixed(2), gate: pl.gateIndex };
+  },
+  prologueRaid: () => (game.prologue ? game.prologue.raidState() : null),
+  // face the mage at a prologue apostle (0..n)
+  prologueAim: (i = 0) => {
+    const pl = game.prologue;
+    if (!pl || !pl.raiders) return null;
+    const alive = pl.raiders.filter((r) => !r.dead);
+    const r = alive[i];
+    if (!r) return null;
+    const dx = r.pos.x - game.player.pos.x, dz = r.pos.z - game.player.pos.z;
+    game.camRig.yaw = Math.atan2(-dx, -dz);
+    game.camRig.pitch = -0.03;
+    return { x: +r.pos.x.toFixed(1), z: +r.pos.z.toFixed(1), dmg: r.hp, warded: r.warded, d: +Math.hypot(dx, dz).toFixed(1) };
+  },
+  // deterministic prologue step: physics, casting and the stage logic, no render
+  prologueSim: (o = {}) => {
+    const g = game, T = window.__magic.THREE, dt = 1 / 60;
+    const frames = o.frames || 120;
+    const jumpAt = o.jumpAt !== undefined ? o.jumpAt : -1;
+    const slideAt = o.slideAt !== undefined ? o.slideAt : -1;
+    for (let i = 0; i < frames; i++) {
+      if (!g.input) break;
+      g.input.move.x = o.x || 0;
+      g.input.move.z = o.z || 0;
+      g.input.sprint = !!o.sprint;
+      g.input.jumpPressed = i === jumpAt;
+      g.input.slidePressed = i === slideAt;
+      g.input.lookDelta.set(0, 0);
+      g.camRig.update(dt, g.player, g.input);
+      g.player.update(dt, g.input, g.camRig);
+      g.handleMagic(false, dt);
+      g.input.firePressed = false;
+      g.input.meteorPressed = false;
+      g.magic.update(dt);
+      if (g.prologue) g.prologue.update(dt);
+      if (g.palace) g.palace.update(dt, { time: g.time });
+      if (g.village) g.village.update(dt, { time: g.time });
+      g.time += dt;
+    }
+    const pl = g.prologue;
+    return {
+      pos: g.player.pos.toArray().map((v) => +v.toFixed(1)),
+      speed: +g.player.speed.toFixed(2),
+      onGround: g.player.onGround,
+      sliding: !!g.player.sliding,
+      hp: g.hp,
+      stage: pl ? pl.stage : null,
+      gate: pl ? pl.gateIndex : null,
+      busy: pl ? pl.busy : null,
+      raid: pl ? pl.raidState() : null,
+      cinema: !!(g.cinematic && g.cinematic.active),
+    };
+  },
+  // walk the road until the next gate answers (or the frames run out)
+  prologueWalk: (frames = 240, opts = {}) => window.__magic.prologueSim({ frames, z: opts.z === undefined ? 1 : opts.z, x: opts.x || 0, sprint: !!opts.sprint, jumpAt: opts.jumpAt, slideAt: opts.slideAt }),
+  hero: () => ({ hero: game.ui.hero || null, name: game.prologue && game.prologue.data.name, element: game.prologue && game.prologue.data.element }),
+  skipScene: () => { if (game.cinematic && game.cinematic.active) game.cinematic.skip(); return game.cinematic && game.cinematic.active; },
+  // drive the letterbox's own clock to a moment (captions, cues, camera)
+  cineTo: (sec) => {
+    const c = game.cinematic;
+    if (!c || !c.active) return { active: false, elapsed: 0 };
+    const step = 1 / 30;
+    let guard = 0;
+    while (c.active && c.elapsed < sec && guard < 3000) { c.update(step); guard++; }
+    return {
+      active: c.active, elapsed: +c.elapsed.toFixed(2), freeze: !!game.freezeCam,
+      caption: (document.querySelector('#cineCaption .ct') || {}).textContent || '',
+      sub: (document.querySelector('#cineCaption .cs') || {}).textContent || '',
+    };
+  },
+  palaceInfo: () => (game.palace ? { gate: game.palace.gate, throne: game.palace.throne, open: game.palace.gateOpen } : null),
+  villageInfo: () => (game.village ? { burning: game.village.burning, houses: game.village.houses.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), burning: h.burning })) } : null),
   t: (key, vars) => t(key, vars),
   locale: (l) => { game.ui.el.langSeg.querySelector(`[data-l="${l}"]`)?.click(); },
   // teleport onto a wind rune so the trial can be played by hand in a test

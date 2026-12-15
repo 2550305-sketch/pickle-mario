@@ -25,6 +25,7 @@ export class Cinematic {
     this.game = game;
     this.active = false;
     this.timers = [];
+    this.cues = [];
     this.elapsed = 0;
     this.duration = 0;
     this.shot = null;
@@ -55,9 +56,14 @@ export class Cinematic {
   clear() {
     this.timers.forEach(clearTimeout);
     this.timers = [];
+    this.cues = [];
   }
 
   later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+
+  // a beat on the scene's own clock, so a slow frame never shows the wrong
+  // caption with the wrong camera angle
+  cue(seconds, fn) { this.cues.push({ t: seconds, fn, done: false }); }
 
   // --------------------------------------------------------------- the bars
   begin(opts = {}) {
@@ -160,6 +166,12 @@ export class Cinematic {
   update(dt) {
     if (!this.active) return;
     if (!this.paused) this.elapsed += dt;
+    if (this.cues && this.cues.length) {
+      for (const c of this.cues) {
+        if (!c.done && this.elapsed >= c.t) { c.done = true; c.fn(); }
+      }
+      if (this.cues.every((c) => c.done)) this.cues = [];
+    }
     if (this.shot && this.game) {
       const k = this.duration > 0 ? Math.min(1, this.elapsed / this.duration) : 0;
       const s = this.shot.at(k);
