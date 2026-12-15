@@ -39,6 +39,32 @@ export class UI {
       viewSeg: document.getElementById('viewSeg'),
       lockSeg: document.getElementById('lockSeg'),
       sens: document.getElementById('sens'),
+      bgmLb: document.getElementById('bgmLb'),
+      bgmSub: document.getElementById('bgmSub'),
+      bgmSlider: document.getElementById('bgmSlider'),
+      sfxLb: document.getElementById('sfxLb'),
+      sfxSlider: document.getElementById('sfxSlider'),
+      muteLb: document.getElementById('muteLb'),
+      muteSub: document.getElementById('muteSub'),
+      muteTgl: document.getElementById('muteTgl'),
+      nowLb: document.getElementById('nowLb'),
+      nowSub: document.getElementById('nowSub'),
+      nowLvl: document.getElementById('nowLvl'),
+      setQualityLb: document.getElementById('setQualityLb'),
+      setQualitySub: document.getElementById('setQualitySub'),
+      setTimeLb: document.getElementById('setTimeLb'),
+      setTimeSub: document.getElementById('setTimeSub'),
+      setFlowLb: document.getElementById('setFlowLb'),
+      setFlowSub: document.getElementById('setFlowSub'),
+      setViewLb: document.getElementById('setViewLb'),
+      setLockLb: document.getElementById('setLockLb'),
+      setLockSub: document.getElementById('setLockSub'),
+      setSensLb: document.getElementById('setSensLb'),
+      setFpsLb: document.getElementById('setFpsLb'),
+      setReflLb: document.getElementById('setReflLb'),
+      setReflSub: document.getElementById('setReflSub'),
+      setLangLb: document.getElementById('setLangLb'),
+      setLangSub: document.getElementById('setLangSub'),
       prompt: document.getElementById('prompt'),
       dialog: document.getElementById('dialog'),
       dlgSay: document.getElementById('dlgSay'),
@@ -176,6 +202,17 @@ export class UI {
     e.sens.addEventListener('input', () => {
       if (this.onSensitivity) this.onSensitivity(Number(e.sens.value) / 100);
     });
+    // the sound rows: two faders and a mute that reach the score and the spells
+    if (e.bgmSlider) e.bgmSlider.addEventListener('input', () => {
+      if (this.onBgmVol) this.onBgmVol(Number(e.bgmSlider.value) / 100);
+    });
+    if (e.sfxSlider) e.sfxSlider.addEventListener('input', () => {
+      if (this.onSfxVol) this.onSfxVol(Number(e.sfxSlider.value) / 100);
+    });
+    if (e.muteTgl) e.muteTgl.addEventListener('click', () => {
+      e.muteTgl.classList.toggle('on');
+      if (this.onMute) this.onMute(e.muteTgl.classList.contains('on'));
+    });
     e.refl.addEventListener('click', () => {
       e.refl.classList.toggle('on');
       if (this.onReflection) this.onReflection(e.refl.classList.contains('on'));
@@ -237,8 +274,76 @@ export class UI {
     this.applyGlideSlot();
     this.refreshTouchLabels();
     this.applyPrologueLabels();
+    this.applySettingsLabels();
     if (this.el.stageBox) this.applyStageLabels();
     if (this.heroOpen) this.applyHeroLabels();
+  }
+
+  // ------------------------------------------------ the settings card's words
+  // every row of the card is a dictionary entry, so a language change reprints
+  // the whole card instead of half of it
+  applySettingsLabels() {
+    const e = this.el;
+    const lbl = (node, key) => { if (node) node.childNodes[0].nodeValue = t(key); };
+    const sub = (node, key) => { if (node) node.textContent = t(key); };
+    lbl(e.setQualityLb, 'settings.quality');
+    sub(e.setQualitySub, 'settings.quality.note');
+    lbl(e.setTimeLb, 'settings.time');
+    sub(e.setTimeSub, 'settings.time.note');
+    lbl(e.setFlowLb, 'settings.timeFlow');
+    sub(e.setFlowSub, 'settings.timeFlow.note');
+    lbl(e.setViewLb, 'settings.view');
+    lbl(e.setLockLb, 'settings.lock');
+    sub(e.setLockSub, 'settings.lock.note');
+    lbl(e.setSensLb, 'settings.sensitivity');
+    lbl(e.setFpsLb, 'settings.showFps');
+    lbl(e.setReflLb, 'settings.reflection');
+    sub(e.setReflSub, 'settings.reflection.note');
+    lbl(e.setLangLb, 'settings.language');
+    sub(e.setLangSub, 'settings.language.note');
+    if (e.setClose) e.setClose.textContent = t('settings.back');
+    if (e.qSeg) [...e.qSeg.children].forEach((b) => { b.textContent = t('quality.' + b.dataset.q); });
+    if (e.viewSeg) [...e.viewSeg.children].forEach((b) => { b.textContent = t('settings.view.' + b.dataset.v); });
+    if (e.lockSeg) [...e.lockSeg.children].forEach((b) => { b.textContent = t('settings.lock.' + b.dataset.l); });
+    this.applyAudioLabels();
+  }
+
+  // ------------------------------------------------------------ the sound rows
+  applyAudioLabels() {
+    const e = this.el;
+    if (e.bgmLb) {
+      e.bgmLb.childNodes[0].nodeValue = t('audio.bgm');
+      if (e.bgmSub) e.bgmSub.textContent = t('audio.bgm.sub');
+    }
+    if (e.sfxLb) e.sfxLb.childNodes[0].nodeValue = t('audio.sfx');
+    if (e.muteLb) {
+      e.muteLb.childNodes[0].nodeValue = t('audio.mute');
+      if (e.muteSub) e.muteSub.textContent = t('audio.mute.sub');
+    }
+    if (e.nowLb) e.nowLb.childNodes[0].nodeValue = t('audio.now');
+  }
+
+  // the saved mix is put back on the card when the settings are opened
+  applyAudioSettings(bgm, sfx, muted) {
+    const e = this.el;
+    if (e.bgmSlider) e.bgmSlider.value = Math.round((bgm === undefined ? 0.7 : bgm) * 100);
+    if (e.sfxSlider) e.sfxSlider.value = Math.round((sfx === undefined ? 0.85 : sfx) * 100);
+    this.setMuteState(!!muted);
+  }
+
+  setMuteState(m) {
+    if (this.el.muteTgl) this.el.muteTgl.classList.toggle('on', !!m);
+  }
+
+  // which theme is playing, and how loud it is right now
+  setNowPlaying(name) {
+    if (this.el.nowSub) this.el.nowSub.textContent = name;
+  }
+
+  setNowLevel(v) {
+    if (!this.el.nowLvl) return;
+    const w = Math.round(Math.max(0, Math.min(1, v || 0)) * 100);
+    this.el.nowLvl.style.width = w + '%';
   }
 
   // the settings row that replays the prologue, and the stage panel's kicker

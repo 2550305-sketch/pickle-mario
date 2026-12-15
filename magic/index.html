@@ -314,8 +314,8 @@
   #settingsCard{width:min(460px,94vw);max-height:88vh;overflow:auto;padding:20px 20px 16px;
     background:linear-gradient(180deg, rgba(20,17,20,.97), rgba(11,10,14,.98));border:1px solid rgba(201,163,92,.3);
     border-radius:4px;box-shadow:0 24px 70px rgba(0,0,0,.6);}
-  #settingsCard h2{font-family:var(--latin);font-size:15px;letter-spacing:.3em;margin:0 0 16px;color:#f0d29a;font-weight:600;}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;
+  #settingsCard h2{font-family:var(--latin);font-size:15px;letter-spacing:.3em;margin:0 0 14px;color:#f0d29a;font-weight:600;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;
     border-bottom:1px solid rgba(201,163,92,.12);font-size:13px;color:#cfc2ac;}
   .row:last-of-type{border-bottom:none;}
   .row .lbl{letter-spacing:.04em;}
@@ -327,14 +327,18 @@
   input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:2px;background:rgba(201,163,92,.28);outline:none;}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
     background:radial-gradient(circle at 40% 35%, #ffe6b8, #b4803a);border:1px solid rgba(255,220,170,.6);cursor:pointer;}
+  .lvl{width:96px;height:3px;background:rgba(201,163,92,.18);border-radius:2px;overflow:hidden;flex:0 0 auto;}
+  .lvl i{display:block;height:100%;width:6%;min-width:5px;background:linear-gradient(90deg,rgba(255,206,140,.9),rgba(255,152,60,.7));
+    transition:width .18s linear;}
   .switch{width:42px;height:22px;border-radius:11px;background:rgba(255,255,255,.1);position:relative;cursor:pointer;
     border:1px solid rgba(201,163,92,.25);}
   .switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;top:2px;left:2px;
     background:#8d8172;transition:.18s;}
   .switch.on{background:rgba(201,163,92,.35);}
   .switch.on::after{left:22px;background:#ffe3b0;}
-  #setClose{margin-top:16px;width:100%;padding:11px;background:rgba(201,163,92,.14);border:1px solid rgba(201,163,92,.4);
-    color:#f0d9b4;letter-spacing:.2em;font-size:12.5px;cursor:pointer;border-radius:2px;}
+  #setClose{margin-top:14px;width:100%;padding:11px;background:rgba(28,23,20,.97);border:1px solid rgba(201,163,92,.4);
+    color:#f0d9b4;letter-spacing:.2em;font-size:12.5px;cursor:pointer;border-radius:2px;
+    position:sticky;bottom:-1px;box-shadow:0 -14px 22px rgba(8,7,10,.85);}
 
   /* dialog */
   #dialog{position:fixed;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);z-index:30;
@@ -597,35 +601,43 @@
 <div id="settings" class="hidden">
   <div id="settingsCard">
     <h2>SETTINGS · 설정</h2>
-    <div class="row"><div class="lbl">화질<span class="sub">기기에 맞춰 자동으로 조정됩니다</span></div>
+    <div class="row"><div class="lbl" id="setQualityLb">화질<span class="sub" id="setQualitySub">기기에 맞춰 자동으로 조정됩니다</span></div>
       <div class="seg" id="qSeg">
         <button data-q="auto" class="on">자동</button>
         <button data-q="low">낮음</button>
         <button data-q="medium">보통</button>
         <button data-q="high">높음</button>
       </div></div>
-    <div class="row"><div class="lbl">시간대<span class="sub">낮에서 노을까지</span></div>
+    <div class="row"><div class="lbl" id="bgmLb">배경 음악<span class="sub" id="bgmSub">상황에 따라 곡이 바뀝니다</span></div>
+      <input type="range" id="bgmSlider" min="0" max="100" value="70" /></div>
+    <div class="row"><div class="lbl" id="sfxLb">효과음</div>
+      <input type="range" id="sfxSlider" min="0" max="100" value="85" /></div>
+    <div class="row"><div class="lbl" id="muteLb">음소거<span class="sub" id="muteSub">모든 소리를 끕니다</span></div>
+      <div class="switch" id="muteTgl"></div></div>
+    <div class="row"><div class="lbl" id="nowLb">지금 흐르는 곡<span class="sub" id="nowSub">모닥불의 밤</span></div>
+      <div class="lvl"><i id="nowLvl"></i></div></div>
+    <div class="row"><div class="lbl" id="setTimeLb">시간대<span class="sub" id="setTimeSub">낮에서 노을까지</span></div>
       <input type="range" id="todSlider" min="0" max="100" value="58" /></div>
-    <div class="row"><div class="lbl">시간의 흐름<span class="sub">해가 스스로 기웁니다</span></div>
+    <div class="row"><div class="lbl" id="setFlowLb">시간의 흐름<span class="sub" id="setFlowSub">해가 스스로 기웁니다</span></div>
       <div class="switch" id="autoTod"></div></div>
-    <div class="row"><div class="lbl">기본 시점</div>
+    <div class="row"><div class="lbl" id="setViewLb">기본 시점</div>
       <div class="seg" id="viewSeg">
         <button data-v="third" class="on">3인칭</button>
         <button data-v="first">1인칭</button>
       </div></div>
-    <div class="row"><div class="lbl">쉬프트락<span class="sub">시점 고정 · 마우스로 캐릭터 회전 (V 시점 / 휠클릭 고정)</span></div>
+    <div class="row"><div class="lbl" id="setLockLb">쉬프트락<span class="sub" id="setLockSub">시점 고정 · 마우스로 캐릭터 회전 (V 시점 / 휠클릭 고정)</span></div>
       <div class="seg" id="lockSeg">
         <button data-l="off" class="on">끔</button>
         <button data-l="toggle">토글</button>
         <button data-l="hold">누르는 동안</button>
       </div></div>
-    <div class="row"><div class="lbl">시점 감도</div>
+    <div class="row"><div class="lbl" id="setSensLb">시점 감도</div>
       <input type="range" id="sens" min="30" max="220" value="100" /></div>
-    <div class="row"><div class="lbl">프레임 표시</div>
+    <div class="row"><div class="lbl" id="setFpsLb">프레임 표시</div>
       <div class="switch on" id="showFps"></div></div>
-    <div class="row"><div class="lbl">물결의 반사<span class="sub">호수에 비치는 하늘과 숲</span></div>
+    <div class="row"><div class="lbl" id="setReflLb">물결의 반사<span class="sub" id="setReflSub">호수에 비치는 하늘과 숲</span></div>
       <div class="switch on" id="reflToggle"></div></div>
-    <div class="row"><div class="lbl">언어<span class="sub">다시 시작하지 않아도 바로 바뀝니다</span></div>
+    <div class="row"><div class="lbl" id="setLangLb">언어<span class="sub" id="setLangSub">다시 시작하지 않아도 바로 바뀝니다</span></div>
       <div class="seg" id="langSeg">
         <button data-l="ko" class="on">한국어</button>
         <button data-l="en">English</button>

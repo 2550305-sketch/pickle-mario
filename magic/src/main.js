@@ -32,6 +32,8 @@ import { createPalace } from './palace.js';
 import { createVillage } from './village.js';
 import { Prologue } from './prologue.js';
 import { sfx, unlockAudio } from './sfx.js';
+import { MusicDirector } from './bgm.js';
+import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes } from './audio.js';
 
 const TIERS = {
   low: {
@@ -105,6 +107,8 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('c');
     this.ui = new UI();
+    // the score: four themes that follow where the mage is and what he is in
+    this.music = new MusicDirector(this);
     this.tierName = detectTier();
     this.tier = { ...TIERS[this.tierName] };
     this.autoQuality = true;
@@ -127,6 +131,13 @@ class Game {
       }
       if (this.settings.sens) this.sensValue = this.settings.sens;
     }
+    // the sound mix is part of the same settings record
+    this.bgmVol = this.settings && this.settings.bgm !== undefined ? this.settings.bgm : 0.7;
+    this.sfxVol = this.settings && this.settings.sfx !== undefined ? this.settings.sfx : 0.85;
+    this.audioMuted = !!(this.settings && this.settings.mute);
+    setBgmVolume(this.bgmVol);
+    setSfxVolume(this.sfxVol);
+    setMuted(this.audioMuted);
     this.started = false;
     this.frameTimes = [];
     this.fps = 0;
@@ -158,6 +169,7 @@ class Game {
         this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
       }
       if (this.map) this.map.applyLocale();
+      if (this.music) this.music.refreshLabel();
     });
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
@@ -384,6 +396,7 @@ class Game {
       [...ui.el.viewSeg.children].forEach((c) => c.classList.toggle('on', c.dataset.v === this.viewMode));
       [...ui.el.lockSeg.children].forEach((c) => c.classList.toggle('on', c.dataset.l === this.lockMode));
     }
+    ui.applyAudioSettings(this.bgmVol, this.sfxVol, this.audioMuted);
     if (this.sensValue) this.input.lookSensitivity = this.sensValue;
     this.camRig.mode = this.viewMode;
     this.ui.setViewLabel(this.viewMode);
@@ -469,6 +482,19 @@ class Game {
       if (m === 'off') this.setLock(false);
       ui.setLock(this.shiftLock);
       this.saveSettings({ lockMode: m });
+    };
+    ui.onBgmVol = (v) => {
+      this.bgmVol = setBgmVolume(v);
+      this.saveSettings({ bgm: this.bgmVol });
+    };
+    ui.onSfxVol = (v) => {
+      this.sfxVol = setSfxVolume(v);
+      this.saveSettings({ sfx: this.sfxVol });
+    };
+    ui.onMute = (on) => {
+      this.audioMuted = setMuted(on);
+      this.saveSettings({ mute: this.audioMuted });
+      ui.setMuteState(this.audioMuted);
     };
     ui.onSensitivity = (v) => {
       this.sensValue = v;
@@ -668,6 +694,8 @@ class Game {
     }
     this.started = true;
     unlockAudio();
+    // the score joins in once the browser has had its gesture (the PLAY click)
+    if (this.music) this.music.unlock();
     this.ui.start();
     this.ui.hint(this.input.touchMode ? '오른쪽을 드래그해 둘러보세요' : '마우스를 움직여 둘러보세요 · 클릭하면 시점이 고정됩니다', 5200);
     if (!this.input.touchMode) this.input.requestLock();
@@ -695,6 +723,8 @@ class Game {
       this.ui.setPrologueActive(!this.prologue.done);
       this.prologue.onPlayStart();
     }
+    // now that he stands in his opening place, the score picks the right theme
+    if (this.music && this.music.started) this.music.setTheme(this.music.resolve(), 2.0, true);
   }
 
   onSettingsClosed() {
@@ -1023,6 +1053,7 @@ class Game {
       if (this.post) this.post.exposure = this.title ? this.title.exposure : 1.2;
       if (this.altar) this.altar.update(dt, this.player.pos);
       if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
+      if (this.music) this.music.update(dt);
       this.renderFrame();
       this.trackFps(dt);
       return;
@@ -1109,6 +1140,7 @@ class Game {
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.updateGlideHud();
+    if (this.music) this.music.update(dt);
     this.renderFrame();
     this.trackFps(dt);
     this.input.endFrame();
@@ -1617,6 +1649,15 @@ window.__magic = {
   palaceInfo: () => (game.palace ? { gate: game.palace.gate, throne: game.palace.throne, open: game.palace.gateOpen } : null),
   villageInfo: () => (game.village ? { burning: game.village.burning, houses: game.village.houses.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), burning: h.burning })) } : null),
   t: (key, vars) => t(key, vars),
+  // ------------------------------------------------ score harness
+  music: () => (game.music ? game.music.snapshot() : null),
+  audio: () => audioState(),
+  volumes: () => volumes(),
+  musicTheme: (id, fade) => (game.music ? game.music.setTheme(id, fade === undefined ? 1.7 : fade) : null),
+  musicUnlock: () => { if (!game.music) return null; game.music.gestured = true; return !!game.music.unlock(); },
+  musicLevel: () => audioState().level,
+  musicDuck: () => { game.music.applyDuck(); return game.music.snapshot(); },
+  musicStep: (sec) => (game.music ? game.music.step(sec) : null),
   locale: (l) => { game.ui.el.langSeg.querySelector(`[data-l="${l}"]`)?.click(); },
   // teleport onto a wind rune so the trial can be played by hand in a test
   runeAt: (i) => {

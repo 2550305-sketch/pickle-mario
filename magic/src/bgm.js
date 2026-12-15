@@ -1,0 +1,804 @@
+// The valley's score: one band that follows the mage from the fire to the road,
+// into a fight and back to a quiet place. Nothing is sampled — a plucked string
+// is a real Karplus–Strong string, a bow is a bowed periodic wave with its own
+// body filter, a drum is a struck skin — so the music never sounds like a beep.
+//
+// Four situations, four themes:
+//   title  — night by the embers: sparse lute, a low drone, a distant flute
+//   road   — the road and the fields: lute arpeggio, walking bass, folk flute
+//   combat — a fight: cello ostinato, choir, timpani and a snare roll that builds
+//   rest   — a camp, a pavilion, a mill: warm guitar, long flute, soft drum
+//
+// Switching is a crossfade of 1.2–2.0 s (nothing cuts), and the whole score is
+// pulled back under cutscenes, the settings card and a hidden tab (ducking).
+import { audioCtx, unlockAudio, musicDest, roomDest, noiseBuffer, setDuck, musicLevel, silentSink } from './audio.js';
+import { t } from './i18n.js';
+
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// ------------------------------------------------------------------ the room
+// per-instrument body: each voice goes through its own wood or air and a place
+// in the stereo field, the way a band sits on a stage
+const CHAINS = {
+  lute: { hp: 105, peaks: [[190, 1.2, 3.2], [2450, 0.9, -3.0]], lp: 3600, pan: -0.26 },
+  guitar: { hp: 88, peaks: [[200, 1.1, 3.6], [2900, 0.9, -2.2]], lp: 5200, pan: -0.12 },
+  bowed: { hp: 78, peaks: [[300, 0.8, 1.4]], lp: 2400, pan: 0.0 },
+  choir: { hp: 120, peaks: [], lp: 1900, pan: 0.16 },
+  flute: { hp: 260, peaks: [[1550, 0.7, 1.6]], lp: 6200, pan: 0.22 },
+  perc: { hp: 38, peaks: [], lp: 3200, pan: 0.0 },
+};
+
+function chain(sess, inst) {
+  const a = audioCtx();
+  let c = sess.chains[inst];
+  if (c) return c;
+  const spec = CHAINS[inst] || CHAINS.lute;
+  const hp = a.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = spec.hp;
+  hp.Q.value = 0.6;
+  let node = hp;
+  for (const [f, q, gdb] of spec.peaks) {
+    const p = a.createBiquadFilter();
+    p.type = 'peaking';
+    p.frequency.value = f;
+    p.Q.value = q;
+    p.gain.value = gdb;
+    node.connect(p);
+    node = p;
+  }
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = spec.lp;
+  lp.Q.value = 0.5;
+  node.connect(lp);
+  const pan = a.createStereoPanner();
+  pan.pan.value = spec.pan || 0;
+  lp.connect(pan);
+  pan.connect(sess.mix);
+  sess.chains[inst] = hp;
+  return hp;
+}
+
+// ------------------------------------------------------------- plucked string
+// A noise burst combed at the plucking point, then a delay line that averages
+// each sample with the one before it: the string loses its brightness long
+// before it loses its pitch, which is what a real pluck does.
+const ksCache = new Map();
+
+function ksBuffer(inst, midi) {
+  const a = audioCtx();
+  if (!a) return null;
+  const key = inst + ':' + midi;
+  const hit = ksCache.get(key);
+  if (hit) return hit;
+  const freq = hz(midi);
+  const rate = a.sampleRate;
+  const dur = inst === 'guitar' ? 1.7 : 1.35;
+  const n = Math.floor(rate * dur);
+  const buf = a.createBuffer(1, n, rate);
+  const out = buf.getChannelData(0);
+  const N = Math.max(2, Math.round(rate / freq));
+  const pick = inst === 'guitar' ? 0.19 : 0.27;
+  const damp = inst === 'guitar' ? 0.99995 : 0.9998;
+  const bright = inst === 'guitar' ? 0.58 : 0.76;
+
+  const line = new Float32Array(N);
+  let lp = 0;
+  for (let i = 0; i < N; i++) {
+    const w = Math.random() * 2 - 1;
+    lp = lp * (1 - bright) + w * bright;
+    line[i] = lp;
+  }
+  const exc = new Float32Array(N);
+  const P = Math.max(1, Math.round(N * pick));
+  for (let i = 0; i < N; i++) exc[i] = line[i] - (i >= P ? line[i - P] * 0.85 : 0);
+
+  let idx = 0, last = 0;
+  for (let i = 0; i < n; i++) {
+    const cur = exc[idx];
+    const avg = 0.5 * (cur + last);
+    last = cur;
+    out[i] = avg;
+    exc[idx] = avg * damp;
+    idx = idx + 1 === N ? 0 : idx + 1;
+  }
+  // normalise and let the tail go before the buffer ends
+  let peak = 0.0001;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+  const g = 0.85 / peak;
+  const fade = Math.floor(n * 0.9);
+  for (let i = 0; i < n; i++) {
+    const env = i > fade ? 1 - (i - fade) / (n - fade) : 1;
+    out[i] *= g * env;
+  }
+  ksCache.set(key, buf);
+  return buf;
+}
+
+function pluck(sess, inst, midi, time, gain) {
+  const a = audioCtx();
+  if (!a) return;
+  const buf = ksBuffer(inst, midi);
+  if (!buf) return;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(g);
+  g.connect(chain(sess, inst));
+  // a finger never lands exactly on the beat
+  src.start(Math.max(time, a.currentTime) + (Math.random() - 0.5) * 0.007);
+  sess.notes++;
+}
+
+// ------------------------------------------------------------- bowed string
+let bowWave = null;
+function bowedWave(a) {
+  if (bowWave) return bowWave;
+  const n = 20;
+  const real = new Float32Array(n);
+  const imag = new Float32Array(n);
+  for (let k = 1; k < n; k++) {
+    // a bowed string is rich low and rolls off high, odd partials a shade louder
+    imag[k] = (k % 2 ? 1 : 0.74) / Math.pow(k, 1.24);
+  }
+  bowWave = a.createPeriodicWave(real, imag);
+  return bowWave;
+}
+
+function bow(sess, midi, time, dur, gain, opts = {}) {
+  const a = audioCtx();
+  if (!a) return;
+  const f = hz(midi);
+  const t0 = Math.max(time, a.currentTime);
+  const att = opts.attack ?? Math.min(0.25, dur * 0.4);
+  const rel = opts.release ?? Math.min(0.4, Math.max(0.08, dur * 0.45));
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + att);
+  g.gain.setValueAtTime(gain, t0 + Math.max(att + 0.01, dur - rel));
+  g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur + 0.02);
+  const wave = bowedWave(a);
+  const voices = [];
+  for (const [det, gg] of [[-4, 0.62], [5, 0.44]]) {
+    const o = a.createOscillator();
+    o.setPeriodicWave(wave);
+    o.frequency.value = f;
+    o.detune.value = det;
+    const vg = a.createGain();
+    vg.gain.value = gg;
+    o.connect(vg);
+    vg.connect(g);
+    o.start(t0);
+    o.stop(t0 + dur + 0.06);
+    voices.push(o);
+  }
+  // a slow vibrato on the longer notes ties the section together
+  if (dur > 0.6 && sess.lfoBus) {
+    for (const o of voices) {
+      sess.lfoBus.connect(o.detune);
+      o.onended = () => { try { sess.lfoBus.disconnect(o.detune); } catch (e) { /* gone */ } };
+    }
+  }
+  g.connect(chain(sess, 'bowed'));
+  sess.notes++;
+}
+
+// -------------------------------------------------------------------- flute
+function flute(sess, midi, time, dur, gain) {
+  const a = audioCtx();
+  if (!a) return;
+  const f = hz(midi);
+  const t0 = Math.max(time, a.currentTime);
+  const att = Math.min(0.1, dur * 0.3);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + att);
+  const hold = Math.max(att + 0.02, dur - 0.12);
+  g.gain.linearRampToValueAtTime(gain * 0.78, t0 + hold);
+  g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur + 0.18);
+
+  const o = a.createOscillator();
+  o.type = 'sine';
+  o.frequency.value = f;
+  const h2 = a.createOscillator();
+  h2.type = 'sine';
+  h2.frequency.value = f * 2;
+  const h2g = a.createGain();
+  h2g.gain.value = 0.15;
+  o.connect(g);
+  h2.connect(h2g);
+  h2g.connect(g);
+  if (sess.lfoBus) {
+    sess.lfoBus.connect(o.detune);
+    sess.lfoBus.connect(h2.detune);
+    for (const x of [o, h2]) x.onended = () => { try { sess.lfoBus.disconnect(x.detune); } catch (e) { /* gone */ } };
+  }
+  // the breath: a whisper of noise riding the note
+  const nz = a.createBufferSource();
+  nz.buffer = noiseBuffer();
+  nz.loop = true;
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = f * 2.3;
+  bp.Q.value = 1.3;
+  const ng = a.createGain();
+  ng.gain.value = gain * 0.14;
+  nz.connect(bp);
+  bp.connect(ng);
+  ng.connect(g);
+
+  g.connect(chain(sess, 'flute'));
+  for (const x of [o, h2, nz]) { x.start(t0); x.stop(t0 + dur + 0.22); }
+  sess.notes++;
+}
+
+// ---------------------------------------------------------------- percussion
+function timp(sess, midi, time, gain, dur = 1.15) {
+  const a = audioCtx();
+  if (!a) return;
+  const f = hz(midi);
+  const t0 = Math.max(time, a.currentTime);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+  const o = a.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * 1.7, t0);
+  o.frequency.exponentialRampToValueAtTime(f, t0 + 0.11);
+  o.connect(g);
+  o.start(t0);
+  o.stop(t0 + dur + 0.03);
+  // the skin's slap over the drum's voice
+  const nz = a.createBufferSource();
+  nz.buffer = noiseBuffer();
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 520;
+  lp.Q.value = 0.8;
+  const ng = a.createGain();
+  ng.gain.setValueAtTime(gain * 0.5, t0);
+  ng.gain.exponentialRampToValueAtTime(0.0002, t0 + 0.13);
+  nz.connect(lp);
+  lp.connect(ng);
+  ng.connect(g);
+  nz.start(t0);
+  nz.stop(t0 + 0.2);
+  g.connect(chain(sess, 'perc'));
+  sess.notes++;
+}
+
+function drum(sess, kind, time, gain) {
+  const a = audioCtx();
+  if (!a) return;
+  const t0 = Math.max(time, a.currentTime);
+  const nz = a.createBufferSource();
+  nz.buffer = noiseBuffer();
+  const bp = a.createBiquadFilter();
+  const g = a.createGain();
+  let len = 0.14;
+  if (kind === 'frame') {
+    bp.type = 'bandpass';
+    bp.frequency.value = 210;
+    bp.Q.value = 1.1;
+    len = 0.22;
+  } else if (kind === 'snare') {
+    bp.type = 'bandpass';
+    bp.frequency.value = 1750;
+    bp.Q.value = 0.85;
+    len = 0.12;
+  } else {
+    bp.type = 'highpass';
+    bp.frequency.value = 6400;
+    bp.Q.value = 0.6;
+    len = 0.07;
+  }
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0002, t0 + len);
+  nz.connect(bp);
+  bp.connect(g);
+  g.connect(chain(sess, 'perc'));
+  nz.start(t0);
+  nz.stop(t0 + len + 0.03);
+  // a struck frame has a body tone under the noise
+  if (kind !== 'shaker') {
+    const o = a.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(kind === 'frame' ? 150 : 330, t0);
+    o.frequency.exponentialRampToValueAtTime(kind === 'frame' ? 88 : 210, t0 + 0.09);
+    const og = a.createGain();
+    og.gain.setValueAtTime(gain * 0.55, t0);
+    og.gain.exponentialRampToValueAtTime(0.0002, t0 + len * 0.9);
+    o.connect(og);
+    og.connect(chain(sess, 'perc'));
+    o.start(t0);
+    o.stop(t0 + len + 0.05);
+  }
+  sess.notes++;
+}
+
+// ------------------------------------------------------------------- themes
+// `beats` durations are in beats; every theme keeps its own tempo and its own
+// progression, and the phrase length is where the melody turns over.
+
+const THEMES = {
+  // ---------------------------------------------------------- night by the fire
+  title: {
+    key: 'music.title', bpm: 54, phrase: 4, wet: 0.46, out: 0.95,
+    chords: [[53, 57, 62], [50, 53, 58], [53, 57, 60], [55, 58, 62]],
+    roots: [38, 46, 41, 43],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const chord = this.chords[bar % 4];
+      const root = this.roots[bar % 4];
+      if (s === 0) {
+        for (const m of chord) bow(sess, m, time, barDur * 1.02, 0.026, { attack: 0.9, release: 1.1 });
+        bow(sess, root, time, barDur * 1.05, 0.05, { attack: 0.6, release: 1.2 });
+        if (bar % 2 === 0) timp(sess, 38, time, 0.05, 1.7);
+      }
+      if (s === 8 && bar % 2 === 1) timp(sess, 38, time, 0.032, 1.5);
+      for (const [bs, m] of FIG_TITLE[bar % 4]) if (s === bs) pluck(sess, 'lute', m, time, 0.115);
+      for (const [fb, fs, m, bts] of FLUTE_TITLE) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.052);
+      }
+    },
+  },
+
+  // ------------------------------------------------------------- on the road
+  road: {
+    key: 'music.road', bpm: 88, phrase: 8, wet: 0.34, out: 0.9,
+    chords: [[53, 57, 62], [52, 55, 60], [50, 55, 59], [52, 57, 60]],
+    roots: [38, 36, 43, 45],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) for (const m of this.chords[ci]) bow(sess, m, time, barDur, 0.017, { attack: 0.7, release: 0.7 });
+      // walking bass on the lute's low string
+      if (s === 0) pluck(sess, 'guitar', this.roots[ci], time, 0.12);
+      if (s === 8) pluck(sess, 'guitar', this.roots[ci] + 7, time, 0.085);
+      if (s === 12 && bar % 2 === 0) pluck(sess, 'guitar', this.roots[ci] + 12, time, 0.06);
+      // the fingerstyle figure: eight notes, the top of the hand never far away
+      const fig = ARP_ROAD[ci];
+      const idx = s / 2;
+      if (s % 2 === 0 && idx < 8) {
+        if (!(s === 14 && bar % 2 === 1)) pluck(sess, 'lute', fig[idx], time, idx === 0 ? 0.12 : 0.095);
+      }
+      for (const [fb, fs, m, bts] of FLUTE_ROAD) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.058);
+      }
+      if (s === 0) drum(sess, 'frame', time, 0.05);
+      if (s === 8) drum(sess, 'frame', time, 0.035);
+      if (s === 4 || s === 12) drum(sess, 'shaker', time, 0.018);
+    },
+  },
+
+  // ------------------------------------------------------------------- a fight
+  combat: {
+    key: 'music.combat', bpm: 138, phrase: 4, wet: 0.3, out: 0.95,
+    chords: [[57, 62, 65], [57, 62, 65], [58, 62, 65], [57, 61, 64]],
+    roots: [38, 38, 46, 45],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      const heat = Math.min(1, sess.age / 3);
+      if (s === 0) {
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur, 0.03 + 0.02 * heat, { attack: 0.4, release: 0.5 });
+        bow(sess, this.roots[ci], time, barDur * 0.94, 0.055, { attack: 0.2, release: 0.5 });
+      }
+      // the cello ostinato: eight strokes a bar, never quite the same twice
+      if (s % 2 === 0) {
+        const m = OSTINATO[ci][s / 2];
+        bow(sess, m, time, 0.17, 0.1 + 0.04 * heat, { attack: 0.015, release: 0.06 });
+      }
+      for (const [bs, m, gn] of TIMP_COMBAT[ci]) if (s === bs) timp(sess, m, time, gn, 1.1);
+      // the high strings answer the drums at each turn of the phrase
+      if ((bar === 0 || bar === 2) && s === 0) {
+        for (const m of this.chords[ci]) bow(sess, m + 12, time, 0.7, 0.032, { attack: 0.06, release: 0.25 });
+      }
+      if (bar === 3 && s >= 8 && sess.age > 1.6) drum(sess, 'snare', time, 0.022 + 0.02 * heat * (s - 7) / 8);
+    },
+  },
+
+  // ------------------------------------------------------------- a quiet place
+  rest: {
+    key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
+    chords: [[55, 59, 62], [52, 55, 59], [52, 55, 60], [57, 62, 66]],
+    roots: [43, 40, 48, 50],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur, 0.022, { attack: 0.8, release: 0.8 });
+        if (bar % 2 === 0) drum(sess, 'frame', time, 0.035);
+      }
+      const fig = ARP_REST[ci];
+      const idx = s / 2;
+      if (s % 2 === 0 && idx < 8) pluck(sess, 'guitar', fig[idx], time, idx === 0 ? 0.11 : 0.088);
+      for (const [fb, fs, m, bts] of FLUTE_REST) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.055);
+      }
+    },
+  },
+};
+
+// lute figures over the night's four bars (step, midi)
+const FIG_TITLE = [
+  [[0, 62], [3, 57], [7, 65], [10, 64], [13, 57]],
+  [[0, 58], [4, 53], [7, 62], [11, 60], [14, 58]],
+  [[0, 60], [3, 53], [6, 65], [9, 64], [13, 60]],
+  [[0, 62], [4, 58], [8, 55], [11, 57], [14, 62]],
+];
+// [bar, step, midi, beats]
+const FLUTE_TITLE = [[1, 2, 69, 2.2], [2, 0, 65, 3], [3, 6, 62, 3.4], [3, 13, 69, 1.5]];
+
+const ARP_ROAD = [
+  [50, 57, 62, 65, 62, 57, 53, 57],
+  [48, 55, 60, 64, 60, 55, 52, 55],
+  [43, 50, 55, 59, 55, 50, 47, 50],
+  [45, 52, 57, 60, 57, 52, 48, 52],
+];
+const FLUTE_ROAD = [
+  [0, 0, 69, 2], [0, 8, 74, 2],
+  [1, 2, 72, 2.6], [1, 12, 69, 1.6],
+  [2, 0, 71, 2], [2, 8, 67, 2],
+  [3, 0, 69, 4],
+  [4, 0, 69, 2], [4, 10, 76, 1.6],
+  [5, 0, 74, 2], [5, 8, 72, 2.4],
+  [6, 0, 71, 2], [6, 8, 74, 2],
+  [7, 4, 67, 2], [7, 10, 69, 2.4],
+];
+
+const OSTINATO = [
+  [38, 38, 41, 38, 38, 45, 41, 38],
+  [38, 38, 41, 38, 43, 38, 45, 43],
+  [46, 46, 41, 46, 46, 50, 46, 41],
+  [45, 45, 41, 45, 49, 45, 43, 41],
+];
+// [step, midi, gain]
+const TIMP_COMBAT = [
+  [[0, 38, 0.15], [6, 38, 0.075], [10, 45, 0.09]],
+  [[0, 38, 0.115], [8, 45, 0.095], [14, 38, 0.08]],
+  [[0, 38, 0.15], [6, 38, 0.075], [10, 45, 0.09]],
+  [[0, 38, 0.13], [8, 45, 0.1], [12, 43, 0.09], [14, 38, 0.11]],
+];
+
+const ARP_REST = [
+  [55, 62, 67, 71, 67, 62, 59, 62],
+  [52, 59, 64, 67, 64, 59, 55, 59],
+  [48, 55, 60, 64, 60, 55, 52, 55],
+  [50, 57, 62, 66, 62, 57, 54, 57],
+];
+const FLUTE_REST = [
+  [0, 0, 67, 2.2], [0, 8, 71, 2],
+  [1, 0, 69, 2], [1, 8, 67, 2.4],
+  [2, 0, 64, 2], [2, 8, 67, 2],
+  [3, 0, 66, 2], [3, 8, 69, 2.6],
+  [4, 2, 74, 2.4], [4, 10, 71, 1.6],
+  [5, 0, 69, 2], [5, 8, 67, 1.6],
+  [6, 0, 64, 3], [6, 12, 67, 1.4],
+  [7, 0, 66, 2], [7, 8, 62, 3],
+];
+
+// the camps and kept landmarks the mage can rest at (landmarks.js holds the same
+// numbers; these are read here so the score needs no import of the props)
+const REST_SPOTS = [
+  { x: 26, z: 66, r: 30 },      // 잿불의 야영지
+  { x: -215, z: 185, r: 24 },   // 고목 정자
+  { x: -160, z: 210, r: 26 },   // 물레방아
+];
+
+// ------------------------------------------------------------------ session
+let sessionSeq = 0;
+
+class Session {
+  constructor(id, at) {
+    const a = audioCtx();
+    const th = THEMES[id];
+    this.id = id;
+    this.theme = th;
+    this.index = ++sessionSeq;
+    this.chains = {};
+    this.mix = a.createGain();
+    this.fade = a.createGain();
+    this.fade.gain.value = 0.0001;
+    this.mix.connect(this.fade);
+    this.fade.connect(musicDest());
+    // the room: one send per theme, so a cave of sound can follow a fight
+    this.send = a.createGain();
+    this.send.gain.value = th.wet;
+    this.fade.connect(this.send);
+    this.send.connect(roomDest());
+    // one slow vibrato shared by every bowed and blown voice of the session
+    this.lfo = a.createOscillator();
+    this.lfo.frequency.value = 4.7;
+    const lg = a.createGain();
+    lg.gain.value = 5.5;           // cents
+    this.lfo.connect(lg);
+    this.lfoBus = lg;
+    this.lfo.start();
+    // a meter on this theme's own mix: the only way to see that it is sounding
+    this.meter = a.createAnalyser();
+    this.meter.fftSize = 256;
+    this.mix.connect(this.meter);
+    const sink = silentSink();
+    if (sink) this.meter.connect(sink);
+    this.bpm = th.bpm;
+    this.spb = 60 / th.bpm / 4;
+    this.barDur = (60 / th.bpm) * 4;
+    this.step = 0;
+    this.next = at;
+    this.age = 0;
+    this.notes = 0;
+    this.stopAt = Infinity;
+    this.deadAt = Infinity;
+  }
+
+  fadeIn(at, seconds) {
+    const end = at + Math.max(0.05, seconds);
+    this.fadeWindow = { at: +at.toFixed(2), end: +end.toFixed(2), sec: seconds };
+    this.fade.gain.cancelScheduledValues(at);
+    this.fade.gain.setValueAtTime(0.0001, at);
+    this.fade.gain.linearRampToValueAtTime(this.theme.out, end);
+    this.fadeInEnd = end;
+    return end;
+  }
+
+  fadeOut(at, seconds) {
+    const a = audioCtx();
+    const end = Math.max(at + 0.05, at + seconds);
+    this.fade.gain.cancelScheduledValues(Math.max(at, a.currentTime));
+    this.fade.gain.setValueAtTime(Math.max(0.0001, this.fade.gain.value), Math.max(at, a.currentTime));
+    this.fade.gain.linearRampToValueAtTime(0.0001, end);
+    this.stopAt = end;
+    this.deadAt = end + 0.4;
+    return end;
+  }
+
+  level() {
+    if (!this.meter) return 0;
+    const buf = new Float32Array(this.meter.fftSize);
+    this.meter.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.min(1, Math.sqrt(sum / buf.length) * 4.2);
+  }
+
+  dispose() {
+    try {
+      this.lfo.stop();
+      this.lfo.disconnect();
+      this.lfoBus.disconnect();
+      this.mix.disconnect();
+      this.fade.disconnect();
+      this.send.disconnect();
+      if (this.meter) this.meter.disconnect();
+      for (const k of Object.keys(this.chains)) this.chains[k] = null;
+    } catch (e) { /* already gone */ }
+  }
+}
+
+// ----------------------------------------------------------------- director
+export class MusicDirector {
+  constructor(game) {
+    this.game = game;
+    this.theme = null;
+    this.raw = 'title';
+    this.rawT = 0;
+    this.session = null;
+    this.sessions = [];
+    this.timer = 0;
+    this.t = 0;
+    this.lastUi = 0;
+    this.lastSwitch = null;
+    this.switches = [];
+    this.started = false;
+    this.gestured = false;
+    this.fade = 1.8;
+    this.label = '';
+    // the context is only ever built inside a gesture: creating it earlier is
+    // what makes Chrome print the autoplay warning
+    this._kick = () => { this.gestured = true; this.unlock(); };
+    // the first touch, key or click is the gesture the browser wants
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+      window.addEventListener(ev, this._kick, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.gestured) this.unlock();
+      this.applyDuck();
+    });
+    window.addEventListener('blur', () => this.applyDuck());
+    window.addEventListener('focus', () => this.applyDuck());
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  unlock() {
+    if (!this.gestured) return null;
+    const a = unlockAudio();
+    if (!a) return null;
+    if (this.started) return a;
+    if (a.state !== 'running') return a;
+    this.started = true;
+    this.startTimer();
+    // the score picks up whatever situation the mage is already in
+    this.setTheme(this.resolve(), 0.9, true);
+    return a;
+  }
+
+  startTimer() {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.tick(), 30);
+  }
+
+  // ------------------------------------------------------------ state → theme
+  // what the mage is in the middle of: a raid, a road gang, a rest, the night
+  resolve() {
+    const g = this.game;
+    if (!g) return 'title';
+    if (!g.started) return 'title';
+    const pl = g.prologue;
+    if (pl && pl.running && pl.stage >= 3) return 'combat';
+    if (g.bandits) {
+      for (const b of g.bandits.list) {
+        if (b.dead) continue;
+        if (b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim') return 'combat';
+      }
+    }
+    const p = g.player && g.player.pos;
+    if (p) {
+      // just been hit and someone is still close: the fight is not over
+      if (g.time - (g.hurtAt ?? -99) < 6 && g.bandits) {
+        for (const b of g.bandits.list) {
+          if (!b.dead && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < 34) return 'combat';
+        }
+      }
+      for (const s of REST_SPOTS) {
+        if (Math.hypot(p.x - s.x, p.z - s.z) < s.r) return 'rest';
+      }
+    }
+    return 'road';
+  }
+
+  switchFade(from, to) {
+    if (to === 'combat') return 1.2;          // a fight arrives faster
+    if (from === 'combat') return 1.9;        // and leaves slowly
+    if (from === 'title' || to === 'title') return 2.0;
+    return 1.7;
+  }
+
+  update(dt) {
+    this.t += dt;
+    this.applyDuck();
+    if (!this.started && this.gestured) this.unlock();
+    const raw = this.resolve();
+    if (raw !== this.raw) { this.raw = raw; this.rawT = 0; }
+    this.rawT += dt;
+    // hysteresis: leave a fight only after the road has been quiet for a while
+    const hold = raw === 'combat' ? 0 : (this.theme === 'combat' ? 3.0 : 1.2);
+    if (raw !== this.theme && this.rawT >= hold) {
+      this.setTheme(raw, this.switchFade(this.theme, raw));
+    }
+    for (let i = this.sessions.length - 1; i >= 0; i--) {
+      const s = this.sessions[i];
+      s.age += dt;
+      if (s.deadAt !== Infinity && this.sessions.length > 1) {
+        const a = audioCtx();
+        if (a && a.currentTime > s.deadAt) { s.dispose(); this.sessions.splice(i, 1); }
+      }
+    }
+    if (this.t - this.lastUi > 0.22) { this.lastUi = this.t; this.pushLabel(); }
+  }
+
+  applyDuck() {
+    const g = this.game;
+    if (!g || !this.started) { setDuck(document.hidden ? 0 : 1); return; }
+    let d = 1;
+    if (document.hidden) d = 0;
+    else if (g.cinematic && g.cinematic.active) d = 0.32;
+    else if (g.ui && g.ui.settingsOpen) d = 0.45;
+    else if (g.paused) d = 0.6;
+    setDuck(d);
+  }
+
+  // --------------------------------------------------------------- switching
+  setTheme(id, fade = 1.7, force = false) {
+    if (!this.started || !THEMES[id]) return null;
+    const a = audioCtx();
+    if (!a) return null;
+    if (a.state !== 'running') return null;
+    if (!force && id === this.theme) return this.theme;
+    const now = a.currentTime + 0.05;
+    const old = this.session;
+    const next = new Session(id, now);
+    next.fadeIn(now + 0.01, fade);
+    this.sessions.push(next);
+    if (old) old.fadeOut(now, fade);
+    this.session = next;
+    this.theme = id;
+    this.fade = fade;
+    this.lastSwitch = { theme: id, at: +now.toFixed(2), fade, from: old ? old.id : null };
+    this.switches.push({ ...this.lastSwitch, t: +this.t.toFixed(2) });
+    if (this.switches.length > 24) this.switches.shift();
+    this.pushLabel();
+    return id;
+  }
+
+  // -------------------------------------------------------------- scheduling
+  tick() {
+    const a = audioCtx();
+    if (!a || a.state !== 'running') return;
+    const now = a.currentTime;
+    for (const s of this.sessions) {
+      if (s.stopAt !== Infinity && now > s.stopAt) continue;
+      // a hidden tab throttles timers: do not fire a burst of missed bars
+      if (s.next < now - 0.25) s.next = now + 0.04;
+      let guard = 0;
+      while (s.next < now + 0.22 && guard < 64) {
+        try { s.theme.step.call(s.theme, s, s.step, s.next); } catch (e) { /* one bad note */ }
+        s.step++;
+        s.next += s.spb;
+        guard++;
+      }
+    }
+  }
+
+  // a verification clock: run the director forward without waiting for frames
+  step(seconds = 1, hz2 = 60) {
+    const dt = 1 / hz2;
+    const n = Math.max(1, Math.round(seconds / dt));
+    for (let i = 0; i < n; i++) this.update(dt);
+    return this.snapshot();
+  }
+
+  // --------------------------------------------------------------- interface
+  pushLabel() {
+    const ui = this.game && this.game.ui;
+    if (!ui || !ui.setNowPlaying) return;
+    const key = this.theme ? THEMES[this.theme].key : 'music.silent';
+    const name = t(key);
+    if (name !== this.label) { this.label = name; ui.setNowPlaying(name); }
+    ui.setNowLevel(this.started ? musicLevel() : 0);
+  }
+
+  // a language change re-prints the "now playing" line in the new tongue
+  refreshLabel() {
+    this.label = '';
+    this.pushLabel();
+  }
+
+  labelNow() {
+    return this.theme ? t(THEMES[this.theme].key) : t('music.silent');
+  }
+
+  snapshot() {
+    const a = this.started ? audioCtx() : null;
+    return {
+      theme: this.theme,
+      label: this.labelNow(),
+      raw: this.raw,
+      fade: +this.fade.toFixed(2),
+      started: this.started,
+      state: a ? a.state : 'none',
+      level: +musicLevel().toFixed(4),
+      voiced: this.sessions.map((s) => s.id),
+      now: this.sessions.length ? +audioCtx().currentTime.toFixed(2) : 0,
+      gains: this.sessions.map((s) => ({ id: s.id, gain: +s.fade.gain.value.toFixed(4), target: s.theme.out, window: s.fadeWindow || null, notes: s.notes, age: +s.age.toFixed(2), level: +s.level().toFixed(4) })),
+      switches: this.switches.slice(-6),
+      focused: !document.hidden,
+    };
+  }
+}
