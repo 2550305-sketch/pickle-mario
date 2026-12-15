@@ -1,11 +1,23 @@
-// Parchment world map: terrain relief, roads, discovered places, fog of war.
+// Parchment world map: terrain relief, the road network, the places that have
+// been discovered, the bandit camps, quest marks and the fog of war.
+//
+//   M / the map button   open and close (the game keeps running underneath)
+//   wheel / pinch        zoom around the pointer
+//   drag                 pan the sheet
+//   + − ⌂ buttons        zoom in, out and back to the whole valley
+//   hover / tap          a compact card for a place, a camp or a mission
+//
+// Discovered places are kept in localStorage ('aetheria.map'), so the fog and
+// every ink mark survive a reload. Undiscovered ground is dark parchment.
 import * as THREE from '../vendor/three.module.min.js';
-import { WORLD, biomeWeights, terrainHeight } from './world.js';
+import { WORLD, biomeWeights } from './world.js';
 import { LANDMARKS } from './landmarks.js';
-import { t } from './i18n.js';
+import { t, onLocale } from './i18n.js';
 
 const CELL = 26;              // metres per fog cell
 const STORE = 'aetheria.map';
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4.5;
 
 export class WorldMap {
   constructor(field, roads, landmarks, ui) {
@@ -14,6 +26,7 @@ export class WorldMap {
     this.landmarks = landmarks;
     this.ui = ui;
     this.open_ = false;
+    this.inset = false;
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
@@ -24,21 +37,50 @@ export class WorldMap {
     this.ink = null;
     this.fadeIn = 0;
     this.quests = null;
+    this.camps = [];
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.pointers = new Map();
+    this.drag = null;
+    this.pinch = null;
+    this.pick = null;
+    this.hover = null;
+    this.marks = [];
+    this.fogCanvas = null;
+    this.fogDirty = true;
+    this._fogInset = null;
+    this.playerPos = null;
     this.load();
+    // the camp is where the story starts: it is known before the first frame
+    this.found.add('camp');
+    this.save();
+    this.bindLocale();
 
     this.el = {
       screen: document.getElementById('mapScreen'),
+      frame: document.getElementById('mapFrame'),
       canvas: document.getElementById('mapCanvas'),
       hint: document.getElementById('mapHint'),
       close: document.getElementById('mapClose'),
       title: document.getElementById('mapTitle'),
+      zoom: document.getElementById('mapZoom'),
+      zoomIn: document.getElementById('mapZoomIn'),
+      zoomOut: document.getElementById('mapZoomOut'),
+      zoomReset: document.getElementById('mapZoomReset'),
+      info: document.getElementById('mapInfo'),
+      infoT: document.querySelector('#mapInfo .it'),
+      infoS: document.querySelector('#mapInfo .is'),
+      infoM: document.querySelector('#mapInfo .im'),
     };
     this.ctx = this.el.canvas.getContext('2d');
-    this.el.canvas.width = 1024;
-    this.el.canvas.height = 1024;
 
     this.bind();
     this.buildBase();
+    this.resize();
+    if (window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => this.resize());
+      this._ro.observe(this.el.canvas);
+    }
+    onLocale(() => this.applyLocale());
   }
 
   // ------------------------------------------------------------- persistence
@@ -74,15 +116,17 @@ export class WorldMap {
         if (!this.explored.has(k)) { this.explored.add(k); changed = true; }
       }
     }
-    if (changed) this.dirtySave = true;
+    if (changed) { this.dirtySave = true; this.fogDirty = true; }
   }
 
   isExplored(x, z) {
     return this.explored.has(this.cellKey(x, z));
   }
 
-  // ------------------------------------------------------------------ quests
+  // ---------------------------------------------------------------- systems
   setQuests(quests) { this.quests = quests; }
+
+  setCamps(camps) { this.camps = camps || []; }
 
   // ------------------------------------------------------------------- base
   buildBase() {
@@ -164,7 +208,7 @@ export class WorldMap {
     ctx.setLineDash([]);
     // parchment tint + grain
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgba(226,205,168,0.55)';
+    ctx.fillStyle = 'rgba(230,210,172,0.42)';
     ctx.fillRect(0, 0, n, n);
     ctx.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 2600; i++) {
@@ -174,67 +218,207 @@ export class WorldMap {
     }
     const g = ctx.createRadialGradient(n / 2, n / 2, n * 0.25, n / 2, n / 2, n * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(60,42,22,0.55)');
+    g.addColorStop(1, 'rgba(60,42,22,0.40)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, n, n);
   }
 
-  // ---------------------------------------------------------------- display
+  // ------------------------------------------------------------ size / input
+  resize() {
+    const c = this.el.canvas;
+    const rect = c.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(2, Math.round(rect.width * dpr));
+    if (c.width === w && c.height === w) return;
+    this.dpr = dpr;
+    c.width = w;
+    c.height = w;
+    this.clampPan();
+    if (this.open_ && this.inset && this.ink) this.centerOn(this.ink.x, this.ink.z);
+    if (this.open_) this.draw();
+  }
+
   bind() {
     const c = this.el.canvas;
-    let drag = null;
     c.addEventListener('pointerdown', (e) => {
-      drag = { x: e.clientX, y: e.clientY, px: this.panX, py: this.panY };
-      c.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { c.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = {
+          dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          zoom: this.zoom,
+          mx: (a.x + b.x) / 2,
+          my: (a.y + b.y) / 2,
+          px: this.panX,
+          py: this.panY,
+        };
+        this.drag = null;
+        return;
+      }
+      this.drag = { x: e.clientX, y: e.clientY, px: this.panX, py: this.panY, moved: 0 };
+      c.style.cursor = 'grabbing';
     });
     c.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      this.panX = drag.px + (e.clientX - drag.x) * 1.4;
-      this.panY = drag.py + (e.clientY - drag.y) * 1.4;
-      this.clampPan();
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && this.pointers.size >= 2) {
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const rect = c.getBoundingClientRect();
+        this.setZoom(this.pinch.zoom * (d / this.pinch.dist),
+          (this.pinch.mx - rect.left) * (c.width / rect.width),
+          (this.pinch.my - rect.top) * (c.width / rect.height));
+        this.panX = this.pinch.px + (mx - this.pinch.mx);
+        this.panY = this.pinch.py + (my - this.pinch.my);
+        this.clampPan();
+        return;
+      }
+      if (this.drag) {
+        const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+        this.drag.moved += Math.abs(dx) + Math.abs(dy);
+        this.panX = this.drag.px + dx * this.dpr;
+        this.panY = this.drag.py + dy * this.dpr;
+        this.clampPan();
+        return;
+      }
+      // hover (mouse only): a light card that follows the place under the cursor
+      if (e.pointerType === 'mouse') {
+        const hit = this.pickAt(e.clientX, e.clientY);
+        const key = hit ? `${hit.kind}:${hit.id || hit.title}` : null;
+        const prev = this.hover ? `${this.hover.kind}:${this.hover.id || this.hover.title}` : null;
+        if (key !== prev) {
+          this.hover = hit;
+          if (!this.pick) this.renderInfo(hit);
+        }
+        c.style.cursor = hit ? 'pointer' : 'grab';
+      }
     });
-    c.addEventListener('pointerup', () => { drag = null; });
+    const up = (e) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = null;
+      if (this.drag) {
+        const moved = this.drag.moved;
+        this.drag = null;
+        c.style.cursor = 'grab';
+        if (moved < 6) {
+          this.pick = this.pickAt(e.clientX, e.clientY);
+          this.renderInfo(this.pick);
+        }
+      }
+    };
+    c.addEventListener('pointerup', up);
+    c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerleave', () => {
+      this.hover = null;
+      if (!this.pick) this.renderInfo(null);
+    });
     c.addEventListener('wheel', (e) => {
-      this.zoom = Math.max(1, Math.min(4.2, this.zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
-      this.clampPan();
+      const rect = c.getBoundingClientRect();
+      this.setZoom(this.zoom * (e.deltaY > 0 ? 0.88 : 1.14),
+        (e.clientX - rect.left) * (c.width / rect.width),
+        (e.clientY - rect.top) * (c.width / rect.height));
       e.preventDefault();
     }, { passive: false });
     this.el.close.addEventListener('click', () => this.close());
+    if (this.el.zoomIn) this.el.zoomIn.addEventListener('click', () => this.zoomButton(1.35));
+    if (this.el.zoomOut) this.el.zoomOut.addEventListener('click', () => this.zoomButton(1 / 1.35));
+    if (this.el.zoomReset) this.el.zoomReset.addEventListener('click', () => {
+      this.zoom = MIN_ZOOM; this.panX = 0; this.panY = 0; this.draw();
+    });
+  }
+
+  setZoom(next, mx, my) {
+    const c = this.el.canvas;
+    const n = c.width;
+    const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+    if (mx === undefined) mx = n / 2;
+    if (my === undefined) my = n / 2;
+    const z0 = this.zoom;
+    const x0 = n / 2 + this.panX - (n * z0) / 2;
+    const y0 = n / 2 + this.panY - (n * z0) / 2;
+    const fx = (mx - x0) / (n * z0);
+    const fy = (my - y0) / (n * z0);
+    this.zoom = z;
+    this.panX = mx - fx * n * z - n / 2 + (n * z) / 2;
+    this.panY = my - fy * n * z - n / 2 + (n * z) / 2;
+    this.clampPan();
+    if (this.open_) this.draw();
+  }
+
+  zoomButton(f) {
+    this.setZoom(this.zoom * f);
   }
 
   clampPan() {
-    const lim = 620 * this.zoom;
+    const n = this.el.canvas.width || 1024;
+    const lim = (n * (this.zoom - 1)) / 2 + n * 0.06;
     this.panX = Math.max(-lim, Math.min(lim, this.panX));
     this.panY = Math.max(-lim, Math.min(lim, this.panY));
   }
 
+  // ------------------------------------------------------------------ state
   toggle() { this.open_ ? this.close() : this.open(); }
 
   open(inset = false) {
     this.open_ = true;
     this.inset = inset;
     this.fadeIn = 0;
+    this.pick = null;
+    this.hover = null;
+    this.renderInfo(null);
     this.el.screen.classList.remove('hidden');
     this.el.screen.classList.toggle('inset', inset);
-    this.el.title.textContent = inset ? t('map.inset') : t('map.title');
-    if (!inset) { this.zoom = Math.max(this.zoom, 1.1); }
+    document.body.classList.add('map-open');
+    if (inset) {
+      // a small sheet: show the valley around the place being inked, centred
+      this.zoom = 2.4;
+      this.panX = 0; this.panY = 0;
+    } else {
+      // open on the mage's own country, not on a continent of fog
+      const touch = document.body.classList.contains('touch');
+      this.zoom = Math.max(this.zoom, touch ? 2.4 : 1.6);
+    }
+    this.resize();
+    if (!inset && this.playerPos) { this.centerOn(this.playerPos.x, this.playerPos.z); this.draw(); }
+    this.applyLocale();
     this.draw();
   }
 
   close() {
     this.open_ = false;
     this.el.screen.classList.add('hidden');
+    document.body.classList.remove('map-open');
+    this.save();
     if (this.ui && this.ui.onMapClosed) this.ui.onMapClosed();
   }
 
   get isOpen() { return this.open_; }
 
+  applyLocale() {
+    if (!this.el.title) return;
+    this.el.title.textContent = this.inset ? t('map.inset') : t('map.title');
+    if (this.el.hint) {
+      const touch = document.body.classList.contains('touch');
+      this.el.hint.textContent = t(touch ? 'map.hint.touch' : 'map.hint');
+    }
+    if (this.el.close) this.el.close.setAttribute('aria-label', t('map.close'));
+    if (this.el.zoomIn) this.el.zoomIn.setAttribute('aria-label', t('map.zoom.in'));
+    if (this.el.zoomOut) this.el.zoomOut.setAttribute('aria-label', t('map.zoom.out'));
+    if (this.el.zoomReset) this.el.zoomReset.setAttribute('aria-label', t('map.zoom.reset'));
+    if (this.open_) this.draw();
+  }
+
+  bindLocale() { /* kept for symmetry: locale is listened to above */ }
+
   discover(id, animate = true) {
+    const lm = LANDMARKS.find((l) => l.id === id);
+    if (!lm) return false;
     if (this.found.has(id)) return false;
     this.found.add(id);
     this.save();
-    const lm = LANDMARKS.find((l) => l.id === id);
-    if (animate && lm) this.ink = { id, t: 0, x: lm.x, z: lm.z };
+    if (animate) this.ink = { id, t: 0, x: lm.x, z: lm.z };
     return true;
   }
 
@@ -242,11 +426,23 @@ export class WorldMap {
     const lm = LANDMARKS.find((l) => l.id === id);
     if (!lm) return;
     this.ink = { id, t: 0, x: lm.x, z: lm.z };
+    if (this.open_ && this.inset) this.centerOn(lm.x, lm.z);
+  }
+
+  centerOn(x, z) {
+    const n = this.el.canvas.width || 1024;
+    const span = WORLD.size;
+    const fx = (x + span / 2) / span - 0.5;
+    const fz = (z + span / 2) / span - 0.5;
+    this.panX = -fx * n * this.zoom;
+    this.panY = -fz * n * this.zoom;
+    this.clampPan();
   }
 
   update(dt, player) {
     if (player) {
-      this.explore(player.pos.x, player.pos.z, 52);
+      this.playerPos = player.pos;
+      this.explore(player.pos.x, player.pos.z, 64);
       if (this.dirtySave && Math.random() < 0.02) { this.dirtySave = false; this.save(); }
     }
     if (this.ink) {
@@ -259,256 +455,481 @@ export class WorldMap {
     }
   }
 
+  // ------------------------------------------------------------- transforms
+  viewBox() {
+    const n = this.el.canvas.width;
+    const z = this.zoom;
+    const size = n * z;
+    const x0 = n / 2 + this.panX - size / 2;
+    const y0 = n / 2 + this.panY - size / 2;
+    return { n, z, size, x0, y0 };
+  }
+
+  screenOf(x, z, v) {
+    const span = WORLD.size;
+    return [v.x0 + ((x + span / 2) / span) * v.size, v.y0 + ((z + span / 2) / span) * v.size];
+  }
+
   worldToCanvas(x, z, n) {
     return [((x + WORLD.size / 2) / WORLD.size) * n, ((z + WORLD.size / 2) / WORLD.size) * n];
   }
 
-  draw(player) {
-    const ctx = this.ctx;
-    const n = this.el.canvas.width;
-    ctx.clearRect(0, 0, n, n);
+  // which thing sits under this pointer: missions first, then places, then camps
+  pickAt(clientX, clientY) {
+    const c = this.el.canvas;
+    const rect = c.getBoundingClientRect();
+    if (!rect.width) return null;
+    const mx = (clientX - rect.left) * (c.width / rect.width);
+    const my = (clientY - rect.top) * (c.height / rect.height);
+    const v = this.viewBox();
+    const R = 15 * this.dpr;
+    let best = null, bestD = R * R;
+    for (const m of this.marks) {
+      const [px, py] = this.screenOf(m.x, m.z, v);
+      const d = (px - mx) ** 2 + (py - my) ** 2;
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    if (best) return best;
+    for (const lm of LANDMARKS) {
+      if (!this.found.has(lm.id)) continue;
+      const [px, py] = this.screenOf(lm.x, lm.z, v);
+      const d = (px - mx) ** 2 + (py - my) ** 2;
+      if (d < bestD) { bestD = d; best = { kind: 'place', id: lm.id, x: lm.x, z: lm.z }; }
+    }
+    for (const camp of this.camps) {
+      if (!this.isExplored(camp.x, camp.z)) continue;
+      const [px, py] = this.screenOf(camp.x, camp.z, v);
+      const d = (px - mx) ** 2 + (py - my) ** 2;
+      if (d < bestD) { bestD = d; best = { kind: 'camp', id: camp.id, x: camp.x, z: camp.z, cleared: camp.cleared }; }
+    }
+    return best;
+  }
 
-    // view transform: map fills the canvas with zoom and pan
-    const z = this.zoom * 1.0;
-    const cx = n / 2 + this.panX * (n / 900);
-    const cy = n / 2 + this.panY * (n / 900);
-    const scale = (n / this.baseSize) * z;
-    const w = this.baseSize * scale;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(z, z);
-    ctx.translate(-cx, -cy);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(this.base, cx - w / 2, cy - w / 2, w, w);
+  distTo(x, z) {
+    const p = this.playerPos;
+    return p ? Math.round(Math.hypot(p.x - x, p.z - z)) : null;
+  }
 
-    // fog of war: draw dark parchment over unexplored ground
-    const fog = document.createElement('canvas');
-    fog.width = fog.height = 512;
-    const fctx = fog.getContext('2d');
-    fctx.fillStyle = 'rgba(26,20,14,0.92)';
-    fctx.fillRect(0, 0, 512, 512);
-    fctx.globalCompositeOperation = 'destination-out';
+  // the little card at the foot of the sheet
+  renderInfo(item) {
+    const box = this.el.info;
+    if (!box) return;
+    if (this.el.hint) this.el.hint.classList.toggle('off', !!item);
+    if (!item) { box.classList.add('hidden'); return; }
+    let title = '', sub = '', meta = '';
+    if (item.kind === 'place') {
+      const lm = LANDMARKS.find((l) => l.id === item.id);
+      if (!lm) { box.classList.add('hidden'); return; }
+      title = t(`landmark.${lm.key}.name`);
+      sub = t(`landmark.${lm.key}.sub`);
+      const d = this.distTo(lm.x, lm.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+      const snap = this.quests ? this.quests.snapshot() : null;
+      if (snap && snap.tracker && snap.tracker.target && snap.tracker.target.landmark === lm.id) {
+        meta += ` · ◆ ${t(snap.tracker.titleKey)}`;
+      }
+    } else if (item.kind === 'camp') {
+      title = t(`bandit.camp.${item.id}`);
+      sub = item.cleared ? t('map.info.campCleared') : t('map.info.campActive');
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+    } else if (item.kind === 'quest') {
+      title = item.title;
+      sub = item.body;
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+    }
+    this.el.infoT.textContent = title;
+    this.el.infoS.textContent = sub;
+    this.el.infoM.textContent = meta;
+    this.el.infoM.classList.toggle('hidden', !meta);
+    box.classList.remove('hidden');
+  }
+
+  // ---------------------------------------------------------------- drawing
+  buildFog() {
+    const F = 128;
     const span = WORLD.size;
+    const rev = new Uint8Array(F * F);
+    const R = 3;
+    const rr = R * R;
     for (const key of this.explored) {
       const [cx2, cz2] = key.split(',').map(Number);
       const x = (cx2 + 0.5) * CELL, zz = (cz2 + 0.5) * CELL;
-      const px = ((x + span / 2) / span) * 512;
-      const py = ((zz + span / 2) / span) * 512;
-      const grd = fctx.createRadialGradient(px, py, 0, px, py, 32);
-      grd.addColorStop(0, 'rgba(0,0,0,1)');
-      grd.addColorStop(0.7, 'rgba(0,0,0,0.85)');
-      grd.addColorStop(1, 'rgba(0,0,0,0)');
-      fctx.fillStyle = grd;
-      fctx.beginPath(); fctx.arc(px, py, 32, 0, Math.PI * 2); fctx.fill();
+      const px = Math.round(((x + span / 2) / span) * F);
+      const py = Math.round(((zz + span / 2) / span) * F);
+      for (let dy = -R; dy <= R; dy++) {
+        const Y = py + dy;
+        if (Y < 0 || Y >= F) continue;
+        for (let dx = -R; dx <= R; dx++) {
+          if (dx * dx + dy * dy > rr) continue;
+          const X = px + dx;
+          if (X < 0 || X >= F) continue;
+          rev[Y * F + X] = 1;
+        }
+      }
     }
-    ctx.globalAlpha = 0.94;
-    ctx.drawImage(fog, cx - w / 2, cy - w / 2, w, w);
+    const fog = document.createElement('canvas');
+    fog.width = fog.height = F;
+    const fctx = fog.getContext('2d');
+    const fimg = fctx.createImageData(F, F);
+    const fogA = this.inset ? 148 : 214;
+    for (let i = 0; i < F * F; i++) {
+      const k = i * 4;
+      fimg.data[k] = 34; fimg.data[k + 1] = 26; fimg.data[k + 2] = 18;
+      fimg.data[k + 3] = rev[i] ? 0 : fogA;
+    }
+    fctx.putImageData(fimg, 0, 0);
+    this.fogCanvas = fog;
+    this._fogInset = this.inset;
+    this.fogDirty = false;
+  }
+
+  draw(player) {
+    const c = this.el.canvas;
+    const ctx = this.ctx;
+    const v = this.viewBox();
+    const n = v.n;
+    const D = this.dpr;
+    ctx.clearRect(0, 0, n, n);
+
+    // the sheet
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.base, v.x0, v.y0, v.size, v.size);
+
+    // fog of war: the revealed cells live in a cached 128×128 mask, so a fully
+    // explored continent still costs one scaled drawImage per frame
+    if (!this.fogCanvas || this.fogDirty || this._fogInset !== this.inset) this.buildFog();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.fogCanvas, v.x0, v.y0, v.size, v.size);
     ctx.globalAlpha = 1;
 
-    // landmarks
-    const toC = (x, zz) => {
-      const px = ((x + span / 2) / span) * w + (cx - w / 2);
-      const py = ((zz + span / 2) / span) * w + (cy - w / 2);
-      return [px, py];
-    };
-    // the camp is always known
-    if (!this.found.has('camp')) this.found.add('camp');
+    const toC = (x, zz) => this.screenOf(x, zz, v);
+    const font = (size, weight = 600) => `${weight} ${Math.round(size * D)}px "Noto Serif KR", serif`;
+
+    // discovered places: the ink ring and its icon, name and one line
     for (const lm of LANDMARKS) {
-      const known = this.found.has(lm.id);
+      if (!this.found.has(lm.id)) continue;
       const [px, py] = toC(lm.x, lm.z);
-      if (!known) continue;
       const inkT = this.ink && this.ink.id === lm.id ? Math.min(1, this.ink.t / 1.1) : 1;
-      // ink stroke: a quick hand-drawn ring
       ctx.save();
       ctx.translate(px, py);
+      if (this.inset && this.ink && this.ink.id === lm.id) {
+        // the fresh ink lights its corner of the sheet, so the land around the
+        // new place reads even where the parchment is dark
+        const lit = ctx.createRadialGradient(0, 0, 0, 0, 0, 118 * D);
+        lit.addColorStop(0, 'rgba(244,226,190,0.36)');
+        lit.addColorStop(0.42, 'rgba(238,216,176,0.18)');
+        lit.addColorStop(1, 'rgba(238,216,176,0)');
+        ctx.fillStyle = lit;
+        ctx.beginPath(); ctx.arc(0, 0, 118 * D, 0, Math.PI * 2); ctx.fill();
+        // the place being inked gets a soft lamplight so it reads on dark fog
+        const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, 64 * D);
+        gl.addColorStop(0, 'rgba(255,214,150,0.34)');
+        gl.addColorStop(0.55, 'rgba(255,196,120,0.12)');
+        gl.addColorStop(1, 'rgba(255,196,120,0)');
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(0, 0, 64 * D, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.strokeStyle = 'rgba(38,26,14,0.95)';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4 * D;
       ctx.lineCap = 'round';
       ctx.beginPath();
       const a0 = -Math.PI * 0.6;
-      ctx.arc(0, 0, 11, a0, a0 + Math.PI * 2 * inkT);
+      ctx.arc(0, 0, 10 * D, a0, a0 + Math.PI * 2 * inkT);
       ctx.stroke();
       if (inkT > 0.6) {
         ctx.globalAlpha = (inkT - 0.6) / 0.4;
-        // icon
-        ctx.fillStyle = 'rgba(32,22,12,0.95)';
-        if (lm.icon === 'tower') { ctx.fillRect(-2.5, -7, 5, 12); ctx.fillRect(-5, -9, 10, 2.4); }
-        else if (lm.icon === 'arch') { ctx.beginPath(); ctx.arc(0, -1, 5, Math.PI, 0); ctx.stroke(); }
-        else if (lm.icon === 'lake') { ctx.beginPath(); ctx.ellipse(0, 0, 6, 3.4, 0, 0, Math.PI * 2); ctx.fill(); }
-        else if (lm.icon === 'cave') { ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI); ctx.fill(); }
-        else if (lm.icon === 'camp') { ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(5, 4); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill(); }
-        else { ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); }
-        ctx.font = '600 17px "Noto Serif KR", serif';
+        this.drawPlaceIcon(ctx, lm.icon, D);
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(28,18,8,0.95)';
-        ctx.fillText(lm.name, 0, 27);
-        ctx.font = '400 11px "Noto Serif KR", serif';
-        ctx.fillStyle = 'rgba(60,44,24,0.85)';
-        ctx.fillText(lm.sub, 0, 41);
+        if (!this.inset || (this.ink && this.ink.id === lm.id)) {
+          ctx.font = font(14.5, 600);
+          const nm = t(`landmark.${lm.key}.name`);
+          ctx.lineWidth = 3.4 * D;
+          ctx.strokeStyle = 'rgba(232,210,172,0.72)';
+          ctx.strokeText(nm, 0, 30 * D);
+          ctx.fillStyle = 'rgba(28,18,8,0.95)';
+          ctx.fillText(nm, 0, 30 * D);
+          if (!this.inset) {
+            ctx.font = font(9.5, 400);
+            const sb = t(`landmark.${lm.key}.sub`);
+            ctx.lineWidth = 3 * D;
+            ctx.strokeStyle = 'rgba(232,210,172,0.6)';
+            ctx.strokeText(sb, 0, 42 * D);
+            ctx.fillStyle = 'rgba(60,44,24,0.86)';
+            ctx.fillText(sb, 0, 42 * D);
+          }
+        }
         ctx.globalAlpha = 1;
       }
       ctx.restore();
     }
 
     // the forks: a signpost glyph exactly where the signpost stands in the world
-    for (const f of this.roads.forks) {
+    if (!this.inset) for (const f of this.roads.forks) {
       if (!this.isExplored(f.x, f.z)) continue;
       const [px, py] = toC(f.x, f.z);
       ctx.save();
       ctx.translate(px, py);
       ctx.strokeStyle = 'rgba(40,28,14,0.9)';
       ctx.fillStyle = 'rgba(40,28,14,0.9)';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.7 * D;
       ctx.beginPath();
-      ctx.moveTo(0, 5); ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5 * D); ctx.lineTo(0, -5 * D);
       ctx.stroke();
-      // two little boards hanging off the post
       ctx.beginPath();
-      ctx.moveTo(0, -4.4); ctx.lineTo(5.2, -4.4); ctx.lineTo(5.2, -2.0); ctx.lineTo(0, -2.0);
+      ctx.moveTo(0, -4.4 * D); ctx.lineTo(5.2 * D, -4.4 * D); ctx.lineTo(5.2 * D, -2.0 * D); ctx.lineTo(0, -2.0 * D);
       ctx.closePath(); ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(0, -1.2); ctx.lineTo(-4.6, -1.2); ctx.lineTo(-4.6, 1.0); ctx.lineTo(0, 1.0);
+      ctx.moveTo(0, -1.2 * D); ctx.lineTo(-4.6 * D, -1.2 * D); ctx.lineTo(-4.6 * D, 1.0 * D); ctx.lineTo(0, 1.0 * D);
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
-    // quest markers: the tracked main mission in gold, taken sub missions in bronze
-    if (this.quests) {
+    // bandit camps: a tent with two blades, only where the roads have been walked
+    if (!this.inset) for (const camp of this.camps) {
+      if (!this.isExplored(camp.x, camp.z)) continue;
+      const [px, py] = toC(camp.x, camp.z);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.strokeStyle = 'rgba(52,30,22,0.95)';
+      ctx.fillStyle = 'rgba(52,30,22,0.9)';
+      ctx.lineWidth = 1.7 * D;
+      ctx.beginPath();
+      ctx.moveTo(0, -7 * D); ctx.lineTo(6.5 * D, 4 * D); ctx.lineTo(-6.5 * D, 4 * D);
+      ctx.closePath();
+      if (!camp.cleared) ctx.fill(); else ctx.stroke();
+      if (!camp.cleared) {
+        ctx.beginPath();
+        ctx.moveTo(-7 * D, -5 * D); ctx.lineTo(7 * D, 2 * D);
+        ctx.moveTo(7 * D, -5 * D); ctx.lineTo(-7 * D, 2 * D);
+        ctx.stroke();
+      }
+      if (this.zoom >= 1.5 || (this.pick && this.pick.kind === 'camp' && this.pick.id === camp.id)) {
+        ctx.font = font(10, 600);
+        ctx.textAlign = 'center';
+        ctx.globalAlpha = camp.cleared ? 0.55 : 0.9;
+        ctx.fillText(t(`bandit.camp.${camp.id}`), 0, 17 * D);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    // quest marks, and the list of what can be hovered or tapped
+    this.marks = [];
+    if (this.quests && !this.inset) {
       const snap = this.quests.snapshot();
       const now = performance.now();
-      const drawMark = (x, zz, symbol, gold) => {
+      const drawMark = (x, zz, symbol, gold, info) => {
         const [px, py] = toC(x, zz);
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.003);
         ctx.save();
         ctx.translate(px, py);
         if (gold) {
           ctx.beginPath();
-          ctx.moveTo(0, -12); ctx.lineTo(9, 0); ctx.lineTo(0, 12); ctx.lineTo(-9, 0); ctx.closePath();
+          ctx.moveTo(0, -12 * D); ctx.lineTo(9 * D, 0); ctx.lineTo(0, 12 * D); ctx.lineTo(-9 * D, 0); ctx.closePath();
           ctx.fillStyle = 'rgba(214,166,74,.95)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(42,26,10,.9)';
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.5 * D;
           ctx.stroke();
-          // a soft gold breath around the tracked objective
           ctx.beginPath();
-          ctx.arc(0, 0, 16 + pulse * 9, 0, Math.PI * 2);
+          ctx.arc(0, 0, (16 + pulse * 9) * D, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(255,204,120,${0.40 - pulse * 0.24})`;
-          ctx.lineWidth = 2.4;
+          ctx.lineWidth = 2.2 * D;
           ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.moveTo(0, -8); ctx.lineTo(6, 0); ctx.lineTo(0, 8); ctx.lineTo(-6, 0); ctx.closePath();
+          ctx.moveTo(0, -8 * D); ctx.lineTo(6 * D, 0); ctx.lineTo(0, 8 * D); ctx.lineTo(-6 * D, 0); ctx.closePath();
           ctx.strokeStyle = 'rgba(140,104,60,.9)';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 1.7 * D;
           ctx.stroke();
         }
-        ctx.font = '600 13px "Noto Serif KR", serif';
+        ctx.font = font(12, 600);
         ctx.textAlign = 'center';
         ctx.fillStyle = gold ? 'rgba(255,232,184,.96)' : 'rgba(120,92,56,.9)';
-        ctx.fillText(symbol, 0, -20);
+        ctx.fillText(symbol, 0, -19 * D);
         ctx.restore();
+        if (info) this.marks.push({ ...info, x, z: zz });
       };
       if (snap.tracker && snap.tracker.target) {
-        drawMark(snap.tracker.target.x, snap.tracker.target.z, t('quest.marker.main'), true);
+        const tr = snap.tracker;
+        drawMark(tr.target.x, tr.target.z, t('quest.marker.main'), true, {
+          kind: 'quest', title: t(tr.titleKey),
+          body: `${t(tr.objectiveKey)} ${tr.count}/${tr.total}`,
+        });
       }
       for (const s of snap.subs) {
         if (s.state !== 'active' || !s.place) continue;
-        drawMark(s.place.x, s.place.z, t('quest.marker.sub'), false);
+        drawMark(s.place.x, s.place.z, t('quest.marker.sub'), false, {
+          kind: 'quest', title: t(s.titleKey), body: t(s.placeKey),
+        });
       }
     }
 
-    // player
+    // the mage: an arrow that shows where he looks
     if (player) {
       const [px, py] = toC(player.pos.x, player.pos.z);
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(-player.yaw + Math.PI);
       ctx.beginPath();
-      ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(0, 3.6); ctx.lineTo(-6, 7); ctx.closePath();
+      ctx.moveTo(0, -9 * D); ctx.lineTo(6 * D, 7 * D); ctx.lineTo(0, 3.6 * D); ctx.lineTo(-6 * D, 7 * D); ctx.closePath();
       ctx.fillStyle = '#ffcf7a';
       ctx.strokeStyle = 'rgba(40,24,8,0.9)';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3 * D;
       ctx.fill(); ctx.stroke();
       ctx.restore();
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.003);
       ctx.beginPath();
-      ctx.arc(px, py, 16 + pulse * 6, 0, Math.PI * 2);
+      ctx.arc(px, py, (16 + pulse * 6) * D, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255,196,110,${0.35 - pulse * 0.2})`;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8 * D;
       ctx.stroke();
     }
 
-    // compass
-    ctx.save();
-    ctx.translate(n - 66, 66);
-    ctx.fillStyle = 'rgba(40,28,14,0.75)';
-    ctx.font = '700 15px "Cinzel", serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('N', 0, -22);
-    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(5, 4); ctx.lineTo(0, 0); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
-    ctx.restore();
-
-    ctx.restore();
-
-    // quest legend in screen space on its own slip of parchment, so it stays
-    // legible over the fog and at any zoom
-    {
-      // one legend slip for the whole sheet: the two kinds of road, the signpost,
-      // and the quest marks once the journal is open
-      ctx.save();
-      ctx.font = '600 18px "Noto Serif KR", serif';
-      const lines = [
-        { label: t('map.legend.road'), kind: 'road' },
-        { label: t('map.legend.trail'), kind: 'trail' },
-        { label: t('map.legend.sign'), kind: 'sign' },
-      ];
-      if (this.quests) {
-        lines.push({ label: '◆ ' + t('quest.marker.main'), kind: 'text' });
-        lines.push({ label: '◇ ' + t('quest.marker.sub'), kind: 'text' });
-      }
-      let wmax = 0;
-      for (const l of lines) wmax = Math.max(wmax, ctx.measureText(l.label).width);
-      const rowH = 25;
-      const hgt = 16 + lines.length * rowH;
-      const x0 = 16, y0 = n - hgt - 16, w = wmax + 74;
-      ctx.fillStyle = 'rgba(228,206,168,0.92)';
-      ctx.fillRect(x0, y0, w, hgt);
-      ctx.strokeStyle = 'rgba(86,62,30,0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x0 + 3, y0 + 3, w - 6, hgt - 6);
-      let y = y0 + 16 + rowH * 0.5;
-      for (const l of lines) {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(46,30,12,0.92)';
-        if (l.kind === 'text') {
-          ctx.fillText(l.label, x0 + 12, y + 6);
-        } else {
-          ctx.fillText(l.label, x0 + 52, y + 6);
-          // a sample of the very line the map draws
-          if (l.kind === 'road') {
-            ctx.strokeStyle = 'rgba(92,72,46,0.95)'; ctx.lineWidth = 4.4;
-            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
-            ctx.strokeStyle = 'rgba(196,176,138,0.9)'; ctx.lineWidth = 2.0;
-            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
-          } else if (l.kind === 'trail') {
-            ctx.setLineDash([1.6, 3.4]);
-            ctx.strokeStyle = 'rgba(104,84,54,0.9)'; ctx.lineWidth = 2.0;
-            ctx.beginPath(); ctx.moveTo(x0 + 14, y); ctx.lineTo(x0 + 44, y); ctx.stroke();
-            ctx.setLineDash([]);
-          } else {
-            ctx.save();
-            ctx.translate(x0 + 29, y);
-            ctx.strokeStyle = 'rgba(40,28,14,0.9)'; ctx.fillStyle = 'rgba(40,28,14,0.9)';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, -5); ctx.stroke();
-            ctx.fillRect(0, -4.4, 5.2, 2.4);
-            ctx.fillRect(-4.6, -1.2, 4.6, 2.2);
-            ctx.restore();
-          }
-        }
-        y += rowH;
-      }
-      ctx.restore();
+    // the place that was just tapped keeps a gold ring
+    if (this.pick) {
+      const [px, py] = toC(this.pick.x, this.pick.z);
+      ctx.beginPath();
+      ctx.arc(px, py, 16 * D, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,214,140,.92)';
+      ctx.lineWidth = 1.8 * D;
+      ctx.stroke();
     }
+
+    // compass, under the close button so neither sits on the other
+    if (!this.inset) {
+      ctx.save();
+    ctx.translate(n - 36 * D, 54 * D);
+    ctx.beginPath(); ctx.arc(0, 0, 13 * D, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(228,205,168,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(86,62,30,0.55)'; ctx.lineWidth = 1.1 * D; ctx.stroke();
+    ctx.fillStyle = 'rgba(46,30,12,0.9)';
+    ctx.font = font(11, 700);
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 0, -4 * D);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(4 * D, 8 * D); ctx.lineTo(0, 5 * D); ctx.lineTo(-4 * D, 8 * D); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    }
+
+    this.drawLegend(ctx, v, D, player);
+  }
+
+  drawPlaceIcon(ctx, icon, D) {
+    ctx.fillStyle = 'rgba(32,22,12,0.95)';
+    if (icon === 'tower') { ctx.fillRect(-2.3 * D, -7 * D, 4.6 * D, 12 * D); ctx.fillRect(-5 * D, -9 * D, 10 * D, 2.4 * D); }
+    else if (icon === 'arch') { ctx.strokeStyle = 'rgba(32,22,12,0.95)'; ctx.lineWidth = 1.8 * D; ctx.beginPath(); ctx.arc(0, -1 * D, 5 * D, Math.PI, 0); ctx.stroke(); }
+    else if (icon === 'lake') { ctx.beginPath(); ctx.ellipse(0, 0, 6 * D, 3.2 * D, 0, 0, Math.PI * 2); ctx.fill(); }
+    else if (icon === 'cave') { ctx.beginPath(); ctx.arc(0, 0, 5 * D, 0, Math.PI); ctx.fill(); }
+    else if (icon === 'camp') { ctx.beginPath(); ctx.moveTo(0, -6 * D); ctx.lineTo(5 * D, 4 * D); ctx.lineTo(-5 * D, 4 * D); ctx.closePath(); ctx.fill(); }
+    else if (icon === 'glade' || icon === 'altar') {
+      ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1.2 * D; ctx.strokeStyle = 'rgba(32,22,12,0.7)';
+      ctx.beginPath(); ctx.arc(0, 0, 6.5 * D, 0, Math.PI * 2); ctx.stroke();
+    } else if (icon === 'palace') { ctx.fillRect(-5 * D, -4 * D, 10 * D, 7 * D); ctx.fillRect(-6 * D, -7 * D, 12 * D, 2.4 * D); }
+    else if (icon === 'mill') {
+      ctx.lineWidth = 1.6 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+      ctx.beginPath(); ctx.arc(0, -1 * D, 5 * D, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5 * D, -1 * D); ctx.lineTo(5 * D, -1 * D); ctx.moveTo(0, -6 * D); ctx.lineTo(0, 4 * D); ctx.stroke();
+    } else if (icon === 'pavilion') {
+      ctx.fillRect(-5 * D, -6 * D, 10 * D, 2.4 * D);
+      ctx.fillRect(-4 * D, -3.6 * D, 1.6 * D, 8 * D); ctx.fillRect(2.4 * D, -3.6 * D, 1.6 * D, 8 * D);
+    } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
+  }
+
+  // the legend: a parchment slip in the corner that never scales with the map
+  drawLegend(ctx, v, D, player) {
+    if (this.inset) return;
+    const n = v.n;
+    const found = LANDMARKS.filter((l) => this.found.has(l.id)).length;
+    const entries = [
+      { label: t('map.legend.road'), kind: 'road' },
+      { label: t('map.legend.trail'), kind: 'trail' },
+      { label: t('map.legend.sign'), kind: 'sign' },
+      { label: t('map.legend.place'), kind: 'place' },
+      { label: t('map.legend.camp'), kind: 'camp' },
+      { label: '◆ ' + t('quest.main'), kind: 'text' },
+      { label: '◇ ' + t('quest.sub'), kind: 'text' },
+      { label: t('map.legend.fog'), kind: 'fog' },
+      { label: t('map.legend.you'), kind: 'you' },
+    ];
+    const fs = (n < 900 ? 9 : 10.5) * D;
+    const rowH = (n < 900 ? 18 : 20) * D;
+    const pad = 7 * D;
+    ctx.save();
+    ctx.font = `600 ${Math.round(fs)}px "Noto Serif KR", serif`;
+    const head = t('map.count', { found, total: LANDMARKS.length });
+    let widest = ctx.measureText(head).width;
+    for (const e of entries) widest = Math.max(widest, ctx.measureText(e.label).width + 34 * D);
+    // as many columns as fit, so the slip never eats a small sheet
+    const avail = n - 16 * D;
+    let cols = 3;
+    while (cols > 1 && widest * cols + pad * 2 * (cols - 1) + 16 * D > avail) cols--;
+    const rows = Math.ceil(entries.length / cols);
+    const colW = widest + pad * 2 + 6 * D;
+    const w = colW * cols + 10 * D;
+    const h = 14 * D + rows * rowH + 6 * D;
+    const x0 = 8 * D, y0 = 30 * D;
+    ctx.fillStyle = 'rgba(228,206,168,0.93)';
+    ctx.fillRect(x0, y0, w, h);
+    ctx.strokeStyle = 'rgba(86,62,30,0.55)';
+    ctx.lineWidth = 1.4 * D;
+    ctx.strokeRect(x0 + 3 * D, y0 + 3 * D, w - 6 * D, h - 6 * D);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(46,30,12,0.95)';
+    ctx.font = `600 ${Math.round(fs)}px "Noto Serif KR", serif`;
+    ctx.fillText(head, x0 + 6 * D, y0 + 12 * D);
+    entries.forEach((e, i) => {
+      const col = Math.floor(i / rows);
+      const row = i % rows;
+      const bx = x0 + 6 * D + col * colW;
+      const by = y0 + 14 * D + row * rowH + rowH * 0.62;
+      const tx = bx + 26 * D;
+      ctx.fillStyle = 'rgba(46,30,12,0.92)';
+      ctx.font = `600 ${Math.round(fs)}px "Noto Serif KR", serif`;
+      if (e.kind !== 'text') {
+        if (e.kind === 'road') {
+          ctx.strokeStyle = 'rgba(92,72,46,0.95)'; ctx.lineWidth = 3.6 * D;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 20 * D, by); ctx.stroke();
+          ctx.strokeStyle = 'rgba(196,176,138,0.95)'; ctx.lineWidth = 1.7 * D;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 20 * D, by); ctx.stroke();
+        } else if (e.kind === 'trail') {
+          ctx.setLineDash([1.5 * D, 3 * D]);
+          ctx.strokeStyle = 'rgba(104,84,54,0.9)'; ctx.lineWidth = 1.8 * D;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 20 * D, by); ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (e.kind === 'sign') {
+          ctx.strokeStyle = 'rgba(40,28,14,0.9)'; ctx.fillStyle = 'rgba(40,28,14,0.9)';
+          ctx.lineWidth = 1.6 * D;
+          ctx.beginPath(); ctx.moveTo(bx + 8 * D, by + 4 * D); ctx.lineTo(bx + 8 * D, by - 4 * D); ctx.stroke();
+          ctx.fillRect(bx + 8 * D, by - 4 * D, 5 * D, 2.2 * D);
+          ctx.fillRect(bx + 4 * D, by - 1.2 * D, 4 * D, 2 * D);
+        } else if (e.kind === 'place') {
+          ctx.strokeStyle = 'rgba(38,26,14,0.95)'; ctx.lineWidth = 1.8 * D;
+          ctx.beginPath(); ctx.arc(bx + 9 * D, by - 1 * D, 5 * D, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = 'rgba(32,22,12,0.95)';
+          ctx.beginPath(); ctx.arc(bx + 9 * D, by - 1 * D, 2 * D, 0, Math.PI * 2); ctx.fill();
+        } else if (e.kind === 'camp') {
+          ctx.strokeStyle = 'rgba(52,30,22,0.95)'; ctx.fillStyle = 'rgba(52,30,22,0.9)';
+          ctx.lineWidth = 1.5 * D;
+          ctx.beginPath(); ctx.moveTo(bx + 8 * D, by - 6 * D); ctx.lineTo(bx + 14 * D, by + 3 * D); ctx.lineTo(bx + 2 * D, by + 3 * D); ctx.closePath(); ctx.fill();
+        } else if (e.kind === 'fog') {
+          ctx.fillStyle = 'rgba(26,20,14,0.92)';
+          ctx.fillRect(bx, by - 5 * D, 18 * D, 10 * D);
+        } else if (e.kind === 'you') {
+          ctx.save();
+          ctx.translate(bx + 9 * D, by);
+          ctx.beginPath(); ctx.moveTo(0, -6 * D); ctx.lineTo(4.4 * D, 5 * D); ctx.lineTo(0, 2.4 * D); ctx.lineTo(-4.4 * D, 5 * D); ctx.closePath();
+          ctx.fillStyle = '#ffcf7a'; ctx.strokeStyle = 'rgba(40,24,8,0.9)'; ctx.lineWidth = 1.2 * D;
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.fillStyle = 'rgba(46,30,12,0.92)';
+      ctx.fillText(e.label, tx, by + 4 * D);
+    });
+    ctx.restore();
   }
 }

@@ -167,6 +167,8 @@ export class UI {
     bindBtn(e.btnView, null, () => this.onView && this.onView());
     bindBtn(e.btnLock, null, () => this.onLock && this.onLock());
     window.addEventListener('keydown', (ev) => {
+      // while the letterbox is down the scene owns ESC, J and E: nothing else opens
+      if (document.body.classList.contains('cine')) return;
       if (ev.code === 'KeyJ') {
         if (!this.el.dialog.classList.contains('hidden')) return;
         ev.preventDefault();

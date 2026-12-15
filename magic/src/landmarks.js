@@ -3,15 +3,23 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { mulberry32, noise2 } from './noise.js';
 
+// `key` selects the three-language name and one line in the dictionary
+// (landmark.<key>.name / .sub). Names stay here only as a readable fallback.
+// `r` is how close the mage must come for the first-arrival cutscene.
 export const LANDMARKS = [
-  { id: 'camp', name: '잿불의 야영지', sub: '아셀의 불', x: 26, z: 66, r: 24, icon: 'camp' },
-  { id: 'lake', name: '거울호수', sub: '물 밑의 종탑', x: -160, z: 78, r: 95, icon: 'lake' },
-  { id: 'tower', name: '무너진 탑', sub: '검은이끼 숲', x: -235, z: -150, r: 38, icon: 'tower' },
-  { id: 'arch', name: '재의 아치', sub: '모래벌의 관문', x: 320, z: 30, r: 46, icon: 'arch' },
-  { id: 'cave', name: '서리 동굴', sub: '산기슭의 입', x: -318, z: -296, r: 34, icon: 'cave' },
-  { id: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade' },
+  { id: 'camp', key: 'camp', name: '잿불의 야영지', sub: '아셀의 불', x: 26, z: 66, r: 24, icon: 'camp' },
+  { id: 'lake', key: 'lake', name: '거울호수', sub: '물 밑의 종탑', x: -160, z: 78, r: 95, icon: 'lake' },
+  { id: 'tower', key: 'tower', name: '무너진 탑', sub: '검은이끼 숲', x: -235, z: -150, r: 38, icon: 'tower' },
+  { id: 'arch', key: 'arch', name: '재의 아치', sub: '모래벌의 관문', x: 320, z: 30, r: 46, icon: 'arch' },
+  // id stays 'cave' so maps saved before the rename keep the place discovered
+  { id: 'cave', key: 'frostcave', name: '서리 동굴', sub: '산기슭의 입', x: -318, z: -296, r: 34, icon: 'cave' },
+  { id: 'glade', key: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade' },
   // the first story site: fenced in by the WindAltar prop (windaltar.js)
-  { id: 'altar', name: '바람의 제단', sub: '에테르의 시련', x: 120, z: -8, r: 30, icon: 'altar' },
+  { id: 'altar', key: 'altar', name: '바람의 제단', sub: '에테르의 시련', x: 120, z: -8, r: 30, icon: 'altar' },
+  // the ruined royal seat and the two kept landmarks on the lake's south shore
+  { id: 'palace', key: 'palace', name: '왕궁 터', sub: '불에 앉은 왕좌', x: 60, z: 10, r: 24, icon: 'palace' },
+  { id: 'mill', key: 'mill', name: '물레방아', sub: '마르지 않은 물길', x: -160, z: 210, r: 22, icon: 'mill' },
+  { id: 'pavilion', key: 'pavilion', name: '고목 정자', sub: '종이 걸려 있던 누각', x: -215, z: 185, r: 20, icon: 'pavilion' },
 ];
 
 function stoneMat(color = 0x6d6a63) {

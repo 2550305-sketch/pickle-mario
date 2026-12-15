@@ -25,7 +25,7 @@ import { ShadowCascades } from './shadow.js';
 import { Atmosphere, patchScene } from './atmos.js';
 import { Quests } from './quests.js';
 import { WindAltar } from './windaltar.js';
-import { initI18n, t, onLocale } from './i18n.js';
+import { initI18n, t, onLocale, setLocale, getLocale } from './i18n.js';
 import { TitleScreen, TITLE_NIGHT } from './title.js';
 import { Bandits } from './bandits.js';
 import { sfx, unlockAudio } from './sfx.js';
@@ -149,6 +149,12 @@ class Game {
       if (this.title) this.title.applyLocale();
       if (this.roadside && this.roadside.group.userData.repaint) this.roadside.group.userData.repaint();
       if (this.bandits) this.bandits.repaint();
+      // the region line is a dictionary entry too, not a baked Korean string
+      if (this.region) {
+        const r = regionAt(this.player.pos.x, this.player.pos.z);
+        this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
+      }
+      if (this.map) this.map.applyLocale();
     });
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
@@ -296,6 +302,8 @@ class Game {
       });
       this.ui.setHp(this.hp, this.hpMax);
       this.ui.setPurse(this.coins, this.shards);
+      // the map knows where the gangs pitch their camps
+      if (this.map && this.bandits) this.map.setCamps(this.bandits.camps);
     } catch (err) {
       console.warn('bandits unavailable', err);
       this.bandits = null;
@@ -562,7 +570,7 @@ class Game {
     if (!this.map) return;
     if (this.cinematic && this.cinematic.active) return;
     this.map.toggle();
-    if (this.map.isOpen) this.map.explore(this.player.pos.x, this.player.pos.z, 60);
+    if (this.map.isOpen) this.map.explore(this.player.pos.x, this.player.pos.z, 260);
   }
 
   checkDiscovery() {
@@ -573,7 +581,7 @@ class Game {
       if (lm.id === 'camp') continue;
       const d = Math.hypot(p.x - lm.x, p.z - lm.z);
       if (d < lm.r) {
-        this.map.discover(lm.id, true);
+        // playDiscovery saves the discovery itself and refuses a second time
         this.cinematic.playDiscovery(lm.id);
         break;
       }
@@ -997,6 +1005,7 @@ class Game {
       storm: this.storm || 0,
     });
 
+    this.cinematic.update(dt);
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
     this.updateRoadHint(dt);
@@ -1093,7 +1102,7 @@ class Game {
     this.camRig.trait = r;
     if (this.region !== r.key) {
       this.region = r.key;
-      this.ui.setRegion(r.name, r.trait);
+      this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
     }
     // desert sandstorm rolls in every so often
     const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
@@ -1370,6 +1379,15 @@ window.__magic = {
     return { kind, t, vis: g.fpHands.root.visible };
   },
   drawOnce: () => { game.renderFrame(); return true; },
+  // draw one frame from the cutscene's composed camera, without advancing time
+  renderCinema: () => {
+    if (game.camOverride) {
+      game.camera.position.copy(game.camOverride.pos);
+      game.camera.lookAt(game.camOverride.look);
+    }
+    game.renderFrame();
+    return true;
+  },
   castFire: () => { game.input.firePressed = true; },
   castMeteor: () => { game.input.meteorPressed = true; },
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
@@ -1485,7 +1503,60 @@ window.__magic = {
     };
   },
   map: (on) => { if (on === undefined) game.toggleMap(); else if (on) { if (!game.map.isOpen) game.toggleMap(); } else if (game.map.isOpen) game.map.close(); },
-  discover: (id) => { game.map.discover(id, true); game.cinematic.playDiscovery(id); },
+  // what the map sheet is showing right now (cutscene and map verification)
+  mapState: () => {
+    const m = game.map;
+    if (!m) return null;
+    const info = document.getElementById('mapInfo');
+    return {
+      open: m.isOpen, inset: !!m.inset, zoom: +m.zoom.toFixed(2),
+      pan: [+m.panX.toFixed(1), +m.panY.toFixed(1)],
+      found: [...m.found], explored: m.explored.size,
+      canvas: [m.el.canvas.width, m.el.canvas.height], dpr: m.dpr,
+      marks: m.marks.length, pick: m.pick ? m.pick.kind + ':' + (m.pick.id || m.pick.title) : null,
+      info: info && !info.classList.contains('hidden') ? info.textContent.trim() : null,
+      title: m.el.title.textContent, hint: m.el.hint.textContent,
+      screenHidden: m.el.screen.classList.contains('hidden'),
+    };
+  },
+  // the block and the letterbox as the player sees them
+  cinemaState: () => ({
+    active: !!(game.cinematic && game.cinematic.active), lock: !!game.cinematicLock,
+    body: document.body.classList.contains('cine'),
+    hud: getComputedStyle(document.getElementById('hud')).opacity,
+    topBar: getComputedStyle(document.getElementById('letterTop')).transform,
+    bottomBar: getComputedStyle(document.getElementById('letterBottom')).transform,
+    hint: (document.getElementById('cineHint') || {}).textContent || '',
+    caption: (document.querySelector('#cineCaption .ct') || {}).textContent || '',
+    sub: (document.querySelector('#cineCaption .cs') || {}).textContent || '',
+    freeze: !!game.freezeCam, cam: game.camera.position.toArray().map((v) => +v.toFixed(1)),
+    view: game.viewMode, mapOpen: !!game.map.isOpen, pos: game.player.pos.toArray().map((v) => +v.toFixed(1)),
+    cast: game.player.castAnim ? game.player.castAnim.kind : null,
+    casts: (game.castQueue || []).length, found: [...game.map.found],
+  }),
+  // where a place sits on the sheet, in viewport pixels (for taps in a test)
+  mapPoint: (id) => {
+    const m = game.map, c = m.el.canvas, r = c.getBoundingClientRect(), v = m.viewBox();
+    const lm = m.landmarks.find((l) => l.id === id);
+    if (!lm || !r.width) return null;
+    const [px, py] = m.screenOf(lm.x, lm.z, v);
+    return { x: r.left + px * (r.width / c.width), y: r.top + py * (r.height / c.height), zoom: m.zoom };
+  },
+  // advance the map's own ink clock and redraw, without a 3D frame
+  mapTick: (dt = 0.5) => { game.map.update(dt, game.player); return game.map.ink ? +game.map.ink.t.toFixed(2) : null; },
+  mapExplore: (x, z, r = 260) => { game.map.explore(x, z, r); game.map.draw(game.player); return game.map.explored.size; },
+  // the sheet as the canvas actually painted it (headless captures of a large 2D
+  // canvas can be stale, so the pixels can be taken straight from the canvas)
+  mapPng: () => game.map.el.canvas.toDataURL('image/png'),
+  cinePause: (on = true) => { game.cinematic.paused = !!on; return game.cinematic.paused; },
+  // advance the cutscene's own clock (bars, caption, inset map, ink) for a test
+  cineTick: (dt = 0.5) => {
+    game.cinematic.update(dt);
+    const c = game.cinematic;
+    return { elapsed: +c.elapsed.toFixed(2), phase: c.phase, active: c.active, mapOpen: !!game.map.isOpen, freeze: !!game.freezeCam };
+  },
+  locale: (l) => { setLocale(l); return getLocale(); },
+  discover: (id) => game.cinematic.playDiscovery(id),
   view: (v) => game.setView(v),
   lock: (on) => game.setLock(on),
   viewState: () => ({

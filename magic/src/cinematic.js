@@ -1,6 +1,22 @@
-// Every cutscene in the game goes through here: the black bars come down from the
-// top and up from the bottom, input is held, and a tap or ESC skips.
+// Every cutscene in the game passes through this one engine.
+//
+// The letterbox is not optional and not per-scene: `begin()` drops the two black
+// bars (13.5% of the screen height each, .62 s), `end()` lifts them, and while a
+// cutscene runs the whole HUD and every control (move, V, shift-lock, M, cast,
+// jump) are held by `game.cinematicLock`. A tap, click, ESC, Space or Enter calls
+// the one `skip()` — a scene only has to register what finishing means.
+//
+// Two shapes are built on it:
+//   playDiscovery(id) — first arrival at a place: bars, a composed camera shot of
+//                       the place, its name and one line of story, then the
+//                       parchment map opens inset and inks that spot in.
+//   playMoment(...)   — a short card with no map (the ember vow and the like).
+import * as THREE from '../vendor/three.module.min.js';
 import { LANDMARKS } from './landmarks.js';
+import { t } from './i18n.js';
+
+const DISCOVERY_MS = 4900;
+const INK_AT_MS = 2050;
 
 export class Cinematic {
   constructor(ui, map, game) {
@@ -9,17 +25,32 @@ export class Cinematic {
     this.game = game;
     this.active = false;
     this.timers = [];
+    this.elapsed = 0;
+    this.duration = 0;
+    this.shot = null;
+    this.scene = null;
+    this.phase = 0;
+    this.paused = false;
+    this._finish = null;
+    this._mapOpened = false;
     this.el = {
       cap: document.getElementById('cineCaption'),
       t: document.querySelector('#cineCaption .ct'),
       s: document.querySelector('#cineCaption .cs'),
+      hint: document.getElementById('cineHint'),
     };
     window.addEventListener('keydown', (e) => {
       if (!this.active) return;
-      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); this.skip(); }
-    });
-    window.addEventListener('pointerdown', () => { if (this.active) this.skip(); });
+      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.skip();
+      }
+    }, true);
+    window.addEventListener('pointerdown', () => { if (this.active) this.skip(); }, true);
   }
+
+  get isActive() { return this.active; }
 
   clear() {
     this.timers.forEach(clearTimeout);
@@ -28,64 +59,163 @@ export class Cinematic {
 
   later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
 
-  begin(hintText) {
+  // --------------------------------------------------------------- the bars
+  begin(opts = {}) {
+    if (this.active) return false;
     this.active = true;
+    this.elapsed = 0;
+    this.duration = opts.duration || 0;
+    this.shot = opts.shot || null;
+    this._finish = null;
+    this._mapOpened = false;
     document.body.classList.add('cine');
-    if (this.game) this.game.cinematicLock = true;
-    this.game?.ui.hint(hintText || '탭 또는 ESC로 건너뛰기', 1500);
+    if (this.game) {
+      this.game.cinematicLock = true;
+      const input = this.game.input;
+      if (input) {
+        input.move.x = 0; input.move.z = 0;
+        input.lookDelta.set(0, 0);
+        input.jumpPressed = input.jumpHeld = false;
+        input.firePressed = input.meteorPressed = false;
+        input.viewPressed = input.lockPressed = input.mapPressed = input.slidePressed = false;
+        input.enabled = false;
+      }
+      if (this.game.castQueue) this.game.castQueue.length = 0;
+    }
+    if (this.el.hint) this.el.hint.textContent = opts.hint || t('cine.skip');
+    return true;
   }
 
   end() {
+    if (!this.active) return;
     this.active = false;
-    document.body.classList.remove('cine');
-    this.el.cap.classList.remove('show');
-    if (this.game) this.game.cinematicLock = false;
+    this.scene = null;
+    this.phase = 0;
+    this.paused = false;
+    this.shot = null;
+    this.duration = 0;
+    this._finish = null;
     this.clear();
-    if (this.map && this.map.isOpen) this.map.close();
+    document.body.classList.remove('cine');
+    if (this.el.cap) this.el.cap.classList.remove('show');
+    if (this.game) {
+      this.game.cinematicLock = false;
+      // a shot must not leave the camera frozen where the scene left it
+      this.game.freezeCam = false;
+      this.game.camOverride = null;
+      if (this.game.input && !this.game.ui?.settingsOpen && !this.game.ui?.questsOpen && !this.game.ui?.dialogOpen) {
+        this.game.input.enabled = true;
+      }
+    }
+    if (this._mapOpened && this.map && this.map.isOpen) this.map.close();
+    this._mapOpened = false;
   }
 
+  // the single skip path: a scene's finish (if it has one) or a plain lift
   skip() {
     if (!this.active) return;
-    if (this._finish) { const f = this._finish; this._finish = null; f(); return; }
-    this.end();
+    const f = this._finish;
+    this._finish = null;
+    if (f) f();
+    else this.end();
   }
 
   caption(title, sub) {
+    if (!this.el.cap) return;
     this.el.t.textContent = title;
     this.el.s.textContent = sub || '';
     this.el.cap.classList.add('show');
   }
 
-  // first arrival at a place: bars, a caption, and the map inks it in
+  // ---------------------------------------------------------------- camera
+  // A composed still of one place: the camera stands off the player's shoulder
+  // and drifts slowly in while the caption holds, so the place is introduced
+  // rather than merely visited.
+  buildShot(lm) {
+    const field = this.game && this.game.field;
+    const p = this.game && this.game.player && this.game.player.pos;
+    const groundY = lm.y !== undefined ? lm.y : (field ? field.sample(lm.x, lm.z) : 0);
+    const r = lm.r || 24;
+    const baseA = p ? Math.atan2(p.z - lm.z, p.x - lm.x) : -1.1;
+    const dist = Math.max(24, r * 1.7);
+    const height = 13 + r * 0.16;
+    const lookY = groundY + 3.4 + r * 0.10;
+    const at = (k) => {
+      const a = baseA + 0.66 - k * 0.24;
+      const d = dist * (1.10 - k * 0.13);
+      const cx = lm.x + Math.cos(a) * d;
+      const cz = lm.z + Math.sin(a) * d;
+      let cy = groundY + height;
+      if (field) cy = Math.max(cy, field.sample(cx, cz) + 4.2);
+      return {
+        pos: new THREE.Vector3(cx, cy, cz),
+        look: new THREE.Vector3(lm.x, lookY, lm.z),
+      };
+    };
+    return { at };
+  }
+
+  update(dt) {
+    if (!this.active) return;
+    if (!this.paused) this.elapsed += dt;
+    if (this.shot && this.game) {
+      const k = this.duration > 0 ? Math.min(1, this.elapsed / this.duration) : 0;
+      const s = this.shot.at(k);
+      this.game.freezeCam = true;
+      this.game.camOverride = s;
+    }
+    // a discovery advances on the cutscene's own clock, not on wall timers, so
+    // a slow frame never skips a beat (and a verification step can drive it)
+    const sc = this.scene;
+    if (sc && sc.kind === 'discovery') {
+      if (this.phase < 1 && this.elapsed >= 0.34) {
+        this.phase = 1;
+        this.caption(sc.name, sc.sub);
+      }
+      if (this.phase < 2 && this.elapsed >= INK_AT_MS / 1000) {
+        this.phase = 2;
+        this._mapOpened = true;
+        this.map.open(true);
+        this.map.inkTo(sc.id);
+      }
+      if (this.phase < 3 && this.elapsed >= DISCOVERY_MS / 1000) {
+        this.phase = 3;
+        sc.finish();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- discovery
+  // First arrival at a landmark: bars + shot + name + one line, then the inset
+  // map inks the place in. Returns false when the place was already found, so a
+  // second visit never plays it again.
   playDiscovery(id, onDone) {
     const lm = LANDMARKS.find((l) => l.id === id);
-    if (!lm) return false;
-    this.begin();
-    this.caption(lm.name, lm.sub);
-    const holding = { done: false };
+    if (!lm || !this.map) return false;
+    if (!this.map.discover(id, true)) return false;
+    const name = t(`landmark.${lm.key}.name`);
+    const sub = t(`landmark.${lm.key}.sub`);
+    // reaching a place also teaches the map its surroundings
+    this.map.explore(lm.x, lm.z, Math.max(140, lm.r * 1.8));
     const finish = () => {
-      if (holding.done) return;
-      holding.done = true;
       this.end();
+      if (this.ui) this.ui.showToast(name, t('landmark.discovered', { name }), 3800);
       if (onDone) onDone();
     };
-    this.skipHook = finish;
-    this.later(() => {
-      this.map.open(true);
-      this.map.inkTo(id);
-    }, 700);
-    this.later(finish, 4200);
+    this.begin({ shot: this.buildShot(lm), duration: DISCOVERY_MS / 1000 });
+    this.scene = { kind: 'discovery', id, lm, name, sub, finish };
+    this.phase = 0;
     this._finish = finish;
     return true;
   }
 
-  // a short non-map cutscene (used for the ember vow later)
+  // a short card with no map (the ember vow and the like)
   playMoment(title, sub, ms = 3200) {
-    this.begin();
-    this.caption(title, sub);
     const finish = () => this.end();
-    this._finish = finish;
+    this.begin({ duration: ms / 1000 });
+    this.caption(title, sub);
     this.later(finish, ms);
+    this._finish = finish;
     return true;
   }
 }
