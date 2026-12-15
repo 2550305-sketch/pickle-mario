@@ -6,6 +6,7 @@
 // POST /feedback                플레이어 피드백 저장 (Durable Object FeedbackRoom)
 // GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
 // GET  /feedback/status         저장된 피드백 개수
+// GET  /leaderboard?board=story|level|kills  (v1.4.0) 공개 순위표 — 계정 저장소에서 읽습니다.
 // POST /account/register        닉네임 + 비밀번호 계정 만들기 (Durable Object AccountStore)
 // POST /account/login           닉네임 + 비밀번호로 계정 불러오기
 // POST /account/save            토큰으로 계정 데이터 저장 (자동 동기화)
@@ -50,6 +51,7 @@ export default {
           ws: '/ws?room=CODE&nick=NAME',
           room: '/rooms/CODE',
           feedback: '/feedback',
+          leaderboard: '/leaderboard?board=story|level|kills',
           accountRegister: '/account/register',
           accountLogin: '/account/login',
           accountSave: '/account/save',
@@ -83,6 +85,24 @@ export default {
         }));
       } catch (e) {
         return jsonResponse({ ok: false, error: 'feedback_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
+    }
+
+    // v1.4.0 — 순위표: 계정 저장소(ACCOUNTS)의 공개 기록으로 순위를 만듭니다(읽기 전용).
+    if (path === '/leaderboard') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+      }
+      if (!env || !env.ACCOUNTS) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable' }, 503);
+      }
+      try {
+        const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('ACCOUNTS'));
+        const target = new URL('https://accounts.internal/leaderboard');
+        url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+        return await stub.fetch(new Request(target.toString(), { method: 'GET', headers: request.headers }));
+      } catch (e) {
+        return jsonResponse({ ok: false, error: 'accounts_unavailable', detail: String((e && e.message) || e) }, 503);
       }
     }
 

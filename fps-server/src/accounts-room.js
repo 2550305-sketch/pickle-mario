@@ -6,6 +6,7 @@
 // POST /account/rename   { nick, token, newNick }  → (v1.3.0) 닉네임 변경, 데이터 키 이전
 // POST /account/password { nick, token, currentPassword, newPassword } → (v1.3.0) 비밀번호 변경
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
+// GET  /leaderboard?board=story|level|kills        → (v1.4.0) 공개 순위표
 // GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
 // DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
 //
@@ -31,6 +32,18 @@ export const ACCOUNT_TOKEN_BYTES = 24;
 export const ADMIN_ACCOUNT_NICK = '우선김부터먹어';
 /** 비밀번호 해시·salt·토큰은 목록에 내보내지 않는다 — 이 필드만 골라 담는다. */
 export const ADMIN_LIST_MAX = 500;
+/* ============================================================
+   v1.4.0 — 순위표(LEADERBOARD)
+   · GET /leaderboard?board=story|level|kills&limit=20&nick=내닉
+   · 계정에 저장된 공개 기록(닉네임·레벨·경험치·처치·스토리 진행도)만으로 순위를 만든다
+   · 비밀번호 해시·salt·토큰은 어떤 응답에도 넣지 않는다
+   · 관리자 계정('우선김부터먹어')은 진행도가 시험용으로 채워져 있어 순위에서 제외하고
+     요청한 닉네임이 관리자면 meAdmin: true 로 알려 준다
+   ============================================================ */
+export const LEADERBOARD_MAX = 50;
+export const LEADERBOARD_BOARDS = ['story', 'level', 'kills'];
+export const STORY_TOTAL_STAGES = 125;
+
 
 const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
 
@@ -198,11 +211,19 @@ export class AccountStore {
       return jsonResponse({ ok: true, deleted: row.nick, count: this.count(), via: auth.via });
     }
 
+    /* ---- v1.4.0 — 공개 순위표 (인증 없이 읽기 전용) ---- */
+    if (path === '/leaderboard') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+      }
+      return this.leaderboard(url);
+    }
+
     if (path === '/account/status') {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
       }
-      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.3.0' });
+      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.4.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
   }
@@ -264,7 +285,7 @@ export class AccountStore {
       };
     });
     const total = this.count();
-    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.3.0' };
+    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.4.0' };
   }
 
   count() {
@@ -490,6 +511,90 @@ export class AccountStore {
       salt, passHash, t, row.nick_key
     );
     return jsonResponse({ ok: true, nick: row.nick, updatedAt: t });
+  }
+
+  /**
+   * v1.4.0 — 순위표. 데이터 전체를 읽어 점수 순으로 정렬한다(무료 요금제에서 계정 수백 개 규모).
+   * 정렬: 해당 보드 점수 → 레벨 → 처치 → 닉네임(가나다/ABC).
+   */
+  leaderboard(url) {
+    this.ensure();
+    const boardRaw = String(url.searchParams.get('board') || 'story').toLowerCase();
+    const board = LEADERBOARD_BOARDS.indexOf(boardRaw) >= 0 ? boardRaw : 'story';
+    const limitParam = url.searchParams.get('limit');
+    const limitNum = (limitParam == null || limitParam === '') ? NaN : Number(limitParam);
+    const limit = Math.min(LEADERBOARD_MAX, Math.max(1, Number.isFinite(limitNum) ? Math.round(limitNum) : 20));
+    const wantNick = nickKey(url.searchParams.get('nick'));
+
+    const rows = this.sql.exec(
+      'SELECT nick, data_json, created_at, updated_at FROM accounts ORDER BY created_at ASC, nick ASC LIMIT ?',
+      ADMIN_LIST_MAX
+    ).toArray();
+    const all = rows.map((r) => AccountStore.rankRow(r));
+    const ranked = all.filter((it) => !it.admin);
+    const score = (it) => (board === 'level' ? it.level : board === 'kills' ? it.kills : it.storyCleared);
+    ranked.sort((a, b) => (score(b) - score(a))
+      || (b.level - a.level)
+      || (b.kills - a.kills)
+      || String(a.nick).localeCompare(String(b.nick)));
+    ranked.forEach((it, i) => { it.rank = i + 1; });
+
+    const items = ranked.slice(0, limit).map((it) => AccountStore.publicRow(it));
+    const meRow = wantNick ? ranked.find((it) => nickKey(it.nick) === wantNick) : null;
+    const adminRow = wantNick ? all.find((it) => it.admin && nickKey(it.nick) === wantNick) : null;
+
+    return jsonResponse({
+      ok: true,
+      service: 'space-fps-leaderboard',
+      board,
+      count: items.length,
+      total: ranked.length,
+      storyTotal: STORY_TOTAL_STAGES,
+      items,
+      me: meRow ? AccountStore.publicRow(meRow) : null,
+      meAdmin: !!adminRow,
+      version: '1.4.0'
+    });
+  }
+
+  /** 계정 한 줄을 순위 계산용 레코드로. (민감한 값은 읽지 않는다) */
+  static rankRow(row) {
+    const d = AccountStore.parseData(row.data_json);
+    const story = d.story && typeof d.story === 'object' && !Array.isArray(d.story) ? d.story : {};
+    const cleared = Array.isArray(story.cleared) ? story.cleared.length : 0;
+    const trainMap = d.wlv && typeof d.wlv === 'object' && !Array.isArray(d.wlv) ? d.wlv : {};
+    let trained = 0;
+    Object.keys(trainMap).forEach((k) => { trained += Math.max(0, Math.min(10, toInt(trainMap[k], 0))); });
+    return {
+      nick: String(row.nick || ''),
+      admin: String(row.nick || '') === ADMIN_ACCOUNT_NICK,
+      level: Math.max(1, toInt(d.level, 1)),
+      xp: Math.max(0, toInt(d.xp, 0)),
+      kills: Math.max(0, toInt(d.kills, 0)),
+      plays: Math.max(0, toInt(d.plays, 0)),
+      storyCleared: Math.max(0, Math.min(STORY_TOTAL_STAGES, cleared)),
+      storyLast: typeof story.last === 'string' ? story.last.slice(0, 40) : '',
+      trained: Math.max(0, Math.min(999, trained)),
+      updatedAt: toInt(row.updated_at, 0),
+      rank: 0
+    };
+  }
+
+  /** 응답에 내보내는 필드만 골라 담는다. */
+  static publicRow(it) {
+    return {
+      rank: it.rank,
+      nick: it.nick,
+      level: it.level,
+      xp: it.xp,
+      kills: it.kills,
+      plays: it.plays,
+      storyCleared: it.storyCleared,
+      storyTotal: STORY_TOTAL_STAGES,
+      storyLast: it.storyLast,
+      trained: it.trained,
+      updatedAt: it.updatedAt
+    };
   }
 
   check(url) {
