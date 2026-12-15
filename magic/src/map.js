@@ -53,7 +53,6 @@ export class WorldMap {
     // the camp is where the story starts: it is known before the first frame
     this.found.add('camp');
     this.save();
-    this.bindLocale();
 
     this.el = {
       screen: document.getElementById('mapScreen'),
@@ -409,8 +408,6 @@ export class WorldMap {
     if (this.el.zoomReset) this.el.zoomReset.setAttribute('aria-label', t('map.zoom.reset'));
     if (this.open_) this.draw();
   }
-
-  bindLocale() { /* kept for symmetry: locale is listened to above */ }
 
   discover(id, animate = true) {
     const lm = LANDMARKS.find((l) => l.id === id);

@@ -64,6 +64,8 @@ export class Cinematic {
     if (this.active) return false;
     this.active = true;
     this.elapsed = 0;
+    this.scene = null;
+    this.phase = 0;
     this.duration = opts.duration || 0;
     this.shot = opts.shot || null;
     this._finish = null;
