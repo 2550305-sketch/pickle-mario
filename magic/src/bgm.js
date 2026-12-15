@@ -700,6 +700,12 @@ export class MusicDirector {
         if (a && a.currentTime > s.deadAt) { s.dispose(); this.sessions.splice(i, 1); }
       }
     }
+    // the level bar is sampled every frame and falls slowly, so it reads as a
+    // meter rather than as noise between notes
+    this.levelPeak = Math.max(this.started ? musicLevel() : 0, (this.levelPeak || 0) * 0.9);
+    // the timer alone can be starved by a heavy frame; the frame loop is the
+    // second pair of hands on the same schedule (tick only fills what is due)
+    this.tick();
     if (this.t - this.lastUi > 0.22) { this.lastUi = this.t; this.pushLabel(); }
   }
 
@@ -739,6 +745,7 @@ export class MusicDirector {
 
   // -------------------------------------------------------------- scheduling
   tick() {
+    this.ticks = (this.ticks || 0) + 1;
     const a = audioCtx();
     if (!a || a.state !== 'running') return;
     const now = a.currentTime;
@@ -771,7 +778,7 @@ export class MusicDirector {
     const key = this.theme ? THEMES[this.theme].key : 'music.silent';
     const name = t(key);
     if (name !== this.label) { this.label = name; ui.setNowPlaying(name); }
-    ui.setNowLevel(this.started ? musicLevel() : 0);
+    ui.setNowLevel(this.started ? (this.levelPeak || 0) : 0);
   }
 
   // a language change re-prints the "now playing" line in the new tongue
@@ -798,6 +805,7 @@ export class MusicDirector {
       now: this.sessions.length ? +audioCtx().currentTime.toFixed(2) : 0,
       gains: this.sessions.map((s) => ({ id: s.id, gain: +s.fade.gain.value.toFixed(4), target: s.theme.out, window: s.fadeWindow || null, notes: s.notes, age: +s.age.toFixed(2), level: +s.level().toFixed(4) })),
       switches: this.switches.slice(-6),
+      ticks: this.ticks || 0,
       focused: !document.hidden,
     };
   }

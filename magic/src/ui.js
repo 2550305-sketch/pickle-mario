@@ -342,7 +342,11 @@ export class UI {
 
   setNowLevel(v) {
     if (!this.el.nowLvl) return;
-    const w = Math.round(Math.max(0, Math.min(1, v || 0)) * 100);
+    // a peak that falls slowly: a meter that snaps to zero between notes reads
+    // as a broken control rather than a level
+    const now = Math.max(0, Math.min(1, v || 0));
+    this._lvlPeak = Math.max(now, (this._lvlPeak || 0) * 0.74);
+    const w = Math.round(Math.max(0.06, this._lvlPeak) * 100);
     this.el.nowLvl.style.width = w + '%';
   }
 
