@@ -20,6 +20,9 @@ export const LANDMARKS = [
   { id: 'palace', key: 'palace', name: '왕궁 터', sub: '불에 앉은 왕좌', x: 60, z: 10, r: 24, icon: 'palace' },
   { id: 'mill', key: 'mill', name: '물레방아', sub: '마르지 않은 물길', x: -160, z: 210, r: 22, icon: 'mill' },
   { id: 'pavilion', key: 'pavilion', name: '고목 정자', sub: '종이 걸려 있던 누각', x: -215, z: 185, r: 20, icon: 'pavilion' },
+  // the heart of the blackmoss wood: old trunks leaning into a ring, their
+  // crowns closing overhead into a hall of leaves
+  { id: 'canopy', key: 'canopy', name: '수관 회랑', sub: '나뭇잎 사이로 빛이 내려온다', x: -222, z: -186, r: 26, icon: 'canopy' },
 ];
 
 function stoneMat(color = 0x6d6a63) {
@@ -171,12 +174,84 @@ function overgrownShrine(field) {
   return g;
 }
 
+function canopyCloister(field) {
+  const g = new THREE.Group();
+  const rng = mulberry32(611);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x54412f, roughness: 0.96, metalness: 0 });
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x33502a, roughness: 0.95, metalness: 0 });
+  const moss = new THREE.MeshStandardMaterial({ color: 0x4a6634, roughness: 1 });
+  const stone = stoneMat(0x6d6f63);
+  // the trunks lean in until their crowns meet over the middle
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.25;
+    const d = 7.4 + rng() * 1.6;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const H = 16 + rng() * 5;
+    const trunk = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.34, 1.05, H, 9, 5, true), 0.07, 0.5), bark);
+    trunk.position.set(x, H * 0.5 - 0.4, z);
+    // lean the stem toward the ring's centre
+    trunk.rotation.x = Math.sin(a) * 0.20;
+    trunk.rotation.z = -Math.cos(a) * 0.20;
+    trunk.castShadow = true; trunk.receiveShadow = true;
+    g.add(trunk);
+    // a crown that reaches across the middle
+    for (let k = 0; k < 3; k++) {
+      const ca = a + (rng() - 0.5) * 1.4;
+      const rr = (0.4 + rng() * 1.9);
+      const cr = 2.1 + rng() * 1.6;
+      const blobGeo = weathered(new THREE.IcosahedronGeometry(cr, 1), 0.16, 1.5);
+      const crown = new THREE.Mesh(blobGeo, leaf);
+      crown.position.set(Math.cos(a) * d * 0.45 + Math.cos(ca) * rr, H * (0.82 + k * 0.07), Math.sin(a) * d * 0.45 + Math.sin(ca) * rr);
+      crown.scale.y = 0.6;
+      crown.castShadow = true; crown.receiveShadow = true;
+      g.add(crown);
+    }
+    // moss hanging off the leaning trunk
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.20, 1.2 + rng() * 2.4, 5, 1, true), moss);
+    beard.rotation.x = Math.PI;
+    beard.position.set(x * 0.72, H * 0.55, z * 0.72);
+    g.add(beard);
+  }
+  // the floor: a mossy ring worn into the soil
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(6.4, 32), moss);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.08;
+  floor.receiveShadow = true;
+  g.add(floor);
+  // two standing stones with a rune cut, marking the way in
+  for (const s of [-1, 1]) {
+    const st = new THREE.Mesh(weathered(new THREE.BoxGeometry(0.9, 3.4, 0.45), 0.05, 0.8), stone);
+    st.position.set(s * 3.4, 1.6, 5.6);
+    st.rotation.y = s * 0.16;
+    st.rotation.z = s * 0.05;
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+    const rune = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.1, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x1c2a16, emissive: 0x8fbf5a, emissiveIntensity: 0.5, roughness: 0.8 }));
+    rune.position.set(s * 3.4, 1.8, 5.38);
+    rune.rotation.y = s * 0.16;
+    g.add(rune);
+  }
+  // roots breaking the moss where the oldest trunk stands
+  for (let i = 0; i < 7; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = 2.2 + rng() * 3.6;
+    const root = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.10, 0.26, 2.2, 6, 1, true), 0.1, 1.2), bark);
+    root.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
+    root.rotation.z = Math.PI / 2;
+    root.rotation.y = a + rng() * 0.6;
+    root.castShadow = true;
+    g.add(root);
+  }
+  return g;
+}
+
 export function createLandmarks(scene, field, quality) {
   const group = new THREE.Group();
   group.name = 'landmarks';
   scene.add(group);
   const built = {};
-  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine };
+  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister };
   for (const l of LANDMARKS) {
     if (!builders[l.id]) continue;
     if (l.id === 'cave' && !quality.cave) continue;

@@ -31,6 +31,8 @@ import { Bandits } from './bandits.js';
 import { createPalace } from './palace.js';
 import { createVillage } from './village.js';
 import { Prologue } from './prologue.js';
+import { ForestCanopy, forestDensity, canopyHeight } from './forest.js';
+import { Wildfire } from './wildfire.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes } from './audio.js';
@@ -49,6 +51,9 @@ const TIERS = {
     hairStrands: 11, hairSegs: 4, shadow: true, lodCells: [24, 16, 8, 4], farRings: 58, bgCells: 5, scatterCull: 420,
     ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
     wingTier: 'low', wingFeathers: 4, wingSparks: 42, footSparks: 52, windMotes: 70, charDetail: 0.35,
+    // the wood: a thinner stand, cheap undergrowth, few trunks in the shadows
+    forestTrees: 520, standTrees: 6200, giants: 40, canopy: 1500, ferns: 6000, logs: 26, mossRocks: 150,
+    scatterShadow: 80,
   },
   medium: {
     label: '보통', grass: 30000, grassCards: 2, grassNearRadius: 16, grassNearPitch: 0.185,
@@ -63,6 +68,8 @@ const TIERS = {
     hairStrands: 26, hairSegs: 6, shadow: true, lodCells: [32, 20, 10, 5], farRings: 78, bgCells: 6, scatterCull: 600,
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
     wingTier: 'medium', wingFeathers: 5, wingSparks: 72, footSparks: 92, windMotes: 130, charDetail: 0.75,
+    forestTrees: 1400, standTrees: 11000, giants: 120, canopy: 3000, ferns: 12000, logs: 80, mossRocks: 400,
+    scatterShadow: 140,
   },
   high: {
     label: '높음', grass: 36000, grassCards: 3, grassNearRadius: 18, grassNearPitch: 0.175,
@@ -77,6 +84,8 @@ const TIERS = {
     hairStrands: 46, hairSegs: 8, shadow: true, lodCells: [40, 24, 12, 5], farRings: 104, bgCells: 8, scatterCull: 1050,
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
     wingTier: 'high', wingFeathers: 6, wingSparks: 110, footSparks: 140, windMotes: 200, charDetail: 1.0,
+    forestTrees: 2500, standTrees: 17000, giants: 240, canopy: 4600, ferns: 18000, logs: 150, mossRocks: 850,
+    scatterShadow: 190,
   },
 };
 
@@ -110,6 +119,12 @@ class Game {
     // the score: four themes that follow where the mage is and what he is in
     this.music = new MusicDirector(this);
     this.tierName = detectTier();
+    // ?tier=low|medium|high pins the tier before the wood is planted, so a
+    // capture or a slow phone can see exactly the stand its tier can afford
+    try {
+      const q = new URLSearchParams(location.search).get('tier');
+      if (q && TIERS[q]) { this.tierName = q; this.tierPinned = true; }
+    } catch (e) { /* no URL */ }
     this.tier = { ...TIERS[this.tierName] };
     this.autoQuality = true;
     this.timeOfDay = 0.52;
@@ -124,7 +139,7 @@ class Game {
       this.lockMode = this.settings.lockMode || this.lockMode;
       this.viewMode = this.settings.view || this.viewMode;
       this.autoQuality = this.settings.quality === 'auto' || !this.settings.quality;
-      if (this.settings.quality && this.settings.quality !== 'auto') {
+      if (this.settings.quality && this.settings.quality !== 'auto' && !this.tierPinned) {
         // the saved tier has to move the tier table too, not just the label
         this.tierName = this.settings.quality;
         this.tier = { ...TIERS[this.tierName] };
@@ -247,6 +262,9 @@ class Game {
     await nextFrame();
     this.scatter = createScatter(field, this.tier, this.roads);
     this.scene.add(this.scatter.group);
+    // the wood's own weather: the shade under its roof and the light through the gaps
+    this.canopy = new ForestCanopy(this.scene, field, this.tierName);
+    this.canopyOn = true;
 
     ui.progress(0.73, '탑과 아치를 세우는 중…');
     await nextFrame();
@@ -276,14 +294,20 @@ class Game {
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
+    // fire that leaves the spell and takes the wood with it
+    this.wildfire = new Wildfire(this.scene, field, this.magic, this.tierName, {
+      roads: this.roads, scatter: this.scatter, field,
+    });
+    this.wildfire.onSpread = (kind) => this.onFireSpread(kind);
     this.altar = new WindAltar(this.scene, field, this.tier);
     this.quests = new Quests();
     this.player.glideUnlocked = this.quests.glide;
     this.bandits = null;
     this.wireQuests();
     this.magic.onImpact = (pos, big) => {
-      const r = regionAt(pos.x, pos.z);
-      if (r.key === 'forest' && (this.magic.wildfires.length < 26)) this.magic.spreadFire(pos, big ? 1.4 : 1);
+      // a bolt that lands on the dry floor of the wood sets it alight, and the
+      // flame walks from there with the wind (wildfire.js)
+      if (this.wildfire) this.wildfire.ignite(pos, big ? 3.8 : 2.0, big ? 1.5 : 1);
       // the blast front rolls over the mage: cape and hair take the hit
       if (this.player) this.player.blast(pos, big ? 3.4 : 1.25);
       this.magicHitRunes(pos, big);
@@ -369,12 +393,17 @@ class Game {
     this.post.setSceneTarget(this.sceneRT);
     this.post.setSize(this.sceneRT.width, this.sceneRT.height);
     this.magic.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.canopy) this.canopy.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.wildfire) this.wildfire.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
     // …and the same aerial perspective: one atmosphere for terrain, sward,
     // trees, stone, cloth and skin alike
     this.atmosMatCount = patchScene(this.scene, this.atmos);
+    // the wood's shade rides the terrain shader as a world-space cover map, so
+    // the floor is cool and dark under the canopy without a decal per tree
+    if (this.canopy && this.terrain) this.canopy.patch(this.terrain.material);
 
     // warm up shaders so the first frames do not hitch
     if (this.player && this.player.wings) this.player.wings.warm();
@@ -541,6 +570,8 @@ class Game {
       this.sky.uniforms.uSteps.value = this.tier.skySteps;
     }
     if (this.shadows) this.shadows.setTier(name);
+    if (this.canopy) this.canopy.setTier(name);
+    if (this.wildfire) this.wildfire.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -1112,6 +1143,25 @@ class Game {
     this.handleMagic(paused, dt);
     this.magic.setNight(this.sky.nightMix || 0);
     this.magic.update(dt);
+    // the wood: shade where the roof closes over the mage, and the light coming
+    // down through its gaps
+    const canHere = forestDensity(this.player.pos.x, this.player.pos.z);
+    this.canopyHere = canHere;
+    if (this.canopy) {
+      this.canopy.uniforms.uCanopyStrength.value = 1.0;
+      this.canopy.update(dt, {
+        camera: this.camera, playerPos: this.player.pos,
+        sunDir: this.sky.sunDir, sunColor: this.sky.sun.color,
+        night: this.sky.nightMix || 0, tier: this.tierName,
+      });
+    }
+    if (this.wildfire) {
+      this.wildfire.update(dt, {
+        camera: this.camera, playerPos: this.player.pos,
+        night: this.sky.nightMix || 0,
+        particleScale: this.tierName === 'low' ? 0.55 : this.tierName === 'medium' ? 0.8 : 1,
+      });
+    }
     this.grass.setLighting({
       sunDir: this.sky.sunDir,
       sunColor: this.sky.sun.color,
@@ -1119,11 +1169,15 @@ class Game {
       groundColor: this.sky.hemi.groundColor,
       fogColor: this.sky.fogColor,
       fogDensity: WORLD.fogDensity,
-      sunStrength: this.sky.sun.intensity * 0.55,
-      ambient: 0.52 + this.sky.hemi.intensity * 0.52,
+      // under the closed roof the sward stands in shade: less sun, less sky
+      sunStrength: this.sky.sun.intensity * 0.55 * (1 - 0.42 * canHere),
+      ambient: (0.52 + this.sky.hemi.intensity * 0.52) * (1 - 0.26 * canHere),
     });
     this.grass.setFlash(this.magic.flash.pos, this.magic.flash.power);
-    this.atmos.setFire(this.magic.flash.pos, this.magic.flash.power);
+    // the air itself warms to the nearest fire: a spell blast or a burning wood
+    const fw = this.wildfire && this.wildfire.bright.power > this.magic.flash.power
+      ? this.wildfire.bright : this.magic.flash;
+    this.atmos.setFire(fw.pos, fw.power);
     this.grass.update(dt, this.camera, this.player.pos);
     this.terrain.update(this.camera.position.x, this.camera.position.z);
     this.sky.update(dt, this.camera, this.player.pos);
@@ -1190,6 +1244,19 @@ class Game {
     const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
     this.storm = (this.storm || 0) + (wantStorm - (this.storm || 0)) * Math.min(1, dt * 0.6);
     if (this.ui.setStorm) this.ui.setStorm(this.storm);
+  }
+
+  // the wood taking fire: a word the first time it catches and the first time
+  // it crawls to its neighbours
+  onFireSpread(kind) {
+    if (!this.ui) return;
+    if (kind === 'catch' && !this._fireCaught) {
+      this._fireCaught = true;
+      this.ui.hint(t('forest.fire.catch'), 3400);
+    } else if (kind === 'spread' && !this._fireSpread) {
+      this._fireSpread = true;
+      this.ui.hint(t('forest.fire.spread'), 3600);
+    }
   }
 
   env() {
@@ -1414,6 +1481,17 @@ window.__magic = {
       menu: !!(game.title.dom.root && !game.title.dom.root.classList.contains('hidden')),
     } : null,
     npc: !!game.npc,
+    region: game.region,
+    canopyHere: +((game.canopyHere || 0)).toFixed(3),
+    forest: game.scatter ? {
+      trees: game.scatter.counts.trees, forestTrees: game.scatter.counts.forestTrees,
+      giants: game.scatter.counts.giants, canopy: game.scatter.counts.canopy,
+      ferns: game.scatter.counts.ferns, logs: game.scatter.counts.logs,
+      mossRocks: game.scatter.counts.mossRocks, bushes: game.scatter.counts.bushes,
+      chunks: game.scatter.chunks,
+    } : null,
+    light: game.canopy ? game.canopy.snapshot() : null,
+    fire: game.wildfire ? game.wildfire.snapshot() : null,
     hp: game.hp, hpMax: game.hpMax, down: game.playerDown, coins: game.coins, shards: game.shards,
     bandits: game.bandits ? game.bandits.snapshot() : null,
     sun: game.sky ? { y: +game.sky.sunDir.y.toFixed(3), intensity: +game.sky.sun.intensity.toFixed(2), night: +(game.sky.nightMix || 0).toFixed(2) } : null,
@@ -1888,6 +1966,37 @@ window.__magic = {
       else if (Array.isArray(v)) u[key].value.setRGB(v[0], v[1], v[2]);
     }
     return game.atmos;
+  },
+  // ------------------------------------------------ the wood and its fire
+  forest: () => ({
+    region: game.region,
+    here: +forestDensity(game.player.pos.x, game.player.pos.z).toFixed(3),
+    roof: +canopyHeight(game.player.pos.x, game.player.pos.z).toFixed(1),
+    canopy: game.canopy ? game.canopy.snapshot() : null,
+    trees: game.scatter ? game.scatter.counts : null,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+  }),
+  // set the wood alight in front of the mage, or at a world point
+  ignite: (x, z, radius = 3) => {
+    if (!game.wildfire) return null;
+    const px = x === undefined ? game.player.pos.x + Math.sin(game.player.yaw) * 9 : x;
+    const pz = z === undefined ? game.player.pos.z + Math.cos(game.player.yaw) * 9 : z;
+    const lit = game.wildfire.ignite(new THREE.Vector3(px, game.field.sample(px, pz), pz), radius, 1);
+    return { lit, x: +px.toFixed(1), z: +pz.toFixed(1), state: game.wildfire.snapshot() };
+  },
+  fireState: () => (game.wildfire ? game.wildfire.snapshot() : null),
+  // advance only the fire and the light, without the rest of the frame
+  fireStep: (sec = 1) => {
+    const n = Math.max(1, Math.round(sec * 20));
+    for (let i = 0; i < n; i++) {
+      game.wildfire.update(1 / 20, {
+        camera: game.camera, playerPos: game.player.pos,
+        night: game.sky.nightMix || 0, particleScale: 1,
+      });
+      game.time += 1 / 20;
+    }
+    return game.wildfire.snapshot();
   },
   THREE,
   // deterministic pose harness: step the animation with a chosen input

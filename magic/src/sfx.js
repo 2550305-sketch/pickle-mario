@@ -76,6 +76,14 @@ export const sfx = {
   alert() {
     try { tone(330, 262, 0.10, 0.02, 0.22, 'triangle'); } catch (e) { /* ignore */ }
   },
+  // wood catching: dry snaps over a low breath of flame
+  crackle(power = 1) {
+    try {
+      noise(2400 + Math.random() * 2200, 3.6, 0.075 * power, 0.002, 0.045 + Math.random() * 0.05);
+      if (Math.random() < 0.55) noise(4300 + Math.random() * 1800, 5.5, 0.045 * power, 0.001, 0.03);
+      noise(700 + Math.random() * 300, 0.7, 0.035 * power, 0.012, 0.16);
+    } catch (e) { /* ignore */ }
+  },
   // a clean two-note bell: a lesson learned, a gate passed, an oath sealed
   chime(power = 1) {
     try {

@@ -306,7 +306,11 @@ export class SkySystem {
 
   // dayT is a full 24h day: 0 = midnight, 0.25 = 6am, 0.5 = noon, 0.75 = 6pm
   setTimeOfDay(t) {
-    this.dayT = ((t % 1) + 1) % 1;
+    const nextT = ((t % 1) + 1) % 1;
+    // the fog probe renders the sky and reads it back: that stalls the GPU, so
+    // it only runs when the hour actually moved, not on every frame
+    const moved = !(Math.abs(nextT - (this.dayT || 0)) < 8e-4);
+    this.dayT = nextT;
     const hour = this.dayT * 24;
     const elevDeg = 68 * Math.sin(((hour - 6) / 12) * Math.PI);
     const az = ((hour - 12) / 24) * Math.PI * 2 + 0.9;
@@ -350,7 +354,7 @@ export class SkySystem {
     const night = new THREE.Color(0.035, 0.05, 0.085);
     this.fogColor.copy(dayFog).lerp(duskFog, low * 0.85).lerp(night, nightMix * 0.95);
     this.ambientSky.copy(this.fogColor);
-    this._fogDirty = true;
+    if (moved) this._fogDirty = true;
     return dir;
   }
 

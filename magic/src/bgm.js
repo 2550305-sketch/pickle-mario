@@ -13,6 +13,7 @@
 // pulled back under cutscenes, the settings card and a hidden tab (ducking).
 import { audioCtx, unlockAudio, musicDest, roomDest, noiseBuffer, setDuck, musicLevel, silentSink } from './audio.js';
 import { t } from './i18n.js';
+import { forestDensity } from './forest.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -411,6 +412,37 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------------- under the black moss
+  // the wood keeps its own tune: a low drone between the trunks, a lute that
+  // answers it from somewhere to the left, and a flute far off through the leaves
+  forest: {
+    key: 'music.forest', bpm: 76, phrase: 8, wet: 0.52, out: 0.88,
+    chords: [[50, 53, 57], [48, 52, 55], [50, 55, 58], [46, 50, 53]],
+    roots: [38, 36, 41, 34],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        // the drone sits under everything, two bows a fifth apart
+        bow(sess, this.roots[ci], time, barDur * 1.02, 0.045, { attack: 1.4, release: 1.5 });
+        bow(sess, this.roots[ci] + 7, time, barDur * 0.98, 0.022, { attack: 1.6, release: 1.6 });
+        for (const m of this.chords[ci]) bow(sess, m + 12, time, barDur, 0.013, { attack: 1.2, release: 1.2 });
+      }
+      // a lute figure, sparse as footsteps on the needle floor
+      for (const [fs, m, gn] of FIG_FOREST[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      // the far flute, each phrase a little further away
+      for (const [fb, fs, m, bts] of FLUTE_FOREST) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.045);
+      }
+      // wind through the leaves, and a soft frame every second bar
+      if (s === 4 || s === 12) drum(sess, 'shaker', time, 0.012);
+      if (bar % 2 === 0 && s === 0) drum(sess, 'frame', time, 0.026);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -435,6 +467,22 @@ const THEMES = {
     },
   },
 };
+
+const FIG_FOREST = [
+  [[3, 62, 0.075], [9, 57, 0.06], [13, 65, 0.05]],
+  [[2, 60, 0.07], [8, 55, 0.055], [14, 63, 0.045]],
+  [[5, 62, 0.07], [11, 58, 0.055]],
+  [[1, 53, 0.06], [7, 57, 0.05], [12, 60, 0.045]],
+  [[4, 62, 0.065], [9, 65, 0.05]],
+  [[0, 60, 0.06], [6, 67, 0.05], [13, 62, 0.045]],
+  [[3, 58, 0.06], [10, 62, 0.05]],
+  [[2, 53, 0.06], [8, 57, 0.05], [15, 65, 0.04]],
+];
+const FLUTE_FOREST = [
+  [1, 6, 69, 2.6], [2, 4, 67, 3.0],
+  [4, 0, 65, 3.2], [5, 8, 62, 2.4],
+  [6, 6, 70, 2.6], [7, 4, 65, 4.0],
+];
 
 // lute figures over the night's four bars (step, midi)
 const FIG_TITLE = [
@@ -669,6 +717,8 @@ export class MusicDirector {
       for (const s of REST_SPOTS) {
         if (Math.hypot(p.x - s.x, p.z - s.z) < s.r) return 'rest';
       }
+      // inside the blackmoss wood the score changes to its own slow air
+      if (forestDensity(p.x, p.z) > 0.55) return 'forest';
     }
     return 'road';
   }

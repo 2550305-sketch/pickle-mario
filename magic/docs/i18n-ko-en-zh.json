@@ -17,8 +17,8 @@
     },
     "zhVariant": "zh-Hans (Simplified)",
     "keyStyle": "flat dot-separated keys; {placeholders} use single braces",
-    "keyCount": 594,
-    "stringCount": 1782,
+    "keyCount": 599,
+    "stringCount": 1797,
     "missingPolicy": "fall back to ko",
     "groups": {
       "app": 10,
@@ -33,13 +33,13 @@
       "view": 2,
       "lock": 2,
       "region": 30,
-      "landmark": 43,
+      "landmark": 45,
       "map": 19,
       "quest": 38,
       "chapter": 20,
       "sub": 90,
       "item": 15,
-      "npc": 15,
+      "npc": 90,
       "glide": 11,
       "road": 2,
       "title": 8,
@@ -49,7 +49,9 @@
       "prologue": 73,
       "element": 8,
       "audio": 6,
-      "music": 5
+      "music": 6,
+      "dialog": 3,
+      "forest": 2
     }
   },
   "strings": {
@@ -173,8 +175,8 @@
       "region.meadow.trait": "시야가 트이고 안전하다",
       "region.meadow.enter": "아르덴 들판 — 바람이 풀을 눕히는 땅",
       "region.forest.name": "검은이끼 숲",
-      "region.forest.trait": "불이 옮겨붙는다 · 시야가 가린다",
-      "region.forest.enter": "검은이끼 숲 — 빛이 닿지 않는 나무의 골",
+      "region.forest.trait": "짙은 수관 그늘 · 화염이 옮겨붙는다 · 시야가 가린다",
+      "region.forest.enter": "검은이끼 숲 — 빛이 나뭇잎을 뚫고 내려오는 나무의 골",
       "region.desert.name": "재의 모래벌",
       "region.desert.trait": "모래에 발이 빠지고 모래폭풍이 분다",
       "region.desert.enter": "재의 모래벌 — 왕국이 타고 남은 자갈밭",
@@ -647,7 +649,12 @@
       "npc.asel.opt.glide": "이 날개는 무엇입니까",
       "npc.asel.opt.again": "다시 여쭐 것이 있습니다",
       "npc.asel.opt.bye": "가겠습니다",
-      "npc.asel.opt.close": "닫기"
+      "npc.asel.opt.close": "닫기",
+      "landmark.canopy.name": "수관 회랑",
+      "landmark.canopy.sub": "나뭇잎 사이로 빛이 내려온다",
+      "music.forest": "검은이끼의 노래",
+      "forest.fire.catch": "마른 이끼와 덤불에 불이 붙었다",
+      "forest.fire.spread": "불이 나무와 하층 식생으로 번진다"
     },
     "en": {
       "app.title": "AETHERIA",
@@ -769,8 +776,8 @@
       "region.meadow.trait": "Open sightlines, safe ground",
       "region.meadow.enter": "Arden Meadow — where the wind lays the grass flat",
       "region.forest.name": "Blackmoss Forest",
-      "region.forest.trait": "Fire spreads · the canopy blinds you",
-      "region.forest.enter": "Blackmoss Forest — the hollow where light never reaches",
+      "region.forest.trait": "Deep canopy shade · fire spreads · sight is broken",
+      "region.forest.enter": "Blackmoss Forest — the hollow where light comes down through the leaves",
       "region.desert.name": "Ash Dunes",
       "region.desert.trait": "Your feet sink in the sand, and sandstorms rise",
       "region.desert.enter": "Ash Dunes — the gravel left where a kingdom burned",
@@ -1243,7 +1250,12 @@
       "npc.asel.opt.glide": "What are these wings?",
       "npc.asel.opt.again": "I have more to ask.",
       "npc.asel.opt.bye": "I will go.",
-      "npc.asel.opt.close": "Close"
+      "npc.asel.opt.close": "Close",
+      "landmark.canopy.name": "Canopy Cloister",
+      "landmark.canopy.sub": "Light comes down between the leaves",
+      "music.forest": "Song of the Blackmoss",
+      "forest.fire.catch": "The dry moss and scrub have caught fire",
+      "forest.fire.spread": "The fire is spreading through the trees and undergrowth"
     },
     "zh": {
       "app.title": "AETHERIA",
@@ -1365,8 +1377,8 @@
       "region.meadow.trait": "视野开阔，地势安全",
       "region.meadow.enter": "阿登平原 — 风把草地按倒的地方",
       "region.forest.name": "黑苔森林",
-      "region.forest.trait": "火势蔓延 · 林荫遮蔽视野",
-      "region.forest.enter": "黑苔森林 — 光落不进的树心谷",
+      "region.forest.trait": "浓密的树冠阴影 · 火焰蔓延 · 视野受阻",
+      "region.forest.enter": "黑苔森林 — 阳光穿过枝叶洒落的林间幽谷",
       "region.desert.name": "灰烬沙原",
       "region.desert.trait": "沙地陷足，沙暴频起",
       "region.desert.enter": "灰烬沙原 — 王国烧尽后留下的砾石地",
@@ -1839,7 +1851,12 @@
       "npc.asel.opt.glide": "这翅膀是什么？",
       "npc.asel.opt.again": "我还有话要问。",
       "npc.asel.opt.bye": "我走了。",
-      "npc.asel.opt.close": "关闭"
+      "npc.asel.opt.close": "关闭",
+      "landmark.canopy.name": "树冠回廊",
+      "landmark.canopy.sub": "阳光从叶隙间洒落",
+      "music.forest": "黑苔之歌",
+      "forest.fire.catch": "干燥的苔藓与灌木烧了起来",
+      "forest.fire.spread": "火焰正在树木与下层植被间蔓延"
     }
   }
 }

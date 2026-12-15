@@ -26,8 +26,15 @@ export function regionAt(x, z) {
   }
   // the folded meadow rolls up to 150 m and still reads as meadow: only ground
   // that is high or properly steep becomes mountain country
-  if (h > 165 || slope > 0.62) return TRAITS.mountain;
+  if (h > 165 || slope > 0.62) {
+    // the blackmoss wood climbs the shoulder of the north-west basin: wherever
+    // the stand actually grows it stays wood, even where the ground is steep
+    biomeWeights(x, z, bw);
+    if (bw.forest > 0.62 && bw.forest > bw.meadow) return TRAITS.forest;
+    return TRAITS.mountain;
+  }
   biomeWeights(x, z, bw);
+  if (bw.forest > 0.52) return TRAITS.forest;
   let best = 'meadow', bestW = bw.meadow;
   if (bw.forest > bestW) { best = 'forest'; bestW = bw.forest; }
   if (bw.desert > bestW) { best = 'desert'; bestW = bw.desert; }

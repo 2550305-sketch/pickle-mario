@@ -12,6 +12,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
 import { LANDMARKS } from './landmarks.js';
+import { forestDensity } from './forest.js';
+import { mulberry32 } from './noise.js';
 import { t, onLocale } from './i18n.js';
 
 const CELL = 26;              // metres per fog cell
@@ -172,6 +174,32 @@ export class WorldMap {
       }
     }
     ctx.putImageData(img, 0, 0);
+    // the closed roof of the blackmoss wood: stippled crowns over the dark ground,
+    // so the sheet shows a forest and not just a darker field
+    {
+      const cr = mulberry32(9173);
+      for (let yy = 0; yy < n; yy += 4) {
+        for (let xx = 0; xx < n; xx += 4) {
+          const wx = (xx / (n - 1) - 0.5) * span;
+          const wz = (yy / (n - 1) - 0.5) * span;
+          const d = forestDensity(wx, wz);
+          if (d < 0.30) continue;
+          const px = xx + (cr() - 0.5) * 4.5;
+          const py = yy + (cr() - 0.5) * 4.5;
+          const rad = 1.1 + cr() * 1.7;
+          ctx.fillStyle = `rgba(40,58,32,${(0.20 + d * 0.30).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+          if (cr() < 0.4) {
+            ctx.fillStyle = `rgba(96,116,66,${(0.10 + d * 0.14).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(px - rad * 0.5, py - rad * 0.5, rad * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
     // roads: a wagon road is drawn as ink with a lighter worn core, a footpath
     // as a dotted thread. The lines come from the same polyline the world walks.
     const toPx = (v) => ((v + span / 2) / span) * n;
@@ -830,6 +858,14 @@ export class WorldMap {
       ctx.lineWidth = 1.6 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
       ctx.beginPath(); ctx.arc(0, -1 * D, 5 * D, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-5 * D, -1 * D); ctx.lineTo(5 * D, -1 * D); ctx.moveTo(0, -6 * D); ctx.lineTo(0, 4 * D); ctx.stroke();
+    } else if (icon === 'canopy') {
+      // a ring of trunks whose crowns close overhead
+      ctx.lineWidth = 1.5 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+      ctx.beginPath(); ctx.arc(0, -1 * D, 5.6 * D, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5 * D, -1 * D); ctx.lineTo(-5.6 * D, 5 * D);
+      ctx.moveTo(5 * D, -1 * D); ctx.lineTo(5.6 * D, 5 * D);
+      ctx.moveTo(-1.4 * D, -4.6 * D); ctx.lineTo(-1.4 * D, 3 * D);
+      ctx.moveTo(1.4 * D, -4.6 * D); ctx.lineTo(1.4 * D, 3 * D); ctx.stroke();
     } else if (icon === 'pavilion') {
       ctx.fillRect(-5 * D, -6 * D, 10 * D, 2.4 * D);
       ctx.fillRect(-4 * D, -3.6 * D, 1.6 * D, 8 * D); ctx.fillRect(2.4 * D, -3.6 * D, 1.6 * D, 8 * D);
