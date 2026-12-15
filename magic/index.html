@@ -342,19 +342,69 @@
   #setClose{width:100%;padding:11px;background:rgba(201,163,92,.14);border:1px solid rgba(201,163,92,.4);
     color:#f0d9b4;letter-spacing:.2em;font-size:12.5px;cursor:pointer;border-radius:2px;}
 
-  /* dialog */
-  #dialog{position:fixed;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);z-index:30;
-    width:min(720px,92vw);padding:18px 20px 16px;background:
-    linear-gradient(180deg, rgba(16,14,17,.94), rgba(9,9,13,.96));border:1px solid rgba(201,163,92,.34);
-    border-radius:3px;box-shadow:0 20px 60px rgba(0,0,0,.6), inset 0 0 60px rgba(255,140,50,.05);}
-  #dialog .who{font-size:11.5px;letter-spacing:.28em;color:var(--gold);margin-bottom:9px;}
+  /* dialog — the keeper's window: a carved likeness, his words, the answers */
+  #dialog{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);z-index:62;
+    width:min(820px,94vw);max-height:calc(100vh - 92px - var(--st));
+    background:linear-gradient(180deg, rgba(18,15,17,.965), rgba(8,8,11,.985));
+    border:1px solid rgba(201,163,92,.4);border-radius:3px;
+    box-shadow:0 26px 70px rgba(0,0,0,.72), inset 0 0 70px rgba(255,130,40,.055), 0 0 0 1px rgba(0,0,0,.55);
+    color:#eadfc9;}
+  #dialog::before,#dialog::after{content:"";position:absolute;width:15px;height:15px;border:1px solid rgba(201,163,92,.55);pointer-events:none;}
+  #dialog::before{left:6px;top:6px;border-right:0;border-bottom:0;}
+  #dialog::after{right:6px;bottom:6px;border-left:0;border-top:0;}
+  #dialog .frame{display:flex;gap:16px;align-items:flex-start;padding:18px 20px 24px;}
+  #dialog .por{flex:0 0 auto;width:104px;position:relative;}
+  #dialog .por canvas,#dialog .por .porImg{display:block;width:104px;height:130px;border:1px solid rgba(201,163,92,.45);
+    border-radius:52% 52% 4px 4px/34% 34% 4px 4px;background:#0a0809;
+    box-shadow:0 0 22px rgba(255,120,40,.16), inset 0 0 18px rgba(0,0,0,.7);}
+  #dialog .por .porImg{object-fit:cover;}
+  #dialog .por .ember{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);width:68px;height:9px;
+    background:radial-gradient(ellipse at center, rgba(255,146,62,.6), transparent 72%);filter:blur(2px);pointer-events:none;}
+  #dialog .sayWrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+    max-height:calc(100vh - 150px - var(--st));}
+  #dialog .who{font-size:11.5px;letter-spacing:.28em;color:var(--gold);margin-bottom:3px;padding-right:34px;}
   #dialog .who span{color:#8b8172;letter-spacing:.06em;margin-left:8px;font-size:10.5px;}
-  #dialog .say{font-size:14.5px;line-height:1.95;color:#eadfc9;font-weight:300;min-height:56px;}
-  #dialog .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
-  #dialog .opts button{padding:8px 14px;font-size:12.5px;background:rgba(255,255,255,.03);
-    border:1px solid rgba(201,163,92,.28);color:#d9c8a8;border-radius:2px;cursor:pointer;text-align:left;}
-  #dialog .opts button:hover{background:rgba(201,163,92,.16);color:#fff0d4;}
-  #dialog .hint{position:absolute;right:16px;bottom:8px;font-size:10px;color:#6d6459;letter-spacing:.08em;}
+  #dialog .mem{font-size:10px;letter-spacing:.14em;color:#7d6f5c;margin-bottom:9px;}
+  #dialog .say{font-size:14.5px;line-height:1.95;color:#eadfc9;font-weight:300;
+    flex:1 1 auto;min-height:56px;overflow:auto;padding-right:6px;}
+  #dialog .opts{display:flex;flex-direction:column;gap:7px;margin-top:13px;}
+  #dialog .opts button{display:flex;gap:10px;align-items:baseline;padding:9px 12px;font:inherit;font-size:13px;
+    background:linear-gradient(90deg, rgba(201,163,92,.1), rgba(255,255,255,.015));
+    border:1px solid rgba(201,163,92,.28);color:#dccbab;border-radius:2px;cursor:pointer;text-align:left;
+    transition:background .16s ease, border-color .16s ease, color .16s ease;}
+  #dialog .opts button b{font-weight:400;font-size:10.5px;letter-spacing:.1em;color:#c9a35c;min-width:12px;}
+  #dialog .opts button:hover,#dialog .opts button:focus-visible{
+    background:linear-gradient(90deg, rgba(201,163,92,.26), rgba(255,255,255,.035));
+    border-color:rgba(255,206,140,.65);color:#fff0d4;outline:none;}
+  #dialog #dlgClose{position:absolute;right:8px;top:7px;width:26px;height:26px;padding:0;
+    background:rgba(0,0,0,.2);border:1px solid rgba(201,163,92,.28);color:#9c8f7b;border-radius:2px;
+    cursor:pointer;font-size:11px;line-height:1;letter-spacing:0;}
+  #dialog #dlgClose:hover{color:#ffe3b0;border-color:rgba(201,163,92,.65);}
+  #dialog .hint{position:absolute;right:26px;bottom:6px;font-size:10px;color:#6d6459;letter-spacing:.08em;}
+  /* while he speaks the world drops back: no pad, no spell bar, no panels under the words */
+  body.talking #touchUI,body.talking #magicBar,body.talking #prompt,
+  body.talking #tracker,body.talking #stageBox,body.talking #hud{opacity:0;pointer-events:none;}
+  body.talking #touchUI *,body.talking #hud *{pointer-events:none !important;}
+  @media (max-height:520px){
+    #dialog{bottom:calc(10px + var(--sb));width:min(760px,96vw);max-height:calc(100vh - 56px);}
+    #dialog .frame{gap:12px;padding:10px 14px 20px;}
+    #dialog .por{width:66px;}
+    #dialog .por canvas,#dialog .por .porImg{width:66px;height:84px;}
+    #dialog .sayWrap{max-height:calc(100vh - 82px);}
+    #dialog .who{font-size:10px;margin-bottom:2px;}
+    #dialog .mem{font-size:9px;margin-bottom:6px;}
+    #dialog .say{font-size:12.5px;line-height:1.62;min-height:0;}
+    #dialog .opts{gap:6px;margin-top:8px;}
+    #dialog .opts button{padding:7px 10px;font-size:12px;}
+  }
+  @media (max-width:480px){
+    #dialog{width:96vw;}
+    #dialog .frame{gap:12px;padding:15px 14px 22px;}
+    #dialog .por{width:64px;}
+    #dialog .por canvas,#dialog .por .porImg{width:64px;height:80px;}
+    #dialog .say{font-size:13px;line-height:1.74;}
+    #dialog .opts button{font-size:12.5px;}
+  }
 
   /* damage / flash */
   #flash{position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle at 50% 60%, rgba(255,170,90,.55), transparent 62%);opacity:0;}
@@ -650,11 +700,18 @@
   </div>
 </div>
 
-<div id="dialog" class="hidden">
-  <div class="who" id="dlgWho">아셀 <span>잿불의 마지막 수호자</span></div>
-  <div class="say" id="dlgSay"></div>
-  <div class="opts" id="dlgOpts"></div>
-  <div class="hint">ESC 닫기</div>
+<div id="dialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dlgWho">
+  <div class="frame">
+    <div class="por"><canvas id="dlgPortrait" width="192" height="240" aria-hidden="true"></canvas><i class="ember"></i></div>
+    <div class="sayWrap">
+      <div class="who" id="dlgWho">아셀 <span>잿불의 마지막 수호자</span></div>
+      <div class="mem" id="dlgMem"></div>
+      <div class="say" id="dlgSay"></div>
+      <div class="opts" id="dlgOpts"></div>
+    </div>
+  </div>
+  <button id="dlgClose" type="button" aria-label="닫기">✕</button>
+  <div class="hint" id="dlgHint">ESC 닫기</div>
 </div>
 
 <div id="letterTop" class="letter"></div>

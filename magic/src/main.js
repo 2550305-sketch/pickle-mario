@@ -170,6 +170,11 @@ class Game {
       }
       if (this.map) this.map.applyLocale();
       if (this.music) this.music.refreshLabel();
+      // a talk that is open when the tongue changes keeps its place, in the new tongue
+      if (this.npc && this.npc.dialogue && this.npc.dialogue.running && this._dlgPick) {
+        const view = this.npc.dialogue.refresh();
+        if (view) this.ui.showDialog(view, this._dlgPick);
+      }
     });
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, powerPreference: 'high-performance',
@@ -312,7 +317,7 @@ class Game {
     ui.progress(0.94, '잔불을 피우는 중…');
     await nextFrame();
     try {
-      this.npc = new NPC(this.scene, field, this.camera, this.player, this.ui);
+      this.npc = new NPC(this.scene, field, this.camera, this.player, this.ui, this);
       this.scene.add(this.npc.root);
     } catch (err) {
       console.warn('npc unavailable', err);
@@ -742,16 +747,13 @@ class Game {
     if (!first) return;
     // the first lesson of the chapter is simply this conversation
     if (this.quests) this.quests.noteTalk();
-    this.ui.openDialog();
-    const show = (node) => {
-      if (!node) { this.ui.closeDialog(); return; }
-      this.ui.setLine(node.text);
-      this.ui.setOptions(node.options, (id) => {
-        if (id === '__close') { this.ui.closeDialog(); this.npc.talking = false; return; }
-        show(this.npc.choose(id));
-      });
+    this._dlgPick = (id) => {
+      const next = this.npc ? this.npc.choose(id) : null;
+      if (!next) { this.ui.closeDialog(); return; }
+      this.ui.showDialog(next, this._dlgPick);
     };
-    show(first);
+    this.ui.onDialogClose = () => { if (this.npc) this.npc.endTalk(); };
+    this.ui.showDialog(first, this._dlgPick);
   }
 
   // ---------------------------------------------------------- quest wiring
@@ -1478,7 +1480,6 @@ window.__magic = {
   castMeteor: () => { game.input.meteorPressed = true; },
   setTime: (t) => { game.timeOfDay = t; game.sky.setTimeOfDay(t); },
   look: (yaw, pitch) => { game.camRig.yaw = yaw; game.camRig.pitch = pitch; },
-  talk: () => game.talkToNPC(),
   bandits: () => (game.bandits ? game.bandits.snapshot() : null),
   lookAtCamp: (i = 0) => {
     if (!game.bandits) return null;
@@ -1539,6 +1540,44 @@ window.__magic = {
   },
   questOpen: (tab) => { if (tab) game.ui.questTab = tab; game.ui.openQuests(); },
   questClose: () => game.ui.closeQuests(),
+  // ------------------------------------------------ the keeper's talk
+  talk: () => game.talkToNPC(),
+  dlg: () => {
+    const d = game.npc && game.npc.dialogue;
+    const box = document.getElementById('dialog');
+    const v = d ? d.refresh() : null;
+    return {
+      available: !!d,
+      running: !!(d && d.running),
+      shown: !!(box && !box.classList.contains('hidden')),
+      node: v ? v.node : null,
+      text: v ? v.text : '',
+      speaker: v ? v.speaker : '',
+      options: v ? v.options.map((o) => ({ id: o.id, label: o.label })) : [],
+      talks: d ? d.talks : 0,
+      mem: d ? {
+        talks: d.mem.talks, bond: d.mem.bond, flags: { ...d.mem.flags },
+        asked: { ...d.mem.asked }, last: d.mem.last, log: d.mem.log.slice(-6).map((e) => e.n + ':' + e.o),
+      } : null,
+    };
+  },
+  dlgPick: (id) => {
+    const btn = document.querySelector(`#dlgOpts button[data-id="${id}"]`);
+    if (!btn) return null;
+    btn.click();
+    return window.__magic.dlg();
+  },
+  dlgClose: () => {
+    game.ui.closeDialog();
+    if (game.npc) game.npc.endTalk();
+    return window.__magic.dlg();
+  },
+  dlgReset: () => {
+    try { localStorage.removeItem('aetheria.asel'); } catch (e) { /* ignore */ }
+    if (game.npc) { game.npc.dialogue.memory.reset(); game.npc.dialogue.end(); game.npc.talking = false; }
+    game.ui.closeDialog();
+    return window.__magic.dlg();
+  },
   // ------------------------------------------------ prologue harness
   prologue: () => (game.prologue ? game.prologue.snapshot() : null),
   prologueStart: () => { if (game.prologue) game.prologue.startStage1(); return game.prologue && game.prologue.snapshot(); },

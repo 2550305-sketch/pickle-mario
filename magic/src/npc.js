@@ -1,25 +1,34 @@
-// Asel, the last keeper of the ember oath. A camp at the crossroads, a dialogue
-// graph with a small memory of what the player has done, all local to the page.
+// Asel, the last keeper of the ember oath. A camp at the crossroads, and the
+// body that speaks the dialogue graph (dialogue.js) — the graph keeps the
+// memory of this player, the camp keeps the fire.
 import * as THREE from '../vendor/three.module.min.js';
 import { PLACES } from './roads.js';
 import { buildHumanoid } from './humanoid.js';
+import { t as tr } from './i18n.js';
+import { Dialogue, heroFromStore } from './dialogue.js';
 
 const CAMP = { x: PLACES.camp.x + 6, z: PLACES.camp.z + 4 };
 
 export class NPC {
-  constructor(scene, field, camera, player, ui) {
+  constructor(scene, field, camera, player, ui, game = null) {
     this.scene = scene;
     this.field = field;
     this.player = player;
     this.ui = ui;
     this.camera = camera;
+    this.game = game;
     this.name = '아셀';
     this.title = '잿불의 마지막 수호자';
-    this.mem = { talks: 0, seenFire: false, seenMeteor: false, visitedLake: false, known: false };
     this.talking = false;
     this.cooldown = 0;
     this.quests = null;
     this.suppressPrompt = false;
+    // the graph reads the world lazily, so a talk after a reload still knows
+    // the name, the element and everything the mage has done since
+    this.dialogue = new Dialogue({
+      hero: () => this.heroInfo(),
+      world: () => this.worldFacts(),
+    });
 
     const y = field.sample(CAMP.x, CAMP.z);
     this.pos = new THREE.Vector3(CAMP.x, y, CAMP.z);
@@ -200,152 +209,58 @@ export class NPC {
     if (this.suppressPrompt) return;
     const near = d < this.talkRadius && !this.talking;
     if (near && !this.ui.dialogOpen) {
-      this.ui.showPrompt('E · 아셀과 대화');
+      this.ui.showPrompt(tr('npc.asel.prompt'), tr('npc.prompt.action'));
     } else if (!this.ui.dialogOpen) {
       this.ui.showPrompt(null);
     }
   }
 
+  // ------------------------------------------------------------ the memory
+  get mem() { return this.dialogue.mem; }
+
+  heroInfo() {
+    const g = this.game;
+    const p = g && g.prologue;
+    if (p && p.data) return { name: p.data.name || '', element: p.element };
+    return heroFromStore();
+  }
+
+  // what the valley looks like right now: the camps, the map, chapter one
+  worldFacts() {
+    const g = this.game;
+    const q = this.quests || (g && g.quests);
+    const chapter = q ? {
+      talkDone: q.talkDone, lakeDone: q.lakeDone, fireDone: q.fireDone,
+      altarLit: q.objectives.altar, ready: q.readyForTrial, done: q.done,
+      fireSeen: !!this.player.castFireballSeen, meteorSeen: !!this.player.meteorSeen,
+    } : {};
+    let camps = { cleared: 0, total: 0 };
+    if (g && g.bandits) {
+      const snap = g.bandits.snapshot();
+      camps = { cleared: snap.camps.filter((c) => c.cleared).length, total: snap.camps.length };
+    }
+    let places = { found: 1, total: 10 };
+    if (g && g.map) {
+      places = { found: g.map.found.size, total: (g.landmarks || []).length || 10 };
+    }
+    return { camps, places, chapter };
+  }
+
   interact() {
     if (this.talking) return null;
     this.talking = true;
-    this.mem.talks++;
-    return this.node(this.mem.talks === 1 ? 'first' : 'again');
+    return this.dialogue.start();
   }
 
   choose(id) {
-    const n = this.node(id);
-    if (!n) this.talking = false;
-    return n;
+    const view = this.dialogue.pick(id);
+    if (!view) this.talking = false;
+    return view;
   }
 
-  // -------------------------------------------------------------- dialogue
-  node(id) {
-    const m = this.mem;
-    const p = this.player;
-    const nearLake = Math.hypot(p.pos.x + 160, p.pos.z - 78) < 190;
-    if (nearLake) m.visitedLake = true;
-    if (p.castFireballSeen) m.seenFire = true;
-    if (p.meteorSeen) m.seenMeteor = true;
-
-
-    switch (id) {
-      case 'first':
-        return {
-          text: '…불이 아직 네 안에 있구나. 사백 년 만에 처음 보는 잔불이다.',
-          options: [
-            { id: 'who', label: '당신은 누구십니까' },
-            { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
-            { id: 'task', label: '내가 무엇을 해야 합니까' },
-            { id: 'fire', label: '내 마법을 보시겠습니까' },
-          ],
-        };
-      case 'again':
-        return {
-          text: m.seenMeteor
-            ? '하늘을 찢는 불을 보았다. 왕국의 마지막 불꽃이 그대 손에 살아 있다.'
-            : m.seenFire
-              ? '그 불씨, 아직 뜨겁구나. 잿더미에서 피어난 것이 맞다.'
-              : '아직 불을 다루지 않는구나. 두려워 말라. 잔불은 기다린다.',
-          options: [
-            { id: 'task', label: '내가 무엇을 해야 합니까' },
-            { id: 'oath', label: '이 서약은 무엇입니까' },
-            { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
-            { id: 'bye', label: '가겠습니다' },
-          ],
-        };
-      case 'who':
-        return {
-          text: '아셀. 잿불의 서약을 지키는 마지막 수호자다. 왕국이 무너질 때, 나는 이 자리에 남았다.',
-          options: [
-            { id: 'oath', label: '이 서약은 무엇입니까' },
-            { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
-          ],
-        };
-      case 'oath':
-        return {
-          text: '불은 빛이 아니라 기억이다. 우리가 무엇을 지켰는지, 무엇을 잃었는지를 태우지 않고 붙드는 것. 그대가 그 불을 이어받았다.',
-          options: [
-            { id: 'land', label: '이 땅에 무슨 일이 있었습니까' },
-            { id: 'task', label: '내가 무엇을 해야 합니까' },
-          ],
-        };
-      case 'land':
-        return {
-          text: m.visitedLake
-            ? '호수까지 다녀왔구나. 그 물 밑에 옛 성의 첨탑이 잠겨 있다. 불이 꺼진 밤이면 물 위로 종소리가 남는다.'
-            : '서쪽 호수 너머로 옛 성이 있었다. 지금은 물과 안개만 남았지. 밤이면 그 물 위로 종소리가 흐른다.',
-          options: [
-            { id: 'task', label: '내가 무엇을 해야 합니까' },
-            { id: 'bye', label: '가겠습니다' },
-          ],
-        };
-      case 'task': {
-        const q = this.quests ? this.quests.mainState() : null;
-        if (q && q.done) {
-          return {
-            text: '바람이 그대의 등에 붙었구나. 제단이 사백 년 만에 주인을 찾았다. 날개는 이제 그대 몫이다.',
-            options: [
-              { id: 'oath', label: '이 서약은 무엇입니까' },
-              { id: 'bye', label: '가겠습니다' },
-            ],
-          };
-        }
-        if (q && q.ready) {
-          return {
-            text: '이제 제단이 그대를 받아들일 것이다. 돌기둥 사이 세 룬에 불을 붙여라. 바람이 그 불을 읽고 봉인을 풀리라.',
-            options: [
-              { id: 'altarhint', label: '바람의 제단은 어디에 있습니까' },
-              { id: 'bye', label: '가겠습니다' },
-            ],
-          };
-        }
-        return {
-          text: '아직은 이르다. 이 계곡을 걸어 보고, 해가 지는 쪽 물가에 이르고, 손안의 불을 보여라. 그 뒤에야 바람의 제단이 그대를 받아들인다.',
-          options: [
-            { id: 'altarhint', label: '바람의 제단은 어디에 있습니까' },
-            { id: 'lakehint', label: '호수는 어디에 있습니까' },
-            { id: 'bye', label: '가겠습니다' },
-          ],
-        };
-      }
-      case 'altarhint':
-        return {
-          text: '북쪽 길을 따라 조금만 걸으면 돌기둥이 둘러선 언덕이 나온다. 바람이 돌 사이로 숨 쉬는 곳, 그곳이 바람의 제단이다.',
-          options: [
-            { id: 'lakehint', label: '호수는 어디에 있습니까' },
-            { id: 'bye', label: '가겠습니다' },
-          ],
-        };
-      case 'lakehint':
-        return {
-          text: '해가 지는 쪽으로 걸어라. 물가에 이르면 발을 멈춰라. 그 물은 잔불을 비추지 않는다.',
-          options: [{ id: 'bye', label: '가겠습니다' }],
-        };
-      case 'fire':
-        return {
-          text: '보여라. 이 캠프의 불도 그대의 불에게서 배울 것이다.',
-          options: [
-            { id: 'oath', label: '이 서약은 무엇입니까' },
-            { id: 'bye', label: '가겠습니다' },
-          ],
-          onPick: 'fire',
-        };
-      case 'bye':
-        this.talking = false;
-        return {
-          text: m.seenMeteor
-            ? '가라. 하늘을 태운 자여. 이 계곡이 그대를 기억할 것이다.'
-            : '가라. 해가 지기 전에 돌아오너라. 밤의 이 계곡은 길을 잃게 한다.',
-          options: [{ id: null, label: '닫기' }],
-        };
-      default:
-        this.talking = false;
-        return null;
-    }
+  endTalk() {
+    this.talking = false;
+    this.dialogue.end();
   }
 
-  options(list) {
-    return list;
-  }
 }

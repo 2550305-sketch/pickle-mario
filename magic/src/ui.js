@@ -104,6 +104,10 @@ export class UI {
       prologueSub: document.getElementById('prologueSub'),
       prologueReplay: document.getElementById('prologueReplay'),
       dlgWho: document.getElementById('dlgWho'),
+      dlgMem: document.getElementById('dlgMem'),
+      dlgPortrait: document.getElementById('dlgPortrait'),
+      dlgClose: document.getElementById('dlgClose'),
+      dlgHint: document.getElementById('dlgHint'),
       heroModal: document.getElementById('heroModal'),
       heroTitle: document.getElementById('heroTitle'),
       heroSub: document.getElementById('heroSub'),
@@ -238,11 +242,33 @@ export class UI {
     bindBtn(e.btnMeteor, 'meteor');
     bindBtn(e.btnSlide, 'slide');
     bindBtn(e.btnTalk, 'talk', () => this.onTalk && this.onTalk());
+    if (e.dlgClose) e.dlgClose.addEventListener('click', (ev) => { ev.stopPropagation(); this.closeDialog(); });
     bindBtn(e.btnView, null, () => this.onView && this.onView());
     bindBtn(e.btnLock, null, () => this.onLock && this.onLock());
     window.addEventListener('keydown', (ev) => {
       // while the letterbox is down the scene owns ESC, J and E: nothing else opens
       if (document.body.classList.contains('cine')) return;
+      // a talk takes the number keys, the arrows and Enter for its answers
+      if (this.dialogOpen) {
+        const digit = /^(Digit|Numpad)([1-9])$/.exec(ev.code);
+        if (digit) {
+          const b = this.el.dlgOpts.children[Number(digit[2]) - 1];
+          if (b) { ev.preventDefault(); b.click(); }
+          return;
+        }
+        if (ev.code === 'ArrowDown' || ev.code === 'ArrowUp') {
+          const list = [...this.el.dlgOpts.children];
+          if (list.length) {
+            ev.preventDefault();
+            const i = list.indexOf(document.activeElement);
+            const next = ev.code === 'ArrowDown'
+              ? (i + 1 + list.length) % list.length
+              : (i - 1 + list.length) % list.length;
+            list[next].focus({ preventScroll: true });
+          }
+          return;
+        }
+      }
       if (ev.code === 'KeyJ') {
         if (!this.el.dialog.classList.contains('hidden')) return;
         ev.preventDefault();
@@ -275,6 +301,12 @@ export class UI {
     this.refreshTouchLabels();
     this.applyPrologueLabels();
     this.applySettingsLabels();
+    // the talk window's own words
+    if (this.el.dlgHint) this.el.dlgHint.textContent = t('dialog.hint');
+    if (this.el.dlgClose) this.el.dlgClose.setAttribute('aria-label', t('dialog.close'));
+    if (this.dialogOpen && this.dlgView && this.el.dlgMem) {
+      this.el.dlgMem.textContent = t('dialog.memory', { n: this.dlgView.talks || 1 });
+    }
     if (this.el.stageBox) this.applyStageLabels();
     if (this.heroOpen) this.applyHeroLabels();
   }
@@ -858,10 +890,29 @@ export class UI {
   openDialog() {
     this.el.dialog.classList.remove('hidden');
     this.dialogOpen = true;
+    document.body.classList.add('talking');
+    this.drawAselPortrait();
   }
   closeDialog() {
     this.el.dialog.classList.add('hidden');
     this.dialogOpen = false;
+    document.body.classList.remove('talking');
+    if (this.onDialogClose) this.onDialogClose();
+  }
+  // one whole node of the keeper's graph: who speaks, what is said, the answers
+  showDialog(view, onPick) {
+    if (!view) { this.closeDialog(); return; }
+    const e = this.el;
+    this.openDialog();
+    this.dlgView = view;
+    this.dlgPick = onPick;
+    this.setSpeaker(view.speaker, view.title);
+    if (e.dlgMem) e.dlgMem.textContent = t('dialog.memory', { n: view.talks || 1 });
+    this.setLine(view.text);
+    this.setOptions(view.options, onPick);
+    if (e.dlgSay) e.dlgSay.scrollTop = 0;
+    const first = e.dlgOpts.querySelector('button');
+    if (first) first.focus({ preventScroll: true });
   }
   setLine(text) { this.el.dlgSay.textContent = text; }
   // who is speaking: Asel by default, the king or a villager when the scene says so
@@ -873,11 +924,110 @@ export class UI {
   setOptions(opts, onPick) {
     const box = this.el.dlgOpts;
     box.innerHTML = '';
-    opts.forEach((o) => {
+    (opts || []).forEach((o, i) => {
       const b = document.createElement('button');
-      b.textContent = o.label;
+      b.type = 'button';
+      b.dataset.id = o.id == null ? '' : o.id;
+      const n = document.createElement('b');
+      n.textContent = String(i + 1);
+      const s = document.createElement('span');
+      s.textContent = o.label;
+      b.append(n, s);
       b.addEventListener('click', (ev) => { ev.stopPropagation(); onPick(o.id); });
       box.appendChild(b);
     });
+  }
+
+  // a hooded keeper for the left of the window: not a photo, a carved likeness
+  drawAselPortrait() {
+    const cv = this.el.dlgPortrait;
+    if (!cv || cv.dataset.drawn) return;
+    cv.dataset.drawn = '1';
+    const g = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    const cx = W * 0.5;
+    let fill = g.createLinearGradient(0, 0, 0, H);
+    fill.addColorStop(0, '#191318'); fill.addColorStop(0.6, '#0e0c10'); fill.addColorStop(1, '#07070a');
+    g.fillStyle = fill; g.fillRect(0, 0, W, H);
+    // the campfire, behind his shoulder
+    const glow = g.createRadialGradient(cx, H * 0.72, 3, cx, H * 0.72, W * 0.78);
+    glow.addColorStop(0, 'rgba(255,146,62,0.40)');
+    glow.addColorStop(0.42, 'rgba(186,74,26,0.15)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // shoulders under the wool
+    g.fillStyle = '#211d1a';
+    g.beginPath();
+    g.moveTo(W * 0.03, H); g.quadraticCurveTo(W * 0.1, H * 0.64, cx, H * 0.6);
+    g.quadraticCurveTo(W * 0.9, H * 0.64, W * 0.97, H); g.closePath(); g.fill();
+    // the cowl
+    g.fillStyle = '#332e28';
+    g.beginPath();
+    g.moveTo(cx, H * 0.04);
+    g.bezierCurveTo(W * 0.88, H * 0.11, W * 0.94, H * 0.52, W * 0.8, H * 0.64);
+    g.bezierCurveTo(W * 0.66, H * 0.71, W * 0.34, H * 0.71, W * 0.2, H * 0.64);
+    g.bezierCurveTo(W * 0.06, H * 0.52, W * 0.12, H * 0.11, cx, H * 0.04);
+    g.closePath(); g.fill();
+    // the opening of the hood, and the face lit from below
+    g.fillStyle = '#0a0807';
+    g.beginPath(); g.ellipse(cx, H * 0.44, W * 0.235, H * 0.26, 0, 0, Math.PI * 2); g.fill();
+    const skin = g.createLinearGradient(0, H * 0.3, 0, H * 0.6);
+    skin.addColorStop(0, '#6a5444'); skin.addColorStop(0.55, '#a8836a'); skin.addColorStop(1, '#6d5340');
+    g.fillStyle = skin;
+    g.beginPath(); g.ellipse(cx, H * 0.43, W * 0.165, H * 0.2, 0, 0, Math.PI * 2); g.fill();
+    // brow shadow
+    g.fillStyle = 'rgba(20,14,10,0.55)';
+    g.beginPath(); g.ellipse(cx, H * 0.35, W * 0.17, H * 0.055, 0, 0, Math.PI * 2); g.fill();
+    // the grey beard over the jaw
+    g.fillStyle = '#8b867e';
+    g.beginPath();
+    g.moveTo(cx - W * 0.19, H * 0.46);
+    g.quadraticCurveTo(cx, H * 0.44, cx + W * 0.19, H * 0.46);
+    g.quadraticCurveTo(cx + W * 0.16, H * 0.66, cx, H * 0.7);
+    g.quadraticCurveTo(cx - W * 0.16, H * 0.66, cx - W * 0.19, H * 0.46);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(40,36,32,0.55)'; g.lineWidth = 1.4;
+    for (let i = -2; i <= 2; i++) {
+      g.beginPath();
+      g.moveTo(cx + i * W * 0.045, H * 0.485);
+      g.quadraticCurveTo(cx + i * W * 0.055, H * 0.59, cx + i * W * 0.03, H * 0.665);
+      g.stroke();
+    }
+    // the ember eyes, the one colour the picture keeps
+    const eyeY = H * 0.405;
+    for (const dx of [-1, 1]) {
+      const ex = cx + dx * W * 0.078;
+      const eg = g.createRadialGradient(ex, eyeY, 0.5, ex, eyeY, W * 0.05);
+      eg.addColorStop(0, 'rgba(255,240,205,0.98)');
+      eg.addColorStop(0.3, 'rgba(255,146,52,0.9)');
+      eg.addColorStop(1, 'rgba(255,90,20,0)');
+      g.fillStyle = eg;
+      g.beginPath(); g.ellipse(ex, eyeY, W * 0.05, W * 0.026, 0, 0, Math.PI * 2); g.fill();
+    }
+    // a rim of firelight down the left edge of the cowl
+    g.strokeStyle = 'rgba(255,158,74,0.35)'; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(W * 0.12, H * 0.2); g.quadraticCurveTo(W * 0.07, H * 0.46, W * 0.17, H * 0.62);
+    g.stroke();
+    // sparks
+    for (let i = 0; i < 14; i++) {
+      const x = W * (0.3 + Math.random() * 0.7), y = H * (0.1 + Math.random() * 0.55);
+      g.fillStyle = `rgba(255,${120 + Math.random() * 90 | 0},40,${0.25 + Math.random() * 0.5})`;
+      g.beginPath(); g.arc(x, y, 0.6 + Math.random() * 1.1, 0, Math.PI * 2); g.fill();
+    }
+    // the vignette that seats the face in dark
+    const vig = g.createRadialGradient(cx, H * 0.45, H * 0.2, cx, H * 0.45, H * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.55)');
+    g.fillStyle = vig; g.fillRect(0, 0, W, H);
+    // the likeness becomes a bitmap on the page: one draw, and it sits in the
+    // document like the rest of the window instead of in a canvas layer
+    try {
+      const img = document.createElement('img');
+      img.src = cv.toDataURL('image/png');
+      img.alt = '';
+      img.className = 'porImg';
+      cv.parentNode.insertBefore(img, cv.nextSibling);
+      cv.style.display = 'none';
+    } catch (e) { /* the canvas itself stays if the bitmap cannot be made */ }
   }
 }
