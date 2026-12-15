@@ -167,7 +167,7 @@ export function musicLevel() {
   analyser.getFloatTimeDomainData(buf);
   let sum = 0;
   for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-  return Math.min(1, Math.sqrt(sum / buf.length) * 4.2);
+  return Math.min(1, Math.sqrt(sum / buf.length) * 6.5);
 }
 
 export function audioState() {
