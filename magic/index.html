@@ -574,11 +574,16 @@
   @media (max-height: 560px){
     /* landscape phones: the tracker would sit under the touch buttons */
     #tracker{display:none;}
-    /* and the tall vitals panel reaches down to the left buttons: the view and
-       lock pair drops into the gap between that panel and the stick */
-    #btnView{left:26px;bottom:176px;width:46px;height:46px;font-size:9.5px;gap:0;}
-    #btnLock{left:78px;bottom:176px;width:46px;height:46px;font-size:9.5px;gap:0;}
+    /* the left stack (region, hero, vitals) reaches down to 210 px on a 390 tall
+       screen, so the view and lock pair lives beside the joystick instead: at the
+       joystick's foot there is clear ground in front of the movement stick */
+    #btnView{left:calc(152px + var(--sl));bottom:calc(30px + var(--sb));width:46px;height:46px;font-size:9.5px;gap:0;}
+    #btnLock{left:calc(204px + var(--sl));bottom:calc(30px + var(--sb));width:46px;height:46px;font-size:9.5px;gap:0;}
     #btnView .ic,#btnLock .ic{font-size:14px;}
+    .topLeft{gap:4px;}
+    .regionBox{padding:5px 10px;}
+    .heroBox{padding:5px 10px;}
+    .vitals{padding:6px 10px 7px;}
   }
 </style>
 </head>

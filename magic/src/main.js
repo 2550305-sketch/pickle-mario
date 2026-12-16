@@ -34,6 +34,7 @@ import { Prologue } from './prologue.js';
 import { ForestCanopy, forestDensity, canopyHeight } from './forest.js';
 import { Wildfire } from './wildfire.js';
 import { MushroomGrove, groveWeight, GROVE } from './mushroom.js';
+import { GreatTree, greattreeWeight, GREAT as GREAT_TREE } from './greattree.js';
 import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
@@ -281,8 +282,18 @@ class Game {
     this.mushrooms.root.visible = false;
     this.updraft = new Updraft(this.scene, field, this.tierName, this.mushrooms.updraftSites);
     this.updraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
-    // the haze around the grove takes the cap colour it is lit by
-    this.mushrooms.onGlow = (g) => this.atmos.setGlow(g ? { x: g.x, y: g.y, z: g.z } : null, g ? g.power : 0);
+
+    // the World Tree on the north-west summit: the trunk, its roots that can be
+    // walked, the rune ring, the light through the crown and the draughts beside it
+    ui.progress(0.748, '세계수를 세우는 중…');
+    await nextFrame();
+    this.greattree = new GreatTree(this.scene, field, this.tierName);
+    this.treeUpdraft = new Updraft(this.scene, field, this.tierName, this.greattree.updraftSites);
+    this.treeUpdraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    // the haze takes the colour of whichever sanctuary the mage stands in
+    this._mushGlow = null; this._treeGlow = null;
+    this.mushrooms.onGlow = (g) => { this._mushGlow = g; };
+    this.greattree.onGlow = (g) => { this._treeGlow = g; };
 
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
@@ -304,9 +315,13 @@ class Game {
     await nextFrame();
     this.player = new Player(this.scene, field, this.tier);
     this.player.roads = this.roads;
-    // the giant caps are the only platforms in the world, and the grove's air is
-    // the only wind that lifts the mage without a slope under him
-    this.player.platforms = this.mushrooms ? this.mushrooms.platforms : null;
+    // the giant caps, the World Tree's roots and boughs are the platforms of the
+    // world, and the sanctuary draughts + the grove's air lift the mage without a slope
+    this.player.platforms = [
+      ...(this.mushrooms ? this.mushrooms.platforms : []),
+      ...(this.greattree ? this.greattree.platforms : []),
+    ];
+    this.player.blockers = this.greattree ? this.greattree.blockers : null;
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
@@ -424,6 +439,8 @@ class Game {
     if (this.wildfire) this.wildfire.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.mushrooms) this.mushrooms.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.updraft) this.updraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.greattree) this.greattree.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.treeUpdraft) this.treeUpdraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
@@ -603,6 +620,8 @@ class Game {
     if (this.wildfire) this.wildfire.setTier(name);
     if (this.mushrooms) this.mushrooms.setTier(name);
     if (this.updraft) this.updraft.setTier(name);
+    if (this.greattree) this.greattree.setTier(name);
+    if (this.treeUpdraft) this.treeUpdraft.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -633,6 +652,8 @@ class Game {
       this.post.setSize(ns.width, ns.height);
     }
     if (this.magic) this.magic.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
+    if (this.greattree) this.greattree.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
+    if (this.treeUpdraft) this.treeUpdraft.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
   }
 
   makeSceneTargetForCurrent() {
@@ -1149,13 +1170,15 @@ class Game {
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
     this.updateRoadHint(dt);
-    // the grove's rising air: the mage's wings read this number this frame
-    if (this.mushrooms && this.player) {
+    // the rising air of the grove and the World Tree sanctuary: the wings read
+    // this number this frame
+    if ((this.mushrooms || this.greattree) && this.player) {
       const px = this.player.pos.x, py = this.player.pos.y + 0.7, pz = this.player.pos.z;
-      this.player.updraftLift = this.mushrooms.liftAt(px, py, pz);
-      const col = this.mushrooms.columnAt(px, py, pz);
-      this.player.updraftAxis = col ? { x: col.x, z: col.z } : null;
+      const f = this.liftFieldsAt(px, py, pz);
+      this.player.updraftLift = f.lift;
+      this.player.updraftAxis = f.axis;
       this.updateGroveHints(dt);
+      this.updateTreeHints(dt);
     }
     updateWind(dt, this.player.pos.y, this.region || 'meadow');
     if (this.grass) this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
@@ -1202,6 +1225,7 @@ class Game {
       });
     }
     // the glowcap grove: the caps' own light, the spore air, the draughts
+    this._mushGlow = null; this._treeGlow = null;
     if (this.mushrooms) {
       this.mushrooms.updraftHere = this.player.updraftLift || 0;
       this.mushrooms.update(dt, {
@@ -1213,6 +1237,28 @@ class Game {
       this.updraft.update(dt, {
         camera: this.camera, night: this.sky.nightMix || 0, lift: this.player.updraftLift || 0,
       });
+    }
+    // the World Tree: rune light, golden leaves, light through the crown, its draughts
+    if (this.greattree) {
+      this.greattree.updraftHere = this.player.updraftLift || 0;
+      this.greattree.update(dt, {
+        camera: this.camera, playerPos: this.player.pos,
+        night: this.sky.nightMix || 0, tier: this.tierName,
+      });
+    }
+    if (this.treeUpdraft) {
+      this.treeUpdraft.update(dt, {
+        camera: this.camera, night: this.sky.nightMix || 0, lift: this.player.updraftLift || 0,
+      });
+    }
+    // the haze takes the colour of whichever sanctuary the mage stands in
+    {
+      const mg = this._mushGlow, tg = this._treeGlow;
+      const mh = this.mushrooms ? this.mushrooms.state.here : 0;
+      const th = this.greattree ? this.greattree.state.here : 0;
+      if (tg && (!mg || th >= mh)) this.atmos.setGlow(tg, tg.power, 0xffcf86);
+      else if (mg) this.atmos.setGlow(mg, mg.power);
+      else this.atmos.setGlow(null, 0);
     }
     this.grass.setLighting({
       sunDir: this.sky.sunDir,
@@ -1300,9 +1346,63 @@ class Game {
 
   // the grove taking hold of the mage: the first draught says what it does, and
   // under the wings the air is heard as well as felt
+  // the lift of every rising-air field at a point, and the column axis that owns it
+  liftFieldsAt(x, y, z) {
+    let lift = 0, axis = null;
+    if (this.mushrooms) {
+      const l = this.mushrooms.liftAt(x, y, z);
+      if (l > lift) {
+        lift = l;
+        const c = this.mushrooms.columnAt(x, y, z);
+        axis = c ? { x: c.x, z: c.z } : null;
+      }
+    }
+    if (this.greattree) {
+      const l = this.greattree.liftAt(x, y, z);
+      if (l > lift) {
+        lift = l;
+        const c = this.greattree.columnAt(x, y, z);
+        axis = c ? { x: c.x, z: c.z } : null;
+      }
+    }
+    return { lift, axis };
+  }
+
+  updateTreeHints(dt) {
+    if (!this.greattree) return;
+    const p = this.player.pos;
+    const col = this.greattree.columnAt(p.x, p.y + 0.7, p.z);
+    const inside = !!col && (this.player.updraftLift || 0) > 1.5 && col === (this.greattree.columnAt(p.x, p.y + 0.7, p.z));
+    const inTree = inside && col && col.id && col.id.startsWith('tree');
+    if (inTree && !this._inTreeUpdraft) {
+      this._inTreeUpdraft = true;
+      this._treeWind = 0.2;
+      if (this.player.glideDeployed) sfx.wind(1.0);
+      else if (this.player.glideUnlocked) this.ui.hint(t('greattree.updraft.enter'), 3200);
+      else this.ui.hint(t('greattree.updraft.locked'), 3800);
+    } else if (!inTree) {
+      this._inTreeUpdraft = false;
+    }
+    if (inTree && this.player.glideDeployed) {
+      this._treeWind = (this._treeWind || 0) - dt;
+      if (this._treeWind <= 0) {
+        this._treeWind = 1.4;
+        sfx.wind(this.player.vel.y > 4 ? 0.85 : 0.45);
+      }
+    }
+    // the first step onto a World Tree root says what it is
+    const plat = this.player.onPlatform;
+    if (plat && plat.tree === 'root' && !this._rootHinted) {
+      this._rootHinted = true;
+      this.ui.hint(t('greattree.root.enter'), 4200);
+    }
+  }
+
   updateGroveHints(dt) {
     const lift = this.player.updraftLift || 0;
-    const inside = lift > 1.5;
+    const p0 = this.player.pos;
+    const mcol = this.mushrooms ? this.mushrooms.columnAt(p0.x, p0.y + 0.7, p0.z) : null;
+    const inside = !!mcol && lift > 1.5;
     if (inside && !this._inUpdraft) {
       this._inUpdraft = true;
       this._updraftWind = 0.2;
@@ -1559,7 +1659,9 @@ window.__magic = {
     region: game.region,
     canopyHere: +((game.canopyHere || 0)).toFixed(3),
     grove: game.mushrooms ? game.mushrooms.snapshot() : null,
+    tree: game.greattree ? game.greattree.snapshot() : null,
     updraft: game.updraft ? game.updraft.snapshot() : null,
+    treeUpdraft: game.treeUpdraft ? game.treeUpdraft.snapshot() : null,
     platform: game.player && game.player.onPlatform ? {
       x: +game.player.onPlatform.x.toFixed(1), y: +game.player.onPlatform.y.toFixed(1),
     } : null,
@@ -2098,7 +2200,18 @@ window.__magic = {
     game.mushrooms.wave(new THREE.Vector3(px, game.field.sample(px, pz) + 1, pz), power);
     return game.mushrooms.waves.length;
   },
-  liftAt: (x, y, z) => (game.mushrooms ? +game.mushrooms.liftAt(x, y, z).toFixed(2) : 0),
+  liftAt: (x, y, z) => +(game.liftFieldsAt(x, y, z).lift || 0).toFixed(2),
+  // ------------------------------------------------ the World Tree
+  tree: () => (game.greattree ? {
+    ...game.greattree.snapshot(),
+    region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    found: game.map ? [...game.map.found] : [],
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+  } : null),
+  treeSim: (o = {}) => window.__magic.groveSim(o),
   // step the mage through the grove's air: the lift is refreshed every frame, the
   // way the frame loop does it, so a climb can be measured
   groveSim: (o = {}) => {
@@ -2122,9 +2235,9 @@ window.__magic = {
     let best = y0;
     for (let i = 0; i < n; i++) {
       if (keepAir && i === 0) { /* the caller placed him: do not snap him to the ground */ }
-      p.updraftLift = game.mushrooms ? game.mushrooms.liftAt(p.pos.x, p.pos.y + 0.7, p.pos.z) : 0;
-      const col = game.mushrooms ? game.mushrooms.columnAt(p.pos.x, p.pos.y + 0.7, p.pos.z) : null;
-      p.updraftAxis = col ? { x: col.x, z: col.z } : null;
+      const fld = game.liftFieldsAt(p.pos.x, p.pos.y + 0.7, p.pos.z);
+      p.updraftLift = fld.lift;
+      p.updraftAxis = fld.axis;
       inp.jumpPressed = !!(o.jump && i === (o.jumpAt || 0));
       p.update(dt, inp, game.camRig);
       best = Math.max(best, p.pos.y);

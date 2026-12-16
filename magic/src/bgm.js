@@ -15,6 +15,7 @@ import { audioCtx, unlockAudio, musicDest, roomDest, noiseBuffer, setDuck, music
 import { t } from './i18n.js';
 import { forestDensity } from './forest.js';
 import { groveWeight } from './mushroom.js';
+import { greattreeWeight } from './greattree.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -477,6 +478,39 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------- under the World Tree
+  // older and wider than the grove: a deep bowed drone like roots in the dark,
+  // a high halo of bowed voices, a slow plucked figure like light through leaves
+  // and a far flute that sounds as if it crosses a great distance to reach you.
+  greattree: {
+    key: 'music.greattree', bpm: 58, phrase: 8, wet: 0.66, out: 0.86,
+    chords: [[50, 57, 62, 66], [47, 54, 59, 62], [55, 59, 62, 67], [57, 61, 64, 69]],
+    roots: [38, 35, 43, 45],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        // the root drone, the fifth above it, and the choir of bowed voices
+        bow(sess, this.roots[ci], time, barDur * 1.03, 0.050, { attack: 1.6, release: 1.8 });
+        bow(sess, this.roots[ci] + 7, time, barDur * 0.99, 0.024, { attack: 1.8, release: 1.8 });
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur * 1.02, 0.015, { attack: 1.9, release: 2.0 });
+        bow(sess, this.chords[ci][3] + 12, time, barDur * 0.94, 0.008, { attack: 2.2, release: 2.2 });
+        if (bar === 0) timp(sess, 38, time, 0.030, 2.1);
+        if (bar === 4) timp(sess, 45, time, 0.020, 1.9);
+      }
+      for (const [fs, m, gn] of FIG_GREATTREE[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      for (const [fb, fs, m, bts] of FLUTE_GREATTREE) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.040);
+      }
+      // a breath of wind, barely there
+      if (s === 4) drum(sess, 'shaker', time, 0.007);
+      if (s === 12) drum(sess, 'shaker', time, 0.005);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -574,6 +608,24 @@ const FLUTE_GROVE = [
   [3, 2, 81, 3.8], [4, 6, 79, 3.0],
   [5, 0, 86, 2.4], [6, 4, 83, 4.2],
   [7, 8, 79, 3.0],
+];
+
+// under the World Tree: a wide, slow plucked figure and a far, high flute
+const FIG_GREATTREE = [
+  [[0, 66, 0.055], [6, 74, 0.048], [12, 69, 0.042]],
+  [[2, 71, 0.050], [8, 66, 0.044], [13, 74, 0.038]],
+  [[0, 67, 0.052], [5, 71, 0.046], [10, 74, 0.040], [14, 67, 0.034]],
+  [[2, 69, 0.050], [7, 73, 0.044], [12, 64, 0.040]],
+  [[0, 74, 0.055], [6, 69, 0.046], [11, 66, 0.042]],
+  [[3, 71, 0.050], [9, 74, 0.042], [13, 78, 0.036]],
+  [[0, 71, 0.052], [5, 67, 0.044], [10, 74, 0.040]],
+  [[1, 69, 0.048], [7, 66, 0.042], [12, 62, 0.040]],
+];
+const FLUTE_GREATTREE = [
+  [0, 8, 78, 3.2], [1, 12, 81, 2.4],
+  [3, 0, 78, 3.6], [4, 6, 83, 2.8],
+  [5, 4, 81, 3.4], [6, 8, 78, 4.0],
+  [7, 6, 74, 3.0],
 ];
 
 const ARP_REST = [
@@ -769,7 +821,10 @@ export class MusicDirector {
         if (Math.hypot(p.x - s.x, p.z - s.z) < s.r) return 'rest';
       }
       // under the giant glowcaps the score takes on the grove's own air
-      if (groveWeight(p.x, p.z) > 0.30) return 'grove';
+      const mw = groveWeight(p.x, p.z);
+      const tw = greattreeWeight(p.x, p.z);
+      if (tw > 0.34 && tw >= mw) return 'greattree';
+      if (mw > 0.30) return 'grove';
       // inside the blackmoss wood the score changes to its own slow air
       if (forestDensity(p.x, p.z) > 0.55) return 'forest';
     }

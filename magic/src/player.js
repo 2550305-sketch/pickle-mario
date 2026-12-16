@@ -33,7 +33,8 @@ export class Player {
     this.onGlideLocked = null;
     // rising air: the glowcap grove's updrafts hand this to the wings each frame
     this.updraftLift = 0;
-    this.platforms = null;        // mushroom caps the mage may stand on
+    this.platforms = null;        // mushroom caps, root ramps and boughs the mage may stand on
+    this.blockers = null;         // soft cylindrical blockers (the World Tree trunk)
     this.onPlatform = null;
     this.speed = 0;
     this.animTime = 0;
@@ -185,17 +186,30 @@ export class Player {
     if (this.wings) this.wings.applyQuality(quality);
   }
 
-  // the ground under a point: the land itself, or the top of a giant cap when
-  // the mage is above one (the only platforms in the world are mushroom caps)
+  // the ground under a point: the land itself, or the top of a platform when
+  // the mage is above one: a giant mushroom cap (disc) or a World Tree root /
+  // bough (a straight ramp segment with a rounded crown)
   groundAt(x, z, y) {
     let g = this.field.sample(x, z);
     const ps = this.platforms;
     if (ps && ps.length) {
       this.onPlatform = null;
       for (const p of ps) {
-        const d = Math.hypot(x - p.x, z - p.z);
-        if (d > p.r) continue;
-        const top = p.y - (p.dome || 0) * Math.pow(d / p.r, 2);
+        let top;
+        if (p.kind === 'ramp') {
+          const vx = p.bx - p.ax, vz = p.bz - p.az;
+          const L2 = vx * vx + vz * vz || 1;
+          const t = ((x - p.ax) * vx + (z - p.az) * vz) / L2;
+          if (t < 0 || t > 1) continue;
+          const cx = p.ax + vx * t, cz = p.az + vz * t;
+          const d = Math.hypot(x - cx, z - cz);
+          if (d > p.w) continue;
+          top = p.ay + (p.by - p.ay) * t - (p.camber || 0) * Math.pow(d / p.w, 2);
+        } else {
+          const d = Math.hypot(x - p.x, z - p.z);
+          if (d > p.r) continue;
+          top = p.y - (p.dome || 0) * Math.pow(d / p.r, 2);
+        }
         if (top > g && y >= top - 1.1) { g = top; this.onPlatform = p; }
       }
     }
@@ -525,6 +539,22 @@ export class Player {
       this.pos.x = nextX; this.pos.z = nextZ;
     } else {
       this.vel.x *= 0.15; this.vel.z *= 0.15;
+    }
+    // soft walls: the World Tree trunk pushes the mage out of its bark
+    if (this.blockers && this.blockers.length) {
+      for (const b of this.blockers) {
+        if (this.pos.y + 0.9 < b.y0 || this.pos.y > b.y1) continue;
+        const dx = this.pos.x - b.x, dz = this.pos.z - b.z;
+        const d = Math.hypot(dx, dz);
+        if (d < b.r && d > 1e-4) {
+          const k = b.r / d;
+          this.pos.x = b.x + dx * k;
+          this.pos.z = b.z + dz * k;
+          const nx = dx / d, nz = dz / d;
+          const vn = this.vel.x * nx + this.vel.z * nz;
+          if (vn < 0) { this.vel.x -= vn * nx; this.vel.z -= vn * nz; }
+        }
+      }
     }
     // the land is a disc: the far rim is impassable rock, this is only the last guard
     const lim = WORLD.radius - 12;

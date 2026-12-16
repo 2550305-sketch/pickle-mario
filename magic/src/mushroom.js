@@ -11,6 +11,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, smoothstep, clamp, mulberry32 } from './noise.js';
+import { greattreeClear } from './greattree.js';
 
 // ------------------------------------------------------------------ the field
 export const GROVE = { x: -522, z: -520, r: 122 };
@@ -32,7 +33,8 @@ export function groveWeight(x, z) {
   }
   // a ragged fringe: the caps thin out into the wood instead of stopping at a line
   const edge = 0.78 + 0.42 * (noise2(x * 0.019 - 3.1, z * 0.019 + 6.4) * 0.5 + 0.5);
-  return clamp(w * edge, 0, 1);
+  // the World Tree takes back the ground under its skirt: no caps inside its clearing
+  return clamp(w * edge * (1 - 0.97 * greattreeClear(x, z)), 0, 1);
 }
 
 // 0..1: how open the roof over a point should be (the wood gives the grove room)

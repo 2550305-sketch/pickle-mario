@@ -37,6 +37,10 @@ export const PLACES = {
   windFork: { x: 500, z: 48 },
   southFork: { x: 120, z: 320 },
   rimFork: { x: 900, z: 50 },
+  // the footpath from the glowcap grove up to the World Tree sanctuary
+  groveTrail: { x: -544, z: -502 },
+  glowgrove: { x: -522, z: -520 },
+  worldtree: { x: -576, z: -552 },
 };
 
 // every signpost board names a place with its dictionary key
@@ -63,6 +67,8 @@ export const DEST = {
   jangdok: 'landmark.jangdokdae.name',
   stonewall: 'landmark.stonewall.name',
   highland: 'landmark.highlandgate.name',
+  glowgrove: 'landmark.glowgrove.name',
+  worldtree: 'landmark.worldtree.name',
 };
 
 // --------------------------------------------------------------- the plan
@@ -107,6 +113,12 @@ const NETWORK = [
   { id: 'village-jangdok', kind: 'trail', width: 1.8, wobble: 3.0, via: ['village', [-540, -194], 'jangdok'] },
   { id: 'village-wall', kind: 'trail', width: 1.8, wobble: 3.0, via: ['village', [-580, -166], 'stonewall'] },
   { id: 'highland', kind: 'trail', width: 1.7, wobble: 2.0, maxGrade: 0.26, bedGrade: 0.34, via: ['highland', [-794, -206], [-812, -186], [-780, -166], [-806, -142], [-774, -118], [-798, -94], [-806, -70], [-778, -54], [-742, -60]] },
+  // the root-path: from the glowcap grove's edge across the saddle to the foot
+  // of the World Tree's approach root
+  {
+    id: 'greattree', kind: 'trail', width: 1.7, wobble: 1.4, maxGrade: 0.34, bedGrade: 0.40,
+    via: ['groveTrail', [-541, -512], [-540, -522], [-548, -530], [-558, -535], [-565, -541], [-570, -547], 'worldtree'],
+  },
 ];
 
 // forks: the signposts, the little camps and the stone markers all hang off this
@@ -138,6 +150,14 @@ const FORKS = [
   {
     id: 'basin', at: 'village', sign: 'threeway', camp: true,
     boards: [{ to: 'jangdok' }, { to: 'stonewall' }, { to: 'highland' }],
+  },
+  {
+    id: 'groveTrail', at: 'groveTrail', sign: 'threeway', camp: false,
+    boards: [{ to: 'worldtree' }, { to: 'glowgrove' }],
+  },
+  {
+    id: 'worldtree', at: 'worldtree', sign: 'threeway', camp: false,
+    boards: [{ to: 'glowgrove' }],
   },
 ];
 

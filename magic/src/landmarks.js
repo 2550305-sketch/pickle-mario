@@ -26,6 +26,13 @@ export const LANDMARKS = [
   // the giant glowcap stand on the north-west shoulder: the caps light it, the air
   // under them lifts the mage, and the spore pool lies at its heart
   { id: 'glowgrove', key: 'glowgrove', name: '발광 버섯 숲', sub: '포자 빛이 떠도는 고지', x: -522, z: -520, r: 54, icon: 'mushroom' },
+  // the World Tree itself, on the summit past the grove: a tree the sky leans on.
+  // The discovery shot is its own: far and low, looking up the whole trunk.
+  {
+    id: 'worldtree', key: 'worldtree', name: '세계수', sub: '하늘을 받치던 거대 고목',
+    x: -630, z: -600, r: 74, icon: 'worldtree',
+    shot: { dir: -0.60, orbit: 0.08, dist: 196, height: 50, lookY: 102, sweep: 0.18, drift: 0.12 },
+  },
 ];
 
 function stoneMat(color = 0x6d6a63) {

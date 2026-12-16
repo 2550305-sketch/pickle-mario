@@ -71,6 +71,8 @@ const PADS = [
   { id: 'pavilion', x: -215, z: 185, r: 6, blend: 2.8, k: 0.88 },
   // the spore pool at the heart of the glowcap grove lies level in its ground
   { id: 'glowpool', x: -510, z: -506, r: 9, blend: 2.6, k: 0.9 },
+  // the world tree stands on a broad worn shelf at the north-west summit
+  { id: 'worldtree', x: -630, z: -600, r: 26, blend: 2.0, k: 0.92 },
 ];
 const _padCache = new Map();
 let _inPad = false;

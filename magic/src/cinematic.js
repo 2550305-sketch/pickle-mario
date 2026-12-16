@@ -144,13 +144,19 @@ export class Cinematic {
     const p = this.game && this.game.player && this.game.player.pos;
     const groundY = lm.y !== undefined ? lm.y : (field ? field.sample(lm.x, lm.z) : 0);
     const r = lm.r || 24;
+    const sh = lm.shot || {};
     const baseA = p ? Math.atan2(p.z - lm.z, p.x - lm.x) : -1.1;
-    const dist = Math.max(24, r * 1.7);
-    const height = 13 + r * 0.16;
-    const lookY = groundY + 3.4 + r * 0.10;
+    const dist = sh.dist !== undefined ? sh.dist : Math.max(24, r * 1.7);
+    const height = sh.height !== undefined ? sh.height : 13 + r * 0.16;
+    const lookY = groundY + (sh.lookY !== undefined ? sh.lookY : 3.4 + r * 0.10);
+    const orbit = sh.orbit !== undefined ? sh.orbit : 0.66;
+    const sweep = sh.sweep !== undefined ? sh.sweep : 0.24;
+    const drift = sh.drift !== undefined ? sh.drift : 0.13;
+    // a place whose best face does not lie behind the walker can set its own angle
+    const startA = sh.dir !== undefined ? sh.dir : baseA;
     const at = (k) => {
-      const a = baseA + 0.66 - k * 0.24;
-      const d = dist * (1.10 - k * 0.13);
+      const a = startA + orbit - k * sweep;
+      const d = dist * (1.10 - k * drift);
       const cx = lm.x + Math.cos(a) * d;
       const cz = lm.z + Math.sin(a) * d;
       let cy = groundY + height;

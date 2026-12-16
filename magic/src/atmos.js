@@ -206,11 +206,14 @@ export class Atmosphere {
     u.uAtmFirePower.value = power * 0.10;
   }
 
-  // the cool light of the glowcap grove, carried by the same haze
-  setGlow(pos, power) {
+  // the light of a glowing place carried by the same haze: the glowcap grove's
+  // cool teal by default, or the World Tree's warm gold when a colour is passed
+  setGlow(pos, power, color) {
     const u = this.uniforms;
     if (!pos || !(power > 0)) { u.uAtmGlowPower.value = 0; return; }
     u.uAtmGlowPos.value.set(pos.x, pos.y, pos.z);
+    if (color === undefined) u.uAtmGlowCol.value.setRGB(0.55, 1.0, 0.86);
+    else u.uAtmGlowCol.value.setHex(color);
     u.uAtmGlowPower.value = power * 0.55;
   }
 }

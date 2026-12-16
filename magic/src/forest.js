@@ -9,6 +9,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
 import { noise2, smoothstep, clamp } from './noise.js';
 import { groveOpen } from './mushroom.js';
+import { greattreeOpen } from './greattree.js';
 
 const _bw = { meadow: 1, forest: 0, desert: 0 };
 
@@ -33,6 +34,8 @@ export function forestDensity(x, z) {
   // the glowcap grove keeps its own room: the stand thins out under the caps so
   // the giant mushrooms are not planted inside the trees
   d *= 1 - 0.84 * groveOpen(x, z);
+  // and the World Tree keeps a wide clearing for its roots and sanctuary
+  d *= 1 - 0.95 * greattreeOpen(x, z);
   return clamp(d, 0, 1);
 }
 

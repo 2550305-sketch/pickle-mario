@@ -13,6 +13,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
 import { LANDMARKS } from './landmarks.js';
 import { forestDensity } from './forest.js';
+import { GREAT } from './greattree.js';
 import { mulberry32 } from './noise.js';
 import { t, onLocale } from './i18n.js';
 
@@ -199,6 +200,34 @@ export class WorldMap {
           }
         }
       }
+    }
+    // the World Tree stands as a pale gold ring and crown on the north-west summit,
+    // so the land itself reads as a sanctuary before its place is ever inked in
+    {
+      const cx = ((GREAT.x + span / 2) / span) * n;
+      const cz = ((GREAT.z + span / 2) / span) * n;
+      const grd = ctx.createRadialGradient(cx, cz, 1, cx, cz, 22);
+      grd.addColorStop(0, 'rgba(232,214,140,0.42)');
+      grd.addColorStop(0.5, 'rgba(150,156,92,0.22)');
+      grd.addColorStop(1, 'rgba(120,130,80,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(cx, cz, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(cx, cz);
+      ctx.strokeStyle = 'rgba(64,48,24,0.55)';
+      ctx.fillStyle = 'rgba(58,76,40,0.6)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+      // a crown of stippled leaves above the trunk
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * Math.PI * 2 + 0.3;
+        const rr = 4.5 + (k % 3) * 2.1;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr - 2, 2.3 + (k % 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillRect(-1.6, -2, 3.2, 9);
+      ctx.restore();
     }
     // roads: a wagon road is drawn as ink with a lighter worn core, a footpath
     // as a dotted thread. The lines come from the same polyline the world walks.
@@ -869,6 +898,18 @@ export class WorldMap {
     } else if (icon === 'pavilion') {
       ctx.fillRect(-5 * D, -6 * D, 10 * D, 2.4 * D);
       ctx.fillRect(-4 * D, -3.6 * D, 1.6 * D, 8 * D); ctx.fillRect(2.4 * D, -3.6 * D, 1.6 * D, 8 * D);
+    } else if (icon === 'worldtree') {
+      // the World Tree: a flared trunk, two roots, and a wide crown over it
+      ctx.beginPath();
+      ctx.moveTo(-1.8 * D, 6 * D); ctx.lineTo(-1.2 * D, -1 * D); ctx.lineTo(1.2 * D, -1 * D); ctx.lineTo(1.8 * D, 6 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 1.6 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+      ctx.beginPath(); ctx.moveTo(-1.4 * D, 3.4 * D); ctx.lineTo(-5.2 * D, 5.6 * D); ctx.moveTo(1.4 * D, 3.4 * D); ctx.lineTo(5.2 * D, 5.6 * D); ctx.stroke();
+      for (const [cx, cy, cr] of [[-3.8, -4.2, 4.2], [0, -6.2, 5.2], [3.8, -4.2, 4.2]]) {
+        ctx.beginPath();
+        ctx.arc(cx * D, cy * D, cr * D, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (icon === 'mushroom') {
       // a glowcap: a domed head on a stem, with light ticking off the rim
       ctx.fillRect(-1.5 * D, -0.5 * D, 3 * D, 6 * D);
