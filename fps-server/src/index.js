@@ -7,6 +7,10 @@
 // GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
 // GET  /feedback/status         저장된 피드백 개수
 // GET  /leaderboard?board=story|level|kills  (v1.4.0) 공개 순위표 — 계정 저장소에서 읽습니다.
+// GET  /community?board=qna|guide|free|all  (v1.5.0) 커뮤니티 게시판 글 목록
+// POST /community               (v1.5.0) 글쓰기 — Q&A · 공략글 · 자유게시판
+// GET  /community/:id           (v1.5.0) 글 하나 + 댓글
+// POST /community/:id/comments  (v1.5.0) 댓글 쓰기
 // POST /account/register        닉네임 + 비밀번호 계정 만들기 (Durable Object AccountStore)
 // POST /account/login           닉네임 + 비밀번호로 계정 불러오기
 // POST /account/save            토큰으로 계정 데이터 저장 (자동 동기화)
@@ -22,9 +26,10 @@
 import { GameRoom } from './game-room.js';
 import { FeedbackRoom } from './feedback-room.js';
 import { AccountStore } from './accounts-room.js';
+import { CommunityRoom } from './community-room.js';
 import { SERVICE, VERSION, DEFAULT_ROOM, CORS_HEADERS, sanitizeRoom, jsonResponse } from './protocol.js';
 
-export { GameRoom, FeedbackRoom, AccountStore };
+export { GameRoom, FeedbackRoom, AccountStore, CommunityRoom };
 
 export default {
   async fetch(request, env) {
@@ -51,7 +56,8 @@ export default {
           ws: '/ws?room=CODE&nick=NAME',
           room: '/rooms/CODE',
           feedback: '/feedback',
-          leaderboard: '/leaderboard?board=story|level|kills',
+          community: '/community?board=qna|guide|free|all',
+          leaderboard: '/leaderboard?board=story|level|kills|train',
           accountRegister: '/account/register',
           accountLogin: '/account/login',
           accountSave: '/account/save',
@@ -85,6 +91,28 @@ export default {
         }));
       } catch (e) {
         return jsonResponse({ ok: false, error: 'feedback_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
+    }
+
+    // v1.5.0 — 커뮤니티 게시판: 글·댓글을 'COMMUNITY' Durable Object 하나에 모읍니다.
+    if (path === '/community' || path.indexOf('/community/') === 0) {
+      if (!env || !env.COMMUNITY) {
+        return jsonResponse({ ok: false, error: 'community_unavailable' }, 503);
+      }
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'POST' && method !== 'DELETE') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, POST, DELETE, OPTIONS' });
+      }
+      try {
+        const stub = env.COMMUNITY.get(env.COMMUNITY.idFromName('COMMUNITY'));
+        const target = new URL('https://community.internal' + path);
+        url.searchParams.forEach((value, key) => target.searchParams.set(key, value));
+        return await stub.fetch(new Request(target.toString(), {
+          method,
+          headers: request.headers,
+          body: method === 'POST' ? await request.text() : undefined
+        }));
+      } catch (e) {
+        return jsonResponse({ ok: false, error: 'community_unavailable', detail: String((e && e.message) || e) }, 503);
       }
     }
 

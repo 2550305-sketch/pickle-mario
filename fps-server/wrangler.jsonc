@@ -22,6 +22,10 @@
       {
         "name": "ACCOUNTS",
         "class_name": "AccountStore"
+      },
+      {
+        "name": "COMMUNITY",
+        "class_name": "CommunityRoom"
       }
     ]
   },
@@ -40,6 +44,10 @@
     {
       "tag": "v3",
       "new_sqlite_classes": ["AccountStore"]
+    },
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["CommunityRoom"]
     }
   ],
 

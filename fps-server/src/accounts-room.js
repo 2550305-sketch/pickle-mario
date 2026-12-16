@@ -6,7 +6,7 @@
 // POST /account/rename   { nick, token, newNick }  → (v1.3.0) 닉네임 변경, 데이터 키 이전
 // POST /account/password { nick, token, currentPassword, newPassword } → (v1.3.0) 비밀번호 변경
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
-// GET  /leaderboard?board=story|level|kills        → (v1.4.0) 공개 순위표
+// GET  /leaderboard?board=story|level|kills|train  → (v1.5.0) 공개 순위표
 // GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
 // DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
 //
@@ -41,8 +41,12 @@ export const ADMIN_LIST_MAX = 500;
      요청한 닉네임이 관리자면 meAdmin: true 로 알려 준다
    ============================================================ */
 export const LEADERBOARD_MAX = 50;
-export const LEADERBOARD_BOARDS = ['story', 'level', 'kills'];
+export const LEADERBOARD_BOARDS = ['story', 'level', 'kills', 'train'];
 export const STORY_TOTAL_STAGES = 125;
+/* v1.5.0 — 무기 훈련은 Lv.10 까지, 그 뒤로는 한계돌파(Lv.11+)가 제한 없이 이어집니다.
+   저장되는 값이 비정상적으로 커지지 않게 서버 쪽 상한만 둡니다. */
+export const WUP_TRAIN_CAP = 10;
+export const WUP_LEVEL_CAP = 99;
 
 
 const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
@@ -223,7 +227,7 @@ export class AccountStore {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
       }
-      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.4.0' });
+      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.5.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
   }
@@ -285,7 +289,7 @@ export class AccountStore {
       };
     });
     const total = this.count();
-    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.4.0' };
+    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.5.0' };
   }
 
   count() {
@@ -532,7 +536,7 @@ export class AccountStore {
     ).toArray();
     const all = rows.map((r) => AccountStore.rankRow(r));
     const ranked = all.filter((it) => !it.admin);
-    const score = (it) => (board === 'level' ? it.level : board === 'kills' ? it.kills : it.storyCleared);
+    const score = (it) => (board === 'level' ? it.level : board === 'kills' ? it.kills : board === 'train' ? it.trained + it.breaks : it.storyCleared);
     ranked.sort((a, b) => (score(b) - score(a))
       || (b.level - a.level)
       || (b.kills - a.kills)
@@ -553,7 +557,7 @@ export class AccountStore {
       items,
       me: meRow ? AccountStore.publicRow(meRow) : null,
       meAdmin: !!adminRow,
-      version: '1.4.0'
+      version: '1.5.0'
     });
   }
 
@@ -563,8 +567,12 @@ export class AccountStore {
     const story = d.story && typeof d.story === 'object' && !Array.isArray(d.story) ? d.story : {};
     const cleared = Array.isArray(story.cleared) ? story.cleared.length : 0;
     const trainMap = d.wlv && typeof d.wlv === 'object' && !Array.isArray(d.wlv) ? d.wlv : {};
-    let trained = 0;
-    Object.keys(trainMap).forEach((k) => { trained += Math.max(0, Math.min(10, toInt(trainMap[k], 0))); });
+    let trained = 0, breaks = 0;
+    Object.keys(trainMap).forEach((k) => {
+      const lv = Math.max(0, Math.min(WUP_LEVEL_CAP, toInt(trainMap[k], 0)));
+      trained += Math.min(WUP_TRAIN_CAP, lv);
+      breaks += Math.max(0, lv - WUP_TRAIN_CAP);
+    });
     return {
       nick: String(row.nick || ''),
       admin: String(row.nick || '') === ADMIN_ACCOUNT_NICK,
@@ -575,6 +583,7 @@ export class AccountStore {
       storyCleared: Math.max(0, Math.min(STORY_TOTAL_STAGES, cleared)),
       storyLast: typeof story.last === 'string' ? story.last.slice(0, 40) : '',
       trained: Math.max(0, Math.min(999, trained)),
+      breaks: Math.max(0, Math.min(9999, breaks)),
       updatedAt: toInt(row.updated_at, 0),
       rank: 0
     };
@@ -593,6 +602,7 @@ export class AccountStore {
       storyTotal: STORY_TOTAL_STAGES,
       storyLast: it.storyLast,
       trained: it.trained,
+      breaks: it.breaks,
       updatedAt: it.updatedAt
     };
   }

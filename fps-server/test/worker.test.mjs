@@ -41,9 +41,11 @@ test('GET /health 는 ok/service 를 CORS 헤더와 함께 준다', async () => 
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'pickle-fps-server');
-  assert.equal(body.version, '1.4.0');
+  assert.equal(body.version, '1.5.0');
   assert.equal(typeof body.time, 'string');
   assert.equal(body.endpoints.ws, '/ws?room=CODE&nick=NAME');
+  assert.equal(body.endpoints.community, '/community?board=qna|guide|free|all');
+  assert.equal(body.endpoints.leaderboard, '/leaderboard?board=story|level|kills|train');
 });
 
 test('OPTIONS 는 204 + CORS 로 끝난다', async () => {
@@ -274,4 +276,72 @@ test('OPTIONS /account/save 는 204 + POST 허용', async () => {
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/account/save', { method: 'OPTIONS' }), env, ctx);
   assert.equal(res.status, 204);
   assert.match(res.headers.get('Access-Control-Allow-Methods'), /POST/);
+});
+
+/* ---------------- /community 라우팅 (v1.5.0) ---------------- */
+function makeCommunityEnv() {
+  const calls = [];
+  const env = {
+    MAX_PLAYERS: '8',
+    COMMUNITY: {
+      idFromName(name) { calls.push({ kind: 'id', name }); return 'do:' + name; },
+      get(id) {
+        return {
+          async fetch(request) {
+            const req = request instanceof Request ? request : new Request(request);
+            const body = req.method === 'POST' ? await req.text() : null;
+            calls.push({ kind: 'fetch', id, method: req.method, url: req.url, body });
+            return new Response(JSON.stringify({ ok: true, routed: true, id }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+            });
+          }
+        };
+      }
+    }
+  };
+  return { env, calls };
+}
+
+test('GET /community 는 COMMUNITY Durable Object 로 검색어를 넘긴다', async () => {
+  const { env, calls } = makeCommunityEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/community?board=qna&limit=10'), env, ctx);
+  assert.equal(res.status, 200);
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.id, 'do:COMMUNITY');
+  assert.equal(routed.method, 'GET');
+  assert.equal(routed.url, 'https://community.internal/community?board=qna&limit=10');
+});
+
+test('POST /community 와 댓글 경로는 본문을 그대로 넘긴다', async () => {
+  const { env, calls } = makeCommunityEnv();
+  const payload = JSON.stringify({ board: 'guide', title: '공략', body: '본문' });
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/community', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload
+  }), env, ctx);
+  assert.equal(res.status, 200);
+  assert.equal(calls.find((c) => c.kind === 'fetch').body, payload);
+
+  const c = await worker.fetch(new Request('https://fps.example.workers.dev/community/7/comments', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: '댓글' })
+  }), env, ctx);
+  assert.equal(c.status, 200);
+  assert.equal(calls.filter((x) => x.kind === 'fetch')[1].url, 'https://community.internal/community/7/comments');
+});
+
+test('DELETE /community/:id 는 x-admin-key 헤더를 그대로 넘긴다', async () => {
+  const { env, calls } = makeCommunityEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/community/12', {
+    method: 'DELETE', headers: { 'x-admin-key': 'k'.repeat(64) }
+  }), env, ctx);
+  assert.equal(res.status, 200);
+  const routed = calls.find((c) => c.kind === 'fetch');
+  assert.equal(routed.method, 'DELETE');
+  assert.equal(routed.url, 'https://community.internal/community/12');
+});
+
+test('COMMUNITY 바인딩이 없으면 503 community_unavailable', async () => {
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/community'), { MAX_PLAYERS: '8' }, ctx);
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'community_unavailable');
 });

@@ -131,3 +131,36 @@ test('leaderboard — 총 훈련 레벨(wlv)도 함께 집계한다', async () =
   const { json } = await board(env);
   assert.equal(json.items[0].trained, 14);   // 4 + 10(최대 10으로 자름)
 });
+
+test('leaderboard — v1.5.0 한계돌파(breaks)를 따로 세고 훈련/돌파 보드로 정렬한다', async () => {
+  const env = makeAccountStore(AccountStore);
+  /* shotgun 11 = 훈련 10 + 돌파 1, ar 14 = 훈련 10 + 돌파 4 → trained 20, breaks 5 */
+  await register(env, '가람', '1234', sampleData({ wlv: { ar: 14, shotgun: 11 } }));
+  /* 훈련만 만렙: trained 10, breaks 0 */
+  await register(env, '나래', '1234', sampleData({ wlv: { ar: 10 } }));
+  /* 돌파 여러 번: ar 30 → trained 10 + breaks 20 */
+  await register(env, '다온', '1234', sampleData({ wlv: { ar: 30 } }));
+
+  const { json } = await board(env, '?board=train&limit=10');
+  assert.equal(json.ok, true);
+  assert.equal(json.board, 'train');
+  assert.deepEqual(json.items.map((i) => i.nick), ['다온', '가람', '나래']);
+  const byNick = {};
+  json.items.forEach((i) => { byNick[i.nick] = i; });
+  assert.equal(byNick['다온'].trained, 10);
+  assert.equal(byNick['다온'].breaks, 20);
+  assert.equal(byNick['가람'].trained, 20);
+  assert.equal(byNick['가람'].breaks, 5);
+  assert.equal(byNick['나래'].breaks, 0);
+
+  /* 이상한 값은 서버 상한(총 99레벨)으로 자른다 */
+  await register(env, '해커', '1234', sampleData({ wlv: { ar: 100000 } }));
+  const capped = await board(env, '?board=train&limit=10');
+  const hacker = capped.json.items.find((i) => i.nick === '해커');
+  assert.equal(hacker.trained, 10);
+  assert.equal(hacker.breaks, 89);
+
+  /* 알 수 없는 보드는 story 로 돌아간다 */
+  const fallback = await board(env, '?board=limitbreak');
+  assert.equal(fallback.json.board, 'story');
+});
