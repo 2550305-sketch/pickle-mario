@@ -2897,6 +2897,95 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
   .duoRow .questHero{margin:0;}
   .duoRow .questHero .qhTxt b{font-size:11.5px;}
   .duoRow .questHero .qhTxt small{font-size:9px;white-space:normal;line-height:1.25;}
+  /* ===== v7.44 — 커뮤니티 게시판 · 한계돌파 배지 ===== */
+  .commHero{border-color:rgba(157,123,255,.5);background:linear-gradient(100deg,rgba(36,30,64,.92),rgba(16,14,32,.94));color:#e8e1ff;}
+  .commHero .qhIco{background:rgba(157,123,255,.2);color:#c8b6ff;}
+  .commHero .qhTxt small{color:#b9a9ef;}
+  .commHero .qhGo{color:#c8b6ff;}
+  .wupChipBadge{display:inline-block;font-size:8.5px;font-weight:900;padding:1px 4px;border-radius:5px;
+    background:linear-gradient(180deg,#ffe79a,#ffb42a);color:#2a1a00;margin-left:3px;line-height:1.3;}
+  .wupChipBadge.hidden{display:none;}
+  .lbTab{min-width:70px;}
+  .lbTagIco{display:flex;align-items:center;gap:5px;color:#ffd166;}
+  .lbTagIco svg{color:#ffd166;}
+  .lbBreakBadge{display:inline-block;margin-top:4px;padding:1px 6px;border-radius:6px;font-size:8.5px;font-weight:900;
+    color:#2a1a00;background:linear-gradient(180deg,#ffe79a,#f0a92a);}
+  .wuPill.brk{background:linear-gradient(180deg,rgba(255,207,92,.22),rgba(255,180,42,.1));border-color:rgba(255,207,92,.6);color:#ffe9ae;}
+  .wuRow.brk{border-color:rgba(255,207,92,.45);background:linear-gradient(100deg,rgba(40,32,10,.62),rgba(10,20,30,.72));}
+  .wuRow.brk.eq{box-shadow:0 0 12px rgba(255,207,92,.18);}
+  .wuLv.brk{background:linear-gradient(180deg,#ffe79a,#ffb42a);border-color:rgba(255,238,170,.85);color:#2a1a00;}
+  .wuBreakBadge{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:7px;font-size:9px;font-weight:900;
+    color:#2a1a00;background:linear-gradient(180deg,#ffe79a,#f0a92a);letter-spacing:.02em;}
+  .wuGo.brk{border-color:rgba(255,207,92,.75);background:rgba(255,196,64,.18);color:#ffe9ae;}
+  .questHero.broke{border-color:rgba(255,207,92,.8);}
+  #comm{position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;padding:16px;
+    background:rgba(2,6,14,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #comm.hidden{display:none !important;}
+  .cmBox{width:min(560px,100%);max-height:min(90vh,780px);display:flex;flex-direction:column;overflow:hidden;
+    border-radius:20px;border:1px solid rgba(157,123,255,.45);background:linear-gradient(165deg,rgba(14,18,40,.985),rgba(5,9,18,.99));
+    box-shadow:0 24px 70px rgba(0,0,0,.62),0 0 0 1px rgba(157,123,255,.12) inset;}
+  .cmHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 17px 11px;
+    border-bottom:1px solid rgba(157,123,255,.22);background:linear-gradient(90deg,rgba(157,123,255,.13),transparent 72%);}
+  .cmTag{font-size:9px;font-weight:900;letter-spacing:.22em;color:#c8b6ff;}
+  .cmTitle{font-size:17px;font-weight:900;color:#eafcff;margin-top:3px;}
+  .cmSub{font-size:10.5px;color:#a9b8e2;margin-top:3px;font-weight:700;line-height:1.45;}
+  .cmX{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.06);color:#e8e1ff;font-size:15px;cursor:pointer;}
+  .cmBody{padding:11px 15px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .cmTabs{display:flex;gap:6px;margin-bottom:9px;}
+  .cmTab{flex:1;padding:8px 5px;border-radius:10px;border:1px solid rgba(157,123,255,.28);background:rgba(10,14,32,.75);
+    color:#cdd8ff;font-size:11.5px;font-weight:900;cursor:pointer;}
+  .cmTab.on{background:linear-gradient(180deg,rgba(157,123,255,.32),rgba(157,123,255,.12));border-color:rgba(157,123,255,.9);
+    color:#fff;box-shadow:0 0 16px rgba(157,123,255,.25);}
+  .cmTab b{display:inline-block;margin-left:3px;font-size:9.5px;color:#ffd166;}
+  .cmBar{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+  .cmSum{flex:1;min-width:96px;font-size:10.5px;font-weight:800;color:#a9b8e2;}
+  .cmBtn{padding:8px 12px;border-radius:9px;border:1px solid rgba(157,123,255,.5);background:rgba(157,123,255,.14);
+    color:#e8e1ff;font-size:11px;font-weight:900;cursor:pointer;}
+  .cmBtn.sm{padding:6px 10px;font-size:10.5px;}
+  .cmBtn.primary{background:linear-gradient(180deg,#c8b6ff,#8a6cf0);color:#150a2e;border-color:rgba(230,222,255,.85);}
+  .cmBtn:disabled{opacity:.45;cursor:default;}
+  .cmList{display:flex;flex-direction:column;gap:6px;}
+  .cmRow{display:block;width:100%;padding:9px 11px;border-radius:11px;border:1px solid rgba(157,123,255,.18);
+    background:rgba(10,16,32,.7);cursor:pointer;text-align:left;font:inherit;color:inherit;}
+  .cmRow:hover,.cmRow:active{border-color:rgba(157,123,255,.55);}
+  .cmRowTop{display:flex;align-items:center;gap:7px;}
+  .cmRowTitle{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:900;color:#eafcff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .cmRowCmt{flex:none;font-size:10px;font-weight:900;color:#8dffc4;}
+  .cmRowEx{font-size:10.5px;color:#9fb2d8;margin-top:3px;line-height:1.45;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .cmRowMeta{font-size:9px;font-weight:800;color:#7fa8c8;margin-top:4px;}
+  .cmEmpty{font-size:11.5px;font-weight:800;color:#9fb2d8;padding:12px 2px;line-height:1.6;}
+  .cmMore{margin-top:8px;text-align:center;}
+  .cmMore.hidden{display:none;}
+  .cmField{margin-bottom:9px;}
+  .cmLabel{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:900;color:#a9b8e2;margin-bottom:4px;letter-spacing:.06em;}
+  .cmLabel b{color:#c8b6ff;font-variant-numeric:tabular-nums;}
+  #cmTitleIn,#cmBodyIn,#cmCmtIn{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;
+    border:1px solid rgba(157,123,255,.32);background:rgba(6,10,22,.9);color:#eafcff;font:inherit;font-size:12.5px;}
+  #cmBodyIn{min-height:96px;max-height:28vh;resize:vertical;line-height:1.5;}
+  #cmTitleIn::placeholder,#cmBodyIn::placeholder,#cmCmtIn::placeholder{color:#6d7ba6;}
+  #cmTitleIn:focus,#cmBodyIn:focus,#cmCmtIn:focus{outline:none;border-color:rgba(157,123,255,.8);box-shadow:0 0 0 2px rgba(157,123,255,.16);}
+  .cmWriteFoot{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .cmMsg{flex:1;min-width:90px;font-size:10.5px;font-weight:900;color:#8dffc4;}
+  .cmMsg.bad{color:#ff8aa8;}
+  .cmBack{padding:6px 10px;border-radius:8px;border:1px solid rgba(157,123,255,.4);background:rgba(157,123,255,.12);
+    color:#e8e1ff;font-size:10.5px;font-weight:900;cursor:pointer;margin-bottom:9px;}
+  .cmPostTitle{font-size:15px;font-weight:900;color:#eafcff;line-height:1.4;word-break:break-word;}
+  .cmPostMeta{font-size:9.5px;font-weight:800;color:#7fa8c8;margin:5px 0 9px;}
+  .cmPostBody{font-size:12.5px;color:#dff3ff;line-height:1.6;white-space:pre-wrap;word-break:break-word;
+    padding:10px 11px;border-radius:11px;border:1px solid rgba(157,123,255,.18);background:rgba(8,12,26,.7);}
+  .cmCmtHead{font-size:9.5px;font-weight:900;letter-spacing:.14em;color:#a9b8e2;margin:12px 0 6px;}
+  .cmCmtList{display:flex;flex-direction:column;gap:6px;}
+  .cmCmt{padding:8px 10px;border-radius:10px;border:1px solid rgba(56,232,255,.16);background:rgba(8,18,32,.6);}
+  .cmCmtTop{display:flex;align-items:center;gap:6px;}
+  .cmCmtNick{font-size:10.5px;font-weight:900;color:#bff4ff;word-break:break-all;}
+  .cmCmtWhen{font-size:8.5px;font-weight:800;color:#7fa8c8;margin-left:auto;}
+  .cmCmtBody{font-size:11.5px;color:#eafcff;margin-top:3px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
+  .cmCmtWrite{display:flex;align-items:flex-end;gap:7px;margin-top:9px;}
+  .cmCmtWrite textarea{flex:1;min-height:54px;max-height:120px;resize:vertical;}
+  @media (max-height:620px){ .cmSub{display:none;} .cmBody{padding:8px 11px 10px;} .cmPostBody{font-size:12px;} }
+  @media (max-width:420px){ .cmTab{font-size:10.5px;} .cmRowTitle{font-size:12px;} }
   @media (max-height:560px){
     .lbBox,.wuBox{max-height:94vh;} .lbHead,.wuHead{padding:9px 13px 7px;} .lbTitle,.wuTitle{font-size:15px;}
     .lbSub,.wuSub{display:none;} .fbRevList{max-height:38vh;}
@@ -3143,9 +3232,14 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <span class="lockTag" id="homeQuestLock" style="display:none">🔒</span>
       <span class="qhGo" aria-hidden="true">→</span>
     </button>
+    <button class="questHero commHero" id="homeCommBtn" aria-label="커뮤니티 게시판">
+      <span class="qhIco" aria-hidden="true"><i data-icon="chat" data-size="17"></i></span>
+      <span class="qhTxt"><b id="homeCommTitle">커뮤니티</b><small id="homeCommSub">Q&amp;A · 공략글 · 자유게시판</small></span>
+      <span class="qhGo" aria-hidden="true">→</span>
+    </button>
     <div class="duoRow">
       <button class="questHero" id="homeLeadBtn" aria-label="순위표">
-        <span class="qhIco" aria-hidden="true"><i data-icon="rank" data-size="16"></i></span>
+        <span class="qhIco" aria-hidden="true"><i data-icon="trophy" data-size="17"></i></span>
         <span class="qhTxt"><b id="homeLeadTitle">순위표</b><small id="homeLeadSub">서버 순위 · 내 기록</small></span>
         <span class="qhGo" aria-hidden="true">→</span>
       </button>
@@ -3191,8 +3285,9 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     <button class="topChip lobbyToggle" id="menuBtn"><i data-icon="menu" data-size="13"></i> <span>메뉴</span></button>
     <button class="topChip lobbyToggle" id="shopBtn"><i data-icon="store" data-size="13"></i> <span>상점</span></button>
     <button class="topChip lobbyToggle" id="wardrobeBtn"><i data-icon="shirt" data-size="13"></i> <span>옷 상점</span></button>
-    <button class="topChip" id="leadBtn" title="순위표 (Leaderboard)" aria-label="순위표"><i data-icon="rank" data-size="13"></i><span id="leadTx">순위표</span></button>
-    <button class="topChip" id="wupBtn" title="총 훈련 (Weapon training)" aria-label="총 훈련"><i data-icon="bolt" data-size="13"></i><span id="wupTx">훈련</span></button>
+    <button class="topChip" id="leadBtn" title="순위표 (Leaderboard)" aria-label="순위표"><i data-icon="trophy" data-size="13"></i><span id="leadTx">순위표</span></button>
+    <button class="topChip" id="commBtn" title="커뮤니티 게시판 (Community)" aria-label="커뮤니티"><i data-icon="chat" data-size="13"></i><span id="commTx">커뮤니티</span></button>
+    <button class="topChip" id="wupBtn" title="총 훈련 (Weapon training)" aria-label="총 훈련"><i data-icon="bolt" data-size="13"></i><span id="wupTx">훈련</span><b class="wupChipBadge hidden" id="wupBadgeLobby"></b></button>
     <button class="topChip" id="missionBtn" title="출석 보상 · 미션 (Rewards &amp; Missions)" aria-label="출석 보상과 미션">
       <i data-icon="gift" data-size="13"></i><span id="missionTx">미션</span><span class="lockTag" id="missionLockLobby" style="display:none">🔒</span><b class="qBadge" id="qBadgeLobby"></b>
     </button>
@@ -4002,7 +4097,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
   <div class="lbBox">
     <div class="lbHead">
       <div>
-        <div class="lbTag">LEADERBOARD</div>
+        <div class="lbTag lbTagIco"><i data-icon="trophy" data-size="12"></i><span>LEADERBOARD</span></div>
         <div class="lbTitle" id="lbTitle">순위표</div>
         <div class="lbSub" id="lbSub">서버에 저장된 계정을 스토리 진행도·레벨·처치 수로 매깁니다.</div>
       </div>
@@ -4013,6 +4108,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <button class="lbTab on" type="button" data-board="story">스토리</button>
         <button class="lbTab" type="button" data-board="level">레벨</button>
         <button class="lbTab" type="button" data-board="kills">처치 수</button>
+        <button class="lbTab" type="button" data-board="train">훈련·돌파</button>
       </div>
       <div class="lbList" id="lbList"></div>
       <div class="lbMyRow" id="lbMyRow"></div>
@@ -4043,6 +4139,68 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <div class="lbFoot">
         <span class="lbNote" id="wuNote">Lv.10까지 · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어요.</span>
         <button class="lbBtn" id="wuClose2" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= v7.44 커뮤니티 게시판 (COMMUNITY) ================= -->
+<div id="comm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+  <div class="cmBox">
+    <div class="cmHead">
+      <div>
+        <div class="cmTag">COMMUNITY</div>
+        <div class="cmTitle" id="cmTitle">커뮤니티</div>
+        <div class="cmSub" id="cmSub">Q&amp;A · 공략글 · 자유게시판</div>
+      </div>
+      <button class="cmX" id="cmClose" type="button" aria-label="닫기 (ESC)">✕</button>
+    </div>
+    <div class="cmBody">
+      <div class="cmTabs" id="cmTabs" role="tablist">
+        <button class="cmTab on" type="button" data-board="qna" role="tab" aria-selected="true">Q&amp;A<b></b></button>
+        <button class="cmTab" type="button" data-board="guide" role="tab" aria-selected="false">공략글<b></b></button>
+        <button class="cmTab" type="button" data-board="free" role="tab" aria-selected="false">자유게시판<b></b></button>
+      </div>
+      <div id="cmListPane">
+        <div class="cmBar">
+          <span class="cmSum" id="cmSum">불러오는 중…</span>
+          <button class="cmBtn sm" id="cmRefresh" type="button">새로고침</button>
+          <button class="cmBtn primary sm" id="cmWriteBtn" type="button">글쓰기</button>
+        </div>
+        <div class="cmList" id="cmList"></div>
+        <div class="cmMore hidden" id="cmMoreRow"><button class="cmBtn sm" id="cmMore" type="button">더 보기</button></div>
+      </div>
+      <div id="cmWritePane" class="hidden">
+        <div class="cmField">
+          <div class="cmLabel"><span>제목</span><b id="cmTitleCount">0 / 60</b></div>
+          <input id="cmTitleIn" type="text" maxlength="60" placeholder="제목을 적어 주세요" />
+        </div>
+        <div class="cmField">
+          <div class="cmLabel"><span>내용</span><b id="cmBodyCount">0 / 1200</b></div>
+          <textarea id="cmBodyIn" maxlength="1200" placeholder="내용을 적어 주세요 (줄바꿈 가능)"></textarea>
+        </div>
+        <div class="cmWriteFoot">
+          <span class="cmMsg" id="cmWriteMsg"></span>
+          <button class="cmBtn" id="cmWriteCancel" type="button">취소</button>
+          <button class="cmBtn primary" id="cmWriteSend" type="button">올리기</button>
+        </div>
+      </div>
+      <div id="cmPostPane" class="hidden">
+        <button class="cmBack" id="cmBack" type="button">← 목록</button>
+        <div class="cmPostTitle" id="cmPostTitle"></div>
+        <div class="cmPostMeta" id="cmPostMeta"></div>
+        <div class="cmPostBody" id="cmPostBody"></div>
+        <div class="cmCmtHead" id="cmCmtHead">댓글</div>
+        <div class="cmCmtList" id="cmCmtList"></div>
+        <div class="cmCmtWrite">
+          <textarea id="cmCmtIn" maxlength="400" placeholder="댓글로 답해 주세요"></textarea>
+          <button class="cmBtn primary" id="cmCmtSend" type="button">등록</button>
+        </div>
+        <div class="cmMsg" id="cmCmtMsg"></div>
+      </div>
+      <div class="lbFoot">
+        <span class="lbNote" id="cmNote">누구나 읽을 수 있고, 글은 서버에 저장되어 모든 기기에서 보입니다.</span>
+        <button class="lbBtn" id="cmClose2" type="button">닫기</button>
       </div>
     </div>
   </div>
@@ -4223,6 +4381,10 @@ const ICONS = {
   bolt: '<path d="M13.6 2.4 5.4 13.6H11l-1 8 8.6-11.6H13z"/>',
   kill: '<circle cx="12" cy="12" r="6.8"/><path d="M12 4.6v3.2M12 16.2v3.2M4.6 12h3.2M16.2 12h3.2"/>',
   rank: '<path d="M6.6 20.4V9.6L12 4.2l5.4 5.4v10.8"/><path d="M9.6 20.4v-5.8h4.8v5.8"/>',
+  /* v7.44 — 순위표 버튼은 트로피로. 손잡이·컵·줄기·받침을 한 획으로 그린다 */
+  trophy: '<path d="M7.4 3.4h9.2v3.5a4.6 4.6 0 0 1-9.2 0z"/><path d="M7.4 4.7H4.3v1.5a3.3 3.3 0 0 0 3.1 3.3"/><path d="M16.6 4.7h3.1v1.5a3.3 3.3 0 0 1-3.1 3.3"/><path d="M12 11.9v3.7"/><path d="M9.4 20.5h5.2l-.6-4.9H10z"/>',
+  /* v7.44 — 커뮤니티 게시판(말풍선) */
+  chat: '<path d="M20.4 12.6a6.9 6.9 0 0 1-6.9 6.6 8 8 0 0 1-2.6-.4L5.2 20.6l1.3-4a6.5 6.5 0 0 1-1.5-4.2A6.9 6.9 0 0 1 11.9 6h1.6a6.9 6.9 0 0 1 6.9 6.6z"/>',
   book: '<path d="M4.2 4.6h6.2c1.6 0 2.6 1 2.6 2.6v12.2c0-1.6-1-2.6-2.6-2.6H4.2z"/><path d="M19.8 4.6h-3.6c-1.6 0-2.6 1-2.6 2.6v12.2c0-1.6 1-2.6 2.6-2.6h3.6z"/><path d="M12 7.2v12.2"/>',
   person: '<circle cx="12" cy="8.2" r="3.6"/><path d="M4.6 20.4c0-4 3.3-6.2 7.4-6.2s7.4 2.2 7.4 6.2"/>',
   stairs: '<path d="M3 20.4h4.2v-4.2h4.2v-4.2H15.6V7.8H19.8V3.6"/>',
@@ -9812,9 +9974,9 @@ function cloudAccountData(acc) {
     settings: accountSettingsSnapshot(acc),
     /* v7.12 — 출석·미션 진행도도 계정에 함께 저장해 다른 기기에서 이어 쓴다 */
     quest: questCloudData(acc),
-    /* v7.43 — 강화 파편 · 총 훈련 레벨도 계정에 함께 저장 */
+    /* v7.43 — 강화 파편 · 총 훈련 레벨도 계정에 함께 저장 (v7.44 — 한계돌파 레벨 포함) */
     frags: fragCount(acc),
-    wlv: (function () { const m = {}; const src = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {}; Object.keys(src).forEach((k) => { const v = Math.max(0, Math.min(WUP_MAX, Math.round(Number(src[k]) || 0))); if (v) m[k] = v; }); return m; })(),
+    wlv: (function () { const m = {}; const src = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {}; Object.keys(src).forEach((k) => { const v = Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number(src[k]) || 0))); if (v) m[k] = v; }); return m; })(),
     /* v7.13 — 스토리 캠페인 진행도 */
     story: { cleared: (storyProgress(acc).cleared || []).slice(0, 140), allClear: !!(acc.story && acc.story.allClear), secretWeapon: !!(acc.story && acc.story.secretWeapon), last: (acc.story && acc.story.last) || '' }
   };
@@ -9873,7 +10035,7 @@ function cloudApplyData(acc, data) {
     acc.wlv = (acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
     Object.keys(data.wlv).forEach((k) => {
       if (!k || k.length > 24) return;
-      const v = Math.max(0, Math.min(WUP_MAX, Math.round(Number(data.wlv[k]) || 0)));
+      const v = Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number(data.wlv[k]) || 0)));
       if (v > wupLevel(acc, k)) acc.wlv[k] = v;
     });
   }
@@ -10645,33 +10807,65 @@ const weaponById = (id) => WEAPONS.find((w) => w.id === id) || (id === ADMIN_WEA
 
 /* ============================================================
    v7.43 — 총 훈련(무기 강화) · 강화 파편
-   · 보유 무기를 코인 + 강화 파편으로 단련한다 (최대 Lv.10)
-   · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어든다
+   v7.44 — 한계돌파(Limit Break): Lv.10 이후엔 제한 없이 계속 강화
+   · 보유 무기를 코인 + 강화 파편으로 단련한다 (훈련 Lv.0~10)
+   · Lv.10 뒤로는 '한계돌파'로 Lv.11, 12, … 계속 올릴 수 있고 회차마다 비용이 뛴다
    · 계정(acc.wlv)에 저장되어 새로고침·다른 기기에서도 유지된다
    ============================================================ */
-const WUP_MAX = 10;
+const WUP_MAX = 10;          /* 훈련 구간 상한 — 이 위는 한계돌파 */
+const WUP_HARD_MAX = 99;     /* 저장·계산 상한 (비용이 폭증해 실제로는 닿기 어렵다) */
 const WUP_TIERS = [
   { lv: 0, ko: '기본', en: 'Standard' },
   { lv: 3, ko: '숙련', en: 'Skilled' },
   { lv: 6, ko: '정예', en: 'Elite' },
-  { lv: 9, ko: '전설', en: 'Legendary' }
+  { lv: 9, ko: '전설', en: 'Legendary' },
+  { lv: 11, ko: '돌파 I', en: 'Break I' },
+  { lv: 15, ko: '돌파 II', en: 'Break II' },
+  { lv: 20, ko: '돌파 III', en: 'Break III' },
+  { lv: 30, ko: '돌파 IV', en: 'Break IV' },
+  { lv: 50, ko: '한계', en: 'Limitless' }
 ];
 function wupTier(lv) { let t = WUP_TIERS[0]; WUP_TIERS.forEach((x) => { if ((lv | 0) >= x.lv) t = x; }); return t; }
 function fragCount(acc) { return Math.max(0, Math.round(Number(acc && acc.frags) || 0)); }
 function wupLevel(acc, id) {
   const m = (acc && acc.wlv && typeof acc.wlv === 'object' && !Array.isArray(acc.wlv)) ? acc.wlv : null;
   const v = m ? Number(m[id]) : 0;
-  return Math.max(0, Math.min(WUP_MAX, Math.round(Number.isFinite(v) ? v : 0)));
+  return Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number.isFinite(v) ? v : 0)));
 }
+/** 한계돌파 단계 — Lv.10 을 넘은 만큼 */
+function wupBreaks(lv) { return Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number(lv) || 0)) - WUP_MAX); }
 function wupTotalLevel(acc) {
   const m = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
-  return Object.keys(m).reduce((a, k) => a + Math.max(0, Math.min(WUP_MAX, Math.round(Number(m[k]) || 0))), 0);
+  return Object.keys(m).reduce((a, k) => a + Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number(m[k]) || 0))), 0);
 }
-function wupCostCoins(lv) { return 50 + Math.max(0, Math.min(WUP_MAX, lv | 0)) * 40; }       /* 50 … 410 */
-function wupCostFrag(lv) { return 1 + Math.floor(Math.max(0, Math.min(WUP_MAX, lv | 0)) / 3); } /* 1,1,1,2,2,2,3,3,3,4 */
+/** 계정 전체 한계돌파 합계 — 로비 칩·순위표 배지에 쓴다 */
+function wupBreakTotal(acc) {
+  const m = (acc && acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
+  return Object.keys(m).reduce((a, k) => a + wupBreaks(m[k]), 0);
+}
+/* 훈련 비용: 50 … 410 코인 (Lv.0→10). 한계돌파 비용: 600 부터 단계마다 늘어난다 */
+function wupCostCoins(lv) {
+  const k = Math.max(0, Math.round(Number(lv) || 0));
+  if (k < WUP_MAX) return 50 + k * 40;
+  const b = k - WUP_MAX + 1;
+  return 600 + 250 * (b - 1) + 60 * (b - 1) * (b - 1);
+}
+function wupCostFrag(lv) {
+  const k = Math.max(0, Math.round(Number(lv) || 0));
+  if (k < WUP_MAX) return 1 + Math.floor(k / 3);
+  return 4 + (k - WUP_MAX + 1);
+}
 function wupMul(lv) {
-  const k = Math.max(0, Math.min(WUP_MAX, lv | 0));
-  return { dmg: 1 + 0.06 * k, rpm: 1 + 0.02 * k, mag: 1 + 0.05 * k, reload: 1 - 0.025 * k, spread: 1 - 0.015 * k };
+  const k = Math.max(0, Math.min(WUP_HARD_MAX, lv | 0));
+  const t = Math.min(WUP_MAX, k);          /* 훈련 구간 */
+  const b = Math.max(0, k - WUP_MAX);      /* 한계돌파 단계 */
+  return {
+    dmg: (1 + 0.06 * t) * (1 + 0.025 * b),
+    rpm: (1 + 0.02 * t) * (1 + 0.010 * b),
+    mag: (1 + 0.05 * t) * (1 + 0.020 * b),
+    reload: Math.max(0.42, (1 - 0.025 * t) * (1 - 0.010 * b)),
+    spread: Math.max(0.5, (1 - 0.015 * t) * (1 - 0.008 * b))
+  };
 }
 const WUP_CACHE = {};
 /* 훈련 레벨을 반영한 무기 정의(읽기 전용 사본). 레벨 0 이면 원본 그대로. */
@@ -17562,7 +17756,7 @@ const FB = {
   open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true, tab: 'write',
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
-const FB_VER = 'v6.3';
+const FB_VER = 'v7.44';
 
 /* ---------------- 발판(3D) ---------------- */
 let feedbackBooth = null;
@@ -18356,6 +18550,7 @@ function overlayEscape() {
   if (AA && AA.open) { closeAdminAcc(); return true; }
   if (typeof LBD !== 'undefined' && LBD && LBD.open) { closeLeaderboard(); return true; }
   if (typeof WU !== 'undefined' && WU && WU.open) { closeWup(); return true; }
+  if (typeof COMM !== 'undefined' && COMM && COMM.open) { closeCommunity(); return true; }
   if (STORY_BOOK.open) { closeStoryBook(); return true; }
   if (typeof SET_OPEN !== 'undefined' && SET_OPEN) { closeSettings(); return true; }
   if (KFXPV && KFXPV.open) { closeKillFxPreview(); return true; }
@@ -18499,6 +18694,7 @@ function renderHome() {
     pb.title = hasAcc ? '' : '먼저 로그인해 주세요';
   }
   try { questRefreshBadges(); } catch (e) {}
+  try { refreshWupBadges(acc); } catch (e) {}
   try { applyTutLocks(); } catch (e) {}
   try { refreshLowSpecTip(); } catch (e) {}
 }
@@ -18638,6 +18834,7 @@ function renderLobby() {
   try { questRefreshBadges(); } catch (e) {}
   try { applyTutLocks(); } catch (e) {}
   try { maybeStoryUnlockAnim(); } catch (e) {}
+  try { refreshWupBadges(acc); } catch (e) {}
   try { refreshLowSpecTip(); } catch (e) {}
   try { refreshMissionBoard(); } catch (e) {}
 
@@ -36701,6 +36898,8 @@ function isTypingTarget(el) {
 function typingNow() {
   try { if (isTypingTarget(document.activeElement)) return true; } catch (e) {}
   try { if (typeof FB !== 'undefined' && FB && FB.open) return true; } catch (e) {}
+  /* v7.44 — 커뮤니티 게시판이 열려 있는 동안에도 게임 키(Space·WASD·1/2)를 잡지 않는다 */
+  try { if (typeof COMM !== 'undefined' && COMM && COMM.open) return true; } catch (e) {}
   return false;
 }
 function bindInput() {
@@ -38329,7 +38528,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.43';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.44';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -38749,7 +38948,8 @@ const LBD = { open: false, board: 'story', data: null, at: 0, loading: false, er
 const LB_BOARDS = [
   { id: 'story', ko: '스토리', en: 'Story' },
   { id: 'level', ko: '레벨', en: 'Level' },
-  { id: 'kills', ko: '처치 수', en: 'Kills' }
+  { id: 'kills', ko: '처치 수', en: 'Kills' },
+  { id: 'train', ko: '훈련·돌파', en: 'Training' }
 ];
 function lbBoardLabel(id) { const b = LB_BOARDS.find((x) => x.id === id); return b ? I18N.L(b.ko, b.en) : String(id); }
 function lbStageText(raw) {
@@ -38772,7 +38972,8 @@ function openLeaderboard(board) {
   try { resetCountdown(true); } catch (e) {}
   try {
     setTxt($('#lbTitle'), I18N.L('순위표', 'Leaderboard'));
-    setTxt($('#lbSub'), I18N.L('서버에 저장된 계정을 스토리 진행도·레벨·처치 수로 매깁니다.', 'Server accounts ranked by story progress, level and kills.'));
+    setTxt($('#lbSub'), I18N.L('서버에 저장된 계정을 스토리 진행도·레벨·처치 수·훈련(한계돌파)으로 매깁니다.',
+      'Server accounts ranked by story progress, level, kills and weapon training (incl. Limit Break).'));
     setTxt($('#lbNote'), I18N.L('닉네임으로 내 순위를 찾습니다. 서버 계정을 만들면 순위에 올라요.', 'We look up your rank by nickname. Create a server account to join the board.'));
     setTxt($('#lbRefresh'), I18N.L('새로고침', 'Refresh'));
     setTxt($('#lbClose2'), I18N.L('닫기', 'Close'));
@@ -38816,6 +39017,10 @@ async function lbFetch(force) {
 function lbRowValue(it) {
   if (LBD.board === 'level') return { main: 'LV.' + fmt(it.level || 1), sub: 'XP ' + fmt(it.xp || 0) };
   if (LBD.board === 'kills') return { main: fmt(it.kills || 0), sub: I18N.L('처치', 'kills') };
+  if (LBD.board === 'train') {
+    const t = (it.trained || 0) + (it.breaks || 0);
+    return { main: t + ' Lv', sub: I18N.L('돌파 ×' + (it.breaks || 0), 'Break ×' + (it.breaks || 0)) };
+  }
   return { main: (it.storyCleared || 0) + ' / ' + (it.storyTotal || STORY_TOTAL_STAGES), sub: lbStageText(it.storyLast) };
 }
 function lbRowNode(it, mine) {
@@ -38835,7 +39040,18 @@ function lbRowNode(it, mine) {
     + ' · ' + I18N.L('스토리 ' + (it.storyCleared || 0) + '/' + (it.storyTotal || STORY_TOTAL_STAGES),
       'Story ' + (it.storyCleared || 0) + '/' + (it.storyTotal || STORY_TOTAL_STAGES))
     + ' · ' + I18N.L('처치 ' + fmt(it.kills || 0), 'Kills ' + fmt(it.kills || 0));
+  /* v7.44 — 훈련·한계돌파도 이름 아래에 함께 보여 준다 */
+  if (LBD.board !== 'train') {
+    if (it.breaks > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv · 돌파 ×' + it.breaks, 'Train ' + (it.trained || 0) + ' Lv · Break ×' + it.breaks);
+    else if (it.trained > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv', 'Train ' + (it.trained || 0) + ' Lv');
+  }
   mid.appendChild(nick); mid.appendChild(meta);
+  if (it.breaks > 0) {
+    const bb = document.createElement('b');
+    bb.className = 'lbBreakBadge';
+    bb.textContent = '✦ ' + I18N.L('돌파 ×' + it.breaks, 'Break ×' + it.breaks);
+    mid.appendChild(bb);
+  }
   const val = document.createElement('div');
   val.className = 'lbVal';
   const v = lbRowValue(it);
@@ -38962,7 +39178,10 @@ function wupTrain(id) {
   const acc = currentAccount();
   if (!acc) { wupMsg(I18N.L('계정이 필요해요.', 'Pick an account first.'), true); return false; }
   const lv = wupLevel(acc, id);
-  if (lv >= WUP_MAX) { wupMsg(I18N.L('이미 최대 레벨이에요.', 'Already at max level.'), true); return false; }
+  if (lv >= WUP_HARD_MAX) {
+    wupMsg(I18N.L('더 올릴 수 없는 최고 단계예요.', 'This is the highest step.'), true);
+    return false;
+  }
   const cc = wupCostCoins(lv), cf = wupCostFrag(lv);
   const money = Math.max(0, Math.round(Number(acc.money) || 0));
   if (money < cc || fragCount(acc) < cf) {
@@ -38971,17 +39190,29 @@ function wupTrain(id) {
     wupRender();
     return false;
   }
+  const isBreak = lv >= WUP_MAX;        /* v7.44 — Lv.10 뒤로는 한계돌파 */
+  const next = lv + 1;
   acc.money = money - cc;
   acc.frags = fragCount(acc) - cf;
   acc.wlv = (acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
-  acc.wlv[id] = lv + 1;
+  acc.wlv[id] = next;
   try { saveDB(); } catch (e) {}
   try { cloudScheduleSave(); } catch (e) {}
   try { if (acc.equipped === id) G.weapon = trainedWeapon(id); } catch (e) {}
   try { Sound.buy(); } catch (e) {}
   try { if (G.phase === 'lobby') renderLobby(); else if (G.phase === 'home') renderHome(); } catch (e) {}
-  wupMsg(I18N.L('훈련 완료 · ' + weaponById(id).name + ' Lv.' + (lv + 1), 'Trained · ' + (weaponEn(id) || weaponById(id).name) + ' Lv.' + (lv + 1)), false);
+  if (isBreak) {
+    const bn = wupBreaks(next);
+    wupMsg(I18N.L('한계돌파! · ' + weaponById(id).name + ' 돌파 ×' + bn + ' (Lv.' + next + ')',
+      'Limit Break! · ' + (weaponEn(id) || weaponById(id).name) + ' Break ×' + bn + ' (Lv.' + next + ')'), false);
+  } else {
+    wupMsg(I18N.L('훈련 완료 · ' + weaponById(id).name + ' Lv.' + next, 'Trained · ' + (weaponEn(id) || weaponById(id).name) + ' Lv.' + next), false);
+    if (next === WUP_MAX) {
+      try { toast(I18N.L('Lv.10 달성 — 이제 한계돌파로 계속 강화할 수 있어요', 'Lv.10 reached — Limit Break is now open'), 'good'); } catch (e) {}
+    }
+  }
   wupRender();
+  try { refreshWupBadges(acc); } catch (e) {}
   return true;
 }
 function wupRender() {
@@ -38990,10 +39221,10 @@ function wupRender() {
   if (!list || !top) return;
   try {
     setTxt($('#wuTitle'), I18N.L('총 훈련', 'Weapon Training'));
-    setTxt($('#wuSub'), I18N.L('코인과 강화 파편으로 보유 무기를 단련합니다. 훈련은 계정에 저장되어 모든 모드에 적용돼요.',
-      'Spend coins and upgrade shards to train your weapons. Training is saved to your account and applies in every mode.'));
-    setTxt($('#wuNote'), I18N.L('Lv.10까지 · 레벨마다 공격력·연사·탄창이 오르고 재장전·탄퍼짐이 줄어요.',
-      'Up to Lv.10 · each level raises damage, fire rate and magazine, and lowers reload time and spread.'));
+    setTxt($('#wuSub'), I18N.L('코인과 강화 파편으로 보유 무기를 단련합니다. Lv.10 이후에는 한계돌파로 제한 없이 계속 강화할 수 있어요.',
+      'Spend coins and upgrade shards to train your weapons. After Lv.10, Limit Break keeps going with no level cap.'));
+    setTxt($('#wuNote'), I18N.L('훈련 Lv.0~10 · 이후 한계돌파는 제한 없음 · 단계마다 비용이 늘고 공격력·연사·탄창이 오르며 재장전·탄퍼짐이 줄어요.',
+      'Training Lv.0-10 · Limit Break after that with no cap · each step costs more and raises damage, fire rate and magazine while lowering reload and spread.'));
     setTxt($('#wuClose2'), I18N.L('닫기', 'Close'));
   } catch (e) {}
   top.textContent = '';
@@ -39009,6 +39240,8 @@ function wupRender() {
   top.appendChild(pill('', I18N.L('코인', 'Coins'), '₵ ' + fmt(Math.max(0, Math.round(Number(acc && acc.money) || 0)))));
   top.appendChild(pill('frag', I18N.L('강화 파편', 'Shards'), '❖ ' + fmt(fragCount(acc))));
   top.appendChild(pill('', I18N.L('훈련 합계', 'Total'), wupTotalLevel(acc) + ' Lv'));
+  const brk = wupBreakTotal(acc);
+  if (brk > 0) top.appendChild(pill('brk', I18N.L('한계돌파', 'Break'), '×' + brk));
   list.textContent = '';
   if (!acc) {
     const e = document.createElement('div'); e.className = 'lbEmpty';
@@ -39029,10 +39262,13 @@ function wupRender() {
   ids.forEach((id) => {
     const w = weaponById(id);
     const lv = wupLevel(acc, id);
-    const max = lv >= WUP_MAX;
-    const m = wupMul(lv), mNext = wupMul(Math.min(WUP_MAX, lv + 1));
+    const max = lv >= WUP_HARD_MAX;
+    const broke = lv > WUP_MAX;                        /* v7.44 — 이미 돌파한 구간 (Lv.11+) */
+    const breaking = lv >= WUP_MAX;                    /* 다음 강화가 한계돌파인가 */
+    const breaksNow = wupBreaks(lv);
+    const m = wupMul(lv), mNext = wupMul(Math.min(WUP_HARD_MAX, lv + 1));
     const row = document.createElement('div');
-    row.className = 'wuRow' + (max ? ' max' : '') + (acc.equipped === id ? ' eq' : '');
+    row.className = 'wuRow' + (max ? ' max' : '') + (broke ? ' brk' : '') + (acc.equipped === id ? ' eq' : '');
     const head = document.createElement('div');
     head.className = 'wuRowTop';
     const nm = document.createElement('div');
@@ -39047,11 +39283,19 @@ function wupRender() {
       nm.appendChild(eq);
     }
     const lvB = document.createElement('b');
-    lvB.className = 'wuLv' + (max ? ' max' : '');
+    lvB.className = 'wuLv' + (max ? ' max' : broke ? ' brk' : '');
     const tier = wupTier(lv);
-    lvB.textContent = max ? 'MAX' : ('LV.' + lv + ' · ' + I18N.L(tier.ko, tier.en));
+    if (max) lvB.textContent = 'MAX';
+    else lvB.textContent = 'LV.' + lv + ' · ' + I18N.L(tier.ko, tier.en);
     head.appendChild(nm); head.appendChild(lvB);
     row.appendChild(head);
+    /* v7.44 — 한계돌파 단계는 배지로도 한 번 더 보여 준다 */
+    if (broke) {
+      const bb = document.createElement('b');
+      bb.className = 'wuBreakBadge';
+      bb.textContent = '✦ ' + I18N.L('한계돌파 ×' + breaksNow, 'Limit Break ×' + breaksNow);
+      row.appendChild(bb);
+    }
     const stats = document.createElement('div');
     stats.className = 'wuStats';
     const chip = (text, up) => {
@@ -39075,21 +39319,21 @@ function wupRender() {
     if (max) {
       const c = document.createElement('div');
       c.className = 'wuCost';
-      c.textContent = I18N.L('최대 레벨이에요.', 'Max level reached.');
+      c.textContent = I18N.L('더 올릴 수 없는 최고 단계예요.', 'Highest step reached.');
       foot.appendChild(c);
     } else {
       const cc = wupCostCoins(lv), cf = wupCostFrag(lv);
       const ok = money >= cc && frags >= cf;
       const cost = document.createElement('div');
       cost.className = 'wuCost' + (ok ? '' : ' bad');
-      cost.textContent = I18N.L('비용 ', 'Cost ') + '₵ ' + fmt(cc);
+      cost.textContent = I18N.L(breaking ? '돌파 비용 ' : '비용 ', breaking ? 'Break cost ' : 'Cost ') + '₵ ' + fmt(cc);
       const u = document.createElement('u');
       u.textContent = ' · ❖ ' + cf;
       cost.appendChild(u);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'wuGo';
-      btn.textContent = I18N.L('훈련', 'TRAIN');
+      btn.className = 'wuGo' + (breaking ? ' brk' : '');
+      btn.textContent = breaking ? I18N.L('한계돌파', 'LIMIT BREAK') : (lv === WUP_MAX - 1 ? I18N.L('훈련 · Lv.10', 'TRAIN · Lv.10') : I18N.L('훈련', 'TRAIN'));
       btn.disabled = !ok;
       btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); wupTrain(id); });
       foot.appendChild(cost); foot.appendChild(btn);
@@ -39098,6 +39342,41 @@ function wupRender() {
     list.appendChild(row);
   });
 }
+/* v7.44 — 홈·로비의 순위표/총 훈련/커뮤니티 이름도 현재 언어로 다시 쓴다 */
+function refreshNavLabels() {
+  try {
+    setTxt($('#homeLeadTitle'), I18N.L('순위표', 'Leaderboard'));
+    setTxt($('#homeLeadSub'), I18N.L('서버 순위 · 내 기록', 'Server ranks'));
+    setTxt($('#homeWupTitle'), I18N.L('총 훈련', 'Weapon training'));
+    setTxt($('#homeCommTitle'), I18N.L('커뮤니티', 'Community'));
+    setTxt($('#homeCommSub'), I18N.L('Q&A · 공략글 · 자유게시판', 'Q&A · Guides · Free board'));
+    setTxt($('#leadTx'), I18N.L('순위표', 'Rank'));
+    setTxt($('#commTx'), I18N.L('커뮤니티', 'Forum'));
+    setTxt($('#wupTx'), I18N.L('훈련', 'Train'));
+  } catch (e) {}
+}
+/* v7.44 — 로비 칩·홈 카드에 한계돌파 단계 배지를 붙인다 */
+function refreshWupBadges(acc) {
+  try { refreshNavLabels(); } catch (e) {}
+  const a = acc || (function () { try { return currentAccount(); } catch (e) { return null; } })();
+  const n = a ? wupBreakTotal(a) : 0;
+  const tot = a ? wupTotalLevel(a) : 0;
+  const badge = $('#wupBadgeLobby');
+  if (badge) {
+    badge.textContent = n ? '×' + n : '';
+    badge.classList.toggle('hidden', !n);
+    badge.title = n ? I18N.L('한계돌파 ×' + n, 'Limit Break ×' + n) : '';
+  }
+  const sub = $('#homeWupSub');
+  if (sub) {
+    sub.textContent = n
+      ? I18N.L('돌파 ×' + n + ' · 훈련 ' + tot + ' Lv', 'Break ×' + n + ' · ' + tot + ' Lv')
+      : I18N.L('코인·파편으로 강화', 'Coins & shards');
+  }
+  const hb = $('#homeWupBtn');
+  if (hb) hb.classList.toggle('broke', n > 0);
+  return n;
+}
 function bindWupUI() {
   const hb = $('#homeWupBtn'); if (hb) hb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWup(); });
   const lb2 = $('#wupBtn'); if (lb2) lb2.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWup(); });
@@ -39105,6 +39384,468 @@ function bindWupUI() {
   const x2 = $('#wuClose2'); if (x2) x2.addEventListener('click', closeWup);
   const box = $('#wup');
   if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeWup(); });
+}
+
+/* ============================================================
+   v7.44 — 커뮤니티 게시판 (Q&A · 공략글 · 자유게시판)
+   · GET  {CLOUD_BASE}/community?board=qna|guide|free&limit&offset
+   · POST {CLOUD_BASE}/community                 { board, title, body, nick, lang, ver }
+   · GET  {CLOUD_BASE}/community/:id             → 글 + 댓글
+   · POST {CLOUD_BASE}/community/:id/comments    { body, nick, lang, ver }
+   · 글은 서버(SQLite Durable Object)에 저장되어 모든 기기에서 같은 글을 본다
+   · 남이 쓴 글이라 모든 값은 textContent 로만 그린다(HTML 삽입 없음)
+   ============================================================ */
+const COMM_BOARDS = [
+  { id: 'qna', ko: 'Q&A', en: 'Q&A' },
+  { id: 'guide', ko: '공략글', en: 'Guides' },
+  { id: 'free', ko: '자유게시판', en: 'Free board' }
+];
+const COMM_VER = 'v7.44';
+const COMM_TITLE_MAX = 60;
+const COMM_BODY_MAX = 1200;
+const COMM_CMT_MAX = 400;
+const COMM = {
+  open: false, board: 'qna', view: 'list',
+  items: [], counts: { qna: 0, guide: 0, free: 0, total: 0 }, total: 0,
+  limit: 20, offset: 0, loading: false, err: '', at: 0,
+  postId: 0, post: null, comments: [], postLoading: false, postErr: '',
+  sending: false
+};
+function commBoardLabel(id) {
+  const b = COMM_BOARDS.find((x) => x.id === id);
+  return b ? I18N.L(b.ko, b.en) : String(id);
+}
+function commWhen(iso) {
+  const t = Date.parse(String(iso || ''));
+  if (!isFinite(t)) return '';
+  const diff = Math.max(0, Date.now() - t);
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return I18N.L('방금', 'just now');
+  if (min < 60) return I18N.L(min + '분 전', min + 'm ago');
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return I18N.L(hr + '시간 전', hr + 'h ago');
+  const day = Math.floor(hr / 24);
+  if (day < 7) return I18N.L(day + '일 전', day + 'd ago');
+  const d = new Date(t);
+  const yy = d.getFullYear(), mm = d.getMonth() + 1, dd = d.getDate();
+  return I18N.L(mm + '월 ' + dd + '일', yy + '-' + (mm < 10 ? '0' : '') + mm + '-' + (dd < 10 ? '0' : '') + dd);
+}
+function commErrText(code) {
+  const map = {
+    invalid_board: I18N.L('게시판을 찾을 수 없어요.', 'Unknown board.'),
+    title_too_short: I18N.L('제목을 2자 이상 적어 주세요.', 'Write a title of at least 2 characters.'),
+    text_too_short: I18N.L('내용을 조금 더 적어 주세요.', 'Write a little more.'),
+    text_too_long: I18N.L('글이 너무 길어요.', 'That post is too long.'),
+    rate_limited: I18N.L('너무 빨리 올렸어요. 잠시 뒤 다시 시도해 주세요.', 'Posted too fast. Try again in a moment.'),
+    no_post: I18N.L('이 글은 이미 지워졌어요.', 'This post is gone.'),
+    network: I18N.L('커뮤니티 서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.', 'Could not reach the community server. Try refreshing soon.'),
+    offline: I18N.L('커뮤니티 서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.', 'Could not reach the community server. Try refreshing soon.')
+  };
+  return map[code] || I18N.L('글을 불러오지 못했어요.', 'Could not load the board.');
+}
+function commSetMsg(el, text, bad) {
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'cmMsg' + (bad ? ' bad' : '');
+}
+function commApplyLabels() {
+  try {
+    setTxt($('#cmTitle'), I18N.L('커뮤니티', 'Community'));
+    setTxt($('#cmSub'), I18N.L('Q&A · 공략글 · 자유게시판 — 다 같이 쓰는 게시판', 'Q&A · Guides · Free board — a board for everyone'));
+    setTxt($('#cmNote'), I18N.L('누구나 읽을 수 있고, 글은 서버에 저장되어 모든 기기에서 보입니다.', 'Anyone can read. Posts are saved on the server and show up on every device.'));
+    setTxt($('#cmClose2'), I18N.L('닫기', 'Close'));
+    setTxt($('#cmRefresh'), I18N.L('새로고침', 'Refresh'));
+    setTxt($('#cmWriteBtn'), I18N.L('글쓰기', 'Write'));
+    setTxt($('#cmMore'), I18N.L('더 보기', 'Load more'));
+    setTxt($('#cmBack'), I18N.L('← 목록', '← Back'));
+    setTxt($('#cmWriteCancel'), I18N.L('취소', 'Cancel'));
+    setTxt($('#cmWriteSend'), I18N.L('올리기', 'Post'));
+    setTxt($('#cmCmtSend'), I18N.L('등록', 'Reply'));
+    const ti = $('#cmTitleIn'), bi = $('#cmBodyIn'), ci = $('#cmCmtIn');
+    if (ti) ti.placeholder = I18N.L('제목을 적어 주세요', 'Write a title');
+    if (bi) bi.placeholder = I18N.L('내용을 적어 주세요 (줄바꿈 가능)', 'Write your post (line breaks allowed)');
+    if (ci) ci.placeholder = I18N.L('댓글로 답해 주세요', 'Leave a comment');
+    const tl = $('#cmTabs');
+    if (tl) Array.from(tl.querySelectorAll('.cmTab')).forEach((b) => {
+      const id = b.dataset.board;
+      const label = commBoardLabel(id);
+      const cnt = COMM.counts[id] || 0;
+      b.textContent = label;
+      const num = document.createElement('b');
+      num.textContent = cnt ? String(cnt) : '';
+      b.appendChild(num);
+      b.classList.toggle('on', id === COMM.board);
+      b.setAttribute('aria-selected', id === COMM.board ? 'true' : 'false');
+    });
+    setTxt($('#cmCmtHead'), I18N.L('댓글 ' + COMM.comments.length, COMM.comments.length + ' replies'));
+    const l1 = $('#cmTitleCount'), l2 = $('#cmBodyCount');
+    if (l1) l1.textContent = I18N.L('제목 · ' + COMM_TITLE_MAX + '자까지', 'Title · up to ' + COMM_TITLE_MAX);
+    if (l2) l2.textContent = I18N.L('내용 · ' + COMM_BODY_MAX + '자까지', 'Body · up to ' + COMM_BODY_MAX);
+  } catch (e) {}
+}
+function commShow(view) {
+  COMM.view = view === 'write' ? 'write' : view === 'post' ? 'post' : 'list';
+  const l = $('#cmListPane'), w = $('#cmWritePane'), p = $('#cmPostPane');
+  if (l) l.classList.toggle('hidden', COMM.view !== 'list');
+  if (w) w.classList.toggle('hidden', COMM.view !== 'write');
+  if (p) p.classList.toggle('hidden', COMM.view !== 'post');
+  if (COMM.view === 'write') {
+    commSetMsg($('#cmWriteMsg'), '');
+    try { if (!TOUCH) $('#cmTitleIn').focus({ preventScroll: true }); } catch (e) {}
+  }
+  if (COMM.view === 'list') {
+    try {
+      const a = document.activeElement;
+      if (a && (a.id === 'cmTitleIn' || a.id === 'cmBodyIn' || a.id === 'cmCmtIn')) a.blur();
+    } catch (e) {}
+  }
+}
+function openCommunity(board) {
+  const el = $('#comm');
+  if (!el) return false;
+  if (board && COMM_BOARDS.some((b) => b.id === board)) COMM.board = board;
+  COMM.open = true;
+  el.classList.remove('hidden');
+  try { closeLobbyPanels(); } catch (e) {}
+  try { resetCountdown(true); } catch (e) {}
+  commApplyLabels();
+  commShow('list');
+  commRenderList();
+  commFetch(true);
+  try { Sound.ui(); } catch (e) {}
+  return true;
+}
+function closeCommunity() {
+  if (!COMM.open) return false;
+  COMM.open = false;
+  const el = $('#comm'); if (el) el.classList.add('hidden');
+  try {
+    ['#cmTitleIn', '#cmBodyIn', '#cmCmtIn'].forEach((sel) => { const n = $(sel); if (n) n.blur(); });
+  } catch (e) {}
+  return true;
+}
+async function commFetch(reset) {
+  if (COMM.loading) return;
+  if (reset) { COMM.offset = 0; COMM.items = []; }
+  COMM.loading = true;
+  COMM.err = '';
+  commRenderList();
+  const url = CLOUD_BASE + '/community?board=' + encodeURIComponent(COMM.board)
+    + '&limit=' + COMM.limit + '&offset=' + COMM.offset + '&t=' + Date.now();
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+  try {
+    const res = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      COMM.err = (data && data.error) || ('http_' + res.status);
+    } else {
+      const items = Array.isArray(data.items) ? data.items : [];
+      COMM.items = reset ? items : COMM.items.concat(items);
+      COMM.total = Number(data.total) || 0;
+      COMM.offset = COMM.items.length;
+      COMM.counts = data.counts || COMM.counts;
+      COMM.at = Date.now();
+    }
+  } catch (e) {
+    COMM.err = 'network';
+  } finally {
+    if (timer) clearTimeout(timer);
+    COMM.loading = false;
+    commRenderList();
+    commApplyLabels();
+  }
+}
+function commRenderList() {
+  const list = $('#cmList');
+  if (!list) return;
+  const sum = $('#cmSum');
+  if (sum) {
+    sum.textContent = COMM.loading && !COMM.items.length
+      ? I18N.L('불러오는 중…', 'Loading…')
+      : I18N.L(commBoardLabel(COMM.board) + ' · 글 ' + COMM.total + '개', commBoardLabel(COMM.board) + ' · ' + COMM.total + ' posts');
+  }
+  list.textContent = '';
+  if (!COMM.items.length) {
+    const e = document.createElement('div');
+    e.className = 'cmEmpty';
+    e.textContent = COMM.loading
+      ? I18N.L('불러오는 중…', 'Loading…')
+      : COMM.err
+        ? commErrText(COMM.err)
+        : I18N.L('아직 글이 없어요. 첫 글을 남겨 보세요!', 'No posts yet. Write the first one!');
+    list.appendChild(e);
+  } else {
+    COMM.items.forEach((it) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'cmRow';
+      row.dataset.id = String(it.id);
+      const top = document.createElement('div');
+      top.className = 'cmRowTop';
+      const title = document.createElement('div');
+      title.className = 'cmRowTitle';
+      title.textContent = String(it.title || '');
+      top.appendChild(title);
+      if (it.comments > 0) {
+        const cm = document.createElement('span');
+        cm.className = 'cmRowCmt';
+        cm.textContent = I18N.L('댓글 ' + it.comments, it.comments + ' replies');
+        top.appendChild(cm);
+      }
+      row.appendChild(top);
+      if (it.excerpt) {
+        const ex = document.createElement('div');
+        ex.className = 'cmRowEx';
+        ex.textContent = String(it.excerpt);
+        row.appendChild(ex);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'cmRowMeta';
+      meta.textContent = String(it.nick || '—') + ' · ' + commWhen(it.at) + (it.ver ? ' · ' + it.ver : '');
+      row.appendChild(meta);
+      row.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        commOpenPost(it.id);
+      });
+      list.appendChild(row);
+    });
+  }
+  const more = $('#cmMoreRow');
+  if (more) more.classList.toggle('hidden', COMM.loading || COMM.items.length >= COMM.total || !COMM.items.length);
+}
+async function commOpenPost(id) {
+  const pid = Number(id) || 0;
+  if (!pid) return false;
+  COMM.postId = pid;
+  COMM.post = null;
+  COMM.comments = [];
+  COMM.postErr = '';
+  COMM.postLoading = true;
+  commSetMsg($('#cmCmtMsg'), '');
+  const cIn = $('#cmCmtIn'); if (cIn) cIn.value = '';
+  commShow('post');
+  commRenderPost();
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+  try {
+    const res = await fetch(CLOUD_BASE + '/community/' + pid + '?t=' + Date.now(), {
+      cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      COMM.postErr = (data && data.error) || ('http_' + res.status);
+    } else {
+      COMM.post = data.post || null;
+      COMM.comments = Array.isArray(data.comments) ? data.comments : [];
+    }
+  } catch (e) {
+    COMM.postErr = 'network';
+  } finally {
+    if (timer) clearTimeout(timer);
+    COMM.postLoading = false;
+    commRenderPost();
+  }
+  return true;
+}
+function commRenderPost() {
+  const tEl = $('#cmPostTitle'), mEl = $('#cmPostMeta'), bEl = $('#cmPostBody');
+  const head = $('#cmCmtHead'), list = $('#cmCmtList');
+  if (!tEl || !bEl || !list) return;
+  const p = COMM.post;
+  if (p) {
+    tEl.textContent = String(p.title || '');
+    mEl.textContent = String(p.nick || '—') + ' · ' + commWhen(p.at) + ' · ' + commBoardLabel(p.board) + (p.ver ? ' ' + p.ver : '');
+    bEl.textContent = String(p.body || '');
+  } else {
+    tEl.textContent = COMM.postLoading ? I18N.L('불러오는 중…', 'Loading…') : I18N.L('글을 볼 수 없어요', 'Post unavailable');
+    mEl.textContent = '';
+    bEl.textContent = COMM.postLoading ? '' : commErrText(COMM.postErr || 'no_post');
+  }
+  if (head) head.textContent = I18N.L('댓글 ' + COMM.comments.length, COMM.comments.length + ' replies');
+  list.textContent = '';
+  if (!COMM.comments.length) {
+    const e = document.createElement('div');
+    e.className = 'cmEmpty';
+    e.textContent = COMM.postLoading ? '' : I18N.L('아직 댓글이 없어요. 첫 댓글을 남겨 보세요.', 'No comments yet. Be the first to reply.');
+    list.appendChild(e);
+  } else {
+    COMM.comments.forEach((c) => {
+      const box = document.createElement('div');
+      box.className = 'cmCmt';
+      const top = document.createElement('div');
+      top.className = 'cmCmtTop';
+      const nick = document.createElement('span');
+      nick.className = 'cmCmtNick';
+      nick.textContent = String(c.nick || '—');
+      const when = document.createElement('span');
+      when.className = 'cmCmtWhen';
+      when.textContent = commWhen(c.at);
+      top.appendChild(nick); top.appendChild(when);
+      const body = document.createElement('div');
+      body.className = 'cmCmtBody';
+      body.textContent = String(c.body || '');
+      box.appendChild(top); box.appendChild(body);
+      list.appendChild(box);
+    });
+  }
+}
+function commAccountNick() {
+  const acc = currentAccount();
+  return acc ? String(acc.nick || '') : '';
+}
+async function commPost(path, body) {
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+  try {
+    const res = await fetch(CLOUD_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) return { ok: false, error: (data && data.error) || ('http_' + res.status) };
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: 'network' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+async function commSubmitPost() {
+  if (COMM.sending) return false;
+  const nick = commAccountNick();
+  if (!nick) {
+    commSetMsg($('#cmWriteMsg'), I18N.L('계정을 만들면 글을 쓸 수 있어요.', 'Create an account to post.'), true);
+    return false;
+  }
+  const ti = $('#cmTitleIn'), bi = $('#cmBodyIn');
+  const title = String((ti && ti.value) || '').replace(/\s+/g, ' ').trim();
+  const body = String((bi && bi.value) || '').replace(/[ \t]+/g, ' ').trim();
+  if (Array.from(title).length < 2) {
+    commSetMsg($('#cmWriteMsg'), I18N.L('제목을 2자 이상 적어 주세요.', 'Write a title of at least 2 characters.'), true);
+    try { ti && ti.focus({ preventScroll: true }); } catch (e) {}
+    return false;
+  }
+  if (Array.from(body).length < 2) {
+    commSetMsg($('#cmWriteMsg'), I18N.L('내용을 조금 더 적어 주세요.', 'Write a little more.'), true);
+    try { bi && bi.focus({ preventScroll: true }); } catch (e) {}
+    return false;
+  }
+  COMM.sending = true;
+  const btn = $('#cmWriteSend');
+  if (btn) { btn.disabled = true; btn.textContent = I18N.L('올리는 중…', 'Posting…'); }
+  commSetMsg($('#cmWriteMsg'), '');
+  const r = await commPost('/community', {
+    board: COMM.board,
+    title: Array.from(title).slice(0, COMM_TITLE_MAX).join(''),
+    body: Array.from(body).slice(0, COMM_BODY_MAX).join(''),
+    nick,
+    lang: I18N.lang,
+    ver: COMM_VER
+  });
+  COMM.sending = false;
+  if (btn) { btn.disabled = false; btn.textContent = I18N.L('올리기', 'Post'); }
+  if (!r.ok) {
+    commSetMsg($('#cmWriteMsg'), commErrText(r.error), true);
+    try { Sound.deny(); } catch (e) {}
+    return false;
+  }
+  try { Sound.buy(); } catch (e) {}
+  if (ti) ti.value = '';
+  if (bi) bi.value = '';
+  commSetMsg($('#cmWriteMsg'), '');
+  commShow('list');
+  await commFetch(true);
+  try { if (r.data && r.data.counts) { COMM.counts = r.data.counts; commApplyLabels(); } } catch (e) {}
+  try { toast(I18N.L('글을 올렸어요', 'Posted'), 'good'); } catch (e) {}
+  if (r.data && r.data.id) commOpenPost(r.data.id);
+  return true;
+}
+async function commSubmitComment() {
+  if (COMM.sending || !COMM.postId) return false;
+  const nick = commAccountNick();
+  if (!nick) {
+    commSetMsg($('#cmCmtMsg'), I18N.L('계정을 만들면 댓글을 쓸 수 있어요.', 'Create an account to reply.'), true);
+    return false;
+  }
+  const ci = $('#cmCmtIn');
+  const body = String((ci && ci.value) || '').trim();
+  if (!body) {
+    commSetMsg($('#cmCmtMsg'), I18N.L('댓글을 적어 주세요.', 'Write a comment first.'), true);
+    return false;
+  }
+  COMM.sending = true;
+  const btn = $('#cmCmtSend');
+  if (btn) { btn.disabled = true; btn.textContent = I18N.L('등록 중…', 'Sending…'); }
+  commSetMsg($('#cmCmtMsg'), '');
+  const r = await commPost('/community/' + COMM.postId + '/comments', {
+    body: Array.from(body).slice(0, COMM_CMT_MAX).join(''),
+    nick,
+    lang: I18N.lang,
+    ver: COMM_VER
+  });
+  COMM.sending = false;
+  if (btn) { btn.disabled = false; btn.textContent = I18N.L('등록', 'Reply'); }
+  if (!r.ok) {
+    commSetMsg($('#cmCmtMsg'), commErrText(r.error), true);
+    try { Sound.deny(); } catch (e) {}
+    return false;
+  }
+  if (ci) ci.value = '';
+  try { Sound.buy(); } catch (e) {}
+  await commOpenPost(COMM.postId);
+  commSetMsg($('#cmCmtMsg'), I18N.L('댓글을 남겼어요', 'Comment added'));
+  return true;
+}
+function bindCommUI() {
+  const open = () => openCommunity();
+  const hb = $('#homeCommBtn'); if (hb) hb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(); });
+  const lb = $('#commBtn'); if (lb) lb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(); });
+  const x1 = $('#cmClose'); if (x1) x1.addEventListener('click', closeCommunity);
+  const x2 = $('#cmClose2'); if (x2) x2.addEventListener('click', closeCommunity);
+  const box = $('#comm');
+  if (box) box.addEventListener('click', (ev) => { if (ev.target === box) closeCommunity(); });
+  const tabs = $('#cmTabs');
+  if (tabs) tabs.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.cmTab');
+    if (!b) return;
+    COMM.board = b.dataset.board || 'qna';
+    COMM.total = 0;
+    COMM.at = 0;
+    commApplyLabels();
+    commShow('list');
+    commFetch(true);
+    try { Sound.ui(); } catch (e) {}
+  });
+  const rf = $('#cmRefresh'); if (rf) rf.addEventListener('click', () => commFetch(true));
+  const more = $('#cmMore'); if (more) more.addEventListener('click', () => commFetch(false));
+  const wb = $('#cmWriteBtn');
+  if (wb) wb.addEventListener('click', () => {
+    if (!commAccountNick()) { toast(I18N.L('계정을 만들면 글을 쓸 수 있어요', 'Create an account to post'), 'warn'); return; }
+    commShow('write');
+    try { Sound.ui(); } catch (e) {}
+  });
+  const wc = $('#cmWriteCancel'); if (wc) wc.addEventListener('click', () => commShow('list'));
+  const ws = $('#cmWriteSend'); if (ws) ws.addEventListener('click', () => commSubmitPost());
+  const back = $('#cmBack'); if (back) back.addEventListener('click', () => { commShow('list'); commRenderList(); });
+  const cs = $('#cmCmtSend'); if (cs) cs.addEventListener('click', () => commSubmitComment());
+  const ti = $('#cmTitleIn');
+  if (ti) ti.addEventListener('input', () => {
+    const el = $('#cmTitleCount');
+    if (el) el.textContent = Array.from(ti.value || '').length + ' / ' + COMM_TITLE_MAX;
+  });
+  const bi = $('#cmBodyIn');
+  if (bi) bi.addEventListener('input', () => {
+    const el = $('#cmBodyCount');
+    if (el) el.textContent = Array.from(bi.value || '').length + ' / ' + COMM_BODY_MAX;
+  });
 }
 
 /* ---------------- BOOT ---------------- */
@@ -39121,6 +39862,7 @@ function boot() {
   bindClosetUI();
   try { bindAdminAccUI(); } catch (e) { console.warn('[admin]', e); }
   try { bindLeadUI(); bindWupUI(); } catch (e) { console.warn('[v743]', e); }
+  try { bindCommUI(); } catch (e) { console.warn('[v744]', e); }
   bindKillFxUI();
   setTimeout(() => flushFeedbackQueue(true), 1600);
   buildWeaponThumbs();
@@ -39200,7 +39942,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.43',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.44',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -41811,6 +42553,94 @@ window.__fps = {
       const a = document.activeElement;
       return { active: (a && (a.id || a.tagName)) || '', typing: typingNow() };
     },
+    keys() { return { jump: !!G.input.jump, down: Object.keys(keys || {}).filter((k) => keys[k]) }; }
+  },
+  /* ---- v7.44 검증용: 트로피 아이콘 · 한계돌파 · 커뮤니티 게시판 ---- */
+  v744: {
+    /* 트로피 아이콘 */
+    icons() {
+      const has = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const use = el.querySelector('i[data-icon]');
+        return { icon: use ? use.dataset.icon : null, svg: !!(el.querySelector('svg')), paths: el.querySelectorAll('svg path').length };
+      };
+      return {
+        homeLead: has('#homeLeadBtn'),
+        lobbyLead: has('#leadBtn'),
+        commHome: has('#homeCommBtn'),
+        commLobby: has('#commBtn'),
+        lbHead: has('#lead .lbTagIco'),
+        trophyDefined: !!ICONS.trophy,
+        chatDefined: !!ICONS.chat
+      };
+    },
+    /* 한계돌파 */
+    wupLevels() {
+      const acc = currentAccount();
+      return {
+        max: WUP_MAX, hardMax: WUP_HARD_MAX,
+        levels: acc && acc.wlv ? Object.assign({}, acc.wlv) : {},
+        breaks: wupBreakTotal(acc), total: wupTotalLevel(acc)
+      };
+    },
+    wupSet(id, lv) {
+      const acc = currentAccount(); if (!acc) return null;
+      acc.wlv = (acc.wlv && typeof acc.wlv === 'object') ? acc.wlv : {};
+      acc.wlv[id || 'ar'] = Math.max(0, Math.min(WUP_HARD_MAX, Math.round(Number(lv) || 0)));
+      saveDB();
+      try { if (acc.equipped === (id || 'ar')) G.weapon = trainedWeapon(id || 'ar'); } catch (e) {}
+      if (WU.open) wupRender();
+      try { refreshWupBadges(acc); } catch (e) {}
+      return { levels: Object.assign({}, acc.wlv), breaks: wupBreakTotal(acc) };
+    },
+    cost(lv) { return { coins: wupCostCoins(lv), frags: wupCostFrag(lv) }; },
+    mul(lv) { return wupMul(lv); },
+    tier(lv) { const t = wupTier(lv); return { lv: t.lv, ko: t.ko, en: t.en }; },
+    rowTexts() { return Array.from(document.querySelectorAll('#wuList .wuRow')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()); },
+    badge() {
+      const b = document.querySelector('#wupBadgeLobby');
+      const h = document.querySelector('#homeWupSub');
+      return { lobby: b ? b.textContent : null, hidden: b ? b.classList.contains('hidden') : null, home: h ? h.textContent : null };
+    },
+    /* 커뮤니티 */
+    commOpen(board) { return openCommunity(board); },
+    commClose() { return closeCommunity(); },
+    commBoard(b) { COMM.board = b || 'qna'; COMM.total = 0; commApplyLabels(); commShow('list'); commFetch(true); return COMM.board; },
+    commState() {
+      return {
+        open: COMM.open, board: COMM.board, view: COMM.view, loading: COMM.loading, err: COMM.err,
+        total: COMM.total, counts: COMM.counts, at: COMM.at,
+        rows: Array.from(document.querySelectorAll('#cmList .cmRow')).map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+        sum: (document.querySelector('#cmSum') || {}).textContent || '',
+        tabs: Array.from(document.querySelectorAll('#cmTabs .cmTab')).map((b) => ({ board: b.dataset.board, text: b.textContent, on: b.classList.contains('on') })),
+        post: COMM.post ? { id: COMM.post.id, title: COMM.post.title, nick: COMM.post.nick } : null,
+        comments: COMM.comments.map((c) => ({ id: c.id, nick: c.nick, body: c.body })),
+        postTitle: (document.querySelector('#cmPostTitle') || {}).textContent || '',
+        postBody: (document.querySelector('#cmPostBody') || {}).textContent || '',
+        cmtHead: (document.querySelector('#cmCmtHead') || {}).textContent || '',
+        writeMsg: (document.querySelector('#cmWriteMsg') || {}).textContent || '',
+        cmtMsg: (document.querySelector('#cmCmtMsg') || {}).textContent || ''
+      };
+    },
+    commReload() { return commFetch(true); },
+    commOpenPost(id) { return commOpenPost(id); },
+    commBack() { commShow('list'); commRenderList(); return COMM.view; },
+    commWrite(v) { const el = $('#cmTitleIn'); if (el) el.value = v == null ? '' : String(v); const c = $('#cmTitleCount'); if (c) c.textContent = Array.from(el.value).length + ' / ' + COMM_TITLE_MAX; },
+    commBody(v) { const el = $('#cmBodyIn'); if (el) el.value = v == null ? '' : String(v); const c = $('#cmBodyCount'); if (c) c.textContent = Array.from(el.value).length + ' / ' + COMM_BODY_MAX; },
+    commShow(view) { commShow(view); return COMM.view; },
+    commSend() { return commSubmitPost(); },
+    commComment(v) { const el = $('#cmCmtIn'); if (el) el.value = v == null ? '' : String(v); },
+    commSendComment() { return commSubmitComment(); },
+    /* 테스트 글 정리용 — 관리자 키가 있어야 서버가 지워 준다 */
+    async commDelete(id) {
+      try {
+        const res = await fetch(CLOUD_BASE + '/community/' + (Number(id) || 0), { method: 'DELETE', cache: 'no-store' });
+        let j = null; try { j = await res.json(); } catch (e) {}
+        return { status: res.status, json: j };
+      } catch (e) { return { status: 0, error: String(e) }; }
+    },
+    typing() { const a = document.activeElement; return { active: (a && (a.id || a.tagName)) || '', typing: typingNow() }; },
     keys() { return { jump: !!G.input.jump, down: Object.keys(keys || {}).filter((k) => keys[k]) }; }
   },
   /* ---- v7 매치 발판 · 설정 화면 검증용 ---- */
