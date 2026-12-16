@@ -34,6 +34,9 @@ export const ATMOS_PARS = /* glsl */`
   uniform vec3 uAtmFirePos;
   uniform vec3 uAtmFireCol;
   uniform float uAtmFirePower;
+  uniform vec3 uAtmGlowPos;
+  uniform vec3 uAtmGlowCol;
+  uniform float uAtmGlowPower;
   uniform float uAtmDrain;
   uniform float uAtmEnabled;
 
@@ -90,6 +93,12 @@ export const ATMOS_PARS = /* glsl */`
       float att = uAtmFirePower / (1.0 + fd * fd * 0.022);
       col += uAtmFireCol * att * clamp(fh + fm, 0.0, 1.0) * 0.55;
     }
+    // a grove of glowing caps lights the air it stands in: cool, wide and slow
+    if (uAtmGlowPower > 0.001) {
+      float gd = distance(wpos, uAtmGlowPos);
+      float gatt = uAtmGlowPower / (1.0 + gd * gd * 0.0016);
+      col += uAtmGlowCol * gatt * clamp(fh + fm, 0.0, 1.0) * 0.28;
+    }
     return col;
   }
 `;
@@ -123,6 +132,9 @@ export class Atmosphere {
       uAtmFirePos: { value: new THREE.Vector3(0, -500, 0) },
       uAtmFireCol: { value: new THREE.Color(1.0, 0.44, 0.13) },
       uAtmFirePower: { value: 0.0 },
+      uAtmGlowPos: { value: new THREE.Vector3(0, -500, 0) },
+      uAtmGlowCol: { value: new THREE.Color(0.55, 1.0, 0.86) },
+      uAtmGlowPower: { value: 0.0 },
       uAtmDrain: { value: 0.34 },
       uAtmEnabled: { value: 1 },
     };
@@ -192,6 +204,14 @@ export class Atmosphere {
     if (!pos || !(power > 0)) { u.uAtmFirePower.value = 0; return; }
     u.uAtmFirePos.value.copy(pos);
     u.uAtmFirePower.value = power * 0.10;
+  }
+
+  // the cool light of the glowcap grove, carried by the same haze
+  setGlow(pos, power) {
+    const u = this.uniforms;
+    if (!pos || !(power > 0)) { u.uAtmGlowPower.value = 0; return; }
+    u.uAtmGlowPos.value.set(pos.x, pos.y, pos.z);
+    u.uAtmGlowPower.value = power * 0.55;
   }
 }
 

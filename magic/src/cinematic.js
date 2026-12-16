@@ -154,7 +154,16 @@ export class Cinematic {
       const cx = lm.x + Math.cos(a) * d;
       const cz = lm.z + Math.sin(a) * d;
       let cy = groundY + height;
-      if (field) cy = Math.max(cy, field.sample(cx, cz) + 4.2);
+      if (field) {
+        // the shot must look over the land, not out of the inside of it: take the
+        // highest ground around the camera's own footprint and stand clear of it
+        let gmax = field.sample(cx, cz);
+        for (let i = 0; i < 8; i++) {
+          const aa = (i / 8) * Math.PI * 2;
+          gmax = Math.max(gmax, field.sample(cx + Math.cos(aa) * 7, cz + Math.sin(aa) * 7));
+        }
+        cy = Math.max(cy, gmax + 4.5);
+      }
       return {
         pos: new THREE.Vector3(cx, cy, cz),
         look: new THREE.Vector3(lm.x, lookY, lm.z),

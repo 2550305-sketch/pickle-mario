@@ -91,4 +91,20 @@ export const sfx = {
       setTimeout(() => { try { tone(990, 1320, 0.07 * power, 0.008, 0.42, 'sine'); } catch (e) { /* ignore */ } }, 90);
     } catch (e) { /* ignore */ }
   },
+  // the draught of the grove: a rising wash of air with a low swell under it
+  wind(power = 1) {
+    try {
+      noise(420, 0.7, 0.10 * power, 0.22, 0.95);
+      noise(1350, 1.4, 0.055 * power, 0.30, 1.10);
+      tone(112, 196, 0.055 * power, 0.26, 1.15, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // spores shaking off a spell: a dry, glittering little rustle
+  spore(power = 1) {
+    try {
+      noise(5200 + Math.random() * 1800, 5.5, 0.05 * power, 0.004, 0.16);
+      noise(2600, 3.0, 0.035 * power, 0.006, 0.26);
+      tone(1480, 2200, 0.018 * power, 0.006, 0.22, 'sine');
+    } catch (e) { /* ignore */ }
+  },
 };

@@ -31,6 +31,10 @@ export class Player {
     this.glideTime = 0;
     this.lockCooldown = 0;
     this.onGlideLocked = null;
+    // rising air: the glowcap grove's updrafts hand this to the wings each frame
+    this.updraftLift = 0;
+    this.platforms = null;        // mushroom caps the mage may stand on
+    this.onPlatform = null;
     this.speed = 0;
     this.animTime = 0;
     this.castTimer = 0;
@@ -181,6 +185,23 @@ export class Player {
     if (this.wings) this.wings.applyQuality(quality);
   }
 
+  // the ground under a point: the land itself, or the top of a giant cap when
+  // the mage is above one (the only platforms in the world are mushroom caps)
+  groundAt(x, z, y) {
+    let g = this.field.sample(x, z);
+    const ps = this.platforms;
+    if (ps && ps.length) {
+      this.onPlatform = null;
+      for (const p of ps) {
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (d > p.r) continue;
+        const top = p.y - (p.dome || 0) * Math.pow(d / p.r, 2);
+        if (top > g && y >= top - 1.1) { g = top; this.onPlatform = p; }
+      }
+    }
+    return g;
+  }
+
   // ------------------------------------------------------------- glide
   deployGlide() {
     this.glideDeployed = true;
@@ -210,7 +231,10 @@ export class Player {
     // pitch, looking further down dives and gathers speed, looking up floats
     const dive = Math.max(-1, Math.min(1, (pitch - 0.26) * 1.6));
     const boost = !!input.sprint;
-    const want = (boost ? 23.5 : 15.5) * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
+    const lift = this.updraftLift || 0;
+    // the rising air of the grove: under the wings it carries the mage up hard
+    const liftBoost = lift > 0.5 ? 1 + Math.min(0.20, lift * 0.012) : 1;
+    const want = (boost ? 23.5 : 15.5) * liftBoost * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
     if (wl > 0.05) {
       const k = Math.min(1, 3.4 * dt);
       this.vel.x += (wx * want - this.vel.x) * k;
@@ -220,13 +244,42 @@ export class Player {
       const sp = Math.hypot(this.vel.x, this.vel.z);
       const dx = sp > 0.2 ? this.vel.x / sp : Math.sin(this.yaw);
       const dz = sp > 0.2 ? this.vel.z / sp : Math.cos(this.yaw);
-      const keep = Math.max(10.5, sp - 2.4 * dt);
+      // inside a draught the wings are not carrying him forward: the air takes the
+      // speed off him so the column can hold him while he climbs
+      const keep = lift > 0.5 ? sp * 0.965 : Math.max(10.5, sp - 2.4 * dt);
       this.vel.x = dx * keep;
       this.vel.z = dz * keep;
     }
-    // no climbing under the wings: the air only slows the fall
-    const targetVy = Math.min(-0.6, -2.1 - dive * 4.8 - (boost ? 0.4 : 0));
-    this.vel.y += (targetVy - this.vel.y) * Math.min(1, 2.6 * dt);
+    // the rising air of the grove: under the wings it carries the mage up hard.
+    // A draught pulls him in toward its heart, so he climbs inside it instead of
+    // shooting straight out of the column the moment he opens the wings.
+    if (lift > 0.5) {
+      const ax = this.updraftAxis;
+      if (ax) {
+        const dx = ax.x - this.pos.x, dz = ax.z - this.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.4) {
+          // the column breathes him in toward its heart as he climbs
+          const pull = Math.min(18, lift * 1.15);
+          this.vel.x += (dx / d) * pull * dt;
+          this.vel.z += (dz / d) * pull * dt;
+        }
+        // and it holds him: a draught is not a runway, so his ground speed bleeds
+        // off while he is inside it (he can still steer out with the stick)
+        const bleed = 1 - Math.min(0.75, 2.4 * dt * (wl > 0.05 ? 0.45 : 1));
+        this.vel.x *= bleed;
+        this.vel.z *= bleed;
+      }
+      const sp0 = Math.hypot(this.vel.x, this.vel.z);
+      const capSp = 9.0;
+      if (sp0 > capSp) { this.vel.x *= capSp / sp0; this.vel.z *= capSp / sp0; }
+    }
+    // no climbing under the wings — unless the air itself is rising: an updraft
+    // turns the glide into a climb instead of a fall
+    const targetVy = lift > 0.5
+      ? lift - dive * 2.2
+      : Math.min(-0.6, -2.1 - dive * 4.8 - (boost ? 0.4 : 0));
+    this.vel.y += (targetVy - this.vel.y) * Math.min(1, (lift > 0.5 ? 3.6 : 2.6) * dt);
     // do not let the last two metres turn into a slam
     if (this.pos.y - groundY < 2.2 && this.vel.y < -2.4) this.vel.y = -2.4;
     this.glideTime += dt;
@@ -309,7 +362,7 @@ export class Player {
     const heat = this.castTimer > 0 ? Math.min(1, this.castTimer / 0.3) : 0;
     const land = this.landTimer > 0 ? Math.min(1, this.landTimer / 0.22) : 0;
     // under the wings the air is pushed down past the body and lifts the cloth
-    if (this.glideDeployed) air.y += 2.2;
+    if (this.glideDeployed) air.y += 2.2 + Math.min(5.0, this.updraftLift * 0.35);
     const ctx = {
       air, heat, land,
       field: this.field,
@@ -430,7 +483,7 @@ export class Player {
       this.vel.z += (targetVZ - this.vel.z) * Math.min(1, accel * dt);
     }
 
-    const groundY = field.sample(this.pos.x, this.pos.z);
+    const groundY = this.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.05);
     if (this.swimming) {
       const floatY = WORLD.waterLevel - 0.32 + Math.sin(this.animTime * 2.1) * 0.03;
       this.vel.y += (floatY - this.pos.y) * 9 * dt - this.vel.y * 3 * dt;
@@ -438,6 +491,12 @@ export class Player {
       this.gliding = false;
     } else {
       if (!this.glideDeployed) this.vel.y -= 24 * dt;
+      // the rising air takes some of his weight even with the wings folded: it
+      // holds him up at a walking pace, and lets go above the column
+      if (!this.glideDeployed && !this.onGround && !this.onPlatform && this.updraftLift > 0.5) {
+        const want = Math.min(3.6, this.updraftLift * 0.22);
+        if (this.vel.y < want) this.vel.y = Math.min(want, this.vel.y + 26 * dt);
+      }
       if (input.jumpPressed) {
         if (this.onGround) {
           this.vel.y = 8.4;
@@ -476,7 +535,7 @@ export class Player {
       this.vel.x *= 0.2; this.vel.z *= 0.2;
     }
 
-    const gY = field.sample(this.pos.x, this.pos.z);
+    const gY = this.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.05);
     this.pos.y += this.vel.y * dt;
     if (!this.swimming && this.pos.y <= gY) {
       if (!this.onGround && this.vel.y < -3.5) {

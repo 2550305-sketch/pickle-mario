@@ -1,9 +1,12 @@
 // Each region changes how the world plays, not just how it looks.
 import { biomeWeights, terrainHeight, canyonDepth, WORLD } from './world.js';
+import { groveWeight } from './mushroom.js';
 
 export const TRAITS = {
   meadow: { key: 'meadow', name: '아르덴 들판', trait: '시야가 트이고 안전하다', speed: 1.0, fire: 0 },
   forest: { key: 'forest', name: '검은이끼 숲', trait: '불이 옮겨붙는다 · 시야가 가린다', speed: 0.9, fire: 1 },
+  // the grove: the cap light carries, and the air under the caps lifts the mage
+  mushroom: { key: 'mushroom', name: '거대 발광 버섯 숲', trait: '포자가 발광하고 상승 기류가 분다', speed: 0.94, fire: 0.45 },
   desert: { key: 'desert', name: '재의 모래벌', trait: '모래에 발이 빠지고 모래폭풍이 분다', speed: 0.78, fire: 0.2 },
   mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 낙석이 있다', speed: 0.95, fire: 0 },
   highland: { key: 'highland', name: '잿빛 고원', trait: '바람이 세고 발밑이 메말라 있다', speed: 0.94, fire: 0.4 },
@@ -13,6 +16,8 @@ export const TRAITS = {
 const bw = { meadow: 1, forest: 0, desert: 0 };
 
 export function regionAt(x, z) {
+  // the glowcap grove is its own country even where the wood runs under it
+  if (groveWeight(x, z) > 0.34) return TRAITS.mushroom;
   const h = terrainHeight(x, z);
   const e = 3;
   const hx = terrainHeight(x + e, z) - terrainHeight(x - e, z);

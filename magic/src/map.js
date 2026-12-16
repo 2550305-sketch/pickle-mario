@@ -869,6 +869,12 @@ export class WorldMap {
     } else if (icon === 'pavilion') {
       ctx.fillRect(-5 * D, -6 * D, 10 * D, 2.4 * D);
       ctx.fillRect(-4 * D, -3.6 * D, 1.6 * D, 8 * D); ctx.fillRect(2.4 * D, -3.6 * D, 1.6 * D, 8 * D);
+    } else if (icon === 'mushroom') {
+      // a glowcap: a domed head on a stem, with light ticking off the rim
+      ctx.fillRect(-1.5 * D, -0.5 * D, 3 * D, 6 * D);
+      ctx.beginPath(); ctx.ellipse(0, -1.2 * D, 5.4 * D, 4.2 * D, 0, Math.PI, 0); ctx.fill();
+      ctx.lineWidth = 1.2 * D; ctx.strokeStyle = 'rgba(32,22,12,0.55)';
+      ctx.beginPath(); ctx.moveTo(-5.2 * D, -1.1 * D); ctx.lineTo(5.2 * D, -1.1 * D); ctx.stroke();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
   }
 

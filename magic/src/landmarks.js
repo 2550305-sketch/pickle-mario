@@ -23,6 +23,9 @@ export const LANDMARKS = [
   // the heart of the blackmoss wood: old trunks leaning into a ring, their
   // crowns closing overhead into a hall of leaves
   { id: 'canopy', key: 'canopy', name: '수관 회랑', sub: '나뭇잎 사이로 빛이 내려온다', x: -222, z: -186, r: 26, icon: 'canopy' },
+  // the giant glowcap stand on the north-west shoulder: the caps light it, the air
+  // under them lifts the mage, and the spore pool lies at its heart
+  { id: 'glowgrove', key: 'glowgrove', name: '발광 버섯 숲', sub: '포자 빛이 떠도는 고지', x: -522, z: -520, r: 54, icon: 'mushroom' },
 ];
 
 function stoneMat(color = 0x6d6a63) {
@@ -246,12 +249,66 @@ function canopyCloister(field) {
   return g;
 }
 
+// the way in: two crooked waystones with a glowcap growing out of each crown,
+// standing on the southern approach where the wood gives way to the grove
+function glowGroveStones(field) {
+  const g = new THREE.Group();
+  const stone = stoneMat(0x6b6c64);
+  const rng = mulberry32(4821);
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xc9ffef, emissive: 0x5affc8, emissiveIntensity: 1.15, roughness: 0.45,
+  });
+  for (const s of [-1, 1]) {
+    const h = 3.0 + rng() * 0.9;
+    const st = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.32, 0.62, h, 7, 3, true), 0.10, 0.9), stone);
+    st.position.set(s * 2.7, h * 0.5 - 0.2, 5.4);
+    st.rotation.z = -s * 0.09;
+    st.rotation.y = s * 0.4;
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+    // the cap that grows on the stone: a little dome of light
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.72, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), lampMat
+    );
+    cap.position.set(s * 2.7 - s * 0.10, h - 0.2, 5.4);
+    cap.scale.set(1, 0.62, 1);
+    cap.castShadow = false;
+    g.add(cap);
+    // a cut rune band on the stone, the way the old places are marked
+    const rune = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x1d2a26, emissive: 0x4fffc0, emissiveIntensity: 0.7, roughness: 0.8 }));
+    rune.position.set(s * 2.7, h * 0.55, 5.4 - 0.55);
+    rune.rotation.y = s * 0.4;
+    g.add(rune);
+  }
+  // a low plinth between them, worn hollow by feet that came this far
+  const plinth = new THREE.Mesh(weathered(new THREE.CylinderGeometry(1.5, 1.8, 0.5, 12), 0.08, 0.7), stone);
+  plinth.position.set(0, 0.12, 4.0);
+  plinth.receiveShadow = true;
+  g.add(plinth);
+  // small caps at their feet, as if the grove were leaking out through the stones
+  for (let i = 0; i < 5; i++) {
+    const a = rng() * Math.PI * 2, r = 1.6 + rng() * 3.4;
+    const c = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22 + rng() * 0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      lampMat
+    );
+    c.position.set(Math.cos(a) * r, 0.34, 4.0 + Math.sin(a) * r);
+    c.scale.y = 0.7;
+    g.add(c);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.28, 6), stone);
+    stem.position.set(c.position.x, 0.16, c.position.z);
+    g.add(stem);
+  }
+  return g;
+}
+
 export function createLandmarks(scene, field, quality) {
   const group = new THREE.Group();
   group.name = 'landmarks';
   scene.add(group);
   const built = {};
-  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister };
+  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister, glowgrove: glowGroveStones };
   for (const l of LANDMARKS) {
     if (!builders[l.id]) continue;
     if (l.id === 'cave' && !quality.cave) continue;

@@ -14,6 +14,7 @@
 import { audioCtx, unlockAudio, musicDest, roomDest, noiseBuffer, setDuck, musicLevel, silentSink } from './audio.js';
 import { t } from './i18n.js';
 import { forestDensity } from './forest.js';
+import { groveWeight } from './mushroom.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -443,6 +444,39 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------------- under the glowcaps
+  // the grove keeps a softer air than the wood: slow bowed pads, a glassy
+  // plucked figure that hangs in the middle of the phrase, and a flute high and
+  // far away, as if it came from the other side of the caps. No drum: the place
+  // breathes instead of walking.
+  grove: {
+    key: 'music.grove', bpm: 64, phrase: 8, wet: 0.62, out: 0.86,
+    chords: [[52, 59, 62, 67], [47, 54, 59, 62], [48, 55, 59, 64], [50, 57, 62, 66]],
+    roots: [40, 35, 36, 38],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        // the pad: long, quiet, a fourth above the root riding under it
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur * 1.04, 0.019, { attack: 1.8, release: 1.9 });
+        bow(sess, this.roots[ci], time, barDur * 1.02, 0.040, { attack: 1.5, release: 1.7 });
+        bow(sess, this.chords[ci][2] + 12, time, barDur * 0.96, 0.010, { attack: 2.0, release: 2.0 });
+      }
+      // the glassy figure: a pentatonic phrase that never lands on the beat
+      for (const [fs, m, gn] of FIG_GROVE[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      // the far flute, one long breath a bar or two
+      for (const [fb, fs, m, bts] of FLUTE_GROVE) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.042);
+      }
+      // the air itself: a breath of shaker at the turn of the bar
+      if (s === 0) drum(sess, 'shaker', time, 0.008);
+      if (s === 8) drum(sess, 'shaker', time, 0.005);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -523,6 +557,23 @@ const TIMP_COMBAT = [
   [[0, 38, 0.115], [8, 45, 0.095], [14, 38, 0.08]],
   [[0, 38, 0.15], [6, 38, 0.075], [10, 45, 0.09]],
   [[0, 38, 0.13], [8, 45, 0.1], [12, 43, 0.09], [14, 38, 0.11]],
+];
+
+const FIG_GROVE = [
+  [[2, 76, 0.052], [7, 71, 0.046], [12, 74, 0.040]],
+  [[1, 74, 0.046], [6, 67, 0.040], [11, 71, 0.036]],
+  [[3, 76, 0.050], [8, 79, 0.042], [13, 74, 0.036]],
+  [[0, 71, 0.046], [5, 67, 0.040], [10, 64, 0.040]],
+  [[2, 74, 0.050], [9, 71, 0.042], [14, 76, 0.032]],
+  [[4, 76, 0.046], [11, 79, 0.036]],
+  [[1, 67, 0.046], [6, 71, 0.040], [12, 74, 0.036]],
+  [[0, 64, 0.050], [8, 67, 0.040], [13, 71, 0.034]],
+];
+const FLUTE_GROVE = [
+  [0, 4, 79, 3.4], [1, 8, 83, 2.6],
+  [3, 2, 81, 3.8], [4, 6, 79, 3.0],
+  [5, 0, 86, 2.4], [6, 4, 83, 4.2],
+  [7, 8, 79, 3.0],
 ];
 
 const ARP_REST = [
@@ -717,6 +768,8 @@ export class MusicDirector {
       for (const s of REST_SPOTS) {
         if (Math.hypot(p.x - s.x, p.z - s.z) < s.r) return 'rest';
       }
+      // under the giant glowcaps the score takes on the grove's own air
+      if (groveWeight(p.x, p.z) > 0.30) return 'grove';
       // inside the blackmoss wood the score changes to its own slow air
       if (forestDensity(p.x, p.z) > 0.55) return 'forest';
     }

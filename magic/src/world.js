@@ -69,6 +69,8 @@ const PADS = [
   // a lake-bank mill and a pavilion only need a small, softly worn plinth
   { id: 'mill', x: -160, z: 210, r: 7, blend: 2.8, k: 0.9 },
   { id: 'pavilion', x: -215, z: 185, r: 6, blend: 2.8, k: 0.88 },
+  // the spore pool at the heart of the glowcap grove lies level in its ground
+  { id: 'glowpool', x: -510, z: -506, r: 9, blend: 2.6, k: 0.9 },
 ];
 const _padCache = new Map();
 let _inPad = false;

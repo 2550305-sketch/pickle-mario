@@ -4,7 +4,8 @@
 //
 // Groups in the dictionary: app, menu, ui, quality, settings, lang, keys, skill,
 // touch, region, landmark, map, quest, chapter, sub, item, npc, glide, road,
-// bandit (the road gangs: names, camps, sighting, kill, loot, fall) and hud.
+// bandit (the road gangs: names, camps, sighting, kill, loot, fall), mushroom
+// (the glowcap grove's draught and its spore air) and hud.
 // New copy belongs in docs/i18n-ko-en-zh.json for all three tongues —
 // `python3 magic/docs/i18n-check.py` checks parity, placeholders and groups.
 const STORE = 'aetheria.locale';

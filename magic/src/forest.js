@@ -8,6 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
 import { noise2, smoothstep, clamp } from './noise.js';
+import { groveOpen } from './mushroom.js';
 
 const _bw = { meadow: 1, forest: 0, desert: 0 };
 
@@ -29,6 +30,9 @@ export function forestDensity(x, z) {
   // the mossy shrine and the broken tower keep a clearing of their own
   d *= 0.30 + 0.70 * smoothstep(8, 30, Math.hypot(x + 160, z + 60));
   d *= 0.35 + 0.65 * smoothstep(10, 36, Math.hypot(x + 235, z + 150));
+  // the glowcap grove keeps its own room: the stand thins out under the caps so
+  // the giant mushrooms are not planted inside the trees
+  d *= 1 - 0.84 * groveOpen(x, z);
   return clamp(d, 0, 1);
 }
 

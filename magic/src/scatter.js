@@ -9,6 +9,7 @@ import { WORLD } from './world.js';
 import { noise2, mulberry32 } from './noise.js';
 import { biomeWeights } from './world.js';
 import { forestDensity, canopyHeight, gapAt } from './forest.js';
+import { groveOpen, GROVE } from './mushroom.js';
 import { LANDMARKS } from './landmarks.js';
 
 // ------------------------------------------------------------------ helpers
@@ -512,6 +513,8 @@ export function createScatter(field, quality, roads) {
 
   // clearings kept for the big ruins and the landmarks (they have their own sky)
   const clearings = LANDMARKS.map((l) => ({ x: l.x, z: l.z, r: Math.min(30, l.r) + 5 }));
+  // the glowcap grove: the caps need open sky, so the wood keeps clear of them
+  clearings.push({ x: GROVE.x, z: GROVE.z, r: GROVE.r * 1.02 });
 
   // ---- pass 1: the open country, as it was, with the counts the tier allows
   const grid = 11.5;
@@ -543,8 +546,9 @@ export function createScatter(field, quality, roads) {
       const r = rng();
 
       if (h > WORLD.waterLevel + 0.4 && slope < 0.8) {
-        // trees cluster into woods
-        const treeChance = forest * 0.58 * (0.35 * bw.meadow + 1.55 * bw.forest + 0.05 * bw.desert) + forest * 0.12;
+        // trees cluster into woods — but not under the giant glowcaps
+        const gopen = groveOpen(jx, jz);
+        const treeChance = (forest * 0.58 * (0.35 * bw.meadow + 1.55 * bw.forest + 0.05 * bw.desert) + forest * 0.12) * (1 - 0.9 * gopen);
         if (r < treeChance && trees < MAX_TREES) {
           const coniferBias = Math.min(1, Math.max(0, (h - 18) / 90 + forest * 0.3));
           const isPine = rng() < coniferBias * 0.7 + bw.meadow * 0.1 - bw.forest * 0.15;

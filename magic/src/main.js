@@ -33,6 +33,8 @@ import { createVillage } from './village.js';
 import { Prologue } from './prologue.js';
 import { ForestCanopy, forestDensity, canopyHeight } from './forest.js';
 import { Wildfire } from './wildfire.js';
+import { MushroomGrove, groveWeight, GROVE } from './mushroom.js';
+import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes } from './audio.js';
@@ -271,6 +273,17 @@ class Game {
     this.landmarkSet = createLandmarks(this.scene, field, this.tier);
     this.landmarks = LANDMARKS;
 
+    // the glowcap grove on the north-west shoulder: the caps, the spore air, the
+    // pool at its heart and the draughts that stand over them
+    ui.progress(0.745, '발광 버섯을 세우는 중…');
+    await nextFrame();
+    this.mushrooms = new MushroomGrove(this.scene, field, this.tierName);
+    this.mushrooms.root.visible = false;
+    this.updraft = new Updraft(this.scene, field, this.tierName, this.mushrooms.updraftSites);
+    this.updraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    // the haze around the grove takes the cap colour it is lit by
+    this.mushrooms.onGlow = (g) => this.atmos.setGlow(g ? { x: g.x, y: g.y, z: g.z } : null, g ? g.power : 0);
+
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
     this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
@@ -291,6 +304,9 @@ class Game {
     await nextFrame();
     this.player = new Player(this.scene, field, this.tier);
     this.player.roads = this.roads;
+    // the giant caps are the only platforms in the world, and the grove's air is
+    // the only wind that lifts the mage without a slope under him
+    this.player.platforms = this.mushrooms ? this.mushrooms.platforms : null;
     this.camRig = new ThirdPersonCamera(this.camera, field);
     this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
@@ -313,6 +329,17 @@ class Game {
       this.magicHitRunes(pos, big);
       if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
+      // a spell inside the grove sends a ring through the spore air
+      if (this.mushrooms) {
+        this.mushrooms.wave(pos, big ? 1.7 : 1.0);
+        if (groveWeight(pos.x, pos.z) > 0.12) {
+          sfx.spore(big ? 1.2 : 0.9);
+          if (!this._sporeHint) {
+            this._sporeHint = true;
+            this.ui.hint(t('mushroom.spore.wave'), 2600);
+          }
+        }
+      }
       sfx.hit(big ? 1.25 : 1);
     };
     // a fireball or meteor that meets a body bursts there, not behind it
@@ -395,6 +422,8 @@ class Game {
     this.magic.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.canopy) this.canopy.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.wildfire) this.wildfire.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.mushrooms) this.mushrooms.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.updraft) this.updraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
@@ -572,6 +601,8 @@ class Game {
     if (this.shadows) this.shadows.setTier(name);
     if (this.canopy) this.canopy.setTier(name);
     if (this.wildfire) this.wildfire.setTier(name);
+    if (this.mushrooms) this.mushrooms.setTier(name);
+    if (this.updraft) this.updraft.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -1118,6 +1149,14 @@ class Game {
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
     this.updateRoadHint(dt);
+    // the grove's rising air: the mage's wings read this number this frame
+    if (this.mushrooms && this.player) {
+      const px = this.player.pos.x, py = this.player.pos.y + 0.7, pz = this.player.pos.z;
+      this.player.updraftLift = this.mushrooms.liftAt(px, py, pz);
+      const col = this.mushrooms.columnAt(px, py, pz);
+      this.player.updraftAxis = col ? { x: col.x, z: col.z } : null;
+      this.updateGroveHints(dt);
+    }
     updateWind(dt, this.player.pos.y, this.region || 'meadow');
     if (this.grass) this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
     if (this.freezeCam) {
@@ -1160,6 +1199,19 @@ class Game {
         camera: this.camera, playerPos: this.player.pos,
         night: this.sky.nightMix || 0,
         particleScale: this.tierName === 'low' ? 0.55 : this.tierName === 'medium' ? 0.8 : 1,
+      });
+    }
+    // the glowcap grove: the caps' own light, the spore air, the draughts
+    if (this.mushrooms) {
+      this.mushrooms.updraftHere = this.player.updraftLift || 0;
+      this.mushrooms.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, playerSpeed: this.player.speed || 0,
+        night: this.sky.nightMix || 0, sunColor: this.sky.sun.color, tier: this.tierName,
+      });
+    }
+    if (this.updraft) {
+      this.updraft.update(dt, {
+        camera: this.camera, night: this.sky.nightMix || 0, lift: this.player.updraftLift || 0,
       });
     }
     this.grass.setLighting({
@@ -1244,6 +1296,29 @@ class Game {
     const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
     this.storm = (this.storm || 0) + (wantStorm - (this.storm || 0)) * Math.min(1, dt * 0.6);
     if (this.ui.setStorm) this.ui.setStorm(this.storm);
+  }
+
+  // the grove taking hold of the mage: the first draught says what it does, and
+  // under the wings the air is heard as well as felt
+  updateGroveHints(dt) {
+    const lift = this.player.updraftLift || 0;
+    const inside = lift > 1.5;
+    if (inside && !this._inUpdraft) {
+      this._inUpdraft = true;
+      this._updraftWind = 0.2;
+      if (this.player.glideDeployed) sfx.wind(1.0);
+      else if (this.player.glideUnlocked) this.ui.hint(t('mushroom.updraft.enter'), 3000);
+      else this.ui.hint(t('mushroom.updraft.locked'), 3800);
+    } else if (!inside) {
+      this._inUpdraft = false;
+    }
+    if (inside && this.player.glideDeployed) {
+      this._updraftWind = (this._updraftWind || 0) - dt;
+      if (this._updraftWind <= 0) {
+        this._updraftWind = 1.35;
+        sfx.wind(this.player.vel.y > 4 ? 0.85 : 0.45);
+      }
+    }
   }
 
   // the wood taking fire: a word the first time it catches and the first time
@@ -1483,6 +1558,12 @@ window.__magic = {
     npc: !!game.npc,
     region: game.region,
     canopyHere: +((game.canopyHere || 0)).toFixed(3),
+    grove: game.mushrooms ? game.mushrooms.snapshot() : null,
+    updraft: game.updraft ? game.updraft.snapshot() : null,
+    platform: game.player && game.player.onPlatform ? {
+      x: +game.player.onPlatform.x.toFixed(1), y: +game.player.onPlatform.y.toFixed(1),
+    } : null,
+    updraftLift: +(game.player ? game.player.updraftLift || 0 : 0).toFixed(2),
     forest: game.scatter ? {
       trees: game.scatter.counts.trees, forestTrees: game.scatter.counts.forestTrees,
       giants: game.scatter.counts.giants, canopy: game.scatter.counts.canopy,
@@ -1999,6 +2080,63 @@ window.__magic = {
     return game.wildfire.snapshot();
   },
   THREE,
+  // ------------------------------------------------ the glowcap grove
+  grove: () => (game.mushrooms ? {
+    ...game.mushrooms.snapshot(),
+    region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    found: game.map ? [...game.map.found] : [],
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+  } : null),
+  // a spell's ring through the spore air, without the rest of the frame
+  groveWave: (x, z, power = 1.5) => {
+    if (!game.mushrooms) return 0;
+    const px = x === undefined ? game.player.pos.x : x;
+    const pz = z === undefined ? game.player.pos.z : z;
+    game.mushrooms.wave(new THREE.Vector3(px, game.field.sample(px, pz) + 1, pz), power);
+    return game.mushrooms.waves.length;
+  },
+  liftAt: (x, y, z) => (game.mushrooms ? +game.mushrooms.liftAt(x, y, z).toFixed(2) : 0),
+  // step the mage through the grove's air: the lift is refreshed every frame, the
+  // way the frame loop does it, so a climb can be measured
+  groveSim: (o = {}) => {
+    const p = game.player, dt = 1 / 60;
+    const inp = {
+      move: { x: o.x || 0, z: o.z || 0 }, sprint: !!o.sprint,
+      jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false, slidePressed: false,
+    };
+    if (o.at) {
+      const gy = o.y !== undefined ? o.y : game.field.sample(o.at[0], o.at[1]);
+      p.pos.set(o.at[0], gy + 0.1, o.at[1]);
+      p.vel.set(0, 0, 0);
+      p.onGround = true;
+    }
+    if (o.unlock) p.glideUnlocked = true;
+    if (o.glide) { p.glideUnlocked = true; p.deployGlide(); p.vel.y = Math.max(p.vel.y, 0.5); p.onGround = false; }
+    const keepAir = !!o.keepAir;
+    const n = o.frames || 120;
+    const marks = [];
+    const y0 = p.pos.y;
+    let best = y0;
+    for (let i = 0; i < n; i++) {
+      if (keepAir && i === 0) { /* the caller placed him: do not snap him to the ground */ }
+      p.updraftLift = game.mushrooms ? game.mushrooms.liftAt(p.pos.x, p.pos.y + 0.7, p.pos.z) : 0;
+      const col = game.mushrooms ? game.mushrooms.columnAt(p.pos.x, p.pos.y + 0.7, p.pos.z) : null;
+      p.updraftAxis = col ? { x: col.x, z: col.z } : null;
+      inp.jumpPressed = !!(o.jump && i === (o.jumpAt || 0));
+      p.update(dt, inp, game.camRig);
+      best = Math.max(best, p.pos.y);
+      if (i % 30 === 29) marks.push(+p.pos.y.toFixed(2));
+    }
+    return {
+      from: +y0.toFixed(2), to: +p.pos.y.toFixed(2), rise: +(p.pos.y - y0).toFixed(2),
+      best: +best.toFixed(2), marks, glide: p.glideDeployed, onGround: p.onGround,
+      lift: +(p.updraftLift || 0).toFixed(2), onPlatform: !!p.onPlatform,
+      velY: +p.vel.y.toFixed(2), pos: p.pos.toArray().map((v) => +v.toFixed(2)),
+    };
+  },
   // deterministic pose harness: step the animation with a chosen input
   anim: (o = {}) => {
     const p = game.player, dt = 1 / 60;
