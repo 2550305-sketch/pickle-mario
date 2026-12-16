@@ -99,6 +99,7 @@ export class UI {
       hurtDir: document.getElementById('hurtDir'),
       reticle: document.getElementById('reticle'),
       downVeil: document.getElementById('downVeil'),
+      caveVeil: document.getElementById('caveVeil'),
       toast: document.getElementById('toast'),
       glide: document.getElementById('spellGlide'),
       langSeg: document.getElementById('langSeg'),
@@ -789,6 +790,13 @@ export class UI {
   veil(on) {
     if (!this.el.downVeil) return;
     this.el.downVeil.classList.toggle('on', !!on);
+  }
+
+  // stepping through the rock: a black breath over the screen, 0 = clear
+  caveFade(v) {
+    const el = this.el.caveVeil;
+    if (!el) return;
+    el.style.opacity = String(Math.max(0, Math.min(1, Number(v) || 0)));
   }
 
   progress(pct, label) {

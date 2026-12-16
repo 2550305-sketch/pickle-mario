@@ -47,6 +47,12 @@ export const LANDMARKS = [
     x: 690, z: 150, r: 30, icon: 'oasis',
     shot: { dir: 2.35, orbit: 0.22, dist: 44, height: 13, lookY: 2.8, sweep: 0.20, drift: 0.12 },
   },
+  // the depth under the frost cave's throat. Only reached on foot from inside,
+  // so it never fires from the surface: r 0 and no straight-line discovery.
+  {
+    id: 'crystalcave', key: 'crystalcave', name: '수정 동굴', sub: '잿불이 가장 오래 잠들어 있던 깊이',
+    x: -312, z: -372, r: 0, icon: 'crystal', hidden: true,
+  },
 ];
 
 function stoneMat(color = 0x6d6a63) {

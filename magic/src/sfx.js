@@ -161,8 +161,7 @@ export const sfx = {
     } catch (e) { /* ignore */ }
   },
   // a pick into ore: stone ring, a metallic clink on iron, a clear chime on crystal
-  mine(kind = 'iron', how = 'hand') {
-    try {
+  mine(kind = 'iron', how = 'hand') {    try {
       const g = how === 'hand' ? 1 : 0.8;
       noise(1350 + Math.random() * 400, 2.6, 0.14 * g, 0.002, 0.07);
       tone(210, 92, 0.16 * g, 0.003, 0.13, 'triangle');
@@ -174,6 +173,48 @@ export const sfx = {
         tone(760, 520, 0.09 * g, 0.003, 0.16, 'triangle');
         noise(900, 1.8, 0.09 * g, 0.002, 0.10);
       }
+    } catch (e) { /* ignore */ }
+  },
+  // a boot on wet cavern stone: a scuff with grit, and a low body under it
+  step(power = 1, depth = 0) {
+    try {
+      const g = 0.55 + 0.45 * power;
+      noise(880 + Math.random() * 420, 1.1, 0.085 * g, 0.003, 0.10);
+      noise(300 + Math.random() * 120, 0.7, 0.05 * g, 0.004, 0.14);
+      tone(120, 62, 0.10 * g, 0.004, 0.12, 'sine');
+      if (Math.random() < 0.4 + depth * 0.3) noise(4200 + Math.random() * 1600, 5.0, 0.018 * g, 0.002, 0.05);
+    } catch (e) { /* ignore */ }
+  },
+  // water finding its way down the rock: one drop, far off, and its answer
+  drip(depth = 0) {
+    try {
+      const g = 0.5 + 0.5 * Math.min(1, depth);
+      tone(1500 + Math.random() * 700, 760, 0.030 * g, 0.004, 0.22, 'sine');
+      setTimeout(() => {
+        try { tone(1180 + Math.random() * 420, 620, 0.016 * g, 0.004, 0.30, 'sine'); } catch (e) { /* ignore */ }
+      }, 90 + Math.random() * 160);
+      noise(5200, 6.0, 0.010 * g, 0.002, 0.08);
+    } catch (e) { /* ignore */ }
+  },
+  // passing through the throat of the cave: the rock swallows the air
+  caveIn(power = 1) {
+    try {
+      noise(180 + Math.random() * 60, 0.6, 0.20 * power, 0.18, 1.25);
+      noise(560, 0.9, 0.08 * power, 0.22, 1.05);
+      tone(72, 38, 0.20 * power, 0.20, 1.35, 'sine');
+      tone(140, 88, 0.06 * power, 0.26, 1.10, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // a glowing crystal broken from the wall: a cool glassy ring that hangs in the air
+  caveCrystal(how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.85;
+      noise(2100 + Math.random() * 500, 3.0, 0.11 * g, 0.002, 0.06);
+      tone(320, 150, 0.12 * g, 0.003, 0.12, 'triangle');
+      tone(1174, 1568, 0.075 * g, 0.008, 0.55, 'sine');
+      setTimeout(() => { try { tone(1568, 2093, 0.05 * g, 0.01, 0.62, 'sine'); } catch (e) { /* ignore */ } }, 130);
+      setTimeout(() => { try { tone(2349, 2637, 0.028 * g, 0.012, 0.70, 'sine'); } catch (e) { /* ignore */ } }, 280);
+      noise(6200, 5.0, 0.035 * g, 0.003, 0.20);
     } catch (e) { /* ignore */ }
   },
 };

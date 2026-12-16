@@ -37,10 +37,11 @@ import { MushroomGrove, groveWeight, GROVE } from './mushroom.js';
 import { GreatTree, greattreeWeight, GREAT as GREAT_TREE } from './greattree.js';
 import { FrostRidge, mountainWeight, MOUNTAIN } from './mountain.js';
 import { DesertWastes, desertWeight, DESERT, OASIS } from './desert.js';
+import { CrystalCavern, CAVE } from './cave.js';
 import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
-import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes } from './audio.js';
+import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
 
 const TIERS = {
   low: {
@@ -169,7 +170,7 @@ class Game {
     this.coins = 0;
     this.shards = 0;
     // the frost ridge's ore and the dunes' sun crystal: stock for the days of building (M3)
-    this.materials = { iron: 0, frost: 0, sun: 0 };
+    this.materials = { iron: 0, frost: 0, sun: 0, crystal: 0 };
     this.hitstop = 0;
     this.dynLevel = 0;
     this.dynCooldown = 0;
@@ -328,6 +329,19 @@ class Game {
     this.desert.onStormEnd = () => this.onStormEnd();
     this.desert.onStormGust = (lvl) => sfx.sandGust(lvl);
 
+    // the crystal cavern under the frost cave's throat: one shell of rock, the
+    // seams of light in it and the long echo behind every step
+    ui.progress(0.7497, '동굴의 어둠을 빚는 중…');
+    await nextFrame();
+    this.cave = new CrystalCavern(this.scene, field, this.tierName, this.roads);
+    this.cave.onSpark = (x, y, z, n, heat) => this.spark(x, y, z, n, heat);
+    this.cave.onDust = (x, y, z, n) => this.dust(x, y, z, n);
+    this.cave.onHarvest = (node, how) => this.onHarvestCrystal(node, how);
+    this.cave.onEnter = () => this.onCaveEnter();
+    this.cave.onLeave = () => this.onCaveLeave();
+    this.cave.onFall = () => this.ui.hint(t('cave.fall'), 3400);
+    this.cave.onSettled = () => this.onCaveSettled();
+
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
     this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
@@ -356,7 +370,14 @@ class Game {
       ...(this.greattree ? this.greattree.platforms : []),
     ];
     this.player.blockers = this.greattree ? this.greattree.blockers : null;
+    // the cavern floor is its own rock, read straight from the tunnel centreline
+    this.player.groundOverride = (x, z) => (this.cave ? this.cave.groundOverride(x, z) : null);
     this.camRig = new ThirdPersonCamera(this.camera, field);
+    // the boom follows the cavern floor while the mage is under the rock, not the land above it
+    this.camRig.groundAt = (x, z) => {
+      const o = this.cave ? this.cave.groundOverride(x, z) : null;
+      return typeof o === 'number' ? o : field.sample(x, z);
+    };
     this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
     // fire that leaves the spell and takes the wood with it
@@ -382,6 +403,8 @@ class Game {
       if (this.mountain) this.mountain.blast(pos, big);
       // in the dunes a burst breaks sun crystal out of the rock
       if (this.desert) this.desert.blast(pos, big);
+      // under the rock the blast shatters the seams of the cavern
+      if (this.cave) this.cave.blast(pos, big);
       // a spell inside the grove sends a ring through the spore air
       if (this.mushrooms) {
         this.mushrooms.wave(pos, big ? 1.7 : 1.0);
@@ -398,6 +421,7 @@ class Game {
     // a fireball or meteor that meets a body bursts there, not behind it
     this.magic.onProjectileHit = (p) => (this.mountain ? this.mountain.onProjectileHit(p) : null)
       || (this.desert ? this.desert.onProjectileHit(p) : null)
+      || (this.cave ? this.cave.onProjectileHit(p) : null)
       || (this.prologue && this.prologue.onProjectileHit(p))
       || (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
@@ -1092,9 +1116,64 @@ class Game {
     this.hitstop = Math.max(this.hitstop, 0.028);
   }
 
+  // ---------------------------------------------------------------- the crystal cavern
+  // a seam broken out of the cavern wall: building stock (materials.crystal), coin
+  // and one ashen shard
+  onHarvestCrystal(node, how = 'hand') {
+    const ore = node.amount || 1;
+    this.materials.crystal += ore;
+    const coins = 6 + ore * 3;
+    this.coins += coins;
+    this.shards += 1;
+    this.ui.setPurse(this.coins, this.shards);
+    this.ui.showToast(t('cave.crystal.name'), t('cave.crystal.toast', { ore, coins }), 2800);
+    if (this.camRig) this.camRig.addShake(0.14);
+    this.hitstop = Math.max(this.hitstop, 0.03);
+  }
+
+  onCaveEnter() {
+    if (this.ui.setStorm) this.ui.setStorm(0);
+    this.storm = 0;
+  }
+
+  onCaveLeave() {
+    if (this.camRig) this.camRig.trait = null;
+    setCaveEcho(0);
+    this._echoSet = 0;
+  }
+
+  // the fade has cleared: the first time inside, the place is named
+  onCaveSettled() {
+    if (!this.cave || !this.cave.inside) return;
+    if (!this.map || this.map.found.has('crystalcave')) return;
+    this.playCaveDiscovery();
+  }
+
+  // the cavern's own place-card: a shot down the passage from inside the rock,
+  // then the parchment opens and inks the survey into it
+  playCaveDiscovery() {
+    if (!this.cave || !this.map || !this.cinematic) return false;
+    if (this.map.found.has('crystalcave')) return false;
+    const id = 'crystalcave';
+    this.map.discover(id, true);
+    const name = t('landmark.crystalcave.name');
+    const sub = t('landmark.crystalcave.sub');
+    this.map.explore(this.cave.heart.x, this.cave.heart.z, 150);
+    const cin = this.cinematic;
+    const finish = () => {
+      cin.end();
+      this.cave.firstSeen = true;
+      this.ui.showToast(name, t('landmark.discovered', { name }), 3800);
+    };
+    cin.begin({ shot: this.cave.buildShot(), duration: 4.9 });
+    cin.scene = { kind: 'discovery', id, lm: { id, x: this.cave.heart.x, z: this.cave.heart.z }, name, sub, finish };
+    cin.phase = 0;
+    cin._finish = finish;
+    return true;
+  }
+
   // heat past the threshold: the legs and the staff slow, the sun burns
-  onOverheat() {
-    this.ui.hint(t('desert.heat.over'), 5600);
+  onOverheat() {    this.ui.hint(t('desert.heat.over'), 5600);
     if (this.camRig) this.camRig.addShake(0.10);
     sfx.hurt();
   }
@@ -1186,8 +1265,11 @@ class Game {
       : false;
     const vein = this.mountain && !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
     const crystal = this.desert && !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
+    const gem = this.cave && this.cave.inside ? this.cave.nearestCrystal(this.player.pos, 3.8) : null;
+    const door = this.cave && !this.cave.inside && this.started ? this.cave.portalNear(this.player.pos, 4.4) : false;
+    const wayOut = this.cave && this.cave.inside ? this.cave.atExit(this.player.pos) : false;
     if (this.npc) {
-      this.npc.suppressPrompt = !!((rune || vein || crystal) && !npcNear);
+      this.npc.suppressPrompt = !!((rune || vein || crystal || gem || door || wayOut) && !npcNear);
       this.npc.update(dt, this.player, this.ui, this.camRig);
     }
     if (this.ui.dialogOpen || (this.cinematic && this.cinematic.active)) return;
@@ -1214,6 +1296,22 @@ class Game {
         this.ui.hint(t('desert.crystal.hint'), 4600);
       }
       this.ui.showPrompt(t('desert.crystal.prompt', { name: t('desert.crystal.name') }), t('desert.crystal.button'));
+      return;
+    }
+    if (gem) {
+      if (!this._caveGemHinted) {
+        this._caveGemHinted = true;
+        this.ui.hint(t('cave.crystal.hint'), 4800);
+      }
+      this.ui.showPrompt(t('cave.crystal.prompt', { name: t('cave.crystal.name') }), t('cave.crystal.button'));
+      return;
+    }
+    if (wayOut) {
+      this.ui.showPrompt(t('cave.exit.prompt'), t('cave.exit.button'));
+      return;
+    }
+    if (door) {
+      this.ui.showPrompt(t('cave.enter.prompt'), t('cave.enter.button'));
     }
   }
 
@@ -1247,6 +1345,17 @@ class Game {
         : false;
       const crystal = !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
       if (crystal) { this.desert.harvestCrystal(crystal, 'hand'); return; }
+    }
+    // down in the rock: a seam under the staff cracks open, the doorway lets him out
+    if (this.cave) {
+      if (this.cave.inside) {
+        const gem = this.cave.nearestCrystal(this.player.pos, 3.8);
+        if (gem) { this.cave.harvestCrystal(gem, 'hand'); return; }
+        if (this.cave.atExit(this.player.pos)) { this.cave.beginLeave(this); return; }
+      } else if (this.cave.portalNear(this.player.pos, 4.4)) {
+        this.cave.beginEnter(this);
+        return;
+      }
     }
     this.talkToNPC();
   }
@@ -1327,6 +1436,8 @@ class Game {
     }
     this.sky.setTimeOfDay(this.timeOfDay);
     this.sky.tickFog(this.renderer);
+    // under the rock the sun and the sky are shut out of every surface above
+    if (this.cave) this.cave.applyOcclusion(this.sky);
     if (this.water) this.water.uniforms.uFogColor.value.copy(this.sky.fogColor);
     this.atmos.update({
       timeOfDay: this.timeOfDay,
@@ -1362,6 +1473,28 @@ class Game {
       this.player.windDrift = push > 0.02 ? { x: wind.dir.x * push, z: wind.dir.y * push } : null;
       this.player.overheat = this.desert.overheated;
     }
+    // the crystal cavern: the throat, the dark, the seams, the echo behind it all
+    if (this.cave) {
+      this.cave.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, player: this.player,
+        game: this, tier: this.tierName,
+        active: !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown,
+      });
+      if (this.cave.inside && !paused && !this.playerDown) this.cave.stepDistance(this.player, dt);
+      const echoWant = this.cave.audioDepth();
+      if (Math.abs((this._echoSet === undefined ? -1 : this._echoSet) - echoWant) > 0.02) {
+        this._echoSet = echoWant;
+        setCaveEcho(echoWant);
+      }
+      if (this.cave.inside) this.cave.echo = echoWant;
+      else this.cave.echo = 0;
+      // the rock takes him the moment he steps into the throat, and gives him back
+      // at the doorway he came in by
+      if (this.started && !this.playerDown && !(this.cinematic && this.cinematic.active) && !this.cave.transition) {
+        if (!this.cave.inside && this.cave.atThroat(this.player.pos)) this.cave.beginEnter(this);
+        else if (this.cave.inside && this.cave.atExit(this.player.pos)) this.cave.beginLeave(this);
+      }
+    }
     this.updateRoadHint(dt);
     // the rising air of the grove and the World Tree sanctuary: the wings read
     // this number this frame
@@ -1392,6 +1525,12 @@ class Game {
     this.applyViewVisibility();
     if (!paused && !this.playerDown) this.player.update(dt, this.input, this.camRig);
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
+    // the rock closes on him the moment he has moved, not a frame later
+    if (this.cave && this.cave.inside && !paused && !this.playerDown) this.cave._constrain(this.player, dt);
+    // and it does not let the camera out of it either
+    if (this.cave && this.cave.inside && this.camRig.modeBlend < 0.5 && !this.cinematicLock) {
+      this.cave.clampCamera(this.camera, this.player);
+    }
     if (this.fpHands && !this.freezeCam) this.fpHands.update(dt, this.camRig, this.input);
 
     this.handleCameraInput();
@@ -1539,16 +1678,21 @@ class Game {
     this.regionTimer = (this.regionTimer || 0) - dt;
     if (this.regionTimer > 0) return;
     this.regionTimer = 0.4;
-    const r = regionAt(this.player.pos.x, this.player.pos.z);
+    const inCave = !!(this.cave && this.cave.inside);
+    const r = inCave ? TRAITS.cave : regionAt(this.player.pos.x, this.player.pos.z);
     this.camRig.trait = r;
     // how deep into the frost ridge the mage stands: cold haze, snow and the score
-    this.mountainChill = mountainWeight(this.player.pos.x, this.player.pos.z);
+    this.mountainChill = inCave ? 0 : mountainWeight(this.player.pos.x, this.player.pos.z);
     if (this.region !== r.key) {
       this.region = r.key;
       this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
       if (r.key === 'desert' && !this._desertHinted && this.started) {
         this._desertHinted = true;
         this.ui.hint(t('desert.heat.first'), 5200);
+      }
+      if (r.key === 'cave' && !this._caveHinted && this.started) {
+        this._caveHinted = true;
+        this.ui.hint(t('cave.first'), 5600);
       }
     }
   }
@@ -1874,6 +2018,7 @@ window.__magic = {
     tree: game.greattree ? game.greattree.snapshot() : null,
     mountain: game.mountain ? game.mountain.snapshot() : null,
     desert: game.desert ? game.desert.snapshot() : null,
+    cave: game.cave ? game.cave.snapshot() : null,
     storm: +(game.storm || 0).toFixed(2),
     materials: game.materials ? { ...game.materials } : null,
     stamina: game.player ? +game.player.stamina.toFixed(2) : null,
@@ -1945,6 +2090,37 @@ window.__magic = {
     return { kind, t, vis: g.fpHands.root.visible };
   },
   drawOnce: () => { game.renderFrame(); return true; },
+  // run the real frame path a few times without waiting for the browser's clock,
+  // then hold: a verification shot of a fully updated world
+  settle: (n = 10) => {
+    game.holdFrame = false;
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) game.frame(t0 + i * 16.7);
+    game.holdFrame = true;
+    return game.frames;
+  },
+  resume: () => { game.holdFrame = false; return true; },
+  // bring the chase camera onto the mage at once (teleports, verification shots)
+  snapCam: (n = 6) => {
+    const T = window.__magic.THREE;
+    const idle = {
+      move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false,
+      lookDelta: new T.Vector2(), looking: false, slidePressed: false,
+    };
+    for (let i = 0; i < n; i++) {
+      // the body has to follow the teleport too, not just the eye
+      game.player.update(1 / 60, idle, game.camRig);
+      if (game.cave) {
+        game.cave.update(1 / 60, {
+          camera: game.camera, playerPos: game.player.pos, player: game.player,
+          game, tier: game.tierName, active: true,
+        });
+      }
+      game.camRig.update(1 / 60, game.player, { lookDelta: new T.Vector2(), lookSensitivity: 1 });
+    }
+    if (game.cave && game.cave.inside) game.cave.clampCamera(game.camera, game.player);
+    return game.camera.position.toArray().map((v) => +v.toFixed(2));
+  },
   // draw one frame from the cutscene's composed camera, without advancing time
   renderCinema: () => {
     if (game.camOverride) {
@@ -2587,6 +2763,133 @@ window.__magic = {
       game.ui.setHeat(game.desert.heat, game.region === 'desert' || game.desert.heat > 0.02 || game.storm > 0.05, game.desert.overheated);
     }
     return window.__magic.desert();
+  },
+  // ------------------------------------------------ the crystal cavern
+  cave: () => (game.cave ? {
+    ...game.cave.snapshot(),
+    materials: { ...game.materials },
+    coins: game.coins, shards: game.shards, hp: game.hp,
+    region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    found: game.map ? [...game.map.found] : [],
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+    veil: (game.ui.el.caveVeil || {}).style ? game.ui.el.caveVeil.style.opacity : null,
+    sunIntensity: +(game.sky.sun.intensity || 0).toFixed(3),
+    hemiIntensity: +(game.sky.hemi.intensity || 0).toFixed(3),
+    echoBus: caveEcho(),
+    player: game.player ? {
+      x: +game.player.pos.x.toFixed(2), y: +game.player.pos.y.toFixed(2), z: +game.player.pos.z.toFixed(2),
+      onGround: game.player.onGround, yaw: +game.player.yaw.toFixed(2),
+    } : null,
+    camera: { x: +game.camera.position.x.toFixed(2), y: +game.camera.position.y.toFixed(2), z: +game.camera.position.z.toFixed(2) },
+  } : null),
+  caveEnter: (s) => { if (!game.cave) return null; game.cave.enter(game, { s }); game.updateRegion(1); return window.__magic.cave(); },
+  caveLeave: () => { if (!game.cave) return null; game.cave.leave(game); game.updateRegion(1); return window.__magic.cave(); },
+  caveDiscover: () => (game.playCaveDiscovery ? game.playCaveDiscovery() : false),
+  caveFade: () => (game.cave && game.cave.transition ? { ...game.cave.transition, t: +game.cave.transition.t.toFixed(2) } : null),
+  caveGo: (i = 0) => {
+    if (!game.cave) return null;
+    const c = game.cave;
+    if (!c.inside) c.enter(game);
+    const v = c.crystals[i];
+    if (!v) return null;
+    const q = c.nearest(v.x, v.z);
+    const x = v.x - q.rx * Math.min(1.9, q.w * 0.35), z = v.z - q.rz * Math.min(1.9, q.w * 0.35);
+    const y = c.groundOverride(x, z);
+    game.player.pos.set(x, y + 0.1, z);
+    game.player.vel.set(0, 0, 0); game.player.onGround = true;
+    const dx = v.x - x, dz = v.z - z;
+    game.player.yaw = Math.atan2(dx, dz);
+    if (game.camRig) {
+      game.camRig.yaw = game.player.yaw + Math.PI;
+      game.camRig.pitch = 0.14;
+      game.camRig.target.set(x, y + 1.46, z);
+      game.camRig._smoothPos.set(x + Math.sin(game.camRig.yaw) * 3.2, y + 2.2, z + Math.cos(game.camRig.yaw) * 3.2);
+    }
+    game.updateRegion(1);
+    return { i: v.id, x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), mined: v.mined, amount: v.amount, fam: v.fam };
+  },
+  caveAt: (s = 0, lat = 0) => {
+    if (!game.cave) return null;
+    const c = game.cave;
+    if (!c.inside) c.enter(game);
+    const a = c.at(s, lat, 0);
+    const y = c.groundOverride(a.x, a.z);
+    const fy = typeof y === 'number' ? y : a.y;
+    game.player.pos.set(a.x, fy + 0.1, a.z);
+    game.player.vel.set(0, 0, 0); game.player.onGround = true;
+    const f = c.at(Math.min(c.length - 0.5, s + 4), 0, 0);
+    game.player.yaw = Math.atan2(f.x - a.x, f.z - a.z);
+    if (game.camRig) {
+      game.camRig.yaw = game.player.yaw + Math.PI;
+      game.camRig.target.set(a.x, fy + 1.46, a.z);
+      game.camRig._smoothPos.set(a.x + Math.sin(game.camRig.yaw) * 3.0, fy + 2.3, a.z + Math.cos(game.camRig.yaw) * 3.0);
+    }
+    game.updateRegion(1);
+    return { s, x: +a.x.toFixed(1), y: +fy.toFixed(2), z: +a.z.toFixed(1), floor: +fy.toFixed(2), ceil: +(c.ceilingAt(a.x, a.z) || 0).toFixed(2) };
+  },
+  caveLook: (s = 0, lat = 0, lookS = 20) => {
+    if (!game.cave) return null;
+    const c = game.cave;
+    const a = c.at(s, lat, 0);
+    const b = c.at(Math.min(c.length - 0.5, s + lookS), 0, 0);
+    // the mage faces down the passage, the boom stays behind his shoulders
+    game.player.yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.1;
+    return { yaw: +game.camRig.yaw.toFixed(2) };
+  },
+  caveHarvest: (i = 0) => {
+    if (!game.cave) return null;
+    const v = game.cave.crystals[i];
+    if (!v) return null;
+    const ok = game.cave.harvestCrystal(v, 'hand');
+    return { ok, materials: { ...game.materials }, coins: game.coins, shards: game.shards };
+  },
+  // advance only the cavern model (mist, drips, lights) without drawing a frame
+  caveStep: (sec = 1, opts = {}) => {
+    if (!game.cave) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      game.cave.update(1 / 30, {
+        camera: game.camera, playerPos: game.player.pos, player: game.player,
+        game: opts.transition ? game : null, tier: game.tierName, active: opts.active !== false,
+      });
+      game.cave.applyOcclusion(game.sky);
+      game.time += 1 / 30;
+    }
+    return window.__magic.cave();
+  },
+  caveSim: (o = {}) => {
+    const g = game, p = g.player, dt = 1 / 60, T = window.__magic.THREE;
+    if (!g.cave) return null;
+    if (!g.cave.inside) g.cave.enter(g);
+    if (o.at !== undefined) window.__magic.caveAt(o.at, o.lat || 0);
+    if (o.yaw !== undefined) g.camRig.yaw = o.yaw;
+    const inp = { move: { x: o.x || 0, z: o.z || 0 }, sprint: !!o.sprint, jumpPressed: false, jumpHeld: false,
+      lookDelta: new T.Vector2(), looking: false, slidePressed: false };
+    const frames = o.frames || 120;
+    let maxSpeed = 0, stuck = 0, minY = 999, maxY = -999, fell = 0;
+    const prev = p.pos.clone();
+    for (let i = 0; i < frames; i++) {
+      if (o.turn) g.camRig.yaw = o.yaw !== undefined ? o.yaw : g.camRig.yaw;
+      const r = g.cave.inside ? { key: 'cave' } : null;
+      g.camRig.trait = r; g.region = 'cave';
+      g.camRig.update(dt, p, { lookDelta: new T.Vector2(), lookSensitivity: 1 });
+      p.update(dt, inp, g.camRig);
+      g.cave._constrain(p, dt);
+      g.cave.update(dt, { camera: g.camera, playerPos: p.pos, player: p, game: g, tier: g.tierName, active: true });
+      g.time += dt;
+      if (i > 10) maxSpeed = Math.max(maxSpeed, p.speed);
+      minY = Math.min(minY, p.pos.y); maxY = Math.max(maxY, p.pos.y);
+      if (i % 30 === 0) { if (p.pos.distanceTo(prev) < 0.3) stuck++; else stuck = 0; prev.copy(p.pos); }
+    }
+    fell = g.cave.state.fell;
+    return { pos: p.pos.toArray().map((v) => +v.toFixed(2)), speed: +p.speed.toFixed(2), maxSpeed: +maxSpeed.toFixed(2),
+      minY: +minY.toFixed(2), maxY: +maxY.toFixed(2), onGround: p.onGround, inside: g.cave.inside,
+      fell, stuck, region: g.region, echo: g.cave.echo };
   },
   // ------------------------------------------------ the glowcap grove
   grove: () => (game.mushrooms ? {

@@ -8,6 +8,9 @@ let master = null;
 let sfxGain = null;
 let musicGain = null;
 let roomIn = null;       // the music's send into the room
+let caveIn = null;       // the effects' send into the cavern's long tail
+let caveOut = null;
+let caveLevel = 0;       // 0 outside, 1 deep under the rock
 let analyser = null;     // a meter on the music bus, never heard
 let noise = null;
 let dead = false;
@@ -60,6 +63,43 @@ export function audioCtx() {
     pre.connect(room);
     room.connect(tone);
     tone.connect(musicGain);
+
+    // the cavern: the effects bus taps into a much longer, darker tail plus two
+    // discrete slap-backs off the far walls, so a footstep comes back to you
+    caveIn = ctx.createGain();
+    caveIn.gain.value = caveLevel * 0.95;
+    sfxGain.connect(caveIn);
+    const cPre = ctx.createDelay(0.2);
+    cPre.delayTime.value = 0.036;
+    const caveRoom = ctx.createConvolver();
+    caveRoom.buffer = impulse(4.6, 1.55);
+    const caveTone = ctx.createBiquadFilter();
+    caveTone.type = 'lowpass';
+    caveTone.frequency.value = 2300;
+    caveTone.Q.value = 0.5;
+    const cOut = ctx.createGain();
+    cOut.gain.value = 0.85;
+    caveIn.connect(cPre);
+    cPre.connect(caveRoom);
+    caveRoom.connect(caveTone);
+    caveTone.connect(cOut);
+    // two slap-backs: the near wall and the far one, each fed back once more
+    for (const [delay, fb, cut] of [[0.42, 0.30, 1800], [0.63, 0.20, 1200]]) {
+      const d = ctx.createDelay(1.5);
+      d.delayTime.value = delay;
+      const f = ctx.createGain();
+      f.gain.value = fb;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = cut;
+      caveIn.connect(d);
+      d.connect(lp);
+      lp.connect(cOut);
+      lp.connect(f);
+      f.connect(d);
+    }
+    cOut.connect(master);
+    caveOut = cOut;
 
     noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate);
     const d = noise.getChannelData(0);
@@ -114,7 +154,24 @@ export function silentSink() {
 export function sfxDest() { return sfxGain; }
 export function musicDest() { return musicGain; }
 export function roomDest() { return roomIn; }
+export function caveDest() { return caveIn; }
 export function noiseBuffer() { return noise; }
+
+// the cavern's echo: 0 = open air, 1 = deep under the rock. Ramped, not switched.
+export function setCaveEcho(v, tau = 0.8) {
+  caveLevel = Math.max(0, Math.min(1, Number(v) || 0));
+  if (!ctx || !caveIn) return caveLevel;
+  caveIn.gain.setTargetAtTime(caveLevel * 0.95, ctx.currentTime, tau);
+  return caveLevel;
+}
+
+export function caveEcho() {
+  return {
+    level: +caveLevel.toFixed(3),
+    gain: caveIn ? +caveIn.gain.value.toFixed(4) : 0,
+    out: caveOut ? +caveOut.gain.value.toFixed(3) : 0,
+  };
+}
 
 export function applyVolumes(tau = 0.05) {
   if (!ctx) return;
@@ -178,6 +235,7 @@ export function audioState() {
     duck: +duck.toFixed(3),
     musicGain: musicGain ? +musicGain.gain.value.toFixed(4) : 0,
     sfxGain: sfxGain ? +sfxGain.gain.value.toFixed(4) : 0,
+    cave: caveEcho(),
     level: +musicLevel().toFixed(4),
   };
 }

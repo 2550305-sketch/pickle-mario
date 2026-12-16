@@ -46,6 +46,20 @@ export class Player {
     this.updraftLift = 0;
     this.platforms = null;        // mushroom caps, root ramps and boughs the mage may stand on
     this.blockers = null;         // soft cylindrical blockers (the World Tree trunk)
+    // the rock floor of a place that is not the heightfield (the crystal cavern):
+    // returns a height, or null where the land above is still what he stands on
+    this.groundOverride = null;
+    // what the cape's hem keeps out of: the mage's own ground, not the surface
+    // 30 m above a cavern ceiling (a hem shoved up by the hill never comes down)
+    this.clothField = {
+      sample: (x, z) => {
+        if (this.groundOverride) {
+          const o = this.groundOverride(x, z);
+          if (typeof o === 'number') return o;
+        }
+        return this.field.sample(x, z);
+      },
+    };
     this.onPlatform = null;
     this.speed = 0;
     this.animTime = 0;
@@ -202,6 +216,10 @@ export class Player {
   // bough (a straight ramp segment with a rounded crown)
   groundAt(x, z, y) {
     let g = this.field.sample(x, z);
+    if (this.groundOverride) {
+      const o = this.groundOverride(x, z, y);
+      if (typeof o === 'number') g = o;
+    }
     const ps = this.platforms;
     if (ps && ps.length) {
       this.onPlatform = null;
@@ -393,7 +411,7 @@ export class Player {
     if (this.glideDeployed) air.y += 2.2 + Math.min(5.0, this.updraftLift * 0.35);
     const ctx = {
       air, heat, land,
-      field: this.field,
+      field: this.clothField || this.field,
       time: this.animTime,
       camera: camRig && camRig.camera ? camRig.camera : null,
     };
@@ -567,7 +585,7 @@ export class Player {
 
     const stepX = this.vel.x * dt, stepZ = this.vel.z * dt;
     const nextX = this.pos.x + stepX, nextZ = this.pos.z + stepZ;
-    const nextGround = field.sample(nextX, nextZ);
+    const nextGround = this.groundAt(nextX, nextZ, this.pos.y + 0.05);
     const rise = nextGround - groundY;
     const dist = Math.hypot(stepX, stepZ);
     if (!(this.onGround && dist > 0.0001 && rise > dist * 1.3 && rise > 0.25)) {
@@ -918,6 +936,9 @@ export class ThirdPersonCamera {
     this._firstPos = new THREE.Vector3();
     this._lookAt = new THREE.Vector3();
     this._smoothPos = new THREE.Vector3(WORLD.spawn.x, 8, WORLD.spawn.z + 6);
+    // what the boom is kept above: the land by default, or the rock floor of a
+    // place that is not the heightfield (the crystal cavern)
+    this.groundAt = null;
   }
 
   toggleMode() {
@@ -959,7 +980,8 @@ export class ThirdPersonCamera {
     const dir = new THREE.Vector3(Math.sin(this.yaw) * cy, sy, Math.cos(this.yaw) * cy);
     const thirdPos = this.target.clone().addScaledVector(dir, this.dist);
     // keep the boom out of the ground
-    const gh = this.field.sample(thirdPos.x, thirdPos.z) + (this.pitch < 0.1 ? 0.5 : 1.02);
+    const gy = this.groundAt ? this.groundAt(thirdPos.x, thirdPos.z) : this.field.sample(thirdPos.x, thirdPos.z);
+    const gh = gy + (this.pitch < 0.1 ? 0.5 : 1.02);
     if (thirdPos.y < gh) thirdPos.y = gh;
 
     // first person sits at the eyes, nudged toward the look direction

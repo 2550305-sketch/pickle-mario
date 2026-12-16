@@ -17,6 +17,8 @@ export const TRAITS = {
   // scree rolls down the cuts and ore glints in the rock
   mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 숨이 찬다 · 낙석 주의 · 광맥이 박혀 있다', speed: 0.95, fire: 0 },
   highland: { key: 'highland', name: '잿빛 고원', trait: '바람이 세고 발밑이 메말라 있다', speed: 0.94, fire: 0.4 },
+  // under the frost cave's throat: the sun is shut out and the staff is the lamp
+  cave: { key: 'cave', name: '수정 동굴', trait: '어둠이 시야를 삼키고 메아리가 적을 부른다', speed: 0.94, fire: 0.6 },
   canyon: { key: 'canyon', name: '재의 협곡', trait: '깎아지른 벽이 메아리를 되돌린다', speed: 0.88, fire: 0.2 },
 };
 

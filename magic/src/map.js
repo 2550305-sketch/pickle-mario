@@ -12,6 +12,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
 import { LANDMARKS } from './landmarks.js';
+import { CAVE_PLAN } from './cave.js';
 import { forestDensity } from './forest.js';
 import { GREAT } from './greattree.js';
 import { MOUNTAIN } from './mountain.js';
@@ -729,6 +730,23 @@ export class WorldMap {
     const toC = (x, zz) => this.screenOf(x, zz, v);
     const font = (size, weight = 600) => `${weight} ${Math.round(size * D)}px "Noto Serif KR", serif`;
 
+    // the cavern under the frost cave: its survey, drawn in damp ink once found
+    if (this.found.has('crystalcave')) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(46,38,52,0.80)';
+      ctx.lineWidth = 1.9 * D;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([3.4 * D, 3.0 * D]);
+      ctx.beginPath();
+      for (let i = 0; i < CAVE_PLAN.length; i++) {
+        const [px, py] = toC(CAVE_PLAN[i][0], CAVE_PLAN[i][1]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // discovered places: the ink ring and its icon, name and one line
     for (const lm of LANDMARKS) {
       if (!this.found.has(lm.id)) continue;
@@ -1010,6 +1028,17 @@ export class WorldMap {
       ctx.moveTo(-6.4 * D, -0.4 * D); ctx.quadraticCurveTo(-7.6 * D, -5.2 * D, -5.0 * D, -6.6 * D);
       ctx.moveTo(6.4 * D, -0.4 * D); ctx.quadraticCurveTo(7.6 * D, -5.2 * D, 5.0 * D, -6.6 * D);
       ctx.stroke();
+    } else if (icon === 'crystal') {
+      // a seam of crystal: a tall shard with two small ones leaning off it
+      ctx.beginPath();
+      ctx.moveTo(0, -7.4 * D); ctx.lineTo(3.1 * D, -0.6 * D); ctx.lineTo(0, 5.6 * D); ctx.lineTo(-3.1 * D, -0.6 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(4.4 * D, 3.2 * D); ctx.lineTo(6.4 * D, -0.4 * D); ctx.lineTo(5.6 * D, 5.2 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-4.4 * D, 3.0 * D); ctx.lineTo(-6.6 * D, 0.2 * D); ctx.lineTo(-5.4 * D, 5.4 * D);
+      ctx.closePath(); ctx.fill();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
   }
 

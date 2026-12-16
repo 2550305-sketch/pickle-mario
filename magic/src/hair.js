@@ -234,7 +234,38 @@ export class Hair {
     const steps = Math.min(2, Math.max(1, Math.round(dt / (1 / 60))));
     const h = Math.min(dt, 0.033) / steps;
 
+    // a jump of the head (stepping through the rock into the cavern, a cut, a
+    // teleport) is not velocity: the strands are laid back down on the skull
+    // instead of being dragged a hundred metres behind it
+    const headPos = _v.setFromMatrixPosition(mw);
+    if (!this._lastHead) this._lastHead = headPos.clone();
+    if (headPos.distanceToSquared(this._lastHead) > 2.25) {
+      for (const s of this.strands) {
+        for (let i = 0; i < s.pts.length; i++) {
+          s.pts[i].copy(s.restLocal[i]).applyMatrix4(mw);
+          s.prev[i].copy(s.pts[i]);
+        }
+      }
+    }
+    this._lastHead.copy(headPos);
+
     for (let step = 0; step < steps; step++) this.simulate(h, ctx);
+
+    // a hard bound on every segment: whatever the solver did, no strand can
+    // stretch into a line across the screen
+    for (const s of this.strands) {
+      const lim = s.segLen * 1.35;
+      for (let i = 1; i < s.pts.length; i++) {
+        const a = s.pts[i - 1], p = s.pts[i];
+        const dx = p.x - a.x, dy = p.y - a.y, dz = p.z - a.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d > lim) {
+          const k = lim / d;
+          p.set(a.x + dx * k, a.y + dy * k, a.z + dz * k);
+          s.prev[i].copy(p);
+        }
+      }
+    }
 
     this.writeGeometry(ctx);
   }

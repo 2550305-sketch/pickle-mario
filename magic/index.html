@@ -39,6 +39,9 @@
   #raidVeil::after{content:"";position:absolute;inset:0;
     background:radial-gradient(90% 70% at 50% 88%, rgba(255,120,40,.30), transparent 70%);
     mix-blend-mode:screen;}
+  /* the throat of the cave: a short black breath while he steps through the rock */
+  #caveVeil{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;background:#05060a;
+    transition:opacity .35s linear;}
 
   /* ------------ letterbox / cutscene ------------ */
   .letter{position:fixed;left:0;right:0;height:13.5vh;background:#05050a;z-index:70;pointer-events:none;
@@ -670,6 +673,7 @@
 <div id="hint" class="hidden"></div>
 <div id="storm"></div>
 <div id="raidVeil"></div>
+<div id="caveVeil"></div>
 <div id="flash"></div>
 <div id="dmgVignette"></div>
 <div id="hurtDir"><i></i></div>

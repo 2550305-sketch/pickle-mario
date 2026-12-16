@@ -587,6 +587,44 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------------------- under the rock
+  // the cavern: a sub drone you feel more than hear, bowed fifths with a long
+  // tail, a plucked figure that lands like water off a stalactite, and a flute
+  // that sounds as if it came from the next chamber. A frame drum keeps a slow
+  // heart under it; the tension is in how little there is.
+  cave: {
+    key: 'music.cave', bpm: 56, phrase: 8, wet: 0.82, out: 0.82,
+    chords: [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [45, 52, 57, 60]],
+    roots: [33, 31, 29, 28],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        // the rock itself: an octave-down drone, its fifth, and the chord hanging over it
+        bow(sess, this.roots[ci], time, barDur * 1.06, 0.058, { attack: 1.9, release: 2.1 });
+        bow(sess, this.roots[ci] + 12, time, barDur * 1.02, 0.020, { attack: 2.1, release: 2.2 });
+        bow(sess, this.roots[ci] + 19, time, barDur * 0.98, 0.012, { attack: 2.2, release: 2.2 });
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur * 0.96, 0.011, { attack: 1.6, release: 1.8 });
+        if (bar === 0 || bar === 4) timp(sess, 26, time, 0.034, 2.6);
+        if (bar === 6) timp(sess, 33, time, 0.018, 2.2);
+      }
+      // the dripping figure, and one high glass note that rings and dies
+      for (const [fs, m, gn] of FIG_CAVE[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      if (s === 12 && bar % 2 === 0) pluck(sess, 'lute', this.chords[ci][3] + 24, time, 0.030);
+      // the far flute, one breath every other bar, answered a beat later
+      for (const [fb, fs, m, bts] of FLUTE_CAVE) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.040);
+      }
+      // a slow heart: a frame drum on the one, a dry shaker on the off-beat
+      if (s === 0 && bar % 2 === 1) drum(sess, 'frame', time, 0.030);
+      if (s === 10) drum(sess, 'shaker', time, 0.009);
+      if (s === 14) drum(sess, 'shaker', time, 0.006);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -738,6 +776,25 @@ const FLUTE_DESERT = [
   [2, 8, 70, 3.4], [3, 6, 74, 2.6],
   [4, 0, 79, 3.0], [5, 8, 75, 3.2],
   [6, 4, 74, 3.6], [7, 0, 70, 4.0],
+];
+
+// under the rock: a slow drip of a figure that lands off the beat, and a flute
+// heard as if from the next chamber, answered by glass
+const FIG_CAVE = [
+  [[2, 57, 0.050], [9, 60, 0.040], [13, 64, 0.034]],
+  [[1, 57, 0.048], [7, 55, 0.038], [11, 60, 0.034], [15, 57, 0.028]],
+  [[3, 60, 0.046], [8, 64, 0.038], [14, 62, 0.030]],
+  [[0, 53, 0.050], [6, 57, 0.040], [10, 60, 0.036], [13, 55, 0.030]],
+  [[4, 57, 0.046], [9, 62, 0.038], [15, 60, 0.028]],
+  [[2, 55, 0.048], [7, 60, 0.038], [12, 64, 0.034]],
+  [[1, 60, 0.046], [6, 57, 0.038], [11, 52, 0.034], [14, 55, 0.028]],
+  [[3, 57, 0.048], [8, 55, 0.038], [13, 60, 0.032]],
+];
+const FLUTE_CAVE = [
+  [0, 4, 72, 3.6], [1, 10, 69, 3.0],
+  [2, 6, 67, 3.8], [3, 12, 72, 2.8],
+  [4, 2, 76, 3.4], [5, 9, 72, 3.2],
+  [6, 5, 67, 3.6], [7, 11, 64, 4.2],
 ];
 
 const ARP_REST = [
@@ -923,6 +980,8 @@ export class MusicDirector {
     }
     const p = g.player && g.player.pos;
     if (p) {
+      // under the rock the cavern owns the score, whatever stands above it
+      if (g.cave && g.cave.inside) return 'cave';
       // just been hit and someone is still close: the fight is not over
       if (g.time - (g.hurtAt ?? -99) < 6 && g.bandits) {
         for (const b of g.bandits.list) {
