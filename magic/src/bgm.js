@@ -16,6 +16,7 @@ import { t } from './i18n.js';
 import { forestDensity } from './forest.js';
 import { groveWeight } from './mushroom.js';
 import { greattreeWeight } from './greattree.js';
+import { mountainWeight } from './mountain.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -511,6 +512,43 @@ const THEMES = {
     },
   },
 
+  // ----------------------------------------------------------- on the frost ridge
+  // high, cold and wide: slow bowed fifths like a held breath, a low horn-like
+  // drone under them, a plucked figure that picks its way up stone steps and a
+  // lone flute carried off by the wind. A distant timpani marks the summit turns.
+  mountain: {
+    key: 'music.mountain', bpm: 68, phrase: 8, wet: 0.58, out: 0.88,
+    chords: [[50, 57, 62, 65], [46, 53, 58, 62], [43, 50, 55, 58], [45, 52, 57, 60]],
+    roots: [38, 34, 31, 33],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        // the cold open fifths: root, fifth, and an octave over it
+        bow(sess, this.roots[ci], time, barDur * 1.04, 0.052, { attack: 1.5, release: 1.7 });
+        bow(sess, this.roots[ci] + 7, time, barDur * 1.0, 0.030, { attack: 1.7, release: 1.8 });
+        bow(sess, this.roots[ci] + 12, time, barDur * 0.96, 0.018, { attack: 1.9, release: 2.0 });
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur * 0.92, 0.012, { attack: 1.1, release: 1.3 });
+        if (bar === 0) timp(sess, 38, time, 0.034, 2.2);
+        if (bar === 4) timp(sess, 43, time, 0.022, 2.0);
+      }
+      // the climb: a sparse plucked figure, a step at a time
+      for (const [fs, m, gn] of FIG_MOUNTAIN[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      // the lone flute, far off across the ridge
+      for (const [fb, fs, m, bts] of FLUTE_MOUNTAIN) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.044);
+      }
+      // the wind itself: shaker breath in gusts, a soft frame at the bar's turn
+      if (s === 0) drum(sess, 'frame', time, 0.026);
+      if (s === 8) drum(sess, 'frame', time, 0.018);
+      if (s === 2 || s === 6) drum(sess, 'shaker', time, 0.010);
+      if (s === 10 || s === 14) drum(sess, 'shaker', time, 0.014);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -626,6 +664,24 @@ const FLUTE_GREATTREE = [
   [3, 0, 78, 3.6], [4, 6, 83, 2.8],
   [5, 4, 81, 3.4], [6, 8, 78, 4.0],
   [7, 6, 74, 3.0],
+];
+
+// on the frost ridge: a high, bare plucked figure (step, midi, gain)
+const FIG_MOUNTAIN = [
+  [[0, 62, 0.062], [4, 69, 0.050], [10, 74, 0.046]],
+  [[2, 70, 0.056], [6, 65, 0.048], [12, 62, 0.042]],
+  [[0, 67, 0.058], [5, 70, 0.048], [9, 74, 0.044], [13, 65, 0.038]],
+  [[3, 69, 0.054], [8, 62, 0.046], [12, 67, 0.040]],
+  [[0, 74, 0.058], [4, 69, 0.048], [11, 65, 0.042]],
+  [[2, 70, 0.052], [7, 62, 0.044], [13, 69, 0.038]],
+  [[0, 67, 0.056], [6, 62, 0.046], [10, 58, 0.042]],
+  [[1, 65, 0.052], [7, 62, 0.044], [12, 69, 0.040]],
+];
+const FLUTE_MOUNTAIN = [
+  [0, 8, 81, 3.0], [1, 4, 77, 2.6],
+  [2, 8, 74, 3.2], [3, 0, 77, 2.4],
+  [4, 6, 81, 3.4], [5, 8, 84, 2.2],
+  [6, 4, 79, 3.6], [7, 8, 74, 4.0],
 ];
 
 const ARP_REST = [
@@ -825,6 +881,8 @@ export class MusicDirector {
       const tw = greattreeWeight(p.x, p.z);
       if (tw > 0.34 && tw >= mw) return 'greattree';
       if (mw > 0.30) return 'grove';
+      // on the frost ridge the score turns cold and high
+      if (mountainWeight(p.x, p.z) > 0.34) return 'mountain';
       // inside the blackmoss wood the score changes to its own slow air
       if (forestDensity(p.x, p.z) > 0.55) return 'forest';
     }

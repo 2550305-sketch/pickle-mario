@@ -35,6 +35,7 @@ import { ForestCanopy, forestDensity, canopyHeight } from './forest.js';
 import { Wildfire } from './wildfire.js';
 import { MushroomGrove, groveWeight, GROVE } from './mushroom.js';
 import { GreatTree, greattreeWeight, GREAT as GREAT_TREE } from './greattree.js';
+import { FrostRidge, mountainWeight, MOUNTAIN } from './mountain.js';
 import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
@@ -166,6 +167,8 @@ class Game {
     this.downT = 0;
     this.coins = 0;
     this.shards = 0;
+    // the frost ridge's ore: crafting stock for the days of building (M3)
+    this.materials = { iron: 0, frost: 0 };
     this.hitstop = 0;
     this.dynLevel = 0;
     this.dynCooldown = 0;
@@ -295,6 +298,18 @@ class Game {
     this.mushrooms.onGlow = (g) => { this._mushGlow = g; };
     this.greattree.onGlow = (g) => { this._treeGlow = g; };
 
+    // the frost ridge above the north pass: snow-dusted rock, rolling scree and
+    // ore in the cliff beside the switchback trail
+    ui.progress(0.749, '서리 능선을 깎는 중…');
+    await nextFrame();
+    this.mountain = new FrostRidge(this.scene, field, this.tierName, this.roads);
+    this.mountain.onSpark = (x, y, z, n, heat) => this.spark(x, y, z, n, heat);
+    this.mountain.onDust = (x, y, z, n) => this.dust(x, y, z, n);
+    this.mountain.onMine = (vein, how) => this.onMine(vein, how);
+    this.mountain.onRockHit = (dmg, at) => this.onRockHit(dmg, at);
+    this.mountain.onWarn = (zone) => this.onRockfallWarn(zone);
+    this.mountain.onBreak = () => { this.ui.hint(t('mountain.rockfall.broken'), 1800); };
+
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
     this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
@@ -315,6 +330,7 @@ class Game {
     await nextFrame();
     this.player = new Player(this.scene, field, this.tier);
     this.player.roads = this.roads;
+    this.player.onWinded = () => { this.ui.hint(t('mountain.stamina.winded'), 2600); };
     // the giant caps, the World Tree's roots and boughs are the platforms of the
     // world, and the sanctuary draughts + the grove's air lift the mage without a slope
     this.player.platforms = [
@@ -344,6 +360,8 @@ class Game {
       this.magicHitRunes(pos, big);
       if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
+      // on the frost ridge a burst shatters falling rock and cracks open ore
+      if (this.mountain) this.mountain.blast(pos, big);
       // a spell inside the grove sends a ring through the spore air
       if (this.mushrooms) {
         this.mushrooms.wave(pos, big ? 1.7 : 1.0);
@@ -358,7 +376,8 @@ class Game {
       sfx.hit(big ? 1.25 : 1);
     };
     // a fireball or meteor that meets a body bursts there, not behind it
-    this.magic.onProjectileHit = (p) => (this.prologue && this.prologue.onProjectileHit(p))
+    this.magic.onProjectileHit = (p) => (this.mountain ? this.mountain.onProjectileHit(p) : null)
+      || (this.prologue && this.prologue.onProjectileHit(p))
       || (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
     ui.progress(0.92, '지도를 그리는 중…');
@@ -441,6 +460,7 @@ class Game {
     if (this.updraft) this.updraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.greattree) this.greattree.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.treeUpdraft) this.treeUpdraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.mountain) this.mountain.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
@@ -622,6 +642,7 @@ class Game {
     if (this.updraft) this.updraft.setTier(name);
     if (this.greattree) this.greattree.setTier(name);
     if (this.treeUpdraft) this.treeUpdraft.setTier(name);
+    if (this.mountain) this.mountain.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -654,6 +675,7 @@ class Game {
     if (this.magic) this.magic.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
     if (this.greattree) this.greattree.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
     if (this.treeUpdraft) this.treeUpdraft.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
+    if (this.mountain) this.mountain.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
   }
 
   makeSceneTargetForCurrent() {
@@ -991,6 +1013,46 @@ class Game {
     }
   }
 
+  // ore out of the frost ridge: iron feeds the forge, frost crystal pays in shards
+  onMine(vein, how = 'hand') {
+    const ore = vein.amount || 1;
+    if (vein.kind === 'frost') {
+      this.materials.frost += ore;
+      this.shards += 1;
+      this.coins += 3;
+      this.ui.setPurse(this.coins, this.shards);
+      this.ui.showToast(t('mountain.ore.frost'), t('mountain.mine.toast.frost', { ore, shards: 1 }), 2800);
+    } else {
+      this.materials.iron += ore;
+      const coins = 5 + ore * 2;
+      this.coins += coins;
+      this.ui.setPurse(this.coins, this.shards);
+      this.ui.showToast(t('mountain.ore.iron'), t('mountain.mine.toast.iron', { ore, coins }), 2800);
+    }
+    if (this.camRig) this.camRig.addShake(0.12);
+    this.hitstop = Math.max(this.hitstop, 0.028);
+  }
+
+  // a rolling boulder found the mage: the same wound as a blade, a harder shake
+  onRockHit(dmg, at) {
+    this.hurtPlayer(dmg, null, at);
+    if (this.camRig) this.camRig.addShake(0.42);
+    if (at) {
+      this.spark(at.x, at.y, at.z, 8, 0.6);
+      this.dust(at.x, at.y, at.z, 3);
+    }
+  }
+
+  onRockfallWarn(zone) {
+    if (!this._rockHinted) {
+      this._rockHinted = true;
+      this.ui.hint(t('mountain.rockfall.first'), 5400);
+    } else {
+      this.ui.hint(t('mountain.rockfall.warn'), 2200);
+    }
+    if (zone) this.dust(zone.src.x, zone.src.y, zone.src.z, 4);
+  }
+
   // a fireball or a meteor found the braziers
   magicHitRunes(pos, big) {
     if (!this.altar || !this.quests) return;
@@ -1043,22 +1105,35 @@ class Game {
     cin._finish = finish;
   }
 
-  // the keeper's prompt and the rune prompt share one line: whoever is closer
+  // the keeper's prompt, the rune prompt and the ore prompt share one line:
+  // whoever is closer
   updateNpcAndTrial(dt) {
     const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
     const npcNear = this.npc
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
       : false;
+    const vein = this.mountain && !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
     if (this.npc) {
-      this.npc.suppressPrompt = !!(rune && !npcNear);
+      this.npc.suppressPrompt = !!((rune || vein) && !npcNear);
       this.npc.update(dt, this.player, this.ui, this.camRig);
     }
-    if (!rune || npcNear) return;
     if (this.ui.dialogOpen || (this.cinematic && this.cinematic.active)) return;
-    const lit = this.altar.runes[rune.index].lit;
-    if (lit) { this.ui.showPrompt(null); return; }
-    const key = this.quests && this.quests.readyForTrial ? 'glide.trial.prompt' : 'glide.trial.promptSealed';
-    this.ui.showPrompt(t(key), t('glide.trial.interact'));
+    if (rune && !npcNear) {
+      const lit = this.altar.runes[rune.index].lit;
+      if (!lit) {
+        const key = this.quests && this.quests.readyForTrial ? 'glide.trial.prompt' : 'glide.trial.promptSealed';
+        this.ui.showPrompt(t(key), t('glide.trial.interact'));
+        return;
+      }
+      if (!vein) { this.ui.showPrompt(null); return; }
+    }
+    if (vein) {
+      if (!this._veinHinted) {
+        this._veinHinted = true;
+        this.ui.hint(t('mountain.mine.hint'), 4600);
+      }
+      this.ui.showPrompt(t('mountain.mine.prompt', { name: t('mountain.ore.' + vein.kind) }), t('mountain.mine.button'));
+    }
   }
 
   // the E key: a wind rune if one is under the crosshair, otherwise the keeper
@@ -1075,6 +1150,14 @@ class Game {
         this.lightAltarRune(near.index);
         return;
       }
+    }
+    // a glinting seam under the staff: E mines it
+    if (this.mountain) {
+      const npcNear = this.npc
+        ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
+        : false;
+      const vein = !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
+      if (vein) { this.mountain.mineVein(vein, 'hand'); return; }
     }
     this.talkToNPC();
   }
@@ -1112,7 +1195,7 @@ class Game {
       this.sky.update(dt, this.camera, this.player.pos);
       this.atmos.update({
         timeOfDay: this.timeOfDay, sunDir: this.sky.sunDir, sunColor: this.sky.sun.color,
-        nightMix: this.sky.nightMix || 0, fogColor: this.sky.fogColor, storm: this.storm || 0,
+        nightMix: this.sky.nightMix || 0, fogColor: this.sky.fogColor, storm: this.storm || 0, chill: 0,
       });
       if (this.shadows) this.shadows.update(this.sky.lightDir || this.sky.sunDir, this.player.pos);
       updateWind(dt, this.player.pos.y, 'meadow');
@@ -1163,6 +1246,7 @@ class Game {
       nightMix: this.sky.nightMix || 0,
       fogColor: this.sky.fogColor,
       storm: this.storm || 0,
+      chill: this.mountainChill || 0,
     });
 
     this.cinematic.update(dt);
@@ -1251,6 +1335,16 @@ class Game {
         camera: this.camera, night: this.sky.nightMix || 0, lift: this.player.updraftLift || 0,
       });
     }
+    // the frost ridge: snow on the wind, scree letting go, ore twinkling in the rock
+    if (this.mountain) {
+      const ws = 0.45 + (wind.strength || 1) * 0.45;
+      this.mountain.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, player: this.player,
+        night: this.sky.nightMix || 0, tier: this.tierName,
+        active: !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown,
+        windX: wind.dir.x * ws, windZ: wind.dir.y * ws,
+      });
+    }
     // the haze takes the colour of whichever sanctuary the mage stands in
     {
       const mg = this._mushGlow, tg = this._treeGlow;
@@ -1291,6 +1385,7 @@ class Game {
     this.updateNpcAndTrial(dt);
     if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
     this.updateVitals(dt);
+    if (this.ui.setStamina) this.ui.setStamina(this.player.stamina, this.region === 'mountain' && this.started);
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.updateGlideHud();
@@ -1334,6 +1429,8 @@ class Game {
     this.regionTimer = 0.4;
     const r = regionAt(this.player.pos.x, this.player.pos.z);
     this.camRig.trait = r;
+    // how deep into the frost ridge the mage stands: cold haze, snow and the score
+    this.mountainChill = mountainWeight(this.player.pos.x, this.player.pos.z);
     if (this.region !== r.key) {
       this.region = r.key;
       this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
@@ -1660,6 +1757,9 @@ window.__magic = {
     canopyHere: +((game.canopyHere || 0)).toFixed(3),
     grove: game.mushrooms ? game.mushrooms.snapshot() : null,
     tree: game.greattree ? game.greattree.snapshot() : null,
+    mountain: game.mountain ? game.mountain.snapshot() : null,
+    materials: game.materials ? { ...game.materials } : null,
+    stamina: game.player ? +game.player.stamina.toFixed(2) : null,
     updraft: game.updraft ? game.updraft.snapshot() : null,
     treeUpdraft: game.treeUpdraft ? game.treeUpdraft.snapshot() : null,
     platform: game.player && game.player.onPlatform ? {
@@ -2182,6 +2282,127 @@ window.__magic = {
     return game.wildfire.snapshot();
   },
   THREE,
+  // ------------------------------------------------ the frost ridge
+  mountain: () => (game.mountain ? {
+    ...game.mountain.snapshot(),
+    materials: { ...game.materials },
+    coins: game.coins, shards: game.shards,
+    stamina: game.player ? +game.player.stamina.toFixed(2) : null,
+    winded: !!(game.player && game.player.winded),
+    uphill: game.player ? +game.player.uphill.toFixed(2) : 0,
+    region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    chill: +(game.mountainChill || 0).toFixed(2),
+    found: game.map ? [...game.map.found] : [],
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+    stamShown: !!(game.ui.el.vitals && game.ui.el.vitals.classList.contains('mountain')),
+    hp: game.hp,
+  } : null),
+  trailPoint: (frac = 0.5) => {
+    const n = game.roads && game.roads.nodes.frostridge;
+    if (!n) return null;
+    const i = Math.max(0, Math.min(n.pts.length - 1, Math.round(frac * (n.pts.length - 1))));
+    const p = n.pts[i];
+    return { i, x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(1), field: +game.field.sample(p.x, p.z).toFixed(2) };
+  },
+  traitAt: (x, z) => { const r = regionAt(x, z); return { key: r.key, speed: r.speed }; },
+  trailInfo: () => {
+    const n = game.roads && game.roads.nodes.frostridge;
+    if (!n) return null;
+    return { len: Math.round(n.len), grade: +n.grade.toFixed(2), prof: +n.gradeProfile.toFixed(2), dev: +n.deviation.toFixed(1), samples: n.pts.length };
+  },
+  veinGo: (i = 0) => {
+    const v = game.mountain && game.mountain.veins[i];
+    if (!v) return null;
+    const x = v.x + 1.7, z = v.z + 0.5;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    game.player.vel.set(0, 0, 0); game.player.onGround = true;
+    if (game.camRig) {
+      game.camRig.target.set(x, game.player.pos.y + 1.46, z);
+      const cy = Math.cos(game.camRig.pitch), sy = Math.sin(game.camRig.pitch);
+      game.camRig._smoothPos.set(x + Math.sin(game.camRig.yaw) * cy * game.camRig.dist,
+        game.player.pos.y + 1.46 + sy * game.camRig.dist, z + Math.cos(game.camRig.yaw) * cy * game.camRig.dist);
+    }
+    return { i: v.id, kind: v.kind, x: +v.x.toFixed(1), z: +v.z.toFixed(1), mined: v.mined };
+  },
+  veinAim: (i = 0) => {
+    const v = game.mountain && game.mountain.veins[i];
+    if (!v) return null;
+    const dx = v.x - game.player.pos.x, dz = v.z - game.player.pos.z;
+    game.camRig.yaw = Math.atan2(-dx, -dz);
+    game.camRig.pitch = -0.06;
+    return { x: +v.x.toFixed(1), z: +v.z.toFixed(1), d: +Math.hypot(dx, dz).toFixed(1), kind: v.kind, mined: v.mined };
+  },
+  zoneGo: (i = 0) => {
+    const z = game.mountain && game.mountain.zones[i];
+    if (!z) return null;
+    const x = z.x + 0.5, zz = z.z + 0.5;
+    game.player.pos.set(x, game.field.sample(x, zz) + 0.1, zz);
+    game.player.vel.set(0, 0, 0); game.player.onGround = true;
+    if (game.camRig) {
+      game.camRig.target.set(x, game.player.pos.y + 1.46, zz);
+      game.camRig._smoothPos.set(x + Math.sin(game.camRig.yaw) * 4.5, game.player.pos.y + 2.6, zz + Math.cos(game.camRig.yaw) * 4.5);
+    }
+    return { id: z.id, x: +z.x.toFixed(1), z: +z.z.toFixed(1), src: { x: +z.src.x.toFixed(1), y: +z.src.y.toFixed(1), z: +z.src.z.toFixed(1) } };
+  },
+  mountainTrigger: (i = 0, immediate = false) => (game.mountain ? game.mountain.triggerZone(i, immediate) : null),
+  // advance only the ridge (warnings, boulders) without drawing a frame
+  mountainStep: (sec = 1, opts = {}) => {
+    if (!game.mountain) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      game.mountain.update(1 / 30, {
+        camera: game.camera, playerPos: game.player.pos, player: game.player,
+        night: game.sky.nightMix || 0, tier: game.tierName,
+        active: opts.active !== false, windX: 0.6, windZ: 0.4,
+      });
+      game.time += 1 / 30;
+    }
+    return window.__magic.mountain();
+  },
+  // move the mage with a chosen input while the ridge updates each frame
+  mountainSim: (o = {}) => {
+    const g = game, dt = 1 / 60, p = g.player;
+    const T = window.__magic.THREE;
+    if (o.at) {
+      p.pos.set(o.at[0], g.field.sample(o.at[0], o.at[1]) + 0.12, o.at[1]);
+      p.vel.set(0, 0, 0); p.onGround = true; p.sliding = false;
+      p.stamina = o.stamina !== undefined ? o.stamina : 1;
+      p.winded = false;
+    }
+    if (o.yaw !== undefined) g.camRig.yaw = o.yaw;
+    const inp = { move: { x: o.x || 0, z: o.z || 0 }, sprint: !!o.sprint,
+      jumpPressed: false, jumpHeld: false, lookDelta: new T.Vector2(), looking: false, slidePressed: false };
+    const frames = o.frames || 120;
+    let maxSpeed = 0, sum = 0, cnt = 0, minSt = 1, upMid = 0, slid0 = 0, jumped = 0;
+    for (let i = 0; i < frames; i++) {
+      inp.jumpPressed = o.jumpAt === i;
+      inp.slidePressed = o.slideAt === i;
+      const r = regionAt(p.pos.x, p.pos.z);
+      g.camRig.trait = r; g.region = r.key;
+      g.camRig.update(dt, p, { lookDelta: new T.Vector2(), lookSensitivity: 1 });
+      p.update(dt, inp, g.camRig);
+      if (g.mountain) {
+        g.mountain.update(dt, { camera: g.camera, playerPos: p.pos, player: p,
+          night: g.sky.nightMix || 0, tier: g.tierName, active: o.active !== false, windX: 0.6, windZ: 0.4 });
+      }
+      g.time += dt;
+      if (o.jumpAt === i) jumped = +p.vel.y.toFixed(2);
+      if (i > 12) { maxSpeed = Math.max(maxSpeed, p.speed); sum += p.speed; cnt++; }
+      minSt = Math.min(minSt, p.stamina);
+      if (i === Math.floor(frames / 2)) upMid = p.uphill;
+      if (o.slideAt !== undefined && i === o.slideAt + 1) slid0 = p.slideSpeed;
+    }
+    return { pos: p.pos.toArray().map((v) => +v.toFixed(2)), speed: +p.speed.toFixed(2),
+      maxSpeed: +maxSpeed.toFixed(2), avg: +(sum / Math.max(1, cnt)).toFixed(2),
+      stamina: +p.stamina.toFixed(2), minStamina: +minSt.toFixed(2), winded: p.winded,
+      uphill: +upMid.toFixed(2), onGround: p.onGround, sliding: p.sliding, slideSpeed: +slid0.toFixed(2),
+      jumpVy: jumped, trait: (g.camRig.trait || {}).key, region: g.region, hp: g.hp,
+      boulders: g.mountain ? g.mountain.state.boulders : 0, hits: g.mountain ? g.mountain.state.hits : 0,
+    };
+  },
   // ------------------------------------------------ the glowcap grove
   grove: () => (game.mushrooms ? {
     ...game.mushrooms.snapshot(),

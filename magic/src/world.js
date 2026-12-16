@@ -73,6 +73,8 @@ const PADS = [
   { id: 'glowpool', x: -510, z: -506, r: 9, blend: 2.6, k: 0.9 },
   // the world tree stands on a broad worn shelf at the north-west summit
   { id: 'worldtree', x: -630, z: -600, r: 26, blend: 2.0, k: 0.92 },
+  // the stone shrine on the frost ridge sits on a small levelled terrace
+  { id: 'sansindang', x: 112, z: -664, r: 10, blend: 2.4, k: 0.9 },
 ];
 const _padCache = new Map();
 let _inPad = false;

@@ -14,6 +14,7 @@ import { WORLD, biomeWeights } from './world.js';
 import { LANDMARKS } from './landmarks.js';
 import { forestDensity } from './forest.js';
 import { GREAT } from './greattree.js';
+import { MOUNTAIN } from './mountain.js';
 import { mulberry32 } from './noise.js';
 import { t, onLocale } from './i18n.js';
 
@@ -228,6 +229,26 @@ export class WorldMap {
       }
       ctx.fillRect(-1.6, -2, 3.2, 9);
       ctx.restore();
+    }
+    // the frost ridge: a pale, cold shoulder stippled with snow on the north map
+    {
+      const cx = ((MOUNTAIN.x + span / 2) / span) * n;
+      const cz = ((MOUNTAIN.z + span / 2) / span) * n;
+      const grd = ctx.createRadialGradient(cx, cz, 1, cx, cz, 24);
+      grd.addColorStop(0, 'rgba(210,228,244,0.34)');
+      grd.addColorStop(0.6, 'rgba(178,200,222,0.16)');
+      grd.addColorStop(1, 'rgba(160,186,210,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(cx, cz, 24, 0, Math.PI * 2); ctx.fill();
+      // winter hatching: short cold strokes scattered over the high ground
+      const hr = mulberry32(4411);
+      ctx.strokeStyle = 'rgba(92,110,132,0.34)';
+      ctx.lineWidth = 0.8;
+      for (let k = 0; k < 34; k++) {
+        const a = hr() * Math.PI * 2, rr = Math.sqrt(hr()) * 17;
+        const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+        ctx.beginPath(); ctx.moveTo(x - 1.4, z + 1.0); ctx.lineTo(x + 1.4, z - 1.0); ctx.stroke();
+      }
     }
     // roads: a wagon road is drawn as ink with a lighter worn core, a footpath
     // as a dotted thread. The lines come from the same polyline the world walks.
@@ -910,6 +931,19 @@ export class WorldMap {
         ctx.arc(cx * D, cy * D, cr * D, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (icon === 'shrine') {
+      // the mountain spirit's stone hall: low roof with upturned ends and three
+      // candle specks beneath it
+      ctx.beginPath();
+      ctx.moveTo(-6 * D, -2 * D); ctx.lineTo(-5 * D, -5 * D); ctx.lineTo(5 * D, -5 * D); ctx.lineTo(6 * D, -2 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(-4.2 * D, -2 * D, 1.5 * D, 5.5 * D);
+      ctx.fillRect(2.7 * D, -2 * D, 1.5 * D, 5.5 * D);
+      ctx.fillRect(-4 * D, -4.2 * D, 8 * D, 1.2 * D);
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.arc(i * 1.7 * D, 1.6 * D, 0.72 * D, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillRect(-5 * D, 3.4 * D, 10 * D, 1.1 * D);
     } else if (icon === 'mushroom') {
       // a glowcap: a domed head on a stem, with light ticking off the rim
       ctx.fillRect(-1.5 * D, -0.5 * D, 3 * D, 6 * D);

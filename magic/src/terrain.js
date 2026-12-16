@@ -10,6 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { terrainHeight, WORLD, biomeWeights } from './world.js';
 import { grassDetail, dirtDetail, rockDetail, macroMask } from './textures.js';
 import { smoothstep } from './noise.js';
+import { MOUNTAIN } from './mountain.js';
 
 const HALF = WORLD.size / 2;        // 1600
 const TILE = 100;                   // metres per terrain tile
@@ -236,6 +237,9 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
     shader.uniforms.tBiome = { value: biomeTex };
     shader.uniforms.uTime = { value: 0 };
     shader.uniforms.uRockRelief = { value: 1.0 };
+    // the frost ridge: snow dusts its shelves and bare rock breaks through the faces
+    shader.uniforms.uFrostCenter = { value: new THREE.Vector2(MOUNTAIN.x, MOUNTAIN.z) };
+    shader.uniforms.uFrostR = { value: MOUNTAIN.r };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -267,6 +271,8 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
         }
         uniform float uTime;
         uniform float uRockRelief;
+        uniform vec2 uFrostCenter;
+        uniform float uFrostR;
         // filled by the colour pass below, read again when the normal is built
         float gRockW = 0.0;
         vec3 gRockN = vec3(0.0, 1.0, 0.0);`)
@@ -312,6 +318,15 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
         float snowAlt = vWPos.y + macro1 * 40.0 - 20.0;
         float snowW = smoothstep(610.0, 830.0, snowAlt) * (1.0 - smoothstep(0.52, 0.86, slope));
         snowW *= 0.55 + 0.45 * macro2;
+        // the frost ridge: a low alpine dusting — snow settles on the gentler
+        // shelves and higher ground while cold bare rock breaks through the faces
+        float frostF = smoothstep(uFrostR, uFrostR * 0.32, distance(wp, uFrostCenter))
+          * smoothstep(52.0, 92.0, vWPos.y);
+        float frostSnow = frostF * (0.34 + 0.48 * smoothstep(104.0, 152.0, vWPos.y + macro1 * 24.0))
+          * (0.40 + 0.60 * macro2) * (1.0 - smoothstep(0.44, 0.76, slope));
+        snowW = max(snowW, frostSnow * 0.82);
+        float frostRock = frostF * (0.30 + 0.42 * smoothstep(0.06, 0.28, slope + (macro3 - 0.5) * 0.18));
+        rockW = max(rockW, frostRock * 0.70);
         float grassW = max(0.0, 1.0 - rockW - dirtW - sandW - snowW);
         float wsum = rockW + dirtW + sandW + snowW + grassW;
         rockW /= wsum; dirtW /= wsum; sandW /= wsum; snowW /= wsum; grassW /= wsum;
@@ -447,7 +462,7 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-v6-roads';
+  mat.customProgramCacheKey = () => 'terrain-splat-v7-frost';
   return mat;
 }
 

@@ -31,6 +31,12 @@ export class Player {
     this.glideTime = 0;
     this.lockCooldown = 0;
     this.onGlideLocked = null;
+    // the frost ridge: the grade under his feet and the breath it costs to run up it
+    this.uphill = 0;
+    this.traitKey = null;
+    this.stamina = 1;
+    this.winded = false;
+    this.onWinded = null;
     // rising air: the glowcap grove's updrafts hand this to the wings each frame
     this.updraftLift = 0;
     this.platforms = null;        // mushroom caps, root ramps and boughs the mage may stand on
@@ -248,7 +254,9 @@ export class Player {
     const lift = this.updraftLift || 0;
     // the rising air of the grove: under the wings it carries the mage up hard
     const liftBoost = lift > 0.5 ? 1 + Math.min(0.20, lift * 0.012) : 1;
-    const want = (boost ? 23.5 : 15.5) * liftBoost * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
+    // over the ridge the wind is at the wings' back: a little faster than the low country
+    const ridgeWind = this.traitKey === 'mountain' ? 1.06 : 1;
+    const want = (boost ? 23.5 : 15.5) * liftBoost * ridgeWind * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
     if (wl > 0.05) {
       const k = Math.min(1, 3.4 * dt);
       this.vel.x += (wx * want - this.vel.x) * k;
@@ -326,9 +334,10 @@ export class Player {
 
   stepSlide(dt, input) {
     this.slideTimer -= dt;
-    // downhill adds speed, uphill eats it
+    // downhill adds speed, uphill eats it; on the frost ridge the grade bites harder
     const n = this.field.normal(this.pos.x, this.pos.z, this._slideN || (this._slideN = new THREE.Vector3()));
-    const fall = -(n.x * this.slideDir.x + n.z * this.slideDir.z) * 6.5;
+    const ridge = this.traitKey === 'mountain' ? 1.45 : 1;
+    const fall = -(n.x * this.slideDir.x + n.z * this.slideDir.z) * 6.5 * ridge;
     // the road holds a slide longer: less bite from grass and stones
     const road = this.roads ? this.roads.walkAt(this.pos.x, this.pos.z) : 0;
     this.slideSpeed -= (5.4 - Math.min(1.4, road * 1.8) + fall) * dt;
@@ -466,12 +475,26 @@ export class Player {
 
     this.swimming = waterHere && this.pos.y < WORLD.waterLevel + 0.05;
     const terr = camera.trait || null;
+    this.traitKey = terr ? terr.key : null;
     const slope = field.slope(this.pos.x, this.pos.z);
-    const terrMul = terr ? speedFactor(terr, slope, this.onGround) : 1;
+    // the grade ahead: how much of the step climbs (rise over run along travel)
+    let uphill = 0;
+    if (this.onGround && wl > 0.02) {
+      const nrm = field.normal(this.pos.x, this.pos.z, this._nrm || (this._nrm = new THREE.Vector3()));
+      const ny = Math.max(0.25, nrm.y);
+      const gx = -nrm.x / ny, gz = -nrm.z / ny;
+      uphill = (gx * wx + gz * wz) / Math.max(1e-4, wl);
+    }
+    this.uphill = uphill;
+    const inMountain = this.traitKey === 'mountain';
+    const terrMul = terr ? speedFactor(terr, slope, this.onGround, uphill) : 1;
+    // out of breath on the climb: no sprint until he has caught it again
+    if (this.winded && this.stamina >= 0.32) this.winded = false;
+    const canSprint = sprint && !this.winded;
     // a kept road is faster than raw ground: harder footing, no tussocks
     this.roadHere = this.roads && this.onGround && !this.swimming ? this.roads.walkAt(this.pos.x, this.pos.z) : 0;
     const roadMul = 1 + 0.14 * Math.min(1, Math.max(0, (this.roadHere - 0.12) / 0.55));
-    const groundSpeed = (this.swimming ? 3.2 : (sprint ? 9.0 : 4.8)) * terrMul * roadMul;
+    const groundSpeed = (this.swimming ? 3.2 : (canSprint ? 9.0 : 4.8)) * terrMul * roadMul;
     const accel = this.onGround || this.swimming ? 15 : 6.0;
 
     // ---- slide: C drops into a fast low skid on the ground
@@ -513,7 +536,9 @@ export class Player {
       }
       if (input.jumpPressed) {
         if (this.onGround) {
-          this.vel.y = 8.4;
+          // a leap off a steep slope starts lower, and on the ridge it costs breath
+          this.vel.y = 8.4 - Math.max(0, uphill) * (inMountain ? 1.1 : 0);
+          if (inMountain && uphill > 0.22) this.stamina = Math.max(0, this.stamina - 0.05);
           this.onGround = false;
         } else if (this.glideDeployed) {
           // a second press folds the wings again
@@ -587,6 +612,25 @@ export class Player {
     if (!this.onGround) this.airTime += dt;
     else this.airTime = 0;
     if (waterHere && this.pos.y < WORLD.waterLevel + 0.6) this.onGround = false;
+
+    // breath: a sprint up the ridge burns it, wings and standing still give it back
+    if (inMountain) {
+      const sprintingUp = canSprint && !this.swimming && !this.sliding && this.onGround && uphill > 0.04;
+      let drain = 0, rec = 0.20;
+      if (sprintingUp) drain = 0.20 + Math.min(1.4, uphill) * 0.34;
+      else if (canSprint && this.speed > 5 && this.onGround && !this.sliding) drain = 0.05;
+      else if (this.glideDeployed || this.swimming) rec = 0.34;
+      else if (this.speed < 0.5) rec = 0.36;
+      else if (this.sliding) rec = 0.30;
+      this.stamina = Math.max(0, Math.min(1, this.stamina + (rec - drain) * dt));
+      if (this.stamina <= 0.001 && !this.winded) {
+        this.winded = true;
+        if (this.onWinded) this.onWinded();
+      }
+    } else {
+      if (this.stamina < 1) this.stamina = Math.min(1, this.stamina + 0.42 * dt);
+      if (this.winded && this.stamina >= 0.32) this.winded = false;
+    }
 
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.animTime += dt;

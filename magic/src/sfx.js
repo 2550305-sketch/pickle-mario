@@ -107,4 +107,45 @@ export const sfx = {
       tone(1480, 2200, 0.018 * power, 0.006, 0.22, 'sine');
     } catch (e) { /* ignore */ }
   },
+  // stone letting go above the trail: a few dry cracks, then a low grind
+  rockCrack(power = 1) {
+    try {
+      noise(1600 + Math.random() * 900, 2.4, 0.16 * power, 0.002, 0.07);
+      noise(820 + Math.random() * 300, 1.4, 0.13 * power, 0.004, 0.12);
+      tone(150, 78, 0.15 * power, 0.004, 0.16, 'triangle');
+      if (Math.random() < 0.7) noise(2600 + Math.random() * 1200, 3.0, 0.08 * power, 0.002, 0.05);
+    } catch (e) { /* ignore */ }
+  },
+  // the scree breaking loose: a heavy rumble rolling down the slope
+  rockfall(power = 1) {
+    try {
+      noise(120, 0.7, 0.30 * power, 0.06, 1.15);
+      noise(340, 0.9, 0.16 * power, 0.05, 0.85);
+      tone(62, 30, 0.32 * power, 0.06, 1.05, 'sine');
+      tone(94, 44, 0.14 * power, 0.08, 0.75, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // a stone striking the ground: a dull knock with grit
+  rockBounce(power = 1) {
+    try {
+      noise(520, 1.1, 0.12 * power, 0.003, 0.12);
+      tone(110, 52, 0.20 * power, 0.004, 0.16, 'sine');
+    } catch (e) { /* ignore */ }
+  },
+  // a pick into ore: stone ring, a metallic clink on iron, a clear chime on crystal
+  mine(kind = 'iron', how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.8;
+      noise(1350 + Math.random() * 400, 2.6, 0.14 * g, 0.002, 0.07);
+      tone(210, 92, 0.16 * g, 0.003, 0.13, 'triangle');
+      if (kind === 'frost') {
+        tone(1320, 1760, 0.10 * g, 0.006, 0.42, 'sine');
+        setTimeout(() => { try { tone(1980, 2340, 0.06 * g, 0.006, 0.46, 'sine'); } catch (e) { /* ignore */ } }, 70);
+        noise(4200, 4.0, 0.05 * g, 0.003, 0.16);
+      } else {
+        tone(760, 520, 0.09 * g, 0.003, 0.16, 'triangle');
+        noise(900, 1.8, 0.09 * g, 0.002, 0.10);
+      }
+    } catch (e) { /* ignore */ }
+  },
 };

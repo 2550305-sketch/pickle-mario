@@ -147,10 +147,11 @@ export class Atmosphere {
   }
 
   // called once per frame with whatever the sky currently reports
-  update({ timeOfDay = 0.5, sunDir, sunColor, nightMix = 0, fogColor, storm = 0 }) {
+  update({ timeOfDay = 0.5, sunDir, sunColor, nightMix = 0, fogColor, storm = 0, chill = 0 }) {
     const u = this.uniforms;
     if (this.frozen) return this;
     this.storm = storm;
+    this.chill = chill;
     const low = Math.max(0, 1 - Math.min(1, Math.abs(sunDir.y) / 0.34));   // near the horizon
     const golden = THREE.MathUtils.smoothstep(sunDir.y, 0.34, 0.0) * THREE.MathUtils.smoothstep(sunDir.y, -0.16, -0.02);
     if (sunDir) u.uAtmSunDir.value.copy(sunDir);
@@ -195,6 +196,21 @@ export class Atmosphere {
       this._dust = this._dust || new THREE.Color(0.52, 0.42, 0.28);
       u.uAtmHaze.value.lerp(this._dust, storm * 0.7);
       u.uAtmMist.value.lerp(this._dust, storm * 0.6);
+    }
+    // the frost ridge: colder, bluer air, a thicker veil and a mist shelf that
+    // climbs off the valley floor to wrap the ridge shoulders
+    if (chill > 0.001) {
+      this._cold = this._cold || new THREE.Color(0.66, 0.78, 0.93);
+      u.uAtmHaze.value.lerp(this._cold, 0.30 * chill);
+      u.uAtmMist.value.lerp(this._cold, 0.34 * chill);
+      u.uAtmHazeDensity.value *= 1 + 0.55 * chill;
+      u.uAtmMistDensity.value *= 1 + 0.50 * chill;
+      u.uAtmMistHeight.value = 7.5 + 34 * chill;
+      u.uAtmMistBase.value = 0.0 + 40 * chill;
+      u.uAtmDrain.value *= 1 + 0.18 * chill;
+    } else {
+      u.uAtmMistHeight.value = 7.5;
+      u.uAtmMistBase.value = 0.0;
     }
     return this;
   }

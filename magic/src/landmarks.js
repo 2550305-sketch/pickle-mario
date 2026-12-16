@@ -33,6 +33,13 @@ export const LANDMARKS = [
     x: -630, z: -600, r: 74, icon: 'worldtree',
     shot: { dir: -0.60, orbit: 0.08, dist: 196, height: 50, lookY: 102, sweep: 0.18, drift: 0.12 },
   },
+  // the stone shrine on the frost ridge, at the top of the switchback trail
+  // above the north pass: a snow-capped stone hall with three small candles
+  {
+    id: 'sansindang', key: 'sansindang', name: '산신당', sub: '서리 능선의 돌당',
+    x: 112, z: -664, r: 24, icon: 'shrine',
+    shot: { orbit: 0.72, dist: 40, height: 10, lookY: 4.6, sweep: 0.22, drift: 0.12 },
+  },
 ];
 
 function stoneMat(color = 0x6d6a63) {
@@ -310,19 +317,173 @@ function glowGroveStones(field) {
   return g;
 }
 
+// the stone shrine of the mountain spirit (산신당): a squat stone hall on a worn
+// plinth, its slab roof capped with snow, three candle flames inside and a
+// prayer pole (솟대) with a carved bird beside the step
+function stoneShrine(field) {
+  const g = new THREE.Group();
+  const stone = stoneMat(0x6c7074);
+  const dark = stoneMat(0x54585c);
+  const snow = new THREE.MeshStandardMaterial({ color: 0xe3ecf7, roughness: 0.88, metalness: 0.0, emissive: 0x1a2636, emissiveIntensity: 0.2 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4b3a29, roughness: 0.95, metalness: 0.0 });
+  const rng = mulberry32(7741);
+
+  // the plinth and two worn steps up to the hall
+  const plinth = new THREE.Mesh(weathered(new THREE.CylinderGeometry(6.2, 6.8, 0.7, 14), 0.06, 0.6), dark);
+  plinth.position.y = 0.35; plinth.receiveShadow = true; g.add(plinth);
+  for (let i = 0; i < 2; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(3.4 - i * 0.5, 0.25, 0.9), stone);
+    st.position.set(0.2, 0.12, 4.6 + i * 0.8);
+    st.receiveShadow = true; st.castShadow = true;
+    g.add(st);
+  }
+  // floor slab
+  const floor = new THREE.Mesh(weathered(new THREE.BoxGeometry(8.2, 0.4, 6.6), 0.04, 0.5), stone);
+  floor.position.y = 0.86; floor.receiveShadow = true; g.add(floor);
+
+  // four pillars and the lintel beams
+  const px = 3.1, pz = 2.4, ph = 3.1;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const col = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.36, 0.46, ph, 8, 3, true), 0.08, 0.8), stone);
+    col.position.set(sx * px, 1.06 + ph / 2, sz * pz);
+    col.castShadow = true; col.receiveShadow = true;
+    g.add(col);
+    // a carved capital block
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 1.15), dark);
+    cap.position.set(sx * px, 1.06 + ph + 0.12, sz * pz);
+    cap.castShadow = true; g.add(cap);
+  }
+  for (const sz of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.5, 0.62), dark);
+    beam.position.set(0, 1.06 + ph + 0.52, sz * pz);
+    beam.castShadow = true; beam.receiveShadow = true; g.add(beam);
+  }
+
+  // the roof: two heavy slabs pitched from a ridge, snow on the crown
+  for (const s of [-1, 1]) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.42, 3.4), dark);
+    slab.position.set(0, 1.06 + ph + 1.35, s * 1.72);
+    slab.rotation.x = s * 0.36;
+    slab.castShadow = true; slab.receiveShadow = true;
+    g.add(slab);
+    const snowSlab = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.16, 2.9), snow);
+    snowSlab.position.set(0, 1.06 + ph + 1.60, s * 1.66);
+    snowSlab.rotation.x = s * 0.36;
+    snowSlab.receiveShadow = true; g.add(snowSlab);
+  }
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.55, 0.7), dark);
+  ridge.position.set(0, 1.06 + ph + 2.02, 0);
+  ridge.castShadow = true; g.add(ridge);
+  const ridgeSnow = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.16, 0.62), snow);
+  ridgeSnow.position.set(0, 1.06 + ph + 2.35, 0);
+  g.add(ridgeSnow);
+  // upturned eave ends, the old Korean roofline
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 0.7), dark);
+    tip.position.set(sx * 4.9, 1.06 + ph + 1.88, sz * 3.25);
+    tip.rotation.z = sx * 0.52;
+    g.add(tip);
+  }
+
+  // the altar inside, with three candles and a bronze offering bowl
+  const altar = new THREE.Mesh(weathered(new THREE.BoxGeometry(2.6, 1.1, 1.3), 0.05, 0.7), dark);
+  altar.position.set(0, 1.85, -1.5);
+  altar.castShadow = true; altar.receiveShadow = true; g.add(altar);
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false });
+  for (let i = 0; i < 3; i++) {
+    const cx = (i - 1) * 0.78;
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.52, 7), new THREE.MeshStandardMaterial({ color: 0xd9c9a8, roughness: 0.8 }));
+    candle.position.set(cx, 2.66, -1.4);
+    g.add(candle);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.30, 6), flameMat);
+    flame.position.set(cx, 3.05, -1.4);
+    g.add(flame);
+    const core = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 6), coreMat);
+    core.position.set(cx, 3.0, -1.4);
+    g.add(core);
+  }
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0x8a6b3c, roughness: 0.45, metalness: 0.6 }));
+  bowl.position.set(0, 2.53, -0.7);
+  bowl.castShadow = true; g.add(bowl);
+
+  // a pine bough hung along the front beam, and paper streamers beneath it
+  const pine = new THREE.MeshStandardMaterial({ color: 0x2f4a30, roughness: 0.92 });
+  for (let i = 0; i < 5; i++) {
+    const bx = -2.6 + i * 1.3;
+    const bough = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.5 + (i % 2) * 0.4, 6), pine);
+    bough.rotation.x = Math.PI;
+    bough.position.set(bx, 1.06 + ph + 0.28, 2.85);
+    g.add(bough);
+  }
+  const paper = new THREE.MeshStandardMaterial({ color: 0xe8e2cf, roughness: 0.9, side: THREE.DoubleSide });
+  for (let i = 0; i < 4; i++) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.9 + (i % 2) * 0.3), paper);
+    strip.position.set(-1.6 + i * 1.05, 1.06 + ph - 0.25, 2.72);
+    strip.rotation.y = 0.2 + rng() * 0.3;
+    g.add(strip);
+  }
+
+  // the prayer pole (솟대): a tall pole with a carved bird on top, east of the hall
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 5.4, 7), wood);
+  pole.position.set(6.4, 2.7, 2.2);
+  pole.castShadow = true; g.add(pole);
+  const bird = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.1, 5), wood);
+  bird.rotation.z = -Math.PI / 2;
+  bird.position.set(6.4, 5.55, 2.2);
+  bird.castShadow = true; g.add(bird);
+  const birdHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), wood);
+  birdHead.position.set(6.95, 5.62, 2.2);
+  g.add(birdHead);
+  const baseStone = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(0.6, 1), 0.2), stone);
+  baseStone.position.set(6.4, 0.28, 2.2);
+  baseStone.scale.y = 0.6; baseStone.castShadow = true; g.add(baseStone);
+
+  // a low stone lantern at the stair foot
+  const lantern = new THREE.Group();
+  const lb = new THREE.Mesh(weathered(new THREE.CylinderGeometry(0.34, 0.44, 0.4, 8), 0.06, 0.7), stone);
+  lb.position.y = 0.2; lantern.add(lb);
+  const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.3, 7), stone);
+  lp.position.y = 1.05; lantern.add(lp);
+  const lbox = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.48, 0.52), dark);
+  lbox.position.y = 1.95; lantern.add(lbox);
+  const lwin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.3, 0.545), flameMat);
+  lwin.position.y = 1.95; lantern.add(lwin);
+  const lcap = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.42, 4), dark);
+  lcap.position.y = 2.4; lcap.rotation.y = Math.PI / 4; lantern.add(lcap);
+  const lsnow = new THREE.Mesh(new THREE.ConeGeometry(0.50, 0.24, 4), snow);
+  lsnow.position.y = 2.62; lsnow.rotation.y = Math.PI / 4; lantern.add(lsnow);
+  lantern.position.set(-4.6, 0.15, 4.2);
+  lantern.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.add(lantern);
+
+  // a few loose stones and a snow drift around the plinth
+  for (let i = 0; i < 10; i++) {
+    const a = rng() * Math.PI * 2, r = 5.6 + rng() * 2.8;
+    const s = 0.3 + rng() * 0.6;
+    const st = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(s, 1), 0.24, 0.7), stone);
+    st.position.set(Math.cos(a) * r, s * 0.32, Math.sin(a) * r);
+    st.rotation.set(rng(), rng() * 6, rng());
+    st.scale.y = 0.62;
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+  }
+  return g;
+}
+
 export function createLandmarks(scene, field, quality) {
   const group = new THREE.Group();
   group.name = 'landmarks';
   scene.add(group);
   const built = {};
-  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister, glowgrove: glowGroveStones };
+  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister, glowgrove: glowGroveStones, sansindang: stoneShrine };
   for (const l of LANDMARKS) {
     if (!builders[l.id]) continue;
     if (l.id === 'cave' && !quality.cave) continue;
     const g = builders[l.id](field);
     const y = field.sample(l.x, l.z);
     g.position.set(l.x, y - 0.2, l.z);
-    g.rotation.y = (l.id === 'arch' ? 0.7 : l.id === 'cave' ? -0.5 : 0.2);
+    g.rotation.y = (l.id === 'arch' ? 0.7 : l.id === 'cave' ? -0.5 : l.id === 'sansindang' ? 0.22 : 0.2);
     group.add(g);
     built[l.id] = g;
     l.y = y;

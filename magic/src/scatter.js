@@ -11,6 +11,7 @@ import { biomeWeights } from './world.js';
 import { forestDensity, canopyHeight, gapAt } from './forest.js';
 import { groveOpen, GROVE } from './mushroom.js';
 import { greattreeOpen, greattreeClear, GREAT } from './greattree.js';
+import { mountainWeight } from './mountain.js';
 import { LANDMARKS } from './landmarks.js';
 
 // ------------------------------------------------------------------ helpers
@@ -550,7 +551,7 @@ export function createScatter(field, quality, roads) {
 
       if (h > WORLD.waterLevel + 0.4 && slope < 0.8) {
         // trees cluster into woods — but not under the giant glowcaps or around the World Tree
-        const gopen = Math.max(groveOpen(jx, jz), greattreeOpen(jx, jz), greattreeClear(jx, jz));
+        const gopen = Math.max(groveOpen(jx, jz), greattreeOpen(jx, jz), greattreeClear(jx, jz), 0.62 * mountainWeight(jx, jz));
         const treeChance = (forest * 0.58 * (0.35 * bw.meadow + 1.55 * bw.forest + 0.05 * bw.desert) + forest * 0.12) * (1 - 0.9 * gopen);
         if (r < treeChance && trees < MAX_TREES) {
           const coniferBias = Math.min(1, Math.max(0, (h - 18) / 90 + forest * 0.3));

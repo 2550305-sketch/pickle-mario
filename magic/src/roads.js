@@ -41,6 +41,9 @@ export const PLACES = {
   groveTrail: { x: -544, z: -502 },
   glowgrove: { x: -522, z: -520 },
   worldtree: { x: -576, z: -552 },
+  // the frost ridge trail: from the north pass up the mountain to the stone shrine
+  frostTrail: { x: 66, z: -540 },
+  sansindang: { x: 112, z: -664 },
 };
 
 // every signpost board names a place with its dictionary key
@@ -69,6 +72,7 @@ export const DEST = {
   highland: 'landmark.highlandgate.name',
   glowgrove: 'landmark.glowgrove.name',
   worldtree: 'landmark.worldtree.name',
+  sansindang: 'landmark.sansindang.name',
 };
 
 // --------------------------------------------------------------- the plan
@@ -119,6 +123,13 @@ const NETWORK = [
     id: 'greattree', kind: 'trail', width: 1.7, wobble: 1.4, maxGrade: 0.34, bedGrade: 0.40,
     via: ['groveTrail', [-541, -512], [-540, -522], [-548, -530], [-558, -535], [-565, -541], [-570, -547], 'worldtree'],
   },
+  // the frost ridge trail: leaves the north pass and switchbacks up the bare
+  // ridge above it to the stone shrine (산신당) on the shoulder
+  {
+    id: 'frostridge', kind: 'trail', width: 2.6, wobble: 1.0, maxGrade: 0.40, bedGrade: 0.34,
+    via: ['pass', [60, -550], [70, -570], [60, -580], [75, -590], [95, -595], [115, -585],
+      [115, -600], [110, -620], [104, -638], [121, -646], [121, -658], 'sansindang'],
+  },
 ];
 
 // forks: the signposts, the little camps and the stone markers all hang off this
@@ -158,6 +169,10 @@ const FORKS = [
   {
     id: 'worldtree', at: 'worldtree', sign: 'threeway', camp: false,
     boards: [{ to: 'glowgrove' }],
+  },
+  {
+    id: 'frostTrail', at: 'frostTrail', sign: 'threeway', camp: false,
+    boards: [{ to: 'sansindang' }, { to: 'altar' }],
   },
 ];
 

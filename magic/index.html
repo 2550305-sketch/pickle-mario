@@ -236,6 +236,13 @@
   .vitals .purse{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.06em;color:#cbb894;}
   .vitals .purse b{color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;}
   .vitals .purse .sep{width:1px;height:10px;background:rgba(201,163,92,.25);margin:0 2px;}
+  /* the frost ridge's breath bar: shown only in mountain country */
+  .vitals .stamRow{display:none;align-items:center;gap:8px;}
+  .vitals.mountain .stamRow{display:flex;}
+  .vitals .stamRow .lb{font-size:9.5px;letter-spacing:.18em;color:#9fc8e4;}
+  .vitals .stamBar{position:relative;flex:1;height:5px;background:rgba(6,6,10,.72);border:1px solid rgba(140,190,230,.34);overflow:hidden;}
+  .vitals .stamBar i{position:absolute;inset:0 0 0 0;width:100%;background:linear-gradient(90deg,#3f7fb0,#86cdf5 62%,#d9f3ff);transition:width .12s linear;}
+  .vitals.winded .stamBar i{background:linear-gradient(90deg,#5c6f7e,#93a8b8);}
   /* on a touch screen the round buttons are the spells: the keyboard bar goes */
   body.touch #magicBar{display:none !important;}
   .tbtn.cooling{opacity:.42;filter:saturate(.45);}
@@ -307,6 +314,10 @@
     font-size:12.5px;letter-spacing:.1em;color:#e8d6b4;padding:7px 16px;border:1px solid rgba(201,163,92,.35);
     background:rgba(12,10,12,.62);border-radius:2px;opacity:0;transition:opacity .2s;white-space:nowrap;}
   #prompt.show{opacity:1;}
+  @media (max-aspect-ratio: 1/1){
+    /* portrait phones: the interaction prompt sits above the touch buttons */
+    body.touch #prompt{bottom:calc(236px + var(--sb));}
+  }
 
   /* settings */
   #settings{position:fixed;inset:0;z-index:40;background:rgba(5,6,10,.62);backdrop-filter:blur(6px);
@@ -599,6 +610,7 @@
       <div class="vitals panel" id="vitals">
         <div class="hpRow"><span class="lb">생명</span><div class="hpBar"><i id="hpFill"></i></div></div>
         <div class="purse"><span>🪙</span><b id="coinTxt">0</b><span class="sep"></span><span>✦</span><b id="shardTxt">0</b></div>
+        <div class="stamRow" id="stamRow"><span class="lb" id="stamLb">숨</span><div class="stamBar"><i id="stamFill"></i></div></div>
       </div>
     </div>
     <div id="topRight">

@@ -89,6 +89,9 @@ export class UI {
       hpFill: document.getElementById('hpFill'),
       coinTxt: document.getElementById('coinTxt'),
       shardTxt: document.getElementById('shardTxt'),
+      stamRow: document.getElementById('stamRow'),
+      stamLb: document.getElementById('stamLb'),
+      stamFill: document.getElementById('stamFill'),
       dmg: document.getElementById('dmgVignette'),
       hurtDir: document.getElementById('hurtDir'),
       reticle: document.getElementById('reticle'),
@@ -291,6 +294,7 @@ export class UI {
     if (!this.el.questTabs) return;
     const hpLabel = document.querySelector('#vitals .lb');
     if (hpLabel) hpLabel.textContent = t('hud.hp');
+    if (this.el.stamLb) this.el.stamLb.textContent = t('hud.stamina');
     this.el.questTitle.textContent = t('quest.title');
     this.el.questHint.textContent = t('quest.hint');
     if (this.el.questBtn) this.el.questBtn.title = t('quest.title') + ' (J)';
@@ -734,6 +738,18 @@ export class UI {
     const k = Math.max(0, Math.min(1, hp / Math.max(1, max)));
     f.style.width = (k * 100).toFixed(1) + '%';
     if (this.el.vitals) this.el.vitals.classList.toggle('low', k < 0.32);
+  }
+
+  // the frost ridge's breath: the bar appears with the mountain trait and
+  // greys out while he is winded
+  setStamina(v, show) {
+    if (!this.el.stamFill) return;
+    const on = !!show;
+    if (this.el.vitals) {
+      this.el.vitals.classList.toggle('mountain', on);
+      this.el.vitals.classList.toggle('winded', on && v < 0.32);
+    }
+    this.el.stamFill.style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
   }
 
   setPurse(coins, shards) {

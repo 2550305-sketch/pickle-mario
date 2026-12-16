@@ -2,6 +2,7 @@
 import { biomeWeights, terrainHeight, canyonDepth, WORLD } from './world.js';
 import { groveWeight } from './mushroom.js';
 import { greattreeWeight } from './greattree.js';
+import { mountainWeight } from './mountain.js';
 
 export const TRAITS = {
   meadow: { key: 'meadow', name: '아르덴 들판', trait: '시야가 트이고 안전하다', speed: 1.0, fire: 0 },
@@ -11,7 +12,9 @@ export const TRAITS = {
   // the World Tree: a hush on the summit, rune-light on the roots, wings in the draught
   greattree: { key: 'greattree', name: '거대 고목 지대', trait: '뿌리 사이로만 길이 나고 룬빛이 성역을 지킨다', speed: 0.92, fire: 0.35 },
   desert: { key: 'desert', name: '재의 모래벌', trait: '모래에 발이 빠지고 모래폭풍이 분다', speed: 0.78, fire: 0.2 },
-  mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 낙석이 있다', speed: 0.95, fire: 0 },
+  // the frost ridge: the climb slows him, his breath burns out on the slope,
+  // scree rolls down the cuts and ore glints in the rock
+  mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 숨이 찬다 · 낙석 주의 · 광맥이 박혀 있다', speed: 0.95, fire: 0 },
   highland: { key: 'highland', name: '잿빛 고원', trait: '바람이 세고 발밑이 메말라 있다', speed: 0.94, fire: 0.4 },
   canyon: { key: 'canyon', name: '재의 협곡', trait: '깎아지른 벽이 메아리를 되돌린다', speed: 0.88, fire: 0.2 },
 };
@@ -25,6 +28,8 @@ export function regionAt(x, z) {
   const mw = groveWeight(x, z);
   if (tw > 0.34 && tw >= mw) return TRAITS.greattree;
   if (mw > 0.34) return TRAITS.mushroom;
+  // the frost ridge north of the north pass is its own mountain country
+  if (mountainWeight(x, z) > 0.34) return TRAITS.mountain;
   const h = terrainHeight(x, z);
   const e = 3;
   const hx = terrainHeight(x + e, z) - terrainHeight(x - e, z);
@@ -53,8 +58,18 @@ export function regionAt(x, z) {
   return TRAITS[best];
 }
 
-export function speedFactor(trait, slope, onGround) {
+// `uphill` is the rise over run along the direction of travel (positive when
+// climbing, negative when descending); `slope` is 1 - n.y (0 flat .. 1 wall).
+// On the frost ridge the climb bites in proportion to the grade ahead: a walk up
+// a 20° trail loses a little, a 40° scramble loses half, and stepping downhill
+// gives back a sliver. In the air the wings own the speed and the rule lets go.
+export function speedFactor(trait, slope, onGround, uphill = 0) {
   let f = trait.speed;
-  if (trait.key === 'mountain' && onGround) f *= 1 - Math.min(0.45, slope * 0.9);
+  if (trait.key === 'mountain' && onGround) {
+    const up = Math.max(0, uphill);
+    const down = Math.max(0, -uphill);
+    const climb = Math.min(0.62, up * 0.42 + Math.max(0, slope - 0.10) * 0.40);
+    f *= 1 - climb + Math.min(0.10, down * 0.14);
+  }
   return f;
 }
