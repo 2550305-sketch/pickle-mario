@@ -563,7 +563,7 @@ export function createScatter(field, quality, roads) {
             rot: rng() * Math.PI * 2,
           });
           trees++;
-        } else if (r < 0.34 + bw.forest * 0.2) {
+        } else if (r < 0.34 + bw.forest * 0.2 - bw.desert * 0.27) {
           if (onRoad > 0.16) continue;
           if (bushes >= MAX_BUSH) continue;
           bucket(jx, jz).bushes.push({ x: jx, y: h, z: jz, s: 0.7 + rng() * 0.8, rot: rng() * 6.28 });

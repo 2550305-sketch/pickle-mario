@@ -92,6 +92,9 @@ export class UI {
       stamRow: document.getElementById('stamRow'),
       stamLb: document.getElementById('stamLb'),
       stamFill: document.getElementById('stamFill'),
+      heatRow: document.getElementById('heatRow'),
+      heatLb: document.getElementById('heatLb'),
+      heatFill: document.getElementById('heatFill'),
       dmg: document.getElementById('dmgVignette'),
       hurtDir: document.getElementById('hurtDir'),
       reticle: document.getElementById('reticle'),
@@ -295,6 +298,7 @@ export class UI {
     const hpLabel = document.querySelector('#vitals .lb');
     if (hpLabel) hpLabel.textContent = t('hud.hp');
     if (this.el.stamLb) this.el.stamLb.textContent = t('hud.stamina');
+    if (this.el.heatLb) this.el.heatLb.textContent = t('hud.heat');
     this.el.questTitle.textContent = t('quest.title');
     this.el.questHint.textContent = t('quest.hint');
     if (this.el.questBtn) this.el.questBtn.title = t('quest.title') + ' (J)';
@@ -750,6 +754,18 @@ export class UI {
       this.el.vitals.classList.toggle('winded', on && v < 0.32);
     }
     this.el.stamFill.style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
+  }
+
+  // the Ash Dunes' heat: the bar appears with the desert trait and burns red
+  // once the mage is scorched
+  setHeat(v, show, overheat = false) {
+    if (!this.el.heatFill) return;
+    const on = !!show;
+    if (this.el.vitals) {
+      this.el.vitals.classList.toggle('desert', on);
+      this.el.vitals.classList.toggle('scorched', on && !!overheat);
+    }
+    this.el.heatFill.style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
   }
 
   setPurse(coins, shards) {

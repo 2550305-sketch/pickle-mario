@@ -40,6 +40,13 @@ export const LANDMARKS = [
     x: 112, z: -664, r: 24, icon: 'shrine',
     shot: { orbit: 0.72, dist: 40, height: 10, lookY: 4.6, sweep: 0.22, drift: 0.12 },
   },
+  // the oasis of the Ash Dunes: a spring pool under palms, a Korean pavilion
+  // (정자) and a pair of jangseung guarding the sand trail that loops past it
+  {
+    id: 'oasis', key: 'oasis', name: '모래벌 오아시스', sub: '모래 사이의 정자와 샘',
+    x: 690, z: 150, r: 30, icon: 'oasis',
+    shot: { dir: 2.35, orbit: 0.22, dist: 44, height: 13, lookY: 2.8, sweep: 0.20, drift: 0.12 },
+  },
 ];
 
 function stoneMat(color = 0x6d6a63) {
@@ -471,19 +478,218 @@ function stoneShrine(field) {
   return g;
 }
 
+// the oasis of the Ash Dunes (모래벌 오아시스): a spring pool ringed with wet
+// sand and stones, date palms leaning over it, a small Korean pavilion (정자) on
+// a raised stone floor, and two carved jangseung (장승) guarding the path
+export function desertOasis(field) {
+  const g = new THREE.Group();
+  const rng = mulberry32(4177);
+  const stone = stoneMat(0xb08a62);
+  const darkStone = stoneMat(0x8d6b48);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6b3a26, roughness: 0.88, metalness: 0.0 });
+  const woodLight = new THREE.MeshStandardMaterial({ color: 0x9a7748, roughness: 0.92, metalness: 0.0 });
+  const tile = new THREE.MeshStandardMaterial({ color: 0x34363b, roughness: 0.8, metalness: 0.06, flatShading: true });
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x527b3c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+  const leaf2 = new THREE.MeshStandardMaterial({ color: 0x6b9148, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+
+  // ---- the pool: spring water, a pale shimmer inside it, and a wet sand ring
+  const wet = new THREE.Mesh(new THREE.RingGeometry(4.4, 8.6, 36),
+    new THREE.MeshStandardMaterial({ color: 0x6f5536, roughness: 0.55, metalness: 0.0 }));
+  wet.rotation.x = -Math.PI / 2;
+  wet.position.set(0, 0.05, -1.5);
+  wet.scale.set(1.0, 0.72, 1);
+  wet.receiveShadow = true;
+  g.add(wet);
+  const water = new THREE.MeshStandardMaterial({
+    color: 0x2c8a90, roughness: 0.07, metalness: 0.20, emissive: 0x0d4046, emissiveIntensity: 0.45,
+    transparent: true, opacity: 0.93,
+  });
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 40), water);
+  pool.rotation.x = -Math.PI / 2;
+  pool.scale.set(6.6, 4.8, 1);
+  pool.position.set(0, 0.10, -1.5);
+  g.add(pool);
+  const shimmer = new THREE.Mesh(new THREE.CircleGeometry(1, 32),
+    new THREE.MeshBasicMaterial({ color: 0x8fe2dc, transparent: true, opacity: 0.20, depthWrite: false }));
+  shimmer.rotation.x = -Math.PI / 2;
+  shimmer.scale.set(3.0, 1.6, 1);
+  shimmer.position.set(-1.4, 0.13, -2.2);
+  g.add(shimmer);
+  // stones set around the rim
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2 + rng() * 0.14;
+    const rr = 0.94 + rng() * 0.10;
+    const s = 0.34 + rng() * 0.52;
+    const st = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(s, 1), 0.22, 0.8), i % 3 ? stone : darkStone);
+    st.position.set(Math.cos(a) * 7.0 * rr, s * 0.32, -1.5 + Math.sin(a) * 5.1 * rr);
+    st.scale.y = 0.58;
+    st.rotation.set(rng(), rng() * 6, rng());
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+  }
+  // reeds at the water's edge
+  for (let i = 0; i < 14; i++) {
+    const a = rng() * Math.PI * 2;
+    const rx = 5.2 + rng() * 1.3, rz = 3.8 + rng() * 1.0;
+    const x = Math.cos(a) * rx, z = -1.5 + Math.sin(a) * rz;
+    const h = 0.8 + rng() * 0.7;
+    const reed = new THREE.Mesh(new THREE.ConeGeometry(0.06, h, 5), leaf2);
+    reed.position.set(x, h * 0.5, z);
+    reed.rotation.z = (rng() - 0.5) * 0.3;
+    g.add(reed);
+  }
+
+  // ---- the pavilion (정자): a raised stone floor, four red posts, a hipped
+  // tile roof with upturned eaves, on the pool's south-west bank
+  const pav = new THREE.Group();
+  const base = new THREE.Mesh(weathered(new THREE.CylinderGeometry(2.9, 3.2, 0.55, 8), 0.05, 0.6), darkStone);
+  base.position.y = 0.27; base.receiveShadow = true; base.castShadow = true; pav.add(base);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.22, 4.4), woodLight);
+  floor.position.y = 0.64; floor.castShadow = true; floor.receiveShadow = true; pav.add(floor);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 2.55, 8), wood);
+    post.position.set(sx * 1.75, 0.75 + 1.27, sz * 1.75);
+    post.castShadow = true; post.receiveShadow = true; pav.add(post);
+  }
+  for (const sz of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.26, 0.24), wood);
+    beam.position.set(0, 3.10, sz * 1.75); beam.castShadow = true; pav.add(beam);
+  }
+  for (const sx of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 4.1), wood);
+    beam.position.set(sx * 1.75, 3.10, 0); beam.castShadow = true; pav.add(beam);
+  }
+  // a low railing on three sides
+  for (const [sx, sz, len, rotY] of [[0, 1.75, 3.4, 0], [1.75, 0, 3.4, Math.PI / 2], [-1.75, 0, 3.4, Math.PI / 2]]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.09), wood);
+    rail.position.set(sx, 1.42, sz); rail.rotation.y = rotY; pav.add(rail);
+  }
+  // the roof: a square pyramid of dark tiles, wide at the eaves, with tips that
+  // kick up at the four corners, the old Korean roofline
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.9, 1.65, 4), tile);
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 3.95;
+  roof.castShadow = true; roof.receiveShadow = true; pav.add(roof);
+  const roofLip = new THREE.Mesh(new THREE.ConeGeometry(4.15, 0.42, 4), tile);
+  roofLip.rotation.y = Math.PI / 4;
+  roofLip.position.y = 3.28;
+  roofLip.castShadow = true; pav.add(roofLip);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), darkStone);
+  finial.position.y = 4.88; pav.add(finial);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.38), tile);
+    tip.position.set(sx * 2.72, 3.34, sz * 2.72);
+    tip.rotation.y = sx * sz > 0 ? -Math.PI / 4 : Math.PI / 4;
+    tip.rotation.z = sx * 0.42;
+    tip.castShadow = true; pav.add(tip);
+  }
+  pav.position.set(-4.4, 0, 5.2);
+  pav.rotation.y = 0.42;
+  pav.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.add(pav);
+
+  // ---- date palms leaning over the pool
+  const palmAt = (px, pz, H, lean, seed) => {
+    const p = new THREE.Group();
+    const pr = mulberry32(seed);
+    const segs = 5;
+    let y = 0, x = 0, z = 0;
+    for (let i = 0; i < segs; i++) {
+      const sh = H / segs;
+      const r0 = 0.36 - i * 0.035, r1 = r0 - 0.035;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, sh, 8), woodLight);
+      const bend = lean * (i / segs) * 0.42;
+      seg.position.set(x, y + sh * 0.5, z);
+      seg.rotation.z = -bend;
+      seg.castShadow = true; seg.receiveShadow = true;
+      p.add(seg);
+      y += sh * Math.cos(bend);
+      x += sh * Math.sin(bend);
+      z += 0;
+    }
+    // a crown of long fronds drooping outward
+    for (let k = 0; k < 11; k++) {
+      const a = (k / 11) * Math.PI * 2 + pr() * 0.3;
+      const tier = k % 3;
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.36 + pr() * 0.08, 4.2 + pr() * 1.1, 4), k % 2 ? leaf : leaf2);
+      frond.scale.set(1, 1, 0.12);
+      frond.position.set(x + Math.cos(a) * 1.75, y + 0.42 - tier * 0.22, z + Math.sin(a) * 1.75);
+      frond.rotation.z = -Math.PI / 2 - 0.38 - tier * 0.16;
+      frond.rotation.y = -a;
+      frond.castShadow = true;
+      p.add(frond);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), woodLight);
+    crown.position.set(x, y + 0.12, z);
+    p.add(crown);
+    p.position.set(px, 0, pz);
+    return p;
+  };
+  g.add(palmAt(-8.2, -3.0, 5.6, 0.9, 71));
+  g.add(palmAt(7.6, 1.8, 4.7, -0.7, 83));
+  g.add(palmAt(6.4, -6.2, 6.1, -0.55, 97));
+
+  // ---- jangseung (장승): two carved wooden guardians flanking the sand trail
+  const jangseung = (px, pz, ry, H, seed) => {
+    const p = new THREE.Group();
+    const pr = mulberry32(seed);
+    const foot = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(0.62, 1), 0.2), darkStone);
+    foot.position.y = 0.28; foot.scale.y = 0.55; foot.castShadow = true; p.add(foot);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, H, 8), woodLight);
+    pole.position.y = 0.4 + H * 0.5; pole.castShadow = true; pole.receiveShadow = true; p.add(pole);
+    // the face block: carved eyes, a long nose and a slit mouth
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.36, 1.0, 8), woodLight);
+    head.position.y = 0.4 + H + 0.42; head.castShadow = true; p.add(head);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.9 });
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 6), dark);
+      eye.position.set(sx * 0.16, 0.4 + H + 0.62, 0.33); p.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.06), dark);
+      brow.position.set(sx * 0.17, 0.4 + H + 0.76, 0.33); brow.rotation.z = -sx * 0.3; p.add(brow);
+    }
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.30, 0.16), wood);
+    nose.position.set(0, 0.4 + H + 0.44, 0.36); p.add(nose);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.07), new THREE.MeshStandardMaterial({ color: 0x7a2418, roughness: 0.8 }));
+    mouth.position.set(0, 0.4 + H + 0.16, 0.34); p.add(mouth);
+    // a straw hat with a red band
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.66, 0.52, 10), new THREE.MeshStandardMaterial({ color: 0xc9a35c, roughness: 0.9 }));
+    hat.position.y = 0.4 + H + 1.10; hat.castShadow = true; p.add(hat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0x8c2c1c, roughness: 0.85 }));
+    band.position.y = 0.4 + H + 0.92; p.add(band);
+    p.position.set(px, 0, pz);
+    p.rotation.y = ry;
+    p.rotation.z = (pr() - 0.5) * 0.07;
+    return p;
+  };
+  g.add(jangseung(-2.4, 8.6, -0.12, 2.7, 111));
+  g.add(jangseung(2.6, 8.2, 0.10, 2.45, 127));
+
+  // loose stones on the bank
+  for (let i = 0; i < 8; i++) {
+    const a = rng() * Math.PI * 2, rr = 9.5 + rng() * 3.5;
+    const s = 0.24 + rng() * 0.5;
+    const st = new THREE.Mesh(weathered(new THREE.IcosahedronGeometry(s, 1), 0.22, 0.8), stone);
+    st.position.set(Math.cos(a) * rr, s * 0.3, Math.sin(a) * rr);
+    st.scale.y = 0.58; st.rotation.set(rng(), rng() * 6, rng());
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+  }
+  return g;
+}
+
 export function createLandmarks(scene, field, quality) {
   const group = new THREE.Group();
   group.name = 'landmarks';
   scene.add(group);
   const built = {};
-  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister, glowgrove: glowGroveStones, sansindang: stoneShrine };
+  const builders = { tower: ruinedTower, arch: desertArch, cave: caveMouth, glade: overgrownShrine, canopy: canopyCloister, glowgrove: glowGroveStones, sansindang: stoneShrine, oasis: desertOasis };
   for (const l of LANDMARKS) {
     if (!builders[l.id]) continue;
     if (l.id === 'cave' && !quality.cave) continue;
     const g = builders[l.id](field);
     const y = field.sample(l.x, l.z);
     g.position.set(l.x, y - 0.2, l.z);
-    g.rotation.y = (l.id === 'arch' ? 0.7 : l.id === 'cave' ? -0.5 : l.id === 'sansindang' ? 0.22 : 0.2);
+    g.rotation.y = (l.id === 'arch' ? 0.7 : l.id === 'cave' ? -0.5 : l.id === 'sansindang' ? 0.22 : l.id === 'oasis' ? 0.0 : 0.2);
     group.add(g);
     built[l.id] = g;
     l.y = y;

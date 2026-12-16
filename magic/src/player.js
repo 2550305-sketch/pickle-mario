@@ -36,6 +36,11 @@ export class Player {
     this.traitKey = null;
     this.stamina = 1;
     this.winded = false;
+    // weather from the Ash Dunes (set each frame by main): sandstorm drag &
+    // push, and the scorch of heat past the threshold
+    this.stormSlow = 0;
+    this.windDrift = null;
+    this.overheat = false;
     this.onWinded = null;
     // rising air: the glowcap grove's updrafts hand this to the wings each frame
     this.updraftLift = 0;
@@ -494,7 +499,9 @@ export class Player {
     // a kept road is faster than raw ground: harder footing, no tussocks
     this.roadHere = this.roads && this.onGround && !this.swimming ? this.roads.walkAt(this.pos.x, this.pos.z) : 0;
     const roadMul = 1 + 0.14 * Math.min(1, Math.max(0, (this.roadHere - 0.12) / 0.55));
-    const groundSpeed = (this.swimming ? 3.2 : (canSprint ? 9.0 : 4.8)) * terrMul * roadMul;
+    // the storm drags at every step, and heat past the threshold slows the legs
+    const weatherMul = (1 - 0.20 * (this.stormSlow || 0)) * (this.overheat ? 0.80 : 1);
+    const groundSpeed = (this.swimming ? 3.2 : (canSprint ? 9.0 : 4.8)) * terrMul * roadMul * weatherMul;
     const accel = this.onGround || this.swimming ? 15 : 6.0;
 
     // ---- slide: C drops into a fast low skid on the ground
@@ -511,8 +518,11 @@ export class Player {
       this.slideCooldown -= dt;
     }
 
-    const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1);
-    const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1);
+    // the sandstorm blows along the wind: a push on the ground that is hard to
+    // walk against and carries him along when it is at his back
+    const drift = (this.onGround && !this.sliding && !this.swimming && this.windDrift) ? this.windDrift : null;
+    const targetVX = wx * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1) + (drift ? drift.x : 0);
+    const targetVZ = wz * groundSpeed * (this.gliding ? 1.3 : 1) * (this.castAnim ? 0.55 : 1) + (drift ? drift.z : 0);
     // under the wings the glide model owns the horizontal velocity, and a slide
     // keeps its own momentum
     if (!this.glideDeployed && !this.sliding) {

@@ -359,11 +359,24 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           dirtW += bForest * 0.18;
         }
         if (bDesert > 0.01) {
-          vec3 sandC = mix(vec3(0.46, 0.39, 0.27), vec3(0.58, 0.49, 0.35), macro3);
-          sandC *= 0.92 + 0.18 * macro2;
+          vec3 sandC = mix(vec3(0.34, 0.17, 0.042), vec3(0.52, 0.285, 0.075), macro3);
+          sandC *= 0.92 + 0.16 * macro2;
+          // wind-combed ripples: long wavy crests that catch the low sun, fine
+          // grain riding over them — the sand reads as a rippled sea, not paint
+          float ripAxis = dot(wp, vec2(0.83, 0.56));
+          float ripCross = dot(wp, vec2(-0.56, 0.83));
+          float ripWarp = sin(ripCross * 0.075 + macro1 * 4.6) * 2.8 + macro3 * 1.4;
+          float rip = 0.5 + 0.5 * sin(ripAxis * 1.45 + ripWarp);
+          float ripFine = 0.5 + 0.5 * sin(ripAxis * 2.7 + ripWarp * 1.6 + macro2 * 1.4);
+          sandC *= 0.78 + 0.32 * rip + 0.045 * mix(ripFine, 0.5, smoothstep(12.0, 60.0, dcam));
+          sandC = mix(sandC, sandC * vec3(1.24, 1.15, 0.92), smoothstep(0.60, 0.96, rip) * 0.62);
+          sandC = mix(sandC, sandC * vec3(0.78, 0.72, 0.62), smoothstep(0.36, 0.04, rip) * 0.50);
           gc = mix(gc, sandC, bDesert * 0.92);
           sandW += bDesert * 0.4;
           rockW *= 1.0 - bDesert * 0.2;
+          // the sward gives way to the rippled sand: the whole ground colour of
+          // the dunes comes from the sand, not from the meadow underneath it
+          col = mix(col, sandC * (0.92 + 0.08 * macro2), clamp(bDesert * 1.05, 0.0, 1.0) * 0.96);
         }
 
         // the road: cut stone near the city, packed earth with wheel ruts past the
@@ -462,7 +475,7 @@ export function makeTerrainMaterial(tex, roadTex, biomeTex) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-v7-frost';
+  mat.customProgramCacheKey = () => 'terrain-splat-v8-dunes';
   return mat;
 }
 

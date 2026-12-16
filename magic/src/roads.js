@@ -44,6 +44,8 @@ export const PLACES = {
   // the frost ridge trail: from the north pass up the mountain to the stone shrine
   frostTrail: { x: 66, z: -540 },
   sansindang: { x: 112, z: -664 },
+  // the oasis in the Ash Dunes, where the sand trail leaves the Ash Road
+  oasis: { x: 690, z: 150 },
 };
 
 // every signpost board names a place with its dictionary key
@@ -73,6 +75,7 @@ export const DEST = {
   glowgrove: 'landmark.glowgrove.name',
   worldtree: 'landmark.worldtree.name',
   sansindang: 'landmark.sansindang.name',
+  oasis: 'landmark.oasis.name',
 };
 
 // --------------------------------------------------------------- the plan
@@ -130,6 +133,14 @@ const NETWORK = [
     via: ['pass', [60, -550], [70, -570], [60, -580], [75, -590], [95, -595], [115, -585],
       [115, -600], [110, -620], [104, -638], [121, -646], [121, -658], 'sansindang'],
   },
+  // the sand trail: leaves the Ash Road at the dunes and loops south by the
+  // oasis before climbing back to the canyon rim, so the dunes are walked
+  // instead of only crossed. It joins the ash road and the canyon walk together.
+  {
+    id: 'sandtrail', kind: 'trail', width: 2.0, wobble: 2.2, maxGrade: 0.36, bedGrade: 0.32,
+    via: ['dunes', [744, 88], [724, 106], [708, 126], [714, 146], [710, 164], [706, 174],
+      [742, 184], [788, 174], [828, 138], [856, 104], [880, 78], [896, 62], 'rimFork'],
+  },
 ];
 
 // forks: the signposts, the little camps and the stone markers all hang off this
@@ -173,6 +184,10 @@ const FORKS = [
   {
     id: 'frostTrail', at: 'frostTrail', sign: 'threeway', camp: false,
     boards: [{ to: 'sansindang' }, { to: 'altar' }],
+  },
+  {
+    id: 'dunes', at: 'dunes', sign: 'threeway', camp: false,
+    boards: [{ to: 'oasis' }, { to: 'arch' }, { to: 'canyon' }],
   },
 ];
 

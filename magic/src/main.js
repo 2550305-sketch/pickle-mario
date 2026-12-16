@@ -36,6 +36,7 @@ import { Wildfire } from './wildfire.js';
 import { MushroomGrove, groveWeight, GROVE } from './mushroom.js';
 import { GreatTree, greattreeWeight, GREAT as GREAT_TREE } from './greattree.js';
 import { FrostRidge, mountainWeight, MOUNTAIN } from './mountain.js';
+import { DesertWastes, desertWeight, DESERT, OASIS } from './desert.js';
 import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
@@ -167,8 +168,8 @@ class Game {
     this.downT = 0;
     this.coins = 0;
     this.shards = 0;
-    // the frost ridge's ore: crafting stock for the days of building (M3)
-    this.materials = { iron: 0, frost: 0 };
+    // the frost ridge's ore and the dunes' sun crystal: stock for the days of building (M3)
+    this.materials = { iron: 0, frost: 0, sun: 0 };
     this.hitstop = 0;
     this.dynLevel = 0;
     this.dynCooldown = 0;
@@ -310,6 +311,23 @@ class Game {
     this.mountain.onWarn = (zone) => this.onRockfallWarn(zone);
     this.mountain.onBreak = () => { this.ui.hint(t('mountain.rockfall.broken'), 1800); };
 
+    // the Ash Dunes in the east: sandstone crags, dry thorn, the heat on the open
+    // sand, the sandstorm that rolls through and the sun crystal in the rock
+    ui.progress(0.7495, '모래벌의 바람을 부르는 중…');
+    await nextFrame();
+    this.desert = new DesertWastes(this.scene, field, this.tierName, this.roads);
+    this.desert.onSpark = (x, y, z, n, heat) => this.spark(x, y, z, n, heat);
+    this.desert.onDust = (x, y, z, n) => this.dust(x, y, z, n);
+    this.desert.onHarvest = (node, how) => this.onHarvestSun(node, how);
+    this.desert.onOverheat = () => this.onOverheat();
+    this.desert.onCooled = () => this.onHeatCooled();
+    this.desert.onScorch = (dmg) => this.onHeatScorch(dmg);
+    this.desert.onShade = (kind) => this.onShadeRest(kind);
+    this.desert.onStormWarn = () => this.onStormWarn();
+    this.desert.onStormStart = () => this.onStormStart();
+    this.desert.onStormEnd = () => this.onStormEnd();
+    this.desert.onStormGust = (lvl) => sfx.sandGust(lvl);
+
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
     this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
@@ -362,6 +380,8 @@ class Game {
       if (this.bandits) this.bandits.blast(pos, big);
       // on the frost ridge a burst shatters falling rock and cracks open ore
       if (this.mountain) this.mountain.blast(pos, big);
+      // in the dunes a burst breaks sun crystal out of the rock
+      if (this.desert) this.desert.blast(pos, big);
       // a spell inside the grove sends a ring through the spore air
       if (this.mushrooms) {
         this.mushrooms.wave(pos, big ? 1.7 : 1.0);
@@ -377,6 +397,7 @@ class Game {
     };
     // a fireball or meteor that meets a body bursts there, not behind it
     this.magic.onProjectileHit = (p) => (this.mountain ? this.mountain.onProjectileHit(p) : null)
+      || (this.desert ? this.desert.onProjectileHit(p) : null)
       || (this.prologue && this.prologue.onProjectileHit(p))
       || (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
@@ -461,6 +482,7 @@ class Game {
     if (this.greattree) this.greattree.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.treeUpdraft) this.treeUpdraft.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
     if (this.mountain) this.mountain.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
+    if (this.desert) this.desert.setPixelRatio((this.dpr || 1) * this.tier.renderScale);
 
     // every lit material samples the cascade maps itself
     this.shadows.patchScene(this.scene);
@@ -643,6 +665,7 @@ class Game {
     if (this.greattree) this.greattree.setTier(name);
     if (this.treeUpdraft) this.treeUpdraft.setTier(name);
     if (this.mountain) this.mountain.setTier(name);
+    if (this.desert) this.desert.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -676,6 +699,7 @@ class Game {
     if (this.greattree) this.greattree.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
     if (this.treeUpdraft) this.treeUpdraft.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
     if (this.mountain) this.mountain.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
+    if (this.desert) this.desert.setPixelRatio(this.dpr * (this.tier?.renderScale || 1));
   }
 
   makeSceneTargetForCurrent() {
@@ -1053,6 +1077,54 @@ class Game {
     if (zone) this.dust(zone.src.x, zone.src.y, zone.src.z, 4);
   }
 
+  // ---------------------------------------------------------------- the Ash Dunes
+  // sun crystal broken out of the dunes: building stock (materials.sun), coin
+  // and one ashen shard
+  onHarvestSun(node, how = 'hand') {
+    const ore = node.amount || 1;
+    this.materials.sun += ore;
+    const coins = 4 + ore * 2;
+    this.coins += coins;
+    this.shards += 1;
+    this.ui.setPurse(this.coins, this.shards);
+    this.ui.showToast(t('desert.crystal.name'), t('desert.crystal.toast', { ore, coins }), 2800);
+    if (this.camRig) this.camRig.addShake(0.12);
+    this.hitstop = Math.max(this.hitstop, 0.028);
+  }
+
+  // heat past the threshold: the legs and the staff slow, the sun burns
+  onOverheat() {
+    this.ui.hint(t('desert.heat.over'), 5600);
+    if (this.camRig) this.camRig.addShake(0.10);
+    sfx.hurt();
+  }
+
+  onHeatCooled() {
+    this.ui.hint(t('desert.heat.cool'), 3200);
+  }
+
+  onHeatScorch(dmg) {
+    this.hurtPlayer(dmg, null, null);
+  }
+
+  onShadeRest(kind) {
+    this.ui.hint(t(kind === 'oasis' ? 'desert.heat.oasis' : 'desert.heat.shade'), 3600);
+  }
+
+  onStormWarn() {
+    sfx.sandWarn(1);
+    this.ui.hint(t('desert.storm.warn'), 5200);
+  }
+
+  onStormStart() {
+    sfx.sandGust(1);
+    this.ui.hint(t('desert.storm.start'), 4600);
+  }
+
+  onStormEnd() {
+    this.ui.hint(t('desert.storm.end'), 3600);
+  }
+
   // a fireball or a meteor found the braziers
   magicHitRunes(pos, big) {
     if (!this.altar || !this.quests) return;
@@ -1113,8 +1185,9 @@ class Game {
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
       : false;
     const vein = this.mountain && !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
+    const crystal = this.desert && !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
     if (this.npc) {
-      this.npc.suppressPrompt = !!((rune || vein) && !npcNear);
+      this.npc.suppressPrompt = !!((rune || vein || crystal) && !npcNear);
       this.npc.update(dt, this.player, this.ui, this.camRig);
     }
     if (this.ui.dialogOpen || (this.cinematic && this.cinematic.active)) return;
@@ -1125,7 +1198,7 @@ class Game {
         this.ui.showPrompt(t(key), t('glide.trial.interact'));
         return;
       }
-      if (!vein) { this.ui.showPrompt(null); return; }
+      if (!vein && !crystal) { this.ui.showPrompt(null); return; }
     }
     if (vein) {
       if (!this._veinHinted) {
@@ -1133,6 +1206,14 @@ class Game {
         this.ui.hint(t('mountain.mine.hint'), 4600);
       }
       this.ui.showPrompt(t('mountain.mine.prompt', { name: t('mountain.ore.' + vein.kind) }), t('mountain.mine.button'));
+      return;
+    }
+    if (crystal) {
+      if (!this._crystalHinted) {
+        this._crystalHinted = true;
+        this.ui.hint(t('desert.crystal.hint'), 4600);
+      }
+      this.ui.showPrompt(t('desert.crystal.prompt', { name: t('desert.crystal.name') }), t('desert.crystal.button'));
     }
   }
 
@@ -1158,6 +1239,14 @@ class Game {
         : false;
       const vein = !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
       if (vein) { this.mountain.mineVein(vein, 'hand'); return; }
+    }
+    // a glowing sun crystal under the staff: E harvests it
+    if (this.desert) {
+      const npcNear = this.npc
+        ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
+        : false;
+      const crystal = !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
+      if (crystal) { this.desert.harvestCrystal(crystal, 'hand'); return; }
     }
     this.talkToNPC();
   }
@@ -1253,6 +1342,26 @@ class Game {
     if (this.prologue) this.prologue.update(dt);
     this.camRig.zoom = this.zoom || 1;
     this.updateRegion(dt);
+    // the Ash Dunes: heat, the sandstorm, sand on the wind. The mage's legs and
+    // staff read the weather from here on the same frame.
+    if (this.desert) {
+      const dActive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
+      const ws = 0.45 + (wind.strength || 1) * 0.45;
+      this.desert.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, player: this.player,
+        night: this.sky.nightMix || 0, sunY: this.sky.sunDir.y, tier: this.tierName,
+        active: dActive, windX: wind.dir.x * ws, windZ: wind.dir.y * ws,
+      });
+      this.storm = this.desert.stormLevel;
+      if (this.ui.setStorm && Math.abs((this._stormShown === undefined ? -1 : this._stormShown) - this.storm) > 0.01) {
+        this._stormShown = this.storm;
+        this.ui.setStorm(this.storm);
+      }
+      const push = 2.9 * this.storm;
+      this.player.stormSlow = this.storm;
+      this.player.windDrift = push > 0.02 ? { x: wind.dir.x * push, z: wind.dir.y * push } : null;
+      this.player.overheat = this.desert.overheated;
+    }
     this.updateRoadHint(dt);
     // the rising air of the grove and the World Tree sanctuary: the wings read
     // this number this frame
@@ -1386,6 +1495,9 @@ class Game {
     if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
     this.updateVitals(dt);
     if (this.ui.setStamina) this.ui.setStamina(this.player.stamina, this.region === 'mountain' && this.started);
+    if (this.ui.setHeat && this.desert) {
+      this.ui.setHeat(this.desert.heat, this.started && (this.region === 'desert' || this.desert.heat > 0.02 || this.storm > 0.05), this.desert.overheated);
+    }
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
     this.updateGlideHud();
@@ -1434,11 +1546,11 @@ class Game {
     if (this.region !== r.key) {
       this.region = r.key;
       this.ui.setRegion(t(`region.${r.key}.name`), t(`region.${r.key}.trait`));
+      if (r.key === 'desert' && !this._desertHinted && this.started) {
+        this._desertHinted = true;
+        this.ui.hint(t('desert.heat.first'), 5200);
+      }
     }
-    // desert sandstorm rolls in every so often
-    const wantStorm = r.key === 'desert' ? (Math.sin(this.time * 0.06) > 0.55 ? 1 : 0) : 0;
-    this.storm = (this.storm || 0) + (wantStorm - (this.storm || 0)) * Math.min(1, dt * 0.6);
-    if (this.ui.setStorm) this.ui.setStorm(this.storm);
   }
 
   // the grove taking hold of the mage: the first draught says what it does, and
@@ -1579,7 +1691,9 @@ class Game {
       origin.addScaledVector(dir, 0.5);
       m.castFireball(origin, dir);
       this.player.castFireballSeen = true;
-      m.cooldown = 0.42;
+      // heat past the threshold makes the wind-up drag: the bolt comes slower
+      this.fireCdBase = this.desert && this.desert.overheated ? 0.42 * 1.5 : 0.42;
+      m.cooldown = this.fireCdBase;
       this.player.castTimer = 0.3;
       this.camRig.addShake(0.05);
     }
@@ -1600,14 +1714,15 @@ class Game {
     m.castMeteor(target);
     this.player.meteorSeen = true;
     if (this.prologue) this.prologue.onMeteorCast();
-    m.meteorCooldown = 9;
+    this.meteorCdBase = this.desert && this.desert.overheated ? 9 * 1.25 : 9;
+    m.meteorCooldown = this.meteorCdBase;
     this.player.castTimer = 0.5;
     this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
   }
 
   updateSpellHud() {
-    this.ui.setCooldown('fire', this.magic.cooldown / 0.42);
-    this.ui.setCooldown('meteor', this.magic.meteorCooldown / 9);
+    this.ui.setCooldown('fire', this.magic.cooldown / (this.fireCdBase || 0.42));
+    this.ui.setCooldown('meteor', this.magic.meteorCooldown / (this.meteorCdBase || 9));
   }
 
   renderFrame() {
@@ -1758,6 +1873,8 @@ window.__magic = {
     grove: game.mushrooms ? game.mushrooms.snapshot() : null,
     tree: game.greattree ? game.greattree.snapshot() : null,
     mountain: game.mountain ? game.mountain.snapshot() : null,
+    desert: game.desert ? game.desert.snapshot() : null,
+    storm: +(game.storm || 0).toFixed(2),
     materials: game.materials ? { ...game.materials } : null,
     stamina: game.player ? +game.player.stamina.toFixed(2) : null,
     updraft: game.updraft ? game.updraft.snapshot() : null,
@@ -2402,6 +2519,74 @@ window.__magic = {
       jumpVy: jumped, trait: (g.camRig.trait || {}).key, region: g.region, hp: g.hp,
       boulders: g.mountain ? g.mountain.state.boulders : 0, hits: g.mountain ? g.mountain.state.hits : 0,
     };
+  },
+  // ------------------------------------------------ the Ash Dunes
+  desert: () => (game.desert ? {
+    ...game.desert.snapshot(),
+    materials: { ...game.materials },
+    coins: game.coins, shards: game.shards, hp: game.hp,
+    region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    stormOverlay: game.ui.el.storm ? game.ui.el.storm.style.opacity : null,
+    heatShown: !!(game.ui.el.vitals && game.ui.el.vitals.classList.contains('desert')),
+    scorchedShown: !!(game.ui.el.vitals && game.ui.el.vitals.classList.contains('scorched')),
+    heatLb: (document.getElementById('heatLb') || {}).textContent || '',
+    found: game.map ? [...game.map.found] : [],
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+    player: game.player ? {
+      stormSlow: +(game.player.stormSlow || 0).toFixed(2), overheat: !!game.player.overheat,
+      drift: game.player.windDrift ? [+game.player.windDrift.x.toFixed(2), +game.player.windDrift.z.toFixed(2)] : null,
+    } : null,
+  } : null),
+  desertGo: (i = 0) => {
+    const v = game.desert && game.desert.crystals[i];
+    if (!v) return null;
+    const x = v.x + 1.8, z = v.z + 0.6;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    game.player.vel.set(0, 0, 0); game.player.onGround = true;
+    if (game.camRig) {
+      game.camRig.target.set(x, game.player.pos.y + 1.46, z);
+      const cy = Math.cos(game.camRig.pitch), sy = Math.sin(game.camRig.pitch);
+      game.camRig._smoothPos.set(x + Math.sin(game.camRig.yaw) * cy * game.camRig.dist,
+        game.player.pos.y + 1.46 + sy * game.camRig.dist, z + Math.cos(game.camRig.yaw) * cy * game.camRig.dist);
+    }
+    return { i: v.id, x: +v.x.toFixed(1), z: +v.z.toFixed(1), mined: v.mined, amount: v.amount };
+  },
+  desertAim: (i = 0) => {
+    const v = game.desert && game.desert.crystals[i];
+    if (!v) return null;
+    const dx = v.x - game.player.pos.x, dz = v.z - game.player.pos.z;
+    game.camRig.yaw = Math.atan2(-dx, -dz);
+    game.camRig.pitch = -0.04;
+    return { x: +v.x.toFixed(1), z: +v.z.toFixed(1), d: +Math.hypot(dx, dz).toFixed(1), mined: v.mined };
+  },
+  desertStorm: (immediate = false) => (game.desert ? game.desert.triggerStorm(immediate) : null),
+  desertHeat: (v) => {
+    if (!game.desert) return null;
+    game.desert.heat = Math.max(0, Math.min(1, v));
+    return +game.desert.heat.toFixed(2);
+  },
+  // advance only the dune model (heat, storm) at a chosen sun/place, no render
+  desertStep: (sec = 1, opts = {}) => {
+    if (!game.desert) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    const pos = opts.at ? { x: opts.at[0], y: game.field.sample(opts.at[0], opts.at[1]), z: opts.at[1] } : game.player.pos;
+    const sunY = opts.sunY !== undefined ? opts.sunY : game.sky.sunDir.y;
+    const night = opts.night !== undefined ? opts.night : (game.sky.nightMix || 0);
+    for (let i = 0; i < n; i++) {
+      game.desert.update(1 / 30, {
+        camera: game.camera, playerPos: pos, player: game.player, night, sunY,
+        tier: game.tierName, active: opts.active !== false, windX: 0.86, windZ: 0.51,
+      });
+    }
+    game.storm = game.desert.stormLevel;
+    if (game.ui.setStorm) { game._stormShown = game.storm; game.ui.setStorm(game.storm); }
+    if (game.ui.setHeat) {
+      game.ui.setHeat(game.desert.heat, game.region === 'desert' || game.desert.heat > 0.02 || game.storm > 0.05, game.desert.overheated);
+    }
+    return window.__magic.desert();
   },
   // ------------------------------------------------ the glowcap grove
   grove: () => (game.mushrooms ? {

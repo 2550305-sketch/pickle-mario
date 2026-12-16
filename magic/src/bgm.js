@@ -17,6 +17,7 @@ import { forestDensity } from './forest.js';
 import { groveWeight } from './mushroom.js';
 import { greattreeWeight } from './greattree.js';
 import { mountainWeight } from './mountain.js';
+import { desertWeight } from './desert.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -549,6 +550,43 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------------------- on the dunes
+  // hot, dry and wide: a low bowed drone, a plucked figure on a scale with a
+  // raised step (a caravan song), a far flute carried on the wind, and a soft
+  // frame drum that walks like a camel — never hurried, never quite still.
+  desert: {
+    key: 'music.desert', bpm: 72, phrase: 8, wet: 0.42, out: 0.88,
+    chords: [[50, 57, 62, 66], [51, 58, 63, 67], [50, 57, 62, 66], [48, 55, 60, 64]],
+    roots: [38, 39, 38, 36],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      if (s === 0) {
+        bow(sess, this.roots[ci], time, barDur * 1.04, 0.048, { attack: 1.4, release: 1.6 });
+        bow(sess, this.roots[ci] + 7, time, barDur * 1.00, 0.026, { attack: 1.6, release: 1.7 });
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur * 0.94, 0.013, { attack: 1.2, release: 1.4 });
+        if (bar === 0) timp(sess, 38, time, 0.028, 2.0);
+        if (bar === 4) timp(sess, 43, time, 0.019, 1.9);
+      }
+      // the caravan figure: an oud-like line that steps off the beat
+      for (const [fs, m, gn] of FIG_DESERT[ci]) if (s === fs) pluck(sess, 'lute', m, time, gn);
+      // a far flute, mostly in the upper register, one long breath at a time
+      for (const [fb, fs, m, bts] of FLUTE_DESERT) {
+        if (fb === bar && fs === s) flute(sess, m, time, bts * beat, 0.042);
+      }
+      // the walking drum: soft frame beats and a dry shaker between them
+      if (s === 0) drum(sess, 'frame', time, 0.050);
+      if (s === 6) drum(sess, 'frame', time, 0.030);
+      if (s === 8) drum(sess, 'frame', time, 0.042);
+      if (s === 14) drum(sess, 'frame', time, 0.024);
+      if (s === 3 || s === 11) drum(sess, 'shaker', time, 0.016);
+      if (s === 5 || s === 9 || s === 13) drum(sess, 'shaker', time, 0.010);
+    },
+  },
+
   // ------------------------------------------------------------- a quiet place
   rest: {
     key: 'music.rest', bpm: 72, phrase: 8, wet: 0.4, out: 0.92,
@@ -682,6 +720,24 @@ const FLUTE_MOUNTAIN = [
   [2, 8, 74, 3.2], [3, 0, 77, 2.4],
   [4, 6, 81, 3.4], [5, 8, 84, 2.2],
   [6, 4, 79, 3.6], [7, 8, 74, 4.0],
+];
+
+// on the dunes: a plucked figure on a raised-step scale, and a far flute
+const FIG_DESERT = [
+  [[0, 62, 0.060], [3, 66, 0.048], [7, 67, 0.046], [10, 69, 0.042], [13, 66, 0.040]],
+  [[1, 63, 0.056], [5, 67, 0.046], [8, 69, 0.044], [12, 70, 0.040]],
+  [[0, 62, 0.058], [4, 69, 0.048], [7, 66, 0.044], [11, 63, 0.040], [14, 62, 0.036]],
+  [[2, 64, 0.054], [6, 67, 0.046], [10, 70, 0.042], [13, 66, 0.038]],
+  [[0, 69, 0.056], [3, 67, 0.046], [8, 66, 0.044], [11, 63, 0.040]],
+  [[1, 67, 0.054], [5, 63, 0.046], [9, 62, 0.042], [14, 66, 0.038]],
+  [[0, 66, 0.058], [4, 62, 0.048], [7, 69, 0.044], [12, 67, 0.038]],
+  [[2, 64, 0.052], [6, 62, 0.044], [10, 66, 0.040], [13, 69, 0.036]],
+];
+const FLUTE_DESERT = [
+  [0, 8, 74, 3.2], [1, 4, 75, 2.8],
+  [2, 8, 70, 3.4], [3, 6, 74, 2.6],
+  [4, 0, 79, 3.0], [5, 8, 75, 3.2],
+  [6, 4, 74, 3.6], [7, 0, 70, 4.0],
 ];
 
 const ARP_REST = [
@@ -883,6 +939,8 @@ export class MusicDirector {
       if (mw > 0.30) return 'grove';
       // on the frost ridge the score turns cold and high
       if (mountainWeight(p.x, p.z) > 0.34) return 'mountain';
+      // over the Ash Dunes the score takes the dry caravan air
+      if (desertWeight(p.x, p.z) > 0.34) return 'desert';
       // inside the blackmoss wood the score changes to its own slow air
       if (forestDensity(p.x, p.z) > 0.55) return 'forest';
     }

@@ -3,6 +3,7 @@ import { biomeWeights, terrainHeight, canyonDepth, WORLD } from './world.js';
 import { groveWeight } from './mushroom.js';
 import { greattreeWeight } from './greattree.js';
 import { mountainWeight } from './mountain.js';
+import { desertWeight } from './desert.js';
 
 export const TRAITS = {
   meadow: { key: 'meadow', name: '아르덴 들판', trait: '시야가 트이고 안전하다', speed: 1.0, fire: 0 },
@@ -11,7 +12,7 @@ export const TRAITS = {
   mushroom: { key: 'mushroom', name: '거대 발광 버섯 숲', trait: '포자가 발광하고 상승 기류가 분다', speed: 0.94, fire: 0.45 },
   // the World Tree: a hush on the summit, rune-light on the roots, wings in the draught
   greattree: { key: 'greattree', name: '거대 고목 지대', trait: '뿌리 사이로만 길이 나고 룬빛이 성역을 지킨다', speed: 0.92, fire: 0.35 },
-  desert: { key: 'desert', name: '재의 모래벌', trait: '모래에 발이 빠지고 모래폭풍이 분다', speed: 0.78, fire: 0.2 },
+  desert: { key: 'desert', name: '재의 모래벌', trait: '한낮에는 열이 오르고 모래폭풍이 분다 · 그늘·오아시스에서 식힌다', speed: 0.80, fire: 0.2 },
   // the frost ridge: the climb slows him, his breath burns out on the slope,
   // scree rolls down the cuts and ore glints in the rock
   mountain: { key: 'mountain', name: '서리 능선', trait: '오르막에서 느려지고 숨이 찬다 · 낙석 주의 · 광맥이 박혀 있다', speed: 0.95, fire: 0 },
@@ -36,6 +37,8 @@ export function regionAt(x, z) {
   const hz = terrainHeight(x, z + e) - terrainHeight(x, z - e);
   const slope = Math.hypot(hx, hz) / (2 * e);
   if (canyonDepth(x, z) > 0.45 && slope > 0.12) return TRAITS.canyon;
+  // the Ash Dunes: the eastern sand sea has its own heat and its own weather
+  if (desertWeight(x, z) > 0.34) return TRAITS.desert;
   if (h > 120 && slope < 0.55) {
     // the plateau and other high shoulders read as high country, not as a peak
     if (Math.hypot(x - WORLD.plateau.x, z - WORLD.plateau.z) < WORLD.plateau.r * 1.15) return TRAITS.highland;

@@ -243,6 +243,14 @@
   .vitals .stamBar{position:relative;flex:1;height:5px;background:rgba(6,6,10,.72);border:1px solid rgba(140,190,230,.34);overflow:hidden;}
   .vitals .stamBar i{position:absolute;inset:0 0 0 0;width:100%;background:linear-gradient(90deg,#3f7fb0,#86cdf5 62%,#d9f3ff);transition:width .12s linear;}
   .vitals.winded .stamBar i{background:linear-gradient(90deg,#5c6f7e,#93a8b8);}
+  /* the Ash Dunes' heat bar: shown only in the sand sea, red once scorched */
+  .vitals .heatRow{display:none;align-items:center;gap:8px;}
+  .vitals.desert .heatRow{display:flex;}
+  .vitals .heatRow .lb{font-size:9.5px;letter-spacing:.18em;color:#e0b06a;}
+  .vitals .heatBar{position:relative;flex:1;height:5px;background:rgba(6,6,10,.72);border:1px solid rgba(230,176,100,.34);overflow:hidden;}
+  .vitals .heatBar i{position:absolute;inset:0 0 0 0;width:0%;background:linear-gradient(90deg,#b8641a,#f2a43c 62%,#ffe2a6);transition:width .12s linear;}
+  .vitals.scorched .heatBar i{background:linear-gradient(90deg,#9c2412,#ff5a2a 62%,#ffb37a);}
+  .vitals.scorched .heatRow .lb{color:#ff8a5e;}
   /* on a touch screen the round buttons are the spells: the keyboard bar goes */
   body.touch #magicBar{display:none !important;}
   .tbtn.cooling{opacity:.42;filter:saturate(.45);}
@@ -611,6 +619,7 @@
         <div class="hpRow"><span class="lb">생명</span><div class="hpBar"><i id="hpFill"></i></div></div>
         <div class="purse"><span>🪙</span><b id="coinTxt">0</b><span class="sep"></span><span>✦</span><b id="shardTxt">0</b></div>
         <div class="stamRow" id="stamRow"><span class="lb" id="stamLb">숨</span><div class="stamBar"><i id="stamFill"></i></div></div>
+        <div class="heatRow" id="heatRow"><span class="lb" id="heatLb">열</span><div class="heatBar"><i id="heatFill"></i></div></div>
       </div>
     </div>
     <div id="topRight">

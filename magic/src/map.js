@@ -15,6 +15,7 @@ import { LANDMARKS } from './landmarks.js';
 import { forestDensity } from './forest.js';
 import { GREAT } from './greattree.js';
 import { MOUNTAIN } from './mountain.js';
+import { DESERT, OASIS } from './desert.js';
 import { mulberry32 } from './noise.js';
 import { t, onLocale } from './i18n.js';
 
@@ -151,7 +152,8 @@ export class WorldMap {
           r = 44 - d * 16; g = 66 - d * 20; b = 84 - d * 14;
         } else {
           const snow = Math.min(1, Math.max(0, (h - 130) / 60));
-          const rock = Math.min(1, Math.max(0, (h - 45) / 40));
+          // the dunes are high ground on the eastern bench but they are sand, not rock
+          const rock = Math.min(1, Math.max(0, (h - 45) / 40)) * (1 - 0.78 * bw.desert);
           // meadow / forest / desert base
           r = 138 * bw.meadow + 84 * bw.forest + 178 * bw.desert;
           g = 146 * bw.meadow + 96 * bw.forest + 158 * bw.desert;
@@ -249,6 +251,51 @@ export class WorldMap {
         const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
         ctx.beginPath(); ctx.moveTo(x - 1.4, z + 1.0); ctx.lineTo(x + 1.4, z - 1.0); ctx.stroke();
       }
+    }
+    // the Ash Dunes: a warm ochre wash over the eastern sand sea, wind-combed
+    // ripple strokes across the dunes, and the spring pool of the oasis
+    {
+      const cx = ((DESERT.x + span / 2) / span) * n;
+      const cz = ((DESERT.z + span / 2) / span) * n;
+      const grd = ctx.createRadialGradient(cx, cz, 2, cx, cz, 44);
+      grd.addColorStop(0, 'rgba(232,194,128,0.32)');
+      grd.addColorStop(0.55, 'rgba(214,172,112,0.16)');
+      grd.addColorStop(1, 'rgba(206,166,110,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(cx, cz, 44, 0, Math.PI * 2); ctx.fill();
+      const dr = mulberry32(7717);
+      // ripple crests: short wavy strokes riding the same wind that shapes the dunes
+      const wux = 0.83, wuz = 0.56;
+      for (let k = 0; k < 150; k++) {
+        const a = dr() * Math.PI * 2, rr = Math.pow(dr(), 0.62) * 40;
+        const x0 = cx + Math.cos(a) * rr * 1.10, z0 = cz + Math.sin(a) * rr * 0.95;
+        const len = 5 + dr() * 10;
+        const nx = -wuz, nz = wux;
+        const bow = (dr() - 0.5) * 3.4;
+        ctx.beginPath();
+        ctx.moveTo(x0 - wux * len, z0 - wuz * len);
+        ctx.quadraticCurveTo(x0 + nx * bow, z0 + nz * bow, x0 + wux * len, z0 + wuz * len);
+        ctx.strokeStyle = k % 3 === 0 ? 'rgba(252,230,182,0.46)' : 'rgba(118,82,42,0.38)';
+        ctx.lineWidth = 0.9 + dr() * 0.8;
+        ctx.stroke();
+      }
+      // the spring: a teal eye in the sand with a ring of palms around it
+      const ox = ((OASIS.x + span / 2) / span) * n;
+      const oz = ((OASIS.z + span / 2) / span) * n;
+      const og = ctx.createRadialGradient(ox, oz, 0.4, ox, oz, 9);
+      og.addColorStop(0, 'rgba(104,186,186,0.75)');
+      og.addColorStop(0.5, 'rgba(84,150,150,0.42)');
+      og.addColorStop(1, 'rgba(84,140,130,0)');
+      ctx.fillStyle = og;
+      ctx.beginPath(); ctx.arc(ox, oz, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(ox, oz);
+      ctx.fillStyle = 'rgba(54,124,130,0.86)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 2.8, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(58,42,22,0.58)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath(); ctx.arc(0, 0, 4.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
     // roads: a wagon road is drawn as ink with a lighter worn core, a footpath
     // as a dotted thread. The lines come from the same polyline the world walks.
@@ -950,6 +997,19 @@ export class WorldMap {
       ctx.beginPath(); ctx.ellipse(0, -1.2 * D, 5.4 * D, 4.2 * D, 0, Math.PI, 0); ctx.fill();
       ctx.lineWidth = 1.2 * D; ctx.strokeStyle = 'rgba(32,22,12,0.55)';
       ctx.beginPath(); ctx.moveTo(-5.2 * D, -1.1 * D); ctx.lineTo(5.2 * D, -1.1 * D); ctx.stroke();
+    } else if (icon === 'oasis') {
+      // an oasis: an oval spring with a little pavilion roof and two palm fronds
+      ctx.beginPath(); ctx.ellipse(0, 2.2 * D, 6 * D, 2.8 * D, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-4.4 * D, -2.2 * D); ctx.lineTo(0, -5.4 * D); ctx.lineTo(4.4 * D, -2.2 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(-3.2 * D, -2.2 * D, 0.9 * D, 3.6 * D);
+      ctx.fillRect(2.3 * D, -2.2 * D, 0.9 * D, 3.6 * D);
+      ctx.lineWidth = 1.3 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)'; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-6.4 * D, -0.4 * D); ctx.quadraticCurveTo(-7.6 * D, -5.2 * D, -5.0 * D, -6.6 * D);
+      ctx.moveTo(6.4 * D, -0.4 * D); ctx.quadraticCurveTo(7.6 * D, -5.2 * D, 5.0 * D, -6.6 * D);
+      ctx.stroke();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
   }
 

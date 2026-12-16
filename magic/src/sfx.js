@@ -132,6 +132,34 @@ export const sfx = {
       tone(110, 52, 0.20 * power, 0.004, 0.16, 'sine');
     } catch (e) { /* ignore */ }
   },
+  // the dunes: a dry breath of grit before the storm (warning) and the long
+  // howl of it while it blows
+  sandWarn(power = 1) {
+    try {
+      noise(260, 0.6, 0.10 * power, 0.40, 1.30);
+      noise(1100, 1.1, 0.05 * power, 0.50, 1.45);
+      tone(84, 132, 0.05 * power, 0.45, 1.35, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  sandGust(power = 1) {
+    try {
+      noise(190 + Math.random() * 90, 0.55, 0.16 * power, 0.26, 1.15);
+      noise(720 + Math.random() * 280, 0.9, 0.075 * power, 0.30, 1.20);
+      noise(2100, 1.6, 0.035 * power, 0.22, 0.95);
+      tone(72, 58, 0.07 * power, 0.30, 1.25, 'sine');
+    } catch (e) { /* ignore */ }
+  },
+  // a sun crystal broken out of the rock: a warm glassy clink with a gold ring
+  sunMine(how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.8;
+      noise(1700 + Math.random() * 400, 2.6, 0.13 * g, 0.002, 0.07);
+      tone(240, 104, 0.15 * g, 0.003, 0.13, 'triangle');
+      tone(1046, 1568, 0.09 * g, 0.006, 0.38, 'triangle');
+      setTimeout(() => { try { tone(1318, 1760, 0.06 * g, 0.006, 0.46, 'sine'); } catch (e) { /* ignore */ } }, 70);
+      noise(5200, 4.5, 0.045 * g, 0.003, 0.18);
+    } catch (e) { /* ignore */ }
+  },
   // a pick into ore: stone ring, a metallic clink on iron, a clear chime on crystal
   mine(kind = 'iron', how = 'hand') {
     try {

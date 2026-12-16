@@ -75,6 +75,8 @@ const PADS = [
   { id: 'worldtree', x: -630, z: -600, r: 26, blend: 2.0, k: 0.92 },
   // the stone shrine on the frost ridge sits on a small levelled terrace
   { id: 'sansindang', x: 112, z: -664, r: 10, blend: 2.4, k: 0.9 },
+  // the oasis in the ash dunes: pool, pavilion and palms on one level shelf
+  { id: 'oasis', x: 690, z: 150, r: 15, blend: 2.4, k: 0.9 },
 ];
 const _padCache = new Map();
 let _inPad = false;
