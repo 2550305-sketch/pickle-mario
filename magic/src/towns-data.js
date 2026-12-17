@@ -86,13 +86,13 @@ const SERVICE_PLAN = [
   { id: 'willow-smith', town: 'willow', role: 'talk', key: 'willowSmith', dx: 20.5, dz: 7.0, yaw: 1.55, npc: [-1.5, 0.4] },
   { id: 'willow-grandma', town: 'willow', role: 'talk', key: 'willowGrandma', dx: -15.0, dz: -3.0, yaw: 1.2, npc: [0.9, 1.6] },
   { id: 'willow-child', town: 'willow', role: 'talk', key: 'willowChild', dx: 4.0, dz: 5.0, yaw: -2.1, npc: [0, 0] },
-  { id: 'willow-craft', town: 'willow', role: 'craft', key: 'willowCraft', dx: 31.0, dz: 1.0, yaw: -1.60, npc: [-3.2, 0.1] },
+  { id: 'willow-craft', town: 'willow', role: 'craft', key: 'willowCraft', dx: 31.0, dz: 1.0, yaw: -1.60, npc: [-1.7, 0.05] },
   { id: 'willow-church', town: 'willow', role: 'bless', key: 'willowPriest', dx: -25.0, dz: 19.0, yaw: 2.22, npc: [5.0, -3.8] },
   // ---- 숯골: the clearing, the burners' row and the chapel under the trees
   { id: 'charcoal-shop', town: 'charcoal', role: 'shop', key: 'charcoalShop', dx: -4.0, dz: 5.2, yaw: 3.05, npc: [0.4, 1.7] },
   { id: 'charcoal-inn', town: 'charcoal', role: 'inn', key: 'charcoalInn', dx: 10.0, dz: -8.0, yaw: -1.15, npc: [-1.5, 1.6] },
   { id: 'charcoal-burner', town: 'charcoal', role: 'talk', key: 'charcoalBurner', dx: -11.0, dz: -10.0, yaw: 2.4, npc: [1.4, 1.4] },
-  { id: 'charcoal-craft', town: 'charcoal', role: 'craft', key: 'charcoalCraft', dx: 22.0, dz: -4.0, yaw: -1.39, npc: [-3.4, 0.6] },
+  { id: 'charcoal-craft', town: 'charcoal', role: 'craft', key: 'charcoalCraft', dx: 22.0, dz: -4.0, yaw: -1.39, npc: [-1.8, 0.3] },
   { id: 'charcoal-church', town: 'charcoal', role: 'bless', key: 'charcoalPriest', dx: -19.0, dz: 12.5, yaw: 2.15, npc: [5.0, -3.3] },
 ];
 
