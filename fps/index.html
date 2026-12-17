@@ -39149,7 +39149,8 @@ function lbRowNode(it, mine) {
     else if (it.trained > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv', 'Train ' + (it.trained || 0) + ' Lv');
   }
   mid.appendChild(nick); mid.appendChild(meta);
-  if (it.breaks > 0) {
+  /* v7.45 — 한돌 탭은 오른쪽 값이 이미 한돌 단계라 배지를 따로 붙이지 않는다 */
+  if (it.breaks > 0 && LBD.board !== 'train') {
     const bb = document.createElement('b');
     bb.className = 'lbBreakBadge';
     bb.textContent = '✦ ' + I18N.L('한돌 ×' + it.breaks, 'LB ×' + it.breaks);
