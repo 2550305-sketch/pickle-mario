@@ -36,6 +36,7 @@ export class UI {
       btnTalk: document.getElementById('btnTalk'),
       btnView: document.getElementById('btnView'),
       btnLock: document.getElementById('btnLock'),
+      btnBuild: document.getElementById('btnBuild'),
       viewSeg: document.getElementById('viewSeg'),
       lockSeg: document.getElementById('lockSeg'),
       sens: document.getElementById('sens'),
@@ -269,6 +270,8 @@ export class UI {
     window.addEventListener('keydown', (ev) => {
       // while the letterbox is down the scene owns ESC, J and E: nothing else opens
       if (document.body.classList.contains('cine')) return;
+      // the homestead card and the placement ghost own their keys
+      if (document.body.classList.contains('building') || document.body.classList.contains('placing')) return;
       // a talk takes the number keys, the arrows and Enter for its answers
       if (this.dialogOpen) {
         const digit = /^(Digit|Numpad)([1-9])$/.exec(ev.code);
@@ -850,6 +853,7 @@ export class UI {
     set(this.el.btnSlide, 'touch.slide');
     set(this.el.btnTalk, 'touch.talk');
     set(this.el.btnBow, 'touch.bow');
+    set(this.el.btnBuild, 'build.touch');
     if (this.bowOn) set(this.el.btnFire, 'touch.shoot');
     if (this.viewModeLabel) this.setViewLabel(this.viewModeLabel);
     this.setLock(this.lockState || false);

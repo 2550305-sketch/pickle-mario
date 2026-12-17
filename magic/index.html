@@ -727,9 +727,113 @@
     #hint{top:calc(150px + var(--st));max-width:82vw;font-size:10.5px;line-height:1.5;text-align:center;}
     .vitals{min-width:150px;}
   }
-  @media (max-height: 560px){
+  /* ------------ homestead building UI ------------ */
+  #buildScreen{position:fixed;inset:0;z-index:67;display:flex;align-items:center;justify-content:center;
+    background:rgba(5,6,10,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+  #buildScreen.hidden{display:none;}
+  #buildCard{position:relative;width:min(640px,94vw);max-height:min(88vh,760px);display:flex;flex-direction:column;
+    padding:18px 18px 12px;color:#eadfc9;
+    background:linear-gradient(180deg,rgba(26,23,30,.97),rgba(13,12,16,.98));
+    border:1px solid rgba(201,163,92,.42);border-radius:3px;
+    box-shadow:0 24px 70px rgba(0,0,0,.7), inset 0 0 42px rgba(0,0,0,.55);
+    font-family:"Noto Serif KR","Batang",serif;}
+  #buildCard::before,#buildCard::after{content:"";position:absolute;width:18px;height:18px;border:1px solid rgba(201,163,92,.6);pointer-events:none;}
+  #buildCard::before{left:6px;top:6px;border-right:0;border-bottom:0;}
+  #buildCard::after{right:6px;bottom:6px;border-left:0;border-top:0;}
+  #buildCard .tHead b{display:block;font-size:19px;letter-spacing:.26em;color:#f0d29a;font-weight:600;}
+  #buildCard .tHead span{display:block;margin-top:3px;font-size:11.5px;letter-spacing:.1em;color:#9b8e78;}
+  #buildCard #buildPurse{margin:9px 0 4px;}
+  #buildCard #buildClose{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;background:rgba(0,0,0,.25);
+    border:1px solid rgba(201,163,92,.3);color:#9c8f7b;border-radius:2px;cursor:pointer;font-size:12px;}
+  #buildCard #buildClose:hover{color:#ffe3b0;border-color:rgba(201,163,92,.65);}
+  #buildBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 4px 0;}
+  #buildCard .tSec{margin:12px 0 6px;font-size:10.5px;letter-spacing:.24em;color:#c9a35c;border-bottom:1px solid rgba(201,163,92,.22);padding-bottom:4px;}
+  #buildCard .tNote{margin:6px 0;padding:7px 10px;font-size:11.5px;line-height:1.65;color:#b3a690;
+    border-left:2px solid rgba(201,163,92,.35);background:rgba(255,255,255,.02);}
+  #buildCard .tNote.good{color:#cfe3b6;border-left-color:rgba(150,200,120,.6);}
+  #buildCard .tNote.bad{color:#e8a99a;border-left-color:rgba(220,110,90,.6);}
+  #buildCard .tNote.line{font-style:italic;color:#c0b39c;}
+  #buildCard .tMats{font-size:11px;letter-spacing:.03em;color:#b9ac95;padding:2px 2px 4px;}
+  #buildCard .tHint{margin-top:8px;font-size:10px;letter-spacing:.1em;color:#6d6459;text-align:right;}
+  #buildCard .bRow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;
+    margin:5px 0;padding:8px 10px;text-align:left;background:rgba(255,255,255,.025);
+    border:1px solid rgba(201,163,92,.20);border-radius:2px;color:inherit;font:inherit;font-size:13px;cursor:pointer;}
+  #buildCard .bRow .ic{grid-row:1/3;font-size:22px;line-height:1;text-align:center;color:#e8c98f;filter:drop-shadow(0 0 8px rgba(255,170,80,.35));}
+  #buildCard .bRow .bMain{display:flex;flex-direction:column;min-width:0;}
+  #buildCard .bRow .nm{font-weight:600;color:#f2e6cd;font-size:13.5px;letter-spacing:.04em;}
+  #buildCard .bRow .ds{font-size:11px;line-height:1.55;color:#9d917e;}
+  #buildCard .bRow .cost{margin-top:3px;font-size:11px;letter-spacing:.02em;}
+  #buildCard .bRow .cost span{display:inline-block;margin:0 8px 0 0;}
+  #buildCard .bRow .cost .ok{color:#9fd6a6;}
+  #buildCard .bRow .cost .no{color:#d98f79;}
+  #buildCard .bRow .act{grid-column:3;grid-row:1/3;font-style:normal;font-size:11px;letter-spacing:.06em;color:#e6bd72;white-space:nowrap;}
+  #buildCard .bRow:hover:not(:disabled),#buildCard .bRow:focus-visible{border-color:rgba(201,163,92,.62);background:rgba(201,163,92,.10);outline:none;}
+  #buildCard .bRow:disabled{opacity:.46;cursor:default;}
+  #buildCard .bRow.dim{opacity:.7;}
+  #buildCard .bRow.done{border-color:rgba(159,214,166,.4);}
+  #buildCard .bList{font-size:12px;line-height:1.9;color:#c9bca6;padding:2px 2px 6px;}
+  body.building #touchUI,body.building #magicBar,body.building #prompt,body.building #hud,body.building #placeBar{opacity:.16;pointer-events:none;}
+  @media (max-height:520px){
+    #buildCard{width:min(680px,96vw);max-height:calc(100vh - 20px);padding:11px 13px 7px;}
+    #buildCard .tHead b{font-size:15px;}
+    #buildCard .bRow{padding:5px 8px;margin:3px 0;gap:2px 8px;}
+    #buildCard .bRow .ds{font-size:10px;line-height:1.4;}
+    #buildCard .tSec{margin:7px 0 3px;}
+    #buildCard .tHint{display:none;}
+  }
+  @media (max-width:480px){
+    #buildCard{width:96vw;max-height:calc(100vh - 80px);padding:14px 12px 8px;}
+    #buildCard .tHead b{font-size:16.5px;letter-spacing:.18em;}
+    #buildCard .bRow{grid-template-columns:28px minmax(0,1fr) auto;}
+    #buildCard .bRow .ds{font-size:10.5px;}
+  }
+  /* the placement bar: what is being raised, whether the ground allows it, and three buttons */
+  #placeBar{position:fixed;left:50%;bottom:calc(102px + var(--sb));transform:translateX(-50%);z-index:24;
+    width:min(560px,94vw);padding:8px 12px 9px;text-align:center;pointer-events:auto;
+    background:linear-gradient(180deg,rgba(22,18,22,.86),rgba(11,10,14,.9));
+    border:1px solid rgba(201,163,92,.38);border-radius:3px;
+    box-shadow:0 14px 44px rgba(0,0,0,.55), inset 0 0 30px rgba(120,70,20,.12);
+    font-family:var(--serif);}
+  #placeBar.hidden{display:none;}
+  #placeBar .pbHead{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;}
+  #placeBar .pbHead b{font-size:13.5px;letter-spacing:.14em;color:#f0d29a;font-weight:600;}
+  #placeBar .pbHead span{font-size:11px;letter-spacing:.04em;}
+  #placeBar .pbHead span.ok{color:#a8dcae;}
+  #placeBar .pbHead span.bad{color:#e8a093;}
+  #placeBar .pbBtns{display:flex;justify-content:center;gap:8px;margin-top:7px;}
+  #placeBar .pbBtns button{display:flex;align-items:center;gap:6px;padding:7px 13px;cursor:pointer;
+    background:linear-gradient(180deg,rgba(60,40,20,.7),rgba(18,14,12,.8));
+    border:1px solid rgba(201,163,92,.4);border-radius:2px;color:#f0dcb6;font-family:inherit;font-size:12px;letter-spacing:.08em;}
+  #placeBar .pbBtns button b{font-weight:600;}
+  #placeBar .pbBtns button i{font-style:normal;font-size:9.5px;letter-spacing:.08em;color:#9d8d74;}
+  #placeBar .pbBtns button .ic{font-size:14px;line-height:1;color:#e8c98f;}
+  #placeBar .pbBtns button:hover:not(:disabled){border-color:rgba(240,210,154,.8);color:#fff3da;}
+  #placeBar .pbBtns #pbConfirm{background:linear-gradient(180deg,rgba(86,58,24,.86),rgba(30,20,12,.9));border-color:rgba(240,210,154,.6);}
+  #placeBar .pbBtns button:disabled{opacity:.38;cursor:default;}
+  body.placing #touchUI,body.placing #magicBar,body.placing #prompt,body.placing #hint{opacity:0 !important;pointer-events:none !important;}
+  body.placing #hud{opacity:.32;}
+  body.placing #btnBuild{opacity:0;pointer-events:none;}
+  body.touch #placeBar .pbBtns button i{display:none;}
+  body.touch #placeBar .pbBtns button{padding:9px 16px;font-size:13px;}
+  @media (max-aspect-ratio: 1/1){
+    #placeBar{top:calc(228px + var(--st));bottom:auto;width:min(360px,92vw);}
+  }
+  @media (max-height:560px){
+    #placeBar{top:auto;bottom:calc(84px + var(--sb));width:min(350px,56vw);padding:6px 10px 7px;}
+    #placeBar .pbBtns{margin-top:5px;}
+    #placeBar .pbBtns button{padding:5px 10px;font-size:11px;}
+  }
+  /* the touch build button: beside the view/lock pair on a wide phone, beside the stick on a tall one */
+  #btnBuild{left:calc(26px + var(--sl));bottom:calc(296px + var(--sb));width:58px;height:58px;font-size:10.5px;}
+  #btnBuild .ic{font-size:17px;}
+  @media (max-aspect-ratio: 1/1){
+    #btnBuild{left:calc(152px + var(--sl));bottom:calc(160px + var(--sb));width:54px;height:54px;}
+  }
+  @media (max-height:560px){
     /* landscape phones: the tracker would sit under the touch buttons */
     #tracker{display:none;}
+    #btnBuild{left:calc(256px + var(--sl));bottom:calc(30px + var(--sb));width:46px;height:46px;font-size:9.5px;gap:0;}
+    #btnBuild .ic{font-size:14px;}
     /* the left stack (region, hero, vitals) reaches down to 210 px on a 390 tall
        screen, so the view and lock pair lives beside the joystick instead: at the
        joystick's foot there is clear ground in front of the movement stick */
@@ -804,6 +908,7 @@
   <div class="tbtn hidden" id="btnTalk"><span class="ic">✧</span><span>대화</span></div>
   <div class="tbtn" id="btnView"><span class="ic">◉</span><span>시점</span></div>
   <div class="tbtn" id="btnLock"><span class="ic">⊹</span><span>고정</span></div>
+  <div class="tbtn" id="btnBuild"><span class="ic">⚒</span><span>건설</span></div>
 </div>
 
 <div id="hint" class="hidden"></div>
@@ -891,6 +996,25 @@
   </div>
 </div>
 
+<div id="buildScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="buildTitle">
+  <div id="buildCard">
+    <div class="tHead"><b id="buildTitle">영지 건설</b><span id="buildSub"></span></div>
+    <button id="buildClose" type="button" aria-label="닫기">✕</button>
+    <div id="buildPurse"></div>
+    <div id="buildBody"></div>
+    <div class="tHint" id="buildHint">B · Esc 닫기</div>
+  </div>
+</div>
+
+<div id="placeBar" class="hidden">
+  <div class="pbHead"><b id="pbName">—</b><span id="pbNote"></span></div>
+  <div class="pbBtns">
+    <button id="pbRotate" type="button"><span class="ic">⟲</span><b>회전</b><i>Z / X</i></button>
+    <button id="pbConfirm" type="button"><span class="ic">✦</span><b>설치</b><i>Enter</i></button>
+    <button id="pbCancel" type="button"><span class="ic">✕</span><b>취소</b><i>Esc</i></button>
+  </div>
+</div> 
+
 <div id="letterTop" class="letter"></div><div id="letterBottom" class="letter"></div>
 <div id="cineCaption"><div class="ct"></div><div class="cs"></div></div>
 <div id="cineHint">ESC · 클릭으로 건너뛰기</div>
@@ -956,7 +1080,7 @@
   <div class="bar"><i id="bootBar"></i></div>
   <div class="status" id="bootStatus">대륙을 빚는 중…</div>
   <button class="start hidden" id="startBtn" disabled>대륙으로 들어서다</button>
-  <div class="fine" id="fine">이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 활공 중 Shift 가속 · 화염구 F · 메테오 Q · 임무 J</div>
+  <div class="fine" id="fine">이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 활공 중 Shift 가속 · 화염구 F · 메테오 Q · 임무 J · 건설 B</div>
 </div>
 
 <div id="title" class="hidden" role="main" aria-label="AETHERIA — 잿불의 서약">
@@ -991,7 +1115,7 @@
       <button type="button" data-l="zh">中文</button>
     </div>
   </nav>
-  <div id="titleFoot">WASD 이동 · 마우스 시점 · Space 점프·활공 · F 화염구 · Q 메테오 · M 지도 · Esc 설정</div>
+  <div id="titleFoot">WASD 이동 · 마우스 시점 · Space 점프·활공 · F 화염구 · Q 메테오 · M 지도 · B 건설 · Esc 설정</div>
 </div>
 <div id="wakeFlash"></div>
 

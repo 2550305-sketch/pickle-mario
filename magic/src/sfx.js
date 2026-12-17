@@ -326,4 +326,56 @@ export const sfx = {
       }
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- the homestead
+  // a building breaking out of the ground: a low swell, a breath of air and
+  // an ether arpeggio climbing while the rune circle opens
+  buildRise() {
+    try {
+      noise(420, 0.7, 0.10, 0.16, 0.7);
+      noise(1500, 1.4, 0.05, 0.22, 0.85);
+      tone(98, 174, 0.14, 0.12, 0.85, 'triangle');
+      const notes = [392, 523, 659, 784, 1047];
+      notes.forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.5, 0.055, 0.01, 0.5, 'sine'); } catch (e) { /* ignore */ }
+      }, 120 + i * 150));
+    } catch (e) { /* ignore */ }
+  },
+  // one stage settling into place (plinth, walls, roof)
+  buildTick(stage = 0) {
+    try {
+      const n = 440 + stage * 110;
+      tone(n, n * 1.5, 0.07, 0.008, 0.34, 'triangle');
+      noise(900 + stage * 220, 1.6, 0.07, 0.003, 0.12);
+      tone(120, 60, 0.09, 0.004, 0.16, 'sine');
+    } catch (e) { /* ignore */ }
+  },
+  // the last stone set: a chord of gold and a soft thump of the ground
+  buildDone() {
+    try {
+      tone(86, 46, 0.26, 0.006, 0.38, 'sine');
+      noise(640, 1.0, 0.10, 0.004, 0.2);
+      const chord = [392, 523, 659, 784];
+      chord.forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.5, 0.08, 0.008, 0.9, 'sine'); } catch (e) { /* ignore */ }
+      }, 30 + i * 55));
+      setTimeout(() => { try { tone(1047, 1568, 0.05, 0.01, 1.0, 'sine'); } catch (e) { /* ignore */ } }, 300);
+    } catch (e) { /* ignore */ }
+  },
+  // a hammer on the anvil at the bench or the forge
+  stationMake() {
+    try {
+      noise(1900 + Math.random() * 500, 2.8, 0.12, 0.002, 0.05);
+      tone(980, 560, 0.10, 0.003, 0.14, 'triangle');
+      tone(1560, 1820, 0.055, 0.006, 0.42, 'sine');
+      noise(700, 1.2, 0.08, 0.003, 0.12);
+    } catch (e) { /* ignore */ }
+  },
+  // the watchtower's light bolt
+  towerShot() {
+    try {
+      tone(1680, 520, 0.075, 0.004, 0.2, 'triangle');
+      noise(2800, 3.0, 0.06, 0.002, 0.1);
+      tone(420, 210, 0.06, 0.004, 0.18, 'sine');
+    } catch (e) { /* ignore */ }
+  },
 };

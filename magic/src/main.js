@@ -47,6 +47,8 @@ import { Relics } from './relics.js';
 import { Bow } from './bow.js';
 import { Updraft } from './updraft.js';
 import { WildHarvest, loadBag, saveBag } from './harvest.js';
+import { Buildings, BUILD_TYPES, ESTATE, BUILD_ORDER, AURA_RADIUS } from './buildings.js';
+import { BuildUI } from './buildui.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
@@ -206,6 +208,8 @@ class Game {
       // a town's signboards and its counters change tongue with the rest
       if (this.towns) this.towns.applyLocale();
       if (this.townui) this.townui.applyLocale();
+      if (this.buildui) this.buildui.applyLocale();
+      if (this.buildings) this.buildings.applyLocale();
       // a talk that is open when the tongue changes keeps its place, in the new tongue
       if (this.npc && this.npc.dialogue && this.npc.dialogue.running && this._dlgPick) {
         const view = this.npc.dialogue.refresh();
@@ -363,6 +367,21 @@ class Game {
     this.harvest.onHarvest = (node, how) => this.onHarvestNode(node, how);
     this.harvest.onDebris = (kind, x, y, z, how, rich) => this.onGatherDebris(kind, x, y, z, how, rich);
 
+    // the homestead ground beside the camp: the anchor stone, the boundary stones
+    // and the five buildings the keeper raises out of his gathered stock
+    ui.progress(0.7499, '영지 터의 돌을 세우는 중…');
+    await nextFrame();
+    try {
+      this.buildings = new Buildings(this.scene, this.field, this.roads, this.tierName, this);
+      this.buildui = new BuildUI(this);
+      this.buildui.game = this;
+      this.buildings.onPreview = (pl) => { if (this.buildui) this.buildui.updatePlaceBar(pl); };
+    } catch (err) {
+      console.warn('buildings unavailable', err);
+      this.buildings = null;
+      this.buildui = null;
+    }
+
     // the two towns and the sotdae ridge: Korean country roofs, jar terraces,
     // bird poles and the keepers who trade, pour and talk
     ui.progress(0.7498, '마을의 기와를 올리는 중…');
@@ -407,6 +426,7 @@ class Game {
     if (this.towns && this.towns.blockers && this.towns.blockers.length) {
       this.player.blockers = [...(this.player.blockers || []), ...this.towns.blockers];
     }
+    if (this.buildings) this.buildings.attachPlayer(this.player);
     // the ward charms he bought at the counter, the pieces from the bench and
     // the armour of the seven shards are part of his max life
     if (this.towns) {
@@ -644,8 +664,8 @@ class Game {
     ui.setQualityLabel(this.tierName);
     ui.setQualityButtons('auto');
     ui.ready(this.input.touchMode
-      ? '왼쪽 조이스틱 이동 · 오른쪽 드래그 시점 · 버튼으로 점프·화염구·메테오 · 공중에서 점프 버튼으로 활공'
-      : '이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 화염구 F · 메테오 Q · 임무 J');
+      ? '왼쪽 조이스틱 이동 · 오른쪽 드래그 시점 · 버튼으로 점프·화염구·메테오 · 건설 버튼으로 영지 건설'
+      : '이동 WASD · 시점 마우스 · 달리기 Shift · 점프 Space · 공중에서 다시 Space로 활공 · 화염구 F · 메테오 Q · 임무 J · 건설 B');
     this.booting = false;
     this.readyToStart = true;
 
@@ -937,6 +957,11 @@ class Game {
 
   handleCameraInput() {
     const i = this.input;
+    // the ghost owns the keys while it is up: no map, view or bow toggles mid-placement
+    if (this.buildings && this.buildings.placing) {
+      i.mapPressed = false; i.viewPressed = false; i.weaponPressed = false; i.bowPressed = false; i.lockPressed = false;
+      return;
+    }
     if (i.mapPressed) this.toggleMap();
     if (this.cinematic && this.cinematic.active) return;
     if (i.weaponPressed || i.bowPressed) { if (this.bow) this.bow.toggle(); }
@@ -1105,8 +1130,10 @@ class Game {
   // runs red, and the health he keeps is spent
   hurtPlayer(dmg, from, at) {
     if (this.playerDown || !this.started) return;
-    // a ward from the chapel or the bench, and the shards' armour, blunt the blow
-    const taken = dmg * (this.boonMod ? this.boonMod.guard : 1);
+    // a ward from the chapel or the bench, the forge's tempered guard and the
+    // shards' armour all blunt the blow
+    const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1);
+    const taken = dmg * guard;
     this.hp = Math.max(0, this.hp - taken);
     this.hurtAt = this.time;
     this.ui.setHp(this.hp, this.hpMax);
@@ -1160,6 +1187,36 @@ class Game {
       this.hp = Math.min(this.hpMax, this.hp + 6 * dt);
       this.ui.setHp(this.hp, this.hpMax);
     }
+  }
+
+  // the homestead's buildings folded into the keeper's numbers: the bench and
+  // forge pieces, the rune circle's aura while he stands inside it, and the
+  // life that comes back there. The towns' own boons still run underneath.
+  applyBuildingMods(dt = 0) {
+    if (!this.buildings) return;
+    const bm = this.buildings.mod(this.player ? this.player.pos : null);
+    this.bldMod = bm;
+    const tm = this.boonMod || {};
+    this.fireCdScale = (tm.fireCd === undefined ? 1 : tm.fireCd) * bm.fireCd;
+    if (this.bandits) this.bandits.dmgScale = (tm.fire === undefined ? 1 : tm.fire) * bm.fire;
+    if (this.bow) this.bow.extraSpeed = (tm.arrow === undefined ? 1 : tm.arrow) * bm.arrow;
+    if (this.player) this.player.boonSpeed = (tm.speed === undefined ? 1 : tm.speed) * bm.speed;
+    if (bm.regen > 0 && this.player && !this.playerDown && this.hp < this.hpMax) {
+      this.hp = Math.min(this.hpMax, this.hp + bm.regen * dt);
+      if (this.ui) this.ui.setHp(this.hp, this.hpMax);
+    }
+  }
+
+  // E at a raised building: the hut rests him, the bench and forge open their
+  // counters, the watchtower surveys the land around it
+  onBuildingInteract(rec) {
+    if (!rec || !this.buildings) return;
+    if (rec.type === 'hut') { this.buildings.rest(rec); return; }
+    if (rec.type === 'bench' || rec.type === 'forge') {
+      if (this.buildui) this.buildui.openStation(rec.type, rec);
+      return;
+    }
+    if (rec.type === 'tower') { this.buildings.towerReport(rec); return; }
   }
 
   onBanditKill(b, camp) {
@@ -1492,6 +1549,20 @@ class Game {
       return;
     }
     if (this.ui.setTalkLabel) this.ui.setTalkLabel('touch.talk');
+    // a raised hut, bench, forge or tower within arm's reach owns the prompt next
+    if (this.buildings && this.buildings.placing) {
+      this.ui.showPrompt(null);
+      return;
+    }
+    const bld = this.started && this.buildings ? this.buildings.nearestInteractive(this.player.pos, 3.9) : null;
+    this._bldNear = bld;
+    if (bld && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      this.ui.showPrompt(t(`build.prompt.${bld.type}`), t(`build.btn.${bld.type}`));
+      if (this.ui.setTalkLabel) this.ui.setTalkLabel(`build.btn.${bld.type}`);
+      if (this.npc) this.npc.suppressPrompt = true;
+      return;
+    }
     const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
     const npcNear = this.npc
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
@@ -1562,10 +1633,16 @@ class Game {
 
   // the E key: a wind rune if one is under the crosshair, otherwise the keeper
   interact() {
+    if (this.buildings && this.buildings.placing) return;
     // a shop, an inn or a townsperson first: the counter is right in front of him
     if (this.towns) {
       const tn = this.towns.nearestNpc(this.player.pos, 3.4);
       if (tn) { this.townInteract(tn); return; }
+    }
+    // a raised hut, bench, forge or watchtower at the homestead
+    if (this.buildings) {
+      const b = this.buildings.nearestInteractive(this.player.pos, 3.9);
+      if (b) { this.onBuildingInteract(b); return; }
     }
     if (this.altar && this.quests) {
       const near = this.altar.nearestRune(this.player.pos, 3.8);
@@ -1683,7 +1760,7 @@ class Game {
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen || !!(this.townui && this.townui.isOpen);
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen || !!(this.townui && this.townui.isOpen) || !!(this.buildui && this.buildui.isOpen);
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -1783,6 +1860,11 @@ class Game {
       this.player.rig.hoodGroup.visible = this.camRig.modeBlend < 0.6;
     }
     this.applyViewVisibility();
+    // while the ghost is up he walks and looks (to aim the ground) but does not leap or slide
+    if (this.buildings && this.buildings.placing) {
+      this.input.jumpPressed = false;
+      this.input.slidePressed = false;
+    }
     if (!paused && !this.playerDown) this.player.update(dt, this.input, this.camRig);
     else this.player.update(dt, { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false }, this.camRig);
     // the rock closes on him the moment he has moved, not a frame later
@@ -1797,6 +1879,15 @@ class Game {
     this.handleMagic(paused, dt);
     this.magic.setNight(this.sky.nightMix || 0);
     this.magic.update(dt);
+    // the homestead: the ghost preview, the magic construction, the rune aura,
+    // the watchtower's bolts and the lights of the raised buildings
+    if (this.buildings) {
+      const bActive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
+      this.buildings.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, night: this.sky.nightMix || 0, active: bActive,
+      });
+    }
+    this.applyBuildingMods(dt);
     // the wood: shade where the roof closes over the mage, and the light coming
     // down through its gaps
     const canHere = forestDensity(this.player.pos.x, this.player.pos.z);
@@ -2080,6 +2171,17 @@ class Game {
 
   handleMagic(paused, dt) {
     if (paused) { this.castQueue = []; return; }
+    // placing a building: a left click / F sets the ghost down instead of casting
+    if (this.buildings && this.buildings.placing) {
+      this.castQueue = [];
+      this.input.meteorPressed = false;
+      if (this.input.firePressed) {
+        this.input.firePressed = false;
+        if (this.buildui) this.buildui.confirmPlace();
+        else this.buildings.confirmPlacement();
+      }
+      return;
+    }
     if (this.bow && this.bow.equipped) {
       // the staff is stowed: F and the left button loose the arrow, and the
       // right button holds the aim instead of calling the meteor
@@ -2164,7 +2266,7 @@ class Game {
     m.castMeteor(target);
     this.player.meteorSeen = true;
     if (this.prologue) this.prologue.onMeteorCast();
-    this.meteorCdBase = this.desert && this.desert.overheated ? 9 * 1.25 : 9;
+    this.meteorCdBase = (this.desert && this.desert.overheated ? 9 * 1.25 : 9) * ((this.bldMod && this.bldMod.meteorCd) || 1);
     m.meteorCooldown = this.meteorCdBase;
     this.player.castTimer = 0.5;
     this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
@@ -2327,6 +2429,10 @@ window.__magic = {
     cave: game.cave ? game.cave.snapshot() : null,
     storm: +(game.storm || 0).toFixed(2),
     materials: game.materials ? { ...game.materials } : null,
+    buildings: game.buildings ? {
+      count: game.buildings.recs.length, built: game.buildings.recs.filter((r) => r.built).length,
+      placing: !!game.buildings.placing, mod: game.bldMod ? { ...game.bldMod } : null,
+    } : null,
     harvest: game.harvest ? {
       nodes: game.harvest.state.nodes, wood: game.harvest.state.wood, stone: game.harvest.state.stone,
       mana: game.harvest.state.mana, standing: game.harvest.state.standing, broken: game.harvest.state.broken,
@@ -2661,6 +2767,131 @@ window.__magic = {
     if (!node) return null;
     const hit = h.arrowHit(new window.__magic.THREE.Vector3(node.x, node.y + 0.4, node.z));
     return { node: node.id, hit: !!hit, broken: !!node.broken, mats: { ...game.materials } };
+  },
+  // ------------------------------------------------ the homestead (M3 · buildings)
+  buildings: () => (game.buildings ? game.buildings.snapshot() : null),
+  estateReset: () => {
+    if (game.buildings) game.buildings.reset();
+    if (game.buildui) { game.buildui.hidePlaceBar(); game.buildui.close(); }
+    if (game.applyBuildingMods) game.applyBuildingMods(0);
+    return window.__magic.buildings();
+  },
+  buildMenu: () => {
+    if (!game.buildui) return null;
+    game.buildui.openMenu();
+    return {
+      open: game.buildui.isOpen, mode: game.buildui.mode,
+      title: (document.getElementById('buildTitle') || {}).textContent || '',
+      sub: (document.getElementById('buildSub') || {}).textContent || '',
+      note: [...document.querySelectorAll('#buildBody .tNote')].map((n) => n.textContent).join(' | '),
+      rows: [...document.querySelectorAll('#buildBody .bRow')].map((b) => ({
+        type: b.dataset.type || '', name: (b.querySelector('.nm') || {}).textContent || '',
+        act: (b.querySelector('.act') || {}).textContent || '', disabled: !!b.disabled,
+        cost: [...b.querySelectorAll('.cost span')].map((s) => s.textContent + (s.classList.contains('no') ? '(X)' : '')).join(' '),
+      })),
+    };
+  },
+  buildClose: () => { if (game.buildui) game.buildui.close(); return { open: game.buildui ? game.buildui.isOpen : false }; },
+  // click the row of the menu for a type (the real UI path)
+  buildPick: (type) => {
+    const btn = document.querySelector(`#buildBody .bRow[data-type="${type}"]`);
+    if (btn) btn.click();
+    else if (game.buildings && game.buildui) { if (game.buildings.startPlacement(type)) game.buildui.showPlaceBar(); }
+    return {
+      placing: window.__magic.buildings().placing,
+      bar: !!(document.getElementById('placeBar') && !document.getElementById('placeBar').classList.contains('hidden')),
+      name: (document.getElementById('pbName') || {}).textContent || '',
+      note: (document.getElementById('pbNote') || {}).textContent || '',
+      noteClass: (document.getElementById('pbNote') || {}).className || '',
+      confirmDisabled: !!(document.getElementById('pbConfirm') || {}).disabled,
+    };
+  },
+  // stand south of (x,z) facing north so the ghost lands exactly on (x,z)
+  buildAim: (x, z) => {
+    const g = game, b = g.buildings;
+    if (!b || !b.placing) return null;
+    const def = BUILD_TYPES[b.placing.type];
+    const dist = def.placeDist;
+    window.__magic.teleport(x, z + dist);
+    g.player.yaw = Math.PI;
+    g.camRig.yaw = 0;
+    g.camRig.pitch = 0.14;
+    b.update(0.016, { camera: g.camera, playerPos: g.player.pos, night: g.sky.nightMix || 0, active: true });
+    return window.__magic.buildings().placing;
+  },
+  buildRotate: (n = 1) => { if (game.buildings) game.buildings.rotatePreview(n); return game.buildings ? window.__magic.buildings().placing : null; },
+  buildConfirm: () => { if (game.buildui) game.buildui.confirmPlace(); else if (game.buildings) game.buildings.confirmPlacement(); return window.__magic.buildings(); },
+  buildCancel: () => { if (game.buildui && game.buildings && game.buildings.placing) { game.buildings.cancelPlacement(); game.buildui.hidePlaceBar(); } else if (game.buildings) game.buildings.cancelPlacement(); return true; },
+  // advance only the homestead (construction, lights, tower bolts) without drawing
+  buildStep: (sec = 1) => {
+    if (!game.buildings) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      game.buildings.update(1 / 30, {
+        camera: game.camera, playerPos: game.player.pos, night: game.sky.nightMix || 0, active: true,
+      });
+      game.magic.update(1 / 30);
+      game.time += 1 / 30;
+    }
+    if (game.applyBuildingMods) game.applyBuildingMods(0);
+    return window.__magic.buildings();
+  },
+  // stand in front of the i-th raised building of a type and read the E prompt
+  buildGo: (type, i = 0) => {
+    const b = game.buildings;
+    if (!b) return null;
+    const list = b.recs.filter((r) => r.type === type && r.built);
+    const rec = list[i];
+    if (!rec) return null;
+    const def = BUILD_TYPES[type];
+    const d = def.radius + 0.45;
+    const px = rec.x + Math.sin(rec.rot) * d, pz = rec.z + Math.cos(rec.rot) * d;
+    window.__magic.teleport(px, pz);
+    game.player.onGround = true;
+    const dx = rec.x - px, dz = rec.z - pz;
+    game.player.yaw = Math.atan2(dx, dz);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.13;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    return {
+      type, id: rec.id, x: +rec.x.toFixed(1), z: +rec.z.toFixed(1),
+      dist: +Math.hypot(game.player.pos.x - rec.x, game.player.pos.z - rec.z).toFixed(2),
+      prompt: (document.getElementById('prompt') || {}).textContent || '',
+      shown: document.getElementById('prompt') ? document.getElementById('prompt').classList.contains('show') : null,
+      btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  buildInteract: () => { game.interact(); return window.__magic.buildings(); },
+  buildStation: (type, i = 0) => {
+    const list = game.buildings ? game.buildings.recs.filter((r) => r.type === type && r.built) : [];
+    const rec = list[i];
+    if (!rec || !game.buildui) return null;
+    game.buildui.openStation(type, rec);
+    return window.__magic.stationRows();
+  },
+  stationRows: () => ({
+    open: !!(game.buildui && game.buildui.isOpen), mode: game.buildui ? game.buildui.mode : null,
+    title: (document.getElementById('buildTitle') || {}).textContent || '',
+    sub: (document.getElementById('buildSub') || {}).textContent || '',
+    note: [...document.querySelectorAll('#buildBody .tNote')].map((n) => n.textContent).join(' | '),
+    rows: [...document.querySelectorAll('#buildBody .bRow')].map((b) => ({
+      id: b.dataset.rec || '', name: (b.querySelector('.nm') || {}).textContent || '',
+      act: (b.querySelector('.act') || {}).textContent || '', disabled: !!b.disabled,
+      cost: [...b.querySelectorAll('.cost span')].map((s) => s.textContent + (s.classList.contains('no') ? '(X)' : '')).join(' '),
+    })),
+  }),
+  stationMake: (id) => {
+    if (!game.buildui || !game.buildui.isOpen) return null;
+    const r = game.buildui.make(id);
+    return { ...r, rows: window.__magic.stationRows(), mod: game.bldMod ? { ...game.bldMod } : null, hp: game.hp, hpMax: game.hpMax };
+  },
+  estateCheck: (type, x, z) => (game.buildings ? game.buildings.canPlace(type, x, z) : null),
+  estateAura: (x, z) => {
+    if (!game.buildings) return null;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    if (game.applyBuildingMods) game.applyBuildingMods(0);
+    return { pos: [+x.toFixed(1), +z.toFixed(1)], mod: game.bldMod ? { ...game.bldMod } : null, fireCdScale: +(game.fireCdScale || 1).toFixed(3) };
   },
   openBag: () => { game.ui.questTab = 'materials'; game.ui.openQuests(); return true; },
   bagRows: () => [...document.querySelectorAll('#questDetail .matCard')].map((c) => ({

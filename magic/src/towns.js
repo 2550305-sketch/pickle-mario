@@ -2322,7 +2322,9 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
   // and the armour forged out of the seven shards
   function baseMax(game) {
     const armour = game && game.relics && game.relics.crafted && game.relics.crafted.armor ? 40 : 0;
-    return 100 + saveData.ward * 20 + mod().maxhp + armour;
+    // the homestead's bench piece (ward knot) and any other building bonus ride on top
+    const homestead = game && game.bldMod ? game.bldMod.maxhp : 0;
+    return 100 + saveData.ward * 20 + mod().maxhp + armour + homestead;
   }
   function applyMax(game) {
     if (!game) return;
