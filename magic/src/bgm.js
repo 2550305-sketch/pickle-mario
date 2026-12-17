@@ -14,6 +14,7 @@
 import { audioCtx, unlockAudio, musicDest, roomDest, noiseBuffer, setDuck, musicLevel, silentSink } from './audio.js';
 import { t } from './i18n.js';
 import { forestDensity } from './forest.js';
+import { TOWNS, SOTDAE } from './towns-data.js';
 import { groveWeight } from './mushroom.js';
 import { greattreeWeight } from './greattree.js';
 import { mountainWeight } from './mountain.js';
@@ -820,6 +821,9 @@ const REST_SPOTS = [
   { x: 26, z: 66, r: 30 },      // 잿불의 야영지
   { x: -215, z: 185, r: 24 },   // 고목 정자
   { x: -160, z: 210, r: 26 },   // 물레방아
+  // the towns and the shrine ridge: the rest theme runs inside their walls
+  ...TOWNS.map((t) => ({ x: t.x, z: t.z, r: t.r * 0.92 })),
+  { x: SOTDAE.x, z: SOTDAE.z, r: SOTDAE.r },
 ];
 
 // ------------------------------------------------------------------ session

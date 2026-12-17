@@ -514,7 +514,7 @@ export function createScatter(field, quality, roads) {
   const lim = WORLD.radius * 0.99;
 
   // clearings kept for the big ruins and the landmarks (they have their own sky)
-  const clearings = LANDMARKS.map((l) => ({ x: l.x, z: l.z, r: Math.min(30, l.r) + 5 }));
+  const clearings = LANDMARKS.map((l) => ({ x: l.x, z: l.z, r: (l.clear || Math.min(30, l.r)) + 5 }));
   // the glowcap grove: the caps need open sky, so the wood keeps clear of them
   clearings.push({ x: GROVE.x, z: GROVE.z, r: GROVE.r * 1.02 });
   // the World Tree: its trunk, roots and root terrace stand in their own clearing

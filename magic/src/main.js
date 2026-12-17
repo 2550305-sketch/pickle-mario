@@ -18,6 +18,9 @@ import { Roads, PLACES } from './roads.js';
 import { regionAt, TRAITS } from './traits.js';
 import { updateWind, wind } from './wind.js';
 import { createLandmarks, LANDMARKS } from './landmarks.js';
+import { createTowns } from './towns.js';
+import { TownUI } from './townui.js';
+import { SOTDAE } from './towns-data.js';
 import { createRoadside } from './signposts.js';
 import { WorldMap } from './map.js';
 import { Cinematic } from './cinematic.js';
@@ -193,6 +196,9 @@ class Game {
       }
       if (this.map) this.map.applyLocale();
       if (this.music) this.music.refreshLabel();
+      // a town's signboards and its counters change tongue with the rest
+      if (this.towns) this.towns.applyLocale();
+      if (this.townui) this.townui.applyLocale();
       // a talk that is open when the tongue changes keeps its place, in the new tongue
       if (this.npc && this.npc.dialogue && this.npc.dialogue.running && this._dlgPick) {
         const view = this.npc.dialogue.refresh();
@@ -342,6 +348,18 @@ class Game {
     this.cave.onFall = () => this.ui.hint(t('cave.fall'), 3400);
     this.cave.onSettled = () => this.onCaveSettled();
 
+    // the two towns and the sotdae ridge: Korean country roofs, jar terraces,
+    // bird poles and the keepers who trade, pour and talk
+    ui.progress(0.7498, '마을의 기와를 올리는 중…');
+    await nextFrame();
+    try {
+      this.towns = createTowns(this.scene, field, this.roads, this.tier, this);
+    } catch (err) {
+      console.warn('towns unavailable', err);
+      this.towns = null;
+    }
+    if (this.towns) this.townui = new TownUI(this);
+
     ui.progress(0.75, '갈림길에 이정표를 세우는 중…');
     await nextFrame();
     this.roadside = createRoadside(this.scene, field, this.roads, { ...this.tier, name: this.tierName });
@@ -370,6 +388,15 @@ class Game {
       ...(this.greattree ? this.greattree.platforms : []),
     ];
     this.player.blockers = this.greattree ? this.greattree.blockers : null;
+    // the town walls and roofs are solid too: his shoulders do not pass through them
+    if (this.towns && this.towns.blockers && this.towns.blockers.length) {
+      this.player.blockers = [...(this.player.blockers || []), ...this.towns.blockers];
+    }
+    // the ward charms he bought at the counter are part of his max life
+    if (this.towns && this.towns.save && this.towns.save.ward) {
+      this.hpMax = 100 + this.towns.save.ward * 20;
+      this.hp = this.hpMax;
+    }
     // the cavern floor is its own rock, read straight from the tunnel centreline
     this.player.groundOverride = (x, z) => (this.cave ? this.cave.groundOverride(x, z) : null);
     this.camRig = new ThirdPersonCamera(this.camera, field);
@@ -894,9 +921,30 @@ class Game {
     }
   }
 
+  // a counter, a hearth or a person at the side of the lane
+  townInteract(npc) {
+    if (!npc || !this.townui) return;
+    if (npc.role === 'shop') { this.townui.openShop(npc); return; }
+    if (npc.role === 'inn') { this.townui.openInn(npc); return; }
+    this.startFolkTalk(npc);
+  }
+
+  // a townsperson's own tongue: its own little graph, kept across reloads
+  startFolkTalk(npc) {
+    if (!this.towns || !npc) return;
+    const first = this.towns.talk.start(npc);
+    if (!first) return;
+    this._folkPick = (id) => {
+      const next = this.towns.talk.pick(id);
+      if (!next) { this.ui.closeDialog(); return; }
+      this.ui.showDialog(next, this._folkPick);
+    };
+    this.ui.onDialogClose = () => this.towns.talk.end();
+    this.ui.showDialog(first, this._folkPick);
+  }
+
   talkToNPC() {
-    if (!this.npc) return;
-    const first = this.npc.interact();
+    if (!this.npc) return;    const first = this.npc.interact();
     if (!first) return;
     // the first lesson of the chapter is simply this conversation
     if (this.quests) this.quests.noteTalk();
@@ -1259,6 +1307,16 @@ class Game {
   // the keeper's prompt, the rune prompt and the ore prompt share one line:
   // whoever is closer
   updateNpcAndTrial(dt) {
+    // a town keeper within arm's reach owns the prompt and the E key
+    const tn = this.towns ? this.towns.nearestNpc(this.player.pos, 3.4) : null;
+    this._townNpc = tn;
+    if (tn && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen)) {
+      this.ui.showPrompt(t(`town.prompt.${tn.role}`, { name: t(tn.name) }), t(`town.button.${tn.role}`));
+      if (this.ui.setTalkLabel) this.ui.setTalkLabel(`town.button.${tn.role}`);
+      return;
+    }
+    if (this.ui.setTalkLabel) this.ui.setTalkLabel('touch.talk');
     const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
     const npcNear = this.npc
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
@@ -1317,6 +1375,11 @@ class Game {
 
   // the E key: a wind rune if one is under the crosshair, otherwise the keeper
   interact() {
+    // a shop, an inn or a townsperson first: the counter is right in front of him
+    if (this.towns) {
+      const tn = this.towns.nearestNpc(this.player.pos, 3.4);
+      if (tn) { this.townInteract(tn); return; }
+    }
     if (this.altar && this.quests) {
       const near = this.altar.nearestRune(this.player.pos, 3.8);
       const npcNear = this.npc
@@ -1425,7 +1488,7 @@ class Game {
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen;
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen || !!(this.townui && this.townui.isOpen);
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -1496,6 +1559,8 @@ class Game {
       }
     }
     this.updateRoadHint(dt);
+    // the town keepers breathe, work their trade and turn to the mage
+    if (this.towns) this.towns.update(dt, this.player, this.sky.nightMix || 0);
     // the rising air of the grove and the World Tree sanctuary: the wings read
     // this number this frame
     if ((this.mushrooms || this.greattree) && this.player) {
@@ -2439,6 +2504,27 @@ window.__magic = {
     const [px, py] = m.screenOf(lm.x, lm.z, v);
     return { x: r.left + px * (r.width / c.width), y: r.top + py * (r.height / c.height), zoom: m.zoom };
   },
+  // the same for a shop or inn mark inside a town
+  mapMark: (id) => {
+    const m = game.map, c = m.el.canvas, r = c.getBoundingClientRect(), v = m.viewBox();
+    const mk = (m.markers || []).find((x) => x.id === id);
+    if (!mk || !r.width) return null;
+    const [px, py] = m.screenOf(mk.x, mk.z, v);
+    return { x: r.left + px * (r.width / c.width), y: r.top + py * (r.height / c.height), zoom: m.zoom, key: mk.key };
+  },
+  // what the sheet says for one of those marks
+  mapInfoFor: (kind, id) => {
+    const m = game.map;
+    if (kind === 'marker') {
+      const mk = (m.markers || []).find((x) => x.id === id);
+      if (!mk) return null;
+      m.renderInfo({ kind: 'marker', id: mk.id, key: mk.key, x: mk.x, z: mk.z });
+    } else {
+      m.renderInfo({ kind: 'place', id, x: 0, z: 0 });
+    }
+    const box = document.getElementById('mapInfo');
+    return box && !box.classList.contains('hidden') ? box.textContent.trim() : null;
+  },
   // advance the map's own ink clock and redraw, without a 3D frame
   mapTick: (dt = 0.5) => { game.map.update(dt, game.player); return game.map.ink ? +game.map.ink.t.toFixed(2) : null; },
   mapExplore: (x, z, r = 260) => { game.map.explore(x, z, r); game.map.draw(game.player); return game.map.explored.size; },
@@ -2453,6 +2539,203 @@ window.__magic = {
     return { elapsed: +c.elapsed.toFixed(2), phase: c.phase, active: c.active, mapOpen: !!game.map.isOpen, freeze: !!game.freezeCam };
   },
   locale: (l) => { setLocale(l); return getLocale(); },
+  // ------------------------------------------------ the towns
+  towns: () => (game.towns ? {
+    ...game.towns.snapshot(),
+    coins: game.coins, hp: game.hp, hpMax: game.hpMax, region: game.region,
+    regionName: (document.getElementById('regionName') || {}).textContent || '',
+    trait: (document.getElementById('regionTrait') || {}).textContent || '',
+    music: game.music ? game.music.theme : null,
+    musicLabel: game.music ? game.music.labelNow() : null,
+    found: game.map ? [...game.map.found] : [],
+    screen: game.townui && game.townui.el.screen ? !game.townui.el.screen.classList.contains('hidden') : false,
+    shopOpen: !!(game.townui && game.townui.isOpen),
+    shopMode: game.townui ? game.townui.mode : null,
+    shopTitle: (document.getElementById('townTitle') || {}).textContent || '',
+    shopNote: (document.querySelector('#townBody .tNote') || {}).textContent || '',
+    rows: [...document.querySelectorAll('#townBody .tRow')].map((b) => ({
+      label: (b.querySelector('b') || {}).textContent || '',
+      action: (b.querySelector('i') || {}).textContent || '',
+      disabled: !!b.disabled,
+    })),
+    dialog: (() => {
+      const v = game.towns.talk.view();
+      const box = document.getElementById('dialog');
+      return {
+        active: !!v,
+        shown: !!(box && !box.classList.contains('hidden')),
+        node: v ? v.node : null, speaker: v ? v.speaker : '', title: v ? v.title : '',
+        text: v ? v.text : '', face: v ? v.face : null,
+        options: v ? v.options.map((o) => o.label) : [],
+        speakerText: (document.getElementById('dlgWho') || {}).textContent || '',
+      };
+    })(),
+  } : null),
+  townGo: (id, dist = 26) => {
+    if (!game.towns) return null;
+    const t2 = game.towns.towns.find((x) => x.id === id);
+    if (!t2) return null;
+    const x = t2.x + Math.sin(t2.yaw) * dist, z = t2.z + Math.cos(t2.yaw) * dist;
+    window.__magic.teleport(x, z);
+    game.player.yaw = Math.atan2(t2.x - x, t2.z - z);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.16;
+    game.updateRegion(1);
+    return { x: +x.toFixed(1), z: +z.toFixed(1), town: id, y: +game.field.sample(x, z).toFixed(2) };
+  },
+  townNpc: (id) => {
+    if (!game.towns) return null;
+    const n = game.towns.npcs.find((x) => x.id === id) || game.towns.npcs.find((x) => x.key === id);
+    if (!n) return null;
+    // stand a little in front of the keeper, facing them
+    const ax = n.x + Math.sin(n.facing) * 1.9, az = n.z + Math.cos(n.facing) * 1.9;
+    window.__magic.teleport(ax, az);
+    const dx = n.x - ax, dz = n.z - az;
+    game.player.yaw = Math.atan2(dx, dz);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.10;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    return {
+      id: n.id, key: n.key, role: n.role, x: +n.x.toFixed(1), z: +n.z.toFixed(1),
+      dist: +Math.hypot(game.player.pos.x - n.x, game.player.pos.z - n.z).toFixed(2),
+      prompt: (document.getElementById('prompt') || {}).textContent || '',
+      btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  townPrompt: () => ({
+    text: (document.getElementById('prompt') || {}).textContent || '',
+    shown: (document.getElementById('prompt') || {}).classList ? document.getElementById('prompt').classList.contains('show') : null,
+    btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+  }),
+  townPress: () => { game.interact(); return window.__magic.towns(); },
+  townClose: () => { if (game.townui) game.townui.close(); return window.__magic.towns(); },
+  townBuy: (id) => {
+    if (!game.towns || !game.townui || !game.townui.npc) return null;
+    const item = game.townui.npc.shop.buy.find((x) => x.id === id);
+    if (!item) return null;
+    const r = game.towns.shop.buyItem(item, game);
+    game.townui.render();
+    return { ...r, coins: game.coins, hp: game.hp, hpMax: game.hpMax, ward: game.towns.save.ward };
+  },
+  townSell: (mat) => {
+    if (!game.towns || !game.townui || !game.townui.npc) return null;
+    const entry = game.townui.npc.shop.sell.find((x) => x.mat === mat);
+    if (!entry) return null;
+    const r = game.towns.shop.sellMat(entry, game);
+    game.townui.render();
+    return { ...r, coins: game.coins };
+  },
+  innRest: (kind) => {
+    if (!game.towns) return null;
+    const r = game.towns.inn.rest(kind, game);
+    if (r.ok && game.townui) game.townui.close();
+    return { ...r, hp: game.hp, hpMax: game.hpMax, coins: game.coins, tod: +(game.timeOfDay || 0).toFixed(3) };
+  },
+  folkPick: (id) => {
+    if (!game.towns) return null;
+    const next = game.towns.talk.pick(id);
+    if (!next) { game.ui.closeDialog(); return null; }
+    game.ui.showDialog(next, game._folkPick);
+    // the node as it was just shown (its words were chosen before the choice ran)
+    return next;
+  },
+  folkClose: () => { game.ui.closeDialog(); if (game.towns) game.towns.talk.end(); return null; },
+  folkReset: () => { try { localStorage.removeItem('aetheria.towns'); } catch (e) { /* ignore */ } return null; },
+  give: (coins) => { game.coins += coins; game.ui.setPurse(game.coins, game.shards); return game.coins; },
+  giveMat: (kind, n = 1) => { game.materials[kind] = (game.materials[kind] || 0) + n; return { ...game.materials }; },
+  hpSet: (n) => { game.hp = Math.max(1, Math.min(game.hpMax, n)); game.ui.setHp(game.hp, game.hpMax); return game.hp; },
+  tod: (v) => { game.timeOfDay = v; game.sky.setTimeOfDay(v); if (game.ui.el.tod) game.ui.el.tod.value = Math.round(v * 100); return v; },
+  // walk a road or lane on its own two feet: the physics, not a teleport
+  walkTrail: (id, maxSec = 240) => {
+    const path = game.roads.paths.find((p) => p.id === id);
+    if (!path) return null;
+    const pts = path.pts;
+    const p0 = pts[0];
+    game.player.pos.set(p0.x, game.field.sample(p0.x, p0.z) + 0.2, p0.z);
+    game.player.vel.set(0, 0, 0);
+    game.player.onGround = true;
+    const input = { move: { x: 0, z: -1 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new THREE.Vector2(), looking: false };
+    let i = 1, t = 0, stuck = 0, maxSpeed = 0;
+    const dt = 1 / 60;
+    const prev = new THREE.Vector3().copy(game.player.pos);
+    while (t < maxSec && i < pts.length) {
+      const w = pts[i];
+      const dx = w.x - game.player.pos.x, dz = w.z - game.player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 2.6) { i += 1; continue; }
+      game.camRig.yaw = Math.atan2(dx, dz);
+      game.camRig.trait = null;
+      game.player.update(dt, input, game.camRig);
+      game.time += dt; t += dt;
+      maxSpeed = Math.max(maxSpeed, game.player.speed || 0);
+      if (i % 30 === 0) {
+        if (game.player.pos.distanceTo(prev) < 0.5) stuck++; else stuck = 0;
+        prev.copy(game.player.pos);
+      }
+    }
+    const end = game.player.pos;
+    return {
+      id, done: i >= pts.length, t: +t.toFixed(1), reached: i, samples: pts.length, stuck,
+      maxSpeed: +maxSpeed.toFixed(2),
+      end: [+end.x.toFixed(1), +end.y.toFixed(1), +end.z.toFixed(1)],
+      grade: +path.grade.toFixed(3), gradeProfile: +path.gradeProfile.toFixed(3), deviation: +path.deviation.toFixed(2),
+    };
+  },
+  townTick: (dt = 0.05, n = 1) => {    if (!game.towns) return null;
+    for (let i = 0; i < n; i++) {
+      game.towns.update(dt, game.player, game.sky.nightMix || 0);
+      game.time += dt;
+    }
+    return game.towns.snapshot();
+  },
+  townCam: (id, o = {}) => {
+    const t2 = id === 'sotdae' ? { x: SOTDAE.x, z: SOTDAE.z, yaw: SOTDAE.yaw } : (game.towns && game.towns.towns.find((x) => x.id === id));
+    if (!t2) return null;
+    const dist = o.dist || 34, ang = o.ang === undefined ? 2.2 : o.ang, h = o.h || 16;
+    const x = t2.x + Math.cos(ang) * dist, z = t2.z + Math.sin(ang) * dist;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    game.player.vel.set(0, 0, 0);
+    game.camRig.yaw = Math.atan2(x - t2.x, z - t2.z);
+    game.camRig.pitch = Math.atan2(h - 2, dist);
+    game.camRig.target.set(t2.x, game.field.sample(t2.x, t2.z) + 2.2, t2.z);
+    game.camRig._smoothPos.set(x, game.field.sample(x, z) + h, z);
+    game.updateRegion(1);
+    return { x: +x.toFixed(1), z: +z.toFixed(1), town: id };
+  },
+  camAt: (x, y, z, lx, ly, lz) => {
+    game.freezeCam = true;
+    game.camOverride = { pos: new THREE.Vector3(x, y, z), look: new THREE.Vector3(lx, ly, lz) };
+    return true;
+  },
+  camFree: () => { game.freezeCam = false; game.camOverride = null; return true; },
+  // the 3D frame itself, straight off the canvas: no compositor, no white sheet
+  canvasPng: () => game.renderer.domElement.toDataURL('image/png'),
+  hidePlayer: (on = true) => { game.player.root.visible = !on; return !game.player.root.visible; },
+  // a composed still of a town for the report: camera off its shoulder, looking in
+  townShot: (id, o = {}) => {
+    const t2 = id === 'sotdae' ? { x: SOTDAE.x, z: SOTDAE.z } : (game.towns && game.towns.towns.find((x) => x.id === id));
+    if (!t2) return null;
+    const ang = o.ang === undefined ? 2.3 : o.ang;
+    const dist = o.dist || 40;
+    const h = o.h || 12;
+    const cx = t2.x + Math.cos(ang) * dist;
+    const cz = t2.z + Math.sin(ang) * dist;
+    let cy = game.field.sample(cx, cz) + h;
+    // never look out of the inside of the land: stand clear of the ground here
+    let gmax = game.field.sample(cx, cz);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      gmax = Math.max(gmax, game.field.sample(cx + Math.cos(a) * 6, cz + Math.sin(a) * 6));
+    }
+    cy = Math.max(cy, gmax + 3.2);
+    const ly = game.field.sample(t2.x, t2.z) + (o.look || 3.4);
+    game.player.pos.set(t2.x, game.field.sample(t2.x, t2.z) + 0.1, t2.z);
+    game.player.vel.set(0, 0, 0);
+    game.updateRegion(1);
+    window.__magic.camAt(cx, cy, cz, t2.x, ly, t2.z);
+    return { cam: [+cx.toFixed(1), +cy.toFixed(1), +cz.toFixed(1)], look: [+t2.x.toFixed(1), +ly.toFixed(1), +t2.z.toFixed(1)] };
+  },
   discover: (id) => game.cinematic.playDiscovery(id),
   view: (v) => game.setView(v),
   lock: (on) => game.setLock(on),

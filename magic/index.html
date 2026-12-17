@@ -428,6 +428,58 @@
     #dialog .opts button{font-size:12.5px;}
   }
 
+  /* ------------ shop and inn counters ------------ */
+  #townScreen{position:fixed;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;
+    background:rgba(5,6,10,.62);backdrop-filter:blur(3px);}
+  #townScreen.hidden{display:none;}
+  #townCard{position:relative;width:min(620px,94vw);max-height:min(86vh,760px);display:flex;flex-direction:column;
+    padding:18px 18px 12px;color:#eadfc9;
+    background:linear-gradient(180deg,rgba(26,23,30,.97),rgba(13,12,16,.98));
+    border:1px solid rgba(201,163,92,.42);border-radius:3px;
+    box-shadow:0 24px 70px rgba(0,0,0,.7), inset 0 0 42px rgba(0,0,0,.55);
+    font-family:"Noto Serif KR","Batang",serif;}
+  #townCard::before,#townCard::after{content:"";position:absolute;width:18px;height:18px;border:1px solid rgba(201,163,92,.6);pointer-events:none;}
+  #townCard::before{left:6px;top:6px;border-right:0;border-bottom:0;}
+  #townCard::after{right:6px;bottom:6px;border-left:0;border-top:0;}
+  #townCard .tHead b{display:block;font-size:19px;letter-spacing:.26em;color:#f0d29a;font-weight:600;}
+  #townCard .tHead span{display:block;margin-top:3px;font-size:11.5px;letter-spacing:.1em;color:#9b8e78;}
+  #townCard #townPurse{margin:9px 0 4px;font-size:11.5px;letter-spacing:.12em;color:#c9a35c;}
+  #townCard #townClose{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;background:rgba(0,0,0,.25);
+    border:1px solid rgba(201,163,92,.3);color:#9c8f7b;border-radius:2px;cursor:pointer;font-size:12px;}
+  #townCard #townClose:hover{color:#ffe3b0;border-color:rgba(201,163,92,.65);}
+  #townBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 4px 0;}
+  #townCard .tSec{margin:12px 0 6px;font-size:10.5px;letter-spacing:.24em;color:#c9a35c;border-bottom:1px solid rgba(201,163,92,.22);padding-bottom:4px;}
+  #townCard .tRow{display:flex;align-items:baseline;gap:8px;width:100%;margin:5px 0;padding:8px 10px;text-align:left;
+    background:rgba(255,255,255,.025);border:1px solid rgba(201,163,92,.20);border-radius:2px;color:inherit;
+    font:inherit;font-size:13px;cursor:pointer;}
+  #townCard .tRow b{font-weight:500;color:#f2e6cd;white-space:nowrap;}
+  #townCard .tRow span{flex:1 1 auto;font-size:11px;line-height:1.5;color:#9d917e;}
+  #townCard .tRow i{flex:0 0 auto;font-style:normal;font-size:11px;letter-spacing:.06em;color:#e6bd72;white-space:nowrap;}
+  #townCard .tRow:hover:not(:disabled),#townCard .tRow:focus-visible{border-color:rgba(201,163,92,.62);background:rgba(201,163,92,.10);outline:none;}
+  #townCard .tRow.gold{border-color:rgba(201,163,92,.42);background:rgba(201,163,92,.07);}
+  #townCard .tRow:disabled{opacity:.42;cursor:default;}
+  #townCard .tRow.dim{opacity:.66;}
+  #townCard .tNote{margin:6px 0;padding:7px 10px;font-size:11.5px;line-height:1.65;color:#b3a690;
+    border-left:2px solid rgba(201,163,92,.35);background:rgba(255,255,255,.02);}
+  #townCard .tNote.good{color:#cfe3b6;border-left-color:rgba(150,200,120,.6);}
+  #townCard .tNote.bad{color:#e8a99a;border-left-color:rgba(220,110,90,.6);}
+  #townCard .tNote.line{font-style:italic;color:#c0b39c;}
+  #townCard .tMats{font-size:11px;letter-spacing:.03em;color:#b9ac95;padding:2px 2px 4px;}
+  #townCard .tHint{margin-top:8px;font-size:10px;letter-spacing:.1em;color:#6d6459;text-align:right;}
+  body.trading #touchUI,body.trading #magicBar,body.trading #prompt,body.trading #hud{opacity:.18;pointer-events:none;}
+  @media (max-height:520px){
+    #townCard{width:min(660px,96vw);max-height:calc(100vh - 24px);padding:12px 14px 8px;}
+    #townCard .tHead b{font-size:15.5px;}
+    #townCard .tRow{padding:6px 8px;font-size:12px;margin:4px 0;}
+    #townCard .tSec{margin:8px 0 4px;}
+  }
+  @media (max-width:480px){
+    #townCard{width:96vw;max-height:calc(100vh - 90px);padding:14px 12px 8px;}
+    #townCard .tHead b{font-size:16.5px;letter-spacing:.18em;}
+    #townCard .tRow{flex-wrap:wrap;gap:2px 8px;}
+    #townCard .tRow span{flex-basis:100%;}
+  }
+
   /* damage / flash */
   #flash{position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle at 50% 60%, rgba(255,170,90,.55), transparent 62%);opacity:0;}
 
@@ -744,8 +796,17 @@
   <div class="hint" id="dlgHint">ESC 닫기</div>
 </div>
 
-<div id="letterTop" class="letter"></div>
-<div id="letterBottom" class="letter"></div>
+<div id="townScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="townTitle">
+  <div id="townCard">
+    <div class="tHead"><b id="townTitle">상점</b><span id="townSub"></span></div>
+    <button id="townClose" type="button" aria-label="닫기">✕</button>
+    <div id="townPurse"></div>
+    <div id="townBody"></div>
+    <div class="tHint" id="townHint">ESC 닫기</div>
+  </div>
+</div>
+
+<div id="letterTop" class="letter"></div><div id="letterBottom" class="letter"></div>
 <div id="cineCaption"><div class="ct"></div><div class="cs"></div></div>
 <div id="cineHint">ESC · 클릭으로 건너뛰기</div>
 <div id="toast"><div class="tt"></div><div class="ts"></div><div class="ln"></div></div>

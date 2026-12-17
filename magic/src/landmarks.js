@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { mulberry32, noise2 } from './noise.js';
+import { TOWNS, SOTDAE, SERVICES } from './towns-data.js';
 
 // `key` selects the three-language name and one line in the dictionary
 // (landmark.<key>.name / .sub). Names stay here only as a readable fallback.
@@ -13,19 +14,19 @@ export const LANDMARKS = [
   { id: 'arch', key: 'arch', name: '재의 아치', sub: '모래벌의 관문', x: 320, z: 30, r: 46, icon: 'arch' },
   // id stays 'cave' so maps saved before the rename keep the place discovered
   { id: 'cave', key: 'frostcave', name: '서리 동굴', sub: '산기슭의 입', x: -318, z: -296, r: 34, icon: 'cave' },
-  { id: 'glade', key: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade' },
+  { id: 'glade', key: 'glade', name: '이끼 숲터', sub: '빛이 드는 곳', x: -160, z: -60, r: 40, icon: 'glade', major: false },
   // the first story site: fenced in by the WindAltar prop (windaltar.js)
   { id: 'altar', key: 'altar', name: '바람의 제단', sub: '에테르의 시련', x: 120, z: -8, r: 30, icon: 'altar' },
   // the ruined royal seat and the two kept landmarks on the lake's south shore
   { id: 'palace', key: 'palace', name: '왕궁 터', sub: '불에 앉은 왕좌', x: 60, z: 10, r: 24, icon: 'palace' },
-  { id: 'mill', key: 'mill', name: '물레방아', sub: '마르지 않은 물길', x: -160, z: 210, r: 22, icon: 'mill' },
-  { id: 'pavilion', key: 'pavilion', name: '고목 정자', sub: '종이 걸려 있던 누각', x: -215, z: 185, r: 20, icon: 'pavilion' },
+  { id: 'mill', key: 'mill', name: '물레방아', sub: '마르지 않은 물길', x: -160, z: 210, r: 22, icon: 'mill', major: false },
+  { id: 'pavilion', key: 'pavilion', name: '고목 정자', sub: '종이 걸려 있던 누각', x: -215, z: 185, r: 20, icon: 'pavilion', major: false },
   // the heart of the blackmoss wood: old trunks leaning into a ring, their
   // crowns closing overhead into a hall of leaves
-  { id: 'canopy', key: 'canopy', name: '수관 회랑', sub: '나뭇잎 사이로 빛이 내려온다', x: -222, z: -186, r: 26, icon: 'canopy' },
+  { id: 'canopy', key: 'canopy', name: '수관 회랑', sub: '나뭇잎 사이로 빛이 내려온다', x: -222, z: -186, r: 26, icon: 'canopy', major: false },
   // the giant glowcap stand on the north-west shoulder: the caps light it, the air
   // under them lifts the mage, and the spore pool lies at its heart
-  { id: 'glowgrove', key: 'glowgrove', name: '발광 버섯 숲', sub: '포자 빛이 떠도는 고지', x: -522, z: -520, r: 54, icon: 'mushroom' },
+  { id: 'glowgrove', key: 'glowgrove', name: '발광 버섯 숲', sub: '포자 빛이 떠도는 고지', x: -522, z: -520, r: 54, icon: 'mushroom', major: false },
   // the World Tree itself, on the summit past the grove: a tree the sky leans on.
   // The discovery shot is its own: far and low, looking up the whole trunk.
   {
@@ -51,9 +52,34 @@ export const LANDMARKS = [
   // so it never fires from the surface: r 0 and no straight-line discovery.
   {
     id: 'crystalcave', key: 'crystalcave', name: '수정 동굴', sub: '잿불이 가장 오래 잠들어 있던 깊이',
-    x: -312, z: -372, r: 0, icon: 'crystal', hidden: true,
+    x: -312, z: -372, r: 0, icon: 'crystal', hidden: true, major: false,
+  },
+  // ---- the towns: 버들개 on the lake road, 숯골 in the blackmoss wood. Their
+  // houses and keepers are built by towns.js; the landmark entry is what the map
+  // and the first-arrival shot read.
+  {
+    id: 'willow', key: 'willow', name: '버들개', sub: '호숫가의 시장 마을',
+    x: TOWNS[0].x, z: TOWNS[0].z, r: TOWNS[0].r, icon: 'village', clear: 47,
+    shot: { dir: -2.05, orbit: 0.30, dist: 66, height: 23, lookY: 2.6, sweep: 0.20, drift: 0.11 },
+  },
+  {
+    id: 'charcoal', key: 'charcoal', name: '숯골', sub: '검은이끼 숲의 숯쟁이 마을',
+    x: TOWNS[1].x, z: TOWNS[1].z, r: TOWNS[1].r, icon: 'village', clear: 35,
+    shot: { dir: 1.15, orbit: 0.34, dist: 48, height: 17, lookY: 2.2, sweep: 0.20, drift: 0.11 },
+  },
+  // the ridge of tall bird poles above the village: the wind's own shrine
+  {
+    id: 'sotdae', key: 'sotdae', name: '솟대 고개', sub: '바람이 새를 세워 둔 언덕',
+    x: SOTDAE.x, z: SOTDAE.z, r: SOTDAE.r, icon: 'sotdae', clear: 23, major: false,
+    shot: { dir: 2.6, orbit: 0.42, dist: 42, height: 9, lookY: 8.2, sweep: 0.26, drift: 0.13 },
   },
 ];
+
+// the shop and inn doors inside the towns: smaller marks on the sheet, drawn
+// once the town itself has been found. Their names and one-liners come from
+// marker.<key>.name / .sub.
+export const PLACE_MARKERS = SERVICES.filter((s) => s.role === 'shop' || s.role === 'inn')
+  .map((s) => ({ id: s.id, town: s.town, role: s.role, key: s.key, x: s.x, z: s.z }));
 
 function stoneMat(color = 0x6d6a63) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0.02, flatShading: true });

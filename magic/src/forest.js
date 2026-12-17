@@ -10,6 +10,7 @@ import { WORLD, biomeWeights } from './world.js';
 import { noise2, smoothstep, clamp } from './noise.js';
 import { groveOpen } from './mushroom.js';
 import { greattreeOpen } from './greattree.js';
+import { townOpen } from './towns-data.js';
 
 const _bw = { meadow: 1, forest: 0, desert: 0 };
 
@@ -36,6 +37,9 @@ export function forestDensity(x, z) {
   d *= 1 - 0.84 * groveOpen(x, z);
   // and the World Tree keeps a wide clearing for its roots and sanctuary
   d *= 1 - 0.95 * greattreeOpen(x, z);
+  // a town keeps its own sky: the wood thins to a verge at the charcoal
+  // burners' clearing instead of closing over their roofs
+  d *= 1 - 0.92 * townOpen(x, z);
   return clamp(d, 0, 1);
 }
 

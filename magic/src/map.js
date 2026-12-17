@@ -11,7 +11,7 @@
 // every ink mark survive a reload. Undiscovered ground is dark parchment.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, biomeWeights } from './world.js';
-import { LANDMARKS } from './landmarks.js';
+import { LANDMARKS, PLACE_MARKERS } from './landmarks.js';
 import { CAVE_PLAN } from './cave.js';
 import { forestDensity } from './forest.js';
 import { GREAT } from './greattree.js';
@@ -51,6 +51,7 @@ export class WorldMap {
     this.pick = null;
     this.hover = null;
     this.marks = [];
+    this.markers = PLACE_MARKERS;
     this.fogCanvas = null;
     this.fogDirty = true;
     this._fogInset = null;
@@ -625,6 +626,13 @@ export class WorldMap {
       const d = (px - mx) ** 2 + (py - my) ** 2;
       if (d < bestD) { bestD = d; best = { kind: 'camp', id: camp.id, x: camp.x, z: camp.z, cleared: camp.cleared }; }
     }
+    // the shop and inn doors inside a town that has already been found
+    for (const mk of PLACE_MARKERS) {
+      if (!this.found.has(mk.town)) continue;
+      const [px, py] = this.screenOf(mk.x, mk.z, v);
+      const d = (px - mx) ** 2 + (py - my) ** 2;
+      if (d < bestD) { bestD = d; best = { kind: 'marker', id: mk.id, key: mk.key, x: mk.x, z: mk.z }; }
+    }
     return best;
   }
 
@@ -654,6 +662,11 @@ export class WorldMap {
     } else if (item.kind === 'camp') {
       title = t(`bandit.camp.${item.id}`);
       sub = item.cleared ? t('map.info.campCleared') : t('map.info.campActive');
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+    } else if (item.kind === 'marker') {
+      title = t(`marker.${item.key}.name`);
+      sub = t(`marker.${item.key}.sub`);
       const d = this.distTo(item.x, item.z);
       meta = d === null ? '' : t('map.info.near', { dist: d });
     } else if (item.kind === 'quest') {
@@ -747,7 +760,44 @@ export class WorldMap {
       ctx.restore();
     }
 
-    // discovered places: the ink ring and its icon, name and one line
+    // discovered places: the ink ring and its icon, name and one line. Names are
+    // laid down after every icon, majors first, and a name that would sit on top
+    // of another is left to its card — a crowded corner of the sheet stays legible
+    const labelBoxes = [];
+    const drawLabel = (lm, px, py, major) => {
+      const fs = font(14.5, 600);
+      ctx.font = fs;
+      const nm = t(`landmark.${lm.key}.name`);
+      const w = ctx.measureText(nm).width;
+      const box = { x0: px - w / 2 - 3 * D, x1: px + w / 2 + 3 * D, y0: py + 18 * D, y1: py + 50 * D };
+      if (!major) {
+        for (const b of labelBoxes) {
+          if (box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0) return false;
+        }
+      }
+      labelBoxes.push(box);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.textAlign = 'center';
+      ctx.font = fs;
+      ctx.lineWidth = 3.4 * D;
+      ctx.strokeStyle = 'rgba(232,210,172,0.72)';
+      ctx.strokeText(nm, 0, 30 * D);
+      ctx.fillStyle = 'rgba(28,18,8,0.95)';
+      ctx.fillText(nm, 0, 30 * D);
+      if (!this.inset) {
+        ctx.font = font(9.5, 400);
+        const sb = t(`landmark.${lm.key}.sub`);
+        ctx.lineWidth = 3 * D;
+        ctx.strokeStyle = 'rgba(232,210,172,0.6)';
+        ctx.strokeText(sb, 0, 42 * D);
+        ctx.fillStyle = 'rgba(60,44,24,0.86)';
+        ctx.fillText(sb, 0, 42 * D);
+      }
+      ctx.restore();
+      return true;
+    };
+    const pendingLabels = [];
     for (const lm of LANDMARKS) {
       if (!this.found.has(lm.id)) continue;
       const [px, py] = toC(lm.x, lm.z);
@@ -782,25 +832,39 @@ export class WorldMap {
         ctx.globalAlpha = (inkT - 0.6) / 0.4;
         this.drawPlaceIcon(ctx, lm.icon, D);
         ctx.textAlign = 'center';
-        if (!this.inset || (this.ink && this.ink.id === lm.id)) {
-          ctx.font = font(14.5, 600);
-          const nm = t(`landmark.${lm.key}.name`);
-          ctx.lineWidth = 3.4 * D;
-          ctx.strokeStyle = 'rgba(232,210,172,0.72)';
-          ctx.strokeText(nm, 0, 30 * D);
-          ctx.fillStyle = 'rgba(28,18,8,0.95)';
-          ctx.fillText(nm, 0, 30 * D);
-          if (!this.inset) {
-            ctx.font = font(9.5, 400);
-            const sb = t(`landmark.${lm.key}.sub`);
-            ctx.lineWidth = 3 * D;
-            ctx.strokeStyle = 'rgba(232,210,172,0.6)';
-            ctx.strokeText(sb, 0, 42 * D);
-            ctx.fillStyle = 'rgba(60,44,24,0.86)';
-            ctx.fillText(sb, 0, 42 * D);
-          }
-        }
         ctx.globalAlpha = 1;
+        if (!this.inset || (this.ink && this.ink.id === lm.id)) {
+          pendingLabels.push({ lm, px, py, major: lm.major !== false });
+        }
+      } else {
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+    // the major places take their names first; the rest fill in where they fit
+    for (const pass of [true, false]) {
+      for (const l of pendingLabels) if (!!l.major === pass) drawLabel(l.lm, l.px, l.py, l.major);
+    }
+
+    // the shop and inn doors inside a town that has been found: small ink marks
+    for (const mk of PLACE_MARKERS) {
+      if (!this.found.has(mk.town)) continue;
+      const [px, py] = toC(mk.x, mk.z);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.strokeStyle = 'rgba(40,28,14,0.92)';
+      ctx.fillStyle = 'rgba(40,28,14,0.92)';
+      ctx.lineWidth = 1.5 * D;
+      this.drawPlaceIcon(ctx, mk.role === 'inn' ? 'inn' : 'shop', D * 0.72);
+      if (this.zoom >= 1.5 || (this.pick && this.pick.kind === 'marker' && this.pick.id === mk.id)) {
+        ctx.font = font(9.5, 600);
+        ctx.textAlign = 'center';
+        const nm = t(`marker.${mk.key}.name`);
+        ctx.lineWidth = 3 * D;
+        ctx.strokeStyle = 'rgba(232,210,172,0.7)';
+        ctx.strokeText(nm, 0, 19 * D);
+        ctx.fillStyle = 'rgba(36,24,10,0.92)';
+        ctx.fillText(nm, 0, 19 * D);
       }
       ctx.restore();
     }
@@ -1039,6 +1103,44 @@ export class WorldMap {
       ctx.beginPath();
       ctx.moveTo(-4.4 * D, 3.0 * D); ctx.lineTo(-6.6 * D, 0.2 * D); ctx.lineTo(-5.4 * D, 5.4 * D);
       ctx.closePath(); ctx.fill();
+    } else if (icon === 'village') {
+      // a town: three roofs in a row, the middle one taller, with a gate post
+      ctx.lineWidth = 1.4 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+      for (const [cx, s, y] of [[-4.4, 0.8, 0], [0, 1.05, -0.4], [4.4, 0.8, 0]]) {
+        ctx.beginPath();
+        ctx.moveTo((cx - 4.2 * s) * D, (y - 0.6) * D);
+        ctx.lineTo(cx * D, (y - 5.4 * s) * D);
+        ctx.lineTo((cx + 4.2 * s) * D, (y - 0.6) * D);
+        ctx.closePath(); ctx.fill();
+        ctx.fillRect((cx - 2.6 * s) * D, (y - 0.7) * D, 5.2 * s * D, 4.4 * D);
+      }
+    } else if (icon === 'sotdae') {
+      // the bird pole: a tall post, a crossbar and the bird over it
+      ctx.fillRect(-0.7 * D, -3.4 * D, 1.4 * D, 10 * D);
+      ctx.fillRect(-3.2 * D, 2.6 * D, 6.4 * D, 1.0 * D);
+      ctx.beginPath(); ctx.ellipse(-0.4 * D, -4.6 * D, 2.4 * D, 1.2 * D, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(1.2 * D, -5.6 * D); ctx.lineTo(3.4 * D, -6.4 * D); ctx.lineTo(1.6 * D, -4.2 * D); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 1.2 * D; ctx.strokeStyle = 'rgba(32,22,12,0.9)'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-2.2 * D, -4.2 * D); ctx.lineTo(-4.0 * D, -6.0 * D); ctx.stroke();
+    } else if (icon === 'shop') {
+      // a stall: awning, counter, two posts
+      ctx.beginPath();
+      ctx.moveTo(-5.4 * D, -3.4 * D); ctx.lineTo(-4.2 * D, -6.4 * D); ctx.lineTo(4.2 * D, -6.4 * D); ctx.lineTo(5.4 * D, -3.4 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(-4.4 * D, -3.4 * D, 1.0 * D, 6.4 * D);
+      ctx.fillRect(3.4 * D, -3.4 * D, 1.0 * D, 6.4 * D);
+      ctx.fillRect(-4.6 * D, -0.4 * D, 9.2 * D, 1.1 * D);
+      ctx.beginPath(); ctx.arc(0, -1.6 * D, 0.9 * D, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === 'inn') {
+      // a roof with a hanging lantern under its eave
+      ctx.beginPath();
+      ctx.moveTo(-6 * D, -2.4 * D); ctx.lineTo(0, -6.2 * D); ctx.lineTo(6 * D, -2.4 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(-4.6 * D, -2.4 * D, 1.2 * D, 7 * D);
+      ctx.fillRect(3.4 * D, -2.4 * D, 1.2 * D, 7 * D);
+      ctx.lineWidth = 1.1 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+      ctx.beginPath(); ctx.moveTo(2.0 * D, -2.2 * D); ctx.lineTo(2.0 * D, -0.6 * D); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(2.0 * D, 0.6 * D, 1.4 * D, 1.6 * D, 0, 0, Math.PI * 2); ctx.fill();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
   }
 

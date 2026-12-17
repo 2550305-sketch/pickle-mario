@@ -931,7 +931,6 @@ export class UI {
     this.el.dialog.classList.remove('hidden');
     this.dialogOpen = true;
     document.body.classList.add('talking');
-    this.drawAselPortrait();
   }
   closeDialog() {
     this.el.dialog.classList.add('hidden');
@@ -944,6 +943,9 @@ export class UI {
     if (!view) { this.closeDialog(); return; }
     const e = this.el;
     this.openDialog();
+    // who is in the frame: the keeper, or one of the town's people
+    if (view.face) this.drawFolkPortrait(view.face);
+    else this.drawAselPortrait();
     this.dlgView = view;
     this.dlgPick = onPick;
     this.setSpeaker(view.speaker, view.title);
@@ -978,10 +980,124 @@ export class UI {
     });
   }
 
+  // the phone's talk button says what the counter in front of him is
+  setTalkLabel(key) {
+    const el = this.el.btnTalk;
+    if (!el) return;
+    const span = el.querySelector('span:last-child');
+    if (!span) return;
+    const txt = t(key);
+    if (span.textContent !== txt) span.textContent = txt;
+  }
+
+  // a likeness of one of the town's people: skin, hair, hat and coat by trade
+  drawFolkPortrait(key) {
+    const cv = this.el.dlgPortrait;
+    if (!cv) return;
+    if (cv.dataset.face === key) return;
+    cv.dataset.face = key;
+    cv.dataset.drawn = '1';
+    const P = {
+      willowSmith: { skin: '#b0825f', hair: '#241c16', cloth: '#3f362d', hat: '#7a6a4c', beard: true },
+      willowGrandma: { skin: '#c29a7c', hair: '#d6d0c2', cloth: '#b9ae98', scarf: true },
+      willowChild: { skin: '#d8b294', hair: '#201914', cloth: '#8a6a3e', small: true },
+      charcoalBurner: { skin: '#9d7756', hair: '#1f1915', cloth: '#35332e', hat: '#6f6046', beard: true },
+      willowInn: { skin: '#c99f7d', hair: '#3b2c22', cloth: '#6a4a52' },
+      charcoalInn: { skin: '#bd9374', hair: '#33281f', cloth: '#5a4a3e' },
+      willowShop: { skin: '#c8a084', hair: '#2c231d', cloth: '#4e5a6a' },
+      charcoalShop: { skin: '#b98f70', hair: '#2f2620', cloth: '#4a5a44', hat: '#6f6046' },
+    }[key] || { skin: '#c8a084', hair: '#2c231d', cloth: '#4e5a6a' };
+    const g = cv.getContext('2d');
+    const W = cv.width, H = cv.height, cx = W * 0.5;
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#1b1714'); bg.addColorStop(0.65, '#100e10'); bg.addColorStop(1, '#08080a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // lamplight from the side
+    const glow = g.createRadialGradient(W * 0.78, H * 0.45, 4, W * 0.78, H * 0.45, W * 0.9);
+    glow.addColorStop(0, 'rgba(255,176,96,0.30)');
+    glow.addColorStop(0.45, 'rgba(200,110,50,0.10)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // shoulders
+    g.fillStyle = P.cloth;
+    g.beginPath();
+    g.moveTo(W * 0.02, H);
+    g.quadraticCurveTo(W * 0.12, H * 0.66, cx, H * 0.62);
+    g.quadraticCurveTo(W * 0.88, H * 0.66, W * 0.98, H);
+    g.closePath(); g.fill();
+    // collar
+    g.fillStyle = 'rgba(20,16,12,0.5)';
+    g.beginPath();
+    g.moveTo(cx - W * 0.12, H * 0.66); g.lineTo(cx, H * 0.8); g.lineTo(cx + W * 0.12, H * 0.66);
+    g.closePath(); g.fill();
+    // the head, a touch smaller for the child
+    const hr = P.small ? 0.78 : 1;
+    const hy = H * 0.44, hw = W * 0.19 * hr, hh = H * 0.235 * hr;
+    // hair behind
+    g.fillStyle = P.hair;
+    g.beginPath(); g.ellipse(cx, hy - hh * 0.12, hw * 1.16, hh * 1.12, 0, 0, Math.PI * 2); g.fill();
+    // face
+    const skin = g.createLinearGradient(0, hy - hh, 0, hy + hh);
+    skin.addColorStop(0, P.skin); skin.addColorStop(0.6, P.skin); skin.addColorStop(1, 'rgba(60,42,30,0.9)');
+    g.fillStyle = skin;
+    g.beginPath(); g.ellipse(cx, hy, hw, hh, 0, 0, Math.PI * 2); g.fill();
+    // brow shade
+    g.fillStyle = 'rgba(30,20,14,0.35)';
+    g.beginPath(); g.ellipse(cx, hy - hh * 0.34, hw * 1.02, hh * 0.22, 0, 0, Math.PI * 2); g.fill();
+    // eyes
+    g.fillStyle = '#171310';
+    for (const dx of [-1, 1]) {
+      g.beginPath(); g.ellipse(cx + dx * hw * 0.40, hy - hh * 0.06, hw * (P.small ? 0.17 : 0.13), hh * 0.08, 0, 0, Math.PI * 2); g.fill();
+    }
+    // mouth
+    g.strokeStyle = 'rgba(80,44,34,0.75)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx - hw * 0.22, hy + hh * 0.42); g.quadraticCurveTo(cx, hy + hh * 0.5, cx + hw * 0.22, hy + hh * 0.42); g.stroke();
+    // grey beard
+    if (P.beard) {
+      g.fillStyle = 'rgba(150,142,130,0.92)';
+      g.beginPath();
+      g.moveTo(cx - hw * 0.92, hy + hh * 0.28);
+      g.quadraticCurveTo(cx, hy + hh * 0.2, cx + hw * 0.92, hy + hh * 0.28);
+      g.quadraticCurveTo(cx + hw * 0.8, hy + hh * 1.55, cx, hy + hh * 1.7);
+      g.quadraticCurveTo(cx - hw * 0.8, hy + hh * 1.55, cx - hw * 0.92, hy + hh * 0.28);
+      g.closePath(); g.fill();
+    }
+    // a white headscarf for the grandmother
+    if (P.scarf) {
+      g.fillStyle = 'rgba(232,226,214,0.95)';
+      g.beginPath();
+      g.moveTo(cx - hw * 1.1, hy - hh * 0.55);
+      g.quadraticCurveTo(cx, hy - hh * 1.5, cx + hw * 1.1, hy - hh * 0.55);
+      g.quadraticCurveTo(cx + hw * 1.0, hy + hh * 0.3, cx + hw * 0.9, hy + hh * 0.6);
+      g.lineTo(cx - hw * 0.9, hy + hh * 0.6);
+      g.quadraticCurveTo(cx - hw * 1.0, hy + hh * 0.3, cx - hw * 1.1, hy - hh * 0.55);
+      g.closePath(); g.fill();
+      g.fillStyle = P.skin;
+      g.beginPath(); g.ellipse(cx, hy, hw * 0.86, hh * 0.94, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#171310';
+      for (const dx of [-1, 1]) {
+        g.beginPath(); g.ellipse(cx + dx * hw * 0.36, hy - hh * 0.02, hw * 0.12, hh * 0.075, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // a straw hat for the trades
+    if (P.hat) {
+      g.fillStyle = P.hat;
+      g.beginPath(); g.ellipse(cx, hy - hh * 0.72, hw * 1.75, hh * 0.34, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(cx - hw * 0.85, hy - hh * 0.78);
+      g.quadraticCurveTo(cx, hy - hh * 2.0, cx + hw * 0.85, hy - hh * 0.78);
+      g.closePath(); g.fill();
+    }
+    // the vignette
+    const vig = g.createRadialGradient(cx, hy, H * 0.18, cx, hy, H * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.6)');
+    g.fillStyle = vig; g.fillRect(0, 0, W, H);
+  }
+
   // a hooded keeper for the left of the window: not a photo, a carved likeness
   drawAselPortrait() {
     const cv = this.el.dlgPortrait;
-    if (!cv || cv.dataset.drawn) return;
+    if (!cv || cv.dataset.face === 'asel') return;
+    cv.dataset.face = 'asel';
     cv.dataset.drawn = '1';
     const g = cv.getContext('2d');
     const W = cv.width, H = cv.height;

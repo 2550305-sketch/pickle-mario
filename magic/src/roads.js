@@ -8,6 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2 } from './noise.js';
+import { TOWNS, SOTDAE, TOWN_BY_ID } from './towns-data.js';
 
 // the camp keeps its name for the NPC and the narrative
 export const PLACES = {
@@ -46,6 +47,12 @@ export const PLACES = {
   sansindang: { x: 112, z: -664 },
   // the oasis in the Ash Dunes, where the sand trail leaves the Ash Road
   oasis: { x: 690, z: 150 },
+  // the two towns and the shrine ridge: lanes leave the main roads for them
+  willow: { x: TOWN_BY_ID.willow.x, z: TOWN_BY_ID.willow.z },
+  willowLane: { x: -51, z: 182 },
+  charcoal: { x: TOWN_BY_ID.charcoal.x, z: TOWN_BY_ID.charcoal.z },
+  charcoalLane: { x: -268, z: -182 },
+  sotdae: { x: SOTDAE.x, z: SOTDAE.z },
 };
 
 // every signpost board names a place with its dictionary key
@@ -76,6 +83,9 @@ export const DEST = {
   worldtree: 'landmark.worldtree.name',
   sansindang: 'landmark.sansindang.name',
   oasis: 'landmark.oasis.name',
+  willow: 'landmark.willow.name',
+  charcoal: 'landmark.charcoal.name',
+  sotdae: 'landmark.sotdae.name',
 };
 
 // --------------------------------------------------------------- the plan
@@ -141,6 +151,23 @@ const NETWORK = [
     via: ['dunes', [744, 88], [724, 106], [708, 126], [714, 146], [710, 164], [706, 174],
       [742, 184], [788, 174], [828, 138], [856, 104], [880, 78], [896, 62], 'rimFork'],
   },
+  // the village lane: leaves the lake road south of the lake and comes down into
+  // the square of 버들개 past the sotdae at its gate
+  {
+    id: 'willowlane', kind: 'trail', width: 2.8, wobble: 1.2, maxGrade: 0.30, bedGrade: 0.26,
+    via: ['willowLane', [-50, 186], [-52, 191], 'willow'],
+  },
+  // the hill path from the village square up to the sotdae ridge
+  {
+    id: 'sotdaepath', kind: 'trail', width: 1.8, wobble: 3.0, maxGrade: 0.30, bedGrade: 0.28,
+    via: ['willow', [-70, 212], [-86, 222], [-100, 233], [-116, 244], 'sotdae'],
+  },
+  // the charcoal lane: the woodcutters' track from the frost-cave footpath into
+  // the charcoal burners' clearing
+  {
+    id: 'charcoallane', kind: 'trail', width: 2.2, wobble: 1.6, maxGrade: 0.30, bedGrade: 0.28,
+    via: ['charcoalLane', [-278, -172], [-284, -166], 'charcoal'],
+  },
 ];
 
 // forks: the signposts, the little camps and the stone markers all hang off this
@@ -188,6 +215,19 @@ const FORKS = [
   {
     id: 'dunes', at: 'dunes', sign: 'threeway', camp: false,
     boards: [{ to: 'oasis' }, { to: 'arch' }, { to: 'canyon' }],
+  },
+  // the village and the ridge: a post in the square and one at the poles
+  {
+    id: 'willow', at: 'willow', sign: 'crossroads', camp: true,
+    boards: [{ to: 'lake' }, { to: 'mill' }, { to: 'sotdae' }, { to: 'camp' }],
+  },
+  {
+    id: 'sotdae', at: 'sotdae', sign: 'threeway', camp: false,
+    boards: [{ to: 'willow' }, { to: 'lake' }],
+  },
+  {
+    id: 'charcoal', at: 'charcoal', sign: 'threeway', camp: true,
+    boards: [{ to: 'tower' }, { to: 'glade' }, { to: 'cave' }],
   },
 ];
 
