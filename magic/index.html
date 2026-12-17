@@ -326,8 +326,9 @@
     background:rgba(12,10,12,.62);border-radius:2px;opacity:0;transition:opacity .2s;white-space:nowrap;}
   #prompt.show{opacity:1;}
   @media (max-aspect-ratio: 1/1){
-    /* portrait phones: the interaction prompt sits above the touch buttons */
-    body.touch #prompt{bottom:calc(236px + var(--sb));}
+    /* portrait phones: the interaction prompt sits clear above the right-hand
+       button column (the bow button's top is 520 px on an 844 tall screen) */
+    body.touch #prompt{bottom:calc(340px + var(--sb));max-width:72vw;white-space:normal;text-align:center;}
   }
 
   /* settings */
