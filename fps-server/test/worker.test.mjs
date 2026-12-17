@@ -41,7 +41,7 @@ test('GET /health 는 ok/service 를 CORS 헤더와 함께 준다', async () => 
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'pickle-fps-server');
-  assert.equal(body.version, '1.5.0');
+  assert.equal(body.version, '1.6.0');
   assert.equal(typeof body.time, 'string');
   assert.equal(body.endpoints.ws, '/ws?room=CODE&nick=NAME');
   assert.equal(body.endpoints.community, '/community?board=qna|guide|free|all');

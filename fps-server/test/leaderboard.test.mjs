@@ -164,3 +164,35 @@ test('leaderboard — v1.5.0 한계돌파(breaks)를 따로 세고 훈련/돌파
   const fallback = await board(env, '?board=limitbreak');
   assert.equal(fallback.json.board, 'story');
 });
+
+test('leaderboard — v1.6.0 훈련 보드는 "한돌 기준": 한돌이 훈련 레벨보다 먼저다', async () => {
+  const env = makeAccountStore(AccountStore);
+  /* 훈련만 만렙 3정 = trained 30, 한돌 0 */
+  await register(env, '숙련', '1234', sampleData({ wlv: { ar: 10, smg: 10, shotgun: 10 }, level: 40, kills: 900 }));
+  /* 훈련 10 + 한돌 1 → trained 10, breaks 1 */
+  await register(env, '한돌', '1234', sampleData({ wlv: { ar: 11 }, level: 5, kills: 10 }));
+  /* 한돌 0, 훈련 0 */
+  await register(env, '새내기', '1234', sampleData({ wlv: {} }));
+
+  const train = await board(env, '?board=train&limit=10');
+  assert.equal(train.json.sortBy, 'breaks');
+  assert.deepEqual(train.json.items.map((i) => i.nick), ['한돌', '숙련', '새내기']);
+
+  /* 한돌이 같으면 훈련 레벨로, 그다음 레벨·처치로 갈린다 */
+  const env2 = makeAccountStore(AccountStore);
+  await register(env2, 'A', '1234', sampleData({ wlv: { ar: 12, smg: 12 }, level: 3 }));   // breaks 2+2=4, trained 20
+  await register(env2, 'B', '1234', sampleData({ wlv: { ar: 15 }, level: 30 }));           // breaks 5, trained 10
+  await register(env2, 'C', '1234', sampleData({ wlv: { ar: 12 }, level: 50 }));           // breaks 2, trained 10
+  const t2 = await board(env2, '?board=train&limit=10');
+  assert.deepEqual(t2.json.items.map((i) => i.nick), ['B', 'A', 'C']);
+
+  /* 'break'/'limitbreak' 별칭도 같은 보드로 받는다 */
+  const alias = await board(env2, '?board=break');
+  assert.equal(alias.json.board, 'train');
+  assert.equal(alias.json.sortBy, 'breaks');
+  assert.deepEqual(alias.json.items.map((i) => i.nick), ['B', 'A', 'C']);
+
+  /* 다른 보드는 예전 그대로 (훈련은 안 본다) */
+  const lv = await board(env2, '?board=level');
+  assert.deepEqual(lv.json.items.map((i) => i.nick), ['C', 'B', 'A']);
+});

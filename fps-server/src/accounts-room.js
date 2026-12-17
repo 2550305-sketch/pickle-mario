@@ -7,6 +7,7 @@
 // POST /account/password { nick, token, currentPassword, newPassword } → (v1.3.0) 비밀번호 변경
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
 // GET  /leaderboard?board=story|level|kills|train  → (v1.5.0) 공개 순위표
+//        v1.6.0 — board=train 은 '훈련 레벨'이 아니라 한계돌파(한돌) 단계로 매긴다
 // GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
 // DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
 //
@@ -34,14 +35,19 @@ export const ADMIN_ACCOUNT_NICK = '우선김부터먹어';
 export const ADMIN_LIST_MAX = 500;
 /* ============================================================
    v1.4.0 — 순위표(LEADERBOARD)
-   · GET /leaderboard?board=story|level|kills&limit=20&nick=내닉
+   · GET /leaderboard?board=story|level|kills|train&limit=20&nick=내닉
    · 계정에 저장된 공개 기록(닉네임·레벨·경험치·처치·스토리 진행도)만으로 순위를 만든다
    · 비밀번호 해시·salt·토큰은 어떤 응답에도 넣지 않는다
    · 관리자 계정('우선김부터먹어')은 진행도가 시험용으로 채워져 있어 순위에서 제외하고
      요청한 닉네임이 관리자면 meAdmin: true 로 알려 준다
+   v1.6.0 — board=train(훈련)은 '한돌 기준'으로 바뀌었다:
+     ① 한계돌파 단계 합계(breaks) ② 훈련 레벨 합계(trained) ③ 레벨 ④ 처치 ⑤ 닉네임
+     (친구 제보: "리더보드에서 트레이닝 순위는 트레이닝말고 한돌기준으로")
    ============================================================ */
 export const LEADERBOARD_MAX = 50;
 export const LEADERBOARD_BOARDS = ['story', 'level', 'kills', 'train'];
+/** board 별칭 — 'break'/'한돌' 도 훈련(한돌) 보드로 받아 준다 */
+export const LEADERBOARD_ALIASES = { break: 'train', '한돌': 'train', hanol: 'train' };
 export const STORY_TOTAL_STAGES = 125;
 /* v1.5.0 — 무기 훈련은 Lv.10 까지, 그 뒤로는 한계돌파(Lv.11+)가 제한 없이 이어집니다.
    저장되는 값이 비정상적으로 커지지 않게 서버 쪽 상한만 둡니다. */
@@ -227,7 +233,7 @@ export class AccountStore {
       if (method !== 'GET' && method !== 'HEAD') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
       }
-      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.5.0' });
+      return jsonResponse({ ok: true, service: 'space-fps-accounts', count: this.count(), version: '1.6.0' });
     }
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
   }
@@ -289,7 +295,7 @@ export class AccountStore {
       };
     });
     const total = this.count();
-    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.5.0' };
+    return { ok: true, service: 'space-fps-accounts', count: items.length, total, items, version: '1.6.0' };
   }
 
   count() {
@@ -524,7 +530,8 @@ export class AccountStore {
   leaderboard(url) {
     this.ensure();
     const boardRaw = String(url.searchParams.get('board') || 'story').toLowerCase();
-    const board = LEADERBOARD_BOARDS.indexOf(boardRaw) >= 0 ? boardRaw : 'story';
+    const board = LEADERBOARD_BOARDS.indexOf(boardRaw) >= 0 ? boardRaw
+      : (LEADERBOARD_ALIASES[boardRaw] || 'story');
     const limitParam = url.searchParams.get('limit');
     const limitNum = (limitParam == null || limitParam === '') ? NaN : Number(limitParam);
     const limit = Math.min(LEADERBOARD_MAX, Math.max(1, Number.isFinite(limitNum) ? Math.round(limitNum) : 20));
@@ -536,11 +543,20 @@ export class AccountStore {
     ).toArray();
     const all = rows.map((r) => AccountStore.rankRow(r));
     const ranked = all.filter((it) => !it.admin);
-    const score = (it) => (board === 'level' ? it.level : board === 'kills' ? it.kills : board === 'train' ? it.trained + it.breaks : it.storyCleared);
-    ranked.sort((a, b) => (score(b) - score(a))
-      || (b.level - a.level)
-      || (b.kills - a.kills)
-      || String(a.nick).localeCompare(String(b.nick)));
+    const score = (it) => (board === 'level' ? it.level : board === 'kills' ? it.kills : it.storyCleared);
+    /* v1.6.0 — train 보드는 한돌(breaks) 우선, 동률이면 훈련 레벨(trained) 순 */
+    if (board === 'train') {
+      ranked.sort((a, b) => (b.breaks - a.breaks)
+        || (b.trained - a.trained)
+        || (b.level - a.level)
+        || (b.kills - a.kills)
+        || String(a.nick).localeCompare(String(b.nick)));
+    } else {
+      ranked.sort((a, b) => (score(b) - score(a))
+        || (b.level - a.level)
+        || (b.kills - a.kills)
+        || String(a.nick).localeCompare(String(b.nick)));
+    }
     ranked.forEach((it, i) => { it.rank = i + 1; });
 
     const items = ranked.slice(0, limit).map((it) => AccountStore.publicRow(it));
@@ -554,10 +570,12 @@ export class AccountStore {
       count: items.length,
       total: ranked.length,
       storyTotal: STORY_TOTAL_STAGES,
+      /* v1.6.0 — train 보드의 정렬 기준을 클라이언트가 화면에 그대로 쓸 수 있게 알려 준다 */
+      sortBy: board === 'train' ? 'breaks' : board,
       items,
       me: meRow ? AccountStore.publicRow(meRow) : null,
       meAdmin: !!adminRow,
-      version: '1.5.0'
+      version: '1.6.0'
     });
   }
 
