@@ -1,8 +1,16 @@
-// The shop and inn counters: one gothic card that shows what a keeper sells,
-// what the mage carries, and what a night costs. It reads the same dictionary as
-// the rest of the game, so every line turns with the language, and it never
-// blocks the touch buttons of a phone (it sits above the HUD and closes on ESC).
+// The counters of the towns: one gothic card shows what a keeper sells, what
+// the workshop can make of the mage's own materials, what the chapel blesses,
+// and what a night at the inn costs. It reads the same dictionary as the rest of
+// the game, so every line turns with the language, and it never blocks the touch
+// buttons of a phone (it sits above the HUD and closes on ESC).
 import { t } from './i18n.js';
+
+const MAT_KEYS = {
+  wood: 'trade.mat.wood', stone: 'trade.mat.stone', mana: 'trade.mat.mana',
+  iron: 'trade.mat.iron', frost: 'trade.mat.frost', sun: 'trade.mat.sun',
+  crystal: 'trade.mat.crystal',
+};
+const MAT_ORDER = ['wood', 'stone', 'mana', 'iron', 'frost', 'sun', 'crystal'];
 
 export class TownUI {
   constructor(game) {
@@ -51,6 +59,20 @@ export class TownUI {
   openInn(npc) {
     this.npc = npc;
     this.mode = 'inn';
+    this.note = null;
+    this.show();
+  }
+
+  openCraft(npc) {
+    this.npc = npc;
+    this.mode = 'craft';
+    this.note = null;
+    this.show();
+  }
+
+  openBless(npc) {
+    this.npc = npc;
+    this.mode = 'bless';
     this.note = null;
     this.show();
   }
@@ -120,7 +142,21 @@ export class TownUI {
     if (this.note) e.body.appendChild(this.noteLine(this.note.text, this.note.kind));
 
     if (this.mode === 'shop') this.renderShop();
+    else if (this.mode === 'craft') this.renderCraft();
+    else if (this.mode === 'bless') this.renderBless();
     else this.renderInn();
+  }
+
+  // what the mage carries, in the order the bag lists it
+  bagLine() {
+    const g = this.game;
+    const mats = g.materials || {};
+    const line = document.createElement('div');
+    line.className = 'tMats';
+    line.textContent = MAT_ORDER
+      .map((k) => `${t(MAT_KEYS[k])} ${mats[k] || 0}`)
+      .join(' · ');
+    return line;
   }
 
   renderShop() {
@@ -130,37 +166,99 @@ export class TownUI {
     const shop = npc.shop;
     if (!shop) return;
     e.body.appendChild(this.noteLine(t(`marker.${npc.key}.line`), 'line'));
-    // the stock: potions, a charm, and what it does
+    // the stock: potions, a draught of this land, a charm and what each does
     e.body.appendChild(this.section('shop.section.buy'));
     for (const item of shop.buy) {
-      const maxed = item.kind === 'maxhp' && (g.towns ? g.towns.save.ward : 0) >= item.max;
-      const full = item.kind !== 'maxhp' && g.hp >= g.hpMax;
+      const allow = g.towns ? g.towns.shop.allows(item, g) : true;
       const poor = g.coins < item.price;
-      const note = t(item.descKey) + (maxed ? ' · ' + t('shop.maxed') : full ? ' · ' + t('shop.full') : '');
+      let note = t(item.descKey);
+      if (!allow) note += ' · ' + t(item.kind === 'maxhp' ? 'shop.maxed' : item.kind === 'item' ? 'shop.owned' : 'shop.full');
       e.body.appendChild(this.row(t(item.nameKey), note, () => this.buy(item), {
-        disabled: maxed || full || poor,
-        dim: poor && !(maxed || full),
+        disabled: !allow || poor,
+        dim: poor && allow,
         action: t('shop.buyPrice', { price: item.price }),
       }));
     }
-    // what the mage carries: the same stock list the builders will use (M3)
+    // what the mage carries, and what this counter pays for it
     e.body.appendChild(this.section('shop.section.mats'));
-    const mats = g.materials || {};
-    const matLine = document.createElement('div');
-    matLine.className = 'tMats';
-    matLine.textContent = ['iron', 'frost', 'sun', 'crystal']
-      .map((k) => `${t(k === 'iron' ? 'mountain.ore.iron' : k === 'frost' ? 'mountain.ore.frost' : k === 'sun' ? 'desert.crystal.name' : 'cave.crystal.name')} ${mats[k] || 0}`)
-      .join(' · ');
-    e.body.appendChild(matLine);
+    e.body.appendChild(this.bagLine());
     e.body.appendChild(this.section('shop.section.sell'));
     for (const entry of shop.sell) {
-      const have = mats[entry.mat] || 0;
-      e.body.appendChild(this.row(t(entry.nameKey), t('shop.have', { n: have }), () => this.sell(entry), {
+      const have = (g.materials || {})[entry.mat] || 0;
+      const best = entry.price >= 6 && shop.sell.length
+        ? ' · ' + t('shop.goodPrice') : '';
+      e.body.appendChild(this.row(t(entry.nameKey), t('shop.have', { n: have }) + best, () => this.sell(entry), {
         disabled: have <= 0,
         dim: have <= 0,
         action: t('shop.sellPrice', { price: entry.price }),
       }));
     }
+  }
+
+  renderCraft() {
+    const g = this.game;
+    const e = this.el;
+    const npc = this.npc;
+    const mats = g.materials || {};
+    e.body.appendChild(this.noteLine(t(`marker.${npc.key}.line`), 'line'));
+    e.body.appendChild(this.section('craft.section'));
+    const list = g.towns ? g.towns.craft.list(npc.craft) : [];
+    for (const r of list) {
+      const st = g.towns ? g.towns.craft.state(r, g) : {};
+      const need = Object.keys(r.mats || {})
+        .map((k) => `${t(MAT_KEYS[k])} ${r.mats[k]}`)
+        .join(' · ');
+      const shard = r.shards ? ' · ' + t('craft.shards', { n: r.shards }) : '';
+      const coin = r.cost ? ' · ' + t('craft.coins', { n: r.cost }) : '';
+      let note = t(r.descKey) + (need ? ' — ' + need + shard + coin : '');
+      const blocked = st.owned || !st.canMats || !st.canShards || !st.canCoins;
+      if (st.owned) note = t('craft.owned') + ' · ' + t(r.descKey);
+      e.body.appendChild(this.row(t(r.nameKey), note, () => this.make(r), {
+        disabled: blocked,
+        dim: blocked,
+        gold: !!r.legend,
+        action: st.owned ? t('craft.ownedShort') : t('craft.make'),
+      }));
+    }
+    e.body.appendChild(this.section('craft.bag'));
+    e.body.appendChild(this.bagLine());
+    void mats;
+  }
+
+  renderBless() {
+    const e = this.el;
+    const g = this.game;
+    const npc = this.npc;
+    const town = npc.bless;
+    const st = g.towns ? g.towns.bless.state(town) : null;
+    e.body.appendChild(this.noteLine(t(`marker.${npc.key}.line`), 'line'));
+    if (st && st.active) {
+      e.body.appendChild(this.noteLine(t('bless.active', {
+        name: t(town === 'willow' ? 'bless.tide.name' : 'bless.dawn.name'),
+        n: st.left,
+      }), 'good'));
+    }
+    e.body.appendChild(this.section('bless.section'));
+    e.body.appendChild(this.row(
+      t(town === 'willow' ? 'bless.tide.name' : 'bless.dawn.name'),
+      t(town === 'willow' ? 'bless.tide.line' : 'bless.dawn.line'),
+      () => this.pray(true),
+      {
+        disabled: g.coins < (st ? st.cost : 20),
+        dim: g.coins < (st ? st.cost : 20),
+        gold: true,
+        action: t('bless.donateAction', { price: st ? st.cost : 20 }),
+      },
+    ));
+    e.body.appendChild(this.row(t('bless.free'), t('bless.freeNote'), () => this.pray(false), {
+      action: t('bless.freeAction'),
+    }));
+    e.body.appendChild(this.row(t('bless.talk'), t('bless.talkNote'), () => {
+      const n = this.npc;
+      this.close();
+      if (g.startFolkTalk) g.startFolkTalk(n);
+    }, { action: t('bless.talkAction') }));
+    e.body.appendChild(this.row(t('inn.leave'), '', () => this.close(), { action: t('ui.close'), dim: true }));
   }
 
   renderInn() {
@@ -197,7 +295,8 @@ export class TownUI {
       this.note = {
         text: r.reason === 'coins' ? t('shop.noCoins')
           : r.reason === 'full' ? t('shop.full')
-            : r.reason === 'max' ? t('shop.maxed') : t('shop.noCoins'),
+            : r.reason === 'owned' ? t('shop.owned')
+              : r.reason === 'max' ? t('shop.maxed') : t('shop.noCoins'),
         kind: 'bad',
       };
       this.render();
@@ -222,6 +321,43 @@ export class TownUI {
     if (g.ui) g.ui.showToast(t(entry.nameKey), t('shop.sold', { name: t(entry.nameKey), price: entry.got }), 2600);
     // the bag on disk follows the counter
     if (g.refreshBag) g.refreshBag();
+    this.render();
+  }
+
+  make(recipe) {
+    const g = this.game;
+    if (!g.towns) return;
+    const r = g.towns.craft.make(recipe.id, g);
+    if (!r.ok) {
+      this.note = {
+        text: r.reason === 'mats' ? t('craft.noMats')
+          : r.reason === 'coins' ? t('shop.noCoins')
+            : r.reason === 'shards' ? t('craft.noShards')
+              : r.reason === 'owned' ? t('craft.owned') : t('craft.noMats'),
+        kind: 'bad',
+      };
+      this.render();
+      return;
+    }
+    this.note = { text: t('craft.made', { name: t(recipe.nameKey) }), kind: 'good' };
+    if (g.ui) g.ui.showToast(t(recipe.nameKey), t('craft.madeSub'), 3200);
+    if (g.refreshBag) g.refreshBag();
+    this.render();
+  }
+
+  pray(donate) {
+    const g = this.game;
+    if (!g.towns) return;
+    const town = this.npc.bless;
+    const r = g.towns.bless.give(town, { donate }, g);
+    if (!r.ok) {
+      this.note = { text: r.reason === 'coins' ? t('shop.noCoins') : t('bless.failed'), kind: 'bad' };
+      this.render();
+      return;
+    }
+    const name = t(town === 'willow' ? 'bless.tide.name' : 'bless.dawn.name');
+    this.note = { text: t('bless.given', { name, n: r.left }), kind: 'good' };
+    if (g.ui) g.ui.showToast(name, t('bless.given', { name, n: r.left }), 3600);
     this.render();
   }
 

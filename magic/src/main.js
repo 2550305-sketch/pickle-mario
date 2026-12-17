@@ -407,9 +407,12 @@ class Game {
     if (this.towns && this.towns.blockers && this.towns.blockers.length) {
       this.player.blockers = [...(this.player.blockers || []), ...this.towns.blockers];
     }
-    // the ward charms he bought at the counter are part of his max life
-    if (this.towns && this.towns.save && this.towns.save.ward) {
-      this.hpMax = 100 + this.towns.save.ward * 20;
+    // the ward charms he bought at the counter, the pieces from the bench and
+    // the armour of the seven shards are part of his max life
+    if (this.towns) {
+      const ward = (this.towns.save && this.towns.save.ward) || 0;
+      const armour = this.relics && this.relics.crafted && this.relics.crafted.armor ? 40 : 0;
+      this.hpMax = 100 + ward * 20 + this.towns.mod().maxhp + armour;
       this.hp = this.hpMax;
     }
     // the cavern floor is its own rock, read straight from the tunnel centreline
@@ -1020,6 +1023,8 @@ class Game {
     if (!npc || !this.townui) return;
     if (npc.role === 'shop') { this.townui.openShop(npc); return; }
     if (npc.role === 'inn') { this.townui.openInn(npc); return; }
+    if (npc.role === 'craft') { this.townui.openCraft(npc); return; }
+    if (npc.role === 'bless') { this.townui.openBless(npc); return; }
     this.startFolkTalk(npc);
   }
 
@@ -1100,10 +1105,12 @@ class Game {
   // runs red, and the health he keeps is spent
   hurtPlayer(dmg, from, at) {
     if (this.playerDown || !this.started) return;
-    this.hp = Math.max(0, this.hp - dmg);
+    // a ward from the chapel or the bench, and the shards' armour, blunt the blow
+    const taken = dmg * (this.boonMod ? this.boonMod.guard : 1);
+    this.hp = Math.max(0, this.hp - taken);
     this.hurtAt = this.time;
     this.ui.setHp(this.hp, this.hpMax);
-    this.ui.hurt(Math.min(1, dmg / 11));
+    this.ui.hurt(Math.min(1, taken / 11));
     // which side the blow came from: a red arc on that edge of the screen
     const src = at || (from && from.pos ? from.pos : null);
     if (src && this.camRig && this.player) {
@@ -2135,7 +2142,7 @@ class Game {
       m.castFireball(origin, dir);
       this.player.castFireballSeen = true;
       // heat past the threshold makes the wind-up drag: the bolt comes slower
-      this.fireCdBase = this.desert && this.desert.overheated ? 0.42 * 1.5 : 0.42;
+      this.fireCdBase = (this.desert && this.desert.overheated ? 0.42 * 1.5 : 0.42) * (this.fireCdScale || 1);
       m.cooldown = this.fireCdBase;
       this.player.castTimer = 0.3;
       this.camRig.addShake(0.05);
@@ -3032,6 +3039,34 @@ window.__magic = {
     const r = game.towns.shop.sellMat(entry, game);
     game.townui.render();
     return { ...r, coins: game.coins };
+  },
+  townCraft: (id) => {
+    if (!game.towns) return null;
+    const r = game.towns.craft.make(id, game);
+    if (game.townui) game.townui.render();
+    return { ...r, coins: game.coins, shards: game.shards, hp: game.hp, hpMax: game.hpMax, mod: game.towns.mod() };
+  },
+  townBless: (donate = true) => {
+    if (!game.towns || !game.townui || !game.townui.npc) return null;
+    const townId = game.townui.npc.bless;
+    const r = game.towns.bless.give(townId, { donate }, game);
+    game.townui.render();
+    return { ...r, coins: game.coins, hp: game.hp, hpMax: game.hpMax, mod: game.towns.mod() };
+  },
+  townMod: () => (game.towns ? game.towns.mod() : null),
+  townWalkers: () => (game.towns ? game.towns.snapshot().walkers : null),
+  townService: (key) => {
+    if (!game.towns) return null;
+    const n = game.towns.npcs.find((x) => x.key === key);
+    if (!n) return null;
+    const ax = n.x + Math.sin(n.facing) * 2.1, az = n.z + Math.cos(n.facing) * 2.1;
+    window.__magic.teleport(ax, az);
+    game.player.yaw = Math.atan2(n.x - ax, n.z - az);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.12;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    return { key, role: n.role, x: +n.x.toFixed(1), z: +n.z.toFixed(1) };
   },
   innRest: (kind) => {
     if (!game.towns) return null;

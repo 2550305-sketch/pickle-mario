@@ -7,7 +7,7 @@
 // only at the far rim (1.3–1.6 km) do the border massifs rise — with passes
 // between them, and the ranges carrying on far past the rim into the haze.
 import { fbm, ridged, smoothstep, clamp } from './noise.js';
-import { TOWNS, SOTDAE } from './towns-data.js';
+import { SOTDAE, TOWN_PADS } from './towns-data.js';
 
 // ---------------------------------------------------------------- biomes
 // Each region is a soft-weighted blob of terrain character; walking between them
@@ -78,9 +78,11 @@ const PADS = [
   { id: 'sansindang', x: 112, z: -664, r: 10, blend: 2.4, k: 0.9 },
   // the oasis in the ash dunes: pool, pavilion and palms on one level shelf
   { id: 'oasis', x: 690, z: 150, r: 15, blend: 2.4, k: 0.9 },
-  // the two towns: a village needs level yards for its houses, its lanes and its
-  // gardens, so each sits on a wide shelf pressed into its own countryside
-  ...TOWNS.map((t) => ({ id: `town-${t.id}`, x: t.x, z: t.z, r: t.pad, blend: t.blend, k: 0.95 })),
+  // the two towns: a village needs level yards for its houses, its lanes, its
+  // gardens and the outer quarters of its workshops and chapels, so each sits
+  // on a wide shelf pressed into its own countryside — the square's own pad and
+  // one for each quarter, listed in towns-data
+  ...TOWN_PADS,
   // the sotdae ridge keeps a small worn terrace for its poles and its shrine
   { id: 'sotdae', x: SOTDAE.x, z: SOTDAE.z, r: SOTDAE.pad, blend: SOTDAE.blend, k: 0.94 },
 ];

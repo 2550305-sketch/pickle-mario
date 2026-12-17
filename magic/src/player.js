@@ -511,6 +511,8 @@ export class Player {
     this.uphill = uphill;
     const inMountain = this.traitKey === 'mountain';
     const terrMul = terr ? speedFactor(terr, slope, this.onGround, uphill) : 1;
+    // what the workshops and the chapels have made of his stride
+    const boon = this.boonSpeed && this.boonSpeed !== 1 ? this.boonSpeed : 1;
     // out of breath on the climb: no sprint until he has caught it again
     if (this.winded && this.stamina >= 0.32) this.winded = false;
     const canSprint = sprint && !this.winded;
@@ -519,7 +521,7 @@ export class Player {
     const roadMul = 1 + 0.14 * Math.min(1, Math.max(0, (this.roadHere - 0.12) / 0.55));
     // the storm drags at every step, and heat past the threshold slows the legs
     const weatherMul = (1 - 0.20 * (this.stormSlow || 0)) * (this.overheat ? 0.80 : 1);
-    const groundSpeed = (this.swimming ? 3.2 : (canSprint ? 9.0 : 4.8)) * terrMul * roadMul * weatherMul;
+    const groundSpeed = (this.swimming ? 3.2 : (canSprint ? 9.0 : 4.8)) * terrMul * roadMul * weatherMul * boon;
     const accel = this.onGround || this.swimming ? 15 : 6.0;
 
     // ---- slide: C drops into a fast low skid on the ground

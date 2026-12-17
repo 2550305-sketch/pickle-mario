@@ -78,7 +78,7 @@ export const LANDMARKS = [
 // the shop and inn doors inside the towns: smaller marks on the sheet, drawn
 // once the town itself has been found. Their names and one-liners come from
 // marker.<key>.name / .sub.
-export const PLACE_MARKERS = SERVICES.filter((s) => s.role === 'shop' || s.role === 'inn')
+export const PLACE_MARKERS = SERVICES.filter((s) => ['shop', 'inn', 'craft', 'bless'].includes(s.role))
   .map((s) => ({ id: s.id, town: s.town, role: s.role, key: s.key, x: s.x, z: s.z }));
 
 function stoneMat(color = 0x6d6a63) {

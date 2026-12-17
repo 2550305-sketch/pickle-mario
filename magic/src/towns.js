@@ -12,8 +12,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { mulberry32, noise2 } from './noise.js';
 import { WORLD } from './world.js';
 import { buildHumanoid } from './humanoid.js';
-import { TOWNS, SOTDAE, SERVICES, TOWN_BY_ID } from './towns-data.js';
+import {
+  TOWNS, SOTDAE, SERVICES, TOWN_BY_ID, WARES, CRAFT, CRAFT_BY_ID, BLESS, BUFFS,
+} from './towns-data.js';
 import { t, getLocale } from './i18n.js';
+import { sfx } from './sfx.js';
 
 // ------------------------------------------------------------------ textures
 let TEX = null;
@@ -157,7 +160,82 @@ function textures() {
   const yard = new THREE.CanvasTexture(yc);
   yard.colorSpace = THREE.SRGBColorSpace;
 
-  TEX = { tile, plaster, wood, thatch, stone, yard };
+  // 골목: a trodden lane, worn bare down the middle and fringed with grass
+  const ac = cv(64, 256);
+  const ag = ac.getContext('2d');
+  ag.clearRect(0, 0, 64, 256);
+  const lg = ag.createLinearGradient(0, 0, 64, 0);
+  lg.addColorStop(0, 'rgba(112,96,72,0)');
+  lg.addColorStop(0.16, 'rgba(112,96,72,0.72)');
+  lg.addColorStop(0.5, 'rgba(122,104,78,0.98)');
+  lg.addColorStop(0.84, 'rgba(112,96,72,0.72)');
+  lg.addColorStop(1, 'rgba(112,96,72,0)');
+  ag.fillStyle = lg;
+  ag.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 64, y = Math.random() * 256;
+    const k = Math.random();
+    ag.fillStyle = k < 0.5 ? `rgba(${150 + Math.random() * 40 | 0},${132 + Math.random() * 34 | 0},${104 + Math.random() * 26 | 0},${0.10 + Math.random() * 0.20})`
+      : `rgba(${62 + Math.random() * 26 | 0},${52 + Math.random() * 20 | 0},${40 + Math.random() * 16 | 0},${0.10 + Math.random() * 0.22})`;
+    ag.beginPath(); ag.arc(x, y, 0.6 + Math.random() * 1.6, 0, 6.3); ag.fill();
+  }
+  const lane = new THREE.CanvasTexture(ac);
+  lane.wrapS = lane.wrapT = THREE.RepeatWrapping;
+  lane.colorSpace = THREE.SRGBColorSpace;
+
+  // 스테인드글라스: panes of coloured glass held in lead, for the chapels
+  const gc = cv(256, 384);
+  const gg = gc.getContext('2d');
+  gg.fillStyle = '#12161e';
+  gg.fillRect(0, 0, 256, 384);
+  const tint = ['#2b4f9a', '#8d2f38', '#c9a24a', '#2f6d4e', '#5a3b86', '#b4652a'];
+  const cols = 4, rows = 6;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * (256 / cols), y = r * (384 / rows);
+      const w = 256 / cols, h = 384 / rows;
+      const grd = gg.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w * 0.8);
+      const base = tint[(r * 3 + c * 5) % tint.length];
+      grd.addColorStop(0, base);
+      grd.addColorStop(1, '#1b2230');
+      gg.fillStyle = grd;
+      gg.beginPath();
+      if ((r + c) % 3 === 0) { gg.arc(x + w / 2, y + h / 2, Math.min(w, h) * 0.52, 0, 6.3); } else { gg.rect(x + 2, y + 2, w - 4, h - 4); }
+      gg.fill();
+    }
+  }
+  gg.strokeStyle = 'rgba(12,14,18,0.92)';
+  gg.lineWidth = 5;
+  for (let c = 1; c < cols; c++) { gg.beginPath(); gg.moveTo(c * (256 / cols), 0); gg.lineTo(c * (256 / cols), 384); gg.stroke(); }
+  for (let r = 1; r < rows; r++) { gg.beginPath(); gg.moveTo(0, r * (384 / rows)); gg.lineTo(256, r * (384 / rows)); gg.stroke(); }
+  gg.strokeStyle = 'rgba(6,8,10,0.95)';
+  gg.lineWidth = 9;
+  gg.strokeRect(2, 2, 252, 380);
+  const glass = new THREE.CanvasTexture(gc);
+  glass.colorSpace = THREE.SRGBColorSpace;
+
+  // 단청: the painted beam of a wooden shrine — red ground, green lotus, blue edge
+  const nc = cv(256, 64);
+  const ng = nc.getContext('2d');
+  ng.fillStyle = '#8d3d2f';
+  ng.fillRect(0, 0, 256, 64);
+  ng.fillStyle = '#3f6b4e';
+  for (let i = 0; i < 8; i++) {
+    ng.beginPath();
+    ng.ellipse(16 + i * 32, 32, 11, 15, 0, 0, 6.3);
+    ng.fill();
+  }
+  ng.strokeStyle = '#2f4a63';
+  ng.lineWidth = 5;
+  ng.beginPath(); ng.moveTo(0, 6); ng.lineTo(256, 6); ng.stroke();
+  ng.strokeStyle = '#d8c58a';
+  ng.lineWidth = 2;
+  ng.beginPath(); ng.moveTo(0, 52); ng.lineTo(256, 52); ng.stroke();
+  const dancheong = new THREE.CanvasTexture(nc);
+  dancheong.wrapS = dancheong.wrapT = THREE.RepeatWrapping;
+  dancheong.colorSpace = THREE.SRGBColorSpace;
+
+  TEX = { tile, plaster, wood, thatch, stone, yard, lane, glass, dancheong };
   return TEX;
 }
 
@@ -401,10 +479,22 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     cabbage: new THREE.MeshStandardMaterial({ color: 0x7d9a4e, roughness: 0.9 }),
     charcoal: new THREE.MeshStandardMaterial({ color: 0x1e1c1a, roughness: 0.95 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xc9a35c, roughness: 0.4, metalness: 0.7 }),
+    // the chapels: leaded glass that holds the daylight and gives it back at night
+    glass: new THREE.MeshStandardMaterial({
+      map: T.glass, emissiveMap: T.glass, emissive: 0xfff0d0, emissiveIntensity: 0.10,
+      roughness: 0.32, metalness: 0.06, transparent: true, opacity: 0.97, side: THREE.DoubleSide,
+    }),
+    // 단청: the painted beam under a wooden shrine's eaves
+    dancheong: new THREE.MeshStandardMaterial({ map: T.dancheong, roughness: 0.86 }),
+    ironDark: new THREE.MeshStandardMaterial({ color: 0x4b4a46, roughness: 0.62, metalness: 0.45 }),
+    rope: new THREE.MeshStandardMaterial({ color: 0x8b7550, roughness: 1 }),
+    fish: new THREE.MeshStandardMaterial({ color: 0x9fb0b8, roughness: 0.45, metalness: 0.25 }),
+    apple: new THREE.MeshStandardMaterial({ color: 0xa8332a, roughness: 0.6 }),
   };
+  const glassMats = [M.glass];
 
   const signs = [];
-  const animated = { lanterns: [], fires: [], smokes: [], npcs: [], hearths: [], pots: [] };
+  const animated = { lanterns: [], fires: [], smokes: [], npcs: [], hearths: [], pots: [], bells: [] };
   const blockers = [];
 
   // ---------------------------------------------------------------- pieces
@@ -946,6 +1036,580 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     return disc;
   }
 
+  // a trodden lane between two points, laid flat on the field
+  function laneStrip(a, b, w = 2.3) {
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const g = new THREE.PlaneGeometry(len, w, Math.max(1, Math.round(len / 3)), 1);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, LANE_MAT());
+    m.position.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2);
+    m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+    m.receiveShadow = true;
+    return m;
+  }
+  let LANE = null;
+  function LANE_MAT() {
+    if (!LANE) {
+      LANE = new THREE.MeshStandardMaterial({
+        map: T.lane, transparent: true, roughness: 1, metalness: 0,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      });
+    }
+    return LANE;
+  }
+
+  // 물가 좌판: a market stall under a coloured awning, its counter carrying the
+  // goods of its trade — fish from the lake, garden produce, cloth, or pots
+  function marketStall(o = {}) {
+    const w = o.w || 3.6, d = o.d || 2.2;
+    const kind = o.kind || 'fruit';
+    const parts = new Parts();
+    const base = 0.22;
+    parts.box(w + 0.3, base, d + 0.3, M.stoneFlat, 0, base / 2, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      parts.cyl(0.08, 2.05, M.wood, sx * (w / 2 - 0.16), base + 1.02, sz * (d / 2 - 0.12), 0, 0, 0, G.cyl8);
+    }
+    // the counter and the shelf behind it
+    parts.box(w * 0.92, 0.10, d * 0.62, M.wood, 0, base + 0.86, d * 0.14);
+    parts.box(w * 0.88, 0.07, d * 0.5, M.woodDark, 0, base + 1.22, -d * 0.24);
+    // legs
+    for (const sx of [-1, 1]) parts.box(0.08, 0.82, 0.08, M.woodDark, sx * w * 0.4, base + 0.41, d * 0.28);
+    if (kind === 'fish') {
+      // a wet board with silver fish laid out, and a basket of the small ones
+      parts.box(w * 0.8, 0.03, d * 0.5, M.clothBlue, 0, base + 0.93, d * 0.14);
+      const rr = mulberry32(771);
+      for (let i = 0; i < 7; i++) {
+        const x = -w * 0.34 + (i % 4) * w * 0.22, z = d * 0.06 + Math.floor(i / 4) * 0.34;
+        parts.add(G.sphere, M.fish, x, base + 0.99, z, 0, rr() * 0.8, 0, 0.055, 0.035, 0.19);
+      }
+      parts.cyl(0.26, 0.24, M.wood, -w * 0.34, base + 0.94, -d * 0.16, 0, 0, 0, G.cyl8);
+      for (let i = 0; i < 5; i++) parts.add(G.sphere, M.fish, -w * 0.34 + (i - 2) * 0.05, base + 1.03, -d * 0.16, 0, 0.5, 0, 0.04, 0.03, 0.10);
+    } else if (kind === 'fruit') {
+      // crates of apples and heads of cabbage, a slope of them under the awning
+      for (let c = 0; c < 3; c++) {
+        const cx = -w * 0.3 + c * w * 0.3;
+        parts.box(0.62, 0.20, 0.5, M.woodDark, cx, base + 0.95, d * 0.16);
+        for (let i = 0; i < 6; i++) {
+          parts.add(G.sphere, c === 1 ? M.cabbage : M.apple, cx - 0.2 + (i % 3) * 0.2, base + 1.08, d * 0.16 - 0.12 + Math.floor(i / 3) * 0.22, 0, 0, 0, 0.09, 0.08, 0.09);
+        }
+      }
+      parts.add(G.sphere, M.persimmon, -w * 0.34, base + 1.30, -d * 0.2, 0, 0, 0, 0.22, 0.18, 0.22);
+    } else if (kind === 'cloth') {
+      // bolts of cloth stacked and one hung over the rail to show the dye
+      for (let i = 0; i < 5; i++) {
+        parts.box(0.9, 0.13, 0.28, i % 2 ? M.clothRed : i % 3 ? M.clothBlue : M.cloth, -w * 0.2, base + 0.9 + (i % 2) * 0.14, d * 0.05 + (i % 3) * 0.16);
+      }
+      parts.box(w * 0.86, 0.05, 0.05, M.woodDark, 0, base + 1.7, d * 0.44);
+      parts.box(0.9, 0.7, 0.03, M.clothRed, -w * 0.16, base + 1.35, d * 0.45);
+      parts.box(0.7, 0.9, 0.03, M.clothBlue, w * 0.1, base + 1.25, d * 0.45);
+    } else {
+      // pots and jars, the lakeside potter's seconds
+      for (let i = 0; i < 6; i++) {
+        const x = -w * 0.32 + (i % 3) * w * 0.3, z = d * 0.06 + Math.floor(i / 3) * 0.4;
+        parts.add(G.cyl12, i % 3 === 1 ? M.glazeRed : M.glaze, x, base + 0.94, z, 0, 0, 0, 0.16 + (i % 2) * 0.04, 0.3, 0.16 + (i % 2) * 0.04);
+      }
+      parts.add(G.cyl12, M.clay, w * 0.32, base + 1.02, -d * 0.2, 0, 0.4, 0, 0.2, 0.4, 0.2);
+    }
+    // a small scale and a purse box
+    parts.cyl(0.03, 0.5, M.woodDark, w * 0.3, base + 1.1, d * 0.3, 0, 0, 0, G.cyl6);
+    parts.box(0.36, 0.03, 0.03, M.brass, w * 0.3, base + 1.34, d * 0.3);
+    for (const sx of [-1, 1]) parts.add(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10), M.brass, w * 0.3 + sx * 0.18, base + 1.16, d * 0.3);
+    const group = parts.bake();
+    // the awning: a canvas sheet on four short sticks, its colour by trade
+    const aw = new THREE.MeshStandardMaterial({ color: o.awning || 0x8d3d2f, roughness: 1, side: THREE.DoubleSide });
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.4, d + 0.5, 4, 3), aw);
+    cloth.rotation.x = -Math.PI / 2.05;
+    cloth.position.set(0, base + 2.12, d * 0.06);
+    cloth.castShadow = true;
+    group.add(cloth);
+    for (const sx of [-1, 1]) group.add(awningPost(sx * (w / 2 + 0.1), base, d / 2 + 0.06, 2.1));
+    return { group, base };
+  }
+  function awningPost(x, base, z, h) {
+    const p = new Parts();
+    p.cyl(0.035, h, M.woodDark, x, base + h / 2, z, 0, 0, 0, G.cyl6);
+    return p.bake();
+  }
+
+  // 수레: a two-wheeled cart, its bed loaded and its handle resting on the ground
+  function cart(o = {}) {
+    const parts = new Parts();
+    const y = 0.78;
+    parts.box(2.5, 0.12, 1.25, M.wood, 0, y, 0);
+    for (const sz of [-1, 1]) parts.box(2.5, 0.36, 0.08, M.woodDark, 0, y + 0.2, sz * 0.6);
+    for (const sx of [-1, 1]) parts.box(0.08, 0.36, 1.25, M.woodDark, sx * 1.24, y + 0.2, 0);
+    // the wheels: a rim, a hub and six spokes each
+    for (const sx of [-1, 1]) {
+      parts.add(G.torus, M.woodDark, sx * 0.72, 0.62, 0.66, 0, 0, 0, 0.6, 0.6, 0.6);
+      parts.cyl(0.11, 0.16, M.woodDark, sx * 0.72, 0.62, 0.66, Math.PI / 2, 0, 0, G.cyl8);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI;
+        parts.box(0.05, 1.16, 0.06, M.wood, sx * 0.72, 0.62, 0.66, a, 0, 0);
+      }
+    }
+    // the handle, angled down to the ground
+    for (const sz of [-1, 1]) parts.cyl(0.055, 1.5, M.woodDark, -1.4, y - 0.34, sz * 0.42, 0, 0, 1.12, G.cyl6);
+    // sacks and a crate on the bed
+    parts.add(G.sphere, M.cloth, -0.4, y + 0.28, 0.16, 0, 0.4, 0, 0.34, 0.3, 0.3);
+    parts.add(G.sphere, M.cloth, 0.3, y + 0.28, -0.2, 0, 1.1, 0, 0.3, 0.26, 0.28);
+    parts.box(0.6, 0.44, 0.5, M.woodDark, 0.85, y + 0.3, 0.16, 0, 0.2, 0);
+    void o;
+    return parts.bake();
+  }
+
+  // a heap of crates and barrels by a wall
+  function crates(n = 4) {
+    const parts = new Parts();
+    const rr = mulberry32(9331);
+    for (let i = 0; i < n; i++) {
+      const x = (i % 2) * 0.62, y = Math.floor(i / 2) * 0.52, z = 0;
+      parts.box(0.58, 0.48, 0.52, M.woodDark, x, 0.24 + y, z, 0, rr() * 0.4, 0);
+      parts.box(0.6, 0.06, 0.05, M.wood, x, 0.24 + y + 0.18, z + 0.27);
+    }
+    return parts.bake();
+  }
+  function barrels(n = 3) {
+    const parts = new Parts();
+    for (let i = 0; i < n; i++) {
+      const x = (i % 2) * 0.7, z = Math.floor(i / 2) * 0.7;
+      parts.add(new THREE.CylinderGeometry(0.3, 0.26, 0.72, 12), M.wood, x, 0.36, z);
+      for (const y of [0.14, 0.58]) parts.add(new THREE.CylinderGeometry(0.305, 0.29, 0.06, 12), M.ironDark, x, y, z);
+      parts.add(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 12), M.woodDark, x, 0.73, z);
+    }
+    return parts.bake();
+  }
+  function hayBale() {
+    const parts = new Parts();
+    parts.box(1.3, 0.7, 0.8, M.thatch, 0, 0.35, 0);
+    for (const x of [-0.42, 0.42]) parts.box(0.05, 0.74, 0.84, M.rope, x, 0.35, 0);
+    return parts.bake();
+  }
+  function trough() {
+    const parts = new Parts();
+    parts.box(1.9, 0.5, 0.72, M.stone, 0, 0.25, 0);
+    parts.box(1.66, 0.06, 0.5, M.clothBlue, 0, 0.45, 0);
+    for (const sx of [-1, 1]) parts.box(0.16, 0.6, 0.8, M.stoneFlat, sx * 0.9, 0.3, 0);
+    return parts.bake();
+  }
+  function laundry(span = 3.2) {
+    const parts = new Parts();
+    for (const sx of [-1, 1]) parts.cyl(0.05, 1.9, M.woodDark, sx * span / 2, 0.95, 0, 0, 0, 0, G.cyl6);
+    parts.box(span, 0.02, 0.02, M.rope, 0, 1.8, 0);
+    for (let i = 0; i < 4; i++) {
+      const x = -span * 0.36 + i * (span * 0.24);
+      parts.box(0.42, 0.55, 0.02, i % 2 ? M.cloth : M.clothBlue, x, 1.5, 0.01);
+    }
+    return parts.bake();
+  }
+  function gravestone(o = {}) {
+    const parts = new Parts();
+    const h = o.h || 0.85;
+    parts.box(0.5, 0.16, 0.24, M.stoneFlat, 0, 0.08, 0);
+    parts.box(0.42, h, 0.18, M.stone, 0, h / 2 + 0.1, 0, 0, 0, o.tilt || 0);
+    parts.add(new THREE.CylinderGeometry(0.21, 0.21, 0.18, 12, 1, false, 0, Math.PI), M.stone, 0, h + 0.1, 0, Math.PI / 2, 0, 0);
+    return parts.bake();
+  }
+  function stoneLantern() {
+    const parts = new Parts();
+    parts.cyl(0.42, 0.24, M.stoneFlat, 0, 0.12, 0, 0, 0, 0, G.cyl8, 0.5);
+    parts.cyl(0.16, 1.05, M.stone, 0, 0.72, 0, 0, 0, 0, G.cyl8);
+    parts.box(0.62, 0.12, 0.62, M.stoneFlat, 0, 1.3, 0);
+    parts.box(0.42, 0.44, 0.42, M.stone, 0, 1.58, 0);
+    parts.box(0.3, 0.3, 0.3, M.paper, 0, 1.58, 0);
+    parts.add(G.cone4, M.stoneFlat, 0, 1.94, 0, 0, Math.PI / 4, 0, 0.5, 0.36, 0.5);
+    return parts.bake();
+  }
+  function dogHouse() {
+    const parts = new Parts();
+    parts.box(1.05, 0.8, 0.95, M.woodDark, 0, 0.4, 0);
+    parts.box(1.15, 0.1, 1.05, M.wood, 0, 0.82, 0);
+    const roof = giwaRoof(1.4, 1.2, 0.5, { mat: M.thatch, ridgeMat: M.woodDark, underMat: M.woodDark, lift: 0.2 });
+    roof.position.y = 0.86;
+    const g = parts.bake();
+    g.add(roof);
+    // the dog: body, head, ears, muzzle, tail, four legs
+    const d = new Parts();
+    d.add(G.sphere, M.wood, 0, 0.42, 0.32, 0, 0, 0, 0.2, 0.18, 0.32);
+    d.add(G.sphere, M.wood, 0, 0.6, 0.6, 0, 0, 0, 0.14, 0.13, 0.15);
+    d.add(G.sphere, M.woodDark, 0, 0.55, 0.73, 0, 0, 0, 0.07, 0.06, 0.08);
+    for (const sx of [-1, 1]) {
+      d.box(0.03, 0.12, 0.1, M.woodDark, sx * 0.1, 0.71, 0.58, 0, 0, sx * 0.25);
+      d.cyl(0.035, 0.3, M.wood, sx * 0.11, 0.2, 0.5, 0, 0, 0, G.cyl6);
+      d.cyl(0.035, 0.3, M.wood, sx * 0.11, 0.2, 0.14, 0, 0, 0, G.cyl6);
+    }
+    d.cyl(0.03, 0.34, M.wood, 0, 0.5, 0.06, -0.9, 0, 0, G.cyl6);
+    g.add(d.bake());
+    return g;
+  }
+
+  // 통나무집: a cabin of stacked logs, moss in the joints, a stone chimney
+  function logCabin(o = {}) {
+    const w = o.w || 5.2, d = o.d || 4.2, h = o.h || 2.3;
+    const parts = new Parts();
+    parts.box(w + 0.5, 0.4, d + 0.5, M.stoneFlat, 0, 0.2, 0);
+    const rows = Math.round(h / 0.28);
+    for (let r = 0; r < rows; r++) {
+      const y = 0.45 + r * 0.28;
+      for (const sz of [-1, 1]) parts.cyl(0.15, w, M.bark, 0, y, sz * (d / 2 - 0.1), 0, 0, Math.PI / 2, G.cyl8);
+      for (const sx of [-1, 1]) parts.cyl(0.15, d, M.bark, sx * (w / 2 - 0.1), y + 0.14, 0, Math.PI / 2, 0, 0, G.cyl8);
+    }
+    // the gable ends, stepped
+    for (const sx of [-1, 1]) {
+      for (let k = 0; k < 4; k++) parts.box(0.2, 0.3, d * (0.9 - k * 0.18), M.bark, sx * (w / 2 - 0.06), 0.5 + h + k * 0.26, 0);
+    }
+    // door and two windows
+    parts.box(1.0, 1.8, 0.1, M.woodDark, 0, 1.35, d / 2 + 0.02);
+    parts.box(0.06, 0.1, 0.2, M.brass, 0.3, 1.2, d / 2 + 0.1);
+    for (const sx of [-1, 1]) {
+      parts.box(0.62, 0.5, 0.08, M.paper, sx * (w * 0.3), 1.6, d / 2 + 0.04);
+      for (let k = -1; k <= 1; k++) parts.box(0.03, 0.54, 0.1, M.woodDark, sx * (w * 0.3) + k * 0.18, 1.6, d / 2 + 0.05);
+    }
+    // the chimney and its hearth glow
+    parts.box(0.6, 2.6, 0.6, M.stone, w * 0.32, 1.3, -d * 0.28);
+    parts.box(0.74, 0.16, 0.74, M.stoneFlat, w * 0.32, 2.66, -d * 0.28);
+    const g = parts.bake();
+    const roof = giwaRoof(w + 1.6, d + 1.4, 1.35, { mat: M.tileDark, ridgeMat: M.woodDark, underMat: M.woodDark, lift: 0.3 });
+    roof.position.y = 0.5 + h + 0.85;
+    g.add(roof);
+    return { group: g, w, d, eaveY: 0.5 + h };
+  }
+
+  // 공방: the workshop counter — a bench, a grindstone, a lathe, a small forge
+  // and the finished pieces waiting on their shelf
+  function workshop(o = {}) {
+    const w = o.w || 8.4, d = o.d || 5.6, wallH = o.wallH || 2.9;
+    const parts = new Parts();
+    const base = 0.34;
+    parts.box(w + 0.5, base, d + 0.5, M.stone, 0, base / 2, 0);
+    parts.box(1.8, 0.2, 0.5, M.stoneFlat, 0, 0.1, d / 2 + 0.55);
+    for (let i = 0; i <= 4; i++) {
+      const x = -w / 2 + (i / 4) * w;
+      for (const z of [-d / 2 + 0.12, d / 2 - 0.12]) parts.cyl(0.14, wallH, M.woodDark, x, base + wallH / 2, z, 0, 0, 0, G.cyl8);
+    }
+    // the back and the sides: stone below, plaster above
+    parts.box(w, 1.1, 0.22, M.stone, 0, base + 0.55, -d / 2 + 0.14);
+    parts.box(w, wallH - 1.2, 0.14, M.plasterDim, 0, base + 1.1 + (wallH - 1.2) / 2, -d / 2 + 0.14);
+    for (const sx of [-1, 1]) {
+      parts.box(0.2, 1.1, d, M.stone, sx * (w / 2 - 0.1), base + 0.55, 0);
+      parts.box(0.14, wallH - 1.2, d, M.plasterDim, sx * (w / 2 - 0.06), base + 1.1 + (wallH - 1.2) / 2, 0);
+    }
+    // the long bench across the open front
+    parts.box(w * 0.9, 0.14, 0.95, M.wood, 0, base + 1.0, d / 2 - 0.6);
+    parts.box(w * 0.9, 0.9, 0.1, M.woodDark, 0, base + 0.5, d / 2 - 1.05);
+    // tools on the bench and hanging on the wall
+    for (let i = 0; i < 6; i++) {
+      const x = -w * 0.34 + i * (w * 0.13);
+      parts.cyl(0.022, 0.3, M.steel, x, base + 1.25, d / 2 - 0.6, 0, 0, 0.06, G.cyl6);
+      parts.box(0.12, 0.05, 0.05, M.ironDark, x, base + 1.4, d / 2 - 0.6);
+    }
+    parts.box(w * 0.8, 0.06, 0.06, M.woodDark, 0, base + wallH - 0.35, -d / 2 + 0.3);
+    for (let i = 0; i < 7; i++) {
+      const x = -w * 0.34 + i * (w * 0.115);
+      parts.cyl(0.018, 0.42 + (i % 3) * 0.12, M.steel, x, base + wallH - 0.62, -d / 2 + 0.3, 0, 0, 0.03, G.cyl6);
+    }
+    // the small forge in the back corner, and its hood
+    parts.box(1.5, 0.85, 1.2, M.stoneFlat, -w * 0.3, base + 0.42, -d * 0.2);
+    parts.box(1.05, 0.1, 0.8, M.ember, -w * 0.3, base + 0.88, -d * 0.2);
+    parts.add(new THREE.CylinderGeometry(0.4, 0.62, 1.2, 8), M.clay, -w * 0.3, base + 1.6, -d * 0.2);
+    // anvil on its stump
+    parts.box(0.42, 0.26, 0.7, M.steel, -w * 0.02, base + 0.9, d * 0.02);
+    parts.box(0.34, 0.6, 0.34, M.bark, -w * 0.02, base + 0.3, d * 0.02);
+    // the grindstone on its frame, a pedal under it
+    parts.add(new THREE.CylinderGeometry(0.44, 0.44, 0.16, 14), M.stone, w * 0.26, base + 1.16, -d * 0.06, 0, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) parts.box(0.07, 1.05, 0.07, M.woodDark, w * 0.26 + sx * 0.34, base + 0.52, -d * 0.06);
+    parts.box(0.7, 0.05, 0.3, M.wood, w * 0.26, base + 0.16, -d * 0.06 + 0.24);
+    // the shelf of finished work: rings, charms and arrow shafts
+    parts.box(w * 0.5, 0.08, 0.4, M.woodDark, w * 0.18, base + 1.72, -d / 2 + 0.36);
+    for (let i = 0; i < 4; i++) {
+      parts.add(G.torus, M.brass, w * 0.02 + i * 0.22, base + 1.82, -d / 2 + 0.36, Math.PI / 2, 0, 0, 0.06, 0.06, 0.06);
+    }
+    for (let i = 0; i < 5; i++) {
+      parts.cyl(0.012, 0.6, M.wood, w * 0.3 + (i % 3) * 0.06, base + 2.06, -d / 2 + 0.3, 0, 0, 0.04, G.cyl6);
+      parts.add(G.cone4, M.steel, w * 0.3 + (i % 3) * 0.06, base + 2.36, -d / 2 + 0.3, 0, 0, 0, 0.035, 0.1, 0.035);
+    }
+    // quench barrel and crates
+    parts.add(new THREE.CylinderGeometry(0.34, 0.3, 0.72, 10), M.wood, w * 0.36, base + 0.36, d * 0.26);
+    parts.add(new THREE.CylinderGeometry(0.31, 0.31, 0.05, 12), M.clothBlue, w * 0.36, base + 0.7, d * 0.26);
+    parts.box(0.5, 0.4, 0.44, M.woodDark, w * 0.12, base + 0.2, d * 0.34, 0, 0.3, 0);
+    const group = parts.bake();
+    const roof = giwaRoof(w + 1.6, d + 1.4, 1.5, { mat: M.tile, ridgeMat: M.tileDark, underMat: M.woodDark, lift: 0.4 });
+    roof.position.y = base + wallH;
+    group.add(roof);
+    const sign = signboard(o.signKey || 'sign.willowCraft', 2.1, 0.7, { size: 78 });
+    sign.panel.position.set(0, base + 2.5, d / 2 + 1.0);
+    signs.push(sign);
+    group.add(sign.panel);
+    const forgeLight = new THREE.PointLight(0xff7a28, 0, 10, 2);
+    forgeLight.position.set(-w * 0.3, base + 1.1, -d * 0.2);
+    group.add(forgeLight);
+    animated.fires.push({ light: forgeLight, base: 9 });
+    return { group, base, forgeLight, w, d };
+  }
+
+  // 예배당: a small gothic chapel of stone, its bell tower, and its glass
+  function chapel(o = {}) {
+    const w = o.w || 8.6, d = o.d || 6.2, wallH = o.wallH || 4.2;
+    const parts = new Parts();
+    const base = 0.5;
+    parts.box(w + 0.7, base, d + 0.7, M.stoneFlat, 0, base / 2, 0);
+    // steps up to the door
+    for (let i = 0; i < 3; i++) parts.box(3.2 - i * 0.4, 0.16, 0.4, M.stoneFlat, 0, 0.16 + i * 0.17, d / 2 + 0.9 - i * 0.38);
+    // the walls
+    parts.box(w, wallH, 0.34, M.stone, 0, base + wallH / 2, -d / 2 + 0.17);
+    for (const sx of [-1, 1]) parts.box(0.34, wallH, d, M.stone, sx * (w / 2 - 0.17), base + wallH / 2, 0);
+    // the front wall, with the doorway cut through it
+    {
+      const dw = 1.7, dh = 2.4;
+      const side = (w - dw) / 2;
+      for (const sx of [-1, 1]) {
+        parts.box(side, wallH, 0.34, M.stone, sx * (dw / 2 + side / 2), base + wallH / 2, d / 2 - 0.17);
+      }
+      parts.box(dw, wallH - dh, 0.34, M.stone, 0, base + dh + (wallH - dh) / 2, d / 2 - 0.17);
+      // the frame and the leaf, stood open into the nave
+      for (const sx of [-1, 1]) parts.box(0.16, dh + 0.12, 0.42, M.stoneFlat, sx * (dw / 2 + 0.02), base + dh / 2, d / 2 - 0.16);
+      parts.box(dw + 0.3, 0.18, 0.42, M.stoneFlat, 0, base + dh + 0.06, d / 2 - 0.16);
+      parts.box(0.09, dh - 0.1, 0.78, M.woodDark, -dw / 2 + 0.06, base + dh / 2, d / 2 - 0.62, 0, 1.9, 0);
+      for (let k = 0; k < 3; k++) parts.box(0.06, 0.05, 0.7, M.ironDark, -dw / 2 + 0.1 + k * 0.02, base + 0.6 + k * 0.7, d / 2 - 0.62, 0, 1.9, 0);
+    }
+    // buttresses along the sides and the corners
+    for (const sx of [-1, 1]) {
+      for (const t2 of [-0.3, 0.1, 0.5]) {
+        parts.box(0.4, wallH * 0.92, 0.7, M.stoneFlat, sx * (w / 2 + 0.05), base + wallH * 0.46, t2 * d);
+        parts.box(0.4, 0.18, 0.7, M.stoneFlat, sx * (w / 2 + 0.05), base + wallH * 0.92, t2 * d);
+      }
+    }
+    // the gable over the front and the back
+    for (const sz of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        parts.box(w * (0.94 - k * 0.18), 0.36, 0.34, M.stone, 0, base + wallH + 0.18 + k * 0.34, sz * (d / 2 - 0.17));
+      }
+    }
+    // the arched windows down both walls
+    const wins = [];
+    for (const sx of [-1, 1]) {
+      for (const z of [-d * 0.3, 0, d * 0.3]) {
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.9), M.glass);
+        glass.position.set(sx * (w / 2 + 0.02), base + 2.0, z);
+        glass.rotation.y = sx * Math.PI / 2;
+        parts.box(0.1, 0.16, 0.86, M.stoneFlat, sx * (w / 2 - 0.1), base + 2.98, z);
+        parts.box(0.1, 0.16, 0.86, M.stoneFlat, sx * (w / 2 - 0.1), base + 0.98, z);
+        wins.push(glass);
+      }
+    }
+    // the rose window over the door
+    const rose = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), M.glass);
+    rose.position.set(0, base + 3.2, d / 2 - 0.32);
+    wins.push(rose);
+    parts.add(G.torus, M.stoneFlat, 0, base + 3.2, d / 2 - 0.3, 0, 0, 0, 0.66, 0.66, 0.66);
+    const group = parts.bake();
+    for (const gwin of wins) group.add(gwin);
+    // the inside, seen through the door and lit by the glass: a stone floor, a
+    // carpet, the altar with its candles and the pews facing it
+    {
+      const inn = new Parts();
+      inn.box(w - 0.6, 0.1, d - 0.6, M.stoneFlat, 0, base + 0.05, 0);
+      inn.box(1.6, 0.04, d - 1.4, M.clothRed, 0, base + 0.12, 0);
+      inn.box(2.6, 1.0, 0.8, M.stone, 0, base + 0.5, -d / 2 + 1.0);
+      inn.box(2.4, 0.06, 0.66, M.clothRed, 0, base + 1.03, -d / 2 + 1.0);
+      inn.box(0.9, 0.12, 0.12, M.brass, 0, base + 1.12, -d / 2 + 1.0);
+      for (const sx of [-1, 1]) inn.cyl(0.09, 0.9, M.brass, sx * 0.8, base + 1.3, -d / 2 + 0.75, 0, 0, 0, G.cyl8);
+      for (let i = 0; i < 5; i++) {
+        const x = -0.9 + i * 0.45;
+        inn.cyl(0.03, 0.34, M.paper, x, base + 1.13, -d / 2 + 1.05, 0, 0, 0, G.cyl6);
+        inn.add(G.sphere, M.ember, x, base + 1.33, -d / 2 + 1.05, 0, 0, 0, 0.035, 0.05, 0.035);
+      }
+      // the pews
+      for (const t2 of [-0.1, 0.55, 1.2]) {
+        inn.box(3.4, 0.1, 0.42, M.wood, 0, base + 0.62, t2 * d * 0.5);
+        inn.box(3.4, 0.5, 0.1, M.woodDark, 0, base + 0.86, t2 * d * 0.5 - 0.22);
+        for (const sx of [-1, 1]) inn.box(0.1, 0.6, 0.4, M.woodDark, sx * 1.6, base + 0.3, t2 * d * 0.5);
+      }
+      // the lamp on its chain
+      inn.cyl(0.02, 1.1, M.ironDark, 0, base + wallH - 0.55, 0.4, 0, 0, 0, G.cyl6);
+      inn.add(G.cyl8, M.brass, 0, base + wallH - 1.15, 0.4, 0, 0, 0, 0.16, 0.14, 0.16);
+      group.add(inn.bake());
+    }
+    const roof = giwaRoof(w + 1.2, d + 1.2, 2.3, { mat: M.tileDark, ridgeMat: M.stoneFlat, underMat: M.woodDark, lift: 0.2 });
+    roof.position.y = base + wallH + 1.0;
+    group.add(roof);
+
+    // the bell tower beside the door
+    const tower = new Parts();
+    const tw = 2.9, th = 8.6;
+    tower.box(tw + 0.4, 0.5, tw + 0.4, M.stoneFlat, 0, 0.25, 0);
+    tower.box(tw, th, tw, M.stone, 0, th / 2 + 0.4, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower.box(0.5, th * 0.9, 0.5, M.stoneFlat, sx * (tw / 2 - 0.1), th * 0.45 + 0.4, sz * (tw / 2 - 0.1));
+    // the belfry: an arched opening on each face
+    for (const [ax, az] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const rot = ax ? Math.PI / 2 : 0;
+      tower.box(ax ? 1.1 : 1.1, 1.5, 0.16, M.charcoal, ax * (tw / 2 - 0.02), th * 0.86, az * (tw / 2 - 0.02), 0, rot, 0);
+    }
+    tower.box(tw + 0.7, 0.3, tw + 0.7, M.stoneFlat, 0, th + 0.5, 0);
+    const tg = tower.bake();
+    // the spire and its cross
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(tw * 0.62, 3.2, 4), M.tileDark);
+    spire.position.y = th + 2.1;
+    spire.rotation.y = Math.PI / 4;
+    spire.castShadow = true;
+    tg.add(spire);
+    const cross = new Parts();
+    cross.box(0.1, 1.05, 0.1, M.brass, 0, 0, 0);
+    cross.box(0.62, 0.1, 0.1, M.brass, 0, 0.24, 0);
+    const cr = cross.bake();
+    cr.position.y = th + 4.0;
+    tg.add(cr);
+    // the bell, hung in the belfry
+    const bell = new THREE.Group();
+    const bellMat = new THREE.MeshStandardMaterial({ color: 0x9a7a3c, roughness: 0.45, metalness: 0.72 });
+    const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.46, 0.72, 14, 1, true), bellMat);
+    bellBody.material.side = THREE.DoubleSide;
+    bellBody.position.y = -0.36;
+    bell.add(bellBody);
+    const bellLip = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.05, 6, 16), bellMat);
+    bellLip.rotation.x = Math.PI / 2;
+    bellLip.position.y = -0.72;
+    bell.add(bellLip);
+    const bellYoke = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.12), M.woodDark);
+    bellYoke.position.y = 0.06;
+    bell.add(bellYoke);
+    bell.position.set(0, th + 0.3, 0);
+    tg.add(bell);
+    animated.bells.push({ obj: bell, swing: 0 });
+    // a place at the front of the nave with candles and a bowl of water
+    const porch = new Parts();
+    porch.box(2.2, 0.9, 0.9, M.stone, 0, 0.45, d / 2 + 1.9);
+    porch.add(G.cyl12, M.stone, 0, 0.98, d / 2 + 1.9, 0, 0, 0, 0.42, 0.22, 0.42);
+    porch.add(G.cyl12, M.clothBlue, 0, 1.02, d / 2 + 1.9, 0, 0, 0, 0.36, 0.05, 0.36);
+    const pg = porch.bake();
+    tg.add(pg);
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.3, 8), M.paper);
+      c.position.set(-0.5 + i * 0.5, 1.1, d / 2 + 1.9);
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), M.ember);
+      f.position.set(c.position.x, 1.3, d / 2 + 1.9);
+      const g2 = new THREE.Group();
+      g2.add(c, f);
+      tg.add(g2);
+    }
+    // the churchyard: a low wall, a few stones
+    tg.position.set(-w / 2 - 1.9, 0, d / 2 - 1.4);
+    group.add(tg);
+    const warm = new THREE.PointLight(0xffb060, 0, 13, 2);
+    warm.position.set(0, base + 2.2, 0);
+    group.add(warm);
+    animated.hearths.push(warm);
+    return { group, base, w, d, wallH };
+  }
+
+  // 산당: a timber chapel of the hollow, its beams painted, its bell under a gable
+  function chapelWood(o = {}) {
+    const w = o.w || 7.4, d = o.d || 5.4, wallH = o.wallH || 3.5;
+    const parts = new Parts();
+    const base = 0.4;
+    parts.box(w + 0.6, base, d + 0.6, M.stoneFlat, 0, base / 2, 0);
+    parts.box(2.6, 0.18, 0.5, M.stoneFlat, 0, 0.09, d / 2 + 0.55);
+    // posts and painted beams
+    for (let i = 0; i <= 4; i++) {
+      const x = -w / 2 + (i / 4) * w;
+      for (const z of [-d / 2 + 0.12, d / 2 - 0.12]) parts.cyl(0.13, wallH, M.woodDark, x, base + wallH / 2, z, 0, 0, 0, G.cyl8);
+    }
+    for (const z of [-d / 2 + 0.12, d / 2 - 0.12]) {
+      parts.box(w + 0.2, 0.26, 0.2, M.dancheong, 0, base + wallH - 0.16, z);
+      parts.box(w + 0.2, 0.14, 0.16, M.woodDark, 0, base + 0.2, z);
+    }
+    for (const sx of [-1, 1]) parts.box(0.2, 0.26, d + 0.2, M.dancheong, sx * (w / 2 - 0.1), base + wallH - 0.16, 0);
+    // the walls: plaster bays, a door in the middle, glass either side
+    parts.box(w, wallH - 0.4, 0.12, M.plasterDim, 0, base + (wallH - 0.4) / 2, -d / 2 + 0.16);
+    for (const sx of [-1, 1]) parts.box(0.12, wallH - 0.4, d, M.plasterDim, sx * (w / 2 - 0.06), base + (wallH - 0.4) / 2, 0);
+    {
+      const dw = 1.4, dh = 2.1, side = (w - dw) / 2;
+      for (const sx of [-1, 1]) parts.box(side, wallH - 0.4, 0.12, M.plasterDim, sx * (dw / 2 + side / 2), base + (wallH - 0.4) / 2, d / 2 - 0.16);
+      parts.box(dw, wallH - 0.4 - dh, 0.12, M.plasterDim, 0, base + dh + (wallH - 0.4 - dh) / 2, d / 2 - 0.16);
+      for (const sx of [-1, 1]) parts.box(0.12, dh + 0.1, 0.24, M.woodDark, sx * (dw / 2 + 0.02), base + dh / 2, d / 2 - 0.12);
+      parts.box(dw + 0.26, 0.14, 0.24, M.dancheong, 0, base + dh + 0.05, d / 2 - 0.12);
+      parts.box(0.08, dh - 0.08, 0.66, M.woodDark, -dw / 2 + 0.05, base + dh / 2, d / 2 - 0.56, 0, 1.9, 0);
+    }
+    const wins = [];
+    for (const sx of [-1, 1]) {
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 1.25), M.glass);
+      glass.position.set(sx * w * 0.3, base + 1.75, d / 2 - 0.09);
+      parts.box(0.66, 0.1, 0.12, M.dancheong, sx * w * 0.3, base + 2.42, d / 2 - 0.1);
+      wins.push(glass);
+      for (let i = 0; i < 2; i++) {
+        const g2 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 1.15), M.glass);
+        g2.position.set(sx * (w / 2 + 0.01), base + 1.8, -d * 0.2 + i * d * 0.34);
+        g2.rotation.y = sx * Math.PI / 2;
+        wins.push(g2);
+      }
+    }
+    const group = parts.bake();
+    for (const gwin of wins) group.add(gwin);
+    // the altar inside, behind the door: a cloth, candles and a small image
+    {
+      const inn = new Parts();
+      inn.box(w - 0.5, 0.1, d - 0.5, M.wood, 0, base + 0.06, 0);
+      inn.box(2.2, 0.86, 0.7, M.stone, 0, base + 0.45, -d / 2 + 0.9);
+      inn.box(2.0, 0.05, 0.58, M.clothRed, 0, base + 0.9, -d / 2 + 0.9);
+      for (let i = 0; i < 4; i++) inn.cyl(0.028, 0.3, M.paper, -0.6 + i * 0.4, base + 1.05, -d / 2 + 0.92, 0, 0, 0, G.cyl6);
+      inn.add(new THREE.CylinderGeometry(0.16, 0.22, 0.6, 10), M.gold, 0, base + 1.4, -d / 2 + 0.8);
+      inn.add(G.sphere, M.gold, 0, base + 1.78, -d / 2 + 0.8, 0, 0, 0, 0.12, 0.14, 0.12);
+      for (const t2 of [-0.1, 0.5]) {
+        inn.box(2.8, 0.09, 0.36, M.wood, 0, base + 0.56, t2 * d * 0.5);
+        for (const sx of [-1, 1]) inn.box(0.08, 0.56, 0.34, M.woodDark, sx * 1.3, base + 0.28, t2 * d * 0.5);
+      }
+      group.add(inn.bake());
+      for (let i = 0; i < 4; i++) {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), M.ember);
+        f.position.set(-0.6 + i * 0.4, base + 1.22, -d / 2 + 0.92);
+        group.add(f);
+      }
+    }
+    // the roof with its lifted eaves and a bell gable over the door
+    const roof = giwaRoof(w + 1.8, d + 1.6, 1.9, { mat: M.tile, ridgeMat: M.tileDark, underMat: M.woodDark, lift: 0.62 });
+    roof.position.y = base + wallH + 0.62;
+    group.add(roof);
+    const gable = new Parts();
+    for (const sx of [-1, 1]) gable.cyl(0.08, 1.9, M.woodDark, sx * 0.72, 0.95, 0, 0, 0, 0, G.cyl6);
+    gable.box(1.8, 0.12, 0.12, M.dancheong, 0, 1.86, 0);
+    gable.box(0.1, 0.7, 0.1, M.woodDark, 0, 2.2, 0);
+    const gg = gable.bake();
+    const gRoof = giwaRoof(2.6, 1.2, 0.6, { mat: M.tile, ridgeMat: M.tileDark, underMat: M.woodDark, lift: 0.4 });
+    gRoof.position.y = 2.35;
+    gg.add(gRoof);
+    const bell = new THREE.Group();
+    const bellMat = new THREE.MeshStandardMaterial({ color: 0x8d6f38, roughness: 0.5, metalness: 0.6 });
+    const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 0.46, 12, 1, true), bellMat);
+    bb.material.side = THREE.DoubleSide;
+    bb.position.y = -0.23;
+    bell.add(bb);
+    const bl = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 14), bellMat);
+    bl.rotation.x = Math.PI / 2;
+    bl.position.y = -0.46;
+    bell.add(bl);
+    bell.position.set(0, 1.78, 0);
+    gg.add(bell);
+    animated.bells.push({ obj: bell, swing: 0 });
+    gg.position.set(0, 0, d / 2 + 0.7);
+    group.add(gg);
+    // candles and a cloth on the altar stone before the door
+    const altar = new Parts();
+    altar.box(1.9, 0.8, 0.8, M.stone, 0, 0.4, d / 2 + 1.6);
+    altar.box(1.7, 0.05, 0.62, M.clothRed, 0, 0.83, d / 2 + 1.6);
+    for (let i = 0; i < 3; i++) altar.add(G.cyl8, M.paper, -0.4 + i * 0.4, 1.0, d / 2 + 1.6, 0, 0, 0, 0.045, 0.28, 0.045);
+    const ag = altar.bake();
+    group.add(ag);
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), M.ember);
+      f.position.set(-0.4 + i * 0.4, 1.18, d / 2 + 1.6);
+      group.add(f);
+    }
+    const warm = new THREE.PointLight(0xffb060, 0, 11, 2);
+    warm.position.set(0, base + 2.0, 0);
+    group.add(warm);
+    animated.hearths.push(warm);
+    return { group, base, w, d, wallH };
+  }
+
   // ---------------------------------------------------------------- one town
   const townState = {};
   for (const town of TOWNS) {
@@ -970,19 +1634,71 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     townState[town.id] = state;
     // the trodden yard of the square first, so every prop stands on it
     {
-      const yard = yardDisc(town.id === 'willow' ? 17 : 12);
+      const yard = yardDisc(town.id === 'willow' ? 26 : 19);
       const yp = at(0, 1.0);
       yard.position.set(yp.x, field.sample(yp.x, yp.z) + 0.06, yp.z);
       tg.add(yard);
     }
 
+    // a lamp on a post, its paper hung under the arm
+    const lamp = (dx, dz, size = 0.26) => {
+      put(lanternPost(), dx, dz, 0.4);
+      const l = lantern(size);
+      const p = at(dx + 0.56, dz);
+      l.group.position.set(p.x, field.sample(p.x, p.z) + 2.35, p.z);
+      tg.add(l.group);
+      state.lanterns.push(l);
+      return l;
+    };
+    // a trodden lane between two corners of the town
+    const lane = (ax, az, bx, bz, w = 2.1) => {
+      const a = at(ax, az), b = at(bx, bz);
+      const strip = laneStrip(a, b, w);
+      strip.position.y = field.sample((a.x + b.x) / 2, (a.z + b.z) / 2) + 0.05;
+      tg.add(strip);
+    };
+    // a hanok or a log cabin on its own ground, front turned to the square
+    const house = (dx, dz, o = {}) => {
+      const hp = at(dx, dz);
+      const w = o.w || 5.4, d = o.d || 4.2;
+      let grp;
+      if (o.cabin) {
+        grp = logCabin({ w, d, h: o.wallH || 2.2 }).group;
+      } else {
+        grp = hanok({
+          w, d, wallH: o.wallH || 2.25, bays: o.bays || 3, doorBay: 1, thatch: !!o.thatch,
+        }).group;
+      }
+      grp.position.set(hp.x, field.sample(hp.x, hp.z), hp.z);
+      grp.rotation.y = yaw + faceYaw(dx, dz) + (o.ry || 0);
+      tg.add(grp);
+      blockers.push({
+        x: hp.x, z: hp.z, r: Math.max(w, d) * 0.52,
+        y0: gy(field, hp.x, hp.z), y1: gy(field, hp.x, hp.z) + 4.5,
+      });
+      return grp;
+    };
+    // a building that is a counter of its own: its front turned to the square
+    const front = (obj, dx, dz, extraYaw = 0) => {
+      const p = at(dx, dz);
+      obj.group.position.set(p.x, field.sample(p.x, p.z), p.z);
+      obj.group.rotation.y = yaw + faceYaw(dx, dz) + extraYaw;
+      tg.add(obj.group);
+      blockers.push({
+        x: p.x, z: p.z, r: Math.max(obj.w || 5, obj.d || 4) * 0.62,
+        y0: gy(field, p.x, p.z), y1: gy(field, p.x, p.z) + 6,
+      });
+      return obj;
+    };
+
     if (town.id === 'willow') {
-      // ---- the square: pavilion, well, the old zelkova
-      put(pavilion({ w: 3.8, d: 3.4 }), -2.5, 5.0, 0.1);
-      put(well(), 6.0, 1.5, 0.2);
-      // the big tree at the heart, with a bench ring around it
-      const tree = new THREE.Group();
+      // ---- the great square: pavilion, well, the old zelkova, the market row
+      put(pavilion({ w: 4.2, d: 3.8 }), -3.0, 5.5, 0.1);
+      put(well(), 7.0, 2.0, 0.2);
+      put(trough(), 9.8, 3.6, 0.15);
+      put(waterStand(), 8.2, 4.4, 0.5);
       {
+        const tree = new THREE.Group();
         const parts = new Parts();
         parts.cyl(0.55, 4.6, M.bark, 0, 2.3, 0, 0, 0, 0, G.cyl12, 0.9);
         parts.cyl(0.32, 2.6, M.bark, 1.0, 4.0, 0.3, 0, 0, 0.5, G.cyl8, 0.4);
@@ -995,102 +1711,126 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
             0, a, 0, 1.5 + (i % 3) * 0.4, 1.1 + (i % 2) * 0.3, 1.5 + (i % 3) * 0.4);
         }
         tree.add(parts.bake());
+        put(tree, -11.0, 1.0, 0.4);
       }
-      put(tree, -9.5, 1.0, 0.4);
-      put(bench(), -6.0, 3.4, 0.3);
-      put(bench(), -11.5, 3.6, -0.6);
-      put(dryingRack(), 12.2, 12.0, 0.5);
-      put(millstoneSet(), 2.0, 8.4, 0.6);
-      put(woodpile(), 15.5, 11.5, 1.2);
-      put(noticeBoard(), -5.2, -6.4, faceYaw(-5.2, -6.4));
-      put(strawStack(), 19.0, 13.0, 0.4);
-      put(waterStand(), 7.2, 3.0, 0.5);
+      put(bench(), -7.0, 3.6, 0.3);
+      put(bench(), -13.0, 3.8, -0.6);
+      put(bench(), 3.6, 9.4, 1.2);
+      put(millstoneSet(), 3.0, 10.0, 0.6);
+      put(dryingRack(), 15.0, 13.4, 0.5);
+      put(strawStack(), 21.0, 14.5, 0.4);
+      put(woodpile(), 17.5, 12.6, 1.2);
+      put(hayBale(), 19.4, 11.2, 0.3);
+      put(noticeBoard(), -6.6, -8.2, faceYaw(-6.6, -8.2));
+      put(crates(), 11.4, -5.2, 0.4);
+      put(barrels(), 13.2, -4.0, 0.9);
+      put(cart(), 1.6, 12.4, 0.5);
+      put(cart(), 25.0, 6.0, -0.7);
+      put(dogHouse(), 18.6, 21.0, 2.4);
+      // the four market stalls of the lakeside: fish, garden, cloth, pots
+      put(marketStall({ kind: 'fish', awning: 0x3e5b74 }).group, 12.6, -1.6, faceYaw(12.6, -1.6));
+      put(marketStall({ kind: 'fruit', awning: 0x8d3d2f }).group, -15.4, 7.6, faceYaw(-15.4, 7.6));
+      put(marketStall({ kind: 'cloth', awning: 0x3e4b5e }).group, 6.4, 12.6, faceYaw(6.4, 12.6));
+      put(marketStall({ kind: 'pot', awning: 0x6a4a33 }).group, 21.4, 2.2, faceYaw(21.4, 2.2));
 
       // ---- the inn on the east side of the square, facing it
-      const innP = at(10.5, -9.5);
-      const innObj = inn({ signKey: 'sign.willowInn' });
-      innObj.group.position.set(innP.x, field.sample(innP.x, innP.z), innP.z);
-      innObj.group.rotation.y = yaw + faceYaw(10.5, -9.5);
-      tg.add(innObj.group);
+      const innObj = front(inn({ w: 9.2, d: 6.0, signKey: 'sign.willowInn' }), 13.0, -10.5);
       for (const l of innObj.lanterns) state.lanterns.push(l);
-      blockers.push({ x: innP.x, z: innP.z, r: 4.6, y0: gy(field, innP.x, innP.z), y1: gy(field, innP.x, innP.z) + 6 });
 
       // ---- grandma's house and her jar terrace
-      const gh = at(-17.0, -3.0);
+      const gh = at(-15.0, -3.0);
       const ghObj = hanok({ w: 6.0, d: 4.4, wallH: 2.3, bays: 3, doorBay: 1 });
       ghObj.group.position.set(gh.x, field.sample(gh.x, gh.z), gh.z);
-      ghObj.group.rotation.y = yaw + faceYaw(-17.0, -3.0);
+      ghObj.group.rotation.y = yaw + faceYaw(-15.0, -3.0);
       tg.add(ghObj.group);
-      // the clay flue of the ondol
       {
         const parts = new Parts();
         parts.add(G.cyl8, M.clay, 0, 0.9, 0, 0, 0, 0, 0.22, 1.8, 0.22);
         const flue = parts.bake();
-        const p = at(-19.0, -5.2);
+        const p = at(-17.0, -5.2);
         flue.position.set(p.x, field.sample(p.x, p.z), p.z);
         tg.add(flue);
       }
       blockers.push({ x: gh.x, z: gh.z, r: 3.8, y0: gy(field, gh.x, gh.z), y1: gy(field, gh.x, gh.z) + 5 });
-      put(jangdokdae({ count: 7 }).group, -13.0, -1.0, 1.15);
-      // a low wall between the yard and the lane
-      const wallPts = [[-20, 2], [-14.5, 3.2], [-11.5, 4.4]];
-      const W = [];
-      for (const [dx, dz] of wallPts) { const p = at(dx, dz); W.push([p.x, p.z]); }
-      tg.add(stoneWall(W, 0.9, 0.45));
+      put(jangdokdae({ count: 9 }).group, -19.0, 1.0, 1.15);
+      {
+        const W = [[-22, 3.2], [-16.5, 4.2], [-12.5, 5.0]].map(([dx, dz]) => { const p = at(dx, dz); return [p.x, p.z]; });
+        tg.add(stoneWall(W, 0.9, 0.45));
+      }
 
       // ---- the shop on the north side, facing the square
-      const sp = at(-2.0, -15.5);
-      const shopObj = shopStall({ signKey: 'sign.willowShop' });
-      shopObj.group.position.set(sp.x, field.sample(sp.x, sp.z), sp.z);
-      shopObj.group.rotation.y = yaw + faceYaw(-2.0, -15.5);
-      tg.add(shopObj.group);
-      blockers.push({ x: sp.x, z: sp.z, r: 3.4, y0: gy(field, sp.x, sp.z), y1: gy(field, sp.x, sp.z) + 4 });
-      // the storehouse behind the stall
-      const st = at(-2.0, -19.4);
-      const stObj = hanok({ w: 4.4, d: 3.2, wallH: 2.1, bays: 2, doorBay: 0 });
+      const shopObj = front(shopStall({ w: 6.2, d: 3.2, signKey: 'sign.willowShop' }), -4.0, -18.0);
+      put(crates(4), -1.0, -15.6, 0.2);
+      put(barrels(2), -7.4, -15.4, 0.4);
+      const st = at(-9.0, -21.5);
+      const stObj = hanok({ w: 4.4, d: 3.2, wallH: 2.1, bays: 2, doorBay: 0, thatch: true });
       stObj.group.position.set(st.x, field.sample(st.x, st.z), st.z);
-      stObj.group.rotation.y = yaw + faceYaw(-2.0, -19.4);
+      stObj.group.rotation.y = yaw + faceYaw(-9.0, -21.5);
       tg.add(stObj.group);
       blockers.push({ x: st.x, z: st.z, r: 2.7, y0: gy(field, st.x, st.z), y1: gy(field, st.x, st.z) + 5 });
 
       // ---- the smithy at the east edge, its fire turned away from the roofs
-      const sm = at(18.0, 6.5);
-      const smObj = smithy({ signKey: 'sign.willowSmith' });
-      smObj.group.position.set(sm.x, field.sample(sm.x, sm.z), sm.z);
-      smObj.group.rotation.y = yaw + faceYaw(18.0, 6.5);
-      tg.add(smObj.group);
-      blockers.push({ x: sm.x, z: sm.z, r: 3.4, y0: gy(field, sm.x, sm.z), y1: gy(field, sm.x, sm.z) + 4 });
+      const smObj = front(smithy({ signKey: 'sign.willowSmith' }), 20.5, 7.0);
+      void shopObj;
 
-      // ---- houses around the lane
+      // ---- the workshop row: the lakeside workshop with its bench and forge
+      const wk = front(workshop({ signKey: 'sign.willowCraft' }), 31.0, 1.0);
+      put(barrels(3), 26.6, 8.0, 0.2);
+      put(crates(3), 25.8, -3.0, 0.6);
+      put(hayBale(), 30.0, -5.6, 0.4);
+      blockers.push({ x: wk.group.position.x, z: wk.group.position.z, r: 4.2, y0: gy(field, wk.group.position.x, wk.group.position.z), y1: gy(field, wk.group.position.x, wk.group.position.z) + 5 });
+
+      // ---- the chapel of the water on the western rise, its bell above the roofs
+      const ch = front(chapel({}), -25.0, 19.0);
+      put(stoneLantern(), -19.0, 15.0, 0.5);
+      for (const [dx, dz, tilt] of [[-28.0, 25.0, 0.04], [-26.0, 26.6, -0.05], [-23.0, 26.0, 0.02], [-21.0, 24.0, -0.03]]) {
+        put(gravestone({ tilt }), dx, dz, faceYaw(dx, dz));
+      }
+      {
+        const W = [[-30.5, 23.0], [-29.0, 27.5], [-22.0, 28.2], [-19.0, 24.6]].map(([dx, dz]) => { const p = at(dx, dz); return [p.x, p.z]; });
+        tg.add(stoneWall(W, 0.7, 0.4));
+      }
+      void ch;
+
+      // ---- houses around the lanes: the old row, the south row and the east row
       const houses = [
-        [-21.0, 11.0, 5.6, 4.2, 0.9], [-14.0, 17.0, 5.2, 4.0, 0.5], [1.5, 18.5, 5.4, 4.2, -0.2],
-        [13.0, 16.0, 5.0, 3.9, -0.7], [-22.0, -12.5, 5.2, 4.0, 1.9], [20.0, -6.0, 5.4, 4.2, 2.5],
+        [-21.0, 11.0, 5.6, 4.2, 0.9, false], [-14.0, 17.5, 5.2, 4.0, 0.5, true],
+        [1.5, 19.0, 5.4, 4.2, -0.2, false], [13.0, 17.0, 5.0, 3.9, -0.7, false],
+        [-22.0, -12.0, 5.2, 4.0, 1.9, false], [20.0, -6.0, 5.4, 4.2, 2.5, false],
+        [27.0, 13.0, 5.0, 4.0, 0.4, false], [33.5, -10.0, 4.8, 3.8, -0.5, true],
+        [-31.0, -8.0, 5.2, 4.0, 1.6, false], [-31.0, 4.0, 4.8, 3.8, 2.1, true],
+        [-8.0, 28.0, 5.4, 4.2, 0.2, false], [9.0, 29.0, 5.2, 4.0, -0.3, false],
+        [20.0, 26.0, 5.0, 3.9, 0.6, false], [-17.5, 28.5, 4.6, 3.6, 1.1, true],
       ];
       for (let i = 0; i < houses.length; i++) {
-        const [dx, dz, w, d, ry] = houses[i];
-        const hp = at(dx, dz);
-        const hObj = hanok({ w, d, wallH: 2.25, bays: i % 3 === 2 ? 2 : 3, doorBay: 1, thatch: i === 1 });
-        hObj.group.position.set(hp.x, field.sample(hp.x, hp.z), hp.z);
-        hObj.group.rotation.y = yaw + faceYaw(dx, dz) + ry * 0.12;
-        tg.add(hObj.group);
-        blockers.push({ x: hp.x, z: hp.z, r: Math.max(w, d) * 0.52, y0: gy(field, hp.x, hp.z), y1: gy(field, hp.x, hp.z) + 4.5 });
+        const [dx, dz, w, d, ry, thatch] = houses[i];
+        house(dx, dz, { w, d, thatch, ry: ry * 0.12, bays: i % 3 === 2 ? 2 : 3, wallH: 2.2 });
       }
 
       // ---- the vegetable garden with its wall, and the potter's kiln beyond
-      put(garden({ w: 6.6, d: 4.2 }), -13.0, 22.0, 0.18);
-      const gwall = [[-17.5, 18.6], [-8.5, 19.2]];
-      const GW = gwall.map(([dx, dz]) => { const p = at(dx, dz); return [p.x, p.z]; });
-      tg.add(stoneWall(GW, 0.8, 0.4));
+      put(garden({ w: 6.6, d: 4.2 }), -12.0, 23.0, 0.18);
+      {
+        const GW = [[-16.5, 19.6], [-7.5, 20.2]].map(([dx, dz]) => { const p = at(dx, dz); return [p.x, p.z]; });
+        tg.add(stoneWall(GW, 0.8, 0.4));
+      }
       const kiln = potterKiln();
-      const kp = at(22.0, -4.0);
+      const kp = at(26.0, -8.0);
       kiln.position.set(kp.x, field.sample(kp.x, kp.z), kp.z);
       kiln.rotation.y = yaw + 0.8;
       tg.add(kiln);
       blockers.push({ x: kp.x, z: kp.z, r: 2.6, y0: gy(field, kp.x, kp.z), y1: gy(field, kp.x, kp.z) + 3 });
 
+      // ---- alleys worn between the houses
+      lane(14.0, 3.0, 26.0, 3.0, 2.4);
+      lane(-13.0, 9.0, -21.0, 15.0, 2.2);
+      lane(0.0, 8.0, 0.0, 26.0, 2.6);
+      lane(10.0, -4.0, 24.0, 1.0, 2.0);
+      lane(-8.0, 6.0, -20.0, 8.0, 2.0);
+      lane(-24.0, -6.0, -30.0, -8.0, 1.8);
+
       // ---- the lane gate and a pair of sotdae at the north entrance
       {
-        const gp = at(0.4, -22.4);
+        const gp = at(1.0, -24.0);
         const gate = new THREE.Group();
         const parts = new Parts();
         for (const sx of [-1, 1]) parts.cyl(0.17, 3.0, M.woodDark, sx * 1.8, 1.5, 0, 0, 0, 0, G.cyl8);
@@ -1106,22 +1846,20 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
         blockers.push({ x: gp.x + Math.cos(yaw) * 1.8, z: gp.z - Math.sin(yaw) * 1.8, r: 0.5, y0: gy(field, gp.x, gp.z), y1: gy(field, gp.x, gp.z) + 4 });
         blockers.push({ x: gp.x - Math.cos(yaw) * 1.8, z: gp.z + Math.sin(yaw) * 1.8, r: 0.5, y0: gy(field, gp.x, gp.z), y1: gy(field, gp.x, gp.z) + 4 });
       }
-      put(sotdaePole({ h: 8.4 }), 3.2, -22.0, 0);
-      put(sotdaePole({ h: 7.2 }), -3.0, -22.2, 0);
+      put(sotdaePole({ h: 8.4 }), 5.0, -23.0, 0);
+      put(sotdaePole({ h: 7.2 }), -4.0, -24.0, 0);
 
-      // ---- lantern posts along the lane
-      for (const [dx, dz] of [[4.6, -17.5], [-6.4, -11.0], [10.5, 10.5], [-4.0, 14.0]]) {
-        put(lanternPost(), dx, dz, 0.4);
-        const l = lantern(0.26);
-        const p = at(dx + 0.56, dz);
-        l.group.position.set(p.x, field.sample(p.x, p.z) + 2.35, p.z);
-        tg.add(l.group);
-        state.lanterns.push(l);
+      // ---- lantern posts along the lanes and around the square
+      for (const [dx, dz] of [[5.2, -17.5], [-8.4, -12.0], [12.5, 12.0], [-5.0, 15.0],
+        [17.0, -2.0], [-19.0, 10.0], [24.0, 12.0], [-2.0, 23.0], [27.0, 4.5], [-24.0, 4.0]]) {
+        lamp(dx, dz);
       }
+      // a wish-line of cloth by the pavilion
+      put(laundry(3.4), -8.0, 8.0, 0.2);
     }
 
     if (town.id === 'charcoal') {
-      // the clearing in the wood: kiln, inn, herb stall, two houses, the shrine stone
+      // the clearing in the wood: kiln, inn, workshop, chapel, cabins, the shrine
       const kp = at(-10.0, -10.0);
       const kiln = charcoalKiln();
       kiln.position.set(kp.x, field.sample(kp.x, kp.z), kp.z);
@@ -1129,39 +1867,63 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       tg.add(kiln);
       blockers.push({ x: kp.x, z: kp.z, r: 2.8, y0: gy(field, kp.x, kp.z), y1: gy(field, kp.x, kp.z) + 3.4 });
 
-      const innP = at(8.2, -6.4);
-      const innObj = inn({ w: 6.0, d: 4.4, signKey: 'sign.charcoalInn' });
-      innObj.group.position.set(innP.x, field.sample(innP.x, innP.z), innP.z);
-      innObj.group.rotation.y = yaw + faceYaw(8.2, -6.4);
-      tg.add(innObj.group);
+      const innObj = front(inn({ w: 7.2, d: 5.2, signKey: 'sign.charcoalInn' }), 10.0, -8.0);
       for (const l of innObj.lanterns) state.lanterns.push(l);
-      blockers.push({ x: innP.x, z: innP.z, r: 3.6, y0: gy(field, innP.x, innP.z), y1: gy(field, innP.x, innP.z) + 5 });
 
-      // the herb stall
-      const sp = at(-4.0, 4.6);
-      const shopObj = shopStall({ w: 4.2, d: 2.6, signKey: 'sign.charcoalShop' });
-      shopObj.group.position.set(sp.x, field.sample(sp.x, sp.z), sp.z);
-      shopObj.group.rotation.y = yaw + faceYaw(-4.0, 4.6);
-      tg.add(shopObj.group);
-      blockers.push({ x: sp.x, z: sp.z, r: 2.9, y0: gy(field, sp.x, sp.z), y1: gy(field, sp.x, sp.z) + 4 });
+      // the herb stall under its awning
+      front(shopStall({ w: 4.8, d: 2.8, signKey: 'sign.charcoalShop' }), -4.0, 5.2);
+      put(dryingRack(), -1.0, 10.5, 0.3);
+      put(dryingRack(), 2.6, 11.4, -0.4);
+      put(barrels(2), -7.2, 7.4, 0.5);
 
-      // two thatched houses
-      for (const [dx, dz, ry, w, d] of [[-15.0, 5.0, 0.7, 4.6, 3.6], [12.5, 8.0, -0.5, 4.4, 3.4]]) {
-        const hp = at(dx, dz);
-        const hObj = hanok({ w, d, wallH: 2.0, bays: 2, doorBay: 0, thatch: true });
-        hObj.group.position.set(hp.x, field.sample(hp.x, hp.z), hp.z);
-        hObj.group.rotation.y = yaw + faceYaw(dx, dz) + ry * 0.15;
-        tg.add(hObj.group);
-        blockers.push({ x: hp.x, z: hp.z, r: Math.max(w, d) * 0.52, y0: gy(field, hp.x, hp.z), y1: gy(field, hp.x, hp.z) + 4 });
+      // the burners' row: thatched cabins and two log cabins
+      const houses = [
+        [-15.0, 5.0, 4.6, 3.6, 0.7, false], [12.5, 8.0, 4.4, 3.4, -0.5, false],
+        [22.0, 10.0, 4.2, 3.6, 0.3, true], [-24.0, 6.0, 4.0, 3.4, 0.8, true],
+        [-20.0, -6.0, 4.4, 3.4, 1.4, false], [8.0, 22.0, 4.4, 3.4, -0.2, false],
+        [-8.0, 22.0, 4.0, 3.2, 0.5, true], [18.0, -16.0, 4.2, 3.4, -0.9, false],
+      ];
+      for (let i = 0; i < houses.length; i++) {
+        const [dx, dz, w, d, ry, cabin] = houses[i];
+        house(dx, dz, { w, d, thatch: !cabin, cabin, ry: ry * 0.15, bays: 2, wallH: cabin ? 2.1 : 2.0 });
       }
-      put(woodpile(), 2.0, -13.0, 0.2);
-      put(woodpile(), 3.4, -13.6, 1.1);
-      put(dryingRack(), -1.0, 9.0, 0.3);
-      put(bench(), 4.2, -1.6, 0.9);
-      put(millstoneSet(), -4.0, -1.0, 0.4);
-      put(strawStack(), 5.0, 5.4, 0.7);
-      put(waterStand(), -5.6, 1.0, 0.2);
-      put(noticeBoard(), -1.6, -2.8, faceYaw(-1.6, -2.8));
+
+      // the workshop of the hollow: a forge under a wide roof
+      const wk = front(workshop({ signKey: 'sign.charcoalCraft', w: 7.6, d: 5.2 }), 22.0, -4.0);
+      put(woodpile(), 17.0, -3.0, 0.2);
+      put(woodpile(), 18.4, -2.2, 1.1);
+      put(crates(3), 18.6, 3.6, 0.4);
+      put(barrels(2), 25.0, 2.0, 0.7);
+      blockers.push({ x: wk.group.position.x, z: wk.group.position.z, r: 3.8, y0: gy(field, wk.group.position.x, wk.group.position.z), y1: gy(field, wk.group.position.x, wk.group.position.z) + 5 });
+
+      // the chapel of dawn under the trees: painted beams and a bell gable
+      const ch = front(chapelWood({}), -19.0, 12.5);
+      put(stoneLantern(), -14.0, 15.5, 0.6);
+      for (const [dx, dz, tilt] of [[-23.5, 17.0, 0.03], [-21.5, 18.5, -0.04], [-24.5, 14.0, 0.02]]) {
+        put(gravestone({ tilt }), dx, dz, faceYaw(dx, dz));
+      }
+      {
+        const W = [[-25.5, 16.5], [-24.0, 20.0], [-18.0, 20.4], [-15.5, 17.5]].map(([dx, dz]) => { const p = at(dx, dz); return [p.x, p.z]; });
+        tg.add(stoneWall(W, 0.65, 0.36));
+      }
+      void ch;
+
+      // the clearing's own small furniture
+      put(pavilion({ w: 3.0, d: 2.8 }), -9.5, 8.5, 0.3);
+      put(well(), 3.2, 1.6, 0.2);
+      put(trough(), 5.2, 2.8, 0.2);
+      put(woodpile(), 0.5, -13.5, 0.2);
+      put(woodpile(), 2.0, -14.2, 1.1);
+      put(woodpile(), 15.0, -13.0, 0.7);
+      put(bench(), 4.6, -2.4, 0.9);
+      put(bench(), -4.6, 2.0, 1.4);
+      put(millstoneSet(), -5.0, -0.6, 0.4);
+      put(strawStack(), 6.0, 6.0, 0.7);
+      put(waterStand(), -6.4, 2.4, 0.2);
+      put(noticeBoard(), -1.6, -3.4, faceYaw(-1.6, -3.4));
+      put(cart(), 13.0, 2.0, -0.5);
+      put(hayBale(), 9.0, -2.0, 0.4);
+      put(laundry(3.0), 0.0, 15.0, 0.4);
 
       // the shrine stone at the edge of the clearing
       const shp = at(16.0, -12.0);
@@ -1183,13 +1945,16 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       tg.add(gate);
       put(sotdaePole({ h: 6.4 }), 3.0, -17.2, 0);
 
-      for (const [dx, dz] of [[1.0, -8.0], [-8.0, 1.0], [11.0, -12.0]]) {
-        put(lanternPost(), dx, dz, -0.3);
-        const l = lantern(0.24);
-        const p = at(dx + 0.56, dz);
-        l.group.position.set(p.x, field.sample(p.x, p.z) + 2.35, p.z);
-        tg.add(l.group);
-        state.lanterns.push(l);
+      // alleys between the cabins
+      lane(-6.0, 4.0, -14.0, 8.0, 1.9);
+      lane(6.0, 4.0, 13.0, 8.0, 1.9);
+      lane(0.0, 8.0, 1.0, 18.0, 2.0);
+      lane(14.0, -6.0, 20.0, -4.0, 1.8);
+      lane(-12.0, -4.0, -18.0, 8.0, 1.8);
+
+      for (const [dx, dz] of [[1.0, -8.0], [-8.0, 1.0], [11.0, -12.0], [16.0, 4.0],
+        [-16.0, 9.0], [0.0, 14.0], [21.0, -9.0], [-13.0, -6.0]]) {
+        lamp(dx, dz, 0.24);
       }
     }
   }
@@ -1274,19 +2039,7 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     willowShop: {
       name: 'npc.folk.willowShop.name', title: 'npc.folk.willowShop.title',
       colors: { cloth: 0x4e5a6a, clothDark: 0x2c3440, skin: 0xd0a988, hair: 0x2c231d, height: 1.66 },
-      shop: {
-        buy: [
-          { id: 'potion', nameKey: 'item.potion.name', descKey: 'item.potion.desc', price: 8, kind: 'heal', amount: 35 },
-          { id: 'potionBig', nameKey: 'item.potionBig.name', descKey: 'item.potionBig.desc', price: 18, kind: 'healFull' },
-          { id: 'ward', nameKey: 'item.ward.name', descKey: 'item.ward.desc', price: 30, kind: 'maxhp', amount: 20, max: 5 },
-        ],
-        sell: [
-          { mat: 'iron', nameKey: 'mountain.ore.iron', price: 4 },
-          { mat: 'frost', nameKey: 'mountain.ore.frost', price: 6 },
-          { mat: 'sun', nameKey: 'desert.crystal.name', price: 5 },
-          { mat: 'crystal', nameKey: 'cave.crystal.name', price: 7 },
-        ],
-      },
+      shop: WARES.willow,
     },
     willowInn: {
       name: 'npc.folk.willowInn.name', title: 'npc.folk.willowInn.title',
@@ -1311,19 +2064,7 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     charcoalShop: {
       name: 'npc.folk.charcoalShop.name', title: 'npc.folk.charcoalShop.title',
       colors: { cloth: 0x4a5a44, clothDark: 0x2a3428, skin: 0xc49c7c, hair: 0x2f2620, height: 1.64 },
-      shop: {
-        buy: [
-          { id: 'potion', nameKey: 'item.potion.name', descKey: 'item.potion.desc', price: 7, kind: 'heal', amount: 35 },
-          { id: 'tonic', nameKey: 'item.tonic.name', descKey: 'item.tonic.desc', price: 14, kind: 'heal', amount: 60 },
-          { id: 'ward', nameKey: 'item.ward.name', descKey: 'item.ward.desc', price: 34, kind: 'maxhp', amount: 20, max: 5 },
-        ],
-        sell: [
-          { mat: 'iron', nameKey: 'mountain.ore.iron', price: 4 },
-          { mat: 'frost', nameKey: 'mountain.ore.frost', price: 7 },
-          { mat: 'sun', nameKey: 'desert.crystal.name', price: 5 },
-          { mat: 'crystal', nameKey: 'cave.crystal.name', price: 8 },
-        ],
-      },
+      shop: WARES.charcoal,
     },
     charcoalInn: {
       name: 'npc.folk.charcoalInn.name', title: 'npc.folk.charcoalInn.title',
@@ -1334,6 +2075,28 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       name: 'npc.folk.charcoalBurner.name', title: 'npc.folk.charcoalBurner.title',
       colors: { cloth: 0x3c3a35, clothDark: 0x232220, skin: 0xa07a5a, hair: 0x241c18, height: 1.74, build: 1.05 },
       talk: 'charcoalBurner', jige: true,
+    },
+    // the two workshops: a lakeside artisan and the hollow's smith
+    willowCraft: {
+      name: 'npc.folk.willowCraft.name', title: 'npc.folk.willowCraft.title',
+      colors: { cloth: 0x5a4a3a, clothDark: 0x33291f, skin: 0xc69c78, hair: 0x30251e, height: 1.7, build: 1.02 },
+      craft: 'willow', apron: true,
+    },
+    charcoalCraft: {
+      name: 'npc.folk.charcoalCraft.name', title: 'npc.folk.charcoalCraft.title',
+      colors: { cloth: 0x3a3a33, clothDark: 0x22221e, skin: 0xa87c5a, hair: 0x221b16, height: 1.76, build: 1.09 },
+      craft: 'charcoal', apron: true,
+    },
+    // the two chapels: a priest of the water and a keeper of the dawn lamp
+    willowPriest: {
+      name: 'npc.folk.willowPriest.name', title: 'npc.folk.willowPriest.title',
+      colors: { cloth: 0x6a6f7e, clothDark: 0x3a3f4c, skin: 0xd2a98a, hair: 0x2b2520, height: 1.72, robe: true },
+      bless: 'willow', talk: 'willowPriest', stole: true,
+    },
+    charcoalPriest: {
+      name: 'npc.folk.charcoalPriest.name', title: 'npc.folk.charcoalPriest.title',
+      colors: { cloth: 0x6d5a44, clothDark: 0x3c3024, skin: 0xcda183, hair: 0x352a20, height: 1.68, robe: true },
+      bless: 'charcoal', talk: 'charcoalPriest', stole: true,
     },
   };
 
@@ -1365,6 +2128,41 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       scarf.position.set(0, 0.06, -0.02);
       scarf.scale.set(1.02, 0.88, 1.05);
       rig.head.add(scarf);
+    }
+    if (f.apron) {
+      // a leather apron over the chest, the mark of the workshop
+      const ap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.7, 0.06), new THREE.MeshStandardMaterial({ color: 0x5b4530, roughness: 0.95 }));
+      ap.position.set(0, 0.98, 0.17);
+      rig.spine.add(ap);
+      const bib = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.35, 0.05), new THREE.MeshStandardMaterial({ color: 0x4a3927, roughness: 0.95 }));
+      bib.position.set(0, 0.35, 0.04);
+      ap.add(bib);
+    }
+    if (f.stole) {
+      // the stole of the chapel: two bands of cloth down the robe
+      const sm = new THREE.MeshStandardMaterial({ color: svc.key === 'willowPriest' ? 0x8fa3b8 : 0xc9a35c, roughness: 0.9 });
+      for (const sx of [-1, 1]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.95, 0.04), sm);
+        band.position.set(sx * 0.12, 0.92, 0.19);
+        rig.spine.add(band);
+      }
+    }
+    if (svc.key === 'willowCraft') {
+      // a measuring rod and a pair of tongs at the belt
+      const parts = new Parts();
+      parts.cyl(0.018, 0.9, M.wood, 0, 0, 0, 0, 0, 0.5, G.cyl6);
+      const rod = parts.bake();
+      rod.position.set(0.2, 0.9, 0.1);
+      rig.spine.add(rod);
+    }
+    if (svc.key === 'charcoalCraft') {
+      // a hammer resting on the shoulder
+      const parts = new Parts();
+      parts.cyl(0.028, 0.62, M.wood, 0, -0.3, 0, 0, 0, 0, G.cyl6);
+      parts.box(0.2, 0.13, 0.13, M.steel, 0, -0.62, 0);
+      const ham = parts.bake();
+      ham.rotation.z = 0.5;
+      rig.armR.wrist.add(ham);
     }
     if (f.jige) {
       // the A-frame carrier on the woodcutter's back
@@ -1400,13 +2198,84 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     blockers.push({ x: svc.npcX, z: svc.npcZ, r: 0.55, y0: y, y1: y + 2 });
   }
 
+  // ------------------------------------------------------------- the walkers
+  // Not every villager stands at a counter: a few of them are always on their
+  // way somewhere — from the well to the market, past the chapel and back — and
+  // they are what makes the square read as lived in rather than dressed.
+  const WALKER_PLAN = [
+    {
+      town: 'willow', speed: 1.05, rest: 2.6,
+      colors: { cloth: 0x6b5f47, clothDark: 0x3a3326, skin: 0xd3a887, hair: 0x2b241d, height: 1.68 },
+      loop: [[-10, 7], [-3, 11], [6, 10], [10, 5], [3, -5], [-8, -6]],
+    },
+    {
+      town: 'willow', speed: 0.95, rest: 3.2,
+      colors: { cloth: 0x7a4a44, clothDark: 0x422825, skin: 0xd8ae8c, hair: 0x33281f, height: 1.62},
+      loop: [[-13, 8], [-17, 12], [-18, 14], [-14, 10]],
+    },
+    {
+      town: 'willow', speed: 1.75, rest: 1.4,
+      colors: { cloth: 0x8a6a3e, clothDark: 0x4e3a22, skin: 0xd8b294, hair: 0x241c18, height: 1.12 },
+      loop: [[2, 12], [-4, 10], [-6, 6], [0, 4], [6, 6]],
+    },
+    {
+      town: 'charcoal', speed: 1.0, rest: 2.8,
+      colors: { cloth: 0x4a4238, clothDark: 0x2a251e, skin: 0xc9a07c, hair: 0x2a211a, height: 1.7 },
+      loop: [[-6, 3], [2, 3], [6, 6], [2, 9], [-5, 8]],
+    },
+    {
+      town: 'charcoal', speed: 1.2, rest: 1.8,
+      colors: { cloth: 0x3c443a, clothDark: 0x232922, skin: 0xb98a63, hair: 0x241c18, height: 1.74 },
+      loop: [[8, 4], [14, 3], [17, -1], [12, -4], [7, -2]],
+    },
+    {
+      town: 'charcoal', speed: 0.9, rest: 3.0,
+      colors: { cloth: 0x6a5a44, clothDark: 0x3a3024, skin: 0xd0a988, hair: 0x352a20, height: 1.55 },
+      loop: [[-12, 3], [-16, 8], [-14, 12], [-10, 6]],
+    },
+  ];
+  const walkers = [];
+  for (const w of WALKER_PLAN) {
+    const town = TOWN_BY_ID[w.town];
+    if (!town) continue;
+    const rig = buildHumanoid({
+      cloth: w.colors.cloth, clothDark: w.colors.clothDark, gold: 0x8a7038,
+      skin: w.colors.skin, hair: w.colors.hair, height: w.colors.height,
+      hood: false, robe: false, cloak: false, leather: 0x4a3626, steel: 0x8d9298,
+      detail: detail * 0.42, build: 1.0,
+    });
+    const pts = w.loop.map(([dx, dz]) => {
+      const p = placeTown(town, dx, dz);
+      return { x: p.x, z: p.z };
+    });
+    rig.root.position.set(pts[0].x, field.sample(pts[0].x, pts[0].z), pts[0].z);
+    root.add(rig.root);
+    walkers.push({
+      rig, pts, i: 1, phase: 0, pause: 0, rest: w.rest, speed: w.speed,
+      x: pts[0].x, z: pts[0].z, town: w.town,
+    });
+  }
+  function placeTown(town, dx, dz) {
+    const c = Math.cos(town.yaw), s = Math.sin(town.yaw);
+    return { x: town.x + dx * c + dz * s, z: town.z - dx * s + dz * c };
+  }
+
   // ------------------------------------------------------------- the memory
   const STORE = 'aetheria.towns';
   const load = () => {
-    const base = { v: 1, ward: 0, folk: {}, flags: {}, met: {} };
+    const base = {
+      v: 2, ward: 0, folk: {}, flags: {}, met: {},
+      craft: {}, items: {}, buff: null, bless: null,
+    };
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (raw && raw.v) return { ...base, ...raw, folk: { ...(raw.folk || {}) }, flags: { ...(raw.flags || {}) }, met: { ...(raw.met || {}) } };
+      if (raw && raw.v) {
+        return {
+          ...base, ...raw,
+          folk: { ...(raw.folk || {}) }, flags: { ...(raw.flags || {}) }, met: { ...(raw.met || {}) },
+          craft: { ...(raw.craft || {}) }, items: { ...(raw.items || {}) },
+        };
+      }
     } catch (e) { /* private mode */ }
     return base;
   };
@@ -1414,6 +2283,73 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
   const persist = () => {
     try { localStorage.setItem(STORE, JSON.stringify(saveData)); } catch (e) { /* ignore */ }
   };
+  const now = () => Date.now();
+
+  // -------------------------------------------------- what the counters change
+  // The workshop's pieces, the charm bought at the counter, a poured draught and
+  // a chapel's blessing all fold into one set of numbers, and the game reads
+  // them: life, speed, the fireball's rest, the arrow, the blow taken, the heat,
+  // a lamp in the dark and life coming back a second at a time.
+  function baseMods() {
+    return { maxhp: 0, speed: 1, fireCd: 1, arrow: 1, guard: 1, fire: 1, heat: 1, regen: 0, night: false };
+  }
+  function fold(mods, add) {
+    if (!add) return;
+    for (const k of Object.keys(add)) {
+      if (k === 'maxhp' || k === 'regen') mods[k] += add[k];
+      else if (k === 'night') mods[k] = mods[k] || !!add[k];
+      else if (mods[k] !== undefined) mods[k] *= add[k];
+    }
+  }
+  function mod() {
+    const m = baseMods();
+    for (const id of Object.keys(saveData.craft)) {
+      const r = CRAFT_BY_ID[id];
+      if (r && saveData.craft[id] && r.mods) fold(m, r.mods);
+    }
+    if (saveData.items.dragonScale) fold(m, { heat: 0.70, guard: 0.95 });
+    if (saveData.buff && saveData.buff.until > now()) {
+      const b = BUFFS[saveData.buff.id];
+      if (b) fold(m, b.mods);
+    }
+    if (saveData.bless && saveData.bless.until > now() && saveData.bless.full) {
+      const b = BLESS[saveData.bless.town];
+      if (b) fold(m, b.mods);
+    }
+    return m;
+  }
+  // the mage's life: the ward charms at the counter, the pieces from the bench
+  // and the armour forged out of the seven shards
+  function baseMax(game) {
+    const armour = game && game.relics && game.relics.crafted && game.relics.crafted.armor ? 40 : 0;
+    return 100 + saveData.ward * 20 + mod().maxhp + armour;
+  }
+  function applyMax(game) {
+    if (!game) return;
+    const want = baseMax(game);
+    if (!Number.isFinite(want) || want === game.hpMax) { if (game.hp > want) game.hp = want; return; }
+    const grew = want - game.hpMax;
+    game.hpMax = want;
+    if (grew > 0) game.hp = Math.min(want, game.hp + grew);
+    game.hp = Math.min(game.hp, want);
+    if (game.ui) game.ui.setHp(game.hp, game.hpMax);
+  }
+  function pourBuff(id, game) {
+    const b = BUFFS[id];
+    if (!b) return null;
+    saveData.buff = { id, until: now() + b.dur * 1000 };
+    persist();
+    applyMax(game);
+    return b;
+  }
+  function buffLeft() {
+    if (!saveData.buff || saveData.buff.until <= now()) return null;
+    return {
+      id: saveData.buff.id,
+      left: Math.round((saveData.buff.until - now()) / 1000),
+      nameKey: (BUFFS[saveData.buff.id] || {}).nameKey || '',
+    };
+  }
 
   // ------------------------------------------------------------ folk tongues
   const FOLK_NODES = {
@@ -1500,6 +2436,41 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       },
       bye: { text: 'dlg.charcoalInn.bye', options: ['close'] },
     },
+    // the two chapels: the world, the kingdom the evil magic broke, and a prayer
+    willowPriest: {
+      hello: { text: 'dlg.willowPriest.hello', options: ['water', 'kingdom', 'pray', 'bye'] },
+      again: { text: 'dlg.willowPriest.again', options: ['water', 'kingdom', 'pray', 'bye'] },
+      water: {
+        text: 'dlg.willowPriest.water',
+        options: [{ id: 'kingdom', key: 'dlg.willowPriest.opt.kingdom' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      kingdom: {
+        text: 'dlg.willowPriest.kingdom',
+        options: [{ id: 'pray', key: 'dlg.willowPriest.opt.pray' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      pray: {
+        text: 'dlg.willowPriest.pray',
+        options: [{ id: 'water', key: 'dlg.willowPriest.opt.water' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      bye: { text: 'dlg.willowPriest.bye', options: ['close'] },
+    },
+    charcoalPriest: {
+      hello: { text: 'dlg.charcoalPriest.hello', options: ['lamp', 'kingdom', 'pray', 'bye'] },
+      again: { text: 'dlg.charcoalPriest.again', options: ['lamp', 'kingdom', 'pray', 'bye'] },
+      lamp: {
+        text: 'dlg.charcoalPriest.lamp',
+        options: [{ id: 'kingdom', key: 'dlg.charcoalPriest.opt.kingdom' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      kingdom: {
+        text: 'dlg.charcoalPriest.kingdom',
+        options: [{ id: 'pray', key: 'dlg.charcoalPriest.opt.pray' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      pray: {
+        text: 'dlg.charcoalPriest.pray',
+        options: [{ id: 'lamp', key: 'dlg.charcoalPriest.opt.lamp' }, { id: 'bye', key: 'dlg.common.bye' }],
+      },
+      bye: { text: 'dlg.charcoalPriest.bye', options: ['close'] },
+    },
   };
   const OPT_LABEL = {
     forge: 'dlg.willowSmith.opt.forge', ore: 'dlg.willowSmith.opt.ore',
@@ -1507,6 +2478,8 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     village: 'dlg.willowGrandma.opt.village',
     birds: 'dlg.willowChild.opt.birds', wish: 'dlg.willowChild.opt.wish',
     kiln: 'dlg.charcoalBurner.opt.kiln', forest: 'dlg.charcoalBurner.opt.forest',
+    water: 'dlg.willowPriest.opt.water', lamp: 'dlg.charcoalPriest.opt.lamp',
+    kingdom: 'dlg.priest.opt.kingdom', pray: 'dlg.priest.opt.pray',
     story: 'dlg.story.opt.story', room: 'inn.room',
     bye: 'dlg.common.bye', close: 'dlg.common.close',
   };
@@ -1582,26 +2555,53 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     if (game.ui) game.ui.setPurse(game.coins, game.shards);
   }
 
+  function shopAllows(item, game) {
+    // what the counter will not hand over: a full life for a potion, a charm
+    // already bought, a ward past its limit
+    if (item.kind === 'maxhp') return saveData.ward < item.max;
+    if (item.kind === 'heal' || item.kind === 'healFull' || item.kind === 'heatDown' || item.kind === 'stamina') {
+      return game.hp < game.hpMax;
+    }
+    if (item.kind === 'item') return !saveData.items[item.item];
+    return true;
+  }
+
   function buyItem(item, game) {
     if (!game) return { ok: false, reason: 'none' };
-    if (item.kind === 'maxhp' && saveData.ward >= item.max) return { ok: false, reason: 'max' };
-    if (item.kind !== 'maxhp' && game.hp >= game.hpMax) return { ok: false, reason: 'full' };
+    if (!shopAllows(item, game)) return { ok: false, reason: item.kind === 'maxhp' ? 'max' : item.kind === 'item' ? 'owned' : 'full' };
     if (game.coins < item.price) return { ok: false, reason: 'coins' };
     spend(game, item.price);
+    let extra = null;
     if (item.kind === 'heal') {
       game.hp = Math.min(game.hpMax, game.hp + item.amount);
-      game.ui.setHp(game.hp, game.hpMax);
+      if (game.ui) game.ui.setHp(game.hp, game.hpMax);
     } else if (item.kind === 'healFull') {
       game.hp = game.hpMax;
-      game.ui.setHp(game.hp, game.hpMax);
+      if (game.ui) game.ui.setHp(game.hp, game.hpMax);
     } else if (item.kind === 'maxhp') {
       saveData.ward += 1;
       persist();
-      game.hpMax = 100 + saveData.ward * item.amount;
+      applyMax(game);
       game.hp = game.hpMax;
-      game.ui.setHp(game.hp, game.hpMax);
+      if (game.ui) game.ui.setHp(game.hp, game.hpMax);
+    } else if (item.kind === 'heatDown') {
+      game.hp = Math.min(game.hpMax, game.hp + item.amount);
+      if (game.desert) game.desert.heat = Math.max(0, game.desert.heat - (item.cool || 0.3));
+      if (game.ui) game.ui.setHp(game.hp, game.hpMax);
+    } else if (item.kind === 'stamina') {
+      game.hp = Math.min(game.hpMax, game.hp + item.amount);
+      if (game.player) { game.player.stamina = 1; game.player.winded = false; }
+      if (game.ui) game.ui.setHp(game.hp, game.hpMax);
+    } else if (item.kind === 'buff') {
+      const b = pourBuff(item.buff, game);
+      extra = b ? b.dur : 0;
+    } else if (item.kind === 'item') {
+      saveData.items[item.item] = true;
+      persist();
+      applyMax(game);
     }
-    return { ok: true, ward: saveData.ward, hp: game.hp, hpMax: game.hpMax, coins: game.coins };
+    if (game.refreshBag) game.refreshBag();
+    return { ok: true, ward: saveData.ward, hp: game.hp, hpMax: game.hpMax, coins: game.coins, extra, mod: mod() };
   }
 
   function sellMat(entry, game) {
@@ -1610,9 +2610,87 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     if (have <= 0) return { ok: false, reason: 'none', materials: { ...game.materials } };
     game.materials[entry.mat] = have - 1;
     game.coins += entry.price;
-    game.shards += 0;
     if (game.ui) game.ui.setPurse(game.coins, game.shards);
+    if (game.refreshBag) game.refreshBag();
     return { ok: true, coins: game.coins, materials: { ...game.materials }, got: entry.price };
+  }
+
+  // ------------------------------------------------------------- the workshop
+  function recipesFor(townId) { return CRAFT[townId] || []; }
+
+  function recipeState(r, game) {
+    const mats = (game && game.materials) || {};
+    const owned = !!r.once && !!saveData.craft[r.id];
+    let canMats = true;
+    for (const k of Object.keys(r.mats || {})) if ((mats[k] || 0) < r.mats[k]) canMats = false;
+    return {
+      owned,
+      canMats,
+      canCoins: (game ? game.coins : 0) >= (r.cost || 0),
+      canShards: (game ? game.shards : 0) >= (r.shards || 0),
+      needShards: r.shards || 0,
+      cost: r.cost || 0,
+    };
+  }
+
+  function craft(id, game) {
+    const r = CRAFT_BY_ID[id];
+    if (!r || !game) return { ok: false, reason: 'none' };
+    const st = recipeState(r, game);
+    if (st.owned) return { ok: false, reason: 'owned' };
+    if (!st.canMats) return { ok: false, reason: 'mats' };
+    if (!st.canShards) return { ok: false, reason: 'shards' };
+    if (!st.canCoins) return { ok: false, reason: 'coins' };
+    for (const k of Object.keys(r.mats || {})) game.materials[k] = (game.materials[k] || 0) - r.mats[k];
+    game.coins -= r.cost || 0;
+    if (r.shards) game.shards = Math.max(0, game.shards - r.shards);
+    if (r.heal) game.hp = Math.min(game.hpMax, game.hp + r.heal);
+    if (r.cool && game.desert) game.desert.heat = Math.max(0, game.desert.heat - r.cool);
+    if (r.buff) pourBuff(r.buff, game);
+    if (r.once) saveData.craft[id] = true;
+    persist();
+    applyMax(game);
+    if (game.refreshBag) game.refreshBag();
+    if (game.ui) {
+      game.ui.setPurse(game.coins, game.shards);
+      game.ui.setHp(game.hp, game.hpMax);
+    }
+    return {
+      ok: true, id, coins: game.coins, shards: game.shards, hp: game.hp, hpMax: game.hpMax, mod: mod(),
+    };
+  }
+
+  // ------------------------------------------------------------- the chapels
+  function blessState(townId) {
+    const b = BLESS[townId];
+    if (!b) return null;
+    const cur = saveData.bless && saveData.bless.until > now() && saveData.bless.town === townId
+      ? saveData.bless : null;
+    return {
+      town: townId, id: b.id, cost: b.cost, dur: b.dur, freeDur: b.free.dur,
+      active: !!cur, full: cur ? !!cur.full : false,
+      left: cur ? Math.max(0, Math.round((cur.until - now()) / 1000)) : 0,
+    };
+  }
+
+  function bless(townId, opts, game) {
+    const b = BLESS[townId];
+    if (!b || !game) return { ok: false, reason: 'none' };
+    const donate = !!opts.donate;
+    if (donate && game.coins < b.cost) return { ok: false, reason: 'coins' };
+    if (donate) spend(game, b.cost);
+    const dur = donate ? b.dur : b.free.dur;
+    saveData.bless = { town: townId, full: donate, until: now() + dur * 1000 };
+    const heal = donate ? 0.25 : (b.free.heal || 0);
+    if (heal > 0) game.hp = Math.min(game.hpMax, game.hp + game.hpMax * heal);
+    persist();
+    applyMax(game);
+    for (const bell of animated.bells) bell.swing = 1;
+    try { sfx.chime(1); } catch (e) { /* no audio yet */ }
+    return {
+      ok: true, town: townId, id: b.id, full: donate, left: dur,
+      hp: game.hp, hpMax: game.hpMax, coins: game.coins, mod: mod(),
+    };
   }
 
   // ----------------------------------------------------------------- the inn
@@ -1649,6 +2727,7 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
 
   // ------------------------------------------------------------- each frame
   const tmpV = new THREE.Vector3();
+  let lampLight = null;
   function update(dt, player, night = 0) {
     const want = Math.min(1, Math.max(0, night));
     // the lanterns come up as the sun goes down
@@ -1705,6 +2784,20 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       } else if (n.role === 'inn') {
         n.rig.armR.shoulder.rotation.x = -0.55 + Math.sin(t2 * 1.1) * 0.22;
         n.rig.armR.elbow.rotation.x = -0.8 + Math.sin(t2 * 1.1 + 0.4) * 0.3;
+      } else if (n.role === 'craft') {
+        // the workshop: a hand at the bench, a piece turned over and set down
+        n.rig.armR.shoulder.rotation.x = -0.62 + Math.sin(t2 * 1.15) * 0.34;
+        n.rig.armR.elbow.rotation.x = -0.55 + Math.sin(t2 * 1.15 + 0.5) * 0.25;
+        n.rig.armL.shoulder.rotation.x = -0.34 + Math.sin(t2 * 0.8 + 1.4) * 0.12;
+        n.rig.spine.rotation.x = 0.08 + Math.sin(t2 * 1.15) * 0.03;
+      } else if (n.role === 'bless') {
+        // the chapel: hands folded, a slow bow
+        n.rig.armL.shoulder.rotation.x = -0.72;
+        n.rig.armR.shoulder.rotation.x = -0.72;
+        n.rig.armL.elbow.rotation.x = -0.85;
+        n.rig.armR.elbow.rotation.x = -0.85;
+        n.rig.spine.rotation.x = 0.10 + Math.sin(t2 * 0.7) * 0.035;
+        n.rig.head.rotation.x = 0.10 + Math.sin(t2 * 0.5) * 0.05;
       } else if (n.talk === 'willowChild') {
         n.rig.armL.shoulder.rotation.x = -0.3 + Math.sin(t2 * 1.6) * 0.3;
         n.rig.armR.shoulder.rotation.x = -0.3 - Math.sin(t2 * 1.6) * 0.3;
@@ -1712,6 +2805,90 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       } else {
         n.rig.armL.shoulder.rotation.x = -0.12 + Math.sin(t2 * 0.8) * 0.05;
         n.rig.armR.shoulder.rotation.x = -0.12 - Math.sin(t2 * 0.8) * 0.05;
+      }
+    }
+    // the walkers go about the town on their own feet
+    for (const w of walkers) {
+      const dx0 = player.pos.x - w.x, dz0 = player.pos.z - w.z;
+      const far = Math.hypot(dx0, dz0) > 95;
+      if (w.rig.root.visible !== !far) w.rig.root.visible = !far;
+      if (far) continue;
+      const tgt = w.pts[w.i];
+      let dx = tgt.x - w.x, dz = tgt.z - w.z;
+      let d = Math.hypot(dx, dz);
+      if (w.pause > 0) {
+        w.pause -= dt;
+        w.phase += dt * 0.4;
+        if (w.pause <= 0) { w.i = (w.i + 1) % w.pts.length; }
+      } else if (d < 0.55) {
+        w.pause = w.rest * (0.7 + ((w.x * 13.7) % 1) * 0.9);
+        w.phase = 0;
+      } else {
+        const step = Math.min(d, w.speed * dt);
+        w.x += (dx / d) * step;
+        w.z += (dz / d) * step;
+        w.phase += dt * (w.speed / 0.72) * Math.PI;
+        const wantYaw = Math.atan2(dx, dz);
+        let diff = wantYaw - w.rig.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        w.rig.root.rotation.y += diff * Math.min(1, 6 * dt);
+      }
+      const gy2 = field.sample(w.x, w.z);
+      const bob = w.pause > 0 ? 0 : Math.abs(Math.sin(w.phase)) * 0.035;
+      w.rig.root.position.set(w.x, gy2 + bob, w.z);
+      const swing2 = w.pause > 0 ? 0 : Math.sin(w.phase) * 0.52;
+      // the legs carry the walk; the arms keep only a soft sway — a wide
+      // shoulder swing on a walking rig is what turned the town's frame black
+      w.rig.legL.hip.rotation.x = swing2;
+      w.rig.legR.hip.rotation.x = -swing2;
+      w.rig.armL.shoulder.rotation.x = -swing2 * 0.06;
+      w.rig.armR.shoulder.rotation.x = swing2 * 0.06;
+      w.rig.spine.rotation.x = 0.05 + (w.pause > 0 ? 0 : Math.sin(w.phase * 2) * 0.02);
+      w.rig.head.rotation.y = Math.sin(w.phase * 0.35 + w.x) * 0.22;
+      dx = dz = d = 0;
+      void dx; void dz; void d;
+    }
+
+    // the chapels' glass keeps the day and gives it back after dark, and a bell
+    // once rung keeps swinging a while
+    const glassGlow = 0.08 + want * 1.45;
+    if (Math.abs((M.glass.emissiveIntensity || 0) - glassGlow) > 0.01) M.glass.emissiveIntensity = glassGlow;
+    for (const b of animated.bells) {
+      if (b.swing > 0) {
+        b.swing = Math.max(0, b.swing - dt * 0.42);
+        b.obj.rotation.z = Math.sin(performance.now() * 0.0065) * 0.24 * b.swing;
+      }
+    }
+
+    // what the counters and the chapels have changed in the mage, handed to the
+    // rest of the game: the fireball's rest, his stride, the heat, the arrow,
+    // the blow he takes, life coming back, and a lamp in the dark
+    if (game) {
+      const m = mod();
+      game.boonMod = m;
+      // a piece finished at a bench or an armour out of the seven shards raises
+      // the mage's life, even on the load that finds it already made
+      const wantMax = baseMax(game);
+      if (wantMax > game.hpMax + 0.5) applyMax(game);
+      game.fireCdScale = m.fireCd;
+      if (game.player) game.player.boonSpeed = m.speed;
+      if (game.desert) game.desert.heatScale = m.heat;
+      if (game.bandits) game.bandits.dmgScale = m.fire;
+      if (game.bow) game.bow.extraSpeed = m.arrow;
+      if (m.regen > 0 && game.hp < game.hpMax && !game.playerDown) {
+        game.hp = Math.min(game.hpMax, game.hp + m.regen * dt);
+        if (game.ui) game.ui.setHp(game.hp, game.hpMax);
+      }
+      if (m.night) {
+        if (!lampLight) {
+          lampLight = new THREE.PointLight(0xffc070, 0, 15, 2);
+          scene.add(lampLight);
+        }
+        lampLight.position.set(player.pos.x, player.pos.y + 1.85, player.pos.z);
+        lampLight.intensity = (0.35 + want * 2.6) * (0.9 + Math.sin(performance.now() * 0.005) * 0.1);
+      } else if (lampLight) {
+        lampLight.intensity = 0;
       }
     }
     void tmpV;
@@ -1744,6 +2921,15 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       ward: saveData.ward,
       met: { ...saveData.met },
       flags: { ...saveData.flags },
+      craft: { ...saveData.craft },
+      items: { ...saveData.items },
+      buff: buffLeft(),
+      bless: { willow: blessState('willow'), charcoal: blessState('charcoal') },
+      mod: mod(),
+      hp: game ? +game.hp.toFixed(1) : null,
+      hpMax: game ? +game.hpMax.toFixed(1) : null,
+      crafted: Object.keys(saveData.craft),
+      walkers: walkers.map((w) => ({ town: w.town, x: +w.x.toFixed(1), z: +w.z.toFixed(1) })),
       talk: talk ? { npc: talk.npc.key, node: talk.node } : null,
       signs: signs.map((s) => ({ key: s.key, text: t(s.key) })),
       locale: getLocale(),
@@ -1751,8 +2937,11 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
   }
 
   return {
-    root, towns: TOWNS, npcs: npcList, blockers, update, nearestNpc,
-    shop: { buyItem, sellMat },
+    root, towns: TOWNS, npcs: npcList, blockers, update, nearestNpc, walkers,
+    shop: { buyItem, sellMat, allows: shopAllows },
+    craft: { list: recipesFor, state: recipeState, make: craft },
+    bless: { state: blessState, give: bless },
+    mod,
     inn: { rest },
     talk: { start: folkStart, pick: folkPick, end: folkEnd, view: folkView, get active() { return !!talk; } },
     save: saveData, persist,

@@ -280,7 +280,8 @@ export class Relics {
     this.save();
     // the armour is worn at once: the keeper's life grows with it
     if (kind === 'armor' && gen.hpMax !== undefined) {
-      gen.hpMax = 100 + (gen.towns && gen.towns.save && gen.towns.save.ward ? gen.towns.save.ward * 20 : 0) + 40;
+      gen.hpMax = 100 + (gen.towns && gen.towns.save && gen.towns.save.ward ? gen.towns.save.ward * 20 : 0)
+        + (gen.towns && gen.towns.mod ? gen.towns.mod().maxhp : 0) + 40;
       gen.hp = Math.min(gen.hpMax, gen.hp + 40);
       if (gen.ui) gen.ui.setHp(gen.hp, gen.hpMax);
     }

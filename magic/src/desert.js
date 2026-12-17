@@ -793,7 +793,7 @@ export class DesertWastes {
       mode = 'away';
       if (this.heat <= 0.001) this._shadeHinted = false;
     }
-    this.heat = clamp(this.heat + delta * dt, 0, 1);
+    this.heat = clamp(this.heat + delta * (delta > 0 ? (this.heatScale || 1) : 1) * dt, 0, 1);
     this.heatMode = mode;
 
     if (!this.overheated && this.heat >= HEAT_OVER) {

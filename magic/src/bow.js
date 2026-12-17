@@ -322,7 +322,7 @@ export class Bow {
   // crosshair covers, lifted by the drop over that distance
   aimRay(from = new THREE.Vector3(), dir = new THREE.Vector3()) {
     this.spawnPoint(from);
-    const v = SPEED * (this.relics ? this.relics.bowBonus : 1);
+    const v = SPEED * (this.relics ? this.relics.bowBonus : 1) * (this.extraSpeed || 1);
     const target = this.rayTarget(new THREE.Vector3());
     dir.copy(target).sub(from);
     const dist = Math.max(0.4, dir.length());

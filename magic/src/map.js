@@ -870,7 +870,7 @@ export class WorldMap {
       ctx.strokeStyle = 'rgba(40,28,14,0.92)';
       ctx.fillStyle = 'rgba(40,28,14,0.92)';
       ctx.lineWidth = 1.5 * D;
-      this.drawPlaceIcon(ctx, mk.role === 'inn' ? 'inn' : 'shop', D * 0.72);
+      this.drawPlaceIcon(ctx, mk.role === 'inn' ? 'inn' : mk.role === 'craft' ? 'anvil' : mk.role === 'bless' ? 'chapel' : 'shop', D * 0.72);
       if (this.zoom >= 1.5 || (this.pick && this.pick.kind === 'marker' && this.pick.id === mk.id)) {
         ctx.font = font(9.5, 600);
         ctx.textAlign = 'center';
@@ -1209,6 +1209,32 @@ export class WorldMap {
       ctx.fillRect(3.4 * D, -3.4 * D, 1.0 * D, 6.4 * D);
       ctx.fillRect(-4.6 * D, -0.4 * D, 9.2 * D, 1.1 * D);
       ctx.beginPath(); ctx.arc(0, -1.6 * D, 0.9 * D, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === 'anvil') {
+      // the workshop: an anvil on its block, a hammer over it
+      ctx.fillRect(-3.4 * D, 0.2 * D, 6.8 * D, 1.5 * D);
+      ctx.beginPath();
+      ctx.moveTo(-5.0 * D, -2.6 * D); ctx.lineTo(4.2 * D, -2.6 * D); ctx.lineTo(3.0 * D, -0.6 * D);
+      ctx.lineTo(-3.2 * D, -0.6 * D); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-1.2 * D, -0.6 * D, 2.4 * D, 1.0 * D);
+      ctx.beginPath(); ctx.moveTo(4.2 * D, -2.6 * D); ctx.lineTo(6.2 * D, -2.0 * D); ctx.lineTo(4.2 * D, -1.6 * D); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 1.2 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-1.4 * D, -6.4 * D); ctx.lineTo(3.4 * D, -3.6 * D); ctx.stroke();
+      ctx.fillRect(2.6 * D, -4.6 * D, 2.0 * D, 1.6 * D);
+    } else if (icon === 'chapel') {
+      // the chapel: a bell tower with its spire and cross, the nave beside it
+      ctx.fillRect(-5.6 * D, -2.2 * D, 6.0 * D, 7.0 * D);
+      ctx.beginPath();
+      ctx.moveTo(-6.6 * D, -2.2 * D); ctx.lineTo(-2.6 * D, -5.2 * D); ctx.lineTo(1.4 * D, -2.2 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(2.4 * D, -5.2 * D, 3.4 * D, 10 * D);
+      ctx.beginPath();
+      ctx.moveTo(1.8 * D, -5.2 * D); ctx.lineTo(4.1 * D, -8.0 * D); ctx.lineTo(6.4 * D, -5.2 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(3.7 * D, -10.4 * D, 0.8 * D, 2.6 * D);
+      ctx.fillRect(2.6 * D, -9.8 * D, 3.0 * D, 0.7 * D);
+      ctx.fillStyle = 'rgba(232,210,172,0.85)';
+      ctx.beginPath(); ctx.ellipse(4.1 * D, -3.0 * D, 0.85 * D, 1.2 * D, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(40,28,14,0.92)';
     } else if (icon === 'inn') {
       // a roof with a hanging lantern under its eave
       ctx.beginPath();

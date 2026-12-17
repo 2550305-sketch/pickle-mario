@@ -630,7 +630,7 @@ export class Bandits {
   // an explosion reached into the gang
   blast(pos, big) {
     const radius = big ? 7.5 : 3.4;
-    const dmgBase = big ? 60 : 30;
+    const dmgBase = (big ? 60 : 30) * (this.dmgScale || 1);
     for (const b of this.list) {
       if (b.dead) continue;
       const cx = b.pos.x, cy = b.pos.y + 1.0, cz = b.pos.z;
