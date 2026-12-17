@@ -136,6 +136,7 @@ export class UI {
     this.questSel = null;
     this.questsOpen = false;
     this.questSnap = null;
+    this.matSnap = null;
     this.bind();
   }
 
@@ -289,7 +290,8 @@ export class UI {
           return;
         }
       }
-      if (ev.code === 'KeyJ') {
+      const typing = !!(ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA'));
+      if (ev.code === 'KeyJ' || (ev.code === 'Tab' && !typing && !ev.altKey && !ev.ctrlKey && !ev.metaKey)) {
         if (!this.el.dialog.classList.contains('hidden')) return;
         ev.preventDefault();
         this.toggleQuests();
@@ -564,10 +566,12 @@ export class UI {
     const tab = this.questTab;
     [...e.questTabs.children].forEach((b) => {
       b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main')
-        : b.dataset.tab === 'sub' ? t('quest.tab.sub') : t('quest.tab.relics');
+        : b.dataset.tab === 'sub' ? t('quest.tab.sub')
+          : b.dataset.tab === 'materials' ? t('mat.tab') : t('quest.tab.relics');
       b.classList.toggle('on', b.dataset.tab === tab);
     });
     if (tab === 'relics') { this.renderRelics(); return; }
+    if (tab === 'materials') { this.renderMaterials(); return; }
     e.questList.classList.remove('off');
     e.questDetail.classList.remove('relics');
     const items = snap ? (tab === 'main' ? snap.main : snap.subs) : [];
@@ -700,6 +704,43 @@ export class UI {
       <div class="need">${s.crafted.armor ? t('relic.craft.done') : this.craftNeed('armor', s, mats)}</div>
       <button type="button" data-craft="armor" ${s.crafted.armor || !canA ? 'disabled' : ''}>${s.crafted.armor ? t('relic.craft.forged') : t('relic.craft.button')}</button></div>`;
     html += `</div>`;
+    e.questDetail.innerHTML = html;
+  }
+
+  // ------------------------------------------------------- the materials bag
+  // what the gathering has brought in: the three wild stocks at the top, the
+  // ores of the older regions under them, and the purse beside the title
+  setMaterials(mats) {
+    this.matSnap = mats || this.matSnap;
+    if (this.questsOpen && this.questTab === 'materials') this.renderMaterials();
+  }
+
+  matCard(id, big) {
+    const m = this.matSnap || {};
+    const n = m[id] || 0;
+    return `<div class="matCard${big ? ' big' : ''}${n > 0 ? ' has' : ''}">
+      <span class="ic">${t(`mat.${id}.icon`)}</span>
+      <span class="nm">${t(`mat.${id}.name`)}</span>
+      <b class="ct">${n}</b>
+      <span class="src">${t(`mat.${id}.src`)}</span>
+    </div>`;
+  }
+
+  renderMaterials() {
+    const e = this.el;
+    if (!e.questDetail) return;
+    e.questList.classList.add('off');
+    e.questDetail.classList.remove('relics');
+    e.questDetail.classList.add('materials');
+    const m = this.matSnap || {};
+    let html = `<div class="relicHead"><h3>${t('mat.title')}</h3>
+      <span class="relicCount">🪙 ${m.coins || 0} · ✦ ${m.shards || 0}</span></div>`;
+    html += `<div class="sum" style="margin:10px 0 6px">${t('mat.intro')}</div>`;
+    html += `<div class="ch" style="margin-top:12px">${t('mat.group.wild')}</div>`;
+    html += `<div class="matGrid">${this.matCard('wood', true)}${this.matCard('stone', true)}${this.matCard('mana', true)}</div>`;
+    html += `<div class="ch" style="margin-top:6px">${t('mat.group.ore')}</div>`;
+    html += `<div class="matGrid">${this.matCard('iron')}${this.matCard('frost')}${this.matCard('sun')}${this.matCard('crystal')}</div>`;
+    html += `<div class="matNote">${t('mat.note')}</div>`;
     e.questDetail.innerHTML = html;
   }
 

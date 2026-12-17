@@ -46,6 +46,7 @@ import { Beasts, BEASTS } from './beasts.js';
 import { Relics } from './relics.js';
 import { Bow } from './bow.js';
 import { Updraft } from './updraft.js';
+import { WildHarvest, loadBag, saveBag } from './harvest.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
@@ -176,8 +177,10 @@ class Game {
     this.downT = 0;
     this.coins = 0;
     this.shards = 0;
-    // the frost ridge's ore and the dunes' sun crystal: stock for the days of building (M3)
-    this.materials = { iron: 0, frost: 0, sun: 0, crystal: 0 };
+    // the building stock: wood, stone and ether crystal gathered from the wild,
+    // and the ores the older regions already give. Kept between sessions
+    // ('aetheria.materials'), so the bag a keeper filled yesterday is still full
+    this.materials = loadBag();
     this.hitstop = 0;
     this.dynLevel = 0;
     this.dynCooldown = 0;
@@ -352,6 +355,14 @@ class Game {
     this.cave.onFall = () => this.ui.hint(t('cave.fall'), 3400);
     this.cave.onSettled = () => this.onCaveSettled();
 
+    // the wild harvest: the logs, boulders and ether clusters beside the roads,
+    // the stock the keep is built from
+    ui.progress(0.7498, '베어 둘 나무와 캐 둘 돌을 세우는 중…');
+    await nextFrame();
+    this.harvest = new WildHarvest(this.scene, field, this.tierName, this.roads);
+    this.harvest.onHarvest = (node, how) => this.onHarvestNode(node, how);
+    this.harvest.onDebris = (kind, x, y, z, how, rich) => this.onGatherDebris(kind, x, y, z, how, rich);
+
     // the two towns and the sotdae ridge: Korean country roofs, jar terraces,
     // bird poles and the keepers who trade, pour and talk
     ui.progress(0.7498, '마을의 기와를 올리는 중…');
@@ -478,6 +489,8 @@ class Game {
     this.bow.onGround = (pos) => {
       sfx.arrowHit(this.desert && this.desert.heat > 0.01 ? 'stone' : 'wood');
       this.dust(pos.x, pos.y, pos.z, 2);
+      // an arrow in a log or a boulder is as good as a hand on it
+      if (this.harvest) this.harvest.arrowHit(pos);
     };
     this.bow.onBeast = (b) => {
       sfx.arrowHit('wood');
@@ -495,6 +508,8 @@ class Game {
       this.magicHitRunes(pos, big);
       if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
+      // a burst among the stands takes the wood, the stone and the ether crystal
+      if (this.harvest) this.harvest.blast(pos, big);
       // on the frost ridge a burst shatters falling rock and cracks open ore
       if (this.mountain) this.mountain.blast(pos, big);
       // in the dunes a burst breaks sun crystal out of the rock
@@ -515,7 +530,8 @@ class Game {
       sfx.hit(big ? 1.25 : 1);
     };
     // a fireball or meteor that meets a body bursts there, not behind it
-    this.magic.onProjectileHit = (p) => (this.mountain ? this.mountain.onProjectileHit(p) : null)
+    this.magic.onProjectileHit = (p) => (this.harvest ? this.harvest.onProjectileHit(p) : null)
+      || (this.mountain ? this.mountain.onProjectileHit(p) : null)
       || (this.desert ? this.desert.onProjectileHit(p) : null)
       || (this.cave ? this.cave.onProjectileHit(p) : null)
       || (this.prologue && this.prologue.onProjectileHit(p))
@@ -750,6 +766,8 @@ class Game {
     ui.onBow = () => { if (this.bow) this.bow.toggle(); };
     ui.onCraft = (kind) => this.craftLegend(kind);
     ui.relicMats = () => this.materials;
+    // the materials page opens on the bag as it stands now
+    ui.onQuestsOpen = () => this.refreshBag();
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
       if (!this.prologue) return;
@@ -768,6 +786,7 @@ class Game {
         this.input.firePressed = this.input.meteorPressed = false;
       }
     };
+    this.refreshBag();
   }
 
   applyTier(name) {
@@ -1200,6 +1219,8 @@ class Game {
       this.ui.setPurse(this.coins, this.shards);
       this.ui.showToast(t('mountain.ore.iron'), t('mountain.mine.toast.iron', { ore, coins }), 2800);
     }
+    saveBag(this.materials);
+    this.refreshBag();
     if (this.camRig) this.camRig.addShake(0.12);
     this.hitstop = Math.max(this.hitstop, 0.028);
   }
@@ -1235,6 +1256,8 @@ class Game {
     this.shards += 1;
     this.ui.setPurse(this.coins, this.shards);
     this.ui.showToast(t('desert.crystal.name'), t('desert.crystal.toast', { ore, coins }), 2800);
+    saveBag(this.materials);
+    this.refreshBag();
     if (this.camRig) this.camRig.addShake(0.12);
     this.hitstop = Math.max(this.hitstop, 0.028);
   }
@@ -1250,8 +1273,78 @@ class Game {
     this.shards += 1;
     this.ui.setPurse(this.coins, this.shards);
     this.ui.showToast(t('cave.crystal.name'), t('cave.crystal.toast', { ore, coins }), 2800);
+    saveBag(this.materials);
+    this.refreshBag();
     if (this.camRig) this.camRig.addShake(0.14);
     this.hitstop = Math.max(this.hitstop, 0.03);
+  }
+
+  // ---------------------------------------------------------------- the wild harvest
+  // a log cut, a boulder quarried or an ether cluster broken out of the rock: the
+  // bag takes it, the screen names it, and the bag is written to localStorage
+  onHarvestNode(node, how = 'hand') {
+    const n = node.rich ? 2 : 1;
+    const key = node.kind;
+    this.materials[key] = (this.materials[key] || 0) + n;
+    saveBag(this.materials);
+    const name = t(`mat.${key}.name`);
+    this.ui.showToast(name, t('harvest.toast', { n, name, total: this.materials[key] }), 2600);
+    if (!this._gatherHinted) this._gatherHinted = {};
+    if (!this._gatherHinted[key]) {
+      this._gatherHinted[key] = true;
+      this.ui.hint(t(`harvest.hint.${key}`), 4800);
+    }
+    this.refreshBag();
+    if (this.camRig) this.camRig.addShake(key === 'mana' ? 0.17 : 0.13);
+    this.hitstop = Math.max(this.hitstop, 0.034);
+  }
+
+  // splinters, grit and ether sparks: the debris of the strike, in its own colour
+  onGatherDebris(kind, x, y, z, how = 'hand', rich = false) {
+    if (!this.magic) return;
+    const P = this.magic.particles;
+    const big = rich || how === 'meteor' ? 1.35 : 1;
+    if (kind === 'wood') {
+      for (let i = 0; i < Math.round(16 * big); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 1.4 + Math.random() * 3.2;
+        P.spawn(x, y + 0.7 + Math.random() * 0.9, z,
+          Math.cos(a) * s, 1.6 + Math.random() * 3.2, Math.sin(a) * s,
+          0.34 + Math.random() * 0.14, 0.22 + Math.random() * 0.10, 0.10, 0.055 + Math.random() * 0.06,
+          0.55 + Math.random() * 0.55, 7.4, 0.7);
+      }
+      this.dust(x, y + 0.4, z, 2);
+    } else if (kind === 'stone') {
+      for (let i = 0; i < Math.round(14 * big); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 1.6 + Math.random() * 3.6;
+        const g = 0.48 + Math.random() * 0.20;
+        P.spawn(x, y + 0.4 + Math.random() * 0.7, z,
+          Math.cos(a) * s, 1.2 + Math.random() * 2.8, Math.sin(a) * s,
+          g, g * 1.02, g * 1.06, 0.05 + Math.random() * 0.06,
+          0.5 + Math.random() * 0.5, 8.2, 0.9);
+      }
+      this.dust(x, y + 0.4, z, 5);
+    } else {
+      for (let i = 0; i < Math.round(20 * big); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 0.8 + Math.random() * 2.6;
+        P.spawn(x, y + 0.6 + Math.random() * 0.9, z,
+          Math.cos(a) * s, 1.4 + Math.random() * 2.4, Math.sin(a) * s,
+          0.62 + Math.random() * 0.22, 0.48 + Math.random() * 0.18, 1.0, 0.05 + Math.random() * 0.07,
+          0.7 + Math.random() * 0.8, -1.1, 1.4);
+      }
+      this.spark(x, y + 0.7, z, 8, 0.5);
+    }
+  }
+
+  // the journal's materials page reads the same bag the gathering writes: this
+  // keeps the record on disk and hands the page its numbers
+  refreshBag() {
+    saveBag(this.materials);
+    if (this.ui && this.ui.setMaterials) {
+      this.ui.setMaterials({ ...this.materials, coins: this.coins, shards: this.shards });
+    }
   }
 
   onCaveEnter() {
@@ -1399,10 +1492,12 @@ class Game {
     const vein = this.mountain && !npcNear ? this.mountain.nearestVein(this.player.pos, 3.6) : null;
     const crystal = this.desert && !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
     const gem = this.cave && this.cave.inside ? this.cave.nearestCrystal(this.player.pos, 3.8) : null;
+    // a log, a boulder or an ether cluster: the harvest shares this one line
+    const stand = this.harvest && !npcNear ? this.harvest.nearestNode(this.player.pos, 3.9) : null;
     const door = this.cave && !this.cave.inside && this.started ? this.cave.portalNear(this.player.pos, 4.4) : false;
     const wayOut = this.cave && this.cave.inside ? this.cave.atExit(this.player.pos) : false;
     if (this.npc) {
-      this.npc.suppressPrompt = !!((rune || vein || crystal || gem || door || wayOut) && !npcNear);
+      this.npc.suppressPrompt = !!((rune || vein || crystal || gem || stand || door || wayOut) && !npcNear);
       this.npc.update(dt, this.player, this.ui, this.camRig);
     }
     if (this.ui.dialogOpen || (this.cinematic && this.cinematic.active)) return;
@@ -1437,6 +1532,16 @@ class Game {
         this.ui.hint(t('cave.crystal.hint'), 4800);
       }
       this.ui.showPrompt(t('cave.crystal.prompt', { name: t('cave.crystal.name') }), t('cave.crystal.button'));
+      return;
+    }
+    if (stand) {
+      const k = stand.kind;
+      if (!this._standHinted) this._standHinted = {};
+      if (!this._standHinted[k]) {
+        this._standHinted[k] = true;
+        this.ui.hint(t(`harvest.hint.${k}`), 4600);
+      }
+      this.ui.showPrompt(t('harvest.prompt', { name: t(`mat.${k}.name`) }), t('harvest.button'));
       return;
     }
     if (wayOut) {
@@ -1483,6 +1588,14 @@ class Game {
         : false;
       const crystal = !npcNear ? this.desert.nearestCrystal(this.player.pos, 3.6) : null;
       if (crystal) { this.desert.harvestCrystal(crystal, 'hand'); return; }
+    }
+    // a log, a boulder or an ether cluster in reach: E takes it
+    if (this.harvest) {
+      const npcNear = this.npc
+        ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
+        : false;
+      const stand = !npcNear ? this.harvest.nearestNode(this.player.pos, 3.9) : null;
+      if (stand) { this.harvest.harvestNode(stand, 'hand'); return; }
     }
     // down in the rock: a seam under the staff cracks open, the doorway lets him out
     if (this.cave) {
@@ -1731,6 +1844,15 @@ class Game {
         night: this.sky.nightMix || 0, tier: this.tierName,
         active: !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown,
         windX: wind.dir.x * ws, windZ: wind.dir.y * ws,
+      });
+    }
+    // the wild harvest: the cut trunks going over, the stands that grow back,
+    // the cells that stop drawing behind the mage
+    if (this.harvest) {
+      this.harvest.update(dt, {
+        camera: this.camera, playerPos: this.player.pos,
+        night: this.sky.nightMix || 0, tier: this.tierName,
+        active: !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown,
       });
     }
     // the haze takes the colour of whichever sanctuary the mage stands in
@@ -1992,6 +2114,8 @@ class Game {
     this.ui.setRelics(this.relics.snapshot());
     if (this.map) this.map.setRelics(this.relics.snapshot());
     this.ui.setPurse(this.coins, this.shards);
+    saveBag(this.materials);
+    this.refreshBag();
     return res;
   }
 
@@ -2196,6 +2320,11 @@ window.__magic = {
     cave: game.cave ? game.cave.snapshot() : null,
     storm: +(game.storm || 0).toFixed(2),
     materials: game.materials ? { ...game.materials } : null,
+    harvest: game.harvest ? {
+      nodes: game.harvest.state.nodes, wood: game.harvest.state.wood, stone: game.harvest.state.stone,
+      mana: game.harvest.state.mana, standing: game.harvest.state.standing, broken: game.harvest.state.broken,
+      here: game.harvest.state.here, groups: game.harvest.groups.size,
+    } : null,
     stamina: game.player ? +game.player.stamina.toFixed(2) : null,
     updraft: game.updraft ? game.updraft.snapshot() : null,
     treeUpdraft: game.treeUpdraft ? game.treeUpdraft.snapshot() : null,
@@ -2456,8 +2585,82 @@ window.__magic = {
   giveOres: (n = 20) => {
     game.materials.iron += n; game.materials.crystal += n;
     game.materials.frost += n; game.materials.sun += n;
+    game.refreshBag();
     return { ...game.materials };
   },
+  // ------------------------------------------------ the wild harvest
+  harvest: () => (game.harvest ? game.harvest.snapshot() : null),
+  bag: () => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('aetheria.materials') || 'null'); } catch (e) { /* ignore */ }
+    return { ...game.materials, coins: game.coins, shards: game.shards, saved };
+  },
+  bagReset: () => {
+    try { localStorage.removeItem('aetheria.materials'); } catch (e) { /* ignore */ }
+    for (const k of ['wood', 'stone', 'mana', 'iron', 'frost', 'sun', 'crystal']) game.materials[k] = 0;
+    game.refreshBag();
+    return { ...game.materials };
+  },
+  // stand within arm's reach of the i-th node of a kind and read the prompt
+  harvestGo: (kind = 'wood', i = -1, back = 2.6) => {
+    const h = game.harvest;
+    if (!h) return null;
+    const list = h.nodes.filter((n) => n.kind === kind && !n.broken);
+    if (!list.length) return null;
+    let node = list[0];
+    if (i >= 0) node = list[Math.min(i, list.length - 1)];
+    const a = node.rot + 1.2;
+    let x = node.x + Math.cos(a) * back, z = node.z + Math.sin(a) * back;
+    game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
+    game.player.vel.set(0, 0, 0);
+    game.player.onGround = true;
+    game.cave && (game.cave.inside = false);
+    const dx = node.x - x, dz = node.z - z;
+    game.player.yaw = Math.atan2(dx, dz);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.10;
+    window.__magic.teleport(x, z);
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    return {
+      id: node.id, kind: node.kind, variant: node.variant, rich: node.rich,
+      x: +node.x.toFixed(1), z: +node.z.toFixed(1),
+      dist: +Math.hypot(game.player.pos.x - node.x, game.player.pos.z - node.z).toFixed(2),
+      prompt: (document.getElementById('prompt') || {}).textContent || '',
+      shown: document.getElementById('prompt') ? document.getElementById('prompt').classList.contains('show') : null,
+      button: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  harvestPress: () => { game.interact(); return { ...game.materials }; },
+  // the spell path: a fireball into the stand, stepped to its burst
+  harvestSpell: (kind = 'wood', i = 0) => {
+    const h = game.harvest;
+    if (!h) return null;
+    const list = h.nodes.filter((n) => n.kind === kind && !n.broken);
+    const node = list[Math.min(i, list.length - 1)];
+    if (!node) return null;
+    const out = { node: node.id, before: { ...game.materials } };
+    h.blast(new window.__magic.THREE.Vector3(node.x, node.y + 0.5, node.z), false);
+    out.after = { ...game.materials };
+    out.broken = !!node.broken;
+    return out;
+  },
+  // the arrow path: an arrow loosed into the stand
+  harvestArrow: (kind = 'wood', i = 0) => {
+    const h = game.harvest;
+    if (!h) return null;
+    const list = h.nodes.filter((n) => n.kind === kind && !n.broken);
+    const node = list[Math.min(i, list.length - 1)];
+    if (!node) return null;
+    const hit = h.arrowHit(new window.__magic.THREE.Vector3(node.x, node.y + 0.4, node.z));
+    return { node: node.id, hit: !!hit, broken: !!node.broken, mats: { ...game.materials } };
+  },
+  openBag: () => { game.ui.questTab = 'materials'; game.ui.openQuests(); return true; },
+  bagRows: () => [...document.querySelectorAll('#questDetail .matCard')].map((c) => ({
+    name: (c.querySelector('.nm') || {}).textContent || '',
+    count: (c.querySelector('.ct') || {}).textContent || '',
+    src: (c.querySelector('.src') || {}).textContent || '',
+  })),
   craft: (kind) => (game.craftLegend ? game.craftLegend(kind) : null),
   craftCheck: (kind) => (game.relics ? game.relics.canCraft(kind, game.materials) : null),
   openRelics: () => { game.ui.questTab = 'relics'; game.ui.openQuests(); return true; },
@@ -2847,7 +3050,7 @@ window.__magic = {
   folkClose: () => { game.ui.closeDialog(); if (game.towns) game.towns.talk.end(); return null; },
   folkReset: () => { try { localStorage.removeItem('aetheria.towns'); } catch (e) { /* ignore */ } return null; },
   give: (coins) => { game.coins += coins; game.ui.setPurse(game.coins, game.shards); return game.coins; },
-  giveMat: (kind, n = 1) => { game.materials[kind] = (game.materials[kind] || 0) + n; return { ...game.materials }; },
+  giveMat: (kind, n = 1) => { game.materials[kind] = (game.materials[kind] || 0) + n; game.refreshBag(); return { ...game.materials }; },
   hpSet: (n) => { game.hp = Math.max(1, Math.min(game.hpMax, n)); game.ui.setHp(game.hp, game.hpMax); return game.hp; },
   tod: (v) => { game.timeOfDay = v; game.sky.setTimeOfDay(v); if (game.ui.el.tod) game.ui.el.tod.value = Math.round(v * 100); return v; },
   // walk a road or lane on its own two feet: the physics, not a teleport

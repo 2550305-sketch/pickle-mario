@@ -220,6 +220,8 @@ export class TownUI {
     }
     this.note = { text: t('shop.sold', { name: t(entry.nameKey), price: entry.got }), kind: 'good' };
     if (g.ui) g.ui.showToast(t(entry.nameKey), t('shop.sold', { name: t(entry.nameKey), price: entry.got }), 2600);
+    // the bag on disk follows the counter
+    if (g.refreshBag) g.refreshBag();
     this.render();
   }
 

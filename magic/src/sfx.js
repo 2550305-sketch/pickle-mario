@@ -175,6 +175,45 @@ export const sfx = {
       }
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- gathering
+  // an axe or a spell into standing wood: a hollow knock, then the grain giving
+  chopWood(how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.82;
+      noise(300 + Math.random() * 140, 1.5, 0.16 * g, 0.002, 0.10);
+      tone(196, 92, 0.17 * g, 0.003, 0.14, 'triangle');
+      noise(1600 + Math.random() * 700, 3.2, 0.06 * g, 0.003, 0.20);
+      setTimeout(() => {
+        try {
+          noise(900 + Math.random() * 400, 2.0, 0.07 * g, 0.004, 0.24);
+          tone(128, 74, 0.09 * g, 0.01, 0.32, 'sine');
+        } catch (e) { /* ignore */ }
+      }, 70 + Math.random() * 40);
+    } catch (e) { /* ignore */ }
+  },
+  // a hammer on the quarry face: stone rings and grit runs down
+  breakStone(how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.82;
+      noise(1250 + Math.random() * 600, 2.2, 0.15 * g, 0.002, 0.06);
+      noise(540 + Math.random() * 220, 1.2, 0.13 * g, 0.003, 0.13);
+      tone(158, 74, 0.18 * g, 0.003, 0.16, 'triangle');
+      noise(2600 + Math.random() * 900, 3.4, 0.055 * g, 0.004, 0.18);
+      setTimeout(() => { try { noise(820, 1.0, 0.05 * g, 0.01, 0.30); } catch (e) { /* ignore */ } }, 90);
+    } catch (e) { /* ignore */ }
+  },
+  // an ether crystal given up by the rock: a glassy ring blooming into a chord
+  etherCrystal(how = 'hand') {
+    try {
+      const g = how === 'hand' ? 1 : 0.86;
+      noise(2400 + Math.random() * 700, 3.4, 0.10 * g, 0.002, 0.06);
+      tone(330, 168, 0.11 * g, 0.003, 0.13, 'triangle');
+      tone(880, 1318, 0.070 * g, 0.02, 0.68, 'sine');
+      setTimeout(() => { try { tone(1318, 1760, 0.048 * g, 0.014, 0.62, 'sine'); } catch (e) { /* ignore */ } }, 120);
+      setTimeout(() => { try { tone(1760, 2349, 0.030 * g, 0.018, 0.70, 'sine'); } catch (e) { /* ignore */ } }, 260);
+      noise(6000, 4.6, 0.032 * g, 0.003, 0.20);
+    } catch (e) { /* ignore */ }
+  },
   // a boot on wet cavern stone: a scuff with grit, and a low body under it
   step(power = 1, depth = 0) {
     try {
