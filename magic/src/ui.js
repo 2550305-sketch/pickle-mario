@@ -684,7 +684,8 @@ export class UI {
     const s = snap || { claimed: 0, total: 7, fragments: 0, crafted: {}, items: [] };
     const items = s.items && s.items.length ? s.items : [];
     let html = `<div class="relicHead"><h3>${t('relic.title')}</h3><span class="relicCount">${t('relic.count', { n: s.claimed, total: s.total })} · ${t('relic.fragments', { n: s.fragments })}</span></div>`;
-    html += `<div class="sum">${t('relic.intro')}</div>`;
+    html += `<div class="sum" style="margin:10px 0 6px">${t('relic.intro')}</div>`;
+    html += `<div class="sum" style="margin:0 0 8px;font-size:11.5px;color:#8d8172">${t('relic.craft.note')}</div>`;
     html += `<div class="relicGrid">`;
     for (const it of items) html += this.relicSlot(it);
     if (!items.length) html += `<div class="qEmpty">${t('relic.empty')}</div>`;
@@ -699,7 +700,6 @@ export class UI {
       <div class="need">${s.crafted.armor ? t('relic.craft.done') : this.craftNeed('armor', s, mats)}</div>
       <button type="button" data-craft="armor" ${s.crafted.armor || !canA ? 'disabled' : ''}>${s.crafted.armor ? t('relic.craft.forged') : t('relic.craft.button')}</button></div>`;
     html += `</div>`;
-    html += `<div class="sum" style="margin-top:14px;font-size:12px;color:#8d8172">${t('relic.craft.note')}</div>`;
     e.questDetail.innerHTML = html;
   }
 
