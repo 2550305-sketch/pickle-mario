@@ -23,6 +23,7 @@ import { TownUI } from './townui.js';
 import { SOTDAE } from './towns-data.js';
 import { createRoadside } from './signposts.js';
 import { WorldMap } from './map.js';
+import { clamp } from './noise.js';
 import { Cinematic } from './cinematic.js';
 import { ShadowCascades } from './shadow.js';
 import { Atmosphere, patchScene } from './atmos.js';
@@ -41,6 +42,9 @@ import { GreatTree, greattreeWeight, GREAT as GREAT_TREE } from './greattree.js'
 import { FrostRidge, mountainWeight, MOUNTAIN } from './mountain.js';
 import { DesertWastes, desertWeight, DESERT, OASIS } from './desert.js';
 import { CrystalCavern, CAVE } from './cave.js';
+import { Beasts, BEASTS } from './beasts.js';
+import { Relics } from './relics.js';
+import { Bow } from './bow.js';
 import { Updraft } from './updraft.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
@@ -415,6 +419,71 @@ class Game {
     this.altar = new WindAltar(this.scene, field, this.tier);
     this.quests = new Quests();
     this.player.glideUnlocked = this.quests.glide;
+    // the seven beasts of the seven lands: each with its own shape and its own
+    // way of moving, frozen under the title and in cutscenes and culled by distance
+    this.beasts = new Beasts(this.scene, this.field, this.tierName, { cave: this.cave });
+    this._stepAt = -9;
+    this.beasts.onFootstep = (x, y, z, p) => {
+      if (this.time - this._stepAt < 0.55) return;
+      this._stepAt = this.time;
+      if (this.camRig) this.camRig.addShake(0.10 * p);
+      this.dust(x, y + 0.2, z, 5);
+      this.magic.particles.spawn(x, y + 0.6, z, 0, 0.4, 0, 0.42, 0.36, 0.28, 0.9, 1.4, 0.4, 0.7);
+      if (p > 0.4) sfx.beastCall('ent', p * 0.6);
+    };
+    this.beasts.onDust = (x, y, z, n) => this.dust(x, y, z, n);
+    this.beasts.onSpark = (x, y, z, n, heat) => this.spark(x, y, z, n, heat);
+    this.beasts.onMist = (x, y, z, n) => {
+      for (let i = 0; i < n; i++) {
+        this.magic.smoke.spawn(
+          x + (Math.random() - 0.5) * 1.2, y + (Math.random() - 0.5) * 0.6, z + (Math.random() - 0.5) * 1.2,
+          (Math.random() - 0.5) * 3.4, -0.4 - Math.random() * 1.4, (Math.random() - 0.5) * 3.4,
+          0.62, 0.82, 0.94, 1.5, 1.5 + Math.random(), 0.5, 1.5
+        );
+      }
+    };
+    this.beasts.onCall = (kind, x, y, z) => {
+      const d = this.player ? Math.hypot(this.player.pos.x - x, this.player.pos.z - z) : 999;
+      sfx.beastCall(kind, clamp(1 - d / 340, 0.12, 1));
+    };
+
+    // the seven hidden gems, and the bow that can claim them
+    this.relics = new Relics(this.scene, this.field, this.tierName, { cave: this.cave });
+    this.relics.onShatter = (it) => {
+      sfx.relicBreak();
+      const c = it.def.color;
+      const r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
+      for (let i = 0; i < 42; i++) {
+        const a = Math.random() * Math.PI * 2, s = 1.2 + Math.random() * 4.2;
+        this.magic.particles.spawn(
+          it.pos.x, it.pos.y, it.pos.z,
+          Math.cos(a) * s, 1.0 + Math.random() * 3.4, Math.sin(a) * s,
+          r, g, b, 0.22 + Math.random() * 0.3, 0.8 + Math.random() * 0.9, 2.6, 1.1
+        );
+      }
+      if (this.camRig) this.camRig.addShake(0.16);
+      if (this.beasts) { this.beasts.react(it.def.beast); sfx.beastCall(it.def.beast, 0.9); }
+    };
+    this.relics.onCollect = (it) => {
+      this.ui.showToast(t(`relic.${it.id}.name`), t('relic.toast', { n: this.relics.fragments, total: this.relics.total }), 5200);
+      this.ui.setRelics(this.relics.snapshot());
+      if (this.map) this.map.setRelics(this.relics.snapshot());
+    };
+    this.relics.onCraft = (kind) => {
+      sfx.chime(1.1);
+      this.ui.showToast(t(kind === 'weapon' ? 'relic.weapon.name' : 'relic.armor.name'), t('relic.craft.toast'), 5600);
+      this.ui.setRelics(this.relics.snapshot());
+    };
+    this.bow = new Bow(this);
+    this.bow.onGround = (pos) => {
+      sfx.arrowHit(this.desert && this.desert.heat > 0.01 ? 'stone' : 'wood');
+      this.dust(pos.x, pos.y, pos.z, 2);
+    };
+    this.bow.onBeast = (b) => {
+      sfx.arrowHit('wood');
+      if (this.beasts) this.beasts.hit(b.id, b);
+    };
+    this.bow.onRelic = () => { /* the relic's own collect callback rings the rest */ };
     this.bandits = null;
     this.wireQuests();
     this.magic.onImpact = (pos, big) => {
@@ -577,6 +646,7 @@ class Game {
     this.ui.setLock(this.shiftLock);
     this.ui.applyLocale();
     this.onQuestChange(this.quests.snapshot());
+    if (this.relics) this.ui.setRelics(this.relics.snapshot());
 
     ui.onStart = () => this.start();
     // the dark title screen: the loading veil lifts onto him sitting by the fire
@@ -676,6 +746,10 @@ class Game {
     };
     ui.onEscape = () => ui.openSettings();
     ui.onTalk = () => this.interact();
+    // the bow on the phone, and the forge of the seven shards
+    ui.onBow = () => { if (this.bow) this.bow.toggle(); };
+    ui.onCraft = (kind) => this.craftLegend(kind);
+    ui.relicMats = () => this.materials;
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
       if (!this.prologue) return;
@@ -823,7 +897,7 @@ class Game {
   }
 
   checkDiscovery() {
-    if (!this.map || (this.cinematic && this.cinematic.active)) return;
+    if (!this.map || this.discoveryOff || (this.cinematic && this.cinematic.active)) return;
     // the prologue owns the palace gate: no place-card while it is running
     if (this.prologue && this.prologue.running) return;
     const p = this.player.pos;
@@ -843,6 +917,7 @@ class Game {
     const i = this.input;
     if (i.mapPressed) this.toggleMap();
     if (this.cinematic && this.cinematic.active) return;
+    if (i.weaponPressed || i.bowPressed) { if (this.bow) this.bow.toggle(); }
     if (i.viewPressed) this.toggleView();
     if (this.lockMode === 'hold') this.setLock(i.keys.has('AltLeft') || i.keys.has('AltRight'));
     else if (i.lockPressed && this.lockMode !== 'off') this.toggleLock();
@@ -1697,6 +1772,17 @@ class Game {
     if (this.village) this.village.update(dt, { time: this.time });
     this.updateNpcAndTrial(dt);
     if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
+    // the seven beasts, the hidden gems and the bow: they keep still under a
+    // cutscene, a menu, the title or a fallen keeper, exactly like everything else
+    {
+      const worldLive = !paused && !this.playerDown && !(this.cinematic && this.cinematic.active) && !this.cinematicLock;
+      if (this.beasts) this.beasts.update(dt, { camera: this.camera, playerPos: this.player.pos, active: worldLive });
+      if (this.relics) this.relics.update(dt, { playerPos: this.player.pos, active: worldLive });
+      if (this.bow) {
+        const aim = this.input.aimHeld || (this.input.touchMode && this.bow.equipped);
+        this.bow.update(dt, { active: worldLive, paused, aimHeld: aim });
+      }
+    }
     this.updateVitals(dt);
     if (this.ui.setStamina) this.ui.setStamina(this.player.stamina, this.region === 'mountain' && this.started);
     if (this.ui.setHeat && this.desert) {
@@ -1865,6 +1951,15 @@ class Game {
 
   handleMagic(paused, dt) {
     if (paused) { this.castQueue = []; return; }
+    if (this.bow && this.bow.equipped) {
+      // the staff is stowed: F and the left button loose the arrow, and the
+      // right button holds the aim instead of calling the meteor
+      if (this.input.firePressed) this.bow.fire();
+      this.input.firePressed = false;
+      this.input.meteorPressed = false;
+      this.castQueue = [];
+      return;
+    }
     const m = this.magic;
     const p = this.player;
     if (!this.castQueue) this.castQueue = [];
@@ -1883,6 +1978,21 @@ class Game {
       else this.releaseMeteor();
     }
     this.castQueue = this.castQueue.filter((c) => !c.done);
+  }
+
+  // the forge: seven shards and a stock of ore make the legendary pair
+  craftLegend(kind) {
+    if (!this.relics) return null;
+    const res = this.relics.craft(kind, this);
+    if (!res) {
+      this.ui.hint(t('relic.craft.missing'), 3000);
+      this.ui.setRelics(this.relics.snapshot());
+      return null;
+    }
+    this.ui.setRelics(this.relics.snapshot());
+    if (this.map) this.map.setRelics(this.relics.snapshot());
+    this.ui.setPurse(this.coins, this.shards);
+    return res;
   }
 
   releaseFireball() {
@@ -2157,6 +2267,15 @@ window.__magic = {
   drawOnce: () => { game.renderFrame(); return true; },
   // run the real frame path a few times without waiting for the browser's clock,
   // then hold: a verification shot of a fully updated world
+  // drive the real frame path n times without waiting on the browser's clock
+  runFrames: (n = 60) => {
+    game.holdFrame = false;
+    game.last = undefined;
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) game.frame(t0 + i * 16.7);
+    game.holdFrame = false;
+    return { frames: game.frames, time: +game.time.toFixed(2) };
+  },
   settle: (n = 10) => {
     game.holdFrame = false;
     const t0 = performance.now();
@@ -2258,6 +2377,91 @@ window.__magic = {
     }
   },
   questOpen: (tab) => { if (tab) game.ui.questTab = tab; game.ui.openQuests(); },
+  // ------------------------------------------------ the beasts and the gems
+  beasts: () => (game.beasts ? game.beasts.snapshot() : null),
+  beastAt: (id) => {
+    const b = game.beasts && game.beasts.get(id);
+    if (!b) return null;
+    return { id, pos: b.pos.toArray().map((v) => +v.toFixed(1)), visible: !!b.visible, cull: b.meta.cull };
+  },
+  relics: () => (game.relics ? game.relics.snapshot() : null),
+  relicsReset: () => { if (game.relics) { game.relics.reset(); game.ui.setRelics(game.relics.snapshot()); if (game.map) game.map.setRelics(game.relics.snapshot()); } return game.relics && game.relics.snapshot(); },
+  bowEquip: (on) => (game.bow ? game.bow.toggle(on) : null),
+  bowState: () => (game.bow ? game.bow.snapshot() : null),
+  bowShoot: () => (game.bow ? game.bow.fire() : null),
+  // stand a bowshot from a gem and put the camera's own ray on it
+  relicAim: (id, dist = 16) => {
+    if (!game.relics) return null;
+    const it = game.relics.items.find((x) => x.id === id);
+    if (!it) return null;
+    const spot = game.relics.approach(id, dist);
+    if (!spot) return null;
+    if (game.cave) {
+      game.cave.inside = !!it.def.cave;
+      if (it.def.cave) game.cave.darkness = 1;
+    }
+    game.player.pos.set(spot.x, spot.y, spot.z);
+    game.player.vel.set(0, 0, 0);
+    game.player.onGround = true;
+    const T = window.__magic.THREE;
+    const idle = { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new T.Vector2(), looking: false };
+    if (!game.bow.equipped) game.bow.toggle(true);
+    game.input.aimHeld = true;
+    // the body has to follow the jump, or the hand (and the arrow) stays behind
+    for (let i = 0; i < 4; i++) game.player.update(1 / 60, idle, game.camRig);
+    // walk the aim onto the gem through the camera itself, until the ray holds
+    for (let pass = 0; pass < 10; pass++) {
+      const cp = game.camera.position;
+      const gx = it.pos.x - cp.x, gy = it.pos.y - cp.y, gz = it.pos.z - cp.z;
+      const gh = Math.hypot(gx, gz) || 1;
+      game.camRig.yaw = Math.atan2(-gx, -gz);
+      game.camRig.pitch = -Math.atan2(gy, gh);
+      for (let i = 0; i < 14; i++) {
+        game.camRig.update(1 / 60, game.player, idle);
+        if (game.cave && game.cave.inside) game.cave.clampCamera(game.camera, game.player);
+        game.bow.update(1 / 60, { active: true, aimHeld: true });
+      }
+    }
+    return {
+      id, relic: it.pos.toArray().map((v) => +v.toFixed(2)),
+      player: game.player.pos.toArray().map((v) => +v.toFixed(2)),
+      cam: game.camera.position.toArray().map((v) => +v.toFixed(2)),
+      aim: game.bow.snapshot(),
+    };
+  },
+  // loose one arrow and step the flight to its end
+  relicShoot: (frames = 90) => {
+    if (!game.bow) return null;
+    const fired = game.bow.fire();
+    for (let i = 0; i < frames && game.bow.arrows.length; i++) {
+      game.bow.update(1 / 60, { active: true, aimHeld: true });
+    }
+    const snap = game.relics.snapshot();
+    return { fired, arrows: game.bow.arrows.length, bang: game.bow.lastShot, relics: snap };
+  },
+  // shoot a named gem from a fresh approach, retrying a step closer if the
+  // arrow grazes past (a keeper would simply draw again)
+  relicTrial: (id, dist = 16, frames = 120) => {
+    const tries = [];
+    for (const d of [dist, dist - 3, dist + 3, dist - 6, 12]) {
+      const aim = window.__magic.relicAim(id, Math.max(8, d));
+      if (!aim) continue;
+      const shot = window.__magic.relicShoot(frames);
+      const found = !!(game.relics.found[id]);
+      tries.push({ d: Math.max(8, d), found, claimed: shot.relics.claimed });
+      if (found) return { id, found, tries, relics: shot.relics };
+    }
+    return { id, found: false, tries };
+  },
+  giveOres: (n = 20) => {
+    game.materials.iron += n; game.materials.crystal += n;
+    game.materials.frost += n; game.materials.sun += n;
+    return { ...game.materials };
+  },
+  craft: (kind) => (game.craftLegend ? game.craftLegend(kind) : null),
+  craftCheck: (kind) => (game.relics ? game.relics.canCraft(kind, game.materials) : null),
+  openRelics: () => { game.ui.questTab = 'relics'; game.ui.openQuests(); return true; },
+  hpMax: () => ({ hp: game.hp, max: game.hpMax }),
   questClose: () => game.ui.closeQuests(),
   // ------------------------------------------------ the keeper's talk
   talk: () => game.talkToNPC(),
@@ -2711,6 +2915,25 @@ window.__magic = {
   camFree: () => { game.freezeCam = false; game.camOverride = null; return true; },
   // the 3D frame itself, straight off the canvas: no compositor, no white sheet
   canvasPng: () => game.renderer.domElement.toDataURL('image/png'),
+  // the real framebuffer, read straight out of WebGL and flipped: the compositor
+  // is not always given a frame in a headless run, but the pixels are there
+  readPng: () => {
+    const r = game.renderer, gl = r.getContext();
+    const cw = r.domElement.width, ch = r.domElement.height;
+    const buf = new Uint8Array(cw * ch * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    const c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(cw, ch);
+    for (let y = 0; y < ch; y++) {
+      const src = (y * cw) * 4, dst = ((ch - 1 - y) * cw) * 4;
+      img.data.set(buf.subarray(src, src + cw * 4), dst);
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  },
   hidePlayer: (on = true) => { game.player.root.visible = !on; return !game.player.root.visible; },
   // a composed still of a town for the report: camera off its shoulder, looking in
   townShot: (id, o = {}) => {
@@ -2735,6 +2958,131 @@ window.__magic = {
     game.updateRegion(1);
     window.__magic.camAt(cx, cy, cz, t2.x, ly, t2.z);
     return { cam: [+cx.toFixed(1), +cy.toFixed(1), +cz.toFixed(1)], look: [+t2.x.toFixed(1), +ly.toFixed(1), +t2.z.toFixed(1)] };
+  },
+  noDiscovery: (on = true) => { game.discoveryOff = !!on; if (on && game.cinematic) game.cinematic.end(); return game.discoveryOff; },
+  // a composed still for the report: the camera in clear air on the beast
+  beastStill: (id, o = {}) => {
+    const b = game.beasts && game.beasts.get(id);
+    if (!b) return null;
+    if (id === 'lizard' && game.cave) game.cave.inside = true;
+    if (o.force) game.beasts.forceSurf = true;
+    const anch = b.meta;
+    game.player.pos.set(anch.x + 22, (id === 'lizard' ? 60 : game.field.sample(anch.x + 22, anch.z + 16)) + 0.1, anch.z + 16);
+    for (let i = 0; i < 40; i++) game.beasts.update(1 / 60, { active: true, playerPos: game.player.pos });
+    const p = b.pos.clone();
+    const a = o.ang === undefined ? -0.8 : o.ang;
+    const d = o.dist || 55;
+    const cx = p.x + Math.cos(a) * d, cz = p.z + Math.sin(a) * d;
+    let need = p.y + (o.h || 0);
+    if (o.top) { need = p.y + (o.h || 26); }
+    else if (id !== 'lizard') {
+      // clear air: the highest ground on the way from the eye to the beast
+      for (let i = 0; i <= 20; i++) {
+        const k = i / 20;
+        const gx = cx + (p.x - cx) * k, gz = cz + (p.z - cz) * k;
+        need = Math.max(need, game.field.sample(gx, gz) + 7 - k * 4);
+      }
+      for (let i = 0; i < 12; i++) {
+        const k = (i / 12) * Math.PI * 2;
+        need = Math.max(need, game.field.sample(cx + Math.cos(k) * 10, cz + Math.sin(k) * 10) + 5);
+      }
+    } else if (!o.top) {
+      need = p.y + 2;
+    }
+    window.__magic.camAt(cx, need, cz, p.x, p.y + (o.look || 0), p.z);
+    window.__magic.hidePlayer(true);
+    if (game.updateRegion) game.updateRegion(1);
+    window.__magic.runFrames(3);
+    // the place-card's veils are DOM: a still wants the land under them, not the fade
+    document.body.className = '';
+    for (const id of ['letterTop', 'letterBottom', 'cineCaption', 'cineHint']) {
+      const el = document.getElementById(id); if (el) el.style.display = 'none';
+    }
+    for (const id of ['flash', 'caveVeil', 'downVeil', 'raidVeil', 'storm', 'dmgVignette']) {
+      const el = document.getElementById(id); if (el) el.style.opacity = '0';
+    }
+    if (game.cinematic && game.cinematic.active) game.cinematic.end();
+    window.__magic.drawOnce();
+    return { beast: id, cam: [+cx.toFixed(1), +need.toFixed(1), +cz.toFixed(1)], target: p.toArray().map((v) => +v.toFixed(1)) };
+  },
+  // stand the keeper in the beast's land and turn his own eyes on it
+  beastView: (id, dist = 40, o = {}) => {
+    const b = game.beasts && game.beasts.get(id);
+    if (!b) return null;
+    if (id === 'lizard' && game.cave) game.cave.inside = true;
+    // stand near the beast's ground first, or distance culling keeps it asleep
+    const anch = b.meta;
+    game.player.pos.set(anch.x + 24, (id === 'lizard' ? 60 : game.field.sample(anch.x + 24, anch.z + 18)) + 0.1, anch.z + 18);
+    game.player.vel.set(0, 0, 0);
+    // let the beast take its place (the lizard exists only inside the rock)
+    for (let i = 0; i < 8; i++) game.beasts.update(1 / 60, { active: true, playerPos: game.player.pos });
+    const p = b.pos.clone();
+    // a spot on the ground at `dist` from the beast, the clearest of twelve
+    let best = null;
+    for (let k = 0; k < 12; k++) {
+      const a = (o.ang === undefined ? 0.6 : o.ang) + (k / 12) * Math.PI * 2;
+      const x = p.x + Math.cos(a) * dist, z = p.z + Math.sin(a) * dist;
+      const gy = id === 'lizard' ? p.y - 3 : game.field.sample(x, z);
+      const dx = p.x - x, dz = p.z - z;
+      let block = 0;
+      if (id !== 'lizard') {
+        for (let i = 1; i < 12; i++) {
+          const k2 = i / 12;
+          const px = x + dx * k2, pz = z + dz * k2, py = gy + 1.6 + (p.y - gy - 1.6) * k2;
+          if (game.field.sample(px, pz) > py + 0.5) block += 100;
+        }
+      }
+      let score = Math.abs(gy - p.y) * 0.35 + block;
+      if (id === 'serpent' && Math.abs(gy) > 8) score += 400;
+      if (id !== 'lizard' && gy > p.y + 12) score += 200;
+      if (!best || score < best.score) best = { x, z, gy, score };
+    }
+    if (!best) return null;
+    game.player.pos.set(best.x, best.gy + 0.1, best.z);
+    game.player.vel.set(0, 0, 0);
+    window.__magic.camFree();
+    window.__magic.hidePlayer(false);
+    const idle = { move: { x: 0, z: 0 }, sprint: false, jumpHeld: false, jumpPressed: false, lookDelta: new window.__magic.THREE.Vector2(), looking: false };
+    for (let pass = 0; pass < 4; pass++) {
+      const dx = p.x - game.player.pos.x, dz = p.z - game.player.pos.z;
+      const dh = Math.hypot(dx, dz) || 1;
+      const dy = p.y - (game.player.pos.y + 1.5);
+      game.camRig.yaw = Math.atan2(-dx, -dz);
+      game.camRig.pitch = clamp(-Math.atan2(dy, dh), -0.95, 1.2);
+      for (let i = 0; i < 10; i++) {
+        game.camRig.update(1 / 60, game.player, idle);
+        game.bow.update(1 / 60, { active: true, aimHeld: false });
+      }
+    }
+    // the body follows the jump, then the frame path settles the world
+    game.player.update(1 / 60, idle, game.camRig);
+    window.__magic.runFrames(o.frames || 20);
+    // a first arrival opens its place-card: a still wants the land, not the fade
+    if (game.cinematic && game.cinematic.active) game.cinematic.skip();
+    window.__magic.runFrames(8);
+    return { beast: id, pos: p.toArray().map((v) => +v.toFixed(1)), player: game.player.pos.toArray().map((v) => +v.toFixed(1)), dist: +Math.hypot(game.player.pos.x - p.x, game.player.pos.z - p.z).toFixed(1) };
+  },
+  // a composed still of one beast: the camera off its shoulder, looking in
+  beastShot: (id, o = {}) => {
+    const b = game.beasts && game.beasts.get(id);
+    if (!b) return null;
+    if (id === 'lizard' && game.cave && !game.cave.inside) { game.cave.inside = true; game.cave.darkness = 1; }
+    const anchor = id === 'lizard' && game.cave ? null : null;
+    // stand the keeper in that land so the beast is on stage, then let it move
+    const base = id === 'lizard' ? { x: -345, z: -352 } : { x: b.pos.x, z: b.pos.z };
+    game.player.pos.set(base.x, (id === 'lizard' ? 60 : game.field.sample(base.x, base.z)) + 0.1, base.z);
+    game.player.vel.set(0, 0, 0);
+    window.__magic.runFrames(o.frames || 80);
+    const p = b.pos.clone();
+    const ang = o.ang === undefined ? -0.9 : o.ang;
+    const dist = o.dist || 62;
+    const cx = p.x + Math.cos(ang) * dist, cz = p.z + Math.sin(ang) * dist;
+    let cy = p.y + (o.h || 0);
+    if (id !== 'lizard') cy = Math.max(cy, game.field.sample(cx, cz) + 4);
+    window.__magic.hidePlayer(true);
+    window.__magic.camAt(cx, cy, cz, p.x, p.y + (o.look || 0), p.z);
+    window.__magic.drawOnce();
+    return { beast: id, pos: p.toArray().map((v) => +v.toFixed(1)), cam: [+cx.toFixed(1), +cy.toFixed(1), +cz.toFixed(1)] };
   },
   discover: (id) => game.cinematic.playDiscovery(id),
   view: (v) => game.setView(v),

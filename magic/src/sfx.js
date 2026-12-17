@@ -217,4 +217,74 @@ export const sfx = {
       noise(6200, 5.0, 0.035 * g, 0.003, 0.20);
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- the bow
+  // the bow comes off the shoulder: a creak of oiled wood and a light ring
+  bowReady() {
+    try {
+      noise(760, 2.4, 0.05, 0.006, 0.10);
+      tone(392, 523, 0.05, 0.01, 0.24, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // the string drawn past the ear
+  bowDraw(power = 1) {
+    try {
+      noise(1400 + Math.random() * 600, 4.0, 0.030 * power, 0.02, 0.22);
+      tone(196, 246, 0.020 * power, 0.05, 0.30, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // loosed: the string snaps and the shaft hisses away
+  bowShot() {
+    try {
+      noise(2600, 1.6, 0.13, 0.002, 0.09);
+      tone(880, 300, 0.06, 0.002, 0.12, 'triangle');
+      noise(1200, 2.2, 0.05, 0.01, 0.28);
+    } catch (e) { /* ignore */ }
+  },
+  // the arrow takes wood, stone or hide: a flat knock with a little body
+  arrowHit(kind = 'wood') {
+    try {
+      const f = kind === 'stone' ? 1500 : 780;
+      noise(f + Math.random() * 400, 2.6, 0.16, 0.002, 0.09);
+      tone(kind === 'stone' ? 240 : 150, 70, 0.14, 0.003, 0.13, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  // a hidden gem broken open: glass, then a chord of seven notes over it
+  relicBreak() {
+    try {
+      noise(3400 + Math.random() * 1200, 4.5, 0.16, 0.002, 0.08);
+      tone(340, 160, 0.14, 0.003, 0.16, 'triangle');
+      const notes = [523, 659, 784, 1047, 1319];
+      notes.forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.5, 0.075, 0.01, 0.9, 'sine'); } catch (e) { /* ignore */ }
+      }, 60 + i * 70));
+    } catch (e) { /* ignore */ }
+  },
+  // the beast whose land it was: each has its own throat
+  beastCall(kind = 'ent', near = 1) {
+    try {
+      const g = Math.max(0.15, Math.min(1, near));
+      if (kind === 'ent') {
+        tone(58, 41, 0.28 * g, 0.16, 1.5, 'sawtooth');
+        noise(180, 0.7, 0.10 * g, 0.20, 1.3);
+      } else if (kind === 'whale') {
+        tone(148, 112, 0.10 * g, 0.35, 2.2, 'sine');
+        tone(222, 168, 0.06 * g, 0.40, 2.0, 'sine');
+      } else if (kind === 'bird') {
+        tone(1240, 1760, 0.06 * g, 0.02, 0.5, 'sine');
+        setTimeout(() => { try { tone(1568, 2093, 0.05 * g, 0.02, 0.45, 'sine'); } catch (e) { /* ignore */ } }, 140);
+      } else if (kind === 'dragon') {
+        tone(96, 52, 0.26 * g, 0.10, 1.4, 'sawtooth');
+        noise(420, 0.8, 0.12 * g, 0.14, 1.2);
+      } else if (kind === 'crab') {
+        noise(260, 0.9, 0.16 * g, 0.06, 0.8);
+        tone(84, 60, 0.20 * g, 0.06, 0.9, 'square');
+      } else if (kind === 'lizard') {
+        noise(3600, 3.0, 0.07 * g, 0.04, 0.5);
+        tone(880, 1320, 0.03 * g, 0.03, 0.35, 'sine');
+      } else if (kind === 'serpent') {
+        tone(196, 98, 0.12 * g, 0.30, 1.7, 'sine');
+        noise(700, 1.2, 0.06 * g, 0.25, 1.4);
+      }
+    } catch (e) { /* ignore */ }
+  },
 };

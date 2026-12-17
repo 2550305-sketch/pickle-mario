@@ -76,6 +76,9 @@ export class UI {
       regionTrait: document.getElementById('regionTrait'),
       flash: document.getElementById('flash'),
       questBtn: document.getElementById('questBtn'),
+      relicBtn: document.getElementById('relicBtn'),
+      relicCount: document.getElementById('relicCount'),
+      btnBow: document.getElementById('btnBow'),
       questScreen: document.getElementById('questScreen'),
       questCard: document.getElementById('questCard'),
       questTitle: document.getElementById('questTitle'),
@@ -160,6 +163,16 @@ export class UI {
       });
     }
     if (e.questBtn) e.questBtn.addEventListener('click', () => this.toggleQuests());
+    if (e.relicBtn) e.relicBtn.addEventListener('click', () => {
+      this.questTab = 'relics';
+      this.openQuests();
+    });
+    if (e.btnBow) e.btnBow.addEventListener('click', () => { if (this.onBow) this.onBow(); });
+    if (e.questDetail) e.questDetail.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-craft]');
+      if (!b || b.disabled) return;
+      if (this.onCraft) this.onCraft(b.dataset.craft);
+    });
     if (e.questClose) e.questClose.addEventListener('click', () => this.closeQuests());
     if (e.questTabs) e.questTabs.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
@@ -308,6 +321,8 @@ export class UI {
     this.applyTracker(this.questSnap);
     this.applyGlideSlot();
     this.refreshTouchLabels();
+    if (this.bowOn !== undefined) this.setBowState(this.bowOn);
+    if (this.el.relicBtn) this.el.relicBtn.title = `${t('relic.title')} (J)`;
     this.applyPrologueLabels();
     this.applySettingsLabels();
     // the talk window's own words
@@ -548,9 +563,13 @@ export class UI {
     this.applyLocaleLabels();
     const tab = this.questTab;
     [...e.questTabs.children].forEach((b) => {
-      b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main') : t('quest.tab.sub');
+      b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main')
+        : b.dataset.tab === 'sub' ? t('quest.tab.sub') : t('quest.tab.relics');
       b.classList.toggle('on', b.dataset.tab === tab);
     });
+    if (tab === 'relics') { this.renderRelics(); return; }
+    e.questList.classList.remove('off');
+    e.questDetail.classList.remove('relics');
     const items = snap ? (tab === 'main' ? snap.main : snap.subs) : [];
     e.questList.innerHTML = '';
     if (!items.length) {
@@ -619,6 +638,69 @@ export class UI {
       html += `</div>`;
     }
     d.innerHTML = html;
+  }
+
+  // ------------------------------------------------------- the seven relics
+  // the badge and the journal page: what the seven beasts' shards have become
+  setRelics(snap) {
+    this.relicSnap = snap;
+    const e = this.el;
+    if (e.relicCount && snap) {
+      e.relicCount.textContent = `${snap.claimed}/${snap.total}`;
+      if (e.relicBtn) e.relicBtn.classList.toggle('full', snap.fragments >= 7 - (snap.spent || 0));
+    }
+    if (this.questsOpen && this.questTab === 'relics') this.renderRelics();
+  }
+
+  relicSlot(it) {
+    const r = it.id;
+    const found = it.found;
+    return `<div class="relicSlot${found ? ' found' : ''}">
+      <span class="rim">${found ? '◈' : '◇'}</span>
+      <span class="st">${found ? t('relic.state.claimed') : t('relic.state.hidden')}</span>
+      <span class="nm">${t(`relic.${r}.name`)}</span>
+      <span class="rg">${t(`beast.${r}.name`)} · ${t(`relic.${r}.where`)}</span>
+    </div>`;
+  }
+
+  craftNeed(kind, snap, mats) {
+    const w = kind === 'weapon';
+    const r = w ? { need: 3, iron: 12, crystal: 6 } : { need: 4, frost: 12, sun: 6 };
+    const frags = snap.fragments;
+    const mark = (have, need) => `<span class="${have >= need ? 'ok' : 'no'}">${have}/${need}</span>`;
+    const lines = [`${t('relic.craft.fragments')} ${mark(frags, r.need)}`];
+    if (w) lines.push(`${t('relic.craft.iron')} ${mark(mats.iron || 0, r.iron)} · ${t('relic.craft.crystal')} ${mark(mats.crystal || 0, r.crystal)}`);
+    else lines.push(`${t('relic.craft.frost')} ${mark(mats.frost || 0, r.frost)} · ${t('relic.craft.sun')} ${mark(mats.sun || 0, r.sun)}`);
+    return lines.join('<br>');
+  }
+
+  renderRelics() {
+    const snap = this.relicSnap;
+    const e = this.el;
+    if (!e.questDetail) return;
+    e.questList.classList.add('off');
+    e.questDetail.classList.add('relics');
+    const mats = (this.relicMats && this.relicMats()) || { iron: 0, crystal: 0, frost: 0, sun: 0 };
+    const s = snap || { claimed: 0, total: 7, fragments: 0, crafted: {}, items: [] };
+    const items = s.items && s.items.length ? s.items : [];
+    let html = `<div class="relicHead"><h3>${t('relic.title')}</h3><span class="relicCount">${t('relic.count', { n: s.claimed, total: s.total })} · ${t('relic.fragments', { n: s.fragments })}</span></div>`;
+    html += `<div class="sum">${t('relic.intro')}</div>`;
+    html += `<div class="relicGrid">`;
+    for (const it of items) html += this.relicSlot(it);
+    if (!items.length) html += `<div class="qEmpty">${t('relic.empty')}</div>`;
+    html += `</div>`;
+    const canW = s.fragments >= 3 && (mats.iron || 0) >= 12 && (mats.crystal || 0) >= 6;
+    const canA = s.fragments >= 4 && (mats.frost || 0) >= 12 && (mats.sun || 0) >= 6;
+    html += `<div class="craftRow">`;
+    html += `<div class="craftBox${s.crafted.weapon ? ' done' : ''}"><b>${t('relic.weapon.name')}</b>
+      <div class="need">${s.crafted.weapon ? t('relic.craft.done') : this.craftNeed('weapon', s, mats)}</div>
+      <button type="button" data-craft="weapon" ${s.crafted.weapon || !canW ? 'disabled' : ''}>${s.crafted.weapon ? t('relic.craft.forged') : t('relic.craft.button')}</button></div>`;
+    html += `<div class="craftBox${s.crafted.armor ? ' done' : ''}"><b>${t('relic.armor.name')}</b>
+      <div class="need">${s.crafted.armor ? t('relic.craft.done') : this.craftNeed('armor', s, mats)}</div>
+      <button type="button" data-craft="armor" ${s.crafted.armor || !canA ? 'disabled' : ''}>${s.crafted.armor ? t('relic.craft.forged') : t('relic.craft.button')}</button></div>`;
+    html += `</div>`;
+    html += `<div class="sum" style="margin-top:14px;font-size:12px;color:#8d8172">${t('relic.craft.note')}</div>`;
+    e.questDetail.innerHTML = html;
   }
 
   // the small always-on tracker on the right of the HUD
@@ -726,8 +808,27 @@ export class UI {
     set(this.el.btnMeteor, 'touch.meteor');
     set(this.el.btnSlide, 'touch.slide');
     set(this.el.btnTalk, 'touch.talk');
+    set(this.el.btnBow, 'touch.bow');
+    if (this.bowOn) set(this.el.btnFire, 'touch.shoot');
     if (this.viewModeLabel) this.setViewLabel(this.viewModeLabel);
     this.setLock(this.lockState || false);
+  }
+
+  // the bow takes the place of the spell in the hand: the fire button looses it
+  setBowState(on) {
+    this.bowOn = !!on;
+    const e = this.el;
+    if (e.btnBow) e.btnBow.classList.toggle('on', !!on);
+    if (e.btnFire) {
+      const s = e.btnFire.querySelector('span:last-child');
+      if (s) s.textContent = t(on ? 'touch.shoot' : 'touch.fire');
+      const ic = e.btnFire.querySelector('.ic');
+      if (ic) ic.textContent = on ? '🏹' : '🔥';
+    }
+    if (e.btnBow) {
+      const s = e.btnBow.querySelector('span:last-child');
+      if (s) s.textContent = t(on ? 'touch.bow.on' : 'touch.bow');
+    }
   }
 
   setTouchMode(on) {

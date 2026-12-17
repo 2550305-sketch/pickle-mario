@@ -133,6 +133,9 @@ export class WorldMap {
   setQuests(quests) { this.quests = quests; }
 
   setCamps(camps) { this.camps = camps || []; }
+  // the seven beasts' grounds and the seven hidden gems: the sheet keeps them
+  setBeasts(list) { this.beasts = list || null; }
+  setRelics(snap) { this.relics = snap || null; }
 
   // ------------------------------------------------------------------- base
   buildBase() {
@@ -669,6 +672,18 @@ export class WorldMap {
       sub = t(`marker.${item.key}.sub`);
       const d = this.distTo(item.x, item.z);
       meta = d === null ? '' : t('map.info.near', { dist: d });
+    } else if (item.kind === 'relic') {
+      title = t(`relic.${item.id}.name`);
+      sub = t(`relic.${item.id}.where`);
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+      const found = this.relics && this.relics.items ? this.relics.items.find((x) => x.id === item.id) : null;
+      if (found) meta += ` · ${t(found.found ? 'relic.state.claimed' : 'relic.state.hidden')}`;
+    } else if (item.kind === 'beast') {
+      title = t(`beast.${item.id}.name`);
+      sub = t(`beast.${item.id}.lair`);
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
     } else if (item.kind === 'quest') {
       title = item.title;
       sub = item.body;
@@ -919,8 +934,71 @@ export class WorldMap {
       ctx.restore();
     }
 
-    // quest marks, and the list of what can be hovered or tapped
     this.marks = [];
+    // the seven beasts' grounds: a faint ring where each keeps, and the small
+    // mark of the land's hidden gem — filled when it is still in the rock,
+    // hollow once it has been claimed
+    if (!this.inset) {
+      if (this.beasts) {
+        for (const id of Object.keys(this.beasts)) {
+          const b = this.beasts[id];
+          if (!this.isExplored(b.x, b.z)) continue;
+          const [px, py] = toC(b.x, b.z);
+          const rr = (b.r / WORLD.size) * v.size;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.strokeStyle = 'rgba(74,52,28,0.22)';
+          ctx.lineWidth = 1.1 * D;
+          ctx.setLineDash([4 * D, 5 * D]);
+          ctx.beginPath(); ctx.arc(0, 0, Math.max(14 * D, rr), 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          // a claw-and-wing mark, small enough to sit under the place names
+          ctx.strokeStyle = 'rgba(62,42,22,0.62)';
+          ctx.fillStyle = 'rgba(62,42,22,0.55)';
+          ctx.lineWidth = 1.2 * D;
+          ctx.beginPath();
+          ctx.moveTo(-5 * D, 3 * D); ctx.quadraticCurveTo(0, -6 * D, 5 * D, 3 * D);
+          ctx.moveTo(-3 * D, 3 * D); ctx.lineTo(-3 * D, 6 * D);
+          ctx.moveTo(0, 3 * D); ctx.lineTo(0, 7 * D);
+          ctx.moveTo(3 * D, 3 * D); ctx.lineTo(3 * D, 6 * D);
+          ctx.stroke();
+          this.marks.push({ kind: 'beast', id, x: b.x, z: b.z });
+          if (this.zoom >= 1.5) {
+            ctx.font = font(9.5, 600);
+            ctx.textAlign = 'center';
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = 'rgba(46,30,12,0.92)';
+            ctx.fillText(t(`beast.${id}.name`), 0, -12 * D);
+            ctx.globalAlpha = 1;
+          }
+          ctx.restore();
+        }
+      }
+      if (this.relics && this.relics.items) {
+        for (const it of this.relics.items) {
+          if (!this.isExplored(it.pos[0], it.pos[2])) continue;
+          const [px, py] = toC(it.pos[0], it.pos[2]);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.beginPath();
+          ctx.moveTo(0, -5.6 * D); ctx.lineTo(4.2 * D, 0); ctx.lineTo(0, 5.6 * D); ctx.lineTo(-4.2 * D, 0); ctx.closePath();
+          ctx.lineWidth = 1.5 * D;
+          if (it.found) {
+            ctx.strokeStyle = 'rgba(112,86,50,0.75)';
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(198,146,54,0.92)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(58,36,12,0.85)';
+            ctx.stroke();
+          }
+          ctx.restore();
+          this.marks.push({ kind: 'relic', id: it.id, x: it.pos[0], z: it.pos[2] });
+        }
+      }
+    }
+
+    // quest marks, in the same list of what can be hovered or tapped
     if (this.quests && !this.inset) {
       const snap = this.quests.snapshot();
       const now = performance.now();
@@ -1155,6 +1233,8 @@ export class WorldMap {
       { label: t('map.legend.sign'), kind: 'sign' },
       { label: t('map.legend.place'), kind: 'place' },
       { label: t('map.legend.camp'), kind: 'camp' },
+      { label: t('map.legend.beast'), kind: 'beast' },
+      { label: t('map.legend.relic'), kind: 'relic' },
       { label: '◆ ' + t('quest.main'), kind: 'text' },
       { label: '◇ ' + t('quest.sub'), kind: 'text' },
       { label: t('map.legend.fog'), kind: 'fog' },
@@ -1220,6 +1300,23 @@ export class WorldMap {
           ctx.strokeStyle = 'rgba(52,30,22,0.95)'; ctx.fillStyle = 'rgba(52,30,22,0.9)';
           ctx.lineWidth = 1.5 * D;
           ctx.beginPath(); ctx.moveTo(bx + 8 * D, by - 6 * D); ctx.lineTo(bx + 14 * D, by + 3 * D); ctx.lineTo(bx + 2 * D, by + 3 * D); ctx.closePath(); ctx.fill();
+        } else if (e.kind === 'beast') {
+          ctx.strokeStyle = 'rgba(62,42,22,0.85)';
+          ctx.lineWidth = 1.5 * D;
+          ctx.beginPath();
+          ctx.moveTo(bx + 2 * D, by + 2 * D); ctx.quadraticCurveTo(bx + 9 * D, by - 6 * D, bx + 16 * D, by + 2 * D);
+          ctx.moveTo(bx + 5 * D, by + 2 * D); ctx.lineTo(bx + 5 * D, by + 5 * D);
+          ctx.moveTo(bx + 9 * D, by + 2 * D); ctx.lineTo(bx + 9 * D, by + 6 * D);
+          ctx.moveTo(bx + 13 * D, by + 2 * D); ctx.lineTo(bx + 13 * D, by + 5 * D);
+          ctx.stroke();
+        } else if (e.kind === 'relic') {
+          ctx.beginPath();
+          ctx.moveTo(bx + 9 * D, by - 6 * D); ctx.lineTo(bx + 14 * D, by); ctx.lineTo(bx + 9 * D, by + 6 * D); ctx.lineTo(bx + 4 * D, by); ctx.closePath();
+          ctx.fillStyle = 'rgba(198,146,54,0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(58,36,12,0.85)';
+          ctx.lineWidth = 1.2 * D;
+          ctx.stroke();
         } else if (e.kind === 'fog') {
           ctx.fillStyle = 'rgba(26,20,14,0.92)';
           ctx.fillRect(bx, by - 5 * D, 18 * D, 10 * D);

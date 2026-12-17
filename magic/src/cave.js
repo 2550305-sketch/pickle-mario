@@ -969,6 +969,12 @@ export class CrystalCavern {
     if (game && this.transition) this._stepTransition(dt, game);
 
     const q = playerPos ? this.nearest(playerPos.x, playerPos.z) : null;
+    // a keeper who leaves the rock by other means (a fall, a dream, a respawn at
+    // the camp) must not keep the cavern's dark and its camera clamp with him
+    if (this.inside && !this.transition && q && q.dist > 26) {
+      this.inside = false;
+      this.echo = 0;
+    }
     const here = this.inside ? 1 : 0;
     this.state.here = here;
 

@@ -15,6 +15,9 @@ export class Input {
     this.lockPressed = false;
     this.slidePressed = false;
     this.mapPressed = false;
+    this.weaponPressed = false;
+    this.bowPressed = false;
+    this.aimHeld = false;
     this.lookSensitivity = 1;
     this.looking = false;
     this.keys = new Set();
@@ -70,6 +73,8 @@ export class Input {
     if (down && (k === 'KeyV')) this.viewPressed = true;
     if (down && (k === 'KeyC')) this.slidePressed = true;
     if (down && (k === 'KeyM')) this.mapPressed = true;
+    // T draws the bow and stows it again; the right button holds the aim
+    if (down && (k === 'KeyT')) this.weaponPressed = true;
     this.updateMoveFromKeys();
   }
 
@@ -111,7 +116,7 @@ export class Input {
     }
     // the middle button is the shift-lock key: no autoscroll, no paste
     if (e.button === 1) { this.lockPressed = true; e.preventDefault(); e.stopPropagation(); }
-    if (e.button === 2) this.meteorPressed = true;
+    if (e.button === 2) { this.aimHeld = true; this.meteorPressed = true; }
   }
 
   onPointerMove(e) {
@@ -163,6 +168,7 @@ export class Input {
       if (e.pointerId === this.lookTouch.id) { this.lookTouch.id = null; this.looking = false; }
       return;
     }
+    if (e.button === 2) this.aimHeld = false;
     if (this.dragLook && e.pointerId === this.dragLook.id) {
       if (this.dragLook.moved < 6 && e.button === 0) this.firePressed = true;
       this.dragLook = null;
@@ -176,10 +182,13 @@ export class Input {
     if (action === 'view') this.viewPressed = true;
     if (action === 'lock') this.lockPressed = true;
     if (action === 'slide') this.slidePressed = true;
+    if (action === 'bow') this.bowPressed = true;
+    if (action === 'aim') this.aimHeld = true;
   }
 
   release(action) {
     if (action === 'jump') this.jumpHeld = false;
+    if (action === 'aim') this.aimHeld = false;
   }
 
   endFrame() {
@@ -190,6 +199,8 @@ export class Input {
     this.lockPressed = false;
     this.slidePressed = false;
     this.mapPressed = false;
+    this.weaponPressed = false;
+    this.bowPressed = false;
     this.lookSensitivity = 1;
   }
 }

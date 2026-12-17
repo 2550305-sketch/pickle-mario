@@ -541,6 +541,60 @@
   .qDetail .heroTag{display:inline-block;margin:8px 0 2px;padding:3px 9px;border:1px solid rgba(201,163,92,.3);
     font-size:10.5px;letter-spacing:.12em;color:#e2c68e;}
 
+
+  /* ---- the seven beasts' shards: a HUD badge, a bow button, a bow reticle */
+  #relicBtn{font-size:11px;gap:4px;min-width:56px;}
+  #relicBtn .rb{color:var(--gold-bright);font-size:13px;}
+  #relicBtn b{font-size:10.5px;letter-spacing:.04em;color:#d8c49a;font-weight:600;}
+  #relicBtn.full{border-color:rgba(240,210,150,.75);box-shadow:0 0 16px rgba(240,190,110,.28);}
+  #btnBow{right:calc(92px + var(--sr));bottom:calc(264px + var(--sb));width:60px;height:60px;font-size:10.5px;}
+  #btnBow.on{border-color:rgba(255,214,150,.9);box-shadow:0 0 22px rgba(255,170,80,.45);}
+  #bowReticle{position:fixed;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;z-index:14;pointer-events:none;
+    transition:opacity .18s ease;}
+  #bowReticle.hidden{display:none;}
+  #bowReticle i{position:absolute;background:rgba(255,236,206,.9);box-shadow:0 0 6px rgba(0,0,0,.55);}
+  #bowReticle .d{left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;}
+  #bowReticle .t{left:50%;top:0;width:1.5px;height:9px;margin-left:-.75px;}
+  #bowReticle .b{left:50%;bottom:0;width:1.5px;height:9px;margin-left:-.75px;}
+  #bowReticle .l{top:50%;left:0;height:1.5px;width:9px;margin-top:-.75px;}
+  #bowReticle .r{top:50%;right:0;height:1.5px;width:9px;margin-top:-.75px;}
+  #bowReticle .r{border-color:transparent;}
+  #bowReticle::after{content:"";position:absolute;inset:13px;border:1px solid rgba(255,226,186,.35);border-radius:50%;}
+  #bowReticle.hit::after{border-color:rgba(255,214,150,.95);box-shadow:0 0 12px rgba(255,190,110,.55);}
+  @media (max-height:560px){
+    #btnBow{right:calc(196px + var(--sr));bottom:calc(96px + var(--sb));width:50px;height:50px;font-size:9.5px;}
+    #relicBtn{min-width:48px;font-size:10px;}
+  }
+  /* ---- the relic page of the journal */
+  .qList.off{display:none;}
+  .qDetail.relics{flex:1;width:100%;}
+  .relicHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px;}
+  .relicHead h3{margin:0;}
+  .relicCount{font-size:11px;letter-spacing:.14em;color:var(--gold);}
+  .relicGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 18px;}
+  .relicSlot{position:relative;padding:10px 11px 9px;border:1px solid rgba(201,163,92,.24);
+    background:linear-gradient(180deg, rgba(40,32,23,.72), rgba(18,16,16,.72));}
+  .relicSlot .rim{font-size:18px;line-height:1;color:#6d6252;}
+  .relicSlot .nm{display:block;margin-top:6px;font-size:12.5px;letter-spacing:.02em;color:#b6a992;}
+  .relicSlot .rg{display:block;margin-top:2px;font-size:10px;letter-spacing:.08em;color:#7e7264;}
+  .relicSlot .st{position:absolute;right:9px;top:9px;font-size:9.5px;letter-spacing:.10em;color:#8d8172;}
+  .relicSlot.found{border-color:rgba(240,206,140,.66);box-shadow:inset 0 0 26px rgba(220,170,90,.14);}
+  .relicSlot.found .rim{color:var(--gold-bright);text-shadow:0 0 10px rgba(255,196,110,.7);}
+  .relicSlot.found .nm{color:#f0dfbd;}
+  .relicSlot.found .st{color:#9fd6a6;}
+  .relicSlot.found .rg{color:#a99a80;}
+  .craftRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;}
+  .craftBox{flex:1 1 250px;padding:11px 13px;border:1px solid rgba(201,163,92,.22);background:rgba(20,17,15,.6);}
+  .craftBox b{display:block;font-size:13px;color:#efdcb8;letter-spacing:.03em;}
+  .craftBox .need{margin-top:6px;font-size:11.5px;line-height:1.7;color:#a99a84;}
+  .craftBox .need .ok{color:#9fd6a6;}
+  .craftBox .need .no{color:#c98c78;}
+  .craftBox button{margin-top:9px;padding:7px 13px;background:rgba(201,163,92,.12);border:1px solid rgba(201,163,92,.45);
+    color:#f0dcb2;font-family:inherit;font-size:11.5px;letter-spacing:.10em;cursor:pointer;}
+  .craftBox button:disabled{opacity:.38;cursor:default;}
+  .craftBox.done{border-color:rgba(159,214,166,.5);}
+  .craftBox.done .need{color:#9fd6a6;}
+
   /* quest tracker */
   #tracker{position:absolute;right:calc(18px + var(--sr));top:41%;width:236px;padding:9px 12px;
     border-left:2px solid rgba(201,163,92,.55);pointer-events:none;
@@ -678,6 +732,7 @@
       </div>
     </div>
     <div id="topRight">
+      <div class="gear panel" id="relicBtn" title="신수 유물 (J)"><span class="rb">◈</span><b id="relicCount">0/7</b></div>
       <div class="gear panel" id="questBtn" title="임무 (J)">❖</div>
       <div class="gear panel" id="mapBtn" title="지도 (M)">🗺</div>
       <div class="gear panel" id="settingsBtn" title="설정">⚙</div>
@@ -717,6 +772,7 @@
   <div class="tbtn" id="btnFire"><span class="ic">🔥</span><span>화염구</span></div>
   <div class="tbtn" id="btnMeteor"><span class="ic">☄</span><span>메테오</span></div>
   <div class="tbtn" id="btnSlide"><span class="ic">⤵</span><span>슬라이드</span></div>
+  <div class="tbtn" id="btnBow"><span class="ic">🏹</span><span>활</span></div>
   <div class="tbtn hidden" id="btnTalk"><span class="ic">✧</span><span>대화</span></div>
   <div class="tbtn" id="btnView"><span class="ic">◉</span><span>시점</span></div>
   <div class="tbtn" id="btnLock"><span class="ic">⊹</span><span>고정</span></div>
@@ -730,6 +786,7 @@
 <div id="dmgVignette"></div>
 <div id="hurtDir"><i></i></div>
 <div id="reticle"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+<div id="bowReticle" class="hidden"><i class="r"></i><i class="d"></i><i class="t"></i><i class="b"></i><i class="l"></i></div>
 <div id="downVeil"></div>
 
 <div id="settings" class="hidden">
@@ -818,6 +875,7 @@
     <div class="qTabs" id="questTabs">
       <button data-tab="main" class="on">주 미션</button>
       <button data-tab="sub">서브 미션</button>
+      <button data-tab="relics">신수 유물</button>
     </div>
     <div class="qBody">
       <div class="qList" id="questList"></div>
