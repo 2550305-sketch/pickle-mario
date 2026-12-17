@@ -4108,7 +4108,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <button class="lbTab on" type="button" data-board="story">스토리</button>
         <button class="lbTab" type="button" data-board="level">레벨</button>
         <button class="lbTab" type="button" data-board="kills">처치 수</button>
-        <button class="lbTab" type="button" data-board="train">훈련·돌파</button>
+        <button class="lbTab" type="button" data-board="train">한돌</button>
       </div>
       <div class="lbList" id="lbList"></div>
       <div class="lbMyRow" id="lbMyRow"></div>
@@ -13626,6 +13626,47 @@ function applyUltraTrim23(on) {
   });
   return true;
 }
+/* v7.45 — 화질·저사양으로 화면에서 사라진 구조물의 충돌이 허공에 남는 '투명벽'을 막는다.
+   월드를 지을 때의 충돌 전체를 allColliders 에 보관해 두고, 지금 보이는 메쉬가 하나도 닿지 않는
+   충돌은 목록에서 빼 둔다. 화질을 다시 올리면 그대로 돌아온다.
+   (밟을 수 있는 발판·의도적으로 숨긴 충돌·회전 장벽·밟기 금지 면은 건드리지 않는다) */
+function syncMapColliders(W) {
+  if (!W || !W.group || !Array.isArray(W.colliders)) return 0;
+  if (!Array.isArray(W.allColliders)) W.allColliders = W.colliders.slice();
+  /* 전투 중에 새로 붙는 충돌(보스·등반 코스)은 그때그때 목록에 합쳐 둔다 */
+  for (let i = 0; i < W.colliders.length; i++) {
+    const c = W.colliders[i];
+    if (c && W.allColliders.indexOf(c) < 0) W.allColliders.push(c);
+  }
+  const boxes = [];
+  try { W.group.updateMatrixWorld(true); } catch (e) {}
+  W.group.traverse((o) => { if (o.isMesh && o.geometry && meshShown(o)) boxes.push(new THREE.Box3().setFromObject(o)); });
+  const keep = [];
+  let dropped = 0;
+  for (let i = 0; i < W.allColliders.length; i++) {
+    const c = W.allColliders[i];
+    if (!c) continue;
+    if (c.walkable || c.perchCap || c.keepHidden || c.noStand || c.dynamic) { keep.push(c); continue; }
+    let cover = false;
+    for (let k = 0; k < boxes.length; k++) {
+      const b = boxes[k];
+      const ox = Math.min(c.maxX, b.max.x) - Math.max(c.minX, b.min.x);
+      const oz = Math.min(c.maxZ, b.max.z) - Math.max(c.minZ, b.min.z);
+      const oy = Math.min(c.maxY, b.max.y) - Math.max(c.minY, b.min.y);
+      if (ox > 0.1 && oz > 0.1 && oy > 0.08) { cover = true; break; }
+    }
+    if (cover) keep.push(c); else dropped++;
+  }
+  /* 배열 자체는 그대로 두고 내용만 바꿈 — 월드를 지을 때 잡아 둔 참조(ctx.colliders 등)가 끊기지 않게 */
+  W.colliders.length = 0;
+  for (let i = 0; i < keep.length; i++) W.colliders.push(keep[i]);
+  if (Array.isArray(W.rayColliders)) W.rayColliders.length = 0;
+  else W.rayColliders = [];
+  const rayKeep = W.colliders.filter((c) => !c.noBullet).concat(W.rayOnly || []);
+  for (let i = 0; i < rayKeep.length; i++) W.rayColliders.push(rayKeep[i]);
+  W.collidersDropped = dropped;
+  return dropped;
+}
 function applyQuality(q) {
   currentQuality = QUALITY[q] ? q : 'high';
   SETTINGS.quality = currentQuality;
@@ -13646,6 +13687,8 @@ function applyQuality(q) {
   } catch (e) {}
   /* v7.36 — 숨긴 장식의 충돌 박스도 함께 끄고, 다시 켜면 원래대로 되돌린다 */
   try { syncDecorColliders(); } catch (e) {}
+  /* v7.45 — 화질·저사양에서 숨겨진 구조물의 충돌도 함께 걷는다(투명벽 방지) */
+  try { if (world) syncMapColliders(world); } catch (e) {}
   /* v7.21 — 초저사양: 재질·배경 단순화 (켜고 끌 때마다 원상복구 가능) */
   try { applyUltraLook(ultraOn()); } catch (e) {}
   /* v7.23 — 초저사양: 부유 파티클 숨기김·그림자 자동 생신 정지 */
@@ -15949,32 +15992,43 @@ function surfMat(kind, color, opts) {
     emissive: o.emissive === undefined ? 0x000000 : o.emissive, emissiveIntensity: o.ei === undefined ? 0 : o.ei
   });
 }
-/* v7.17 — 점프로 올라가면 근접 적이 닿지 못해 무적이 되는 높은 상자·기둥 위를 높이 차단 */
+/* v7.17 — 점프로 올라가면 근접 적이 닿지 못해 무적이 되는 높은 상자·기둥 위를 막는다.
+   v7.45 — 예전에는 상자 위에 2.1m 짜리 '보이지 않는 상자'를 세워 두었다. 그 탓에 상자를
+   뛰어넘을 때 허공에 부딪혀 막히는 투명벽이 생겼다(친구 제보). 이제는 상자·기둥의 윗면을
+   '밟을 수 없는 면(noStand)'으로만 표시한다 — 올라서면 미끄러져 내려오고, 허공에 벽이 생기지 않는다. */
 function capCheesePerches(colliders) {
-  const caps = [];
+  let n = 0;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
-    if (!c || c.walkable || c.perchCap) continue;
+    if (!c || c.walkable || c.noStand || c.keepHidden || c.perchCap) continue;
+    if (c.rotA !== undefined) continue;                    /* 회전 장벽(등반 코스)은 그대로 */
     if (c.minY > 0.02) continue;
     const top = c.maxY;
-    if (top < 1.15 || top > 3.4) continue;          /* 점프로 올라갈 수 있는 높이만 */
-    if (c.w * c.d > 42) continue;                    /* 넓은 구조물 제외 */
-    if (c.w < 0.5 || c.d < 0.5) continue;            /* 가는 기둥·다리 제외 */
-    caps.push({ minX: c.minX, maxX: c.maxX, minY: top - 0.02, maxY: top + 2.1, minZ: c.minZ, maxZ: c.maxZ,
-      cx: c.cx, cz: c.cz, w: c.w, h: 2.1, d: c.d, perchCap: true, noBullet: true });
+    if (top < 1.15 || top > 3.4) continue;                 /* 점프로 올라갈 수 있는 높이만 */
+    if (c.w * c.d > 42) continue;                          /* 넓은 구조물 제외 */
+    if (c.w < 0.5 || c.d < 0.5) continue;                  /* 가는 기둥·다리 제외 */
+    c.noStand = true;                                      /* v7.45 — 윗면만 밟지 못하게 */
+    c.cheeseTop = true;
+    n++;
   }
-  for (let i = 0; i < caps.length; i++) colliders.push(caps[i]);
-  return caps.length;
+  return n;
 }
-/* v7.17 — 시각적 장애물 없이 허공에만 남은 충돌 박스(투명 벽)를 전 맵에서 걷어낸다 */
+/* v7.17 — 시각적 장애물 없이 허공에만 남은 충돌 박스(투명 벽)를 전 맵에서 걷어낸다
+   v7.45 — 부모 그룹이 숨겨진 경우(저사양 장식·화질 단계)도 '안 보이는 것'으로 본다.
+            예전에는 메쉬 자신의 visible 만 보아서, 숨겨진 그룹 속 장애물의 충돌이 남았다. */
+function meshShown(o) {
+  let p = o;
+  while (p) { if (p.visible === false) return false; p = p.parent; }
+  return true;
+}
 function purgeInvisibleColliders(group, colliders) {
   const boxes = [];
   group.updateMatrixWorld(true);
-  group.traverse((o) => { if (o.isMesh && o.geometry && o.visible) boxes.push(new THREE.Box3().setFromObject(o)); });
+  group.traverse((o) => { if (o.isMesh && o.geometry && meshShown(o)) boxes.push(new THREE.Box3().setFromObject(o)); });
   let removed = 0;
   for (let i = colliders.length - 1; i >= 0; i--) {
     const c = colliders[i];
-    if (!c || c.walkable || c.perchCap || c.keepHidden) continue;
+    if (!c || c.walkable || c.perchCap || c.keepHidden || c.noStand) continue;
     let cover = 0;
     for (let k = 0; k < boxes.length; k++) {
       const b = boxes[k];
@@ -17756,7 +17810,7 @@ const FB = {
   open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true, tab: 'write',
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
-const FB_VER = 'v7.44';
+const FB_VER = 'v7.45';
 
 /* ---------------- 발판(3D) ---------------- */
 let feedbackBooth = null;
@@ -21745,6 +21799,17 @@ function buildDummy(d, parent) {
   dummyCol.dummyRef = dummy;
   TRAIN.dummies.push(dummy);
 }
+/* v7.45 — 더미가 쓰러지면 충돌 박스를 목록에서 빼고, 일어나면 다시 넣는다.
+   화면에서 사라진 더미 자리에 보이지 않는 벽이 남지 않게. */
+function dummyColliderSet(d, on) {
+  if (!d || !d.col) return false;
+  const cols = (LB && LB.W) ? LB.W.colliders : null;
+  if (!cols) return false;
+  const i = cols.indexOf(d.col);
+  if (on) { if (i < 0) cols.push(d.col); }
+  else if (i >= 0) cols.splice(i, 1);
+  return true;
+}
 
 /* ============================================================================
    v5 — 대기장 조립 · 연습장 사격 · 멀티 로비
@@ -21760,10 +21825,22 @@ const decoParent = () => (typeof LB !== 'undefined' && LB && LB.decor) ? LB.deco
 /* v7.36 — 장식 충돌도 같이 숨긴다: 화면에서 사라진 화분·벤치·소파에 보이지 않는 벽이 남지 않게.
    장식이 만든 충돌 박스는 decor 표시를 달아 두고, 저사양 모드에서 목록에서 빼 두었다가
    다시 켜면 그대로 되돌린다. */
-function addDecoCollider(x, z, w, h, d, y0) {
+function addDecoCollider(x, z, w, h, d, y0, rotY) {
   addCollider(LB.W.colliders, x, z, w, h, d, y0);
   const c = LB.W.colliders[LB.W.colliders.length - 1];
-  if (c) c.decor = true;
+  if (c) {
+    c.decor = true;
+    /* v7.45 — 회전한 가구(벤치·소파·진열장·무기 거치대)는 넓은 AABB 대신 실제 회전 박스로 막는다.
+       AABB 로 막으면 가구 모서리 바깥 허공에서 막히는 '투명벽'이 생겼다. */
+    const a = Number(rotY) || 0;
+    if (Math.abs(a) > 0.001) {
+      c.rotA = a; c.hw = w / 2; c.hd = d / 2;
+      /* 총알·밟기 판정은 회전 박스의 바깥 사각형(AABB)을 그대로 쓴다 */
+      const ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a));
+      const ax = (w * ca + d * sa) / 2, az = (w * sa + d * ca) / 2;
+      c.minX = x - ax; c.maxX = x + ax; c.minZ = z - az; c.maxZ = z + az;
+    }
+  }
   return c;
 }
 function syncDecorColliders() {
@@ -21819,7 +21896,7 @@ function decoBench(x, z, rotY) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.62), wood); seat.position.y = 0.48; g.add(seat);
   const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1), wood); back.position.set(0, 0.86, -0.28); g.add(back);
   [-0.85, 0.85].forEach((dx) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.5), metal); leg.position.set(dx, 0.24, 0); g.add(leg); });
-  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.2, Math.abs(Math.sin(rotY || 0)) * 2.2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
+  addDecoCollider(x, z, 2.2, 1.2, 0.62, 0, rotY || 0);
 }
 function decoLamp(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); decoParent().add(g);
@@ -21864,7 +21941,7 @@ function decoTrophyCase(x, z, rotY, color) {
   const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.05), MAT.glow(0xfff0cf, 0.85));
   lampBar.position.set(0, 2.12, 0.12); g.add(lampBar);
   const glow = glowSprite(color, 1.5, 0.16); glow.position.set(0, 1.25, -0.05); g.add(glow);
-  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.1 + Math.abs(Math.sin(rotY || 0)) * 0.6, 2.3, Math.abs(Math.sin(rotY || 0)) * 2.1 + Math.abs(Math.cos(rotY || 0)) * 0.6);
+  addDecoCollider(x, z, 2.1, 2.3, 0.6, 0, rotY || 0);
 }
 function decoSofa(x, z, rotY, color) {
   color = color || 0x38e8ff;
@@ -21880,7 +21957,7 @@ function decoSofa(x, z, rotY, color) {
   }
   const t = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 20), decoMat('tableTop', 0x3a4655, { metal: 0.5, rough: 0.4 }));
   t.position.set(0, 0.5, 1.2); g.add(t); const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 10), MAT.metal(0x2b3742, 0.6, 0.45)); tp.position.set(0, 0.25, 1.2); g.add(tp);
-  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2.7 + Math.abs(Math.sin(rotY || 0)) * 1.0, 1.5, Math.abs(Math.sin(rotY || 0)) * 2.7 + Math.abs(Math.cos(rotY || 0)) * 1.0);
+  addDecoCollider(x, z, 2.7, 1.5, 1.0, 0, rotY || 0);
 }
 function decoCrates(x, z, n, scale) {
   scale = scale || 1;
@@ -21891,7 +21968,8 @@ function decoCrates(x, z, n, scale) {
     const cr = boxMesh(s, s, s, mat);
     const ox = (i % 2) * (s * 0.85), oz = Math.floor(i / 2) * (s * 0.8);
     cr.position.set(x + ox, s / 2 + (i === 2 ? s : 0), z + oz); cr.rotation.y = (i % 3) * 0.3; decoParent().add(cr);
-    addDecoCollider(x + ox, z + oz, s, s, s);
+    /* v7.45 — 위에 포개 놓은 상자는 충돌도 그 높이에 둔다(바닥 밑에 남던 보이지 않는 벽 제거) */
+    addDecoCollider(x + ox, z + oz, s, s, s, i === 2 ? s : 0, cr.rotation.y);
   }
 }
 function decoWeaponStand(x, z, rotY, ids) {
@@ -21907,7 +21985,7 @@ function decoWeaponStand(x, z, rotY, ids) {
     g.add(m);
   });
   const glow = glowSprite(0xffcf5c, 1.5, 0.18); glow.position.set(0, 0.5, 0); g.add(glow);
-  addDecoCollider(x, z, Math.abs(Math.cos(rotY || 0)) * 2 + Math.abs(Math.sin(rotY || 0)) * 0.7, 1.0, Math.abs(Math.sin(rotY || 0)) * 2 + Math.abs(Math.cos(rotY || 0)) * 0.7);
+  addDecoCollider(x, z, 2.0, 1.0, 0.7, 0, rotY || 0);
 }
 function decoPoster(x, y, z, rotY, color, text) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY || 0; decoParent().add(g);
@@ -22641,6 +22719,9 @@ function trainDamageDummy(d, dmg, head, point) {
     d.hp = 0;
     d.model.visible = false;
     d.respawnT = 2.6;
+    /* v7.45 — 쓰러진 더미의 충돌을 목록에서 뺀다. 모델만 숨기면 그 자리에 보이지 않는
+       벽이 2.6초 남아 연습장에서 허공에 막혔다(투명벽 제보). */
+    try { dummyColliderSet(d, false); } catch (e) {}
     LFX.ring(new THREE.Vector3(d.pos.x, d.pos.y + 0.08, d.pos.z), 0xff8ab0, 5);
     Sound.kill();
     LFX.popup(new THREE.Vector3(d.pos.x, d.pos.y + 2.4, d.pos.z), '리셋 대기', 'crit');
@@ -22827,6 +22908,7 @@ function updateTraining(dt) {
     d.respawnT -= dt;
     if (d.respawnT <= 0) {
       d.alive = true; d.hp = d.maxHp; d.model.visible = true;
+      try { dummyColliderSet(d, true); } catch (e) {}
       if (d.bar && d.bar.userData.fill) { d.bar.userData.fill.scale.x = 1; d.bar.userData.fill.material.color.setHex(0x9dffcf); }
       LFX.ring(new THREE.Vector3(d.pos.x, d.pos.y + 0.08, d.pos.z), 0x38e8ff, 3);
       updateTrainStats();
@@ -38528,7 +38610,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.44';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.45';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -38949,7 +39031,8 @@ const LB_BOARDS = [
   { id: 'story', ko: '스토리', en: 'Story' },
   { id: 'level', ko: '레벨', en: 'Level' },
   { id: 'kills', ko: '처치 수', en: 'Kills' },
-  { id: 'train', ko: '훈련·돌파', en: 'Training' }
+  /* v7.45 — 친구 제보: 훈련 순위는 훈련 레벨이 아니라 '한돌(한계돌파) 기준'으로 */
+  { id: 'train', ko: '한돌', en: 'Limit Break' }
 ];
 function lbBoardLabel(id) { const b = LB_BOARDS.find((x) => x.id === id); return b ? I18N.L(b.ko, b.en) : String(id); }
 function lbStageText(raw) {
@@ -38972,8 +39055,8 @@ function openLeaderboard(board) {
   try { resetCountdown(true); } catch (e) {}
   try {
     setTxt($('#lbTitle'), I18N.L('순위표', 'Leaderboard'));
-    setTxt($('#lbSub'), I18N.L('서버에 저장된 계정을 스토리 진행도·레벨·처치 수·훈련(한계돌파)으로 매깁니다.',
-      'Server accounts ranked by story progress, level, kills and weapon training (incl. Limit Break).'));
+    setTxt($('#lbSub'), I18N.L('서버에 저장된 계정을 스토리 진행도·레벨·처치 수·한돌(한계돌파) 단계로 매깁니다.',
+      'Server accounts ranked by story progress, level, kills and Limit Break steps.'));
     setTxt($('#lbNote'), I18N.L('닉네임으로 내 순위를 찾습니다. 서버 계정을 만들면 순위에 올라요.', 'We look up your rank by nickname. Create a server account to join the board.'));
     setTxt($('#lbRefresh'), I18N.L('새로고침', 'Refresh'));
     setTxt($('#lbClose2'), I18N.L('닫기', 'Close'));
@@ -39014,12 +39097,32 @@ async function lbFetch(force) {
     lbRender();
   }
 }
+/* v7.45 — 훈련(한돌) 보드는 한돌 단계가 1순위, 동률이면 훈련 레벨 → 레벨 → 처치 → 닉네임.
+   서버가 아직 예전 순서(sortBy !== 'breaks')를 줄 때도 화면은 한돌 기준으로 보여 준다. */
+function lbTrainSort(items) {
+  const arr = (items || []).slice();
+  arr.sort((a, b) => ((b.breaks || 0) - (a.breaks || 0))
+    || ((b.trained || 0) - (a.trained || 0))
+    || ((b.level || 1) - (a.level || 1))
+    || ((b.kills || 0) - (a.kills || 0))
+    || String(a.nick || '').localeCompare(String(b.nick || '')));
+  arr.forEach((it, i) => { it.rank = i + 1; });
+  return arr;
+}
+function lbItemsForRender() {
+  if (!LBD.data) return [];
+  const items = LBD.data.items || [];
+  if (LBD.board !== 'train') return items;
+  if (LBD.data.sortBy === 'breaks') return items;
+  return lbTrainSort(items);
+}
 function lbRowValue(it) {
   if (LBD.board === 'level') return { main: 'LV.' + fmt(it.level || 1), sub: 'XP ' + fmt(it.xp || 0) };
   if (LBD.board === 'kills') return { main: fmt(it.kills || 0), sub: I18N.L('처치', 'kills') };
   if (LBD.board === 'train') {
-    const t = (it.trained || 0) + (it.breaks || 0);
-    return { main: t + ' Lv', sub: I18N.L('돌파 ×' + (it.breaks || 0), 'Break ×' + (it.breaks || 0)) };
+    /* v7.45 — 한돌(한계돌파) 단계가 1순위, 훈련 레벨은 참고값 */
+    const b = it.breaks || 0;
+    return { main: I18N.L('한돌 ' + b, 'LB ' + b), sub: I18N.L('훈련 ' + (it.trained || 0) + ' Lv', 'Train ' + (it.trained || 0) + ' Lv') };
   }
   return { main: (it.storyCleared || 0) + ' / ' + (it.storyTotal || STORY_TOTAL_STAGES), sub: lbStageText(it.storyLast) };
 }
@@ -39042,14 +39145,14 @@ function lbRowNode(it, mine) {
     + ' · ' + I18N.L('처치 ' + fmt(it.kills || 0), 'Kills ' + fmt(it.kills || 0));
   /* v7.44 — 훈련·한계돌파도 이름 아래에 함께 보여 준다 */
   if (LBD.board !== 'train') {
-    if (it.breaks > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv · 돌파 ×' + it.breaks, 'Train ' + (it.trained || 0) + ' Lv · Break ×' + it.breaks);
+    if (it.breaks > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv · 한돌 ×' + it.breaks, 'Train ' + (it.trained || 0) + ' Lv · LB ×' + it.breaks);
     else if (it.trained > 0) meta.textContent += ' · ' + I18N.L('훈련 ' + (it.trained || 0) + ' Lv', 'Train ' + (it.trained || 0) + ' Lv');
   }
   mid.appendChild(nick); mid.appendChild(meta);
   if (it.breaks > 0) {
     const bb = document.createElement('b');
     bb.className = 'lbBreakBadge';
-    bb.textContent = '✦ ' + I18N.L('돌파 ×' + it.breaks, 'Break ×' + it.breaks);
+    bb.textContent = '✦ ' + I18N.L('한돌 ×' + it.breaks, 'LB ×' + it.breaks);
     mid.appendChild(bb);
   }
   const val = document.createElement('div');
@@ -39067,6 +39170,13 @@ function lbRender() {
     b.classList.toggle('on', b.dataset.board === LBD.board);
     b.textContent = lbBoardLabel(b.dataset.board);
   });
+  /* v7.45 — 한돌 탭에서는 정렬 기준을 화면에도 밝힌다 */
+  try {
+    setTxt($('#lbNote'), LBD.board === 'train'
+      ? I18N.L('한돌 순위 — 한계돌파 단계 합계가 1순위, 동률이면 훈련 레벨 → 레벨 → 처치 순입니다.',
+        'Limit Break board — ranked by total Limit Break steps, then training level, level and kills.')
+      : I18N.L('닉네임으로 내 순위를 찾습니다. 서버 계정을 만들면 순위에 올라요.', 'We look up your rank by nickname. Create a server account to join the board.'));
+  } catch (e) {}
   const acc = currentAccount();
   const myNick = acc ? String(acc.nick || '') : '';
   list.textContent = '';
@@ -39080,7 +39190,7 @@ function lbRender() {
       : I18N.L('순위표를 불러오지 못했어요.', 'Could not load the leaderboard.');
     list.appendChild(e);
   } else {
-    const items = LBD.data.items || [];
+    const items = lbItemsForRender();
     if (!items.length) {
       const e = document.createElement('div'); e.className = 'lbEmpty';
       e.textContent = I18N.L('아직 순위가 없어요. 첫 번째 기록을 세워 보세요!', 'No ranks yet. Set the first record!');
@@ -39400,7 +39510,7 @@ const COMM_BOARDS = [
   { id: 'guide', ko: '공략글', en: 'Guides' },
   { id: 'free', ko: '자유게시판', en: 'Free board' }
 ];
-const COMM_VER = 'v7.44';
+const COMM_VER = 'v7.45';
 const COMM_TITLE_MAX = 60;
 const COMM_BODY_MAX = 1200;
 const COMM_CMT_MAX = 400;
@@ -39942,7 +40052,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.44',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.45',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -42642,6 +42752,359 @@ window.__fps = {
     },
     typing() { const a = document.activeElement; return { active: (a && (a.id || a.tagName)) || '', typing: typingNow() }; },
     keys() { return { jump: !!G.input.jump, down: Object.keys(keys || {}).filter((k) => keys[k]) }; }
+  },
+  /* ---- v7.45 검증용: 투명벽(보이지 않는 충돌) 감사 · 순위표 한돌 기준 ---- */
+  v745: {
+    /* 보이는 메쉬(부모 숨김·사실상 투명 재질 제외)의 경계 상자 목록 */
+    visBoxes(root, dropHidden) {
+      const out = [];
+      const vis = (o) => { let p = o; while (p) { if (p.visible === false) return false; p = p.parent; } return true; };
+      const skip = dropHidden || [];
+      const insideSkip = (o) => { let p = o; while (p) { if (skip.indexOf(p) >= 0) return true; p = p.parent; } return false; };
+      try { root.updateMatrixWorld(true); } catch (e) {}
+      root.traverse((o) => {
+        if (!o.isMesh && !o.isInstancedMesh) return;
+        if (!vis(o) || insideSkip(o)) return;
+        const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        let solid = false;
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i]; if (!m) continue;
+          const op = (m.opacity === undefined ? 1 : m.opacity);
+          if (!(m.transparent && op < 0.12)) { solid = true; break; }
+        }
+        if (!solid) return;
+        let b = null;
+        try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
+        if (!b || b.isEmpty()) return;
+        out.push({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z });
+      });
+      return out;
+    },
+    /* 충돌 박스 c 가 보이는 메쉬로 덮인 부피 비율 (0~1) — 회전 박스는 3×3 표본으로 잰다 */
+    cover(c, boxes) {
+      if (c.rotA !== undefined) {
+        const hw = c.hw || c.w / 2, hd = c.hd || c.d / 2;
+        const ca = Math.cos(c.rotA), sa = Math.sin(c.rotA);
+        let hit = 0, n = 0;
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            n++;
+            const lx = i * hw * 0.9, lz = j * hd * 0.9;
+            const wx = c.cx + lx * ca + lz * sa, wz = c.cz - lx * sa + lz * ca;
+            for (let k = 0; k < boxes.length; k++) {
+              const b = boxes[k];
+              if (wx < b.minX || wx > b.maxX || wz < b.minZ || wz > b.maxZ) continue;
+              if (c.minY >= b.maxY - 0.02 || c.maxY <= b.minY + 0.02) continue;
+              hit++; break;
+            }
+          }
+        }
+        return hit / n;
+      }
+      const vx = c.w * c.h * c.d;
+      if (!(vx > 0)) return 1;
+      let best = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        const ox = Math.min(c.maxX, b.maxX) - Math.max(c.minX, b.minX);
+        const oz = Math.min(c.maxZ, b.maxZ) - Math.max(c.minZ, b.minZ);
+        const oy = Math.min(c.maxY, b.maxY) - Math.max(c.minY, b.minY);
+        if (ox <= 0.02 || oz <= 0.02 || oy <= 0.02) continue;
+        const r = (ox * oz * oy) / vx;
+        if (r > best) best = r;
+      }
+      return best;
+    },
+    /* (x, feet+높이, z) 반경 r 몸통 자리에 '보이는' 메쉬가 있는가 — 무릎·허리·가슴 세 높이를 본다 */
+    filled(boxes, x, z, feetY, r) {
+      const hs = [0.32, 0.8, 1.2];
+      for (let h = 0; h < hs.length; h++) {
+        const y = feetY + hs[h];
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i];
+          if (y < b.minY || y > b.maxY) continue;
+          if (x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) return true;
+        }
+      }
+      return false;
+    },
+    /* W 안에서 r 반경 몸이 막히는지 — 막는 충돌 박스를 돌려준다 */
+    blocker(W, x, z, r, feetY) {
+      const cols = W.colliders || [];
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (c.maxY <= feetY + (typeof stepUpFor === 'function' ? stepUpFor(c) : 0.45)) continue;
+        if (c.minY > feetY + 1.75) continue;
+        if (c.rotA !== undefined) {
+          const ca = Math.cos(c.rotA), sa = Math.sin(c.rotA);
+          const u = x - c.cx, v = z - c.cz;
+          const lx = u * ca - v * sa, lz = u * sa + v * ca;
+          const nx = Math.max(-(c.hw || c.w / 2), Math.min(lx, (c.hw || c.w / 2)));
+          const nz = Math.max(-(c.hd || c.d / 2), Math.min(lz, (c.hd || c.d / 2)));
+          const dx = lx - nx, dz = lz - nz;
+          if (dx * dx + dz * dz < r * r - 1e-6) return c;
+          continue;
+        }
+        if (x <= c.minX - r || x >= c.maxX + r || z <= c.minZ - r || z >= c.maxZ + r) continue;
+        const nx = Math.max(c.minX, Math.min(x, c.maxX)), nz = Math.max(c.minZ, Math.min(z, c.maxZ));
+        const dx = x - nx, dz = z - nz;
+        if (dx * dx + dz * dz < r * r - 1e-6) return c;
+      }
+      return null;
+    },
+    /* 한 월드를 훑어 '보이지 않는 충돌'을 찾는다 */
+    auditWorld(W, tag, dropHidden) {
+      const boxes = this.visBoxes(W.group, dropHidden || []);
+      const cols = W.colliders || [];
+      const res = { tag, colliders: cols.length, visibleBoxes: boxes.length, invisible: [], thin: [], total: 0, perch: 0, noStand: 0, walkable: 0 };
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (c.perchCap) { res.perch++; continue; }
+        if (c.noStand) { res.noStand++; continue; }
+        if (c.walkable) { res.walkable++; continue; }
+        const cv = this.cover(c, boxes);
+        res.total++;
+        const rec = { i, x: +c.cx.toFixed(2), z: +c.cz.toFixed(2), w: +c.w.toFixed(2), h: +c.h.toFixed(2), d: +c.d.toFixed(2), y0: +(c.minY || 0).toFixed(2), cover: +cv.toFixed(3), rot: c.rotA === undefined ? null : +c.rotA.toFixed(2), mesh: !!c.meshRef };
+        if (cv < 0.02) res.invisible.push(rec);
+        else if (cv < 0.55) res.thin.push(rec);
+      }
+      res.invisible.sort((a, b) => b.w * b.d - a.w * a.d);
+      res.thin.sort((a, b) => a.cover - b.cover);
+      return res;
+    },
+    /* 바닥 격자: 몸이 막히는데 그 자리에 보이는 것이 없는 칸 */
+    gridWorld(W, tag, dropHidden, radius, feetFixed) {
+      const boxes = this.visBoxes(W.group, dropHidden || []);
+      const b = W.def.bounds;
+      const r = radius || 0.42;
+      const step = 1.0;
+      const mx = b.circle ? b.circle : b.x, mz = b.circle ? b.circle : b.z;
+      const bad = [];
+      let blocked = 0, cells = 0;
+      for (let x = -mx + 0.5; x <= mx - 0.5; x += step) {
+        for (let z = -mz + 0.5; z <= mz - 0.5; z += step) {
+          if (b.circle && Math.hypot(x, z) > b.circle - r) continue;
+          cells++;
+          const fy = feetFixed === undefined ? groundHeightIn(W, x, z, 0) : feetFixed;
+          const c = this.blocker(W, x, z, r, fy);
+          if (!c) continue;
+          blocked++;
+          if (this.filled(boxes, x, z, fy, r + 0.15)) continue;
+          bad.push({ x: +x.toFixed(1), z: +z.toFixed(1), y: +fy.toFixed(2), c: [+c.cx.toFixed(2), +c.cz.toFixed(2), +c.w.toFixed(2), +c.h.toFixed(2), +c.d.toFixed(2)], perch: !!c.perchCap, cover: +this.cover(c, boxes).toFixed(3) });
+        }
+      }
+      return { tag, cells, blocked, invisibleCells: bad.length, cells_pct: +(bad.length / Math.max(1, cells) * 100).toFixed(2), sample: bad.slice(0, 40) };
+    },
+    /* 2층·발판 위(올라가서 걷는 면)에서 생기는 투명벽 — 밟을 수 있는 윗면마다 격자로 확인 */
+    topWorld(W, tag, dropHidden) {
+      const boxes = this.visBoxes(W.group, dropHidden || []);
+      const cols = W.colliders || [];
+      const bad = [];
+      let surfaces = 0, blocked = 0;
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (!c || c.perchCap) continue;
+        if (c.maxY < 0.5 || c.maxY > 8) continue;
+        if (c.w * c.d < 3) continue;
+        surfaces++;
+        const y = c.maxY;
+        for (let x = c.minX + 0.25; x <= c.maxX - 0.25; x += 1.0) {
+          for (let z = c.minZ + 0.25; z <= c.maxZ - 0.25; z += 1.0) {
+            const cb = this.blocker(W, x, z, 0.42, y);
+            if (!cb) continue;
+            blocked++;
+            if (this.filled(boxes, x, z, y, 0.57)) continue;
+            bad.push({ x: +x.toFixed(1), z: +z.toFixed(1), y: +y.toFixed(2), c: [+cb.cx.toFixed(2), +cb.cz.toFixed(2), +cb.w.toFixed(2), +cb.h.toFixed(2), +cb.d.toFixed(2)], cover: +this.cover(cb, boxes).toFixed(3) });
+          }
+        }
+      }
+      return { tag, surfaces, blocked, invisibleCells: bad.length, sample: bad.slice(0, 40) };
+    },
+    /* 맵 하나를 지어 감사하고 정리한다 (게임 중인 월드는 건드리지 않음) */
+    auditMap(id, opts) {
+      const keep = typeof world !== 'undefined' ? world : null;
+      let W = null;
+      try {
+        W = buildMap(id);
+        const drop = [];
+        const Q = qualitySpec();
+        if (Q.decor <= 1) W.decorGroups2.forEach((g) => drop.push(g));
+        if (Q.decor <= 0) W.decorGroups.forEach((g) => drop.push(g));
+        const a = this.auditWorld(W, 'map:' + id, drop);
+        const g = this.gridWorld(W, 'map:' + id, drop);
+        const t = this.topWorld(W, 'map:' + id, drop);
+        const spawn = [];
+        try {
+          const sp = W.playerStart;
+          if (sp) spawn.push({ p: [+sp.x.toFixed(2), +sp.y.toFixed(2), +sp.z.toFixed(2)], free: bodyFreeIn(W, sp.x, sp.z, 0.42, sp.y || 0) });
+          (W.spawnPoints || []).forEach((s) => { const q = s.pos || s; spawn.push({ p: [+q.x.toFixed(2), +(q.y || 0).toFixed(2), +q.z.toFixed(2)], free: bodyFreeIn(W, q.x, q.z, 0.42, q.y || 0) }); });
+        } catch (e) { spawn.push({ err: String(e) }); }
+        return { id, lowSpec: lowSpecOn(), decorationDropped: drop.length, ramps: W.ramps.length, spawn, audit: a, grid: g, top: t };
+      } catch (e) {
+        return { id, error: String(e) };
+      } finally {
+        try { if (W && W.group && W.group.parent) W.group.parent.remove(W.group); } catch (e) {}
+        try { if (keep) world = keep; } catch (e) {}
+      }
+    },
+    auditAll() {
+      const ids = MAP_DEFS.map((m) => m.id);
+      const out = [];
+      for (let i = 0; i < ids.length; i++) { try { out.push(this.auditMap(ids[i])); } catch (e) { out.push({ id: ids[i], error: String(e) }); } }
+      return out;
+    },
+    /* 지금 진행 중인 매치의 월드를 감사한다 (런타임에 붙는 충돌까지 포함) */
+    auditLive() {
+      if (!world) return { error: 'no-world' };
+      const drop = [];
+      const Q = qualitySpec();
+      if (Q.decor <= 1) (world.decorGroups2 || []).forEach((g) => drop.push(g));
+      if (Q.decor <= 0) (world.decorGroups || []).forEach((g) => drop.push(g));
+      const a = this.auditWorld(world, 'live:' + (world.def ? world.def.id : '?'), drop);
+      const g = this.gridWorld(world, 'live', drop);
+      const t = this.topWorld(world, 'live', drop);
+      return { phase: G.phase, map: world.def ? world.def.id : null, mode: G.mode, lowSpec: lowSpecOn(), dropped: world.collidersDropped || 0, audit: a, grid: g, top: t, wall: (typeof ARENA_WALL !== 'undefined' && ARENA_WALL.active) ? { r: ARENA_WALL.def.r, k: +(ARENA_WALL.k || 0).toFixed(3) } : null };
+    },
+    /* 로비(+연습장) 충돌 감사 */
+    auditLobby() {
+      const boxes = this.visBoxes(lobbyWorldGroup, []);
+      const cols = (LB && LB.W && LB.W.colliders) ? LB.W.colliders : [];
+      const out = { colliders: cols.length, visibleBoxes: boxes.length, invisible: [], thin: [], decorParked: (LB.decorCols || []).length, decorVisible: LB.decor ? !!LB.decor.visible : null, phase: G.phase };
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (!c || c.walkable || c.perchCap || c.noStand) continue;
+        const cv = this.cover(c, boxes);
+        const rec = { i, x: +c.cx.toFixed(2), z: +c.cz.toFixed(2), w: +c.w.toFixed(2), h: +c.h.toFixed(2), d: +c.d.toFixed(2), y0: +(c.minY || 0).toFixed(2), cover: +cv.toFixed(3), decor: !!c.decor, dummy: !!c.dummyRef };
+        if (cv < 0.02) out.invisible.push(rec);
+        else if (cv < 0.55) out.thin.push(rec);
+      }
+      out.invisible.sort((a, b) => b.w * b.d - a.w * a.d);
+      /* 로비 바닥 격자(플레이어 몸으로 막히는 곳) */
+      const bad = [];
+      const bnd = { x: 63.5, z: 36.5 };
+      for (let x = -63; x <= 63; x += 1.0) {
+        for (let z = -36; z <= 36; z += 1.0) {
+          const fy = 0;
+          const c = this.blocker(LB.W, x, z, 0.42, fy);
+          if (!c) continue;
+          if (this.filled(boxes, x, z, fy, 0.57)) continue;
+          bad.push({ x: +x.toFixed(1), z: +z.toFixed(1), c: [+c.cx.toFixed(2), +c.cz.toFixed(2), +c.w.toFixed(2), +c.h.toFixed(2), +c.d.toFixed(2)], decor: !!c.decor, dummy: !!c.dummyRef, cover: +this.cover(c, boxes).toFixed(3) });
+        }
+      }
+      out.gridInvisible = bad.length;
+      out.gridSample = bad.slice(0, 40);
+      return out;
+    },
+    /* 상자·기둥 위 '투명벽' 확인 — 예전에는 top 위 2.1m 짜리 보이지 않는 상자가 막았다 */
+    crateProbe(mapId) {
+      let W = null;
+      try {
+        W = buildMap(mapId);
+        const tops = W.colliders.filter((c) => c.cheeseTop);
+        const out = tops.slice(0, 8).map((c) => {
+          const top = c.maxY;
+          return {
+            at: [+c.cx.toFixed(2), +c.cz.toFixed(2)], top: +top.toFixed(2),
+            blockedAtFloor: !bodyFreeIn(W, c.cx, c.cz, 0.42, 0),
+            blockedAbove06: !bodyFreeIn(W, c.cx, c.cz, 0.42, top + 0.6),
+            blockedAbove12: !bodyFreeIn(W, c.cx, c.cz, 0.42, top + 1.2),
+            standOnTop: groundHeightIn(W, c.cx, c.cz, top + 0.2) >= top - 0.05
+          };
+        });
+        return { id: mapId, cheeseTops: tops.length, perchCaps: W.colliders.filter((c) => c.perchCap).length, samples: out };
+      } catch (e) {
+        return { id: mapId, error: String(e) };
+      } finally {
+        try { if (W && W.group && W.group.parent) W.group.parent.remove(W.group); } catch (e) {}
+      }
+    },
+    /* 로비 가구의 회전 충돌 확인 — 가구 앞에서 몸이 어디서 막히는지 */
+    lobbyPropProbe(x, z, radius) {
+      const r = radius || 0.42;
+      const rows = [];
+      for (let d = 0; d <= 2.4; d += 0.2) {
+        rows.push({ d: +d.toFixed(1), free: bodyFreeIn(LB.W, x + d, z, r, 0) });
+      }
+      return rows;
+    },
+    /* 실제 매치를 시작한다 (모드·맵·난이도) */
+    startMatch(mapId, mode, diff) {
+      try {
+        G.mapId = mapId || G.mapId;
+        G.mode = mode || 'battle';
+        G.diff = diff || 'normal';
+        startGame();
+        return { phase: G.phase, map: world && world.def ? world.def.id : null, mode: G.mode };
+      } catch (e) { return { error: String(e) }; }
+    },
+    endIntro() { try { endMatchIntro(); } catch (e) {} return { intro: (typeof INTRO !== 'undefined') ? INTRO.active : null, phase: G.phase }; },
+    /* 스폰에서 24방향으로 실제 이동(moveBody)하며 '막혔는데 앞에 보이는 것이 없는' 지점을 찾는다 */
+    walkProbe(dirs, steps) {
+      const n = Math.max(4, Math.min(48, dirs || 24));
+      const k = Math.max(20, Math.min(400, steps || 220));
+      const boxes = this.visBoxes(world.group, []);
+      const sp = world.playerStart;
+      const r = G.player.radius || 0.42;
+      const hits = [];
+      let moved = 0;
+      for (let d = 0; d < n; d++) {
+        const a = (d / n) * Math.PI * 2;
+        const fx = Math.sin(a), fz = Math.cos(a);
+        const p = { x: sp.x, z: sp.z };
+        let y = getGroundHeightAt(p.x, p.z, 0.5);
+        let blockedAt = null, visibleAt = true;
+        for (let i = 0; i < k; i++) {
+          const bx = p.x, bz = p.z;
+          moveBody(p, fx * 0.11, fz * 0.11, r, y);
+          y = getGroundHeightAt(p.x, p.z, y + 0.4);
+          const now = Math.hypot(p.x - bx, p.z - bz);
+          moved += now;
+          if (now < 0.009) {
+            const ahead = this.filled(boxes, p.x + fx * 0.62, p.z + fz * 0.62, y, r);
+            if (!ahead) { blockedAt = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +y.toFixed(2), why: (function () { try { return whyBlocked(p.x + fx * 0.42, p.z + fz * 0.42, y); } catch (e) { return []; } })() }; visibleAt = false; }
+            break;
+          }
+        }
+        if (blockedAt && !visibleAt) hits.push(Object.assign({ dir: +(a * 180 / Math.PI).toFixed(0) }, blockedAt));
+      }
+      return { dirs: n, steps: k, pathMoved: +moved.toFixed(1), invisibleWalls: hits.length, hits: hits.slice(0, 24) };
+    },
+    /* 연습장 더미가 쓰러진 뒤 남는 '보이지 않는 충돌' 확인 */
+    dummyState(i) {
+      const d = (TRAIN.dummies || [])[Number(i) || 0];
+      if (!d) return null;
+      const cols = (LB && LB.W && LB.W.colliders) ? LB.W.colliders : [];
+      return { alive: !!d.alive, visible: !!(d.model && d.model.visible), inList: cols.indexOf(d.col) >= 0, blocks: !bodyFreeIn(LB.W, d.pos.x + 0.2, d.pos.z, 0.42, 0), hp: Math.round(d.hp) };
+    },
+    dummyProbe() {
+      const d = (TRAIN.dummies || [])[0];
+      if (!d) return { error: 'no-dummy' };
+      const boxes = this.visBoxes(lobbyWorldGroup, []);
+      const before = { alive: d.alive, cover: +this.cover(d.col, boxes).toFixed(3), visible: !!d.model.visible };
+      try { trainDamageDummy(d, 99999, false, new THREE.Vector3(d.pos.x, d.pos.y + 1, d.pos.z)); } catch (e) {}
+      const after = { alive: d.alive, cover: +this.cover(d.col, boxes).toFixed(3), visible: !!d.model.visible, respawnT: +(d.respawnT || 0).toFixed(2) };
+      const blockedAtDummy = !bodyFreeIn(LB.W, d.pos.x + 0.2, d.pos.z, 0.42, 0);
+      return { before, after, blockedAtDummy };
+    },
+    /* 순위표 — 서버가 준 순서와 화면 표시를 그대로 */
+    lbOpen(board) { return openLeaderboard(board); },
+    lbClose() { return closeLeaderboard(); },
+    lbBoard(b) { LBD.board = b || 'story'; LBD.data = null; lbFetch(true); return LBD.board; },
+    lbState() {
+      const rows = Array.from(document.querySelectorAll('#lbList .lbRow')).map((r) => r.textContent.replace(/\s+/g, ' ').trim());
+      return {
+        open: LBD.open, board: LBD.board, loading: LBD.loading, err: LBD.err,
+        sortBy: LBD.data ? LBD.data.sortBy : null,
+        total: LBD.data ? LBD.data.total : null,
+        items: LBD.data && LBD.data.items ? LBD.data.items.map((i) => ({ rank: i.rank, nick: i.nick, breaks: i.breaks, trained: i.trained, level: i.level })) : null,
+        rows,
+        tabs: Array.from(document.querySelectorAll('#lbTabs .lbTab')).map((b) => b.textContent),
+        sub: (document.querySelector('#lbSub') || {}).textContent || '',
+        note: (document.querySelector('#lbNote') || {}).textContent || '',
+        me: LBD.data ? LBD.data.me : null,
+        myRow: (document.querySelector('#lbMyRow') || {}).textContent ? document.querySelector('#lbMyRow').textContent.replace(/\s+/g, ' ').trim() : ''
+      };
+    }
   },
   /* ---- v7 매치 발판 · 설정 화면 검증용 ---- */
   pads() {
