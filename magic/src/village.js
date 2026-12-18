@@ -7,6 +7,7 @@ import { mulberry32, noise2 } from './noise.js';
 import { WORLD } from './world.js';
 import { buildHumanoid } from './humanoid.js';
 import { PLACES } from './roads.js';
+import { applyPbr } from './pbrtex.js';
 
 const PLASTER = 0xa39882;
 const TIMBER = 0x3e2f22;
@@ -32,9 +33,9 @@ function flameTexture() {
 // a low thatched cottage, its beams showing through worn plaster
 function cottage(rng, w = 4.4, d = 3.8, h = 2.5) {
   const g = new THREE.Group();
-  const plaster = new THREE.MeshStandardMaterial({ color: PLASTER, roughness: 1 });
-  const timber = new THREE.MeshStandardMaterial({ color: TIMBER, roughness: 0.92 });
-  const thatch = new THREE.MeshStandardMaterial({ color: THATCH, roughness: 1, flatShading: true });
+  const plaster = applyPbr(new THREE.MeshStandardMaterial({ color: PLASTER, roughness: 1 }), 'plaster');
+  const timber = applyPbr(new THREE.MeshStandardMaterial({ color: TIMBER, roughness: 0.92 }), 'wood');
+  const thatch = applyPbr(new THREE.MeshStandardMaterial({ color: THATCH, roughness: 1 }), 'thatch');
 
   const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plaster);
   walls.position.y = h / 2;
@@ -81,7 +82,7 @@ function cottage(rng, w = 4.4, d = 3.8, h = 2.5) {
   g.add(win2);
   // a chimney of stacked stone
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x5a554c, roughness: 1, flatShading: true }));
+    applyPbr(new THREE.MeshStandardMaterial({ color: 0x5a554c, roughness: 1 }), 'stone', { normal: 1.1 }));
   chimney.position.set(w * 0.32, h + 1.35, -d * 0.22);
   chimney.castShadow = true;
   g.add(chimney);
@@ -107,7 +108,7 @@ function cottage(rng, w = 4.4, d = 3.8, h = 2.5) {
 // glazed pots on a stone terrace: the Korean jar stand of the village
 function jangdokdae(rng) {
   const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: 0x6d675c, roughness: 1, flatShading: true });
+  const stone = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6d675c, roughness: 1 }), 'stone', { normal: 1.1 });
   const base = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, 2.2), stone);
   base.position.y = 0.17;
   base.receiveShadow = true;
@@ -173,7 +174,7 @@ export function createVillage(scene, field, roads, tier = {}) {
 
   // a well in the middle of the square, a cart, a fence and the jar stand
   const wellY = field.sample(cx + 5, cz - 5);
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b665c, roughness: 1, flatShading: true });
+  const stoneMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6b665c, roughness: 1 }), 'stone', { normal: 1.1 });
   const well = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.95, 14, 1, true), stoneMat);
   ring.position.y = 0.48;
@@ -186,19 +187,19 @@ export function createVillage(scene, field, roads, tier = {}) {
   well.add(water);
   for (const sx of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.1, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0x3d2c20, roughness: 0.9 }));
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0x3d2c20, roughness: 0.9 }), 'wood'));
     post.position.set(sx * 1.1, 1.05, 0);
     well.add(post);
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.15, 0.15),
-    new THREE.MeshStandardMaterial({ color: 0x3d2c20, roughness: 0.9 }));
+    applyPbr(new THREE.MeshStandardMaterial({ color: 0x3d2c20, roughness: 0.9 }), 'wood'));
   beam.position.y = 2.0;
   well.add(beam);
   well.position.set(cx + 5, wellY, cz - 5);
   group.add(well);
 
   const cart = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3627, roughness: 0.92 });
+  const woodMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0x4a3627, roughness: 0.92 }), 'wood');
   const bed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 1.3), woodMat);
   bed.position.y = 0.6;
   cart.add(bed);

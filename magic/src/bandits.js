@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { t } from './i18n.js';
+import { applyPbr } from './pbrtex.js';
 
 // ------------------------------------------------------------------ plan
 // Each camp is pinned to a road: a fraction of its length along the bed, then
@@ -88,9 +89,9 @@ function segDist(a, b, px, py, pz) {
 function makeCamp(sys, x, z, yaw) {
   const g = new THREE.Group();
   const f = sys.field;
-  const wood = new THREE.MeshStandardMaterial({ color: 0x3d2d1e, roughness: 0.9 });
-  const canvas = new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 0.95, side: THREE.DoubleSide });
-  const stone = new THREE.MeshStandardMaterial({ color: 0x5b5750, roughness: 0.95, flatShading: true });
+  const wood = applyPbr(new THREE.MeshStandardMaterial({ color: 0x3d2d1e, roughness: 0.9 }), 'wood');
+  const canvas = applyPbr(new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 0.95, side: THREE.DoubleSide }), 'fabric');
+  const stone = applyPbr(new THREE.MeshStandardMaterial({ color: 0x5b5750, roughness: 0.95 }), 'stone', { normal: 1.1 });
   // a lean-to tent
   const tent = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.1, 5, 1, true), canvas);
   tent.position.set(1.9, 1.0, -1.2);
@@ -397,6 +398,13 @@ export class Bandits {
       const mat = new THREE.MeshStandardMaterial({
         color: def.color, roughness: def.metal ? 0.34 : 0.88, metalness: def.metal ? 0.35 : 0.04,
       });
+      // M7: leather, cloth, iron, wood and blade each get a PBR surface
+      const kind = def.id === 'head' ? null
+        : def.metal ? 'metal'
+        : (def.id === 'hood' || def.id === 'belt') ? (def.id === 'hood' ? 'fabric' : 'leather')
+        : (def.id === 'legL' || def.id === 'legR' || def.id === 'bow') ? 'wood'
+        : (def.id === 'pauldronL' || def.id === 'pauldronR') ? 'metal' : 'leather';
+      if (kind) applyPbr(mat, kind, { normal: def.metal ? 0.75 : 0.95 });
       const im = new THREE.InstancedMesh(def.geo, mat, n);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.castShadow = !(def.id === 'belt' || def.weapon || def.id === 'pauldronL' || def.id === 'pauldronR');

@@ -14,6 +14,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp } from './noise.js';
 import { sfx } from './sfx.js';
 import { t } from './i18n.js';
+import { applyPbr } from './pbrtex.js';
 
 const GRAV = 3.4;            // an arrow falls slower than a stone — it is fletched
 const SPEED = 62;            // metres a second, before the legendary bow
@@ -72,8 +73,9 @@ export class Bow {
   // ------------------------------------------------------------- the shapes
   bowShape(scale = 1) {
     const g = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: 0x5c3f24, roughness: 0.75, metalness: 0.06 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xb08a3c, roughness: 0.35, metalness: 0.8 });
+    const wood = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.75, metalness: 0.06 }), 'wood', { rx: 3, ry: 1, normal: 1.0 });
+    const gold = applyPbr(new THREE.MeshStandardMaterial({ color: 0xb08a3c, roughness: 0.35, metalness: 0.8 }), 'metal', { normal: 0.7 });
+    const leather = applyPbr(new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.8 }), 'leather');
     const string = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0.85 });
     // the limbs: two curved arms making a shallow C
     const curve = new THREE.CatmullRomCurve3([
@@ -83,8 +85,24 @@ export class Bow {
       new THREE.Vector3(0.055, -0.30, 0),
       new THREE.Vector3(0, -0.52, 0),
     ]);
-    const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.0145, 6, false), wood);
+    const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.0145, 8, false), wood);
     g.add(limb);
+    // M7 detail: a leather-wrapped grip with brass collars and limb bindings
+    for (let i = 0; i < 4; i++) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.004, 5, 12), leather);
+      band.position.set(0.075 - i * 0.002, -0.048 + i * 0.032, 0);
+      band.rotation.y = Math.PI / 2;
+      g.add(band);
+    }
+    for (const s of [-1, 1]) {
+      for (const yy of [0.16, 0.34]) {
+        const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.0152, 0.0032, 5, 12), gold);
+        wrap.position.set(0.058 + (yy > 0.2 ? 0.008 : 0.012), yy * s, 0);
+        wrap.rotation.x = Math.PI / 2;
+        wrap.rotation.z = Math.PI / 2;
+        g.add(wrap);
+      }
+    }
     // the grip
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.15, 8), gold);
     grip.position.set(0.073, 0, 0);
@@ -124,12 +142,12 @@ export class Bow {
 
     // the arrow nocked on the string, pointing into the view
     const arrow = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.72, 5),
-      new THREE.MeshStandardMaterial({ color: 0xa98a5a, roughness: 0.8 }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.72, 6),
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0xb39362, roughness: 0.8 }), 'wood'));
     shaft.rotation.x = Math.PI / 2;
     arrow.add(shaft);
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.06, 5),
-      new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.3, metalness: 0.85 }));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.06, 6),
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.3, metalness: 0.85 }), 'metal', { normal: 0.8 }));
     head.rotation.x = -Math.PI / 2;
     head.position.z = -0.39;
     arrow.add(head);
@@ -186,8 +204,8 @@ export class Bow {
     this.tpBow = bow;
     // a quiver on the belt, so the choice reads from behind too
     const q = new THREE.Group();
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.42, 8),
-      new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }));
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.42, 10),
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }), 'leather'));
     tube.rotation.z = 0.35;
     q.add(tube);
     for (let i = 0; i < 3; i++) {
@@ -353,12 +371,12 @@ export class Bow {
 
   arrowMesh() {
     const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 5),
-      new THREE.MeshStandardMaterial({ color: 0x9a7a4a, roughness: 0.85 }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 6),
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0xa98a5a, roughness: 0.85 }), 'wood'));
     shaft.rotation.x = Math.PI / 2;
     g.add(shaft);
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 5),
-      new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.25, metalness: 0.85, emissive: 0x2a2a2a }));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 6),
+      applyPbr(new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.25, metalness: 0.85, emissive: 0x2a2a2a }), 'metal', { normal: 0.8 }));
     head.rotation.x = -Math.PI / 2;
     head.position.z = -0.64;
     g.add(head);

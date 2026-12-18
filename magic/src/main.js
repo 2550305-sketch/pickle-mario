@@ -6,6 +6,7 @@ import { grassDetail, dirtDetail, rockDetail, macroMask } from './textures.js';
 import { SkySystem } from './sky.js';
 import { GrassField } from './grass.js';
 import { createScatter } from './scatter.js';
+import { setPbrTier, pbrStats } from './pbrtex.js';
 import { Water } from './water.js';
 import { Player, ThirdPersonCamera } from './player.js';
 import { FirstPersonView } from './viewmodel.js';
@@ -155,6 +156,7 @@ class Game {
       if (q && TIERS[q]) { this.tierName = q; this.tierPinned = true; }
     } catch (e) { /* no URL */ }
     this.tier = { ...TIERS[this.tierName] };
+    setPbrTier(this.tierName);
     this.autoQuality = true;
     this.timeOfDay = 0.52;
     this.autoTod = false;
@@ -172,6 +174,7 @@ class Game {
         // the saved tier has to move the tier table too, not just the label
         this.tierName = this.settings.quality;
         this.tier = { ...TIERS[this.tierName] };
+        setPbrTier(this.tierName);
       }
       if (this.settings.sens) this.sensValue = this.settings.sens;
     }
@@ -3061,6 +3064,7 @@ window.__magic = {
     ao: game.post ? game.post.aoStrength : null,
     exposure: game.post ? game.post.exposure : null,
   }),
+  pbr: () => pbrStats(),
   start: (o) => game.start(o),
   titlePlay: () => (game.title ? game.title.play() : null),
   titleSkip: () => (game.title ? game.title.finish({ skipped: true }) : null),
@@ -4427,6 +4431,28 @@ window.__magic = {
     for (let y = 0; y < ch; y++) {
       const src = (y * cw) * 4, dst = ((ch - 1 - y) * cw) * 4;
       img.data.set(buf.subarray(src, src + cw * 4), dst);
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  },
+  // M7 verification: a still read from the post-processed LDR target (same
+  // image the screen shows). A default-framebuffer readback stalls later frames
+  // on the headless software GL, so the final pass is re-run into ldrRT.
+  snapPng: () => {
+    const g = game, r = g.renderer, p = g.post;
+    if (!p || !p.ldrRT || !p.finalMat) return null;
+    const w = p.ldrRT.width, h = p.ldrRT.height;
+    if (g.lastInfo && g.lastInfo.calls > 50) p.quad.render(r, p.finalMat, p.ldrRT);
+    const buf = new Uint8Array(w * h * 4);
+    r.readRenderTargetPixels(p.ldrRT, 0, 0, w, h, buf);
+    r.setRenderTarget(null);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      const src = (y * w) * 4, dst = ((h - 1 - y) * w) * 4;
+      img.data.set(buf.subarray(src, src + w * 4), dst);
     }
     ctx.putImageData(img, 0, 0);
     return c.toDataURL('image/png');

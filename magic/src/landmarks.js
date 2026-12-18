@@ -4,6 +4,7 @@ import { WORLD } from './world.js';
 import { mulberry32, noise2 } from './noise.js';
 import { TOWNS, SOTDAE, SERVICES } from './towns-data.js';
 import { ESTATE } from './buildings.js';
+import { applyPbr, pbr } from './pbrtex.js';
 
 // `key` selects the three-language name and one line in the dictionary
 // (landmark.<key>.name / .sub). Names stay here only as a readable fallback.
@@ -92,7 +93,21 @@ export const PLACE_MARKERS = SERVICES.filter((s) => ['shop', 'inn', 'craft', 'bl
   .map((s) => ({ id: s.id, town: s.town, role: s.role, key: s.key, x: s.x, z: s.z }));
 
 function stoneMat(color = 0x6d6a63) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0.02, flatShading: true });
+  // M7: cut stone carries the shared rock PBR set — cracks, pits and lichen
+  // come from the normal and roughness maps instead of a flat grey facet
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0.02 }), 'stone', { normal: 1.15 });
+}
+function mossMat(color = 0x3c5a32) {
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 1 }), 'moss');
+}
+function barkMat(color = 0x54412f) {
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 0.96, metalness: 0 }), 'bark', { ry: 2 });
+}
+function leafMat(color = 0x33502a, opts = {}) {
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, ...opts }), 'leaf', { normal: 1.1 });
+}
+function woodMat(color = 0x4b3a29, opts = {}) {
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 0.93, metalness: 0, ...opts }), 'wood');
 }
 
 function weathered(geo, amp = 0.35, freq = 0.5) {
@@ -210,7 +225,7 @@ function caveMouth(field) {
   inner.position.set(0, 3.2, -3.2);
   g.add(inner);
   const ice = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0),
-    new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x3a86c8, emissiveIntensity: 1.1, roughness: 0.3 }));
+    applyPbr(new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x3a86c8, emissiveIntensity: 1.1, roughness: 0.3 }), 'crystal', { normal: 1.3 }));
   ice.position.set(2.6, 1.2, 4.2);
   g.add(ice);
   return g;
@@ -231,8 +246,7 @@ function overgrownShrine(field) {
   ring.position.y = 4.5;
   ring.rotation.x = Math.PI / 2;
   g.add(ring);
-  const moss = new THREE.Mesh(new THREE.CircleGeometry(4.0, 24),
-    new THREE.MeshStandardMaterial({ color: 0x3c5a32, roughness: 1 }));
+  const moss = new THREE.Mesh(new THREE.CircleGeometry(4.0, 24), mossMat(0x3c5a32));
   moss.rotation.x = -Math.PI / 2;
   moss.position.y = 0.06;
   moss.receiveShadow = true;
@@ -243,9 +257,9 @@ function overgrownShrine(field) {
 function canopyCloister(field) {
   const g = new THREE.Group();
   const rng = mulberry32(611);
-  const bark = new THREE.MeshStandardMaterial({ color: 0x54412f, roughness: 0.96, metalness: 0 });
-  const leaf = new THREE.MeshStandardMaterial({ color: 0x33502a, roughness: 0.95, metalness: 0 });
-  const moss = new THREE.MeshStandardMaterial({ color: 0x4a6634, roughness: 1 });
+  const bark = barkMat(0x54412f);
+  const leaf = leafMat(0x33502a);
+  const moss = mossMat(0x4a6634);
   const stone = stoneMat(0x6d6f63);
   // the trunks lean in until their crowns meet over the middle
   for (let i = 0; i < 7; i++) {
@@ -373,8 +387,8 @@ function stoneShrine(field) {
   const g = new THREE.Group();
   const stone = stoneMat(0x6c7074);
   const dark = stoneMat(0x54585c);
-  const snow = new THREE.MeshStandardMaterial({ color: 0xe3ecf7, roughness: 0.88, metalness: 0.0, emissive: 0x1a2636, emissiveIntensity: 0.2 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x4b3a29, roughness: 0.95, metalness: 0.0 });
+  const snow = applyPbr(new THREE.MeshStandardMaterial({ color: 0xe3ecf7, roughness: 0.88, metalness: 0.0, emissive: 0x1a2636, emissiveIntensity: 0.2 }), 'snow', { normal: 0.7 });
+  const wood = woodMat(0x4b3a29);
   const rng = mulberry32(7741);
 
   // the plinth and two worn steps up to the hall
@@ -452,12 +466,12 @@ function stoneShrine(field) {
     core.position.set(cx, 3.0, -1.4);
     g.add(core);
   }
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0x8a6b3c, roughness: 0.45, metalness: 0.6 }));
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.26, 12), applyPbr(new THREE.MeshStandardMaterial({ color: 0x8a6b3c, roughness: 0.45, metalness: 0.6 }), 'metal', { normal: 0.7 }));
   bowl.position.set(0, 2.53, -0.7);
   bowl.castShadow = true; g.add(bowl);
 
   // a pine bough hung along the front beam, and paper streamers beneath it
-  const pine = new THREE.MeshStandardMaterial({ color: 0x2f4a30, roughness: 0.92 });
+  const pine = leafMat(0x2f4a30);
   for (let i = 0; i < 5; i++) {
     const bx = -2.6 + i * 1.3;
     const bough = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.5 + (i % 2) * 0.4, 6), pine);
@@ -528,11 +542,11 @@ export function desertOasis(field) {
   const rng = mulberry32(4177);
   const stone = stoneMat(0xb08a62);
   const darkStone = stoneMat(0x8d6b48);
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6b3a26, roughness: 0.88, metalness: 0.0 });
-  const woodLight = new THREE.MeshStandardMaterial({ color: 0x9a7748, roughness: 0.92, metalness: 0.0 });
-  const tile = new THREE.MeshStandardMaterial({ color: 0x34363b, roughness: 0.8, metalness: 0.06, flatShading: true });
-  const leaf = new THREE.MeshStandardMaterial({ color: 0x527b3c, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
-  const leaf2 = new THREE.MeshStandardMaterial({ color: 0x6b9148, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+  const wood = woodMat(0x6b3a26);
+  const woodLight = woodMat(0x9a7748);
+  const tile = applyPbr(new THREE.MeshStandardMaterial({ color: 0x34363b, roughness: 0.8, metalness: 0.06 }), 'tile', { normal: 1.1 });
+  const leaf = leafMat(0x527b3c, { side: THREE.DoubleSide });
+  const leaf2 = leafMat(0x6b9148, { side: THREE.DoubleSide });
 
   // ---- the pool: spring water, a pale shimmer inside it, and a wet sand ring
   const wet = new THREE.Mesh(new THREE.RingGeometry(4.4, 8.6, 36),

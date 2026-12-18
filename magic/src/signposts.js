@@ -8,15 +8,16 @@ import { WORLD } from './world.js';
 import { PLACES, DEST } from './roads.js';
 import { mulberry32, noise2 } from './noise.js';
 import { t, getLocale } from './i18n.js';
+import { applyPbr } from './pbrtex.js';
 
 const WOOD = 0x6b5334;
 
 function woodMat(color = WOOD, rough = 0.9) {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, flatShading: false });
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, flatShading: false }), 'wood');
 }
 
 function stoneMat(color = 0x6d6a63) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.02, flatShading: true });
+  return applyPbr(new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.02 }), 'stone', { normal: 1.1 });
 }
 
 function weathered(geo, amp = 0.18, freq = 0.6) {

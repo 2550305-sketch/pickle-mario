@@ -29,6 +29,7 @@ import { CAVE } from './cave.js';
 import { t } from './i18n.js';
 import { sfx } from './sfx.js';
 import { saveBag } from './harvest.js';
+import { applyPbr } from './pbrtex.js';
 
 const STORE = 'aetheria.bosses';
 const TAU = Math.PI * 2;
@@ -200,6 +201,8 @@ function runeBandTexture(hex) {
 // per kind, with a shared emissive core that flashes when struck.
 // ============================================================================
 function stdMat(color, opt = {}) {
+  // M7: every guardian plate carries a procedural PBR surface — basalt/stony
+  // armour with relief and roughness, or crystalline shards with facet veins
   const m = new THREE.MeshStandardMaterial({
     color, roughness: opt.roughness !== undefined ? opt.roughness : 0.72,
     metalness: opt.metalness !== undefined ? opt.metalness : 0.1,
@@ -207,6 +210,10 @@ function stdMat(color, opt = {}) {
     emissiveIntensity: opt.ei !== undefined ? opt.ei : 0,
     flatShading: !!opt.flat,
   });
+  if (opt.pbr) {
+    if (opt.pbr === 'crystal') applyPbr(m, 'crystal', { normal: 1.35, map: false, rough: 0 });
+    else applyPbr(m, opt.pbr, { normal: opt.pbrScale !== undefined ? opt.pbrScale : 1.15 });
+  }
   m.userData.baseEI = m.emissiveIntensity;
   return m;
 }
@@ -218,9 +225,9 @@ function buildModel(def) {
   group.add(body);
   const mats = [];
   const M = (c, o) => { const m = stdMat(c, o); mats.push(m); return m; };
-  const accent = M(vis.accent, { emissive: vis.emissive, ei: 1.5, metalness: 0.35, roughness: 0.4 });
-  const dark = M(vis.dark, { metalness: 0.28, roughness: 0.62, flat: true });
-  const coreMat = M(0xfff2d8, { emissive: vis.accent, ei: 2.8, roughness: 0.25 });
+  const accent = M(vis.accent, { emissive: vis.emissive, ei: 1.5, metalness: 0.35, roughness: 0.4, pbr: 'crystal' });
+  const dark = M(vis.dark, { metalness: 0.28, roughness: 0.62, flat: false, pbr: 'stone', pbrScale: 1.25 });
+  const coreMat = M(0xfff2d8, { emissive: vis.accent, ei: 2.8, roughness: 0.25, pbr: 'crystal' });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = body) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -252,7 +259,20 @@ function buildModel(def) {
       const m = add(new THREE.OctahedronGeometry(0.2 + (i % 3) * 0.07, 0), accent, 0, 2.6, 0);
       m.userData.orbit = { a: (i / 6) * TAU, r: 2.2 + (i % 2) * 0.5, y: 2.2 + (i % 3) * 0.55, s: 0.5 + (i % 2) * 0.3 };
     }
-  } else if (def.visual === 'ash') {
+    // M7 detail: layered ice mail, spiked pauldrons and an icicle skirt
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.3;
+      add(new THREE.BoxGeometry(0.5, 0.3, 0.14), dark, Math.cos(a) * 0.66, 1.85 + (i % 2) * 0.36, Math.sin(a) * 0.66, 0, -a + Math.PI / 2, 0);
+    }
+    for (const sx of [-1, 1]) {
+      add(new THREE.ConeGeometry(0.24, 1.4, 5), dark, sx * 1.22, 3.62, 0.05, 0, 0, sx * 0.55);
+      add(new THREE.OctahedronGeometry(0.28, 0), accent, sx * 1.05, 3.32, 0.28);
+      add(new THREE.ConeGeometry(0.13, 0.95, 4), accent, sx * 0.86, 4.55, 0.0, 0, 0, sx * 0.4);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      add(new THREE.ConeGeometry(0.1, 0.6 + (i % 3) * 0.34, 4), accent, Math.cos(a) * 0.84, 1.92, Math.sin(a) * 0.84, Math.PI, 0, 0);
+    }
     scale = 1.14;
     add(new THREE.DodecahedronGeometry(1.0, 0), dark, 0, 2.62, 0).scale.set(1.05, 1.3, 0.9);
     add(new THREE.ConeGeometry(1.15, 2.3, 7, 1, true), dark, 0, 1.1, 0, Math.PI, 0, 0);
@@ -273,6 +293,22 @@ function buildModel(def) {
     for (let i = 0; i < 5; i++) {
       const m = add(new THREE.TetrahedronGeometry(0.2, 0), accent, 0, 2.6, 0);
       m.userData.orbit = { a: (i / 5) * TAU, r: 2.3, y: 1.8 + i * 0.42, s: 1.2 };
+    }
+    // M7 detail: riveted girdle bands, furnace vents and a jagged shoulder guard
+    for (let i = 0; i < 4; i++) {
+      const y = 2.05 + i * 0.42;
+      const r = 0.86 - Math.abs(i - 1.5) * 0.07;
+      const band = add(new THREE.TorusGeometry(r, 0.08, 6, 22), dark, 0, y, 0, Math.PI / 2 + (i - 1.5) * 0.14);
+      band.scale.set(1, 0.82, 1);
+    }
+    for (const sx of [-1, 1]) {
+      add(new THREE.DodecahedronGeometry(0.36, 0), dark, sx * 1.12, 3.5, 0).scale.set(1.2, 0.75, 1);
+      add(new THREE.ConeGeometry(0.16, 0.9, 5), dark, sx * 1.34, 3.92, 0, 0, 0, sx * 0.85);
+      for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(0.08, 0.5, 4), accent, sx * (1.3 + i * 0.1), 3.45 - i * 0.28, 0.3 - i * 0.3, 0, 0, sx * 0.9);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.2;
+      add(new THREE.BoxGeometry(0.26, 0.12, 0.1), accent, Math.cos(a) * 0.78, 2.55, Math.sin(a) * 0.78, 0, -a + Math.PI / 2, 0);
     }
   } else if (def.visual === 'sand') {
     scale = 1.1;
@@ -298,6 +334,19 @@ function buildModel(def) {
       const m = add(new THREE.TetrahedronGeometry(0.2, 0), accent, 0, 2.5, 0);
       m.userData.orbit = { a: (i / 5) * TAU, r: 2.5, y: 1.6 + i * 0.4, s: 0.4 };
     }
+    // M7 detail: carved sandstone plate courses, a corbel collar and a scarab crest
+    for (let i = 0; i < 5; i++) {
+      add(new THREE.BoxGeometry(1.42 - i * 0.06, 0.14, 0.2), dark, 0, 1.95 + i * 0.36, 0.52 - i * 0.01);
+      add(new THREE.BoxGeometry(1.42 - i * 0.06, 0.14, 0.2), dark, 0, 1.95 + i * 0.36, -0.52 + i * 0.01);
+    }
+    for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.24, 0.9, 0.94), dark, sx * 0.86, 2.62, 0);
+      add(new THREE.ConeGeometry(0.2, 0.7, 4), accent, sx * 0.96, 3.28, 0.2, 0, 0, sx * -0.35);
+      add(new THREE.ConeGeometry(0.2, 0.7, 4), accent, sx * 0.96, 3.28, -0.2, 0, 0, sx * -0.35);
+    }
+    for (let i = 0; i < 4; i++) {
+      add(new THREE.ConeGeometry(0.13, 0.5, 4), dark, 0, 3.55 + i * 0.14, 0.42, 0.7 + i * 0.12);
+    }
   } else if (def.visual === 'mid') {
     scale = 1.05;
     add(new THREE.ConeGeometry(1.15, 3.1, 9, 1, true), dark, 0, 1.55, 0);
@@ -315,6 +364,16 @@ function buildModel(def) {
     for (let i = 0; i < 4; i++) {
       const m = add(new THREE.OctahedronGeometry(0.16, 0), accent, 0, 2.6, 0);
       m.userData.orbit = { a: (i / 4) * TAU, r: 1.9, y: 1.9 + i * 0.5, s: 0.8 };
+    }
+    // M7 detail: layered robe folds, a rune collar and hollow sleeve cuffs
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.5;
+      add(new THREE.ConeGeometry(0.2, 1.5 + (i % 2) * 0.5, 4), dark, Math.cos(a) * 0.72, 1.5, Math.sin(a) * 0.72, Math.PI + Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16).scale.set(1, 1, 0.5);
+    }
+    add(new THREE.TorusGeometry(0.52, 0.07, 6, 20), accent, 0, 3.32, 0, Math.PI / 2);
+    add(new THREE.TorusGeometry(0.42, 0.06, 6, 18), dark, 0, 2.82, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) {
+      add(new THREE.TorusGeometry(0.2, 0.07, 6, 12), accent, sx * 0.86, 2.62, 0.12, Math.PI / 2, 0, sx * 0.2);
     }
   } else {
     // final: the source — a towering horned shape with a burning heart
@@ -362,6 +421,17 @@ function buildModel(def) {
       const m = add(new THREE.TetrahedronGeometry(0.22, 0), accent, 0, 2.7, 0);
       m.userData.orbit = { a: (i / 6) * TAU, r: 2.8 + (i % 2) * 0.5, y: 1.6 + i * 0.42, s: 0.9 };
     }
+    // M7 detail: rib-plate cuirass, a second horn tier and wing-joint talons
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5 - 0.5) * Math.PI * 1.1;
+      add(new THREE.BoxGeometry(0.22, 0.95, 0.26), dark, Math.sin(a) * 0.92, 2.98, Math.cos(a) * 0.86 + 0.08, 0, a, 0).scale.set(1, 1.1, 1);
+    }
+    add(new THREE.TorusGeometry(1.24, 0.1, 8, 30), dark, 0, 2.42, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) {
+      add(new THREE.ConeGeometry(0.2, 1.1, 5), dark, sx * 2.15, 3.72, -0.1, 0, 0, sx * 1.05);
+      add(new THREE.ConeGeometry(0.14, 0.8, 5), accent, sx * 1.82, 5.2, 0.1, 0, 0, sx * -0.5);
+      add(new THREE.OctahedronGeometry(0.24, 0), accent, sx * 1.62, 3.42, 0.5);
+    }
   }
 
   // chest core, the bright point every guardian shares
@@ -384,8 +454,8 @@ function buildModel(def) {
 
 function buildCloneModel(vis) {
   const g = new THREE.Group();
-  const dark = stdMat(vis.dark, { roughness: 0.62, metalness: 0.2 });
-  const accent = stdMat(vis.accent, { emissive: vis.emissive, ei: 2.0, roughness: 0.4 });
+  const dark = stdMat(vis.dark, { roughness: 0.62, metalness: 0.2, pbr: 'stone' });
+  const accent = stdMat(vis.accent, { emissive: vis.emissive, ei: 2.0, roughness: 0.4, pbr: 'crystal' });
   const robe = new THREE.Mesh(new THREE.ConeGeometry(0.66, 2.0, 7, 1, true), dark);
   robe.position.y = 1.0; robe.castShadow = true;
   const hood = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.62, 7), dark);
@@ -451,8 +521,8 @@ function buildGate(def) {
   // the ruin doorway: two broken posts, a lintel and a ring of black fire
   const vis = VISUAL[def.visual] || VISUAL.frost;
   const g = new THREE.Group();
-  const stone = stdMat(def.visual === 'sand' ? 0x8a6a42 : def.visual === 'frost' ? 0x33414c : 0x3a3230, { flat: true, roughness: 0.9 });
-  const stoneDark = stdMat(def.visual === 'sand' ? 0x6d5334 : def.visual === 'frost' ? 0x252f39 : 0x272220, { flat: true, roughness: 0.92 });
+  const stone = stdMat(def.visual === 'sand' ? 0x8a6a42 : def.visual === 'frost' ? 0x33414c : 0x3a3230, { flat: false, roughness: 0.9, pbr: 'stone' });
+  const stoneDark = stdMat(def.visual === 'sand' ? 0x6d5334 : def.visual === 'frost' ? 0x252f39 : 0x272220, { flat: false, roughness: 0.92, pbr: 'stone' });
   for (const sx of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(1.2, 5.0, 1.2), stone);
     post.position.set(sx * 2.2, 2.5, 0); post.rotation.y = sx * 0.05; post.castShadow = true; g.add(post);

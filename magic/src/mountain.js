@@ -16,6 +16,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, smoothstep, clamp, mulberry32 } from './noise.js';
 import { sfx } from './sfx.js';
+import { applyPbr } from './pbrtex.js';
 
 export const MOUNTAIN = { x: 100, z: -650, r: 135 };
 export const SHRINE = { x: 112, z: -664 };
@@ -216,10 +217,10 @@ export class FrostRidge {
 
     // instanced ore chunks: one draw call for all the iron, one for the crystal
     const ironGeo = new THREE.DodecahedronGeometry(1, 0);
-    const ironMat = new THREE.MeshStandardMaterial({
+    const ironMat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0x5b5048, roughness: 0.62, metalness: 0.55, flatShading: true,
       emissive: 0x7a3410, emissiveIntensity: 0.28,
-    });
+    }), 'metal', { normal: 0.9 });
     this.ironMat = ironMat;
     this.ironMesh = new THREE.InstancedMesh(ironGeo, ironMat, Math.max(1, ironParts.length));
     this.ironMesh.castShadow = true; this.ironMesh.receiveShadow = true;
@@ -239,10 +240,11 @@ export class FrostRidge {
     this.root.add(this.ironMesh);
 
     const frostGeo = new THREE.OctahedronGeometry(1, 0);
-    const frostMat = new THREE.MeshStandardMaterial({
+    const frostMat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0xc8ecff, roughness: 0.16, metalness: 0.12, flatShading: true,
       emissive: 0x4fc4ff, emissiveIntensity: 1.0,
-    });
+    }), 'crystal', { normal: 1.4 });
+    if (frostMat.map) frostMat.emissiveMap = frostMat.map;
     this.frostMat = frostMat;
     this.frostMesh = new THREE.InstancedMesh(frostGeo, frostMat, Math.max(1, frostParts.length));
     this.frostMesh.castShadow = true; this.frostMesh.receiveShadow = true;
@@ -334,15 +336,15 @@ export class FrostRidge {
       });
     }
 
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: 0x70747e, roughness: 0.94, metalness: 0.02, flatShading: true,
-    });
+    const rockMat = applyPbr(new THREE.MeshStandardMaterial({
+      color: 0x70747e, roughness: 0.94, metalness: 0.02,
+    }), 'stone', { normal: 1.2 });
     this.rockMat = rockMat;
     this.rockMesh = new THREE.InstancedMesh(geo, rockMat, Math.max(1, this.rockSpots.length));
     this.rockMesh.castShadow = true; this.rockMesh.receiveShadow = true;
-    const snowMat = new THREE.MeshStandardMaterial({
+    const snowMat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0xe4edf8, roughness: 0.86, metalness: 0.0, emissive: 0x1c2634, emissiveIntensity: 0.18,
-    });
+    }), 'snow', { normal: 0.7 });
     this.snowCapMat = snowMat;
     this.capMesh = new THREE.InstancedMesh(capGeo, snowMat, Math.max(1, this.rockSpots.length));
     this.capMesh.receiveShadow = true;
@@ -508,9 +510,9 @@ export class FrostRidge {
     }
     geo.computeVertexNormals();
     this.boulderGeo = geo;
-    this.boulderMat = new THREE.MeshStandardMaterial({
-      color: 0x6b6f78, roughness: 0.9, metalness: 0.03, flatShading: true,
-    });
+    this.boulderMat = applyPbr(new THREE.MeshStandardMaterial({
+      color: 0x6b6f78, roughness: 0.9, metalness: 0.03,
+    }), 'stone', { normal: 1.2 });
   }
 
   _takeBoulder() {

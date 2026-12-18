@@ -12,6 +12,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, smoothstep, clamp, mulberry32 } from './noise.js';
 import { greattreeClear } from './greattree.js';
+import { applyPbr } from './pbrtex.js';
 
 // ------------------------------------------------------------------ the field
 export const GROVE = { x: -522, z: -520, r: 122 };
@@ -465,9 +466,9 @@ export class MushroomGrove {
     const stemGeo = stemGeometry();
     const capGeo = capGeometry();
 
-    const stemMat = new THREE.MeshStandardMaterial({
+    const stemMat = applyPbr(new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.92, metalness: 0.0, flatShading: false,
-    });
+    }), 'bark', { normal: 1.1 });
     this.stemMat = stemMat;
 
     // one instanced stem across all giants
@@ -476,11 +477,11 @@ export class MushroomGrove {
     this.stems.receiveShadow = true;
 
     this.capMeshes = fams.map((f) => {
-      const mat = new THREE.MeshStandardMaterial({
+      const mat = applyPbr(new THREE.MeshStandardMaterial({
         color: new THREE.Color(f.cap), vertexColors: true,
         roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide,
         emissive: new THREE.Color(f.emissive), emissiveIntensity: 0.75,
-      });
+      }), 'leaf', { normal: 0.9 });
       const mesh = new THREE.InstancedMesh(capGeo, mat, this.giants.length + 1);
       mesh.castShadow = true;
       mesh.receiveShadow = false;
@@ -581,11 +582,11 @@ export class MushroomGrove {
     // the floor: clusters of little caps, one geometry, three families
     const clGeo = clusterGeometry();
     this.clusterMeshes = fams.map((f) => {
-      const mat = new THREE.MeshStandardMaterial({
+      const mat = applyPbr(new THREE.MeshStandardMaterial({
         color: new THREE.Color(f.cap), vertexColors: true,
         roughness: 0.7, metalness: 0.0,
         emissive: new THREE.Color(f.emissive), emissiveIntensity: 0.85,
-      });
+      }), 'leaf', { normal: 0.9 });
       const mesh = new THREE.InstancedMesh(clGeo, mat, this.clusters.length);
       return mesh;
     });
@@ -773,7 +774,7 @@ export class MushroomGrove {
     g.add(ring);
     this.poolRing = ring;
     // stones around the rim
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6a6c66, roughness: 0.95, flatShading: true });
+    const stoneMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6a6c66, roughness: 0.95 }), 'stone', { normal: 1.15 });
     const rng = mulberry32(991);
     for (let i = 0; i < 11; i++) {
       const a = (i / 11) * Math.PI * 2 + rng() * 0.2;
@@ -798,7 +799,7 @@ export class MushroomGrove {
       }
     }
     // the elder's foot: roots of stone-grey mycelium reaching from the cap
-    const myc = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.9, flatShading: true });
+    const myc = applyPbr(new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.9 }), 'plaster', { normal: 0.8 });
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2 + 0.3;
       const len = 6 + rng() * 5;

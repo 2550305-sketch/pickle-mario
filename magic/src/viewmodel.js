@@ -3,6 +3,7 @@
 // the right hand answer to walking, running, jumping, the slide, the glide and
 // to both casts, and the gem of the staff is where a fireball leaves from.
 import * as THREE from '../vendor/three.module.min.js';
+import { applyPbr, pbr } from './pbrtex.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -49,11 +50,20 @@ export class FirstPersonView {
 
   // ------------------------------------------------------------------ build
   buildStaff(M) {
-    const wood = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.82, metalness: 0.05 });
+    const wood = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6d4f3a, roughness: 0.82, metalness: 0.05 }), 'wood', { rx: 2, ry: 1, normal: 1.1 });
     this.woodMat = wood;
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.0165, 0.88, 12), wood);
     shaft.position.y = 0.09;
     this.pivot.add(shaft);
+    // a brass ferrule under the head and a carved end-cap: the shaft reads as a
+    // turned staff rather than a bare dowel
+    const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0155, 0.055, 12), applyPbr(new THREE.MeshStandardMaterial({ color: 0xb08a46, roughness: 0.42, metalness: 0.75 }), 'metal', { normal: 0.7 }));
+    ferrule.position.y = 0.442;
+    this.pivot.add(ferrule);
+    const endCap = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 8), applyPbr(new THREE.MeshStandardMaterial({ color: 0x8d6d36, roughness: 0.45, metalness: 0.7 }), 'metal', { normal: 0.7 }));
+    endCap.position.y = -0.375;
+    endCap.rotation.x = Math.PI;
+    this.pivot.add(endCap);
     // the leather grip under the fist
     const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0205, 0.19, 12), M.leatherMat);
     wrap.position.y = 0.01;
@@ -68,9 +78,19 @@ export class FirstPersonView {
     crown.position.y = 0.478;
     crown.rotation.x = Math.PI * 0.42;
     this.pivot.add(crown);
-    this.gemMat = new THREE.MeshStandardMaterial({
+    // four slim brass prongs clasping the gem
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.052, 5), M.goldMat);
+      prong.position.set(Math.cos(a) * 0.030, 0.485, Math.sin(a) * 0.030);
+      prong.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
+      this.pivot.add(prong);
+    }
+    this.gemMat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 1.05, roughness: 0.28, metalness: 0.1,
-    });
+    }), 'crystal', { normal: 1.4 });
+    if (this.gemMat.map) this.gemMat.emissiveMap = this.gemMat.map;
+    this.gemMat.color.setHex(0xffffff);
     this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.033, 0), this.gemMat);
     this.gem.position.y = 0.478;
     this.pivot.add(this.gem);

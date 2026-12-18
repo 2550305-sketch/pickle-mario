@@ -17,6 +17,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { mulberry32, noise2, fbm } from './noise.js';
 import { buildHumanoid } from './humanoid.js';
 import { PLACES } from './roads.js';
+import { applyPbr } from './pbrtex.js';
 
 export const PALACE = {
   x: PLACES.palace.x,          // 60
@@ -160,6 +161,20 @@ function makeMaterials(detail) {
   const windowDark = new THREE.MeshStandardMaterial({
     color: 0x2f3b4a, roughness: 0.16, metalness: 0.25, envMap: env, envMapIntensity: 1.1, side: THREE.DoubleSide,
   });
+  // M7: veined marble, gilt bronze and royal cloth get the shared PBR relief
+  applyPbr(marble, 'stone', { map: false, normal: 0.55 });
+  applyPbr(marbleDeep, 'stone', { map: false, normal: 0.55 });
+  applyPbr(floor, 'stone', { map: false, normal: 0.45 });
+  applyPbr(ivory, 'plaster', { normal: 0.5 });
+  applyPbr(gold, 'metal', { normal: 0.55 });
+  applyPbr(goldDeep, 'metal', { normal: 0.55 });
+  applyPbr(goldGlow, 'metal', { normal: 0.55 });
+  applyPbr(bronze, 'metal', { normal: 0.7 });
+  applyPbr(blue, 'fabric');
+  applyPbr(crimson, 'fabric');
+  applyPbr(slate, 'stone', { normal: 1.1 });
+  applyPbr(dark, 'stone', { normal: 0.8 });
+  slate.flatShading = false; slate.needsUpdate = true;
   return { env, marble, marbleDeep, floor, ivory, gold, goldDeep, goldGlow, glass, blue, crimson, slate, bronze, dark, windowDark };
 }
 

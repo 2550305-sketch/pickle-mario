@@ -18,6 +18,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { biomeWeights } from './world.js';
 import { noise2, smoothstep, clamp, mulberry32 } from './noise.js';
 import { sfx } from './sfx.js';
+import { applyPbr } from './pbrtex.js';
 
 export const DESERT = { x: 740, z: 70, r: 430 };
 export const OASIS = { x: 690, z: 150, r: 26, shadeR: 24 };
@@ -272,10 +273,11 @@ export class DesertWastes {
     this.crystalDefs = defs;
 
     const geo = new THREE.OctahedronGeometry(1, 0);
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0xffb24a, roughness: 0.22, metalness: 0.18, flatShading: true,
       emissive: 0xe0701a, emissiveIntensity: 0.5,
-    });
+    }), 'crystal', { normal: 1.4 });
+    if (mat.map) mat.emissiveMap = mat.map;
     this.crystalMat = mat;
     this.crystalMesh = new THREE.InstancedMesh(geo, mat, Math.max(1, parts.length));
     this.crystalMesh.castShadow = true; this.crystalMesh.receiveShadow = true;
@@ -369,9 +371,9 @@ export class DesertWastes {
       });
     }
     this.rockSpots = rockSpots;
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: 0xb07b4c, roughness: 0.95, metalness: 0.01, flatShading: true,
-    });
+    const rockMat = applyPbr(new THREE.MeshStandardMaterial({
+      color: 0xb07b4c, roughness: 0.95, metalness: 0.01,
+    }), 'stone', { normal: 1.2 });
     this.rockMat = rockMat;
     this.rockMesh = new THREE.InstancedMesh(geo, rockMat, Math.max(1, rockSpots.length));
     this.rockMesh.castShadow = true; this.rockMesh.receiveShadow = true;
@@ -400,9 +402,9 @@ export class DesertWastes {
       bp.setXYZ(i, (x * 0.82 + band * 0.10) * n, (y * 0.72 + 0.22) * n, z * 0.86 * n);
     }
     bigGeo.computeVertexNormals();
-    const bigMat = new THREE.MeshStandardMaterial({
-      color: 0xbb8a5b, roughness: 0.96, metalness: 0.01, flatShading: true,
-    });
+    const bigMat = applyPbr(new THREE.MeshStandardMaterial({
+      color: 0xbb8a5b, roughness: 0.96, metalness: 0.01,
+    }), 'stone', { normal: 1.25, rx: 2, ry: 2 });
     this.bigMat = bigMat;
     this.cragGroup = new THREE.Group();
     this.cragGroup.name = 'sandstoneCrags';
@@ -460,9 +462,9 @@ export class DesertWastes {
     }
     this.shrubSpots = spots;
     // four crossed dry branches per shrub, each its own instanced mesh
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x8f6b40, roughness: 0.96, metalness: 0.0, flatShading: true,
-    });
+    const mat = applyPbr(new THREE.MeshStandardMaterial({
+      color: 0x8f6b40, roughness: 0.96, metalness: 0.0,
+    }), 'wood', { normal: 1.0 });
     this.shrubMat = mat;
     const branches = [
       { geo: new THREE.ConeGeometry(0.045, 1.15, 4), ry: 0.0, tilt: 0.28 },

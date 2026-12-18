@@ -15,6 +15,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { fbm, smoothstep, clamp, lerp, mulberry32, noise2 } from './noise.js';
 import { rockDetail } from './textures.js';
 import { sfx } from './sfx.js';
+import { applyPbr } from './pbrtex.js';
 
 // the throat of the frost cave (landmarks.js 'cave'), and the survey plan of the
 // passages below it. y is metres above the water line; w is half width, h is the
@@ -402,6 +403,7 @@ export class CrystalCavern {
       map, bumpMap: bump, bumpScale: 1.15, vertexColors: true,
       color: 0x8f8b81, roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide,
     });
+    applyPbr(mat, 'stone', { map: false, rx: 2, ry: 1, normal: 1.2 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.name = 'cavernShell';
@@ -476,10 +478,11 @@ export class CrystalCavern {
     this.crystalMeshes = [];
     for (let f = 0; f < 3; f++) {
       const parts = shardParts[f];
-      const mat = new THREE.MeshStandardMaterial({
+      const mat = applyPbr(new THREE.MeshStandardMaterial({
         color: FAMILIES[f].color, emissive: FAMILIES[f].emissive, emissiveIntensity: 1.5,
         roughness: 0.22, metalness: 0.14, flatShading: true,
-      });
+      }), 'crystal', { normal: 1.4 });
+      if (mat.map) mat.emissiveMap = mat.map;
       const geo = new THREE.OctahedronGeometry(1, 0);
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, parts.length));
       mesh.castShadow = false; mesh.receiveShadow = true;
@@ -556,7 +559,7 @@ export class CrystalCavern {
         rock.push({ s, lat: (rng() < 0.5 ? -1 : 1) * p.w * 0.84, r: 0.26 + rng() * 0.7 });
       }
     }
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x767065, roughness: 0.97, metalness: 0.0, flatShading: true });
+    const rockMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0x767065, roughness: 0.97, metalness: 0.0 }), 'stone', { normal: 1.2 });
     this.stoneMat = rockMat;
     // hanging teeth
     const geo = new THREE.ConeGeometry(1, 1, 6, 1, false);
@@ -637,7 +640,7 @@ export class CrystalCavern {
     const g = new THREE.Group();
     g.position.set((a.x + b.x) / 2, this.gap.deck, (a.z + b.z) / 2);
     g.rotation.y = yaw;
-    const stone = new THREE.MeshStandardMaterial({ color: 0x6e695f, roughness: 0.93, metalness: 0.0, flatShading: true });
+    const stone = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6e695f, roughness: 0.93, metalness: 0.0 }), 'stone', { normal: 1.15 });
     const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.34, len), stone);
     deck.position.y = -0.17;
     deck.receiveShadow = true;
@@ -698,7 +701,7 @@ export class CrystalCavern {
     // the heart: a low altar of stone under the great seam, with rune marks
     // the altar stands off the walkway, against the wall of the chamber
     const h = this.at(this.nodeS[18] + 1.2, this.node(18).w * 0.52, 0);
-    const stone = new THREE.MeshStandardMaterial({ color: 0x6b665c, roughness: 0.94, flatShading: true });
+    const stone = applyPbr(new THREE.MeshStandardMaterial({ color: 0x6b665c, roughness: 0.94 }), 'stone', { normal: 1.15 });
     const altar = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.8, 0.85, 9), stone);
     altar.position.set(h.x, h.y + 0.42, h.z);
     this.root.add(altar);

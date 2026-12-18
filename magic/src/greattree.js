@@ -15,6 +15,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, smoothstep, clamp, mulberry32 } from './noise.js';
+import { applyPbr } from './pbrtex.js';
 
 export const GREAT = { x: -630, z: -600, r: 104 };
 export const TRUNK_H = 160;        // trunk height above the root shelf
@@ -535,10 +536,12 @@ export class GreatTree {
       map: this.barkTex, bumpMap: this.barkTex, bumpScale: 1.6,
       roughness: 0.94, metalness: 0.0, vertexColors: true,
     });
+    applyPbr(this.barkMat, 'bark', { map: false, normal: 1.5 });
     this.burlMat = new THREE.MeshStandardMaterial({
       map: this.barkTex, bumpMap: this.barkTex, bumpScale: 1.4, color: 0xcdbfa8, roughness: 0.95, metalness: 0.0,
     });
-    this.stoneMat = new THREE.MeshStandardMaterial({ color: 0x7c8176, roughness: 0.95, metalness: 0.02, flatShading: true });
+    applyPbr(this.burlMat, 'bark', { map: false, normal: 1.3 });
+    this.stoneMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0x7c8176, roughness: 0.95, metalness: 0.02 }), 'stone', { normal: 1.2 });
     this.runeTex = runeBandTexture();
     this.glyphTex = runeGlyphTexture();
     this.runeMat = new THREE.MeshBasicMaterial({
@@ -1266,10 +1269,10 @@ export class GreatTree {
   _buildFoliageInstances() {
     const blob = leafBlobGeometry(2.3);
     const cols = [0x4d7233, 0x60883a, 0xa0944c];
-    this.foliageMats = cols.map((c) => new THREE.MeshStandardMaterial({
+    this.foliageMats = cols.map((c) => applyPbr(new THREE.MeshStandardMaterial({
       color: new THREE.Color(c), vertexColors: true, roughness: 0.86, metalness: 0.0,
       emissive: new THREE.Color(0x2a3a18), emissiveIntensity: 0.10,
-    }));
+    }), 'leaf', { normal: 1.2 }));
     const counts = [0, 0, 0];
     for (const c of this.clusters) counts[c.v]++;
     this.foliageMeshes = this.foliageMats.map((mat, v) => {
@@ -1424,9 +1427,10 @@ export class GreatTree {
 
     // glowing aether crystals tucked among the roots on the terrace
     const cgeo = new THREE.OctahedronGeometry(1, 0);
-    this.crystalMat = new THREE.MeshStandardMaterial({
+    this.crystalMat = applyPbr(new THREE.MeshStandardMaterial({
       color: 0xfff1c4, emissive: 0xffc766, emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1,
-    });
+    }), 'crystal', { normal: 1.4 });
+    if (this.crystalMat.map) this.crystalMat.emissiveMap = this.crystalMat.map;
     const spots = [];
     for (let i = 0; i < 34; i++) {
       const a = rng() * TAU;

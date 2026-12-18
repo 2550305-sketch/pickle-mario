@@ -13,6 +13,7 @@ import { groveOpen, GROVE } from './mushroom.js';
 import { greattreeOpen, greattreeClear, GREAT } from './greattree.js';
 import { mountainWeight } from './mountain.js';
 import { LANDMARKS } from './landmarks.js';
+import { applyPbr, pbr } from './pbrtex.js';
 
 // ------------------------------------------------------------------ helpers
 function mergeGeoms(list) {
@@ -25,6 +26,7 @@ function mergeGeoms(list) {
   const nor = new Float32Array(vcount * 3);
   const col = new Float32Array(vcount * 3);
   const uvs = new Float32Array(vcount * 2);
+  const bark = new Float32Array(vcount);
   let hasUV = false;
   for (const g of list) if (g.getAttribute('uv')) { hasUV = true; break; }
   const idx = new Uint32Array(icount);
@@ -34,11 +36,13 @@ function mergeGeoms(list) {
     const n = g.getAttribute('normal');
     const c = g.getAttribute('color');
     const u = g.getAttribute('uv');
+    const bk = g.getAttribute('aBark');
     for (let i = 0; i < p.count; i++) {
       pos[(vo + i) * 3] = p.getX(i); pos[(vo + i) * 3 + 1] = p.getY(i); pos[(vo + i) * 3 + 2] = p.getZ(i);
       if (n) { nor[(vo + i) * 3] = n.getX(i); nor[(vo + i) * 3 + 1] = n.getY(i); nor[(vo + i) * 3 + 2] = n.getZ(i); }
       if (c) { col[(vo + i) * 3] = c.getX(i); col[(vo + i) * 3 + 1] = c.getY(i); col[(vo + i) * 3 + 2] = c.getZ(i); }
       if (u) { uvs[(vo + i) * 2] = u.getX(i); uvs[(vo + i) * 2 + 1] = u.getY(i); }
+      bark[vo + i] = bk ? bk.getX(i) : 0;
     }
     if (g.index) {
       for (let i = 0; i < g.index.count; i++) idx[io + i] = g.index.getX(i) + vo;
@@ -53,9 +57,24 @@ function mergeGeoms(list) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('aBark', new THREE.BufferAttribute(bark, 1));
   if (hasUV) out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   return out;
+}
+
+// 1 = bark/wood surface (bark PBR set), 0 = foliage / straw (leaf PBR set)
+function markBark(geo, v) {
+  const n = geo.getAttribute('position').count;
+  geo.setAttribute('aBark', new THREE.BufferAttribute(new Float32Array(n).fill(v), 1));
+  return geo;
+}
+function uvScale(geo, su, sv) {
+  const uv = geo.getAttribute('uv');
+  if (!uv) return geo;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  uv.needsUpdate = true;
+  return geo;
 }
 
 function paint(geo, color, variance = 0.08, rng = Math.random) {
@@ -81,6 +100,7 @@ function blob(rng, radius, detail, color, squash = 0.8) {
     p.setXYZ(i, x * n, y * n * squash, z * n);
   }
   g.computeVertexNormals();
+  markBark(g, 0);
   return paint(g, color, 0.13, rng);
 }
 
@@ -95,6 +115,8 @@ function trunkGeo(rng, height, rBase, rTop, color, seg = 9) {
     p.setZ(i, p.getZ(i) + bend * 0.6);
   }
   g.computeVertexNormals();
+  markBark(g, 1);
+  uvScale(g, Math.max(1, Math.round(rBase * 3)), Math.max(1, height / 2.6));
   return paint(g, color, 0.06, rng);
 }
 
@@ -106,6 +128,8 @@ function branchGeo(rng, len, r0, r1, angle, azimuth, color) {
     .multiply(new THREE.Matrix4().makeRotationZ(angle));
   g.applyMatrix4(m);
   g.translate(0, len * 0.4, 0);
+  markBark(g, 1);
+  uvScale(g, 1, Math.max(1, len / 1.8));
   return paint(g, color, 0.06, rng);
 }
 
@@ -121,14 +145,26 @@ function broadleaf(seed, scale = 1) {
   for (let i = 0; i < crowns; i++) {
     const a = rng() * Math.PI * 2;
     const r = (0.35 + rng() * 0.85) * H * 0.2;
-    const y = H * (0.62 + rng() * 0.34);
+    const y = H * (0.58 + rng() * 0.38);
     const rad = (0.55 + rng() * 0.6) * H * 0.23;
-    const b = blob(rng, rad, 1, new THREE.Color(leafBase).lerp(new THREE.Color(0x7ba04a), rng() * 0.55).getHex(), 0.72 + rng() * 0.3);
-    b.translate(Math.cos(a) * r, y, Math.sin(a) * r);
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    const tone = new THREE.Color(leafBase).lerp(new THREE.Color(0x7ba04a), rng() * 0.55).getHex();
+    const b = blob(rng, rad, 1, tone, 0.66 + rng() * 0.34);
+    b.rotateY(rng() * 6.28);
+    b.rotateZ((rng() - 0.5) * 0.5);
+    b.translate(cx, y, cz);
     parts.push(b);
-    // a couple of limbs into the crown
-    if (i < 3) {
-      parts.push(branchGeo(rng, H * 0.34, 0.09 * scale, 0.04 * scale, 0.55 + rng() * 0.35, a, bark));
+    // overlapping leaf clusters breaking the outline of the crown
+    for (let k = 0; k < 2; k++) {
+      const ta = rng() * Math.PI * 2;
+      const tr = rad * (0.62 + rng() * 0.42);
+      const tb = blob(rng, rad * (0.38 + rng() * 0.2), 0, new THREE.Color(tone).lerp(new THREE.Color(0x86a852), rng() * 0.5).getHex(), 0.72);
+      tb.translate(cx + Math.cos(ta) * tr, y + (rng() - 0.35) * rad * 0.75, cz + Math.sin(ta) * tr);
+      parts.push(tb);
+    }
+    // asymmetric limbs reaching into the crown
+    if (i < 4) {
+      parts.push(branchGeo(rng, H * (0.30 + rng() * 0.14), 0.10 * scale, 0.035 * scale, 0.45 + rng() * 0.55, a + (rng() - 0.5) * 0.5, bark));
     }
   }
   return mergeGeoms(parts);
@@ -155,6 +191,7 @@ function conifer(seed, scale = 1) {
       p.setXYZ(k, x * n, yy + noise2(x * 2.4, z * 2.4) * 0.22, z * n);
     }
     g.computeVertexNormals();
+    markBark(g, 0);
     paint(g, dark.clone().lerp(lite, rng() * 0.5).getHex(), 0.1, rng);
     g.translate(0, y + H * 0.15, 0);
     parts.push(g);
@@ -186,6 +223,7 @@ function giantTree(seed) {
     // moss beards hanging from the underside
     if (i % 2 === 0) {
       const moss = new THREE.ConeGeometry(0.22, 1.6 + rng() * 2.2, 5, 1, true);
+      markBark(moss, 0);
       paint(moss, new THREE.Color(0x4a6a34).lerp(new THREE.Color(0x6b8650), rng()).getHex(), 0.12, rng);
       moss.rotateX(Math.PI);
       moss.translate(Math.cos(a) * r * 0.8, y - rad * 0.5, Math.sin(a) * r * 0.8);
@@ -217,6 +255,7 @@ function standTree(seed, pine = false) {
         p.setX(k, x * nn); p.setZ(k, z * nn);
       }
       g.computeVertexNormals();
+      markBark(g, 0);
       paint(g, new THREE.Color(0x20391f).lerp(new THREE.Color(0x39543a), rng()).getHex(), 0.12, rng);
       g.translate(0, H * (0.34 + i * 0.22), 0);
       parts.push(g);
@@ -260,6 +299,7 @@ function canopyLeaf(seed) {
     p.setXYZ(i, x * n, y * n * 0.58 + Math.sin(x * 2.2 + sz) * 0.10, z * n);
   }
   g.computeVertexNormals();
+  markBark(g, 0);
   const c = new THREE.Color(0x243a1e).lerp(new THREE.Color(0x3d5528), rng() * 0.7).getHex();
   return paint(g, c, 0.18, rng);
 }
@@ -278,21 +318,44 @@ function bush(seed, scale = 1) {
   return mergeGeoms(parts);
 }
 
-function rockGeo(seed, scale = 1) {
+function rockGeo(seed, scale = 1, detail = 1) {
   const rng = mulberry32(seed);
-  const g = new THREE.IcosahedronGeometry(1 * scale, 1);
+  const g = new THREE.IcosahedronGeometry(1 * scale, detail);
   const p = g.getAttribute('position');
   const sx = rng() * 40, sz = rng() * 40;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = 0.78 + noise2(x * 1.3 + sx, z * 1.3 + sz) * 0.34 + noise2(y * 2.4, x * 2.4 + sz) * 0.14;
+    let n = 0.80 + noise2(x * 1.3 + sx, z * 1.3 + sz) * 0.34 + noise2(y * 2.4, x * 2.4 + sz) * 0.14;
+    // erosion: a few deep fissures cut across the shoulder instead of a round lump
+    const fis = Math.abs(noise2(x * 2.1 + sx, y * 2.1 - sz) + noise2(z * 1.9 - sx, y * 1.9 + sz) * 0.6);
+    n -= smoothstepLocal(0.16, 0.02, fis) * 0.14;
+    n += noise2(x * 5.2 - sz, z * 5.2 + sx) * 0.045;
     p.setXYZ(i, x * n * (0.9 + rng() * 0.2), y * n * 0.62, z * n * (0.9 + rng() * 0.2));
   }
   g.computeVertexNormals();
   const c = new THREE.Color(0x6f6a60).lerp(new THREE.Color(0x8a8276), rng()).getHex();
   paint(g, c, 0.12, rng);
+  // lichen on the flanks and a cap of pale moss/snow on the crown
+  const nrm = g.getAttribute('normal');
+  const col = g.getAttribute('color');
+  const cap = new THREE.Color(0xa9a495), lichen = new THREE.Color(0x8f9a7a);
+  for (let i = 0; i < p.count; i++) {
+    const up = nrm.getY(i);
+    const m = noise2(p.getX(i) * 2.3 + 7.7, p.getZ(i) * 2.3 - 3.3) * 0.5 + 0.5;
+    const t = Math.max(0, (up - 0.42) / 0.5) * (0.35 + 0.65 * m);
+    if (t > 0.02) {
+      const k = Math.min(0.72, t);
+      col.setXYZ(i, col.getX(i) * (1 - k) + cap.r * k, col.getY(i) * (1 - k) + cap.g * k, col.getZ(i) * (1 - k) + cap.b * k);
+    }
+    if (m > 0.62 && up < 0.3) {
+      const k = (m - 0.62) * 0.9;
+      col.setXYZ(i, col.getX(i) * (1 - k) + lichen.r * k, col.getY(i) * (1 - k) + lichen.g * k, col.getZ(i) * (1 - k) + lichen.b * k);
+    }
+  }
+  col.needsUpdate = true;
   return g;
 }
+const smoothstepLocal = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 // a boulder with moss grown over its shoulders
 function mossRock(seed, scale = 1) {
@@ -337,6 +400,8 @@ function fallenLog(seed) {
   }
   g.computeVertexNormals();
   paint(g, bark, 0.08, rng);
+  markBark(g, 1);
+  uvScale(g, 2, Math.max(1, L / 2.2));
   // moss along the top of the trunk
   const col = g.getAttribute('color');
   const nrm = g.getAttribute('normal');
@@ -358,6 +423,7 @@ function fallenLog(seed) {
   stub.rotateY(0.7);
   stub.translate(L * 0.42, r * 0.9, r * 0.6);
   paint(stub, bark, 0.06, rng);
+  markBark(stub, 1);
   parts.push(stub);
   const out = mergeGeoms(parts);
   // the log lies at an arbitrary heading: bake it flat to the ground
@@ -375,6 +441,7 @@ function reeds(seed) {
     g.rotateZ((rng() - 0.5) * 0.35);
     g.translate((rng() - 0.5) * 0.5, 0, (rng() - 0.5) * 0.5);
     paint(g, new THREE.Color(0x6c7d3a).lerp(new THREE.Color(0x8f9a4e), rng()).getHex(), 0.1, rng);
+    markBark(g, 0);
     parts.push(g);
   }
   return mergeGeoms(parts);
@@ -446,19 +513,70 @@ function cardCluster(w, h, cards = 3) {
 }
 
 // ----------------------------------------------------------------- placement
+// Renders foliage with its own leaf-cluster map/normal/roughness while the
+// same mesh's wood vertices use the bark maps bound on the material itself.
+function patchWoodLeaf(mat) {
+  const leaf = pbr('leaf');
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.uniforms.uLeafMap = { value: leaf.map };
+    shader.uniforms.uLeafNormal = { value: leaf.normalMap };
+    shader.uniforms.uLeafRough = { value: leaf.roughnessMap };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aBark;\nvarying float vBark;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = aBark;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBark;\nuniform sampler2D uLeafMap;\nuniform sampler2D uLeafNormal;\nuniform sampler2D uLeafRough;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+        vec4 barkCol = texture2D( map, vMapUv );
+        vec4 leafCol = texture2D( uLeafMap, vMapUv * 1.7 );
+        diffuseColor *= mix( leafCol, barkCol, step( 0.5, vBark ) );
+      #endif`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+      #ifdef USE_ROUGHNESSMAP
+        vec4 brR = texture2D( roughnessMap, vRoughnessMapUv );
+        vec4 lfR = texture2D( uLeafRough, vRoughnessMapUv * 1.7 );
+        roughnessFactor *= mix( lfR.g, brR.g, step( 0.5, vBark ) );
+      #endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #if defined( USE_NORMALMAP_TANGENTSPACE )
+        if ( vBark < 0.5 ) {
+          vec3 leafN = texture2D( uLeafNormal, vNormalMapUv * 1.7 ).xyz * 2.0 - 1.0;
+          leafN.xy *= normalScale;
+          normal = normalize( tbn * leafN );
+        }
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => 'pbr-wood-leaf';
+  mat.needsUpdate = true;
+  return mat;
+}
+
 export function createScatter(field, quality, roads) {
   const group = new THREE.Group();
   group.name = 'scatter';
+  // M7: every trunk, bough, leaf mass and reed now carries a procedural PBR
+  // surface. One material serves wood and foliage together: a `aBark` vertex
+  // attribute picks the bark set (trunks, limbs, logs) or the leaf-cluster set
+  // (blobs, needles, moss, reeds), so instancing and draw calls stay as they were.
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.92, metalness: 0,
     flatShading: false, side: THREE.DoubleSide,
   });
-  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true });
+  applyPbr(mat, 'bark');
+  patchWoodLeaf(mat);
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  applyPbr(rockMat, 'stone', { normal: 1.15 });
+  const fernSet = pbr('leaf');
   const fernMat = new THREE.MeshStandardMaterial({
     map: fernTexture(128), vertexColors: true, alphaTest: 0.42,
     roughness: 0.88, metalness: 0, side: THREE.DoubleSide,
     transparent: false, depthWrite: true,
+    normalMap: fernSet.normalMap, roughnessMap: fernSet.roughnessMap,
   });
+  fernMat.normalScale = new THREE.Vector2(0.7, 0.7);
+  const rockDetail = (quality.trees || 0) > 1000 ? 2 : 1;
 
   const species = {
     broad: [broadleaf(11, 1.0), broadleaf(23, 0.85), broadleaf(37, 1.15)],
@@ -468,7 +586,7 @@ export function createScatter(field, quality, roads) {
     sap: [sapling(157), sapling(163)],
     canopy: [canopyLeaf(173), canopyLeaf(179)],
     bush: [bush(71, 1.0), bush(83, 0.8)],
-    rock: [rockGeo(91, 1.0), rockGeo(97, 1.4), rockGeo(103, 0.7)],
+    rock: [rockGeo(91, 1.0, rockDetail), rockGeo(97, 1.4, rockDetail), rockGeo(103, 0.7, rockDetail)],
     moss: [mossRock(181, 0.9), mossRock(191, 1.3)],
     log: [fallenLog(197), fallenLog(199)],
     fern: [cardCluster(1.15, 0.95, 3)],

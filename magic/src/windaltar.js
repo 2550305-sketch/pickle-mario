@@ -5,6 +5,7 @@
 // braziers will not take a flame.
 import * as THREE from '../vendor/three.module.min.js';
 import { noise2, mulberry32 } from './noise.js';
+import { applyPbr } from './pbrtex.js';
 
 const FLAME_VERT = /* glsl */`
   uniform float uTime;
@@ -41,9 +42,9 @@ const FLAME_FRAG = /* glsl */`
 const STONE = [0x6b6860, 0x5f5c55, 0x777369];
 
 function stoneMat(i = 0) {
-  return new THREE.MeshStandardMaterial({
-    color: STONE[i % STONE.length], roughness: 0.95, metalness: 0.02, flatShading: true,
-  });
+  return applyPbr(new THREE.MeshStandardMaterial({
+    color: STONE[i % STONE.length], roughness: 0.95, metalness: 0.02,
+  }), 'stone', { normal: 1.15 });
 }
 
 function wear(geo, amp = 0.18, freq = 0.8) {
@@ -57,9 +58,9 @@ function wear(geo, amp = 0.18, freq = 0.8) {
   return geo;
 }
 
-const runeMat = (color, glow) => new THREE.MeshStandardMaterial({
+const runeMat = (color, glow) => applyPbr(new THREE.MeshStandardMaterial({
   color: 0x2a2118, emissive: color, emissiveIntensity: glow, roughness: 0.6, metalness: 0.15,
-});
+}), 'stone', { map: false, normal: 0.8, rough: 0 });
 
 export class WindAltar {
   constructor(scene, field, tier, center = { x: 120, z: -8 }) {

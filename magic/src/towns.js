@@ -17,6 +17,7 @@ import {
 } from './towns-data.js';
 import { t, getLocale } from './i18n.js';
 import { sfx } from './sfx.js';
+import { applyPbr } from './pbrtex.js';
 
 // ------------------------------------------------------------------ textures
 let TEX = null;
@@ -491,6 +492,19 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     fish: new THREE.MeshStandardMaterial({ color: 0x9fb0b8, roughness: 0.45, metalness: 0.25 }),
     apple: new THREE.MeshStandardMaterial({ color: 0xa8332a, roughness: 0.6 }),
   };
+  // M7: every hanok surface gains PBR relief — the painted maps keep their
+  // colour and take the matching normal/roughness; flat-colour parts (steel,
+  // brass, cloth, clay jars, leaves, bark, rope) take the shared PBR sets
+  const pbrOf = {
+    plaster: ['plaster', 1], plasterDim: ['plaster', 1], wood: ['wood', 1], woodDark: ['wood', 1], red: ['wood', 1],
+    tile: ['tile', 1.15], tileDark: ['tile', 1.15], thatch: ['thatch', 1], stone: ['stone', 1.2], stoneFlat: ['stone', 1.2],
+    clay: ['stone', 0.6], glaze: ['stone', 0.35], glazeRed: ['stone', 0.35], steel: ['metal', 0.7], brass: ['metal', 0.7],
+    gold: ['metal', 0.6], ironDark: ['metal', 0.85], cloth: ['fabric', 1], clothRed: ['fabric', 1], clothBlue: ['fabric', 1],
+    leaf: ['leaf', 1.15], leafDark: ['leaf', 1.15], bark: ['bark', 1], rope: ['fabric', 1], charcoal: ['stone', 0.6],
+  };
+  for (const k of Object.keys(pbrOf)) applyPbr(M[k], pbrOf[k][0], { normal: pbrOf[k][1] });
+  M.stoneFlat.flatShading = false;
+  M.stoneFlat.needsUpdate = true;
   const glassMats = [M.glass];
 
   const signs = [];

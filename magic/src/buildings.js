@@ -18,6 +18,7 @@ import { t, onLocale } from './i18n.js';
 import { sfx } from './sfx.js';
 import { clamp, mulberry32 } from './noise.js';
 import { TOWNS, SOTDAE } from './towns-data.js';
+import { applyPbr, pbr } from './pbrtex.js';
 import { WORLD } from './world.js';
 
 export const ESTATE_STORE = 'aetheria.estate';
@@ -458,6 +459,17 @@ function makePalette() {
     runeCyan: std({ color: 0x2a4a66, emissive: 0x62d0ff, emissiveIntensity: 1.3, roughness: 0.5 }),
     runeGold: std({ color: 0x6a5226, emissive: 0xffc46a, emissiveIntensity: 1.2, roughness: 0.5 }),
   };
+  // M7: the estate's five buildings gain the shared PBR relief (stone joints,
+  // lime wash, timber grain, thatch straw, giwa tiles, iron, brass, clay, cloth)
+  const pbrOf = {
+    stone: ['stone', 1.2], stoneFlat: ['stone', 1.2], stoneDark: ['stone', 1.2], plaster: ['plaster', 1],
+    wood: ['wood', 1], woodDark: ['wood', 1], thatch: ['thatch', 1], tile: ['tile', 1.15], tileDark: ['tile', 1.15],
+    iron: ['metal', 0.85], brass: ['metal', 0.7], clay: ['stone', 0.55], cloth: ['fabric', 1], coal: ['stone', 0.6],
+  };
+  for (const k of Object.keys(pbrOf)) applyPbr(M[k], pbrOf[k][0], { normal: pbrOf[k][1] });
+  for (const k of ['crystal', 'crystalCyan']) {
+    applyPbr(M[k], 'crystal', { normal: 1.4, map: false, rough: 0 });
+  }
   return { T, M };
 }
 

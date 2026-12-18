@@ -23,6 +23,7 @@ import { TOWNS, SOTDAE } from './towns-data.js';
 import { GROVE } from './mushroom.js';
 import { GREAT } from './greattree.js';
 import { PLACES } from './roads.js';
+import { applyPbr, pbr } from './pbrtex.js';
 
 // ---------------------------------------------------------------- the bag
 // The building stock lives in one record: the three gathered kinds and the
@@ -129,12 +130,16 @@ function glowTexture() {
 // ---------------------------------------------------------------- geometry
 function rockGeometry(seed = 5) {
   const rng = mulberry32(seed);
-  const geo = new THREE.IcosahedronGeometry(1, 1);
+  const geo = new THREE.IcosahedronGeometry(1, 2);
   const p = geo.getAttribute('position');
   const jit = 0.82 + rng() * 0.34;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = 1 + 0.22 * Math.sin(x * 3.1 + y * 1.7) + 0.14 * Math.cos(z * 2.6 - y * 2.2);
+    let n = 1 + 0.22 * Math.sin(x * 3.1 + y * 1.7) + 0.14 * Math.cos(z * 2.6 - y * 2.2);
+    // erosion fissures and a bit of fine chipping so the boulder is not a ball
+    const fis = Math.abs(Math.sin(x * 4.3 + z * 3.1) + Math.cos(y * 3.7 - x * 2.2) * 0.6);
+    n -= Math.max(0, 0.5 - fis) * 0.22;
+    n += Math.sin(x * 9.2 + z * 7.4 + y * 5.1) * 0.03;
     p.setXYZ(i, x * n, y * 0.82 * n * jit, z * n);
   }
   geo.computeVertexNormals();
@@ -218,10 +223,10 @@ export class WildHarvest {
         roughness: 0.92, metalness: 0.02, flatShading: false,
       }),
       crown: new THREE.MeshStandardMaterial({
-        color: 0xffffff, roughness: 0.95, metalness: 0.0, flatShading: true,
+        color: 0xffffff, roughness: 0.95, metalness: 0.0, flatShading: false,
       }),
       rock: new THREE.MeshStandardMaterial({
-        color: 0xffffff, roughness: 0.95, metalness: 0.02, flatShading: true,
+        color: 0xffffff, roughness: 0.95, metalness: 0.02, flatShading: false,
       }),
       crystal: new THREE.MeshStandardMaterial({
         color: 0xffffff, roughness: 0.14, metalness: 0.16, flatShading: true,
@@ -233,6 +238,16 @@ export class WildHarvest {
         opacity: 0.75, toneMapped: false,
       }),
     };
+    // M7: PBR relief on every gather node — bark grain, leaf clusters, eroded
+    // stone and facet veins that glow through the ether crystal
+    applyPbr(this._mat.wood, 'bark', { map: false, ry: 2 });
+    applyPbr(this._mat.crown, 'leaf', { normal: 1.1 });
+    applyPbr(this._mat.rock, 'stone', { normal: 1.2 });
+    applyPbr(this._mat.crystal, 'crystal', { normal: 1.4, rough: 0 });
+    if (this._mat.crystal.map) {
+      this._mat.crystal.emissiveMap = this._mat.crystal.map;
+      this._mat.crystal.needsUpdate = true;
+    }
 
     this._build();
   }
