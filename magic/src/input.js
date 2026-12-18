@@ -17,6 +17,8 @@ export class Input {
     this.mapPressed = false;
     this.weaponPressed = false;
     this.bowPressed = false;
+    this.skill1Pressed = false;
+    this.skill2Pressed = false;
     this.aimHeld = false;
     this.lookSensitivity = 1;
     this.looking = false;
@@ -75,6 +77,9 @@ export class Input {
     if (down && (k === 'KeyM')) this.mapPressed = true;
     // T draws the bow and stows it again; the right button holds the aim
     if (down && (k === 'KeyT')) this.weaponPressed = true;
+    // M6 · the two spell slots earned from the story's wardens (1 ~ 2)
+    if (down && (k === 'Digit1' || k === 'Numpad1')) this.skill1Pressed = true;
+    if (down && (k === 'Digit2' || k === 'Numpad2')) this.skill2Pressed = true;
     this.updateMoveFromKeys();
   }
 
@@ -183,6 +188,8 @@ export class Input {
     if (action === 'lock') this.lockPressed = true;
     if (action === 'slide') this.slidePressed = true;
     if (action === 'bow') this.bowPressed = true;
+    if (action === 'skill1') this.skill1Pressed = true;
+    if (action === 'skill2') this.skill2Pressed = true;
     if (action === 'aim') this.aimHeld = true;
   }
 
@@ -201,6 +208,8 @@ export class Input {
     this.mapPressed = false;
     this.weaponPressed = false;
     this.bowPressed = false;
+    this.skill1Pressed = false;
+    this.skill2Pressed = false;
     this.lookSensitivity = 1;
   }
 }

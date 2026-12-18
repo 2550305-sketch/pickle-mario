@@ -479,4 +479,78 @@ export const sfx = {
       noise(300, 0.7, 0.06, 0.04, 0.36);
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- M6 보스
+  // the warning horn before a guardian wakes, a deep growl by its element
+  bossWarn() {
+    try {
+      tone(98, 74, 0.22, 0.05, 0.85, 'sawtooth');
+      tone(147, 110, 0.11, 0.08, 0.95, 'triangle');
+      noise(240, 0.6, 0.12, 0.08, 0.8);
+    } catch (e) { /* ignore */ }
+  },
+  bossRoar(kind = 'frost') {
+    try {
+      const base = kind === 'final' ? 46 : kind === 'ash' ? 62 : kind === 'sand' ? 74 : kind === 'mid' ? 80 : 88;
+      tone(base, base * 0.55, 0.28, 0.06, 1.25, 'sawtooth');
+      tone(base * 1.5, base * 0.8, 0.12, 0.09, 1.1, 'triangle');
+      noise(kind === 'frost' ? 1600 : 420, 0.9, 0.14, 0.05, 0.9);
+      setTimeout(() => { try { tone(base * 0.8, base * 0.42, 0.16, 0.08, 1.2, 'sawtooth'); } catch (e) { /* ignore */ } }, 180);
+    } catch (e) { /* ignore */ }
+  },
+  bossCast(kind = 'cast') {
+    try {
+      if (kind === 'bolt') { noise(1900, 1.8, 0.09, 0.002, 0.16); tone(720, 340, 0.07, 0.004, 0.2, 'triangle'); }
+      else if (kind === 'charge') { tone(140, 420, 0.12, 0.12, 0.3, 'sawtooth'); noise(600, 0.8, 0.08, 0.1, 0.3); }
+      else if (kind === 'storm') { noise(700, 0.7, 0.14, 0.02, 0.5); tone(196, 392, 0.12, 0.02, 0.42, 'sawtooth'); }
+      else if (kind === 'lance') { noise(2200, 2.2, 0.12, 0.001, 0.22); tone(880, 1760, 0.1, 0.004, 0.3, 'sawtooth'); }
+      else { tone(260, 130, 0.09, 0.03, 0.35, 'triangle'); noise(800, 1.1, 0.05, 0.02, 0.25); }
+    } catch (e) { /* ignore */ }
+  },
+  bossSlam(power = 1) {
+    try {
+      tone(84, 34, 0.34 * power, 0.004, 0.42, 'sine');
+      noise(260, 0.6, 0.24 * power, 0.004, 0.38);
+      noise(1100, 1.0, 0.09 * power, 0.002, 0.16);
+    } catch (e) { /* ignore */ }
+  },
+  bossPhase() {
+    try {
+      [110, 147, 220, 294].forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.5, 0.14, 0.08, 0.9, i % 2 ? 'sawtooth' : 'triangle'); } catch (e) { /* ignore */ }
+      }, i * 90));
+      noise(180, 0.5, 0.2, 0.1, 1.1);
+      setTimeout(() => { try { tone(392, 784, 0.1, 0.04, 0.8, 'sine'); } catch (e) { /* ignore */ } }, 420);
+    } catch (e) { /* ignore */ }
+  },
+  bossDeath() {
+    try {
+      tone(196, 49, 0.3, 0.05, 1.4, 'sawtooth');
+      tone(392, 98, 0.14, 0.08, 1.2, 'triangle');
+      noise(200, 0.5, 0.26, 0.05, 1.3);
+      [523, 659, 784, 1047].forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.25, 0.085, 0.02, 0.7, 'sine'); } catch (e) { /* ignore */ }
+      }, 520 + i * 110));
+    } catch (e) { /* ignore */ }
+  },
+  bossBreak() {
+    try {
+      noise(2600, 1.4, 0.14, 0.002, 0.28);
+      noise(900, 1.0, 0.12, 0.004, 0.34);
+      tone(1320, 330, 0.09, 0.004, 0.4, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  skillUnlock() {
+    try {
+      [392, 523, 659, 784, 1047, 1318].forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.5, 0.095, 0.006, 0.62, i % 2 ? 'sine' : 'triangle'); } catch (e) { /* ignore */ }
+      }, i * 70));
+      noise(320, 0.6, 0.08, 0.05, 0.5);
+    } catch (e) { /* ignore */ }
+  },
+  platePulse(kind = 'fire') {
+    try {
+      if (kind === 'frost') { tone(1320, 880, 0.035, 0.06, 0.34, 'sine'); noise(2400, 2.2, 0.025, 0.08, 0.3); }
+      else { tone(160, 110, 0.05, 0.1, 0.36, 'triangle'); noise(520, 0.9, 0.04, 0.1, 0.32); }
+    } catch (e) { /* ignore */ }
+  },
 };

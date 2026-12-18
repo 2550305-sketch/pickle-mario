@@ -53,6 +53,7 @@ export class WorldMap {
     this.marks = [];
     this.markers = PLACE_MARKERS;
     this.spots = [];            // M5 · fishing banks and cooking hearths
+    this.bosses = [];           // M6 · dungeon and warden marks (bosses.js)
     this.estate = null;          // the keeper's homestead: { level, built[], inscribed, rev }
     this.fogCanvas = null;
     this.fogDirty = true;
@@ -138,6 +139,7 @@ export class WorldMap {
   setSpots(spots) { this.spots = spots || []; }
 
   setCamps(camps) { this.camps = camps || []; }
+  setBosses(list) { this.bosses = list || []; }
   // the seven beasts' grounds and the seven hidden gems: the sheet keeps them
   setBeasts(list) { this.beasts = list || null; }
   setRelics(snap) { this.relics = snap || null; }
@@ -715,6 +717,14 @@ export class WorldMap {
       meta = d === null ? '' : t('map.info.near', { dist: d });
       const found = this.relics && this.relics.items ? this.relics.items.find((x) => x.id === item.id) : null;
       if (found) meta += ` · ${t(found.found ? 'relic.state.claimed' : 'relic.state.hidden')}`;
+    } else if (item.kind === 'boss') {
+      const bs = (this.bosses || []).find((b) => b.id === item.id);
+      if (!bs) { box.classList.add('hidden'); return; }
+      title = t(`boss.${bs.id}.name`);
+      sub = t(`boss.${bs.id}.title`);
+      const d = this.distTo(bs.x, bs.z);
+      const state = bs.defeated ? t('map.info.bossDone') : t('map.info.bossActive');
+      meta = d === null ? state : `${t('map.info.near', { dist: d })} · ${state}`;
     } else if (item.kind === 'beast') {
       title = t(`beast.${item.id}.name`);
       sub = t(`beast.${item.id}.lair`);
@@ -1163,6 +1173,49 @@ export class WorldMap {
           this.marks.push({ kind: 'relic', id: it.id, x: it.pos[0], z: it.pos[2] });
         }
       }
+      // M6 · the guardians and their ruin doors: a crowned diamond, filled while
+      // the warden still wakes and hollow with a tick once it has fallen
+      if (this.bosses && this.bosses.length) {
+        for (const bs of this.bosses) {
+          if (!this.isExplored(bs.x, bs.z)) continue;
+          const [px, py] = toC(bs.x, bs.z);
+          ctx.save();
+          ctx.translate(px, py);
+          const done = !!bs.defeated;
+          const col = bs.kind === 'final' ? 'rgba(150,40,120,0.95)' : bs.kind === 'mid' ? 'rgba(104,60,136,0.95)' : 'rgba(150,48,28,0.95)';
+          ctx.strokeStyle = done ? 'rgba(92,78,60,0.7)' : col;
+          ctx.fillStyle = done ? 'rgba(110,96,74,0.18)' : col;
+          ctx.lineWidth = 1.7 * D;
+          ctx.beginPath();
+          ctx.moveTo(0, -8.5 * D); ctx.lineTo(7.5 * D, 0); ctx.lineTo(0, 8.5 * D); ctx.lineTo(-7.5 * D, 0); ctx.closePath();
+          if (!done) ctx.fill();
+          ctx.stroke();
+          // horns above the mark
+          ctx.beginPath();
+          ctx.moveTo(-5 * D, -9 * D); ctx.lineTo(-3.5 * D, -12 * D); ctx.lineTo(0, -9.6 * D); ctx.lineTo(3.5 * D, -12 * D); ctx.lineTo(5 * D, -9 * D);
+          ctx.strokeStyle = done ? 'rgba(92,78,60,0.6)' : col;
+          ctx.lineWidth = 1.4 * D;
+          ctx.stroke();
+          if (done) {
+            ctx.beginPath(); ctx.moveTo(-3 * D, 0); ctx.lineTo(-0.6 * D, 2.8 * D); ctx.lineTo(3.6 * D, -2.6 * D);
+            ctx.strokeStyle = 'rgba(72,96,66,0.9)'; ctx.lineWidth = 1.6 * D; ctx.stroke();
+          }
+          ctx.restore();
+          this.marks.push({ kind: 'boss', id: bs.id, x: bs.x, z: bs.z });
+          if (this.zoom >= 1.5 || (this.pick && this.pick.kind === 'boss' && this.pick.id === bs.id)) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.font = font(9.5, 600);
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3 * D;
+            ctx.strokeStyle = 'rgba(232,210,172,0.7)';
+            ctx.strokeText(t(`boss.${bs.id}.name`), 0, 22 * D);
+            ctx.fillStyle = 'rgba(34,22,12,0.92)';
+            ctx.fillText(t(`boss.${bs.id}.name`), 0, 22 * D);
+            ctx.restore();
+          }
+        }
+      }
     }
 
     // quest marks, in the same list of what can be hovered or tapped
@@ -1570,6 +1623,7 @@ export class WorldMap {
       { label: t('map.legend.place'), kind: 'place' },
       { label: t('map.legend.estate'), kind: 'estate' },
       { label: t('map.legend.camp'), kind: 'camp' },
+      { label: t('map.legend.boss'), kind: 'boss' },
       { label: t('map.legend.beast'), kind: 'beast' },
       { label: t('map.legend.relic'), kind: 'relic' },
       { label: '∿ ' + t('map.legend.fish'), kind: 'text' },
@@ -1653,6 +1707,12 @@ export class WorldMap {
           ctx.moveTo(bx + 9 * D, by + 2 * D); ctx.lineTo(bx + 9 * D, by + 6 * D);
           ctx.moveTo(bx + 13 * D, by + 2 * D); ctx.lineTo(bx + 13 * D, by + 5 * D);
           ctx.stroke();
+        } else if (e.kind === 'boss') {
+          ctx.strokeStyle = 'rgba(150,48,28,0.95)'; ctx.fillStyle = 'rgba(150,48,28,0.9)';
+          ctx.lineWidth = 1.5 * D;
+          ctx.beginPath();
+          ctx.moveTo(bx + 9 * D, by - 6 * D); ctx.lineTo(bx + 15 * D, by + 1 * D); ctx.lineTo(bx + 9 * D, by + 7 * D); ctx.lineTo(bx + 3 * D, by + 1 * D); ctx.closePath();
+          ctx.fill(); ctx.stroke();
         } else if (e.kind === 'relic') {
           ctx.beginPath();
           ctx.moveTo(bx + 9 * D, by - 6 * D); ctx.lineTo(bx + 14 * D, by); ctx.lineTo(bx + 9 * D, by + 6 * D); ctx.lineTo(bx + 4 * D, by); ctx.closePath();

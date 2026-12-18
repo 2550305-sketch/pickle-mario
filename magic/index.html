@@ -297,6 +297,65 @@
   .spell.ready{box-shadow:0 0 18px rgba(255,120,40,.18);}
   .spell small{font-size:9px;color:#8e8069;letter-spacing:.06em;}
 
+  /* ---- M6 · the boss bar and the two learned spells ---- */
+  #bossBar{position:absolute;left:50%;top:calc(12px + var(--st));transform:translateX(-50%);width:min(560px,38vw);pointer-events:none;
+    padding:7px 16px 8px;text-align:center;
+    background:linear-gradient(180deg, rgba(22,14,12,.78), rgba(8,7,11,.72));
+    border:1px solid rgba(201,163,92,.42);border-radius:3px;
+    box-shadow:0 12px 40px rgba(0,0,0,.45), inset 0 0 30px rgba(140,50,20,.16);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #bossBar::before,#bossBar::after{content:"";position:absolute;top:4px;bottom:4px;width:6px;border:1px solid rgba(240,210,154,.45);pointer-events:none;}
+  #bossBar::before{left:4px;border-right:0;}
+  #bossBar::after{right:4px;border-left:0;}
+  #bossBar .bbHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:9.5px;letter-spacing:.18em;color:#c9a35c;}
+  #bossBar .bbKicker{color:#b9a270;white-space:nowrap;}
+  #bossBar .bbPhase{color:#e9c98f;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  #bossBar .bbName{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:1px 0 4px;flex-wrap:wrap;}
+  #bossBar .bbName b{font-family:var(--serif);font-size:clamp(15px,1.7vw,20px);letter-spacing:.14em;color:#f6e2bc;font-weight:600;text-shadow:0 0 18px rgba(255,120,50,.35);white-space:nowrap;}
+  #bossBar .bbName span{font-size:10.5px;letter-spacing:.1em;color:#b8a582;white-space:nowrap;}
+  #bossBar .bbBar{position:relative;height:10px;background:rgba(6,6,10,.82);border:1px solid rgba(201,163,92,.4);overflow:hidden;}
+  #bossBar .bbBar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#7c2216,#d4502a 55%,#ffb066);transition:width .16s linear;}
+  #bossBar.phase2 .bbBar i{background:linear-gradient(90deg,#4a1a5a,#b03ac0 55%,#ff9ae8);}
+  #bossBar .bbFoot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px;font-size:9.5px;letter-spacing:.08em;}
+  #bossBar .bbWeak{color:#e2b56a;white-space:nowrap;}
+  #bossBar .bbStatus{color:#f0d6a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #bossBar .bbStatus.groggy{color:#a8ffb0;text-shadow:0 0 12px rgba(120,255,150,.55);}
+  #bossBar .bbStatus.ward{color:#9fd0f0;}
+  #bossBar .bbStatus.phase2{color:#ffb4f0;}
+  body.cine #bossBar,body.journal #bossBar,body.talking #bossBar{opacity:0;pointer-events:none;}
+  body.bossfight #hint{top:calc(112px + var(--st));}
+  body.bossfight #toast{top:30%;}
+  @media (max-height:560px){
+    #bossBar{top:calc(4px + var(--st));width:min(360px,44vw);padding:4px 12px 5px;}
+    #bossBar .bbHead{font-size:8.5px;}
+    #bossBar .bbName{margin:0 0 2px;}
+    #bossBar .bbName b{font-size:13px;}
+    #bossBar .bbName span{font-size:9px;}
+    #bossBar .bbBar{height:8px;}
+    #bossBar .bbFoot{font-size:8.5px;margin-top:2px;}
+    body.bossfight #hint{top:calc(76px + var(--st));}
+    body.bossfight #toast{top:32%;}
+  }
+  @media (max-aspect-ratio:1/1){
+    #bossBar{top:calc(286px + var(--st));width:min(356px,92vw);padding:6px 14px 7px;}
+    #bossBar .bbName{flex-wrap:nowrap;overflow:hidden;}
+    #bossBar .bbName b{font-size:15px;}
+    #bossBar .bbName span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+    body.bossfight #hint{top:calc(230px + var(--st));}
+    body.bossfight #toast{top:44%;}
+  }
+  #btnSkill1{right:calc(92px + var(--sr));bottom:calc(332px + var(--sb));width:60px;height:60px;font-size:9.5px;}
+  #btnSkill2{right:calc(24px + var(--sr));bottom:calc(338px + var(--sb));width:60px;height:60px;font-size:9.5px;}
+  @media (max-aspect-ratio:1/1){
+    #btnSkill1{left:calc(88px + var(--sl));right:auto;bottom:calc(232px + var(--sb));width:54px;height:54px;}
+    #btnSkill2{left:calc(148px + var(--sl));right:auto;bottom:calc(232px + var(--sb));width:54px;height:54px;}
+  }
+  @media (max-height:560px){
+    #btnSkill1{left:calc(308px + var(--sl));right:auto;bottom:calc(30px + var(--sb));width:46px;height:46px;font-size:8.5px;gap:0;}
+    #btnSkill2{left:calc(360px + var(--sl));right:auto;bottom:calc(30px + var(--sb));width:46px;height:46px;font-size:8.5px;gap:0;}
+    #btnSkill1 .ic,#btnSkill2 .ic{font-size:14px;}
+  }
+
   /* touch controls */
   #touchUI{position:fixed;inset:0;z-index:12;pointer-events:none;}
   #stickBase{position:absolute;width:118px;height:118px;border-radius:50%;border:1px solid rgba(240,210,154,.28);
@@ -1268,6 +1327,20 @@
       <div class="glyph">✧</div><div class="key">Space</div>
       <div class="cd" style="transform:scaleY(0)"></div>
     </div>
+    <div class="spell locked" id="spellStorm" title="화염 폭풍">
+      <div class="glyph">🌋</div><div class="key">1</div>
+      <div class="cd" style="transform:scaleY(0)"></div>
+    </div>
+    <div class="spell locked" id="spellLance" title="화염 창">
+      <div class="glyph">🔱</div><div class="key">2</div>
+      <div class="cd" style="transform:scaleY(0)"></div>
+    </div>
+  </div>
+  <div id="bossBar" class="hidden" role="status" aria-live="polite">
+    <div class="bbHead"><span class="bbKicker" id="bossKicker">지역 던전 보스</span><span class="bbPhase" id="bossPhase">1 / 1 페이즈</span></div>
+    <div class="bbName"><b id="bossName">—</b><span id="bossTitle"></span></div>
+    <div class="bbBar"><i id="bossFill"></i></div>
+    <div class="bbFoot"><span class="bbWeak" id="bossWeak"></span><span class="bbStatus" id="bossStatus"></span></div>
   </div>
   <div id="tracker" class="hidden">
     <div class="k">주 미션</div>
@@ -1306,6 +1379,8 @@
   <div class="tbtn" id="btnView"><span class="ic">◉</span><span>시점</span></div>
   <div class="tbtn" id="btnLock"><span class="ic">⊹</span><span>고정</span></div>
   <div class="tbtn" id="btnBuild"><span class="ic">⚒</span><span>건설</span></div>
+  <div class="tbtn hidden" id="btnSkill1"><span class="ic">🌋</span><span>화염 폭풍</span></div>
+  <div class="tbtn hidden" id="btnSkill2"><span class="ic">🔱</span><span>화염 창</span></div>
 </div>
 
 <div id="hint" class="hidden"></div>

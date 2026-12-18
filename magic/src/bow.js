@@ -308,6 +308,9 @@ export class Bow {
       }
       const b = this.beastHit(prev, p);
       if (b) return out.copy(p);
+      if (this.game && this.game.bosses && this.game.bosses.arrowHit) {
+        if (this.game.bosses.onProjectileHit && this.game.bosses.onProjectileHit({ _prev: prev, pos: p })) return out.copy(p);
+      }
       const gy = this.groundAt(p.x, p.z);
       if (p.y <= gy) {
         // the crossing point of the last metre, so the marker sits on the ground
@@ -560,6 +563,13 @@ export class Bow {
           this.stick(a);
           if (this.beasts) this.beasts.hit(b.id, a.pos);
           if (this.onBeast) this.onBeast(b);
+        }
+      }
+      // M6 · an arrow in flight may find a guardian (or one of its clones)
+      if (!done && this.game && this.game.bosses && this.game.bosses.arrowHit) {
+        if (this.game.bosses.arrowHit(prev, a.pos)) {
+          done = true;
+          this.stick(a);
         }
       }
       if (!done) {

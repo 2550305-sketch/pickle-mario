@@ -484,7 +484,7 @@ export class Magic {
         p.lightSlot.light.intensity = p.kind === 'meteor' ? 30 : 7;
       }
 
-      const groundH = this.field.sample(p.pos.x, p.pos.z);
+      const groundH = (this.groundAt ? this.groundAt(p.pos.x, p.pos.z) : this.field.sample(p.pos.x, p.pos.z));
       let hit = false;
       let claim = null;
       // a bolt that reached a body detonates there instead of on the ground

@@ -108,8 +108,32 @@ export const CHAPTER2 = {
     { id: 'seals', key: 'chapter.2.objective1', kind: 'act', total: 3, spots: [at('tower', 4.5, 2.0), at('tower', -3.5, 3.8), at('tower', 1.0, -4.6)] },
     { id: 'grove', key: 'chapter.2.objective2', kind: 'reach', total: 1, at: { ...at('glowgrove'), r: 58 } },
     { id: 'village', key: 'chapter.2.objective3', kind: 'reach', total: 1, at: { ...at('pavilion'), r: 24 } },
+    // M6: the apostle who sacks the forest road (a story warden — see bosses.js)
+    { id: 'warlord', key: 'chapter.2.objective4', kind: 'boss', total: 1, at: { x: -200, z: -102, r: 24 } },
   ],
   target: at('tower'),
+};
+
+// M6 · chapter three (잿빛 고원) and chapter four (재의 왕관): opened by the
+// two story wardens and closed by the source of the evil magic.
+export const CHAPTER3 = {
+  id: 'chapter3', chapter: 3,
+  titleKey: 'chapter.3.title', summaryKey: 'chapter.3.summary', unlockKey: 'chapter.3.unlock',
+  objectives: [
+    { id: 'highland', key: 'chapter.3.objective1', kind: 'reach', total: 1, at: { x: -760, z: -300, r: 150 } },
+    { id: 'warlord', key: 'chapter.3.objective2', kind: 'boss', total: 1, at: { x: -806, z: -142, r: 22 } },
+  ],
+  target: { x: -806, z: -142 },
+};
+
+export const CHAPTER4 = {
+  id: 'chapter4', chapter: 4,
+  titleKey: 'chapter.4.title', summaryKey: 'chapter.4.summary', unlockKey: 'chapter.4.unlock',
+  objectives: [
+    { id: 'abyss', key: 'chapter.4.objective1', kind: 'reach', total: 1, at: { x: 990, z: -165, r: 26 } },
+    { id: 'final', key: 'chapter.4.objective2', kind: 'boss', total: 1, at: { x: 990, z: -165, r: 22 } },
+  ],
+  target: { x: 926, z: -110 },
 };
 
 // ------------------------------------------------------------------ the subs

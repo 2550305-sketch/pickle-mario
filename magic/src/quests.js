@@ -6,7 +6,7 @@
 // mushroom grove, the world tree and the ash waste, and every state — accepted,
 // each objective, finished, which one is tracked — lives in localStorage.
 import { WORLD } from './world.js';
-import { CHAPTER2, SUB_QUESTS, SUB_BY_ID } from './questdata.js';
+import { CHAPTER2, CHAPTER3, CHAPTER4, SUB_QUESTS, SUB_BY_ID } from './questdata.js';
 
 const STORE = 'aetheria.quests';
 
@@ -29,7 +29,13 @@ export const MAIN_QUESTS = [
   },
   {
     id: 'chapter3', chapter: 3, locked: true,
-    titleKey: 'chapter.3.title', summaryKey: 'chapter.3.summary', unlockKey: 'chapter.3.unlock',
+    titleKey: CHAPTER3.titleKey, summaryKey: CHAPTER3.summaryKey, unlockKey: CHAPTER3.unlockKey,
+    objectives: CHAPTER3.objectives, target: CHAPTER3.target,
+  },
+  {
+    id: 'chapter4', chapter: 4, locked: true,
+    titleKey: CHAPTER4.titleKey, summaryKey: CHAPTER4.summaryKey, unlockKey: CHAPTER4.unlockKey,
+    objectives: CHAPTER4.objectives, target: CHAPTER4.target,
   },
 ];
 
@@ -46,7 +52,9 @@ export class Quests {
     this.glide = false;
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
     // chapter two and the side missions
-    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 } };
+    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0, warlord: 0 } };
+    this.ch3 = { state: 'locked', o: { highland: 0, warlord: 0 } };
+    this.ch4 = { state: 'locked', o: { abyss: 0, final: 0 } };
     this.subs = {};
     this.bag = {};               // what a mission handed over (kimchi …)
     this.track = 'main';         // 'main', a side mission id, or null
@@ -79,11 +87,17 @@ export class Quests {
       this.subs = raw.subs || {};
       this.bag = raw.bag || {};
       this.track = raw.track === undefined ? 'main' : raw.track;
-      this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 }, ...(raw.ch2 || {}) };
-      this.ch2.o = { seals: 0, grove: 0, village: 0, ...(this.ch2.o || {}) };
+      this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0, warlord: 0 }, ...(raw.ch2 || {}) };
+      this.ch2.o = { seals: 0, grove: 0, village: 0, warlord: 0, ...(this.ch2.o || {}) };
+      this.ch3 = { state: 'locked', o: { highland: 0, warlord: 0 }, ...(raw.ch3 || {}) };
+      this.ch3.o = { highland: 0, warlord: 0, ...(this.ch3.o || {}) };
+      this.ch4 = { state: 'locked', o: { abyss: 0, final: 0 }, ...(raw.ch4 || {}) };
+      this.ch4.o = { abyss: 0, final: 0, ...(this.ch4.o || {}) };
       if (raw.perks) this.perks = { speed: 1, guard: 1, fireCd: 1, night: false, ...raw.perks };
     } catch (e) { /* ignore a broken save */ }
     if (this.done && this.ch2.state === 'locked') this.ch2.state = 'active';
+    if (this.ch2.state === 'done' && this.ch3.state === 'locked') this.ch3.state = 'active';
+    if (this.ch3.state === 'done' && this.ch4.state === 'locked') this.ch4.state = 'active';
   }
 
   save() {
@@ -91,7 +105,7 @@ export class Quests {
       localStorage.setItem(STORE, JSON.stringify({
         v: 2, accepted: this.accepted, done: this.done, glide: this.glide,
         objectives: this.objectives, subs: this.subs, bag: this.bag, track: this.track,
-        ch2: this.ch2, perks: this.perks,
+        ch2: this.ch2, ch3: this.ch3, ch4: this.ch4, perks: this.perks,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -174,6 +188,24 @@ export class Quests {
       }
       if (touched) this.checkChapter2();
     }
+    // ---- chapter three: the highland plateau, reached; the sorcerer falls separately
+    if (this.ch3.state === 'active' && this.ch3.o.highland < 1) {
+      const o = CHAPTER3.objectives[0];
+      if (Math.hypot(player.pos.x - o.at.x, player.pos.z - o.at.z) < o.at.r) {
+        this.ch3.o.highland = 1;
+        this.emit('goal', { chapter: 3, id: 'highland', key: o.key, count: 1, total: 1 });
+        this.checkChapter3();
+      }
+    }
+    // ---- chapter four: the abyss under the gorge
+    if (this.ch4.state === 'active' && this.ch4.o.abyss < 1) {
+      const o = CHAPTER4.objectives[0];
+      if (Math.hypot(player.pos.x - o.at.x, player.pos.z - o.at.z) < o.at.r) {
+        this.ch4.o.abyss = 1;
+        this.emit('goal', { chapter: 4, id: 'abyss', key: o.key, count: 1, total: 1 });
+        this.checkChapter4();
+      }
+    }
     // ---- the side missions: a place to stand and materials to carry
     for (const q of SUB_QUESTS) {
       const st = this.subs[q.id];
@@ -248,9 +280,79 @@ export class Quests {
     if (this.ch2.state !== 'active') return;
     if (!CHAPTER2.objectives.every((o) => (this.ch2.o[o.id] || 0) >= o.total)) return;
     this.ch2.state = 'done';
+    if (this.ch3.state === 'locked') {
+      this.ch3.state = 'active';
+      this.emit('chapter', { chapter: 3, opened: true });
+    }
     this.save();
     this.emit('change', this.snapshot());
     this.emit('chapter', { chapter: 2, done: true });
+  }
+
+  chapter3View() {
+    const q = MAIN_QUESTS.find((x) => x.id === 'chapter3');
+    return {
+      id: q.id, chapter: 3, titleKey: q.titleKey, summaryKey: q.summaryKey, unlockKey: q.unlockKey,
+      target: q.target,
+      state: this.ch3.state === 'done' ? 'done' : this.ch3.state === 'active' ? 'active' : 'locked',
+      objectives: CHAPTER3.objectives.map((o) => ({
+        id: o.id, key: o.key, count: this.ch3.o[o.id] || 0, total: o.total,
+        done: (this.ch3.o[o.id] || 0) >= o.total, counter: o.total > 1,
+      })),
+      rewards: [q.unlockKey],
+    };
+  }
+
+  chapter4View() {
+    const q = MAIN_QUESTS.find((x) => x.id === 'chapter4');
+    return {
+      id: q.id, chapter: 4, titleKey: q.titleKey, summaryKey: q.summaryKey, unlockKey: q.unlockKey,
+      target: q.target,
+      state: this.ch4.state === 'done' ? 'done' : this.ch4.state === 'active' ? 'active' : 'locked',
+      objectives: CHAPTER4.objectives.map((o) => ({
+        id: o.id, key: o.key, count: this.ch4.o[o.id] || 0, total: o.total,
+        done: (this.ch4.o[o.id] || 0) >= o.total, counter: o.total > 1,
+      })),
+      rewards: [q.unlockKey],
+    };
+  }
+
+  checkChapter3() {
+    if (this.ch3.state !== 'active') return;
+    if (!CHAPTER3.objectives.every((o) => (this.ch3.o[o.id] || 0) >= o.total)) return;
+    this.ch3.state = 'done';
+    if (this.ch4.state === 'locked') {
+      this.ch4.state = 'active';
+      this.emit('chapter', { chapter: 4, opened: true });
+    }
+    this.save();
+    this.emit('change', this.snapshot());
+    this.emit('chapter', { chapter: 3, done: true });
+  }
+
+  checkChapter4() {
+    if (this.ch4.state !== 'active') return;
+    if (!CHAPTER4.objectives.every((o) => (this.ch4.o[o.id] || 0) >= o.total)) return;
+    this.ch4.state = 'done';
+    this.save();
+    this.emit('change', this.snapshot());
+    this.emit('chapter', { chapter: 4, done: true });
+  }
+
+  // a story warden fell: tick that chapter's boss objective and move the line
+  noteBoss(chapter, objId) {
+    const st = chapter === 2 ? this.ch2 : chapter === 3 ? this.ch3 : chapter === 4 ? this.ch4 : null;
+    if (!st || st.state !== 'active') return false;
+    if ((st.o[objId] || 0) >= 1) return false;
+    st.o[objId] = 1;
+    this.save();
+    const o = MAIN_QUESTS.find((q) => q.chapter === chapter).objectives.find((x) => x.id === objId);
+    this.emit('goal', { chapter, id: objId, key: o ? o.key : objId, count: 1, total: 1 });
+    this.emit('change', this.snapshot());
+    if (chapter === 2) this.checkChapter2();
+    else if (chapter === 3) this.checkChapter3();
+    else if (chapter === 4) this.checkChapter4();
+    return true;
   }
 
   // a ritual place of the second chapter: only the step in front of him counts
@@ -492,7 +594,25 @@ export class Quests {
       return {
         kind: 'main', id: 'chapter2', kickerKey: 'quest.main', titleKey: 'chapter.2.title',
         objectiveKey: next.key, count: this.ch2.o[next.id] || 0, total: next.total,
-        target: next.kind === 'reach' ? next.at : next.spots[0], state: 'active',
+        target: next.kind === 'reach' ? next.at : (next.at || next.spots[0]), state: 'active',
+      };
+    }
+    if (this.ch3.state === 'active') {
+      const next = CHAPTER3.objectives.find((o) => (this.ch3.o[o.id] || 0) < o.total);
+      if (!next) return null;
+      return {
+        kind: 'main', id: 'chapter3', kickerKey: 'quest.main', titleKey: 'chapter.3.title',
+        objectiveKey: next.key, count: this.ch3.o[next.id] || 0, total: next.total,
+        target: next.kind === 'reach' ? next.at : (next.at || next.spots[0]), state: 'active',
+      };
+    }
+    if (this.ch4.state === 'active') {
+      const next = CHAPTER4.objectives.find((o) => (this.ch4.o[o.id] || 0) < o.total);
+      if (!next) return null;
+      return {
+        kind: 'main', id: 'chapter4', kickerKey: 'quest.main', titleKey: 'chapter.4.title',
+        objectiveKey: next.key, count: this.ch4.o[next.id] || 0, total: next.total,
+        target: next.kind === 'reach' ? next.at : (next.at || next.spots[0]), state: 'active',
       };
     }
     return null;
@@ -501,6 +621,8 @@ export class Quests {
   snapshot() {
     const main = MAIN_QUESTS.map((q) => {
       if (q.id === 'chapter2') return this.chapter2View();
+      if (q.id === 'chapter3') return this.chapter3View();
+      if (q.id === 'chapter4') return this.chapter4View();
       if (q.id !== 'chapter1') {
         return {
           id: q.id, chapter: q.chapter, titleKey: q.titleKey, summaryKey: q.summaryKey,
@@ -527,7 +649,7 @@ export class Quests {
       subs,
       subsOpen: this.subOpen(),
       counts,
-      chapter2: this.ch2.state,
+      chapter2: this.ch2.state, chapter3: this.ch3.state, chapter4: this.ch4.state,
       track: this.track,
       tracker,
       bag: { ...this.bag },
@@ -540,7 +662,9 @@ export class Quests {
     this.accepted = true; this.done = false; this.glide = false;
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
     this.subs = {}; this.bag = {}; this.track = 'main';
-    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 } };
+    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0, warlord: 0 } };
+    this.ch3 = { state: 'locked', o: { highland: 0, warlord: 0 } };
+    this.ch4 = { state: 'locked', o: { abyss: 0, final: 0 } };
     this.perks = { speed: 1, guard: 1, fireCd: 1, night: false };
     this.save();
     this.emit('change', this.snapshot());

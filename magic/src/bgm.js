@@ -417,6 +417,44 @@ const THEMES = {
     },
   },
 
+  // ------------------------------------------------------------- a guardian wakes
+  // M6: the combat air pushed higher — faster ostinato, a choir of bowed fifths
+  // over it, timpani on every turn and a snare that never quite lets go. The
+  // title of the fight sits under the boss bar while it runs.
+  boss: {
+    key: 'music.boss', bpm: 150, phrase: 4, wet: 0.34, out: 1.0,
+    chords: [[57, 62, 65, 69], [56, 61, 64, 69], [58, 62, 65, 70], [57, 61, 64, 68]],
+    roots: [38, 38, 46, 45],
+    step(sess, step, time) {
+      const beat = 60 / this.bpm;
+      const barDur = beat * 4;
+      const bar = Math.floor(step / 16) % this.phrase;
+      const s = step % 16;
+      const ci = bar % 4;
+      const heat = Math.min(1, sess.age / 2.4);
+      if (s === 0) {
+        for (const m of this.chords[ci]) bow(sess, m, time, barDur, 0.034 + 0.022 * heat, { attack: 0.3, release: 0.45 });
+        for (const m of this.chords[ci]) bow(sess, m + 12, time, barDur * 0.9, 0.013 + 0.008 * heat, { attack: 0.5, release: 0.6 });
+        bow(sess, this.roots[ci], time, barDur * 0.96, 0.068, { attack: 0.15, release: 0.45 });
+      }
+      // the cello ostinato at a run
+      if (s % 2 === 0) {
+        const m = OSTINATO[ci][s / 2] + ((bar === 2 && s >= 8) ? 7 : 0);
+        bow(sess, m, time, 0.15, 0.115 + 0.045 * heat, { attack: 0.012, release: 0.055 });
+      }
+      if (s === 3 || s === 11) bow(sess, this.chords[ci][0] - 12 + (s === 11 ? 7 : 0), time, 0.14, 0.075, { attack: 0.01, release: 0.06 });
+      for (const [bs, m, gn] of TIMP_COMBAT[ci]) if (s === bs) timp(sess, m, time, gn * 1.15, 1.05);
+      if (s === 6 || s === 14) timp(sess, 38, time, 0.06 + 0.03 * heat, 1.0);
+      if (bar >= 1 && s >= 4) {
+        const roll = s < 8 ? 0.012 : s < 12 ? 0.018 : 0.026;
+        drum(sess, 'snare', time, roll + 0.018 * heat);
+      }
+      if ((bar === 0 || bar === 2) && s === 0) {
+        for (const m of this.chords[ci]) bow(sess, m + 24, time, 0.5, 0.022, { attack: 0.04, release: 0.2 });
+      }
+    },
+  },
+
   // ------------------------------------------------------- under the black moss
   // the wood keeps its own tune: a low drone between the trunks, a lute that
   // answers it from somewhere to the left, and a flute far off through the leaves
@@ -976,6 +1014,8 @@ export class MusicDirector {
     if (!g.started) return 'title';
     const pl = g.prologue;
     if (pl && pl.running && pl.stage >= 3) return 'combat';
+    // M6 · a guardian awake drives its own score, wherever the fight stands
+    if (g.bosses && g.bosses.inFight && g.bosses.inFight()) return 'boss';
     if (g.bandits) {
       for (const b of g.bandits.list) {
         if (b.dead) continue;
@@ -1011,6 +1051,8 @@ export class MusicDirector {
   }
 
   switchFade(from, to) {
+    if (to === 'boss') return 0.9;            // a guardian's arrival is immediate
+    if (from === 'boss') return 2.0;          // and the silence after it is long
     if (to === 'combat') return 1.2;          // a fight arrives faster
     if (from === 'combat') return 1.9;        // and leaves slowly
     if (from === 'title' || to === 'title') return 2.0;

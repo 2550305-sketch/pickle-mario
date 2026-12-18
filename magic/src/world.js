@@ -85,6 +85,12 @@ const PADS = [
   ...TOWN_PADS,
   // the sotdae ridge keeps a small worn terrace for its poles and its shrine
   { id: 'sotdae', x: SOTDAE.x, z: SOTDAE.z, r: SOTDAE.pad, blend: SOTDAE.blend, k: 0.94 },
+  // M6 · the three boss arenas: the ash shrine on the plateau, the sandstone
+  // ruin in the dunes and the abyss where the gorge bottoms out. Each is a
+  // level court cut into its country, read by bosses.js, the map and the traits
+  { id: 'ashruin', x: -856, z: -250, r: 20, blend: 2.2, k: 0.93 },
+  { id: 'sandruin', x: 648, z: -18, r: 20, blend: 2.2, k: 0.93 },
+  { id: 'abyss', x: 990, z: -165, r: 24, blend: 2.0, k: 0.94 },
 ];
 const _padCache = new Map();
 let _inPad = false;

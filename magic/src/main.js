@@ -59,6 +59,7 @@ import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho,
 import { Life } from './life.js';
 import { LifeUI } from './lifeui.js';
 import { RECIPE_BY_ID } from './life.js';
+import { Bosses } from './bosses.js';
 
 const TIERS = {
   low: {
@@ -135,6 +136,11 @@ class Game {
       localStorage.setItem('aetheria.settings', JSON.stringify({ ...cur, ...patch }));
     } catch (e) { /* private mode */ }
   }
+  saveWallet() {
+    try {
+      localStorage.setItem('aetheria.wallet', JSON.stringify({ coins: this.coins || 0, shards: this.shards || 0 }));
+    } catch (e) { /* private mode */ }
+  }
 
   constructor() {
     this.canvas = document.getElementById('c');
@@ -186,6 +192,12 @@ class Game {
     this.downT = 0;
     this.coins = 0;
     this.shards = 0;
+    // the purse survives a reload too ('aetheria.wallet'): the boss spoils and
+    // everything else paid into it are still there when the page comes back
+    try {
+      const w = JSON.parse(localStorage.getItem('aetheria.wallet') || 'null');
+      if (w) { this.coins = Math.max(0, w.coins || 0); this.shards = Math.max(0, w.shards || 0); }
+    } catch (e) { /* private mode */ }
     // the building stock: wood, stone and ether crystal gathered from the wild,
     // and the ores the older regions already give. Kept between sessions
     // ('aetheria.materials'), so the bag a keeper filled yesterday is still full
@@ -459,6 +471,11 @@ class Game {
     };
     this.fpHands = new FirstPersonView(this.camera, this.player);
     this.magic = new Magic(this.scene, field, this.camera, this.tier);
+    // M6 · under the rock a spell meets the cavern floor, not the land above it
+    this.magic.groundAt = (x, z) => {
+      const o = this.cave && this.cave.inside ? this.cave.groundOverride(x, z) : null;
+      return typeof o === 'number' ? o : this.field.sample(x, z);
+    };
     // fire that leaves the spell and takes the wood with it
     this.wildfire = new Wildfire(this.scene, field, this.magic, this.tierName, {
       roads: this.roads, scatter: this.scatter, field,
@@ -555,6 +572,8 @@ class Game {
       this.magicHitRunes(pos, big);
       if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
+      // M6 · a spell burst that reaches a guardian or its ward pillars
+      if (this.bosses) this.bosses.blast(pos, big);
       // M5 · the research tree's chain fireball and smouldering burn
       if (this.life) this.life.onSpellImpact(pos, big);
       // a burst among the stands takes the wood, the stone and the ether crystal
@@ -584,6 +603,7 @@ class Game {
       || (this.desert ? this.desert.onProjectileHit(p) : null)
       || (this.cave ? this.cave.onProjectileHit(p) : null)
       || (this.prologue && this.prologue.onProjectileHit(p))
+      || (this.bosses ? this.bosses.onProjectileHit(p) : null)
       || (this.bandits ? this.bandits.onProjectileHit(p) : null);
 
     ui.progress(0.92, '지도를 그리는 중…');
@@ -665,6 +685,15 @@ class Game {
     } catch (err) {
       console.warn('companions unavailable', err);
       this.companions = null;
+    }
+
+    // M6 · the dungeons and the three tiers of wardens
+    try {
+      this.bosses = new Bosses(this);
+      if (this.map && this.map.setBosses) this.map.setBosses(this.bosses.mapList());
+    } catch (err) {
+      console.warn('bosses unavailable', err);
+      this.bosses = null;
     }
 
     // ---- input
@@ -843,6 +872,7 @@ class Game {
     // the bow on the phone, and the forge of the seven shards
     ui.onBow = () => { if (this.bow) this.bow.toggle(); };
     ui.onCraft = (kind) => this.craftLegend(kind);
+    if (ui) ui.onPurse = () => this.saveWallet();
     ui.relicMats = () => this.materials;
     // the materials page opens on the bag as it stands now
     ui.onQuestsOpen = () => { this.refreshBag(); if (this.companions) this.companions.syncHud(); };
@@ -1458,6 +1488,8 @@ class Game {
     this.ui.veil(true);
     this.ui.showToast(t('bandit.death'), t('bandit.deathSub'), 2600);
     if (this.bandits) this.bandits.reset();
+    // M6 · a guardian's court empties when the keeper falls: the fight is let go
+    if (this.bosses) this.bosses.onPlayerDown();
   }
 
   respawn() {
@@ -2019,6 +2051,18 @@ class Game {
         return;
       }
     }
+    // M6 · the ruin doors of the dungeons and the way out again
+    if (this.started && this.bosses && !(this.buildings && this.buildings.placing)
+      && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      const bp = this.bosses.promptFor(this.player.pos);
+      if (bp) {
+        this.ui.showPrompt(bp.text, bp.button);
+        if (this.ui.setTalkLabel) this.ui.setTalkLabel(bp.key || 'touch.talk');
+        if (this.npc) this.npc.suppressPrompt = true;
+        return;
+      }
+    }
     const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
     const npcNear = this.npc
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
@@ -2104,6 +2148,10 @@ class Game {
     if (this.questprops && this.started) {
       const qp = this.questprops.nearest(this.player.pos, 3.6);
       if (qp) { this.pressQuestProp(qp); return; }
+    }
+    // M6 · a ruin door, the way out of a court
+    if (this.bosses && this.started) {
+      if (this.bosses.interact(this.player.pos)) return;
     }
     // a guest standing in the estate yard
     if (this.visitors && this.started) {
@@ -2501,6 +2549,15 @@ class Game {
     if (this.palace) this.palace.update(dt, { time: this.time, lookAt: this.player.pos, lightScale: this.prologue && this.prologue.running ? 0.9 : 1 });
     if (this.village) this.village.update(dt, { time: this.time });
     this.updateNpcAndTrial(dt);
+    // M6 · the dungeons: portals, wardens, plates, bolts, clones and the boss bar
+    if (this.bosses) {
+      const boActive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
+      this.bosses.update(dt, { active: boActive, paused });
+      if (this.map && this.bosses.mapRev !== this._bossMapRev) {
+        this._bossMapRev = this.bosses.mapRev;
+        if (this.map.setBosses) this.map.setBosses(this.bosses.mapList());
+      }
+    }
     if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
     // M4 · the companions walk with him, keep their formation and fight in their own trade
     if (this.companions) {
@@ -2711,6 +2768,11 @@ class Game {
       this.castQueue = [];
       return;
     }
+    // M6 · the two spells learned from the story wardens (1 · 화염 폭풍, 2 · 화염 창)
+    if (this.bosses) {
+      if (this.input.skill1Pressed) { this.input.skill1Pressed = false; this.bosses.castSkill('storm'); }
+      if (this.input.skill2Pressed) { this.input.skill2Pressed = false; this.bosses.castSkill('lance'); }
+    }
     const m = this.magic;
     const p = this.player;
     if (!this.castQueue) this.castQueue = [];
@@ -2783,7 +2845,7 @@ class Game {
       const focus = this.prologue.meteorTarget();
       if (focus) target = focus.clone();
     }
-    target.y = this.field.sample(target.x, target.z);
+    target.y = this.magic && this.magic.groundAt ? this.magic.groundAt(target.x, target.z) : this.field.sample(target.x, target.z);
     m.castMeteor(target);
     this.player.meteorSeen = true;
     if (this.prologue) this.prologue.onMeteorCast();
@@ -2798,6 +2860,10 @@ class Game {
   updateSpellHud() {
     this.ui.setCooldown('fire', this.magic.cooldown / (this.fireCdBase || 0.42));
     this.ui.setCooldown('meteor', this.magic.meteorCooldown / (this.meteorCdBase || 9));
+    if (this.bosses && this.bosses.skillCd) {
+      this.ui.setCooldown('storm', (this.bosses.skillCd.storm || 0) / 6.0);
+      this.ui.setCooldown('lance', (this.bosses.skillCd.lance || 0) / 5.0);
+    }
   }
 
   renderFrame() {
@@ -5260,6 +5326,213 @@ window.__magic = {
     L.closeFishing && L.closeFishing();
     if (game.lifeui) game.lifeui.closeCook();
     return window.__magic.lifeState();
+  },
+  // ------------------------------------------------ M6 · dungeons & the three tiers of bosses
+  // a verification helper: run the real frame body for a span without drawing
+  // each step (headless browsers do not fire rAF while idle), then draw once
+  frames: (sec = 1, render = false) => {
+    const g = game, dt = 1 / 60, n = Math.max(1, Math.round(sec * 60));
+    const rf = g.renderFrame;
+    if (!render) g.renderFrame = () => {};
+    const base = (g.last !== undefined ? g.last : performance.now());
+    try {
+      for (let i = 0; i < n; i++) { g.last = base + i * 16.6667; g.frame(base + (i + 1) * 16.6667); }
+    } finally { g.renderFrame = rf; }
+    return { t: +g.time.toFixed(2), started: g.started, inDungeon: g.bosses ? g.bosses.inDungeon : null };
+  },
+  render: () => { game.renderFrame(); return true; },
+  // a timer-driven frame pump for headless checks (rAF may idle in a headless tab)
+  loopRun: (ms = 50) => {
+    const g = game;
+    if (g._testLoop) clearInterval(g._testLoop);
+    g._testLoop = setInterval(() => {
+      try { g.last = performance.now() - ms; g.frame(performance.now()); } catch (e) { g._lastErr = String(e && e.message || e); }
+    }, ms);
+    return true;
+  },
+  loopStop: () => { const g = game; if (g._testLoop) { clearInterval(g._testLoop); g._testLoop = null; } return true; },
+  bossState: (id) => (game.bosses ? game.bosses.snapshot(id === undefined ? undefined : id) : null),
+  bossDom: () => {
+    const bar = document.getElementById('bossBar');
+    if (!bar) return null;
+    const cs = getComputedStyle(bar);
+    return {
+      hidden: bar.classList.contains('hidden'), display: cs.display, opacity: cs.opacity,
+      name: (document.getElementById('bossName') || {}).textContent || '',
+      title: (document.getElementById('bossTitle') || {}).textContent || '',
+      kicker: (document.getElementById('bossKicker') || {}).textContent || '',
+      phase: (document.getElementById('bossPhase') || {}).textContent || '',
+      weak: (document.getElementById('bossWeak') || {}).textContent || '',
+      status: (document.getElementById('bossStatus') || {}).textContent || '',
+      fill: (document.getElementById('bossFill') || {}).style ? document.getElementById('bossFill').style.width : '',
+      cls: bar.className, bodyClass: document.body.className,
+    };
+  },
+  bossMapList: () => (game.bosses ? game.bosses.mapList() : null),
+  bossSkillsDom: () => ({
+    storm: document.getElementById('spellStorm') ? !document.getElementById('spellStorm').classList.contains('locked') : null,
+    lance: document.getElementById('spellLance') ? !document.getElementById('spellLance').classList.contains('locked') : null,
+    btn1: document.getElementById('btnSkill1') ? !document.getElementById('btnSkill1').classList.contains('hidden') : null,
+    btn2: document.getElementById('btnSkill2') ? !document.getElementById('btnSkill2').classList.contains('hidden') : null,
+  }),
+  // put the quest line at a given stage so a boss can be reached in a test
+  bossQuestPrep: (stage = 1) => {
+    const q = game.quests;
+    if (!q) return null;
+    if (stage >= 1) { q.done = true; q.glide = true; q.objectives = { talk: 1, lake: 1, fire: 1, altar: 3 }; q.ch2 = { state: 'active', o: { seals: 3, grove: 1, village: 1, warlord: 0 } }; }
+    if (stage >= 2) { q.ch2 = { state: 'active', o: { seals: 3, grove: 1, village: 1, warlord: 0 } }; }
+    if (stage >= 3) { q.ch2.state = 'done'; q.ch2.o.warlord = 1; q.ch3 = { state: 'active', o: { highland: 0, warlord: 0 } }; }
+    if (stage >= 4) { q.ch3.state = 'done'; q.ch3.o = { highland: 1, warlord: 1 }; q.ch4 = { state: 'active', o: { abyss: 0, final: 0 } }; }
+    if (stage >= 5) { q.ch4.state = 'done'; q.ch4.o = { abyss: 1, final: 1 }; }
+    q.save();
+    q.emit('change', q.snapshot());
+    return { done: q.done, ch2: q.ch2.state, ch3: q.ch3.state, ch4: q.ch4.state };
+  },
+  bossGo: (id) => {
+    const g = game, B = g.bosses;
+    if (!B || !B.ents[id]) return null;
+    const ent = B.ents[id], d = ent.def, p = g.player;
+    if (B.transition) { B.transition = null; if (g.ui && g.ui.caveFade) g.ui.caveFade(0); }
+    if (B.inDungeon && B.inDungeon !== id) { B.inDungeon = null; B.mapRev++; }
+    if (id !== 'frost' && g.cave && g.cave.inside) { g.cave.leave(g); g.updateRegion(1); }
+    if (d.id === 'frost') {
+      if (!(g.cave && g.cave.inside)) {
+        let best = null;
+        for (const q of g.cave.path) {
+          const dd = Math.hypot(q.x - d.arena.x, q.z - d.arena.z);
+          if (!best || dd < best.dd) best = { q, dd };
+        }
+        const s = Math.max(2, Math.min(g.cave.length - 1.5, (best && best.q.s !== undefined ? best.q.s : 124) - 5));
+        g.cave.enter(g, { s });
+        g.updateRegion(1);
+      }
+      const x = d.arena.x, z = d.arena.z + 5.4;
+      const gy = g.cave.groundOverride(x, z);
+      p.pos.set(x, (typeof gy === 'number' ? gy : 40.8) + 0.1, z);
+      p.vel.set(0, 0, 0); p.onGround = true;
+      p.yaw = Math.atan2(d.arena.x - x, d.arena.z - z);
+      if (g.camRig) g.camRig.yaw = p.yaw + Math.PI;
+      B.checkTriggers();
+    } else if (d.gate && B.inDungeon !== id) {
+      const gx = d.gate.x, gz = d.gate.z + 1.8;
+      p.pos.set(gx, g.field.sample(gx, gz) + 0.1, gz);
+      p.vel.set(0, 0, 0); p.onGround = true;
+      p.yaw = Math.atan2(d.gate.x - gx, d.gate.z - gz);
+      B.interact(p.pos);
+      for (let i = 0; i < 90 && B.transition; i++) B.update(1 / 60, { active: true });
+      B.checkTriggers();
+    } else {
+      const x = d.arena.x, z = d.arena.z + 5.5;
+      const y = B.arenaY(d, x, z);
+      p.pos.set(x, y + 0.1, z);
+      p.vel.set(0, 0, 0); p.onGround = true;
+      p.yaw = Math.atan2(d.arena.x - x, d.arena.z - z);
+      if (g.camRig) g.camRig.yaw = p.yaw + Math.PI;
+      B.checkTriggers();
+    }
+    g.updateRegion(1);
+    return {
+      id, state: ent.state, inDungeon: B.inDungeon, pos: p.pos.toArray().map((v) => +v.toFixed(1)),
+      cinema: !!(g.cinematic && g.cinematic.active),
+      caption: (document.querySelector('#cineCaption .ct') || {}).textContent || '',
+      sub: (document.querySelector('#cineCaption .cs') || {}).textContent || '',
+    };
+  },
+  bossAim: (id) => {
+    const g = game, B = g.bosses;
+    if (!B) return null;
+    let part = null, bid = id;
+    if (typeof id === 'string' && id.includes(':')) { const pr = id.split(':'); bid = pr[0]; part = pr[1]; }
+    const b = bid ? B.ents[bid] : (B.fightBoss() || B.activeBoss());
+    if (!b) return null;
+    const p = g.player;
+    if (part && b.pillars) {
+      const pl = b.pillars[Number(part.replace('p', ''))];
+      if (pl) {
+        const tx = pl.x, ty = pl.y + 2.6, tz = pl.z;
+        g.camera.position.set(p.pos.x, p.pos.y + 1.6, p.pos.z);
+        g.camera.lookAt(tx, ty, tz); g.camera.updateMatrixWorld();
+        p.yaw = Math.atan2(tx - p.pos.x, tz - p.pos.z);
+        return { x: +tx.toFixed(1), y: +ty.toFixed(1), z: +tz.toFixed(1), d: +Math.hypot(tx - p.pos.x, tz - p.pos.z).toFixed(1), pillar: true, alive: pl.alive };
+      }
+    }
+    // a clone first if one hovers closer than the source
+    if (B.cloneList && B.cloneList.length) {
+      let best = null, bd = 1e9;
+      for (const c of B.cloneList) { if (c.dead) continue; const dd = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z); if (dd < bd) { bd = dd; best = c; } }
+      if (best) {
+        const tx = best.pos.x, ty = best.pos.y + 1.2, tz = best.pos.z;
+        g.camera.position.set(p.pos.x, p.pos.y + 1.6, p.pos.z);
+        g.camera.lookAt(tx, ty, tz); g.camera.updateMatrixWorld();
+        return { x: +tx.toFixed(1), z: +tz.toFixed(1), d: +Math.hypot(tx - p.pos.x, tz - p.pos.z).toFixed(1), clone: true };
+      }
+    }
+    const tx = b.pos.x, ty = b.pos.y + 2.3, tz = b.pos.z;
+    g.camera.position.set(p.pos.x, p.pos.y + 1.6, p.pos.z);
+    g.camera.lookAt(tx, ty, tz); g.camera.updateMatrixWorld();
+    p.yaw = Math.atan2(tx - p.pos.x, tz - p.pos.z);
+    return { x: +tx.toFixed(1), y: +ty.toFixed(1), z: +tz.toFixed(1), d: +Math.hypot(tx - p.pos.x, tz - p.pos.z).toFixed(1), hp: +b.hp.toFixed(1), state: b.state };
+  },
+  bossCastSkill: (id) => (game.bosses ? game.bosses.castSkill(id) : false),
+  bossUnlock: (id) => (game.bosses ? game.bosses.unlockSkill(id) : null),
+  bossStep: (sec = 1, o = {}) => {
+    const g = game, B = g.bosses, T = window.__magic.THREE, dt = 1 / 60;
+    if (!B) return null;
+    const n = Math.max(1, Math.round(sec * 60));
+    if (!o.bow && g.bow && g.bow.equipped) g.bow.toggle(false);
+    for (let i = 0; i < n; i++) {
+      if (g.cinematic && g.cinematic.active && !o.holdCinema) g.cinematic.update(dt);
+      if (o.aim && !o.bow) window.__magic.bossAim(o.aim === true ? null : o.aim);
+      g.input.move.x = 0; g.input.move.z = 0; g.input.sprint = false;
+      if (o.move) { g.camRig.yaw = 0; g.input.move.x = o.move.x || 0; g.input.move.z = o.move.z || 0; g.input.sprint = !!o.sprint; }
+      if (o.dodge) {
+        const p = g.player.pos;
+        let best = null;
+        for (const tg of B.telegraphs) {
+          if (tg.dmg <= 0) continue;
+          const dd = Math.hypot(p.x - tg.x, p.z - tg.z);
+          if (dd < tg.r + 0.8 && (!best || dd < best.dd)) best = { tg, dd, dx: p.x - tg.x, dz: p.z - tg.z };
+        }
+        if (best) {
+          const l = Math.hypot(best.dx, best.dz) || 1;
+          g.camRig.yaw = 0;
+          g.input.move.x = best.dx / l; g.input.move.z = -best.dz / l; g.input.sprint = true;
+        }
+      }
+      if (o.fire && g.magic.cooldown <= 0 && (i % (o.fireEvery || 30)) === 0) {
+        if (o.aim) window.__magic.bossAim(o.aim === true ? null : o.aim);
+        g.input.firePressed = true;
+      }
+      if (o.meteor && g.magic.meteorCooldown <= 0 && (i % (o.meteorEvery || 240)) === 0) {
+        const b = B.fightBoss();
+        if (b) {
+          g.magic.castMeteor(new T.Vector3(b.pos.x, b.pos.y, b.pos.z));
+          g.player.meteorSeen = true;
+          g.magic.meteorCooldown = 0.4; g.meteorCdBase = 9;
+        }
+      }
+      if (o.skill1 && i === 0) g.input.skill1Pressed = true;
+      if (o.skill2 && i === 0) g.input.skill2Pressed = true;
+      if (o.bow) {
+        if (!g.bow.equipped) g.bow.toggle(true);
+        if (o.aim) window.__magic.bossAim(o.aim === true ? null : o.aim);
+        if ((i % (o.bowEvery || 42)) === 0) g.bow.fire();
+        g.bow.update(dt, { active: true, paused: false, aimHeld: false });
+      }
+      g.handleMagic(false, dt);
+      g.player.update(dt, g.input, g.camRig);
+      g.magic.update(dt);
+      if (g.quests && (i % 15) === 0) { g.quests._t = 0; g.quests.update(0.3, g.player, { materials: g.materials, bandits: g.bandits }); }
+      B.update(dt, { active: true, paused: false });
+      if (o.companions && g.companions) g.companions.update(dt, { active: true, paused: false, camera: g.camera, playerPos: g.player.pos, night: 0 });
+      if (o.heal) { g.hp = g.hpMax; if (g.ui && g.ui.setHp) g.ui.setHp(g.hp, g.hpMax); }
+      g.time += dt;
+      g.input.endFrame();
+      if (o.until && B.ents[o.until] && (B.ents[o.until].state === 'dead' || (o.untilDying && B.ents[o.until].state === 'dying'))) break;
+      if (o.untilState && B.ents[o.untilState.id] && B.ents[o.untilState.id].state === o.untilState.state) break;
+    }
+    g.input.move.x = 0; g.input.move.z = 0;
+    return window.__magic.bossState();
   },
 };
 

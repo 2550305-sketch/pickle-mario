@@ -371,6 +371,14 @@ export class Companions {
   def(id) { return COMP_DEFS[id] || null; }
   name(id) { const d = COMP_DEFS[id]; return d ? t(d.nameKey) : id; }
   commandMods() { return COMMANDS[this.command] || COMMANDS.free; }
+  // M6 · everyone the party may strike: the road gangs and any guardian awake
+  enemyList() {
+    const g = this.game;
+    const out = [];
+    if (g.bandits && g.bandits.list) for (const b of g.bandits.list) out.push(b);
+    if (g.bosses && g.bosses.targets) for (const b of g.bosses.targets()) out.push(b);
+    return out;
+  }
   setStance(id, stance, opts = {}) {
     const ent = this.ents[id];
     if (!ent || !STANCES.includes(stance)) return false;
@@ -586,17 +594,18 @@ export class Companions {
   pickFocus() {
     const g = this.game;
     const b = g.bandits;
+    const list = this.enemyList();
     const p = this.player;
-    if (!b || !b.list || !p) { this.focusTarget = null; return null; }
+    if (!p || !list.length) { this.focusTarget = null; return null; }
     let best = null, bd = Infinity;
-    const last = b.lastPlayerHitTarget;
-    if (last && !last.dead && (g.time - (b.lastPlayerHitAt || -99)) < 6) best = last;
+    const last = b ? b.lastPlayerHitTarget : null;
+    if (last && !last.dead && (g.time - ((b && b.lastPlayerHitAt) || -99)) < 6) best = last;
     if (!best) {
-      for (const x of b.list) {
+      for (const x of list) {
         if (x.dead) continue;
         const d = Math.hypot(x.pos.x - p.pos.x, x.pos.z - p.pos.z);
         if (d > 34) continue;
-        const engaged = x.state === 'alert' || x.state === 'chase' || x.state === 'attack' || x.state === 'aim';
+        const engaged = x.state === 'alert' || x.state === 'chase' || x.state === 'attack' || x.state === 'aim' || x.state === 'fight' || x.state === 'stagger';
         const score = d - (engaged ? 12 : 0);
         if (score < bd) { bd = score; best = x; }
       }
@@ -1335,8 +1344,8 @@ export class Companions {
     const cmd = this.commandMods();
     // a shield when the mage stands in a fight
     ent.shieldCool -= dt;
-    const danger = g.bandits && g.bandits.list && g.bandits.list.some((b) => !b.dead
-      && (b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim')
+    const danger = this.enemyList().some((b) => !b.dead
+      && (b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim' || b.state === 'fight' || b.state === 'stagger')
       && Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) < 18);
     if (danger && this.shield.until < g.time && ent.shieldCool <= 0 && ent.windup <= 0) {
       const amount = Math.round(14 * (cmd.guard < 1 ? 1.15 : 1));
@@ -1599,15 +1608,16 @@ export class Companions {
       // who is the nearest enemy within reach?
       let target = null, td = Infinity;
       const mayFight = (mods.damage || 0) > 0 && this.command !== 'retreat';
-      if (!stunned && mayFight && def.detect > 0 && ent.stance !== 'hold' && g.bandits && g.bandits.list) {
+      const enemies = mayFight ? this.enemyList() : [];
+      if (!stunned && mayFight && def.detect > 0 && ent.stance !== 'hold' && enemies.length) {
         const detect = def.detect * (mods.detect || 1);
         const only = this.command === 'focus' && this.focusTarget && !this.focusTarget.dead ? this.focusTarget : null;
-        for (const b of g.bandits.list) {
+        for (const b of enemies) {
           if (b.dead) continue;
           if (only && b !== only) continue;
           const dC = Math.hypot(b.pos.x - ent.x, b.pos.z - ent.z);
           const dP = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
-          const engaged = b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim';
+          const engaged = b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim' || b.state === 'fight' || b.state === 'stagger';
           const trig = dC < detect && (engaged || dP < 14);
           if (trig && dC < td) { td = dC; target = b; }
         }

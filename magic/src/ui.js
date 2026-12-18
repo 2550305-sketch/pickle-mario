@@ -27,7 +27,17 @@ export class UI {
       spells: {
         fire: document.getElementById('spellFire'),
         meteor: document.getElementById('spellMeteor'),
+        storm: document.getElementById('spellStorm'),
+        lance: document.getElementById('spellLance'),
       },
+      bossBar: document.getElementById('bossBar'),
+      bossKicker: document.getElementById('bossKicker'),
+      bossName: document.getElementById('bossName'),
+      bossTitle: document.getElementById('bossTitle'),
+      bossPhase: document.getElementById('bossPhase'),
+      bossFill: document.getElementById('bossFill'),
+      bossWeak: document.getElementById('bossWeak'),
+      bossStatus: document.getElementById('bossStatus'),
       touch: document.getElementById('touchUI'),
       stickBase: document.getElementById('stickBase'),
       stickKnob: document.getElementById('stickKnob'),
@@ -39,6 +49,8 @@ export class UI {
       btnView: document.getElementById('btnView'),
       btnLock: document.getElementById('btnLock'),
       btnBuild: document.getElementById('btnBuild'),
+      btnSkill1: document.getElementById('btnSkill1'),
+      btnSkill2: document.getElementById('btnSkill2'),
       viewSeg: document.getElementById('viewSeg'),
       lockSeg: document.getElementById('lockSeg'),
       sens: document.getElementById('sens'),
@@ -377,6 +389,8 @@ export class UI {
     bindBtn(e.btnMeteor, 'meteor');
     bindBtn(e.btnSlide, 'slide');
     bindBtn(e.btnTalk, 'talk', () => this.onTalk && this.onTalk());
+    if (e.btnSkill1) bindBtn(e.btnSkill1, 'skill1');
+    if (e.btnSkill2) bindBtn(e.btnSkill2, 'skill2');
     if (e.dlgClose) e.dlgClose.addEventListener('click', (ev) => { ev.stopPropagation(); this.closeDialog(); });
     bindBtn(e.btnView, null, () => this.onView && this.onView());
     bindBtn(e.btnLock, null, () => this.onLock && this.onLock());
@@ -452,6 +466,7 @@ export class UI {
     if (this.partySnap) this.renderParty();
     this.applyTracker(this.questSnap);
     this.applyGlideSlot();
+    if (this.hero) this.renderHeroLine();
     this.refreshTouchLabels();
     if (this.bowOn !== undefined) this.setBowState(this.bowOn);
     if (this.el.relicBtn) this.el.relicBtn.title = `${t('relic.title')} (J)`;
@@ -552,6 +567,20 @@ export class UI {
   }
 
   // ------------------------------------------------------------ hero plate
+  // the title earned from a guardian sits under the keeper's name (M6)
+  setTitle(key) {
+    this.heroTitleKey = key || null;
+    this.renderHeroLine();
+  }
+
+  renderHeroLine() {
+    const e = this.el;
+    if (!e.heroElTxt) return;
+    const base = `${(this.hero && this.hero.element) || ''} ${t('prologue.hud.hero')}`.trim();
+    const title = this.heroTitleKey ? ` · ${t(this.heroTitleKey)}` : '';
+    e.heroElTxt.textContent = base + title;
+  }
+
   setHero(name, element, tint) {
     const e = this.el;
     this.hero = name ? { name, element } : null;
@@ -559,7 +588,7 @@ export class UI {
     if (!name) { e.heroBox.classList.add('hidden'); this.renderQuests(this.questSnap); return; }
     e.heroBox.classList.remove('hidden');
     if (e.heroNameTxt) e.heroNameTxt.textContent = name;
-    if (e.heroElTxt) e.heroElTxt.textContent = `${element || ''} ${t('prologue.hud.hero')}`.trim();
+    this.renderHeroLine();
     if (tint !== undefined && e.heroBox.style) {
       const c = '#' + (tint >>> 0).toString(16).padStart(6, '0');
       e.heroBox.style.borderColor = c + '88';
@@ -1496,6 +1525,9 @@ export class UI {
     set(this.el.btnBow, 'touch.bow');
     set(this.el.btnBuild, 'build.touch');
     if (this.bowOn) set(this.el.btnFire, 'touch.shoot');
+    if (this.el.btnSkill1) set(this.el.btnSkill1, 'skill.storm');
+    if (this.el.btnSkill2) set(this.el.btnSkill2, 'skill.lance');
+    if (this.bossSkills) this.setBossSkills(this.bossSkills);
     if (this.viewModeLabel) this.setViewLabel(this.viewModeLabel);
     this.setLock(this.lockState || false);
   }
@@ -1559,6 +1591,7 @@ export class UI {
   setPurse(coins, shards) {
     if (this.el.coinTxt) this.el.coinTxt.textContent = String(coins);
     if (this.el.shardTxt) this.el.shardTxt.textContent = String(shards);
+    if (this.onPurse) { try { this.onPurse(coins, shards); } catch (e) { /* ignore */ } }
   }
 
   // the keeper is struck: a red edge creeps in and falls away
@@ -1655,13 +1688,68 @@ export class UI {
     if (!sp) return;
     const cd = sp.querySelector('.cd');
     cd.style.transform = `scaleY(${Math.max(0, Math.min(1, frac))})`;
-    sp.classList.toggle('ready', frac <= 0.001);
+    sp.classList.toggle('ready', frac <= 0.001 && !sp.classList.contains('locked'));
     // the phone button dims for the same time, so casting there reads as well
-    const b = which === 'fire' ? this.el.btnFire : this.el.btnMeteor;
+    const b = which === 'fire' ? this.el.btnFire : which === 'meteor' ? this.el.btnMeteor : which === 'storm' ? this.el.btnSkill1 : which === 'lance' ? this.el.btnSkill2 : null;
     if (b) {
       b.classList.toggle('cooling', frac > 0.02);
       b.style.setProperty('--cd', (Math.max(0, Math.min(1, frac)) * 360).toFixed(0) + 'deg');
     }
+  }
+
+  // ------------------------------------------------------------ M6 · the boss bar
+  setBoss(info) {
+    const e = this.el;
+    if (!e.bossBar) return;
+    if (!info || !info.active) {
+      if (this.bossOn) {
+        e.bossBar.classList.add('hidden');
+        document.body.classList.remove('bossfight');
+        this.bossOn = false;
+      }
+      return;
+    }
+    if (!this.bossOn || this.bossId !== info.id) {
+      e.bossBar.classList.remove('hidden');
+      document.body.classList.add('bossfight');
+      this.bossOn = true;
+      this.bossId = info.id;
+    }
+    e.bossBar.classList.toggle('phase2', info.kind === 'final' && /2\s*\/\s*2/.test(info.phase || ''));
+    if (e.bossKicker) e.bossKicker.textContent = info.kicker || '';
+    if (e.bossName) e.bossName.textContent = info.name || '';
+    if (e.bossTitle) e.bossTitle.textContent = info.title || '';
+    if (e.bossPhase) e.bossPhase.textContent = info.phase || '';
+    if (e.bossFill) e.bossFill.style.width = `${Math.max(0, Math.min(100, (info.hp / Math.max(1, info.hpMax)) * 100)).toFixed(1)}%`;
+    if (e.bossWeak) e.bossWeak.textContent = info.weak || '';
+    if (e.bossStatus) {
+      e.bossStatus.textContent = info.status || '';
+      e.bossStatus.className = `bbStatus ${info.statusCls || ''}`;
+    }
+    this.bossInfo = info;
+  }
+
+  // the two spells the story's wardens teach (1 · 화염 폭풍, 2 · 화염 창)
+  setBossSkills(skills) {
+    this.bossSkills = { storm: false, lance: false, ...(skills || {}) };
+    const apply = (which, id, btn, labelKey) => {
+      const sp = this.el.spells[which];
+      if (sp) {
+        const on = !!this.bossSkills[id];
+        sp.classList.toggle('locked', !on);
+        sp.classList.toggle('ready', on);
+        const label = t(labelKey);
+        sp.title = on ? label : t('boss.skill.notYet');
+        sp.setAttribute('aria-label', label);
+      }
+      if (btn) {
+        btn.classList.toggle('hidden', !this.bossSkills[id]);
+        const lb = btn.querySelector('span:last-child');
+        if (lb) lb.textContent = t(labelKey);
+      }
+    };
+    apply('storm', 'storm', this.el.btnSkill1, 'skill.storm');
+    apply('lance', 'lance', this.el.btnSkill2, 'skill.lance');
   }
 
   hint(text, ms = 5200) {
