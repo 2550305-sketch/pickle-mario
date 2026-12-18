@@ -130,6 +130,7 @@ export class UI {
       heroNote: document.getElementById('heroNote'),
       heroConfirm: document.getElementById('heroConfirm'),
       heroHint: document.getElementById('heroHint'),
+      partyHud: document.getElementById('partyHud'),
     };
     this.handlers = {};
     this._hintTimer = 0;
@@ -138,6 +139,8 @@ export class UI {
     this.questsOpen = false;
     this.questSnap = null;
     this.matSnap = null;
+    this.compSnap = null;
+    this.partySnap = null;
     this.bind();
   }
 
@@ -171,6 +174,12 @@ export class UI {
     });
     if (e.btnBow) e.btnBow.addEventListener('click', () => { if (this.onBow) this.onBow(); });
     if (e.questDetail) e.questDetail.addEventListener('click', (ev) => {
+      const cb = ev.target.closest('button[data-comp]');
+      if (cb && !cb.disabled) {
+        const [act, cid] = (cb.dataset.comp || '').split(':');
+        if (this.onCompanionAction) this.onCompanionAction(cid, act);
+        return;
+      }
       const b = ev.target.closest('button[data-craft]');
       if (!b || b.disabled) return;
       if (this.onCraft) this.onCraft(b.dataset.craft);
@@ -323,6 +332,7 @@ export class UI {
     if (this.el.questBtn) this.el.questBtn.title = t('quest.title') + ' (J)';
     [...this.el.langSeg.children].forEach((b) => b.classList.toggle('on', b.dataset.l === getLocale()));
     if (this.questSnap) this.renderQuests(this.questSnap);
+    if (this.partySnap) this.renderParty();
     this.applyTracker(this.questSnap);
     this.applyGlideSlot();
     this.refreshTouchLabels();
@@ -570,9 +580,12 @@ export class UI {
     [...e.questTabs.children].forEach((b) => {
       b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main')
         : b.dataset.tab === 'sub' ? t('quest.tab.sub')
-          : b.dataset.tab === 'materials' ? t('mat.tab') : t('quest.tab.relics');
+          : b.dataset.tab === 'materials' ? t('mat.tab')
+            : b.dataset.tab === 'companions' ? t('companion.tab') : t('quest.tab.relics');
       b.classList.toggle('on', b.dataset.tab === tab);
     });
+    e.questDetail.classList.remove('relics', 'materials', 'companions');
+    if (tab === 'companions') { this.renderCompanions(); return; }
     if (tab === 'relics') { this.renderRelics(); return; }
     if (tab === 'materials') { this.renderMaterials(); return; }
     e.questList.classList.remove('off');
@@ -745,6 +758,86 @@ export class UI {
     html += `<div class="matGrid">${this.matCard('iron')}${this.matCard('frost')}${this.matCard('sun')}${this.matCard('crystal')}</div>`;
     html += `<div class="matNote">${t('mat.note')}</div>`;
     e.questDetail.innerHTML = html;
+  }
+
+  // ------------------------------------------------------- the companions (M4)
+  // what the journal's 동료·부대 tab and the HUD's party strip draw
+  setCompanions(snap) {
+    this.compSnap = snap;
+    if (this.questsOpen && this.questTab === 'companions') this.renderCompanions();
+  }
+
+  compStateLabel(c) {
+    if (c.active) return t('companion.state.active');
+    return c.trust >= 50 ? t('companion.state.waiting') : t('companion.state.idle');
+  }
+
+  renderCompanions() {
+    const e = this.el;
+    if (!e.questDetail) return;
+    e.questList.classList.add('off');
+    e.questDetail.classList.remove('relics', 'materials');
+    e.questDetail.classList.add('companions');
+    const s = this.compSnap || { companions: [], party: [], max: 2, joinAt: 50 };
+    const list = s.companions || [];
+    const n = (s.party || []).length;
+    let html = `<div class="relicHead"><h3>${t('companion.title')}</h3>`
+      + `<span class="relicCount">${t('companion.party', { n, max: s.max || 2 })}</span></div>`;
+    html += `<div class="sum" style="margin:8px 0 6px">${t('companion.intro')}</div>`;
+    html += `<div class="compGrid">`;
+    for (const c of list) {
+      const val = Math.max(0, Math.min(100, c.trust || 0));
+      const tier = c.tierName || t(`companion.tier.${c.tier || 0}`);
+      let btn;
+      if (c.active) {
+        btn = `<button type="button" class="compBtn on" data-comp="dismiss:${c.id}">${t('companion.btn.dismiss')}</button>`;
+      } else if ((c.trust || 0) >= (s.joinAt || 50)) {
+        btn = c.canJoin
+          ? `<button type="button" class="compBtn join" data-comp="join:${c.id}">${t('companion.btn.join')}</button>`
+          : `<button type="button" class="compBtn" disabled>${t('companion.btn.full')}</button>`;
+      } else {
+        btn = `<button type="button" class="compBtn" disabled>${t('companion.btn.locked', { need: s.joinAt || 50 })}</button>`;
+      }
+      html += `<div class="compCard${c.active ? ' active' : ''}${(c.trust || 0) >= (s.joinAt || 50) ? ' ready' : ''}" data-id="${c.id}">`
+        + `<div class="compHead"><span class="compIcon">${c.icon || '✦'}</span>`
+        + `<span class="compName">${c.name}</span>`
+        + `<span class="compState${c.active ? ' on' : ''}">${this.compStateLabel(c)}</span></div>`
+        + `<span class="compTitle">${c.title || ''}</span>`
+        + `<div class="compRole">${c.role || ''}</div>`
+        + `<div class="compTrait">${c.trait || ''}</div>`
+        + `<div class="compTrustRow"><span class="lb">${t('companion.trust')}</span>`
+        + `<div class="compBar"><i style="width:${val}%"></i></div><b class="val">${val}</b></div>`
+        + `<div class="compTier">${tier} · ${c.active ? t('companion.cond.active') : (c.trust || 0) >= (s.joinAt || 50) ? t('companion.cond.ok') : t('companion.cond.locked', { trust: val, need: s.joinAt || 50 })}</div>`
+        + `<div class="compBtnRow">${btn}</div>`
+        + `</div>`;
+    }
+    if (!list.length) html += `<div class="qEmpty">${t('companion.empty')}</div>`;
+    html += `</div>`;
+    html += `<div class="compNote">${t('companion.lock.note')}</div>`;
+    e.questDetail.innerHTML = html;
+  }
+
+  // the HUD's mini status for the companions walking with him
+  setParty(snap) {
+    this.partySnap = snap;
+    this.renderParty();
+  }
+
+  renderParty() {
+    const box = this.el.partyHud;
+    if (!box) return;
+    const party = (this.partySnap && this.partySnap.party) || [];
+    if (!party.length) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = party.map((p) => `<div class="pc" data-id="${p.id}">`
+      + `<span class="ic">${p.icon || '✦'}</span>`
+      + `<span class="nm">${p.name}</span>`
+      + `<span class="bar"><i style="width:${Math.max(0, Math.min(100, p.trust || 0))}%"></i></span>`
+      + `</div>`).join('');
   }
 
   // the small always-on tracker on the right of the HUD

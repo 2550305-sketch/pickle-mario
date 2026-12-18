@@ -2603,6 +2603,8 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       applyMax(game);
     }
     if (game.refreshBag) game.refreshBag();
+    // M4 · buying herbs from Chorong's stall warms her to the keeper (capped daily)
+    if (game.companions && WARES.charcoal.buy.includes(item)) game.companions.onShopBuy();
     return { ok: true, ward: saveData.ward, hp: game.hp, hpMax: game.hpMax, coins: game.coins, extra, mod: mod() };
   }
 
@@ -2755,6 +2757,8 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
 
     // the keepers: breath, a look at the mage, the work of their hands
     for (const n of npcList) {
+      // M4 · a keeper who walks with the mage (Chorong, when she is in the party)
+      if (n.away) { if (n.rig.root.visible) n.rig.root.visible = false; continue; }
       n.anim += dt;
       const t2 = n.anim;
       const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z);
@@ -2899,6 +2903,7 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
   function nearestNpc(pos, r = 3.6) {
     let best = null, bd = r;
     for (const n of npcList) {
+      if (n.away) continue;
       const d = Math.hypot(pos.x - n.x, pos.z - n.z);
       if (d < bd) { bd = d; best = n; }
     }

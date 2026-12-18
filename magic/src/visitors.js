@@ -621,6 +621,8 @@ export class Visitors {
       if (g.refreshBag) g.refreshBag();
     }
     this.persist();
+    // M4 · a guest's gift echoed back at the one who walks with him
+    if (g && g.companions) g.companions.onVisitorGift(def.id);
     if (g && g.ui) {
       g.ui.showToast(
         t('visitor.gift.title', { name: t(def.nameKey) }),

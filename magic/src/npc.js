@@ -23,6 +23,8 @@ export class NPC {
     this.cooldown = 0;
     this.quests = null;
     this.suppressPrompt = false;
+    this.hidden = false;
+    this.talkRadius = 4.2;
     // the graph reads the world lazily, so a talk after a reload still knows
     // the name, the element and everything the mage has done since
     this.dialogue = new Dialogue({
@@ -48,6 +50,7 @@ export class NPC {
 
     // staff planted in the ground
     const staff = new THREE.Group();
+    this.staff = staff;
     const wood = new THREE.MeshStandardMaterial({ color: 0x3f2e22, roughness: 0.9 });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 2.0, 8), wood);
     shaft.position.y = 1.0;
@@ -168,9 +171,20 @@ export class NPC {
     }
   }
 
+  // the companion Asel walks with the mage: the camp body stands back until he returns
+  setHidden(on) {
+    this.hidden = !!on;
+    this.rig.root.visible = !this.hidden;
+    if (this.staff) this.staff.visible = !this.hidden;
+    if (this.coalLight) this.coalLight.visible = !this.hidden;
+    this.talkRadius = this.hidden ? 0 : 4.2;
+    if (this.hidden) this.talking = false;
+  }
+
   update(dt, player, ui, camRig) {
     this.anim += dt;
     if (this.cooldown > 0) this.cooldown -= dt;
+    if (this.hidden) return;
     const t = this.anim;
 
     // face the player when close
@@ -243,11 +257,13 @@ export class NPC {
     if (g && g.map) {
       places = { found: g.map.found.size, total: (g.landmarks || []).length || 10 };
     }
-    return { camps, places, chapter };
+    // M4 · 동료: the trust and whether Asel already walks at the mage's side
+    const companion = g && g.companions ? g.companions.dialogueState('asel') : null;
+    return { camps, places, chapter, companion };
   }
 
   interact() {
-    if (this.talking) return null;
+    if (this.hidden || this.talking) return null;
     this.talking = true;
     return this.dialogue.start();
   }

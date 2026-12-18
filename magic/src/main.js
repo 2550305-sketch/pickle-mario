@@ -50,6 +50,7 @@ import { WildHarvest, loadBag, saveBag } from './harvest.js';
 import { Buildings, BUILD_TYPES, ESTATE, BUILD_ORDER, AURA_RADIUS } from './buildings.js';
 import { BuildUI } from './buildui.js';
 import { Visitors } from './visitors.js';
+import { Companions, COMP_DEFS as COMPANION_DEFS } from './companions.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
@@ -211,6 +212,7 @@ class Game {
       if (this.townui) this.townui.applyLocale();
       if (this.buildui) this.buildui.applyLocale();
       if (this.buildings) this.buildings.applyLocale();
+      if (this.companions) this.companions.applyLocale();
       // a talk that is open when the tongue changes keeps its place, in the new tongue
       if (this.npc && this.npc.dialogue && this.npc.dialogue.running && this._dlgPick) {
         const view = this.npc.dialogue.refresh();
@@ -627,6 +629,15 @@ class Game {
     this.prologue = new Prologue(this);
     if (this.palace && this.village) this.prologue.setPieces(this.palace, this.village);
 
+    // M4 · the companions: trust, the party, and the bodies that walk with him
+    try {
+      this.companions = new Companions(this);
+      if (this.quests && this.quests.done) this.companions.onChapterOne({ silent: true });
+    } catch (err) {
+      console.warn('companions unavailable', err);
+      this.companions = null;
+    }
+
     // ---- input
     this.input = new Input(canvas, {
       touchMode: (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|Android/i.test(navigator.userAgent),
@@ -805,7 +816,8 @@ class Game {
     ui.onCraft = (kind) => this.craftLegend(kind);
     ui.relicMats = () => this.materials;
     // the materials page opens on the bag as it stands now
-    ui.onQuestsOpen = () => this.refreshBag();
+    ui.onQuestsOpen = () => { this.refreshBag(); if (this.companions) this.companions.syncHud(); };
+    ui.onCompanionAction = (id, act) => this.companionAction(id, act);
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
       if (!this.prologue) return;
@@ -1083,17 +1095,49 @@ class Game {
   }
 
   talkToNPC() {
-    if (!this.npc) return;    const first = this.npc.interact();
+    if (!this.npc || this.npc.hidden) return;
+    const first = this.npc.interact();
     if (!first) return;
     // the first lesson of the chapter is simply this conversation
     if (this.quests) this.quests.noteTalk();
+    // M4 · the daily talk and the deep answer both raise Asel's trust
+    if (this.companions) this.companions.onAselTalk();
     this._dlgPick = (id) => {
+      if (this.companions) {
+        if (id === 'comp.join') this.companions.join('asel');
+        else if (id === 'comp.leave') this.companions.dismiss('asel');
+        else this.companions.onAselChoice(id);
+      }
       const next = this.npc ? this.npc.choose(id) : null;
       if (!next) { this.ui.closeDialog(); return; }
       this.ui.showDialog(next, this._dlgPick);
     };
     this.ui.onDialogClose = () => { if (this.npc) this.npc.endTalk(); };
     this.ui.showDialog(first, this._dlgPick);
+  }
+
+  // a companion within arm's reach: their own gothic dialog (trust, gift, join/leave)
+  startCompanionTalk(id) {
+    if (!this.companions || !id) return;
+    const first = this.companions.talkTo(id);
+    if (!first) return;
+    this._compPick = (opt) => {
+      const next = this.companions ? this.companions.pick(opt) : null;
+      if (!next) { this.ui.closeDialog(); return; }
+      this.ui.showDialog(next, this._compPick);
+    };
+    this.ui.onDialogClose = () => { if (this.companions) this.companions.endTalk(); };
+    this.ui.showDialog(first, this._compPick);
+  }
+
+  // the journal's 동료·부대 tab: 합류 / 대기 보내기
+  companionAction(id, act) {
+    if (!this.companions) return null;
+    let r = null;
+    if (act === 'join') r = this.companions.join(id);
+    else if (act === 'dismiss') r = this.companions.dismiss(id);
+    this.companions.syncHud();
+    return r;
   }
 
   // ---------------------------------------------------------- quest wiring
@@ -1114,6 +1158,7 @@ class Game {
   }
 
   onQuestChange(snap) {
+    if (snap && snap.done && this.companions) this.companions.onChapterOne();
     const ready = !!(snap && snap.ready);
     this.ui.renderQuests(snap);
     this.ui.applyTracker(snap);    this.ui.setGlideState(!!(snap && snap.glide), this.player ? this.player.glideDeployed : false);
@@ -1148,7 +1193,9 @@ class Game {
     // a ward from the chapel or the bench, the forge's tempered guard and the
     // shards' armour all blunt the blow
     const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1);
-    const taken = dmg * guard;
+    let taken = dmg * guard;
+    // M4 · Chorong's shield drinks the blow before it lands
+    if (this.companions) taken = this.companions.absorb(taken);
     this.hp = Math.max(0, this.hp - taken);
     this.hurtAt = this.time;
     this.ui.setHp(this.hp, this.hpMax);
@@ -1244,6 +1291,7 @@ class Game {
   // a toast says its new name, and if the parchment map has not taken the place
   // in yet, the place-inking cutscene runs now
   onEstatePromoted(level, prev) {
+    if (this.companions) this.companions.onEstateBuilt(level);
     if (this.map && this.buildings) { this.map.setEstate(this.buildings.mapInfo()); this._mapEstateRev = this.buildings.mapRev; }
     if (level <= prev) return;
     const name = t(`estate.rank.${level}`);
@@ -1279,8 +1327,14 @@ class Game {
     this.coins += coins;
     this.shards += shard;
     this.ui.setPurse(this.coins, this.shards);
-    this.ui.showToast(t('bandit.kill'), shard ? t('bandit.lootShard', { coins, shards: shard }) : t('bandit.loot', { coins }), 2600);
-    if (camp) this.ui.showToast(t('bandit.cleared'), t(camp.key), 4600);
+    const byId = b && b.lastHitBy && this.companions ? b.lastHitBy : null;
+    const byDef = byId && COMPANION_DEFS[byId] ? COMPANION_DEFS[byId] : null;
+    const killTitle = byDef ? t('companion.kill.title', { name: t(byDef.nameKey) }) : t('bandit.kill');
+    this.ui.showToast(killTitle, shard ? t('bandit.lootShard', { coins, shards: shard }) : t('bandit.loot', { coins }), 2600);
+    if (camp) {
+      this.ui.showToast(t('bandit.cleared'), t(camp.key), 4600);
+      if (this.companions) this.companions.onCampCleared(camp.id);
+    }
   }
 
   onBanditAlert(kind, b) {
@@ -1608,6 +1662,16 @@ class Game {
       if (this.npc) this.npc.suppressPrompt = true;
       return;
     }
+    // M4 · a companion at his shoulder (or waiting by the road) within arm's reach
+    const compId = this.started && this.companions ? this.companions.nearest(this.player.pos, 3.4) : null;
+    this._compNear = compId;
+    if (compId && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      this.ui.showPrompt(t('companion.prompt', { name: this.companions.name(compId) }), t('companion.button'));
+      if (this.ui.setTalkLabel) this.ui.setTalkLabel('companion.button');
+      if (this.npc) this.npc.suppressPrompt = true;
+      return;
+    }
     // a raised hut, bench, forge or tower within arm's reach owns the prompt next
     if (this.buildings && this.buildings.placing) {
       this.ui.showPrompt(null);
@@ -1711,6 +1775,11 @@ class Game {
     if (this.visitors && this.started) {
       const v = this.visitors.nearest(this.player.pos, 3.3);
       if (v) { this.startVisitorTalk(v); return; }
+    }
+    // M4 · a companion within arm's reach
+    if (this.companions && this.started) {
+      const cid = this.companions.nearest(this.player.pos, 3.4);
+      if (cid) { this.startCompanionTalk(cid); return; }
     }
     // a raised hut, bench, forge or watchtower at the homestead
     if (this.buildings) {
@@ -2077,6 +2146,11 @@ class Game {
     if (this.village) this.village.update(dt, { time: this.time });
     this.updateNpcAndTrial(dt);
     if (this.bandits && !(this.prologue && this.prologue.running)) this.bandits.update(dt, this.player, { paused, playerAlive: !this.playerDown });
+    // M4 · the companions walk with him, keep their formation and fight in their own trade
+    if (this.companions) {
+      const cLive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
+      this.companions.update(dt, { camera: this.camera, playerPos: this.player.pos, night: this.sky.nightMix || 0, active: cLive, paused });
+    }
     // the seven beasts, the hidden gems and the bow: they keep still under a
     // cutscene, a menu, the title or a fallen keeper, exactly like everything else
     {
@@ -3096,6 +3170,124 @@ window.__magic = {
     return window.__magic.visitorDlg();
   },
   visitorClose: () => { game.ui.closeDialog(); if (game.visitors) game.visitors.endTalk(); return window.__magic.visitorDlg(); },
+  // ------------------------------------------------ M4 · the companions
+  companions: () => (game.companions ? game.companions.snapshot() : null),
+  compReset: () => (game.companions ? game.companions.reset() : null),
+  compTrust: (id, n) => (game.companions ? game.companions.addTrust(id, n, 'test') : null),
+  compJoin: (id) => (game.companions ? game.companions.join(id) : null),
+  compDismiss: (id) => (game.companions ? game.companions.dismiss(id) : null),
+  compSetCommand: (cmd) => (game.companions ? game.companions.setCommand(cmd) : false),
+  compSetStance: (id, st) => (game.companions ? game.companions.setStance(id, st) : false),
+  compDlg: () => {
+    const box = document.getElementById('dialog');
+    return {
+      shown: !!box && !box.classList.contains('hidden'),
+      speaker: (document.getElementById('dlgWho') || {}).textContent || '',
+      say: (document.getElementById('dlgSay') || {}).textContent || '',
+      options: [...document.querySelectorAll('#dlgOpts button')].map((b) => ({ id: b.dataset.id || '', label: b.textContent || '' })),
+      coins: game.coins, mats: game.materials ? { ...game.materials } : null,
+      snap: game.companions ? game.companions.snapshot() : null,
+    };
+  },
+  compTalk: (id) => { if (game.startCompanionTalk) game.startCompanionTalk(id); return window.__magic.compDlg(); },
+  compPick: (id) => {
+    const btn = document.querySelector(`#dlgOpts button[data-id="${id}"]`);
+    if (!btn) return null;
+    btn.click();
+    return window.__magic.compDlg();
+  },
+  compClose: () => { game.ui.closeDialog(); if (game.companions) game.companions.endTalk(); return window.__magic.compDlg(); },
+  compGo: (id) => {
+    const c = game.companions;
+    if (!c || !c.ents[id]) return null;
+    const ent = c.ents[id];
+    const px = ent.x + 1.7, pz = ent.z + 1.2;
+    window.__magic.teleport(px, pz);
+    game.player.yaw = Math.atan2(ent.x - px, ent.z - pz);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.12;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    const pr = document.getElementById('prompt');
+    return {
+      id, x: +ent.x.toFixed(1), z: +ent.z.toFixed(1),
+      dist: +Math.hypot(game.player.pos.x - ent.x, game.player.pos.z - ent.z).toFixed(2),
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  compOpen: () => { game.ui.questTab = 'companions'; if (game.companions) game.companions.syncHud(); game.ui.openQuests(); return window.__magic.compPanel(); },
+  compPanel: () => {
+    const det = document.getElementById('questDetail');
+    return {
+      tab: game.ui.questTab, open: !!game.ui.questsOpen,
+      title: (det && det.querySelector('h3') ? det.querySelector('h3').textContent : '') || '',
+      count: (det && det.querySelector('.relicCount') ? det.querySelector('.relicCount').textContent : '') || '',
+      cards: [...document.querySelectorAll('#questDetail .compCard')].map((c) => ({
+        id: c.dataset.id,
+        name: (c.querySelector('.compName') || {}).textContent || '',
+        state: (c.querySelector('.compState') || {}).textContent || '',
+        trust: (c.querySelector('.compTrustRow .val') || {}).textContent || '',
+        tier: (c.querySelector('.compTier') || {}).textContent || '',
+        btn: (c.querySelector('.compBtn') || {}).textContent || '',
+        btnDisabled: !!(c.querySelector('.compBtn') || {}).disabled,
+        perm: (c.querySelector('.compBtn') || {}).dataset ? (c.querySelector('.compBtn') || {}).dataset.comp || '' : '',
+      })),
+      note: (det && det.querySelector('.compNote') ? det.querySelector('.compNote').textContent : '') || '',
+    };
+  },
+  compClick: (id) => {
+    const b = document.querySelector(`#questDetail .compCard[data-id="${id}"] .compBtn`);
+    if (!b || b.disabled) return null;
+    b.click();
+    return window.__magic.compPanel();
+  },
+  compStep: (sec = 1) => {
+    const c = game.companions;
+    if (!c) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      if (game.bandits) game.bandits.update(1 / 30, game.player, { paused: false, playerAlive: !game.playerDown });
+      c.update(1 / 30, { camera: game.camera, playerPos: game.player.pos, night: 0, active: true, paused: false });
+      game.time += 1 / 30;
+    }
+    return c.snapshot();
+  },
+  compFollowSim: (o = {}) => {
+    const g = game, p = g.player, c = g.companions, dt = 1 / 60;
+    if (!c) return null;
+    const T = window.__magic.THREE;
+    const inp = { move: { x: o.x || 0, z: o.z || 0 }, sprint: !!o.sprint, jumpHeld: false, jumpPressed: false, lookDelta: new T.Vector2(), looking: false, slidePressed: false };
+    if (o.at) { p.pos.set(o.at[0], g.field.sample(o.at[0], o.at[1]) + 0.1, o.at[1]); p.vel.set(0, 0, 0); p.onGround = true; }
+    if (o.yaw !== undefined) g.camRig.yaw = o.yaw;
+    for (const id of c.data.party) if (c.ents[id]) c.placeBesidePlayer(id);
+    const frames = o.frames || 180;
+    let maxDist = 0, sum = 0, cnt = 0;
+    for (let i = 0; i < frames; i++) {
+      const r = regionAt(p.pos.x, p.pos.z);
+      g.camRig.trait = r; g.region = r.key;
+      g.camRig.update(dt, p, { lookDelta: new T.Vector2(), lookSensitivity: 1 });
+      p.update(dt, inp, g.camRig);
+      c.update(dt, { camera: g.camera, playerPos: p.pos, night: 0, active: true, paused: false });
+      g.time += dt;
+      for (const id of c.data.party) {
+        const e = c.ents[id]; if (!e) continue;
+        const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z);
+        maxDist = Math.max(maxDist, d); sum += d; cnt++;
+      }
+    }
+    const startX = o.at ? o.at[0] : p.pos.x, startZ = o.at ? o.at[1] : p.pos.z;
+    return {
+      pos: p.pos.toArray().map((v) => +v.toFixed(2)),
+      moved: +Math.hypot(p.pos.x - startX, p.pos.z - startZ).toFixed(2),
+      maxDist: +maxDist.toFixed(2), avgDist: +(sum / Math.max(1, cnt)).toFixed(2),
+      party: c.data.party.map((id) => {
+        const e = c.ents[id];
+        return { id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), dist: +Math.hypot(e.x - p.pos.x, e.z - p.pos.z).toFixed(2), ai: e.ai.state };
+      }),
+    };
+  },
+  compShield: () => (game.companions ? { until: game.companions.shield.until, absorb: game.companions.shield.absorb, now: game.time } : null),
   mapEstate: () => (game.map ? game.map.estate : null),
   mapPickEstate: () => {
     const m = game.map;

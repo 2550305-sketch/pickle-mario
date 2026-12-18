@@ -145,6 +145,10 @@ const NODES = {
     options: [
       o('task', 'npc.asel.opt.task', 'task'),
       o('look', 'npc.asel.opt.look', 'look'),
+      // M4 · once his trust has reached 50 (or he already walks with the mage)
+      o('comp', 'npc.asel.opt.comp', 'comp', {
+        if: (c) => !!(c.world.companion && (c.world.companion.ready || c.world.companion.active)),
+      }),
       o('askme', 'npc.asel.opt.askme', 'askme'),
     ],
   },
@@ -374,6 +378,44 @@ const NODES = {
     options: [
       o('again', 'npc.asel.opt.again', 'again'),
       o('close', 'npc.asel.opt.close', null),
+    ],
+  },
+
+  // --- M4 · 동료 합류: his trust as it stands, and the pledge to walk beside the mage
+  comp: {
+    text: (c) => {
+      const cp = c.world.companion || {};
+      if (cp.active) return 'npc.asel.comp.text.active';
+      if (cp.partyFull) return 'npc.asel.comp.text.full';
+      return 'npc.asel.comp.text.ready';
+    },
+    vars: (c) => {
+      const cp = c.world.companion || {};
+      return { name: c.name, trust: cp.trust || 0, tier: t(`companion.tier.${cp.tier || 0}`) };
+    },
+    options: [
+      o('comp.join', 'npc.asel.comp.opt.join', 'comp.joined', {
+        if: (c) => { const cp = c.world.companion || {}; return !!cp.ready && !cp.active && !cp.partyFull; },
+      }),
+      o('comp.leave', 'npc.asel.comp.opt.leave', 'comp.left', {
+        if: (c) => !!(c.world.companion && c.world.companion.active),
+      }),
+      o('comp.back', 'npc.asel.comp.opt.back', 'again'),
+      o('comp.close', 'npc.asel.comp.opt.close', null),
+    ],
+  },
+  'comp.joined': {
+    text: 'npc.asel.comp.joined',
+    options: [
+      o('comp.back', 'npc.asel.comp.opt.back', 'again'),
+      o('comp.close', 'npc.asel.comp.opt.close', null),
+    ],
+  },
+  'comp.left': {
+    text: 'npc.asel.comp.left',
+    options: [
+      o('comp.back', 'npc.asel.comp.opt.back', 'again'),
+      o('comp.close', 'npc.asel.comp.opt.close', null),
     ],
   },
 };

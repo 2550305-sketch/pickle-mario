@@ -193,6 +193,19 @@ export class TownUI {
         action: t('shop.sellPrice', { price: entry.price }),
       }));
     }
+    // M4 · the herbalist herself: her trust, a gift and the road together
+    if (npc.key === 'charcoalShop' && g.companions) {
+      const cp = g.companions.dialogueState('chorong');
+      e.body.appendChild(this.section('companion.shop.section'));
+      const row = this.row(t('companion.shop.talk'),
+        t('companion.shop.talkNote', { trust: cp.trust, tier: t(`companion.tier.${cp.tier}`) }),
+        () => {
+          this.close();
+          if (g.startCompanionTalk) g.startCompanionTalk('chorong');
+        }, { action: t('companion.shop.talkAction') });
+      row.dataset.compTalk = 'chorong';
+      e.body.appendChild(row);
+    }
   }
 
   renderCraft() {

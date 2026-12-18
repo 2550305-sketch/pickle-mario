@@ -867,6 +867,47 @@
     .heroBox{padding:5px 10px;}
     .vitals{padding:6px 10px 7px;}
   }
+
+  /* ---- M4 · companions: the party strip on the HUD and the journal page */
+  #partyHud{position:absolute;right:calc(14px + var(--sr));top:calc(58px + var(--st));display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;}
+  #partyHud .pc{display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:118px;background:linear-gradient(180deg, rgba(14,15,22,.62), rgba(10,11,17,.5));border:1px solid rgba(201,163,92,.26);border-radius:3px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #partyHud .pc .ic{font-size:12px;color:var(--gold-bright);line-height:1;width:14px;text-align:center;}
+  #partyHud .pc .nm{flex:1 1 auto;font-size:10.5px;letter-spacing:.05em;color:#eadfc9;white-space:nowrap;}
+  #partyHud .pc .bar{flex:0 0 36px;height:4px;background:rgba(6,6,10,.72);border:1px solid rgba(201,163,92,.32);position:relative;overflow:hidden;}
+  #partyHud .pc .bar i{position:absolute;inset:0;width:0%;background:linear-gradient(90deg,#c9a35c,#f0d29a);}
+  @media (max-height:560px){
+    /* landscape phones: the talk button sits on the right edge at this height, so the party strip steps left of it */
+    #partyHud{right:calc(100px + var(--sr));top:calc(54px + var(--st));}
+  }
+  @media (max-width: 620px){
+    .qTabs{padding:0 8px;gap:0;overflow-x:auto;}
+    .qTabs button{padding:8px 7px 7px;font-size:11px;letter-spacing:.05em;white-space:nowrap;}
+  }
+  .qDetail.companions{flex:1;width:100%;}
+  .compGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:9px;margin:12px 0 14px;}
+  .compCard{position:relative;padding:11px 12px 10px;border:1px solid rgba(201,163,92,.24);background:linear-gradient(180deg, rgba(40,32,23,.72), rgba(18,16,16,.72));display:flex;flex-direction:column;gap:4px;}
+  .compCard.ready{border-color:rgba(201,163,92,.5);}
+  .compCard.active{border-color:rgba(240,206,140,.72);box-shadow:inset 0 0 26px rgba(220,170,90,.14);}
+  .compHead{display:flex;align-items:baseline;gap:7px;}
+  .compIcon{font-size:15px;line-height:1;color:var(--gold-bright);}
+  .compName{font-size:14.5px;font-weight:600;letter-spacing:.02em;color:#f4e6c8;}
+  .compState{margin-left:auto;font-size:9.5px;letter-spacing:.12em;color:#8d8172;border:1px solid rgba(141,129,114,.35);padding:1px 6px;}
+  .compState.on{color:#9fd6a6;border-color:rgba(159,214,166,.45);}
+  .compTitle{font-size:10.5px;letter-spacing:.06em;color:#9b8c72;}
+  .compRole{font-size:11px;letter-spacing:.08em;color:#e2c890;}
+  .compTrait{font-size:11.5px;line-height:1.55;color:#b9ac95;}
+  .compTrustRow{display:flex;align-items:center;gap:7px;margin-top:3px;}
+  .compTrustRow .lb{font-size:9.5px;letter-spacing:.16em;color:#c9a35c;}
+  .compBar{flex:1 1 auto;height:6px;background:rgba(6,6,10,.72);border:1px solid rgba(201,163,92,.32);position:relative;overflow:hidden;}
+  .compBar i{position:absolute;inset:0;background:linear-gradient(90deg,#c2402a,#ff8a3a 62%,#f0d29a);}
+  .compTrustRow .val{font-size:11px;color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;min-width:22px;text-align:right;}
+  .compTier{font-size:10px;letter-spacing:.04em;color:#8d8172;}
+  .compBtnRow{margin-top:5px;display:flex;}
+  .compBtn{padding:7px 12px;background:rgba(201,163,92,.12);border:1px solid rgba(201,163,92,.45);color:#f0dcb2;font-family:inherit;font-size:11.5px;letter-spacing:.08em;cursor:pointer;}
+  .compBtn:disabled{opacity:.42;cursor:default;}
+  .compBtn.join{border-color:rgba(240,206,140,.78);}
+  .compBtn.on{background:rgba(159,214,166,.10);border-color:rgba(159,214,166,.5);color:#bfe6c4;}
+  .compNote{margin-top:4px;font-size:10.5px;letter-spacing:.04em;color:#7e7466;}
 </style>
 </head>
 <body>
@@ -917,6 +958,7 @@
     <div class="t"></div>
     <div class="o"></div>
   </div>
+  <div id="partyHud" class="hidden"></div>
   <div id="prompt"></div>
 </div>
 
@@ -1051,6 +1093,7 @@
       <button data-tab="sub">서브 미션</button>
       <button data-tab="relics">신수 유물</button>
       <button data-tab="materials">재료 가방</button>
+      <button data-tab="companions">동료·부대</button>
     </div>
     <div class="qBody">
       <div class="qList" id="questList"></div>
