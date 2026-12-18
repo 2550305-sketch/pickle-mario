@@ -407,6 +407,12 @@
   /* while he speaks the world drops back: no pad, no spell bar, no panels under the words */
   body.talking #touchUI,body.talking #magicBar,body.talking #prompt,
   body.talking #tracker,body.talking #stageBox,body.talking #hud{opacity:0;pointer-events:none;}
+  /* the journal owns the screen while it is open: the prompt, the stage panel,
+     the tracker and the phone's buttons all stand behind it */
+  body.journal #prompt,body.journal #stageBox,body.journal #tracker,body.journal #heroBox,
+  body.journal #partyHud,body.journal #cmdBar,body.journal #cmdBtn,body.journal #cmdStrip,
+  body.journal #touchUI,body.journal #vitals,body.journal #regionBox,body.journal #toast,
+  body.journal #hint,body.journal #prompt{opacity:0 !important;pointer-events:none;}
   body.talking #touchUI *,body.talking #hud *{pointer-events:none !important;}
   @media (max-height:520px){
     #dialog{bottom:calc(10px + var(--sb));width:min(760px,96vw);max-height:calc(100vh - 56px);}

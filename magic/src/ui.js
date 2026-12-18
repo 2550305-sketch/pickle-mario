@@ -650,6 +650,12 @@ export class UI {
   openQuests() {
     this.questsOpen = true;
     this.el.questScreen.classList.remove('hidden');
+    // the HUD's own lines (the E prompt, a hint, the toast, the tracker) step out
+    // of the way of the journal, on a phone most of all
+    document.body.classList.add('journal');
+    if (this.el.hint) { this.el.hint.style.opacity = '0'; this.el.hint.classList.add('hidden'); }
+    if (this.el.toast) this.el.toast.classList.remove('show');
+    if (this.el.prompt) this.el.prompt.classList.remove('show');
     this.renderQuests(this.questSnap);
     if (this.onQuestsOpen) this.onQuestsOpen();
   }
@@ -657,6 +663,7 @@ export class UI {
   closeQuests() {
     this.questsOpen = false;
     this.el.questScreen.classList.add('hidden');
+    document.body.classList.remove('journal');
     if (this.onQuestsClose) this.onQuestsClose();
   }
 
@@ -1549,6 +1556,8 @@ export class UI {
   }
 
   hint(text, ms = 5200) {
+    // the journal is a page of its own: no world hint is written under it
+    if (this.questsOpen) return;
     const h = this.el.hint;
     h.textContent = text;
     h.classList.remove('hidden');

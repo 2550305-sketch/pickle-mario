@@ -1865,6 +1865,8 @@ class Game {
   // the keeper's prompt, the rune prompt and the ore prompt share one line:
   // whoever is closer
   updateNpcAndTrial(dt) {
+    // the journal covers the world: no prompt belongs on top of its pages
+    if (this.ui.questsOpen) { this.ui.showPrompt(null); return; }
     // a town keeper within arm's reach owns the prompt and the E key
     const tn = this.towns ? this.towns.nearestNpc(this.player.pos, 3.4) : null;
     this._townNpc = tn;
