@@ -56,6 +56,9 @@ import { Companions, COMP_DEFS as COMPANION_DEFS } from './companions.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
+import { Life } from './life.js';
+import { LifeUI } from './lifeui.js';
+import { RECIPE_BY_ID } from './life.js';
 
 const TIERS = {
   low: {
@@ -215,6 +218,9 @@ class Game {
       if (this.buildui) this.buildui.applyLocale();
       if (this.buildings) this.buildings.applyLocale();
       if (this.companions) this.companions.applyLocale();
+      // M5 · the life layer: cooking, fishing, the research tree and the boards
+      if (this.life) this.life.applyLocale();
+      if (this.lifeui) this.lifeui.applyLocale();
       // a talk that is open when the tongue changes keeps its place, in the new tongue
       if (this.npc && this.npc.dialogue && this.npc.dialogue.running && this._dlgPick) {
         const view = this.npc.dialogue.refresh();
@@ -528,6 +534,16 @@ class Game {
       if (this.beasts) this.beasts.hit(b.id, b);
     };
     this.bow.onRelic = () => { /* the relic's own collect callback rings the rest */ };
+    // M5 · the life of the road: the hearths, the fishing banks, the forage
+    // patches, the village boards and the research desk at Asel's camp
+    try {
+      this.life = new Life(this);
+      this.lifeui = new LifeUI(this);
+    } catch (err) {
+      console.warn('life unavailable', err);
+      this.life = null;
+      this.lifeui = null;
+    }
     this.bandits = null;
     this.wireQuests();
     this.magic.onImpact = (pos, big) => {
@@ -539,6 +555,8 @@ class Game {
       this.magicHitRunes(pos, big);
       if (this.prologue) this.prologue.blast(pos, big);
       if (this.bandits) this.bandits.blast(pos, big);
+      // M5 · the research tree's chain fireball and smouldering burn
+      if (this.life) this.life.onSpellImpact(pos, big);
       // a burst among the stands takes the wood, the stone and the ether crystal
       if (this.harvest) this.harvest.blast(pos, big);
       // on the frost ridge a burst shatters falling rock and cracks open ore
@@ -572,6 +590,7 @@ class Game {
     await nextFrame();
     this.map = new WorldMap(field, this.roads, this.landmarks, this.ui);
     this.map.setQuests(this.quests);
+    if (this.life) this.map.setSpots(this.life.mapSpots());
     // M5 · the side missions in the world: their givers, their boards, the things
     // to pick up and the places where something has to be done
     try {
@@ -839,6 +858,21 @@ class Game {
     ui.onCompanionStance = (id, st) => { if (this.companions) this.companions.setStance(id, st); };
     // 지령: a row of the bar, a tile of the phone strip or a slice of the wheel
     ui.onCommand = (id) => { this.commandOrder(id); };
+    // M5 · the journal's life pages and the fishing pulls
+    ui.onLifeAction = (act, id) => { if (this.lifeui) this.lifeui.action(act, id); };
+    ui.onResearchUnlock = (id) => { if (this.life) this.life.uiResearchUnlock(id); };
+    ui.onDailyAction = (act, id) => { if (this.life) this.life.uiDailyAction(act, id); };
+    // H · a quick bite from the pantry: food when hurt, otherwise a draught
+    window.addEventListener('keydown', (ev) => {
+      if (ev.code !== 'KeyH' || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (!this.started || !this.life) return;
+      if (this.ui.settingsOpen || this.ui.questsOpen || this.ui.dialogOpen || this.cinematicLock) return;
+      if (this.cinematic && this.cinematic.active) return;
+      if (this.prologue && this.prologue.running) return;
+      if (this.life.fishState.active || (this.lifeui && this.lifeui.isOpen)) return;
+      ev.preventDefault();
+      this.quickUse();
+    });
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
       if (!this.prologue) return;
@@ -1177,6 +1211,7 @@ class Game {
     if (this.townui && this.townui.isOpen) return false;
     if (this.buildui && this.buildui.isOpen) return false;
     if (this.buildings && this.buildings.placing) return false;
+    if (this.life && (this.life.fishState.active || (this.lifeui && this.lifeui.isOpen))) return false;
     return true;
   }
 
@@ -1391,10 +1426,13 @@ class Game {
     const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1)
       * ((this.questMod && this.questMod.guard) || 1)
       * (this.kimchiUntil && this.time < this.kimchiUntil ? 0.88 : 1)
+      * (this.life ? this.life.mod().guard : 1)
       * (this.companions ? this.companions.playerGuard() : 1);
     let taken = dmg * guard;
     // M4 · Chorong's shield drinks the blow before it lands
     if (this.companions) taken = this.companions.absorb(taken);
+    // M5 · the research shield (화염 보호막) takes its fill first
+    if (this.life) taken = this.life.absorb(taken, this.time);
     this.hp = Math.max(0, this.hp - taken);
     this.hurtAt = this.time;
     this.ui.setHp(this.hp, this.hpMax);
@@ -1460,15 +1498,30 @@ class Game {
     this.bldMod = bm;
     const tm = this.boonMod || {};
     const qm = this.questMod || {};
-    this.fireCdScale = (tm.fireCd === undefined ? 1 : tm.fireCd) * bm.fireCd * (qm.fireCd || 1);
-    if (this.bandits) this.bandits.dmgScale = (tm.fire === undefined ? 1 : tm.fire) * bm.fire;
+    // the pantry's buffs and the research tree fold in here too
+    const lm = this.life ? this.life.mod() : {
+      fire: 1, fireCd: 1, guard: 1, speed: 1, regen: 0, fireRadius: 1, meteorRadius: 1, meteorDmg: 1, crit: 0,
+      updraft: 1, glideSpeed: 1, slideCd: 1,
+    };
+    this.lifeMod = lm;
+    this.fireCdScale = (tm.fireCd === undefined ? 1 : tm.fireCd) * bm.fireCd * (qm.fireCd || 1) * (lm.fireCd || 1);
+    if (this.bandits) {
+      this.bandits.dmgScale = (tm.fire === undefined ? 1 : tm.fire) * bm.fire * (lm.fire || 1);
+      this.bandits.radiusScale = lm.fireRadius || 1;
+      this.bandits.meteorRadiusScale = lm.meteorRadius || 1;
+      this.bandits.meteorDmgScale = lm.meteorDmg || 1;
+      this.bandits.critChance = lm.crit || 0;
+    }
     if (this.bow) this.bow.extraSpeed = (tm.arrow === undefined ? 1 : tm.arrow) * bm.arrow;
     if (this.player) {
-      this.player.boonSpeed = (tm.speed === undefined ? 1 : tm.speed) * bm.speed;
+      this.player.boonSpeed = (tm.speed === undefined ? 1 : tm.speed) * bm.speed * (lm.speed || 1);
       this.player.questSpeed = qm.speed || 1;
+      this.player.glideSpeedMul = lm.glideSpeed || 1;
+      this.player.slideCdScale = lm.slideCd || 1;
     }
-    if (bm.regen > 0 && this.player && !this.playerDown && this.hp < this.hpMax) {
-      this.hp = Math.min(this.hpMax, this.hp + bm.regen * dt);
+    const regen = (bm.regen || 0) + (lm.regen || 0);
+    if (regen > 0 && this.player && !this.playerDown && this.hp < this.hpMax) {
+      this.hp = Math.min(this.hpMax, this.hp + regen * dt);
       if (this.ui) this.ui.setHp(this.hp, this.hpMax);
     }
   }
@@ -1522,6 +1575,7 @@ class Game {
 
   onBanditKill(b, camp) {
     this.hitstop = Math.max(this.hitstop, 0.13);
+    if (this.life) this.life.onBanditKill(b);
     if (this.camRig) this.camRig.addShake(0.44);
     sfx.kill();
     this.spark(b.pos.x, b.pos.y + 1.1, b.pos.z, 16, 1.5);
@@ -1737,6 +1791,20 @@ class Game {
     return { ...res, healed };
   }
 
+  // a quick bite from the pantry (H key): a healing dish while hurt, else a draught
+  quickUse() {
+    if (!this.life) return null;
+    const L = this.life;
+    const owned = Object.keys(L.dishes).filter((id) => L.dishes[id] > 0 && RECIPE_BY_ID[id]);
+    if (!owned.length) { this.ui.hint(t('life.use.none'), 2000); return null; }
+    const foods = owned.map((id) => ({ id, r: RECIPE_BY_ID[id] }));
+    let pick = null;
+    if (this.hp < this.hpMax * 0.8) pick = foods.find((x) => x.r.heal && x.r.kind === 'food') || foods.find((x) => x.r.heal);
+    if (!pick) pick = foods.find((x) => x.r.buff && x.r.kind === 'elixir') || foods.find((x) => x.r.buff) || foods[0];
+    if (!pick) return null;
+    return L.useDish(pick.id);
+  }
+
   onCaveEnter() {
     if (this.ui.setStorm) this.ui.setStorm(0);
     this.storm = 0;
@@ -1867,6 +1935,8 @@ class Game {
   updateNpcAndTrial(dt) {
     // the journal covers the world: no prompt belongs on top of its pages
     if (this.ui.questsOpen) { this.ui.showPrompt(null); return; }
+    // the cooking card and the fishing line own the screen: no prompt rises over them
+    if (this.life && (this.life.fishState.active || (this.lifeui && this.lifeui.isOpen))) { this.ui.showPrompt(null); return; }
     // a town keeper within arm's reach owns the prompt and the E key
     const tn = this.towns ? this.towns.nearestNpc(this.player.pos, 3.4) : null;
     this._townNpc = tn;
@@ -1877,6 +1947,20 @@ class Game {
       return;
     }
     if (this.ui.setTalkLabel) this.ui.setTalkLabel('touch.talk');
+    // M5 · a hearth, a fishing bank, a forage patch, a village board or the desk
+    const lf = this.started && this.life && !(this.buildings && this.buildings.placing)
+      ? this.life.nearestInteract(this.player.pos) : null;
+    this._lifeNear = lf;
+    if (lf && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      const pr = this.life.promptFor(lf);
+      if (pr) {
+        this.ui.showPrompt(pr.text, pr.button);
+        if (this.ui.setTalkLabel) this.ui.setTalkLabel(pr.buttonKey);
+        if (this.npc) this.npc.suppressPrompt = true;
+        return;
+      }
+    }
     // a guest of the homestead within arm's reach speaks first
     const vis = this.started && this.visitors ? this.visitors.nearest(this.player.pos, 3.3) : null;
     this._visNear = vis;
@@ -2010,6 +2094,11 @@ class Game {
     if (this.towns) {
       const tn = this.towns.nearestNpc(this.player.pos, 3.4);
       if (tn) { this.townInteract(tn); return; }
+    }
+    // M5 · a hearth, the fishing bank, a forage patch, a board or the research desk
+    if (this.life && this.started) {
+      const lf = this.life.nearestInteract(this.player.pos);
+      if (lf) { this.life.press(lf); return; }
     }
     // M5 · a mission giver, a parcel on the ground or a place to stand
     if (this.questprops && this.started) {
@@ -2151,7 +2240,7 @@ class Game {
       return;
     }
 
-    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen || !!(this.townui && this.townui.isOpen) || !!(this.buildui && this.buildui.isOpen);
+    const paused = this.ui.settingsOpen || this.ui.dialogOpen || this.ui.questsOpen || this.cinematicLock === true || !!this.ui.heroOpen || !!(this.townui && this.townui.isOpen) || !!(this.buildui && this.buildui.isOpen) || !!(this.life && this.life.fishState.active) || !!(this.lifeui && this.lifeui.isOpen);
     this.input.enabled = !paused;
     if (paused) { this.input.lookDelta.set(0, 0); this.input.move.x = 0; this.input.move.z = 0; }
     if (this.autoTod) {
@@ -2237,7 +2326,8 @@ class Game {
     if ((this.mushrooms || this.greattree) && this.player) {
       const px = this.player.pos.x, py = this.player.pos.y + 0.7, pz = this.player.pos.z;
       const f = this.liftFieldsAt(px, py, pz);
-      this.player.updraftLift = f.lift;
+      // the wind branch of the research tree makes a draught carry him higher
+      this.player.updraftLift = f.lift * ((this.lifeMod && this.lifeMod.updraft) || 1);
       this.player.updraftAxis = f.axis;
       this.updateGroveHints(dt);
       this.updateTreeHints(dt);
@@ -2393,6 +2483,10 @@ class Game {
       const qLive = !paused && !this.playerDown && !(this.cinematic && this.cinematic.active) && !this.cinematicLock;
       this.questprops.update(dt, this.player.pos, this.sky.nightMix || 0, qLive);
     }
+    // M5 · the life layer: fires breathing, forage regrowing, the fishing line,
+    // the smoulder of a burning bandit and the daily rounds
+    if (this.life) this.life.update(dt);
+    if (this.lifeui) this.lifeui.tick(dt);
     // a finished mission's lantern: it follows him after dark
     if (this.questMod && this.questMod.night) {
       if (!this.questLamp) {
@@ -2694,6 +2788,7 @@ class Game {
     this.player.meteorSeen = true;
     if (this.prologue) this.prologue.onMeteorCast();
     this.meteorCdBase = (this.desert && this.desert.overheated ? 9 * 1.25 : 9) * ((this.bldMod && this.bldMod.meteorCd) || 1)
+      * ((this.lifeMod && this.lifeMod.fireCd) || 1)
       * (this.companions ? this.companions.fireScale() : 1);
     m.meteorCooldown = this.meteorCdBase;
     this.player.castTimer = 0.5;
@@ -5004,6 +5099,167 @@ window.__magic = {
       onGround: p.onGround, swimming: p.swimming,
       terrainY: +game.field.sample(end.x, end.z).toFixed(2),
     };
+  },
+  // ------------------------------------------------ M5 · life: cooking, fishing, research, daily
+  lifeState: () => {
+    const L = game.life;
+    if (!L) return null;
+    let saved = null;
+    try { saved = !!localStorage.getItem('aetheria.life'); } catch (e) { /* ignore */ }
+    return {
+      fish: { ...L.fish }, forage: { ...L.forage }, dishes: { ...L.dishes },
+      buffs: L.activeBuffs(), codex: { ...L.codex }, spots: { ...L.spots },
+      stats: { ...L.stats }, treasure: L.treasure, mod: L.mod(),
+      research: Object.keys(L.research.nodes), daily: L.daily.view(),
+      fishState: window.__magic.fishState(), saved,
+      researchSaved: (() => { try { return !!localStorage.getItem('aetheria.research'); } catch (e) { return false; } })(),
+      dailySaved: (() => { try { return !!localStorage.getItem('aetheria.daily'); } catch (e) { return false; } })(),
+    };
+  },
+  lifeSpots: () => (game.life ? game.life.spotsList.map((s) => ({ id: s.id, x: +s.x.toFixed(1), z: +s.z.toFixed(1), water: s.water })) : null),
+  lifeStations: () => (game.life ? game.life.stations.map((s) => ({ id: s.id, kind: s.kind, x: +s.x.toFixed(1), z: +s.z.toFixed(1) })) : null),
+  lifeGo: (kind = 'fish', id = null) => {
+    const L = game.life;
+    if (!L) return null;
+    let tx, tz, label = '';
+    if (kind === 'cook') {
+      const st = L.stations.find((s) => !id || s.id === id);
+      if (!st) return null;
+      tx = st.x + 2.0; tz = st.z; label = st.id;
+    } else if (kind === 'fish') {
+      const sp = L.spotsList.find((s) => !id || s.id === id);
+      if (!sp) return null;
+      const dx = sp.x - sp.water.x, dz = sp.z - sp.water.z, dl = Math.hypot(dx, dz) || 1;
+      tx = sp.x + (dx / dl) * 1.5; tz = sp.z + (dz / dl) * 1.5; label = sp.id;
+    } else if (kind === 'forage') {
+      const n = L.forageNodes.find((x) => x.ready && (!id || x.id === id || x.kind === id));
+      if (!n) return null;
+      tx = n.x + 1.4; tz = n.z; label = n.id;
+    } else {
+      const b = L.boards.find((x) => x.kind === kind && (!id || x.id === id));
+      if (!b) return null;
+      tx = b.x + 1.5; tz = b.z + 0.5; label = b.id;
+    }
+    window.__magic.teleport(tx, tz);
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    const pr = document.getElementById('prompt');
+    const btn = document.getElementById('btnTalk');
+    const near = game._lifeNear;
+    return {
+      kind, target: label, x: +tx.toFixed(1), z: +tz.toFixed(1),
+      near: near ? { kind: near.kind, id: near.ref.id || '', dist: +near.dist.toFixed(2) } : null,
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      button: btn ? btn.textContent : '',
+    };
+  },
+  lifePress: () => {
+    game.interact();
+    const L = game.life;
+    const pr = document.getElementById('prompt');
+    return {
+      cookOpen: !!(L && game.lifeui && game.lifeui.isOpen),
+      fish: L ? { active: L.fishState.active, phase: L.fishState.phase, spot: L.fishState.spot ? L.fishState.spot.id : null } : null,
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      dishes: L ? { ...L.dishes } : null, dailyTab: game.ui.questTab, journal: game.ui.questsOpen,
+    };
+  },
+  cookClose: () => { if (game.lifeui) game.lifeui.closeCook(); return !game.lifeui || !game.lifeui.isOpen; },
+  cookTitle: () => ({ open: !!(game.lifeui && game.lifeui.isOpen), title: (document.getElementById('cookTitle') || {}).textContent || '', rows: [...document.querySelectorAll('#cookBody .cookRow')].length }),
+  cookClick: (id) => {
+    const b = [...document.querySelectorAll('#cookBody button[data-cook]')].find((x) => x.dataset.cook === id);
+    if (!b) return { ok: false, reason: 'missing' };
+    if (b.disabled) return { ok: false, reason: 'disabled' };
+    b.click();
+    return { ok: true, dishes: { ...game.life.dishes } };
+  },
+  lifeUse: (id) => game.life.useDish(id),
+  quickUse: () => game.quickUse(),
+  lifeGive: (what, key, n = 1) => {
+    const L = game.life;
+    if (!L) return null;
+    if (what === 'fish') { L.fish[key] = (L.fish[key] || 0) + n; L.save(); }
+    else if (what === 'forage') { L.forage[key] = (L.forage[key] || 0) + n; L.save(); }
+    else if (what === 'dish') { L.dishes[key] = (L.dishes[key] || 0) + n; L.save(); }
+    else if (what === 'mat') { L.addMat(key, n); return { ...game.materials }; }
+    else if (what === 'coins') { L.addCoins(n); return game.coins; }
+    else if (what === 'shards') { L.addShards(n); return game.shards; }
+    else if (what === 'fragments') {
+      // claim the first n hidden gems for the test (each one is a beast shard)
+      if (game.relics) {
+        let left = n;
+        for (const it of game.relics.items) {
+          if (left <= 0) break;
+          if (!it.found) { it.found = true; game.relics.found[it.id] = Date.now(); left -= 1; }
+        }
+        game.relics.save();
+        if (game.ui && game.ui.setRelics) game.ui.setRelics(game.relics.snapshot());
+      }
+      return game.relics ? game.relics.fragments : 0;
+    }
+    L.refreshAll();
+    return { fish: { ...L.fish }, forage: { ...L.forage }, dishes: { ...L.dishes } };
+  },
+  fishState: () => {
+    const L = game.life;
+    if (!L) return null;
+    const fs = L.fishState;
+    return {
+      active: !!fs.active, phase: fs.phase, spot: fs.spot ? fs.spot.id : null,
+      pointer: +(fs.pointer || 0).toFixed(3), zoneC: +(fs.zoneC || 0).toFixed(3), zoneW: +(fs.zoneW || 0).toFixed(3),
+      target: fs.target || null, result: fs.result || null, info: fs.info || null,
+      bobber: !!(L.bobber && L.bobber.visible),
+      overlay: !!(game.lifeui && game.lifeui.el.fishGame && !game.lifeui.el.fishGame.classList.contains('hidden')),
+      stage: (document.getElementById('fgStage') || {}).textContent || '',
+    };
+  },
+  fishStep: (dt = 0.05) => { game.life.updateFishing(dt); if (game.lifeui) game.lifeui.updateFishingDom(); return window.__magic.fishState(); },
+  fishPress: () => { const r = game.life.fishingPress(); if (game.lifeui) game.lifeui.updateFishingDom(true); return { r, ...window.__magic.fishState() }; },
+  fishToBite: () => {
+    const L = game.life, fs = L.fishState;
+    let t = 0;
+    while (fs.active && fs.phase !== 'bite' && t < 15) { L.updateFishing(0.05); t += 0.05; }
+    if (game.lifeui) game.lifeui.updateFishingDom(true);
+    return { ...window.__magic.fishState(), took: +t.toFixed(2) };
+  },
+  fishAuto: (maxSec = 20) => {
+    const L = game.life, fs = L.fishState;
+    if (!fs.active) return null;
+    let t = 0, guard = 0;
+    while (fs.active && fs.phase !== 'result' && t < maxSec && guard++ < 5000) {
+      if (fs.phase === 'bite') L.fishingPress();
+      else if (fs.phase === 'reel' && Math.abs(fs.pointer - fs.zoneC) <= fs.zoneW / 2 - 0.005) { L.fishingPress(); break; }
+      L.updateFishing(0.02);
+      t += 0.02;
+    }
+    if (game.lifeui) game.lifeui.updateFishingDom(true);
+    return { ...window.__magic.fishState(), took: +t.toFixed(2) };
+  },
+  fishClose: () => { game.life.closeFishing(); return window.__magic.fishState(); },
+  researchSnap: () => (game.life ? game.life.research.snapshot() : null),
+  researchUnlock: (id) => game.life.uiResearchUnlock(id),
+  researchReset: () => { if (game.life) { game.life.research.reset(); game.life.refreshAll(); } return window.__magic.researchSnap(); },
+  dailyView: () => (game.life ? game.life.daily.view() : null),
+  dailyAction: (act, id) => game.life.uiDailyAction(act, id),
+  dailyRefresh: () => { const v = game.life.daily.refresh(); game.life.refreshAll(); return v; },
+  dailyNewDay: () => { const v = game.life.daily.forceNewDay(); game.life.refreshAll(); return v; },
+  dailyGo: (id) => {
+    const it = game.life.daily.byId(id);
+    if (!it || it.type !== 'patrol') return null;
+    const P = { estate: [58, 120], willow: [-58, 200], charcoal: [-290, -160], mill: [-160, 210] }[it.param];
+    if (!P) return null;
+    window.__magic.teleport(P[0] + 4, P[1]);
+    return { id, place: it.param, x: P[0], z: P[1] };
+  },
+  dailyTick: () => { game.life.daily._t = 0; game.life.daily.update(0.5, game.player); return window.__magic.dailyView(); },
+  lifeReset: () => {
+    const L = game.life;
+    if (!L) return null;
+    L.resetAll();
+    L.daily.forceNewDay();
+    L.closeFishing && L.closeFishing();
+    if (game.lifeui) game.lifeui.closeCook();
+    return window.__magic.lifeState();
   },
 };
 

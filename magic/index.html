@@ -1038,6 +1038,196 @@
   .compBtn.join{border-color:rgba(240,206,140,.78);}
   .compBtn.on{background:rgba(159,214,166,.10);border-color:rgba(159,214,166,.5);color:#bfe6c4;}
   .compNote{margin-top:4px;font-size:10.5px;letter-spacing:.04em;color:#7e7466;}
+  /* ================= M5 · cooking & alchemy card ================= */
+  #cookScreen{position:fixed;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 46%, rgba(10,7,6,.6), rgba(4,4,6,.86));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:18px;}
+  #cookScreen.hidden{display:none;}
+  #cookCard{position:relative;width:min(660px,94vw);max-height:min(86vh,780px);display:flex;flex-direction:column;padding:18px 20px 12px;
+    background:linear-gradient(180deg, rgba(27,21,16,.98), rgba(11,10,13,.99));border:1px solid rgba(201,163,92,.4);border-radius:3px;
+    box-shadow:0 30px 90px rgba(0,0,0,.75), inset 0 0 90px rgba(120,60,20,.14);
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);}
+  #cookCard::before,#cookCard::after{content:"";position:absolute;width:16px;height:16px;border:1px solid rgba(201,163,92,.55);pointer-events:none;}
+  #cookCard::before{left:6px;top:6px;border-right:0;border-bottom:0;}
+  #cookCard::after{right:6px;bottom:6px;border-left:0;border-top:0;}
+  #cookCard .tHead b{display:block;font-size:19px;letter-spacing:.24em;color:#f0d29a;font-weight:600;}
+  #cookCard .tHead span{display:block;margin-top:3px;font-size:11.5px;letter-spacing:.1em;color:#9b8e78;}
+  #cookCard #cookClose{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;background:rgba(0,0,0,.25);
+    border:1px solid rgba(201,163,92,.3);color:#c9b593;border-radius:2px;cursor:pointer;font-size:12px;}
+  #cookCard #cookPurse{margin:8px 0 4px;font-size:11.5px;letter-spacing:.12em;color:#c9a35c;}
+  #cookBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 4px 0;}
+  .cookIntro{font-size:11.5px;line-height:1.7;color:#9d917e;margin:6px 0 4px;}
+  .cookSec{margin:11px 0 5px;font-size:10.5px;letter-spacing:.24em;color:#c9a35c;border-bottom:1px solid rgba(201,163,92,.22);padding-bottom:4px;}
+  .cookNote{margin:6px 0;padding:7px 10px;font-size:11.5px;line-height:1.6;border-left:2px solid rgba(201,163,92,.5);background:rgba(201,163,92,.06);color:#c2b29a;}
+  .cookNote.good{color:#cfe3b6;border-left-color:rgba(150,200,120,.6);}
+  .cookNote.bad{color:#e8a99a;border-left-color:rgba(220,110,90,.6);}
+  .cookRow{display:flex;align-items:center;gap:10px;width:100%;margin:5px 0;padding:8px 11px;text-align:left;cursor:pointer;
+    background:linear-gradient(90deg, rgba(201,163,92,.08), rgba(255,255,255,.015));border:1px solid rgba(201,163,92,.24);
+    border-radius:2px;color:#dccbab;font-family:inherit;transition:.15s;}
+  .cookRow:hover:not(:disabled){border-color:rgba(255,206,140,.66);background:rgba(201,163,92,.16);}
+  .cookRow:disabled{opacity:.5;cursor:default;}
+  .cookRow .ci{flex:0 0 28px;font-size:22px;text-align:center;line-height:1;}
+  .cookRow .cmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .cookRow .cn{font-size:13.5px;font-weight:600;color:#f2e3c4;letter-spacing:.02em;}
+  .cookRow .cn .own,.lifeRecipe .own{margin-left:5px;font-style:normal;font-size:10.5px;color:#e6bd72;}
+  .cookRow .ce{font-size:11px;line-height:1.45;color:#b3a38c;}
+  .cookRow .cneed,.lifeRecipe .cneed{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:3px;}
+  .need{font-size:10px;letter-spacing:.02em;padding:1px 5px;border:1px solid rgba(201,163,92,.22);color:#b9ab95;white-space:nowrap;}
+  .need.ok{color:#9fd6a6;border-color:rgba(143,214,160,.35);}
+  .need.no{color:#d99a88;border-color:rgba(220,130,110,.35);}
+  .cookRow .cact{flex:0 0 auto;font-size:11px;letter-spacing:.08em;color:#e6bd72;}
+  .cookRow.no .cact{color:#8d8172;}
+  #cookCard .tHint{margin-top:8px;font-size:10px;letter-spacing:.1em;color:#6d6459;text-align:right;}
+
+  /* ================= M5 · fishing line ================= */
+  #fishGame{position:fixed;inset:0;z-index:64;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;
+    background:radial-gradient(120% 90% at 50% 100%, rgba(8,14,20,.42), rgba(4,6,10,0) 60%);}
+  #fishGame.hidden{display:none;}
+  #fishCard{width:min(560px,92vw);margin-bottom:calc(38px + var(--sb));padding:14px 18px 12px;
+    background:linear-gradient(180deg, rgba(18,22,28,.94), rgba(9,11,15,.96));border:1px solid rgba(170,200,225,.34);border-radius:3px;
+    box-shadow:0 20px 60px rgba(0,0,0,.65), inset 0 0 50px rgba(60,120,160,.12);color:#e6ecf2;}
+  .fgHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+  .fgHead b{font-size:15px;letter-spacing:.24em;color:#cfe6f6;font-weight:600;}
+  .fgHead span{font-size:11px;letter-spacing:.08em;color:#8fa7b8;}
+  .fgStage{margin:10px 0 8px;min-height:26px;font-size:14px;letter-spacing:.08em;color:#e2edf5;text-align:center;}
+  .fgStage.bite{color:#ffe6a8;font-weight:600;letter-spacing:.14em;text-shadow:0 0 16px rgba(255,190,90,.55);}
+  .fgStage.reel{color:#bfeaff;}
+  .fgStage.wait{color:#a9c0d0;}
+  .fgMeter{height:4px;background:rgba(190,220,245,.14);border:1px solid rgba(170,200,225,.25);margin:0 auto 10px;width:86%;position:relative;overflow:hidden;}
+  .fgMeter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffcf6a,#ff7a3a);transition:width .04s linear;}
+  .fgBar{position:relative;height:22px;width:88%;margin:4px auto 10px;background:linear-gradient(180deg, rgba(10,16,22,.9), rgba(20,30,40,.9));
+    border:1px solid rgba(170,200,225,.4);border-radius:2px;overflow:hidden;}
+  .fgZone{position:absolute;top:0;bottom:0;background:linear-gradient(180deg, rgba(120,220,180,.42), rgba(80,180,150,.30));
+    border-left:1px solid rgba(170,245,215,.75);border-right:1px solid rgba(170,245,215,.75);}
+  .fgPtr{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#ffe6a8;box-shadow:0 0 10px rgba(255,210,130,.9);}
+  .fgResult{margin:6px 0 4px;text-align:center;}
+  .frCatch{display:flex;flex-direction:column;gap:3px;align-items:center;padding:8px 10px;border:1px solid rgba(201,163,92,.4);background:rgba(40,32,20,.5);}
+  .frCatch .frRar{font-size:9.5px;letter-spacing:.18em;color:#c9a35c;}
+  .frCatch.r-rare{border-color:rgba(130,190,240,.6);} .frCatch.r-rare .frRar{color:#9fd0ff;}
+  .frCatch.r-legend{border-color:rgba(255,210,110,.8);box-shadow:0 0 22px rgba(255,190,80,.25);} .frCatch.r-legend .frRar{color:#ffe09a;}
+  .frCatch .frName{font-size:19px;letter-spacing:.06em;color:#f6ecd8;}
+  .frCatch .frLine{font-size:11.5px;color:#b9c8d4;}
+  .frCatch .frBonus{font-size:11.5px;color:#ffe0a0;}
+  .frCatch .frCount{font-size:10.5px;letter-spacing:.08em;color:#8fa7b8;}
+  .frMiss{display:flex;flex-direction:column;gap:2px;align-items:center;}
+  .frMiss b{font-size:14px;letter-spacing:.1em;color:#d9a08e;}
+  .frMiss span{font-size:11px;color:#9db0bf;}
+  .fgBtns{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap;}
+  .fgBtn{padding:8px 18px;background:rgba(150,190,220,.10);border:1px solid rgba(170,200,225,.42);color:#dceaf4;
+    font-family:inherit;font-size:12px;letter-spacing:.1em;cursor:pointer;border-radius:2px;}
+  .fgBtn.main{border-color:rgba(200,230,250,.75);background:rgba(120,170,210,.18);}
+  .fgBtn.hot{border-color:rgba(255,214,130,.95);background:rgba(255,160,70,.22);color:#fff0cf;box-shadow:0 0 20px rgba(255,180,90,.35);}
+  .fgBtn.dim{opacity:.5;}
+  .fgHint{margin-top:7px;font-size:10px;letter-spacing:.08em;color:#6f8596;text-align:center;}
+
+  /* while a card or the line owns the screen the HUD steps back */
+  body.cooking #hud,body.cooking #touchUI,body.cooking #prompt,body.cooking #magicBar,body.cooking #toast,
+  body.fishing #hud,body.fishing #touchUI,body.fishing #prompt,body.fishing #magicBar,body.fishing #toast{opacity:0 !important;pointer-events:none !important;}
+  body.cooking #hud *,body.cooking #touchUI *,body.fishing #hud *,body.fishing #touchUI *{pointer-events:none !important;}
+
+  /* ================= M5 · buff row under the vitals ================= */
+  .buffRow{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;max-width:200px;}
+  .buffRow.hidden{display:none;}
+  .buffChip{display:inline-flex;align-items:baseline;gap:4px;padding:2px 6px;font-size:9.5px;letter-spacing:.03em;
+    border:1px solid rgba(201,163,92,.36);background:rgba(40,30,18,.6);color:#e9d4a8;white-space:nowrap;}
+  .buffChip i{font-style:normal;color:#ffcf7a;font-size:9px;}
+  .buffChip span{color:#a99a84;}
+
+  /* ================= M5 · journal: research tree & daily board ================= */
+  .qDetail.research,.qDetail.daily{flex:1;width:100%;}
+  .resRes{font-size:11.5px;letter-spacing:.06em;color:#e2c68e;margin:4px 0 4px;}
+  .resBranches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:8px;}
+  .resBranch{border:1px solid rgba(201,163,92,.18);background:rgba(16,14,14,.5);padding:8px 8px 6px;}
+  .resBranchHead b{display:block;font-size:13px;letter-spacing:.1em;color:#f0d9ae;}
+  .resBranchHead span{display:block;font-size:10px;line-height:1.5;color:#8d8172;margin:2px 0 6px;}
+  .resNode{border:1px solid rgba(201,163,92,.2);background:linear-gradient(180deg, rgba(38,31,23,.62), rgba(16,15,15,.68));
+    padding:7px 8px 6px;margin:5px 0;}
+  .resNode.unlocked{border-color:rgba(240,206,140,.68);box-shadow:inset 0 0 22px rgba(220,170,90,.12);}
+  .resNode.available{border-color:rgba(201,163,92,.42);}
+  .resNode.locked{opacity:.62;}
+  .resNodeHead{display:flex;align-items:baseline;gap:5px;}
+  .resNodeHead .ri{font-size:14px;line-height:1;}
+  .resNodeHead b{font-size:12px;color:#f0e3c8;letter-spacing:.02em;flex:1 1 auto;}
+  .resState{font-size:9px;letter-spacing:.08em;color:#9fd6a6;white-space:nowrap;}
+  .resState.no{color:#d99a88;}
+  .resNode.locked .resState{color:#8d8172;}
+  .resEffect{font-size:10.5px;line-height:1.5;color:#e2c890;margin-top:3px;}
+  .resDesc{font-size:10px;line-height:1.5;color:#9d917e;margin-top:2px;}
+  .resCost{font-size:9.5px;line-height:1.5;color:#b9ab95;margin-top:4px;letter-spacing:.01em;}
+  .resAct{margin-top:5px;}
+  .resAct .qBtn{padding:4px 10px;font-size:10px;}
+  .resBtn:disabled{opacity:.4;cursor:default;}
+  .resDone{font-size:10px;letter-spacing:.08em;color:#9fd6a6;}
+  .resLocked{font-size:9.5px;color:#8d8172;letter-spacing:.03em;}
+  .dailyMeta{display:flex;gap:14px;font-size:10.5px;letter-spacing:.08em;color:#8d8172;margin-top:2px;}
+  .dailyGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px;margin:8px 0 12px;}
+  .dailyCard{display:flex;flex-direction:column;gap:5px;padding:10px 11px 9px;border:1px solid rgba(201,163,92,.24);
+    background:linear-gradient(180deg, rgba(40,32,23,.7), rgba(18,16,16,.7));}
+  .dailyCard.active{border-color:rgba(201,163,92,.55);}
+  .dailyCard.done{opacity:.72;border-color:rgba(143,214,160,.4);}
+  .dcHead{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+  .dcState{font-size:9px;letter-spacing:.12em;padding:1px 6px;border:1px solid rgba(201,163,92,.35);color:#c9a35c;}
+  .dailyCard.active .dcState{color:#e2c68e;border-color:rgba(201,163,92,.55);}
+  .dailyCard.done .dcState{color:#9fd6a6;border-color:rgba(143,214,160,.45);}
+  .dcHead b{font-size:13px;letter-spacing:.02em;color:#f2e3c6;}
+  .dcDesc{font-size:11px;line-height:1.6;color:#b3a38c;}
+  .dcBar{position:relative;height:14px;background:rgba(6,6,10,.65);border:1px solid rgba(201,163,92,.24);overflow:hidden;}
+  .dcBar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg, rgba(201,163,92,.35), rgba(240,210,154,.6));}
+  .dcBar span{position:relative;display:block;text-align:center;font-size:9.5px;line-height:12px;color:#f0e3c8;font-variant-numeric:tabular-nums;}
+  .dcReward{font-size:10.5px;line-height:1.5;color:#e2c890;}
+  .dailyCard .qBtn{align-self:flex-start;}
+  .dcNote{font-size:10px;line-height:1.5;color:#8d8172;}
+  .dcNote.done{color:#9fd6a6;}
+  .dailyFoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;}
+  .dailyFoot .qBtn{padding:5px 11px;font-size:10.5px;}
+
+  /* ================= M5 · journal: pantry, recipes, forage, codex ================= */
+  .buffList{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px;}
+  .lifeEmpty,.lifeNote{font-size:11px;line-height:1.7;color:#8d8172;margin:4px 0 8px;}
+  .lifeNote{padding:7px 10px;border-left:2px solid rgba(201,163,92,.4);background:rgba(201,163,92,.04);color:#a99a84;}
+  .pantryGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 10px;}
+  .pantryCard .src{white-space:normal;}
+  .lifeRecipeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px;margin:6px 0 10px;}
+  .lifeRecipe{padding:8px 9px;border:1px solid rgba(201,163,92,.18);background:rgba(20,17,15,.55);}
+  .lifeRecipe.has{border-color:rgba(201,163,92,.42);}
+  .lrHead{display:flex;align-items:baseline;gap:6px;}
+  .lrHead .ci{font-size:15px;}
+  .lrHead b{font-size:11.5px;color:#f0e2c4;letter-spacing:.02em;}
+  .lifeRecipe .ce{display:block;font-size:10px;line-height:1.5;color:#b3a38c;margin-top:2px;}
+  .qDetail .ch.sub2{font-size:9.5px;letter-spacing:.16em;color:#a8906a;margin-top:8px;}
+  .codexCount{font-size:10px;letter-spacing:.06em;color:#9b8c72;margin-left:6px;}
+  .codexGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin:8px 0 10px;}
+  .codexCard{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border:1px solid rgba(201,163,92,.18);background:rgba(16,14,14,.5);opacity:.72;}
+  .codexCard.known{opacity:1;border-color:rgba(201,163,92,.42);}
+  .codexCard.r-rare.known{border-color:rgba(130,190,240,.55);}
+  .codexCard.r-legend.known{border-color:rgba(255,210,110,.75);}
+  .codexCard .rar{font-size:9px;letter-spacing:.1em;color:#8d8172;}
+  .codexCard.r-uncommon .rar{color:#9fd6a6;} .codexCard.r-rare .rar{color:#9fd0ff;} .codexCard.r-legend .rar{color:#ffe09a;}
+  .codexCard .fn{font-size:12px;color:#f0e2c4;}
+  .codexCard .fl,.codexCard .fc{font-size:9.5px;line-height:1.45;color:#8d8172;}
+  .codexCard .qBtn{margin-top:4px;padding:3px 8px;font-size:9.5px;align-self:flex-start;}
+  .spotList{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;margin:6px 0 10px;}
+  .spotRow{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:1.5;padding:4px 7px;border:1px solid rgba(201,163,92,.16);}
+  .spotRow b{color:#d8c8a8;font-weight:500;}
+  .spotRow span{color:#8d8172;text-align:right;}
+
+  @media (max-height:560px){
+    #cookCard{padding:11px 14px 8px;max-height:calc(100vh - 20px);}
+    #cookCard .tHead b{font-size:15px;}
+    .cookRow{padding:6px 8px;margin:3px 0;}
+    #fishCard{margin-bottom:calc(14px + var(--sb));padding:9px 13px 8px;}
+    .fgStage{margin:5px 0 5px;font-size:12.5px;min-height:20px;}
+    .resBranches{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+    .resDesc{display:none;}
+  }
+  @media (max-width:520px){
+    #cookCard{width:96vw;padding:14px 12px 8px;}
+    .cookRow{flex-wrap:wrap;}
+    .resBranches{grid-template-columns:1fr;}
+    .dailyGrid,.pantryGrid,.lifeRecipeGrid,.codexGrid,.spotList{grid-template-columns:1fr;}
+    /* seven tabs have to fit a portrait phone: a tighter run of letters */
+    .qTabs{padding:0 4px;gap:0;overflow-x:auto;}
+    .qTabs button{padding:8px 4px 7px;font-size:9.5px;letter-spacing:0;white-space:nowrap;}
+  }
 </style>
 </head>
 <body>
@@ -1054,6 +1244,7 @@
         <div class="purse"><span>🪙</span><b id="coinTxt">0</b><span class="sep"></span><span>✦</span><b id="shardTxt">0</b></div>
         <div class="stamRow" id="stamRow"><span class="lb" id="stamLb">숨</span><div class="stamBar"><i id="stamFill"></i></div></div>
         <div class="heatRow" id="heatRow"><span class="lb" id="heatLb">열</span><div class="heatBar"><i id="heatFill"></i></div></div>
+        <div class="buffRow hidden" id="buffRow"></div>
       </div>
     </div>
     <div id="topRight">
@@ -1246,8 +1437,10 @@
     <div class="qTabs" id="questTabs">
       <button data-tab="main" class="on">주 미션</button>
       <button data-tab="sub">서브 미션</button>
+      <button data-tab="daily">일일 의뢰</button>
       <button data-tab="relics">신수 유물</button>
       <button data-tab="materials">재료 가방</button>
+      <button data-tab="research">마법 연구</button>
       <button data-tab="companions">동료·부대</button>
     </div>
     <div class="qBody">
@@ -1255,6 +1448,28 @@
       <div class="qDetail" id="questDetail"></div>
     </div>
     <div class="qHint" id="questHint">J 닫기 · 탭으로 전환</div>
+  </div>
+</div>
+
+<div id="cookScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cookTitle">
+  <div id="cookCard">
+    <div class="tHead"><b id="cookTitle">화덕</b><span id="cookSub"></span></div>
+    <button id="cookClose" type="button" aria-label="닫기">✕</button>
+    <div id="cookPurse"></div>
+    <div id="cookBody"></div>
+    <div class="tHint" id="cookHint">Esc 닫기</div>
+  </div>
+</div>
+
+<div id="fishGame" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fgTitle">
+  <div id="fishCard">
+    <div class="fgHead"><b id="fgTitle">낚시</b><span id="fgSpot"></span></div>
+    <div class="fgStage" id="fgStage"></div>
+    <div class="fgMeter hidden" id="fgMeter"><i id="fgMeterFill"></i></div>
+    <div class="fgBar hidden" id="fgBar"><div class="fgZone" id="fgZone"></div><div class="fgPtr" id="fgPtr"></div></div>
+    <div class="fgResult hidden" id="fgResult"></div>
+    <div class="fgBtns" id="fgBtns"></div>
+    <div class="fgHint" id="fgHint"></div>
   </div>
 </div>
 

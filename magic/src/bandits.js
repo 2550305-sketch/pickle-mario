@@ -641,8 +641,18 @@ export class Bandits {
 
   // an explosion reached into the gang
   blast(pos, big) {
-    const radius = big ? 7.5 : 3.4;
-    const dmgBase = (big ? 60 : 30) * (this.dmgScale || 1);
+    // the research tree widens the burst (flame3) and the falling star (flame4),
+    // and a critical strike (ward3) lands for half again
+    const radius = big
+      ? 7.5 * (this.meteorRadiusScale || 1)
+      : 3.4 * (this.radiusScale || 1);
+    let dmgBase = (big ? 60 * (this.meteorDmgScale || 1) : 30) * (this.dmgScale || 1);
+    let crit = false;
+    if (this.critChance > 0 && Math.random() < this.critChance) {
+      crit = true;
+      dmgBase *= 1.5;
+    }
+    this.lastCrit = crit;
     for (const b of this.list) {
       if (b.dead) continue;
       const cx = b.pos.x, cy = b.pos.y + 1.0, cz = b.pos.z;

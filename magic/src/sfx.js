@@ -409,4 +409,74 @@ export const sfx = {
       }
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- the life of the road
+  castLine() {
+    try {
+      noise(1700, 1.6, 0.07, 0.001, 0.10);
+      setTimeout(() => {
+        try {
+          tone(520, 220, 0.07, 0.003, 0.16, 'sine');
+          noise(900, 1.2, 0.05, 0.004, 0.16);
+        } catch (e) { /* ignore */ }
+      }, 240);
+    } catch (e) { /* ignore */ }
+  },
+  bite() {
+    try {
+      tone(880, 1320, 0.12, 0.004, 0.16, 'triangle');
+      setTimeout(() => { try { tone(1174, 1568, 0.10, 0.004, 0.20, 'triangle'); } catch (e) { /* ignore */ } }, 80);
+      noise(1500, 1.4, 0.10, 0.002, 0.12);
+    } catch (e) { /* ignore */ }
+  },
+  reel() {
+    try {
+      for (let i = 0; i < 4; i++) setTimeout(() => { try { noise(2400, 2.4, 0.06, 0.001, 0.03); } catch (e) { /* ignore */ } }, i * 45);
+      tone(330, 520, 0.05, 0.01, 0.22, 'triangle');
+    } catch (e) { /* ignore */ }
+  },
+  catchFish() {
+    try {
+      noise(1100, 1.1, 0.12, 0.003, 0.22);
+      [523, 659, 784, 1047].forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.25, 0.085, 0.006, 0.36, 'triangle'); } catch (e) { /* ignore */ }
+      }, i * 55));
+    } catch (e) { /* ignore */ }
+  },
+  miss() {
+    try {
+      tone(440, 160, 0.09, 0.008, 0.34, 'triangle');
+      noise(800, 1.0, 0.07, 0.004, 0.20);
+    } catch (e) { /* ignore */ }
+  },
+  cookDone() {
+    try {
+      noise(520, 0.8, 0.08, 0.06, 0.34);
+      noise(1400, 2.2, 0.035, 0.02, 0.14);
+      tone(392, 523, 0.085, 0.02, 0.32, 'triangle');
+      setTimeout(() => { try { tone(523, 659, 0.06, 0.02, 0.34, 'sine'); } catch (e) { /* ignore */ } }, 90);
+    } catch (e) { /* ignore */ }
+  },
+  eat() {
+    try {
+      noise(1400 + Math.random() * 500, 2.0, 0.07, 0.004, 0.08);
+      setTimeout(() => { try { noise(1200, 1.8, 0.06, 0.004, 0.08); } catch (e) { /* ignore */ } }, 110);
+      tone(196, 262, 0.06, 0.03, 0.28, 'sine');
+    } catch (e) { /* ignore */ }
+  },
+  pick(kind = 'herb') {
+    try {
+      if (kind === 'mushroom') tone(660, 880, 0.05, 0.006, 0.22, 'sine');
+      else if (kind === 'cabbage') noise(900, 1.3, 0.08, 0.004, 0.12);
+      else noise(1900, 2.4, 0.06, 0.002, 0.10);
+      noise(700, 1.0, 0.035, 0.01, 0.14);
+    } catch (e) { /* ignore */ }
+  },
+  researchUnlock() {
+    try {
+      [523, 659, 784, 1047, 1318].forEach((n, i) => setTimeout(() => {
+        try { tone(n, n * 1.3, 0.075, 0.006, 0.46, i % 2 ? 'sine' : 'triangle'); } catch (e) { /* ignore */ }
+      }, i * 60));
+      noise(300, 0.7, 0.06, 0.04, 0.36);
+    } catch (e) { /* ignore */ }
+  },
 };

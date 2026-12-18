@@ -157,6 +157,9 @@ export class UI {
     this.questsOpen = false;
     this.questSnap = null;
     this.matSnap = null;
+    this.researchSnap = null;
+    this.dailySnap = null;
+    this.lifePanels = null;
     this.compSnap = null;
     this.partySnap = null;
     this.cmdSnap = null;
@@ -264,6 +267,21 @@ export class UI {
       if (cb && !cb.disabled) {
         const [act, cid] = (cb.dataset.comp || '').split(':');
         if (this.onCompanionAction) this.onCompanionAction(cid, act);
+        return;
+      }
+      const lb = ev.target.closest('button[data-lifeact]');
+      if (lb && !lb.disabled) {
+        if (this.onLifeAction) this.onLifeAction(lb.dataset.lifeact, lb.dataset.lifeid);
+        return;
+      }
+      const rb = ev.target.closest('button[data-research]');
+      if (rb && !rb.disabled) {
+        if (this.onResearchUnlock) this.onResearchUnlock(rb.dataset.research);
+        return;
+      }
+      const db = ev.target.closest('button[data-daily]');
+      if (db && !db.disabled) {
+        if (this.onDailyAction) this.onDailyAction(db.dataset.daily, db.dataset.id);
         return;
       }
       const b = ev.target.closest('button[data-craft]');
@@ -647,6 +665,11 @@ export class UI {
   // ---------------------------------------------------------- quest journal
   toggleQuests() { this.questsOpen ? this.closeQuests() : this.openQuests(); }
 
+  openQuestsTab(tab) {
+    if (tab) { this.questTab = tab; this.questSel = null; }
+    this.openQuests();
+  }
+
   openQuests() {
     this.questsOpen = true;
     this.el.questScreen.classList.remove('hidden');
@@ -698,13 +721,21 @@ export class UI {
       b.textContent = b.dataset.tab === 'main' ? t('quest.tab.main')
         : b.dataset.tab === 'sub' ? t('quest.tab.sub')
           : b.dataset.tab === 'materials' ? t('mat.tab')
-            : b.dataset.tab === 'companions' ? t('companion.tab') : t('quest.tab.relics');
+            : b.dataset.tab === 'companions' ? t('companion.tab')
+              : b.dataset.tab === 'research' ? t('quest.tab.research')
+                : b.dataset.tab === 'daily' ? t('quest.tab.daily') : t('quest.tab.relics');
       b.classList.toggle('on', b.dataset.tab === tab);
+      if (b.dataset.tab === tab && e.questTabs.scrollWidth > e.questTabs.clientWidth + 2 && b.scrollIntoView) {
+        try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* ignore */ }
+      }
     });
-    e.questDetail.classList.remove('relics', 'materials', 'companions');
+    e.questDetail.classList.remove('relics', 'materials', 'companions', 'research', 'daily');
+    e.questList.classList.remove('off');
     if (tab === 'companions') { this.renderCompanions(); return; }
     if (tab === 'relics') { this.renderRelics(); return; }
     if (tab === 'materials') { this.renderMaterials(); return; }
+    if (tab === 'research') { this.renderResearch(); return; }
+    if (tab === 'daily') { this.renderDaily(); return; }
     e.questList.classList.remove('off');
     e.questDetail.classList.remove('relics');
     const items = snap ? (tab === 'main' ? snap.main : snap.subs) : [];
@@ -955,7 +986,85 @@ export class UI {
       }
       html += `</div>`;
     }
+    if (this.lifePanels) html += this.lifePanels();
     html += `<div class="matNote">${t('mat.note')}</div>`;
+    e.questDetail.innerHTML = html;
+  }
+
+  // ------------------------------------------------- magic research (M5)
+  setResearch(snap) {
+    this.researchSnap = snap;
+    if (this.questsOpen && this.questTab === 'research') this.renderResearch();
+  }
+
+  renderResearch() {
+    const e = this.el;
+    if (!e.questDetail) return;
+    e.questList.classList.add('off');
+    e.questDetail.classList.remove('relics', 'materials', 'companions', 'daily');
+    e.questDetail.classList.add('research');
+    const s = this.researchSnap || { branches: [], nodes: [], unlocked: 0, total: 0, resources: { coins: 0, shards: 0, fragments: 0, mats: {} } };
+    const res = s.resources || {};
+    const rm = res.mats || {};
+    let html = `<div class="relicHead"><h3>${t('research.page.title')}</h3>`
+      + `<span class="relicCount">${t('research.page.count', { n: s.unlocked, total: s.total })}</span></div>`;
+    html += `<div class="resRes">🪙 ${res.coins || 0} · ✦ ${res.shards || 0} · ◈ ${res.fragments || 0} · ${t('mat.mana.name')} ${rm.mana || 0} · ${t('mat.crystal.name')} ${rm.crystal || 0}</div>`;
+    html += `<div class="sum" style="margin:8px 0 6px">${t('research.page.intro')}</div>`;
+    html += `<div class="resBranches">`;
+    for (const b of s.branches) {
+      html += `<div class="resBranch b-${b.id}"><div class="resBranchHead"><b>${b.name}</b><span>${b.desc}</span></div>`;
+      for (const n of s.nodes.filter((x) => x.branch === b.id)) {
+        const cls = n.state === 'unlocked' ? 'unlocked' : n.state === 'available' ? 'available' : 'locked';
+        let act = '';
+        if (n.state === 'unlocked') act = `<span class="resDone">${t('research.state.unlocked')}</span>`;
+        else if (n.state === 'available') {
+          act = `<button type="button" class="qBtn accept resBtn" data-research="${n.id}" ${n.affordable ? '' : 'disabled'}>${n.affordable ? t('research.btn.unlock') : t('research.btn.short')}</button>`;
+        } else act = `<span class="resLocked">${t('research.prereq', { names: (n.prereq || []).join(' · ') })}</span>`;
+        html += `<div class="resNode ${cls}" data-node="${n.id}"><div class="resNodeHead"><span class="ri">${n.icon}</span><b>${n.name}</b>${!n.affordable && n.state === 'available' ? `<span class="resState no">${t('research.state.short')}</span>` : ''}<span class="resState">${t(`research.state.${n.state}`)}</span></div>`
+          + `<div class="resEffect">${n.effect}</div><div class="resDesc">${n.desc}</div>`
+          + `<div class="resCost">${(n.cost || []).join(' · ')}</div><div class="resAct">${act}</div></div>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+    e.questDetail.innerHTML = html;
+  }
+
+  // ------------------------------------------------- daily commissions (M5)
+  setDaily(snap) {
+    this.dailySnap = snap;
+    if (this.questsOpen && this.questTab === 'daily') this.renderDaily();
+  }
+
+  renderDaily() {
+    const e = this.el;
+    if (!e.questDetail) return;
+    e.questList.classList.add('off');
+    e.questDetail.classList.remove('relics', 'materials', 'companions', 'research');
+    e.questDetail.classList.add('daily');
+    const s = this.dailySnap;
+    if (!s) { e.questDetail.innerHTML = ''; return; }
+    let html = `<div class="relicHead"><h3>${t('daily.page.title')}</h3>`
+      + `<span class="relicCount">${t('daily.count', { done: s.doneToday, total: s.totalToday })}</span></div>`;
+    html += `<div class="dailyMeta"><span>${t('daily.date', { date: s.date })}</span><span>${t('daily.totalDone', { n: s.totalDone })}</span></div>`;
+    html += `<div class="sum" style="margin:8px 0 8px">${s.intro}</div>`;
+    html += `<div class="dailyGrid">`;
+    for (const it of s.list) {
+      html += `<div class="dailyCard ${it.state}" data-day="${it.id}"><div class="dcHead"><span class="dcState">${it.stateLabel}</span><b>${it.title}</b></div>`
+        + `<div class="dcDesc">${it.desc}</div>`
+        + `<div class="dcBar"><i style="width:${it.pct}%"></i><span>${it.count}/${it.need}</span></div>`
+        + `<div class="dcReward">${it.rewardText}</div>`;
+      if (it.canAccept) html += `<button type="button" class="qBtn accept" data-daily="accept" data-id="${it.id}">${t('daily.btn.accept')}</button>`;
+      else if (it.canDeliver) {
+        html += `<button type="button" class="qBtn accept" data-daily="deliver" data-id="${it.id}" ${it.deliverOk ? '' : 'disabled'}>${t('daily.btn.deliver')}</button>`;
+        if (it.deliverNote) html += `<div class="dcNote">${it.deliverNote}</div>`;
+      } else if (it.canClaim) html += `<button type="button" class="qBtn accept" data-daily="claim" data-id="${it.id}">${t('daily.btn.claim')}</button>`;
+      else if (it.done) html += `<div class="dcNote done">${t('daily.doneNote')}</div>`;
+      else html += `<div class="dcNote">${t('daily.activeNote')}</div>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
+    html += `<div class="dailyFoot"><button type="button" class="qBtn" data-daily="refresh">${s.refresh}</button><span class="dcNote">${s.note}</span></div>`;
     e.questDetail.innerHTML = html;
   }
 

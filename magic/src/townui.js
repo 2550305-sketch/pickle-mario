@@ -4,6 +4,7 @@
 // the game, so every line turns with the language, and it never blocks the touch
 // buttons of a phone (it sits above the HUD and closes on ESC).
 import { t } from './i18n.js';
+import { FISH, FISH_ORDER } from './life.js';
 
 const MAT_KEYS = {
   wood: 'trade.mat.wood', stone: 'trade.mat.stone', mana: 'trade.mat.mana',
@@ -192,6 +193,25 @@ export class TownUI {
         dim: have <= 0,
         action: t('shop.sellPrice', { price: entry.price }),
       }));
+    }
+    // M5 · the catch of the lake is bought at this counter too
+    if (g.life) {
+      const rows = FISH_ORDER.filter((id) => (g.life.fish[id] || 0) > 0);
+      if (rows.length) {
+        e.body.appendChild(this.section('shop.section.fish'));
+        for (const id of rows) {
+          const def = FISH[id];
+          const n = g.life.fish[id] || 0;
+          e.body.appendChild(this.row(t(`life.fish.${id}.name`), t('shop.have', { n }), () => {
+            const res = g.life.sellFish(id, 1);
+            if (!res.ok) return;
+            this.note = { text: t('life.fish.sellToast', { name: t(`life.fish.${id}.name`), price: res.coins }), kind: 'good' };
+            if (g.ui) g.ui.showToast(t(`life.fish.${id}.name`), t('life.fish.sellToast', { name: t(`life.fish.${id}.name`), price: res.coins }), 2400);
+            if (g.refreshBag) g.refreshBag();
+            this.render();
+          }, { action: t('shop.sellPrice', { price: def.price }) }));
+        }
+      }
     }
     // M4 · the herbalist herself: her trust, a gift and the road together
     if (npc.key === 'charcoalShop' && g.companions) {

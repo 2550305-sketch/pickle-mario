@@ -52,6 +52,7 @@ export class WorldMap {
     this.hover = null;
     this.marks = [];
     this.markers = PLACE_MARKERS;
+    this.spots = [];            // M5 · fishing banks and cooking hearths
     this.estate = null;          // the keeper's homestead: { level, built[], inscribed, rev }
     this.fogCanvas = null;
     this.fogDirty = true;
@@ -132,6 +133,9 @@ export class WorldMap {
 
   // ---------------------------------------------------------------- systems
   setQuests(quests) { this.quests = quests; }
+
+  // M5 · the fishing banks and the hearths drawn on the sheet
+  setSpots(spots) { this.spots = spots || []; }
 
   setCamps(camps) { this.camps = camps || []; }
   // the seven beasts' grounds and the seven hidden gems: the sheet keeps them
@@ -656,6 +660,13 @@ export class WorldMap {
       const d = (px - mx) ** 2 + (py - my) ** 2;
       if (d < bestD) { bestD = d; best = { kind: 'marker', id: mk.id, key: mk.key, x: mk.x, z: mk.z }; }
     }
+    // the fishing banks and the hearths
+    for (const sp of (this.spots || [])) {
+      if (!this.isExplored(sp.x, sp.z)) continue;
+      const [px, py] = this.screenOf(sp.x, sp.z, v);
+      const d = (px - mx) ** 2 + (py - my) ** 2;
+      if (d < bestD) { bestD = d; best = { kind: 'spot', id: sp.id, x: sp.x, z: sp.z, spot: sp }; }
+    }
     return best;
   }
 
@@ -690,6 +701,11 @@ export class WorldMap {
     } else if (item.kind === 'marker') {
       title = t(`marker.${item.key}.name`);
       sub = t(`marker.${item.key}.sub`);
+      const d = this.distTo(item.x, item.z);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+    } else if (item.kind === 'spot') {
+      title = t(item.spot.nameKey);
+      sub = t(item.spot.subKey);
       const d = this.distTo(item.x, item.z);
       meta = d === null ? '' : t('map.info.near', { dist: d });
     } else if (item.kind === 'relic') {
@@ -1006,6 +1022,29 @@ export class WorldMap {
         ctx.strokeStyle = 'rgba(232,210,172,0.7)';
         ctx.strokeText(nm, 0, 19 * D);
         ctx.fillStyle = 'rgba(36,24,10,0.92)';
+        ctx.fillText(nm, 0, 19 * D);
+      }
+      ctx.restore();
+    }
+    // M5 · the fishing banks and the cooking hearths: small ink marks where they
+    // have been walked past
+    if (!this.inset) for (const sp of (this.spots || [])) {
+      if (!this.isExplored(sp.x, sp.z)) continue;
+      const [px, py] = toC(sp.x, sp.z);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.strokeStyle = 'rgba(34,44,54,0.92)';
+      ctx.fillStyle = 'rgba(34,44,54,0.92)';
+      ctx.lineWidth = 1.5 * D;
+      this.drawPlaceIcon(ctx, sp.kind === 'fish' ? 'fish' : 'hearth', D * 0.78);
+      if (this.zoom >= 1.5 || (this.pick && this.pick.kind === 'spot' && this.pick.id === sp.id)) {
+        ctx.font = font(9.5, 600);
+        ctx.textAlign = 'center';
+        const nm = t(sp.nameKey);
+        ctx.lineWidth = 3 * D;
+        ctx.strokeStyle = 'rgba(232,210,172,0.7)';
+        ctx.strokeText(nm, 0, 19 * D);
+        ctx.fillStyle = 'rgba(28,22,14,0.92)';
         ctx.fillText(nm, 0, 19 * D);
       }
       ctx.restore();
@@ -1429,6 +1468,17 @@ export class WorldMap {
       ctx.quadraticCurveTo(-3.4 * D, -7.8 * D, 0, -10.8 * D);
       ctx.closePath();
       ctx.fill();
+    } else if (icon === 'fish') {
+      // a fish: body and tail, a fin above
+      ctx.beginPath(); ctx.ellipse(-1.6 * D, 0.4 * D, 5.0 * D, 2.6 * D, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(2.8 * D, 0.4 * D); ctx.lineTo(7.0 * D, -2.8 * D); ctx.lineTo(7.0 * D, 3.6 * D); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-2.2 * D, -2.0 * D); ctx.lineTo(0.2 * D, -5.0 * D); ctx.lineTo(1.4 * D, -2.2 * D); ctx.closePath(); ctx.fill();
+    } else if (icon === 'hearth') {
+      // a pot over a flame: the cooking hearth
+      ctx.beginPath(); ctx.ellipse(0, 1.4 * D, 5.0 * D, 2.6 * D, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-5.4 * D, 1.0 * D, 10.8 * D, 1.2 * D);
+      ctx.beginPath(); ctx.moveTo(0, -8.0 * D); ctx.quadraticCurveTo(4.0 * D, -3.4 * D, 1.4 * D, -1.6 * D);
+      ctx.quadraticCurveTo(0.4 * D, -2.8 * D, -0.4 * D, -1.8 * D); ctx.quadraticCurveTo(-3.8 * D, -3.4 * D, 0, -8.0 * D); ctx.fill();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
   }
 
@@ -1522,6 +1572,8 @@ export class WorldMap {
       { label: t('map.legend.camp'), kind: 'camp' },
       { label: t('map.legend.beast'), kind: 'beast' },
       { label: t('map.legend.relic'), kind: 'relic' },
+      { label: '∿ ' + t('map.legend.fish'), kind: 'text' },
+      { label: '♨ ' + t('map.legend.hearth'), kind: 'text' },
       { label: '◆ ' + t('quest.main'), kind: 'text' },
       { label: '◇ ' + t('quest.sub'), kind: 'text' },
       { label: t('map.legend.fog'), kind: 'fog' },

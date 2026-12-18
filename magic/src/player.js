@@ -279,7 +279,7 @@ export class Player {
     const liftBoost = lift > 0.5 ? 1 + Math.min(0.20, lift * 0.012) : 1;
     // over the ridge the wind is at the wings' back: a little faster than the low country
     const ridgeWind = this.traitKey === 'mountain' ? 1.06 : 1;
-    const want = (boost ? 23.5 : 15.5) * liftBoost * ridgeWind * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10);
+    const want = (boost ? 23.5 : 15.5) * liftBoost * ridgeWind * (1 + Math.max(0, dive) * 0.20 + Math.min(0, dive) * 0.10) * (this.glideSpeedMul || 1);
     if (wl > 0.05) {
       const k = Math.min(1, 3.4 * dt);
       this.vel.x += (wx * want - this.vel.x) * k;
@@ -342,7 +342,7 @@ export class Player {
     this.slideDir.set(this.vel.x, 0, this.vel.z).normalize();
     this.slideSpeed = Math.max(sp * 1.16, 9.2);
     this.slideTimer = 0.95;
-    this.slideCooldown = 1.85;
+    this.slideCooldown = 1.85 * (this.slideCdScale || 1);
     this.sliding = true;
     this.slideStart = this.slideSpeed;
     return true;
