@@ -1,9 +1,12 @@
-// Story progress: the main chapters and the sub missions, and what the player
-// has done. The first chapter ("잿불의 눈뜸") is the gate on gliding: talk to
-// Asel, reach the lake shore, show the ember in your hand, then light the three
-// wind runes of the altar. Finishing it unlocks the ether wings and the whole
-// state is kept in localStorage.
+// Story progress: the main chapters, the side missions and what the keeper has
+// done. The first chapter ("잿불의 눈뜸") is the gate on gliding: talk to Asel,
+// reach the lake shore, show the ember in your hand, then light the three wind
+// runes of the altar. The second chapter walks north-west into the blackmoss
+// wood. Thirteen side missions hang off the villages, the old village site, the
+// mushroom grove, the world tree and the ash waste, and every state — accepted,
+// each objective, finished, which one is tracked — lives in localStorage.
 import { WORLD } from './world.js';
+import { CHAPTER2, SUB_QUESTS, SUB_BY_ID } from './questdata.js';
 
 const STORE = 'aetheria.quests';
 
@@ -21,7 +24,8 @@ export const MAIN_QUESTS = [
   },
   {
     id: 'chapter2', chapter: 2, locked: true,
-    titleKey: 'chapter.2.title', summaryKey: 'chapter.2.summary', unlockKey: 'chapter.2.unlock',
+    titleKey: CHAPTER2.titleKey, summaryKey: CHAPTER2.summaryKey, unlockKey: CHAPTER2.unlockKey,
+    objectives: CHAPTER2.objectives, target: CHAPTER2.target,
   },
   {
     id: 'chapter3', chapter: 3, locked: true,
@@ -29,50 +33,10 @@ export const MAIN_QUESTS = [
   },
 ];
 
-export const SUB_QUESTS = [
-  {
-    id: 'secretRecipe', locked: true,
-    titleKey: 'sub.secretRecipe.title', giverKey: 'sub.secretRecipe.giver',
-    placeKey: 'sub.secretRecipe.place', summaryKey: 'sub.secretRecipe.summary',
-    objectiveKeys: ['sub.secretRecipe.objective1', 'sub.secretRecipe.objective2', 'sub.secretRecipe.objective3'],
-    rewardKeys: ['sub.secretRecipe.reward1', 'sub.secretRecipe.reward2'],
-  },
-  {
-    id: 'pavilionBell', locked: true,
-    titleKey: 'sub.pavilionBell.title', giverKey: 'sub.pavilionBell.giver',
-    placeKey: 'sub.pavilionBell.place', summaryKey: 'sub.pavilionBell.summary',
-    objectiveKeys: ['sub.pavilionBell.objective1', 'sub.pavilionBell.objective2', 'sub.pavilionBell.objective3'],
-    rewardKeys: ['sub.pavilionBell.reward1', 'sub.pavilionBell.reward2'],
-  },
-  {
-    id: 'mountainOffering', locked: true,
-    titleKey: 'sub.mountainOffering.title', giverKey: 'sub.mountainOffering.giver',
-    placeKey: 'sub.mountainOffering.place', summaryKey: 'sub.mountainOffering.summary',
-    objectiveKeys: ['sub.mountainOffering.objective1', 'sub.mountainOffering.objective2', 'sub.mountainOffering.objective3'],
-    rewardKeys: ['sub.mountainOffering.reward1', 'sub.mountainOffering.reward2'],
-  },
-  {
-    id: 'sporeLantern', locked: true,
-    titleKey: 'sub.sporeLantern.title', giverKey: 'sub.sporeLantern.giver',
-    placeKey: 'sub.sporeLantern.place', summaryKey: 'sub.sporeLantern.summary',
-    objectiveKeys: ['sub.sporeLantern.objective1', 'sub.sporeLantern.objective2', 'sub.sporeLantern.objective3'],
-    rewardKeys: ['sub.sporeLantern.reward1', 'sub.sporeLantern.reward2'],
-  },
-  {
-    id: 'worldTreeRoots', locked: true,
-    titleKey: 'sub.worldTreeRoots.title', giverKey: 'sub.worldTreeRoots.giver',
-    placeKey: 'sub.worldTreeRoots.place', summaryKey: 'sub.worldTreeRoots.summary',
-    objectiveKeys: ['sub.worldTreeRoots.objective1', 'sub.worldTreeRoots.objective2', 'sub.worldTreeRoots.objective3'],
-    rewardKeys: ['sub.worldTreeRoots.reward1', 'sub.worldTreeRoots.reward2'],
-  },
-  {
-    id: 'stoneWallAsh', locked: true,
-    titleKey: 'sub.stoneWallAsh.title', giverKey: 'sub.stoneWallAsh.giver',
-    placeKey: 'sub.stoneWallAsh.place', summaryKey: 'sub.stoneWallAsh.summary',
-    objectiveKeys: ['sub.stoneWallAsh.objective1', 'sub.stoneWallAsh.objective2', 'sub.stoneWallAsh.objective3'],
-    rewardKeys: ['sub.stoneWallAsh.reward1', 'sub.stoneWallAsh.reward2'],
-  },
-];
+// every side mission's own words, for the journal and the talk window
+export { SUB_QUESTS };
+
+const clamp01 = (v) => Math.max(0, v || 0);
 
 export class Quests {
   constructor(opts = {}) {
@@ -81,8 +45,17 @@ export class Quests {
     this.done = false;
     this.glide = false;
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
+    // chapter two and the side missions
+    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 } };
     this.subs = {};
-    this.listeners = { objective: null, progress: null, complete: null, unlocked: null, change: null };
+    this.bag = {};               // what a mission handed over (kimchi …)
+    this.track = 'main';         // 'main', a side mission id, or null
+    this.perks = { speed: 1, guard: 1, fireCd: 1, night: false };
+    this.trackedSub = null;
+    this.onGrant = null;         // set by the game: pays out coins and materials
+    this.onPerk = null;          // set by the game: the perks changed
+    this.listeners = { objective: null, progress: null, complete: null, unlocked: null, change: null,
+      subaccept: null, substep: null, subready: null, subdone: null, chapter: null, track: null };
     this._t = 0;
     this.load();
   }
@@ -104,14 +77,21 @@ export class Quests {
       this.glide = !!raw.glide;
       this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0, ...(raw.objectives || {}) };
       this.subs = raw.subs || {};
+      this.bag = raw.bag || {};
+      this.track = raw.track === undefined ? 'main' : raw.track;
+      this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 }, ...(raw.ch2 || {}) };
+      this.ch2.o = { seals: 0, grove: 0, village: 0, ...(this.ch2.o || {}) };
+      if (raw.perks) this.perks = { speed: 1, guard: 1, fireCd: 1, night: false, ...raw.perks };
     } catch (e) { /* ignore a broken save */ }
+    if (this.done && this.ch2.state === 'locked') this.ch2.state = 'active';
   }
 
   save() {
     try {
       localStorage.setItem(STORE, JSON.stringify({
-        v: 1, accepted: this.accepted, done: this.done, glide: this.glide,
-        objectives: this.objectives, subs: this.subs,
+        v: 2, accepted: this.accepted, done: this.done, glide: this.glide,
+        objectives: this.objectives, subs: this.subs, bag: this.bag, track: this.track,
+        ch2: this.ch2, perks: this.perks,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -168,18 +148,47 @@ export class Quests {
     return true;
   }
 
-  update(dt, player) {
-    if (!player || !this.accepted || this.done) return;
+  update(dt, player, ctx) {
+    if (!player) return;
     this._t -= dt;
     if (this._t > 0) return;
-    this._t = 0.2;
-    // the lake shore: close enough that the camp never counts, wide enough that
-    // walking up to the beach does
-    if (!this.lakeDone) {
-      const d = Math.hypot(player.pos.x - WORLD.lake.x, player.pos.z - WORLD.lake.z);
-      if (d < WORLD.lake.r + 25) this.noteLake();
+    this._t = 0.25;
+    // ---- chapter one
+    if (this.accepted && !this.done) {
+      if (!this.lakeDone) {
+        const d = Math.hypot(player.pos.x - WORLD.lake.x, player.pos.z - WORLD.lake.z);
+        if (d < WORLD.lake.r + 25) this.noteLake();
+      }
+      if (!this.fireDone && (player.castFireballSeen || player.meteorSeen)) this.noteFire();
     }
-    if (!this.fireDone && (player.castFireballSeen || player.meteorSeen)) this.noteFire();
+    // ---- chapter two: the seals of the tower, the grove, the old village site
+    if (this.ch2.state === 'active') {
+      let touched = false;
+      for (const o of CHAPTER2.objectives) {
+        if (o.kind !== 'reach' || this.ch2.o[o.id] >= o.total) continue;
+        if (Math.hypot(player.pos.x - o.at.x, player.pos.z - o.at.z) < o.at.r) {
+          this.ch2.o[o.id] = o.total;
+          touched = true;
+          this.emit('goal', { chapter: 2, id: o.id, key: o.key, count: o.total, total: o.total });
+        }
+      }
+      if (touched) this.checkChapter2();
+    }
+    // ---- the side missions: a place to stand and materials to carry
+    for (const q of SUB_QUESTS) {
+      const st = this.subs[q.id];
+      if (!st || st.state !== 'active') continue;
+      for (const o of q.objectives) {
+        if (this.objDone(o, st)) continue;
+        if (o.kind === 'reach' && o.at) {
+          if (Math.hypot(player.pos.x - o.at.x, player.pos.z - o.at.z) < o.at.r) this.progressSub(q.id, o.id, 1);
+        } else if (o.kind === 'mat' && ctx && ctx.materials) {
+          const have = ctx.materials[o.mat] || 0;
+          if (have >= o.total) this.progressSub(q.id, o.id, o.total - (st.o[o.id] || 0));
+        }
+        break; // only the objective in front of him counts
+      }
+    }
   }
 
   checkComplete() {
@@ -187,10 +196,12 @@ export class Quests {
     this.done = true;
     const first = !this.glide;
     this.glide = true;
+    if (this.ch2.state === 'locked') this.ch2.state = 'active';
     this.save();
     this.emit('change', this.snapshot());
     this.emit('complete', { first });
     if (first) this.emit('unlocked', { kind: 'glide' });
+    this.emit('chapter', { chapter: 2, opened: true });
   }
 
   // ------------------------------------------------------------------ views
@@ -218,8 +229,278 @@ export class Quests {
     return null;
   }
 
+  // ------------------------------------------------------- chapter two
+  chapter2View() {
+    const q = MAIN_QUESTS[1];
+    return {
+      id: q.id, chapter: 2, titleKey: q.titleKey, summaryKey: q.summaryKey, unlockKey: q.unlockKey,
+      target: q.target,
+      state: this.ch2.state === 'done' ? 'done' : this.ch2.state === 'active' ? 'active' : 'locked',
+      objectives: CHAPTER2.objectives.map((o) => ({
+        id: o.id, key: o.key, count: this.ch2.o[o.id] || 0, total: o.total,
+        done: (this.ch2.o[o.id] || 0) >= o.total, counter: o.total > 1,
+      })),
+      rewards: [q.unlockKey],
+    };
+  }
+
+  checkChapter2() {
+    if (this.ch2.state !== 'active') return;
+    if (!CHAPTER2.objectives.every((o) => (this.ch2.o[o.id] || 0) >= o.total)) return;
+    this.ch2.state = 'done';
+    this.save();
+    this.emit('change', this.snapshot());
+    this.emit('chapter', { chapter: 2, done: true });
+  }
+
+  // a ritual place of the second chapter: only the step in front of him counts
+  progressChapter2(objId, n = 1) {
+    if (this.ch2.state !== 'active') return { ok: false, reason: 'inactive' };
+    const idx = CHAPTER2.objectives.findIndex((o) => o.id === objId);
+    if (idx < 0) return { ok: false, reason: 'unknown' };
+    const o = CHAPTER2.objectives[idx];
+    for (let i = 0; i < idx; i++) {
+      const prev = CHAPTER2.objectives[i];
+      if ((this.ch2.o[prev.id] || 0) < prev.total) return { ok: false, reason: 'blocked', need: prev };
+    }
+    if ((this.ch2.o[objId] || 0) >= o.total) return { ok: false, reason: 'done' };
+    this.ch2.o[objId] = Math.min(o.total, (this.ch2.o[objId] || 0) + n);
+    this.save();
+    this.emit('goal', { chapter: 2, id: objId, key: o.key, count: this.ch2.o[objId], total: o.total });
+    this.emit('change', this.snapshot());
+    this.checkChapter2();
+    return { ok: true, count: this.ch2.o[objId], total: o.total, done: this.ch2.o[objId] >= o.total };
+  }
+
+  // ---------------------------------------------------------- the side missions
+  subOpen() { return this.done || !!(this.opt.openAll); }
+
+  subState(id) {
+    const st = this.subs[id];
+    if (st && st.state === 'done') return 'done';
+    if (st && st.state === 'active') return this.allObjectivesDoneIn(st) ? 'ready' : 'active';
+    return this.subOpen() ? 'available' : 'locked';
+  }
+
+  allObjectivesDoneIn(st) {
+    const def = st && st.id ? SUB_BY_ID[st.id] : null;
+    if (!def) return false;
+    return def.objectives.every((o) => (st.o[o.id] || 0) >= o.total);
+  }
+
+  subRecord(id) {
+    if (!this.subs[id]) this.subs[id] = { id, state: 'active', o: {}, at: Date.now() };
+    const st = this.subs[id];
+    st.id = id;
+    return st;
+  }
+
+  objDone(o, st) { return (st.o[o.id] || 0) >= o.total; }
+
+  acceptSub(id) {
+    if (!SUB_BY_ID[id]) return false;
+    if (!this.subOpen()) return false;
+    const state = this.subState(id);
+    if (state !== 'available') return false;
+    const st = this.subRecord(id);
+    st.state = 'active';
+    st.at = Date.now();
+    st.o = {};
+    if (!this.track || this.track === 'main' || !this.subs[this.track] || this.subs[this.track].state === 'done') {
+      // a fresh mission takes the tracker, so it can always be found
+      this.track = id;
+    }
+    this.save();
+    this.emit('subaccept', { id, quest: SUB_BY_ID[id], tracked: this.track === id });
+    this.emit('change', this.snapshot());
+    return true;
+  }
+
+  // one step of one objective: only the objective in front of him takes it
+  progressSub(id, objId, n = 1) {
+    const q = SUB_BY_ID[id];
+    const st = this.subs[id];
+    if (!q || !st || st.state !== 'active') return { ok: false, reason: 'inactive' };
+    const idx = q.objectives.findIndex((o) => o.id === objId);
+    if (idx < 0) return { ok: false, reason: 'unknown' };
+    for (let i = 0; i < idx; i++) {
+      if (!this.objDone(q.objectives[i], st)) return { ok: false, reason: 'blocked', need: q.objectives[i] };
+    }
+    const o = q.objectives[idx];
+    if (this.objDone(o, st)) return { ok: false, reason: 'done' };
+    const before = st.o[objId] || 0;
+    st.o[objId] = Math.min(o.total, before + n);
+    const now = st.o[objId];
+    // a carried load is handed over the moment the step is counted
+    if (o.kind === 'mat' && o.take && now >= o.total && this.onTake) this.onTake(o.mat, o.total);
+    this.save();
+    const done = now >= o.total;
+    this.emit('substep', { id, quest: q, objective: o, count: now, total: o.total, done });
+    if (done) {
+      if (this.allObjectivesDoneIn(st)) {
+        if (q.giver.kind === 'board') {
+          // a board has nobody to report to: the note's errand is paid where it stands
+          this.emit('subready', { id, quest: q });
+          const paid = this.turnInSub(id);
+          return { ok: true, count: now, total: o.total, done: true, auto: paid };
+        }
+        this.emit('subready', { id, quest: q });
+      }
+      this.emit('change', this.snapshot());
+    } else {
+      this.emit('change', this.snapshot());
+    }
+    return { ok: true, count: now, total: o.total, done };
+  }
+
+  turnInSub(id) {
+    const q = SUB_BY_ID[id];
+    const st = this.subs[id];
+    if (!q || !st || st.state !== 'active') return { ok: false, reason: 'inactive' };
+    if (!this.allObjectivesDoneIn(st)) return { ok: false, reason: 'objectives' };
+    st.state = 'done';
+    st.doneAt = Date.now();
+    const grant = q.grant || {};
+    if (grant.items) for (const k of Object.keys(grant.items)) this.bag[k] = (this.bag[k] || 0) + grant.items[k];
+    if (grant.perk) {
+      for (const k of Object.keys(grant.perk)) {
+        if (k === 'night') this.perks.night = this.perks.night || !!grant.perk.night;
+        else this.perks[k] = (this.perks[k] === undefined ? 1 : this.perks[k]) * grant.perk[k];
+      }
+      if (this.onPerk) this.onPerk(this.perks);
+    }
+    if (this.track === id) this.track = this.focusSubId() || 'main';
+    this.save();
+    if (this.onGrant) this.onGrant(grant, q);
+    this.emit('subdone', { id, quest: q, grant });
+    this.emit('change', this.snapshot());
+    return { ok: true, grant };
+  }
+
+  // ---------------------------------------------------------------- tracking
+  trackSub(id) {
+    if (id === 'main') {
+      this.track = 'main';
+      this.save();
+      this.emit('track', { id: 'main' });
+      this.emit('change', this.snapshot());
+      return true;
+    }
+    if (!SUB_BY_ID[id]) return false;
+    const state = this.subState(id);
+    if (state !== 'active' && state !== 'ready' && state !== 'available') return false;
+    this.track = id;
+    this.save();
+    this.emit('track', { id });
+    this.emit('change', this.snapshot());
+    return true;
+  }
+
+  focusSubId() {
+    // the mission in hand: ready to report, then the one under way, then any
+    for (const q of SUB_QUESTS) if (this.subState(q.id) === 'ready') return q.id;
+    for (const q of SUB_QUESTS) if (this.subState(q.id) === 'active') return q.id;
+    return null;
+  }
+
+  subView(q) {
+    const st = this.subs[q.id];
+    const state = this.subState(q.id);
+    const o = st ? st.o : {};
+    const objectives = q.objectives.map((ob) => ({
+      id: ob.id, key: ob.key, kind: ob.kind, count: o[ob.id] || 0, total: ob.total,
+      done: (o[ob.id] || 0) >= ob.total,
+      counter: ob.total > 1,
+    }));
+    const next = q.objectives.find((ob) => (o[ob.id] || 0) < ob.total);
+    // where the marker of this mission belongs right now
+    let target = q.target;
+    if (state === 'active') {
+      if (next && next.spots && next.spots[0]) target = next.spots.find((s, i) => i >= (o[next.id] || 0)) || next.spots[0];
+      else if (next && next.at) target = next.at;
+    } else if (state === 'available') {
+      target = q.giver.x !== undefined ? { x: q.giver.x, z: q.giver.z } : q.target;
+    }
+    const giverX = q.giver.x !== undefined ? q.giver.x : q.target.x;
+    const giverZ = q.giver.z !== undefined ? q.giver.z : q.target.z;
+    return {
+      id: q.id, chapter: q.chapter, titleKey: q.titleKey, giverKey: q.giverKey, placeKey: q.placeKey,
+      regionKey: q.regionKey, summaryKey: q.summaryKey, storyKey: q.storyKey,
+      giverNameKey: q.giver.nameKey, giverTitleKey: q.giver.titleKey, giverKind: q.giver.kind, giverId: q.giver.id,
+      objectives, rewardKeys: (q.rewards || []).map((r) => r.key), rewards: q.rewards || [],
+      state, tracked: this.track === q.id,
+      place: { x: giverX, z: giverZ }, target,
+      progress: objectives.filter((x) => x.done).length,
+      total: objectives.length,
+    };
+  }
+
+  // what the giver can offer right now, read by the talk window and the props
+  offerFor(kind, id) {
+    for (const q of SUB_QUESTS) {
+      const state = this.subState(q.id);
+      if (q.giver.kind !== kind || q.giver.id !== id) continue;
+      if (state === 'available') return { action: 'offer', id: q.id, quest: q };
+      if (state === 'ready') return { action: 'turnin', id: q.id, quest: q };
+      if (state === 'active') return { action: 'remind', id: q.id, quest: q };
+      if (state === 'done') return { action: 'done', id: q.id, quest: q };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ bag
+  useItem(id) {
+    if (!this.bag[id] || this.bag[id] <= 0) return null;
+    this.bag[id] -= 1;
+    if (this.bag[id] <= 0) delete this.bag[id];
+    this.save();
+    this.emit('change', this.snapshot());
+    return { id, left: this.bag[id] || 0 };
+  }
+
+  // a quick read of the mission under the tracker
+  trackerOf() {
+    if (this.track && this.track !== 'main' && SUB_BY_ID[this.track]) {
+      const q = SUB_BY_ID[this.track];
+      const v = this.subView(q);
+      if (v.state === 'done' || v.state === 'locked') return this.mainTracker();
+      const next = v.objectives.find((o) => !o.done);
+      return {
+        kind: 'sub', id: q.id, kickerKey: 'quest.sub', titleKey: q.titleKey,
+        giverKey: q.giverKey, giverNameKey: q.giver.nameKey,
+        objectiveKey: v.state === 'ready' ? 'quest.reportBack' : (next ? next.key : q.titleKey),
+        count: next ? next.count : 0, total: next ? next.total : 0,
+        target: v.target, state: v.state,
+      };
+    }
+    return this.mainTracker();
+  }
+
+  mainTracker() {
+    if (!this.done) {
+      const focus = this.focusObjective();
+      if (!focus) return null;
+      return {
+        kind: 'main', id: 'chapter1', kickerKey: 'quest.main', titleKey: 'chapter.1.title',
+        objectiveKey: focus.key, count: focus.count, total: focus.total,
+        target: MAIN_QUESTS[0].target, state: 'active',
+      };
+    }
+    if (this.ch2.state === 'active') {
+      const next = CHAPTER2.objectives.find((o) => (this.ch2.o[o.id] || 0) < o.total);
+      if (!next) return null;
+      return {
+        kind: 'main', id: 'chapter2', kickerKey: 'quest.main', titleKey: 'chapter.2.title',
+        objectiveKey: next.key, count: this.ch2.o[next.id] || 0, total: next.total,
+        target: next.kind === 'reach' ? next.at : next.spots[0], state: 'active',
+      };
+    }
+    return null;
+  }
+
   snapshot() {
     const main = MAIN_QUESTS.map((q) => {
+      if (q.id === 'chapter2') return this.chapter2View();
       if (q.id !== 'chapter1') {
         return {
           id: q.id, chapter: q.chapter, titleKey: q.titleKey, summaryKey: q.summaryKey,
@@ -234,25 +515,23 @@ export class Quests {
         rewards: [q.unlockKey],
       };
     });
-    const subs = SUB_QUESTS.map((s) => ({
-      id: s.id, titleKey: s.titleKey, giverKey: s.giverKey, placeKey: s.placeKey,
-      summaryKey: s.summaryKey,
-      objectiveKeys: s.objectiveKeys, rewardKeys: s.rewardKeys,
-      state: this.subs[s.id] ? 'active' : 'locked',
-    }));
-    const focus = this.focusObjective();
+    const subs = SUB_QUESTS.map((s) => this.subView(s));
+    const tracker = this.trackerOf();
+    const counts = { available: 0, active: 0, ready: 0, done: 0 };
+    for (const s of subs) counts[s.state] = (counts[s.state] || 0) + 1;
     return {
       glide: this.glide,
       done: this.done,
       ready: this.readyForTrial,
       main,
       subs,
-      subsOpen: false,
-      tracker: focus && !this.done ? {
-        kickerKey: 'quest.main', titleKey: 'chapter.1.title',
-        objectiveKey: focus.key, count: focus.count, total: focus.total,
-        target: MAIN_QUESTS[0].target,
-      } : null,
+      subsOpen: this.subOpen(),
+      counts,
+      chapter2: this.ch2.state,
+      track: this.track,
+      tracker,
+      bag: { ...this.bag },
+      perks: { ...this.perks },
     };
   }
 
@@ -260,8 +539,12 @@ export class Quests {
   reset() {
     this.accepted = true; this.done = false; this.glide = false;
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
-    this.subs = {};
+    this.subs = {}; this.bag = {}; this.track = 'main';
+    this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0 } };
+    this.perks = { speed: 1, guard: 1, fireCd: 1, night: false };
     this.save();
     this.emit('change', this.snapshot());
   }
 }
+
+void clamp01;

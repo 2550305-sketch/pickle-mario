@@ -67,6 +67,14 @@ function place(t, dx, dz) {
   return { x: t.x + dx * c + dz * s, z: t.z - dx * s + dz * c };
 }
 
+// a point in a town's own frame, in world coordinates (quest props stand by it)
+export function townPoint(townId, dx, dz) {
+  const t = TOWN_BY_ID[townId];
+  if (!t) return { x: dx, z: dz };
+  const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+  return { x: t.x + dx * c + dz * s, z: t.z - dx * s + dz * c };
+}
+
 // every shelf the ground is levelled over: the square and its outer quarters
 export const TOWN_PADS = TOWNS.flatMap((t) => {
   const list = [{ id: `town-${t.id}`, x: t.x, z: t.z, r: t.pad, blend: t.blend, k: 0.95 }];

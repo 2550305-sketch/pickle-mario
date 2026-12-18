@@ -1130,7 +1130,7 @@ export class WorldMap {
     if (this.quests && !this.inset) {
       const snap = this.quests.snapshot();
       const now = performance.now();
-      const drawMark = (x, zz, symbol, gold, info) => {
+      const drawMark = (x, zz, symbol, gold, info, style = '') => {
         const [px, py] = toC(x, zz);
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.003);
         ctx.save();
@@ -1151,9 +1151,26 @@ export class WorldMap {
         } else {
           ctx.beginPath();
           ctx.moveTo(0, -8 * D); ctx.lineTo(6 * D, 0); ctx.lineTo(0, 8 * D); ctx.lineTo(-6 * D, 0); ctx.closePath();
-          ctx.strokeStyle = 'rgba(140,104,60,.9)';
+          if (style === 'active') {
+            ctx.fillStyle = `rgba(201,163,92,${0.18 + pulse * 0.16})`;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(196,148,74,.95)';
+          } else if (style === 'done') {
+            ctx.fillStyle = 'rgba(120,132,116,.35)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(96,108,92,.75)';
+          } else {
+            ctx.strokeStyle = 'rgba(140,104,60,.9)';
+          }
           ctx.lineWidth = 1.7 * D;
           ctx.stroke();
+          if (style === 'active') {
+            ctx.beginPath();
+            ctx.arc(0, 0, (12 + pulse * 7) * D, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,204,120,${0.32 - pulse * 0.22})`;
+            ctx.lineWidth = 1.8 * D;
+            ctx.stroke();
+          }
         }
         ctx.font = font(12, 600);
         ctx.textAlign = 'center';
@@ -1164,16 +1181,24 @@ export class WorldMap {
       };
       if (snap.tracker && snap.tracker.target) {
         const tr = snap.tracker;
-        drawMark(tr.target.x, tr.target.z, t('quest.marker.main'), true, {
+        const sub = tr.kind === 'sub';
+        drawMark(tr.target.x, tr.target.z, sub ? t('quest.marker.sub') : t('quest.marker.main'), !sub, {
           kind: 'quest', title: t(tr.titleKey),
-          body: `${t(tr.objectiveKey)} ${tr.count}/${tr.total}`,
-        });
+          body: tr.state === 'ready' ? t('quest.reportBack') : `${t(tr.objectiveKey)} ${tr.count}/${tr.total}`,
+        }, 'active');
       }
+      // every side mission the keeper may take, is taking, or has finished: the
+      // hollow mark sits where the work is, and the card says who asked
       for (const s of snap.subs) {
-        if (s.state !== 'active' || !s.place) continue;
-        drawMark(s.place.x, s.place.z, t('quest.marker.sub'), false, {
-          kind: 'quest', title: t(s.titleKey), body: t(s.placeKey),
-        });
+        if (s.state === 'locked') continue;
+        const at = (s.state === 'active' || s.state === 'ready') ? s.target : s.place;
+        if (!at) continue;
+        const style = s.state === 'available' ? 'avail' : s.state === 'done' ? 'done' : 'active';
+        const label = s.state === 'ready' ? t('quest.state.ready') : t(`quest.state.${s.state}`);
+        drawMark(at.x, at.z, s.state === 'ready' ? '◆' : t('quest.marker.sub'), false, {
+          kind: 'quest', title: t(s.titleKey),
+          body: `${t('quest.giver')} ${t(s.giverNameKey)} · ${label}`,
+        }, style);
       }
     }
 

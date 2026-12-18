@@ -246,6 +246,15 @@ export class UI {
       });
     }
     if (e.questDetail) e.questDetail.addEventListener('click', (ev) => {
+      const qb = ev.target.closest('button[data-qact]');
+      if (qb && !qb.disabled) {
+        const act = qb.dataset.qact, id = qb.dataset.qid;
+        if (act === 'accept' && this.onQuestAccept) this.onQuestAccept(id);
+        else if (act === 'track' && this.onQuestTrack) this.onQuestTrack(id);
+        else if (act === 'turnin' && this.onQuestTurnIn) this.onQuestTurnIn(id);
+        else if (act === 'use' && this.onItemUse) this.onItemUse(id);
+        return;
+      }
       const sb = ev.target.closest('button[data-stance]');
       if (sb && !sb.disabled) {
         if (this.onCompanionStance) this.onCompanionStance(sb.dataset.id, sb.dataset.stance);
@@ -655,7 +664,16 @@ export class UI {
     if (state === 'done' || state === 'turnedIn') return t('quest.state.done');
     if (state === 'locked') return t('quest.state.locked');
     if (state === 'active') return t('quest.state.active');
+    if (state === 'ready') return t('quest.state.ready');
     return t('quest.state.available');
+  }
+
+  stateClass(state) {
+    if (state === 'done') return 'done';
+    if (state === 'locked') return 'locked';
+    if (state === 'ready') return 'ready';
+    if (state === 'active') return 'on';
+    return 'avail';
   }
 
   chapterLabel(n) {
@@ -689,19 +707,49 @@ export class UI {
       e.questDetail.innerHTML = '';
       return;
     }
-    if (!items.some((q) => q.id === this.questSel)) this.questSel = items[0].id;
-    for (const q of items) {
-      const b = document.createElement('button');
-      b.className = 'qItem' + (tab === 'sub' ? ' sub' : '') + (q.id === this.questSel ? ' sel' : '') + (q.state === 'locked' ? ' locked' : '');
-      b.dataset.id = q.id;
-      b.type = 'button';
-      const mk = tab === 'main' ? '◆' : '◇';
-      b.innerHTML = `<span class="mk">${mk}</span><span class="ti">${t(q.titleKey)}</span>`
-        + `<span class="st">${this.stateLabel(q.state)}</span>`;
-      e.questList.appendChild(b);
+    if (!items.some((q) => q.id === this.questSel)) {
+      // open on the mission in hand: tracked, then ready to report, then under way
+      const pref = items.find((q) => q.id === (snap && snap.track))
+        || items.find((q) => q.state === 'ready') || items.find((q) => q.state === 'active')
+        || items.find((q) => q.state === 'available') || items[0];
+      this.questSel = pref.id;
+    }
+    if (tab === 'main') {
+      for (const q of items) e.questList.appendChild(this.questRow(q, tab));
+    } else {
+      const groups = [
+        ['active', 'quest.group.active', (q) => q.state === 'active' || q.state === 'ready'],
+        ['avail', 'quest.group.available', (q) => q.state === 'available'],
+        ['done', 'quest.group.done', (q) => q.state === 'done'],
+        ['locked', 'quest.group.locked', (q) => q.state === 'locked'],
+      ];
+      for (const [cls, key, test] of groups) {
+        const list = items.filter(test);
+        if (!list.length) continue;
+        const h = document.createElement('div');
+        h.className = `qGroup ${cls}`;
+        h.innerHTML = `<span>${t(key)}</span><b>${list.length}</b>`;
+        e.questList.appendChild(h);
+        for (const q of list) e.questList.appendChild(this.questRow(q, tab));
+      }
     }
     const q = items.find((x) => x.id === this.questSel) || items[0];
     this.renderDetail(q, tab);
+  }
+
+  questRow(q, tab) {
+    const b = document.createElement('button');
+    b.className = 'qItem' + (tab === 'sub' ? ' sub' : '') + (q.id === this.questSel ? ' sel' : '')
+      + (q.state === 'locked' ? ' locked' : '') + (q.tracked ? ' tracked' : '')
+      + (q.state === 'ready' ? ' ready' : '');
+    b.dataset.id = q.id;
+    b.type = 'button';
+    const mk = tab === 'main' ? '◆' : '◇';
+    const chase = q.tracked ? `<span class="tk">${t('quest.tracked')}</span>` : '';
+    const prog = q.total ? ` <i>${q.progress}/${q.total}</i>` : '';
+    b.innerHTML = `<span class="mk">${mk}</span><span class="ti">${t(q.titleKey)}${prog}</span>`
+      + `<span class="st">${this.stateLabel(q.state)}${chase}</span>`;
+    return b;
   }
 
   applyLocaleLabels() {
@@ -710,15 +758,33 @@ export class UI {
     if (this.el.questClose) this.el.questClose.setAttribute('aria-label', t('ui.close'));
   }
 
+  // the button that changes what the tracker follows
+  trackButton(q, snap) {
+    const on = !!(q.tracked || (snap && snap.track === q.id));
+    if (q.state === 'locked' || q.state === 'done') return '';
+    return `<button type="button" class="qBtn${on ? ' on' : ''}" data-qact="track" data-qid="${q.id}">`
+      + `${on ? t('quest.tracked') : t('quest.track')}</button>`;
+  }
+
+  rewardRow(q) {
+    const list = q.rewards && q.rewards.length ? q.rewards : (q.rewardKeys || []).map((k) => ({ key: k }));
+    if (!list.length) return '';
+    let html = `<div class="qRewards">`;
+    for (const r of list) html += `<span class="qReward">◆ ${t(r.key)}</span>`;
+    html += `</div>`;
+    return html;
+  }
+
   renderDetail(q, tab) {
     const d = this.el.questDetail;
     if (!q) { d.innerHTML = ''; return; }
+    const snap = this.questSnap || {};
     const locked = q.state === 'locked';
     let html = '';
     if (tab === 'main') {
       html += `<div class="ch">${this.chapterLabel(q.chapter)}</div>`;
       if (this.hero) html += `<div class="heroTag">${this.hero.name} · ${this.hero.element}</div>`;
-      html += `<h3>${t(q.titleKey)}<span class="qState ${q.state === 'done' ? 'done' : ''}">${this.stateLabel(q.state)}</span></h3>`;
+      html += `<h3>${t(q.titleKey)}<span class="qState ${this.stateClass(q.state)}">${this.stateLabel(q.state)}</span></h3>`;
       html += `<div class="giver">${t('quest.main')}</div>`;
       html += `<div class="sum">${t(q.summaryKey)}</div>`;
       if (locked) {
@@ -733,21 +799,42 @@ export class UI {
         const done = q.objectives.filter((o) => o.done).length;
         const pct = Math.round((done / Math.max(1, q.objectives.length)) * 100);
         html += `<div class="qBar"><i style="width:${pct}%"></i></div>`;
-        html += `<div class="qRewards">`;
-        for (const r of q.rewards || []) html += `<span class="qReward">◆ ${t(r)}</span>`;
-        html += `</div>`;
+        if (q.rewards && q.rewards.length) {
+          html += `<div class="qRewards">`;
+          for (const r of q.rewards) html += `<span class="qReward">◆ ${t(r)}</span>`;
+          html += `</div>`;
+        }
+        if (q.state !== 'done') html += `<div class="qAct">${this.trackButton(q, snap)}</div>`;
       }
     } else {
-      html += `<div class="ch">${t('quest.tab.sub')}</div>`;
-      html += `<h3>${t(q.titleKey)}<span class="qState locked">${this.stateLabel(q.state)}</span></h3>`;
-      html += `<div class="giver">${t(q.giverKey)} · ${t(q.placeKey)}</div>`;
+      html += `<div class="ch">${t('quest.tab.sub')}${q.regionKey ? ` · ${t(q.regionKey)}` : ''}</div>`;
+      html += `<h3>${t(q.titleKey)}<span class="qState ${this.stateClass(q.state)}">${this.stateLabel(q.state)}</span></h3>`;
+      html += `<div class="giver">${t('quest.giver')} ${t(q.giverNameKey)} <span class="sep">·</span> ${t(q.placeKey)}</div>`;
+      html += `<div class="story">${t(q.storyKey)}</div>`;
       html += `<div class="sum">${t(q.summaryKey)}</div>`;
-      html += `<div class="sum" style="color:#8d8172">${t('quest.subLocked')}</div>`;
-      html += `<ul class="qObj">`;
-      for (const k of q.objectiveKeys) html += `<li><span class="dm">◇</span><span>${t(k)}</span></li>`;
-      html += `</ul><div class="qRewards">`;
-      for (const r of q.rewardKeys) html += `<span class="qReward">◆ ${t(r)}</span>`;
-      html += `</div>`;
+      if (locked) {
+        html += `<div class="sum" style="color:#8d8172">${t('quest.subLocked')}</div>`;
+      } else if (q.objectives && q.objectives.length) {
+        html += `<ul class="qObj">`;
+        for (const o of q.objectives) {
+          const num = o.total > 1 ? `<span class="num">${t('quest.progress', { done: o.count, total: o.total })}</span>` : '';
+          html += `<li class="${o.done ? 'done' : ''}"><span class="dm">${o.done ? '◆' : '◇'}</span><span>${t(o.key)}</span>${num}</li>`;
+        }
+        html += `</ul>`;
+        const pct = Math.round(((q.progress || 0) / Math.max(1, q.total || 1)) * 100);
+        html += `<div class="qBar"><i style="width:${pct}%"></i></div>`;
+        html += this.rewardRow(q);
+        html += `<div class="qAct">`;
+        if (q.state === 'available') {
+          html += `<button type="button" class="qBtn accept" data-qact="accept" data-qid="${q.id}">${t('quest.accept')}</button>`;
+        } else if (q.state === 'ready') {
+          html += `<div class="qNote ready">${t('quest.reportBack')}</div>`;
+        }
+        html += this.trackButton(q, snap);
+        html += `</div>`;
+        if (q.state === 'done') html += `<div class="qNote">${t('quest.doneNote')}</div>`;
+        if (q.state === 'ready') html += `<div class="qNote">${t('quest.giverHint', { name: t(q.giverNameKey) })}</div>`;
+      }
     }
     d.innerHTML = html;
   }
@@ -848,6 +935,19 @@ export class UI {
     html += `<div class="matGrid">${this.matCard('wood', true)}${this.matCard('stone', true)}${this.matCard('mana', true)}</div>`;
     html += `<div class="ch" style="margin-top:6px">${t('mat.group.ore')}</div>`;
     html += `<div class="matGrid">${this.matCard('iron')}${this.matCard('frost')}${this.matCard('sun')}${this.matCard('crystal')}</div>`;
+    const bag = (this.questSnap && this.questSnap.bag) || {};
+    const owned = Object.keys(bag).filter((k) => bag[k] > 0);
+    if (owned.length) {
+      html += `<div class="ch" style="margin-top:6px">${t('quest.bag.title')}</div>`;
+      html += `<div class="matGrid">`;
+      for (const k of owned) {
+        html += `<div class="matCard big has"><span class="ic">${t(`qitem.${k}.icon`)}</span>`
+          + `<span class="nm">${t(`qitem.${k}.name`)}</span><b class="ct">${bag[k]}</b>`
+          + `<span class="src">${t(`qitem.${k}.use`)}</span>`
+          + `<button type="button" class="qBtn use" data-qact="use" data-qid="${k}">${t('quest.bag.use')}</button></div>`;
+      }
+      html += `</div>`;
+    }
     html += `<div class="matNote">${t('mat.note')}</div>`;
     e.questDetail.innerHTML = html;
   }
@@ -1159,18 +1259,31 @@ export class UI {
 
   toggleStrip() { if (this.stripOpen) { this.closeStrip(); return false; } return this.openStrip(); }
 
-  // the small always-on tracker on the right of the HUD
+  // the small always-on tracker on the right of the HUD: the mission in hand,
+  // its current step, and how far along that step is
   applyTracker(snap) {
     const box = this.el.tracker;
     if (!box) return;
     const tr = snap && snap.tracker;
     if (!tr) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
-    box.querySelector('.k').textContent = t(tr.kickerKey);
+    const kick = tr.kickerKey ? t(tr.kickerKey) : '';
+    box.querySelector('.k').textContent = tr.kind === 'sub' ? `${kick} · ${t(tr.giverKey || 'quest.sub')}` : kick;
     box.querySelector('.t').textContent = t(tr.titleKey);
+    const g = box.querySelector('.g');
+    if (g) {
+      const who = tr.giverNameKey ? t(tr.giverNameKey) : '';
+      g.textContent = who ? `${t('quest.giver')} ${who}` : '';
+      g.classList.toggle('hidden', !who);
+    }
     const o = box.querySelector('.o');
+    if (tr.state === 'ready') {
+      o.innerHTML = `◆ ${t('quest.reportBack')}`;
+      o.classList.remove('done');
+      return;
+    }
     const count = tr.total > 1 ? ` <b>${tr.count}/${tr.total}</b>` : '';
-    o.innerHTML = `◇ ${t(tr.objectiveKey)}${count}`;
+    o.innerHTML = `${tr.kind === 'sub' ? '◇' : '◇'} ${t(tr.objectiveKey)}${count}`;
     o.classList.remove('done');
   }
 
@@ -1567,6 +1680,12 @@ export class UI {
       // the estate's own guests: the wandering merchant and the journeyman smith
       merchant: { skin: '#c8a27e', hair: '#2b2119', cloth: '#3e4f63', hat: '#8a7550' },
       smith: { skin: '#b0825f', hair: '#241c16', cloth: '#3a3b36', hat: '#6f6046', apron: true },
+      // M5 · the wanderers of the side missions
+      bawoo: { skin: '#b0825f', hair: '#241b16', cloth: '#3a3b36', apron: true },
+      yeoul: { skin: '#c39c7d', hair: '#cfc6b4', cloth: '#5b4a63', beard: true },
+      dolsoe: { skin: '#b98a63', hair: '#2a211a', cloth: '#4b5240', hat: '#6f6046', beard: true },
+      beodeul: { skin: '#d0a988', hair: '#241c18', cloth: '#3e5a52', small: true },
+      iseul: { skin: '#c8a07c', hair: '#5a5044', cloth: '#4a5b3e' },
     }[key] || { skin: '#c8a084', hair: '#2c231d', cloth: '#4e5a6a' };
     const g = cv.getContext('2d');
     const W = cv.width, H = cv.height, cx = W * 0.5;

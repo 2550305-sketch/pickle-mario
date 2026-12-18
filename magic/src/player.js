@@ -511,8 +511,8 @@ export class Player {
     this.uphill = uphill;
     const inMountain = this.traitKey === 'mountain';
     const terrMul = terr ? speedFactor(terr, slope, this.onGround, uphill) : 1;
-    // what the workshops and the chapels have made of his stride
-    const boon = this.boonSpeed && this.boonSpeed !== 1 ? this.boonSpeed : 1;
+    // what the workshops, the chapels and the finished missions have made of his stride
+    const boon = (this.boonSpeed && this.boonSpeed !== 1 ? this.boonSpeed : 1) * (this.questSpeed || 1);
     // out of breath on the climb: no sprint until he has caught it again
     if (this.winded && this.stamina >= 0.32) this.winded = false;
     const canSprint = sprint && !this.winded;

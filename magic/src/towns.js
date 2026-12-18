@@ -2369,11 +2369,13 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
       bye: { text: 'dlg.willowSmith.bye', options: ['close'] },
     },
     willowGrandma: {
-      hello: { text: 'dlg.willowGrandma.hello', options: ['jars', 'recipe', 'village', 'bye'] },
-      again: { text: 'dlg.willowGrandma.again', options: ['jars', 'recipe', 'village', 'bye'] },
+      // M5 · the kimchi is her side mission now, so her talk keeps to the jars,
+      // the village and the mission the talk window puts at the top
+      hello: { text: 'dlg.willowGrandma.hello', options: ['jars', 'village', 'bye'] },
+      again: { text: 'dlg.willowGrandma.again', options: ['jars', 'village', 'bye'] },
       jars: {
         text: 'dlg.willowGrandma.jars',
-        options: [{ id: 'recipe', key: 'dlg.willowGrandma.opt.recipe' }, { id: 'bye', key: 'dlg.common.bye' }],
+        options: [{ id: 'village', key: 'dlg.willowGrandma.opt.village' }, { id: 'bye', key: 'dlg.common.bye' }],
       },
       recipe: {
         text: (c) => (c.flags.grandmaRecipe ? 'dlg.willowGrandma.recipe.known' : 'dlg.willowGrandma.recipe'),
@@ -2501,7 +2503,21 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
     // reminder
     const textKey = typeof node.text === 'function' ? node.text(c) : node.text;
     if (node.set) node.set(c);
+    // M5 · the village's own work: a mission this keeper can hand over or take
+    // back sits at the top of the choices
+    let offer = null;
+    if (game && game.quests) {
+      const o = game.quests.offerFor('town', npc.id);
+      if (o && (o.action === 'offer' || o.action === 'turnin')) offer = o;
+    }
     const opts = [];
+    if (offer) {
+      opts.push({
+        id: 'quest',
+        label: offer.action === 'turnin' ? `◆ ${t(offer.quest.titleKey)}` : `◇ ${t(offer.quest.titleKey)}`,
+        next: 'quest',
+      });
+    }
     for (const o of node.options) {
       if (o === 'close') { opts.push({ id: 'close', label: t('dlg.common.close') }); continue; }
       const id = typeof o === 'string' ? o : o.id;
@@ -2534,6 +2550,28 @@ export function createTowns(scene, field, roads, tier = {}, game = null) {
   function folkPick(id) {
     if (!talk) return null;
     const npc = talk.npc;
+    // M5 · the mission the keeper is standing in front of: open the journal on
+    // it, or take the finished work back into her hands
+    if (id === 'quest' && game && game.quests) {
+      const offer = game.quests.offerFor('town', npc.id);
+      if (!offer) return folkView();
+      if (offer.action === 'turnin') {
+        const res = game.quests.turnInSub(offer.id);
+        const q = offer.quest;
+        if (res && res.ok) {
+          talk.node = 'bye';
+          return {
+            node: 'done', speaker: t(npc.name), title: t(npc.title),
+            text: t(`sub.${q.id}.done`), face: npc.key, talks: saveData.met[npc.talk] || 1,
+            options: [{ id: 'close', label: t('dlg.common.close') }],
+          };
+        }
+        return folkView();
+      }
+      folkEnd();
+      if (game.openQuestAt) game.openQuestAt(offer.id);
+      return null;
+    }
     const table = FOLK_NODES[npc.talk];
     const node = table[talk.node];
     if (!node) { talk = null; return null; }

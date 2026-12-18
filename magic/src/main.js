@@ -28,6 +28,8 @@ import { Cinematic } from './cinematic.js';
 import { ShadowCascades } from './shadow.js';
 import { Atmosphere, patchScene } from './atmos.js';
 import { Quests } from './quests.js';
+import { createQuestProps } from './questprops.js';
+import { SUB_BY_ID } from './questdata.js';
 import { WindAltar } from './windaltar.js';
 import { initI18n, t, onLocale, setLocale, getLocale } from './i18n.js';
 import { TitleScreen, TITLE_NIGHT } from './title.js';
@@ -570,6 +572,14 @@ class Game {
     await nextFrame();
     this.map = new WorldMap(field, this.roads, this.landmarks, this.ui);
     this.map.setQuests(this.quests);
+    // M5 · the side missions in the world: their givers, their boards, the things
+    // to pick up and the places where something has to be done
+    try {
+      this.questprops = createQuestProps(this.scene, this.field, this.tier, this, this.quests);
+    } catch (err) {
+      console.warn('quest props unavailable', err);
+      this.questprops = null;
+    }
     this.cinematic = new Cinematic(this.ui, this.map, this);
     this.ui.onMapClosed = () => {};
     // the guests who come up to see the homestead once a roof stands on it
@@ -817,6 +827,14 @@ class Game {
     ui.relicMats = () => this.materials;
     // the materials page opens on the bag as it stands now
     ui.onQuestsOpen = () => { this.refreshBag(); if (this.companions) this.companions.syncHud(); };
+    // M5 · the journal's buttons: take a mission on, pin it to the tracker, eat
+    ui.onQuestAccept = (id) => { this.quests.acceptSub(id); };
+    ui.onQuestTrack = (id) => {
+      this.quests.trackSub(id);
+      this.ui.renderQuests(this.quests.snapshot());
+    };
+    ui.onQuestTurnIn = (id) => { this.quests.turnInSub(id); };
+    ui.onItemUse = (id) => this.useQuestItem(id);
     ui.onCompanionAction = (id, act) => this.companionAction(id, act);
     ui.onCompanionStance = (id, st) => { if (this.companions) this.companions.setStance(id, st); };
     // 지령: a row of the bar, a tile of the phone strip or a slice of the wheel
@@ -1187,8 +1205,91 @@ class Game {
       this.ui.hint(t('quest.objectiveDone', { name: t(o.key) }), 3400);
     });
     q.on('complete', () => this.playGlideUnlock());
+    // ---- M5 · the side missions: accepted, each step, ready, finished, and the
+    // chapters opening one after the other
+    q.onGrant = (grant, quest) => this.grantQuest(grant, quest);
+    q.onTake = (mat, n) => this.takeQuestMat(mat, n);
+    q.on('subaccept', ({ id, quest }) => {
+      this.ui.showToast(t('quest.acceptedTitle'), t('quest.acceptedSub', { name: t(quest.titleKey) }), 3400);
+      sfx.chime(0.7);
+      this.refreshBag();
+      void id;
+    });
+    q.on('substep', ({ quest, objective, count, total, done }) => {
+      const icon = objective.icon || '';
+      const name = icon ? t(`qitem.${icon}.name`) : t(objective.key);
+      if (done) {
+        this.ui.showToast(t('quest.stepDone', { name: t(objective.key) }), `${count}/${total}`, 2600);
+        sfx.chime(0.85);
+      } else {
+        this.ui.hint(`${name} ${count}/${total}`, 1800);
+        sfx.chime(0.4);
+      }
+      void quest;
+    });
+    q.on('subready', ({ quest }) => {
+      this.ui.showToast(t('quest.readyToast', { name: t(quest.titleKey) }), t('quest.giverHint', { name: t(quest.giver.nameKey) }), 4200);
+      sfx.chime(1.0);
+    });
+    q.on('chapter', ({ chapter, opened, done }) => {
+      if (opened) {
+        this.ui.showToast(t('quest.chapterOpen', { name: t('chapter.2.title') }), t('chapter.2.summary'), 5200);
+        sfx.chime(1.1);
+      } else if (done && chapter === 2) {
+        this.ui.showToast(t('quest.chapterDone', { name: t('chapter.2.title') }), t('chapter.3.title'), 5200);
+        sfx.chime(1.2);
+      }
+    });
+    q.on('goal', ({ key }) => {
+      this.ui.showToast(t('quest.stepDone', { name: t(key) }), t('chapter.2.title'), 3000);
+      sfx.chime(0.9);
+    });
     this.altar.setReady(q.readyForTrial || q.done);
     this._prevReady = q.readyForTrial;
+    this.refreshQuestMods();
+  }
+
+  // a finished mission's pay: silver into the purse, materials into the bag, and
+  // the gothic toast that says what came of it
+  grantQuest(grant, quest) {
+    const parts = [];
+    if (grant.coins) {
+      this.coins += grant.coins;
+      this.shards = this.shards || 0;
+      if (this.ui.setPurse) this.ui.setPurse(this.coins, this.shards);
+      parts.push(t('quest.rewardCoins', { n: grant.coins }));
+    }
+    if (grant.mats) {
+      for (const k of Object.keys(grant.mats)) {
+        this.materials[k] = (this.materials[k] || 0) + grant.mats[k];
+        parts.push(`${t(`mat.${k}.name`)} +${grant.mats[k]}`);
+      }
+    }
+    if (grant.items) {
+      for (const k of Object.keys(grant.items)) parts.push(`${t(`qitem.${k}.name`)} ×${grant.items[k]}`);
+    }
+    this.refreshBag();
+    this.ui.showToast(t('quest.subDoneTitle'),
+      t('quest.subDoneSub', { name: t(quest.titleKey), reward: parts.join(' · ') }), 5600);
+    sfx.chime(1.15);
+    if (this.player) this.spark(this.player.pos.x, this.player.pos.y + 1.2, this.player.pos.z, 14, 1.1);
+    this.refreshQuestMods();
+    if (this.questprops) this.questprops.refresh();
+  }
+
+  // a step that eats a carried load (the charcoal burner's six armfuls)
+  takeQuestMat(mat, n) {
+    this.materials[mat] = Math.max(0, (this.materials[mat] || 0) - n);
+    this.refreshBag();
+    this.ui.hint(t('quest.take.mat', { name: t(`mat.${mat}.name`), n }), 2600);
+  }
+
+  // the mission perks folded in with the towns' boons and the homestead's pieces
+  refreshQuestMods() {
+    const p = (this.quests && this.quests.perks) || {};
+    this.questMod = { speed: p.speed || 1, guard: p.guard || 1, fireCd: p.fireCd || 1, night: !!p.night };
+    if (this.player) this.player.questSpeed = this.questMod.speed;
+    this.applyBuildingMods(0);
   }
 
   onQuestChange(snap) {
@@ -1219,6 +1320,66 @@ class Game {
     this.ui.hint(t('quest.trialSealed'), 4800);
   }
 
+  // ------------------------------------------------------- M5 · the side missions
+  // one line for the giver, the thing on the ground and the place to stand
+  questPrompt(qp) {
+    if (!qp) return null;
+    if (qp.kind === 'giver') {
+      const g = qp.giver;
+      const name = t(g.nameKey);
+      if (qp.mode === 'offer') return { text: t('quest.prop.read', { name }), button: t('quest.button.read'), buttonKey: 'quest.button.read' };
+      if (qp.mode === 'turnin') return { text: t('quest.prop.report', { name }), button: t('quest.button.report'), buttonKey: 'quest.button.report' };
+      return { text: t('quest.prop.talk', { name }), button: t('touch.talk'), buttonKey: 'touch.talk' };
+    }
+    if (qp.kind === 'item') {
+      const icon = qp.prop.icon || '';
+      const name = icon ? t(`qitem.${icon}.name`) : t('quest.itemFallback');
+      return { text: t('quest.prop.take', { name }), button: t('quest.button.take'), buttonKey: 'quest.button.take' };
+    }
+    const icon = qp.prop.icon || '';
+    return { text: t('quest.prop.act', { name: t(`qact.${icon}`) }), button: t('quest.button.do'), buttonKey: 'quest.button.do' };
+  }
+
+  pressQuestProp(qp) {
+    if (!qp) return;
+    if (qp.kind === 'giver') { this.startQuestGiver(qp.giver); return; }
+    const res = this.questprops.use(qp.prop);
+    if (!res) return;
+    if (!res.ok) {
+      if (res.reason === 'blocked' && res.need) {
+        this.ui.hint(t('quest.blocked', { name: t(res.need.key) }), 3200);
+      } else if (res.reason === 'done') {
+        this.ui.hint(t('quest.stepDone', { name: t(res.objective ? res.objective.key : 'quest.objective') }), 2000);
+      }
+      return;
+    }
+    const p = qp.prop;
+    this.spark(p.x, p.y + 0.8, p.z, 12, 0.9);
+    if (this.player) this.hitstop = Math.max(this.hitstop, 0.03);
+  }
+
+  // the words of a giver standing at his own landmark (or the board he left)
+  startQuestGiver(giver) {
+    if (!this.questprops || !giver) return;
+    const first = this.questprops.view(giver.id, 'start');
+    if (!first) return;
+    this._qPick = (opt) => {
+      const next = this.questprops.pick(giver.id, opt);
+      if (!next) { this.ui.closeDialog(); return; }
+      this.ui.showDialog(next, this._qPick);
+    };
+    this.ui.showDialog(first, this._qPick);
+  }
+
+  // the journal opened on one mission: from a villager's own talk window
+  openQuestAt(id) {
+    if (!this.ui || !SUB_BY_ID[id]) return false;
+    this.ui.questTab = 'sub';
+    this.ui.questSel = id;
+    this.ui.openQuests();
+    return true;
+  }
+
   // ---------------------------------------------------------- the fight
   // the keeper is struck: the world stops for a breath, the edge of the screen
   // runs red, and the health he keeps is spent
@@ -1228,6 +1389,8 @@ class Game {
     // shards' armour all blunt the blow — and under 방벽 the shield wall takes a
     // third of it on the party's own bodies
     const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1)
+      * ((this.questMod && this.questMod.guard) || 1)
+      * (this.kimchiUntil && this.time < this.kimchiUntil ? 0.88 : 1)
       * (this.companions ? this.companions.playerGuard() : 1);
     let taken = dmg * guard;
     // M4 · Chorong's shield drinks the blow before it lands
@@ -1291,14 +1454,19 @@ class Game {
   // forge pieces, the rune circle's aura while he stands inside it, and the
   // life that comes back there. The towns' own boons still run underneath.
   applyBuildingMods(dt = 0) {
-    if (!this.buildings) return;
-    const bm = this.buildings.mod(this.player ? this.player.pos : null);
+    const bm = this.buildings
+      ? this.buildings.mod(this.player ? this.player.pos : null)
+      : { fireCd: 1, speed: 1, guard: 1, fire: 1, arrow: 1, regen: 0, maxhp: 0, meteorCd: 1 };
     this.bldMod = bm;
     const tm = this.boonMod || {};
-    this.fireCdScale = (tm.fireCd === undefined ? 1 : tm.fireCd) * bm.fireCd;
+    const qm = this.questMod || {};
+    this.fireCdScale = (tm.fireCd === undefined ? 1 : tm.fireCd) * bm.fireCd * (qm.fireCd || 1);
     if (this.bandits) this.bandits.dmgScale = (tm.fire === undefined ? 1 : tm.fire) * bm.fire;
     if (this.bow) this.bow.extraSpeed = (tm.arrow === undefined ? 1 : tm.arrow) * bm.arrow;
-    if (this.player) this.player.boonSpeed = (tm.speed === undefined ? 1 : tm.speed) * bm.speed;
+    if (this.player) {
+      this.player.boonSpeed = (tm.speed === undefined ? 1 : tm.speed) * bm.speed;
+      this.player.questSpeed = qm.speed || 1;
+    }
     if (bm.regen > 0 && this.player && !this.playerDown && this.hp < this.hpMax) {
       this.hp = Math.min(this.hpMax, this.hp + bm.regen * dt);
       if (this.ui) this.ui.setHp(this.hp, this.hpMax);
@@ -1548,6 +1716,25 @@ class Game {
     if (this.ui && this.ui.setMaterials) {
       this.ui.setMaterials({ ...this.materials, coins: this.coins, shards: this.shards });
     }
+    if (this.ui && this.quests) this.ui.questSnap = this.quests.snapshot();
+  }
+
+  // a mission's own goods: the grandmother's winter kimchi comes out of the bag
+  useQuestItem(kind) {
+    if (!this.quests) return null;
+    const res = this.quests.useItem(kind);
+    if (!res) { this.ui.hint(t('quest.kimchi.none'), 2400); return null; }
+    if (kind !== 'kimchi') return res;
+    const before = this.hp;
+    this.hp = Math.min(this.hpMax, this.hp + 40);
+    this.kimchiUntil = this.time + 180;
+    if (this.ui.setHp) this.ui.setHp(this.hp, this.hpMax);
+    const healed = Math.round(this.hp - before);
+    this.ui.showToast(t('qitem.kimchi.name'),
+      healed > 0 ? t('quest.kimchi.eat', { hp: healed }) : t('quest.kimchi.full'), 3600);
+    sfx.chime(0.9);
+    this.refreshBag();
+    return { ...res, healed };
   }
 
   onCaveEnter() {
@@ -1731,6 +1918,21 @@ class Game {
       if (this.npc) this.npc.suppressPrompt = true;
       return;
     }
+    // M5 · a side mission's giver, the things to pick up and the places where
+    // something has to be done sit next to the buildings on the prompt line
+    const qp = this.started && this.questprops && !(this.buildings && this.buildings.placing)
+      ? this.questprops.nearest(this.player.pos, 3.6) : null;
+    this._qpNear = qp;
+    if (qp && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      const pr = this.questPrompt(qp);
+      if (pr) {
+        this.ui.showPrompt(pr.text, pr.button);
+        if (this.ui.setTalkLabel) this.ui.setTalkLabel(pr.buttonKey || 'touch.talk');
+        if (this.npc) this.npc.suppressPrompt = true;
+        return;
+      }
+    }
     const rune = this.altar ? this.altar.nearestRune(this.player.pos, 3.8) : null;
     const npcNear = this.npc
       ? Math.hypot(this.player.pos.x - this.npc.pos.x, this.player.pos.z - this.npc.pos.z) < this.npc.talkRadius
@@ -1806,6 +2008,11 @@ class Game {
     if (this.towns) {
       const tn = this.towns.nearestNpc(this.player.pos, 3.4);
       if (tn) { this.townInteract(tn); return; }
+    }
+    // M5 · a mission giver, a parcel on the ground or a place to stand
+    if (this.questprops && this.started) {
+      const qp = this.questprops.nearest(this.player.pos, 3.6);
+      if (qp) { this.pressQuestProp(qp); return; }
     }
     // a guest standing in the estate yard
     if (this.visitors && this.started) {
@@ -2176,7 +2383,24 @@ class Game {
     if (this.post) this.post.exposure = 1.12 + (this.sky.nightMix || 0) * 0.55;
     if (this.scatter && this.scatter.update) this.scatter.update(this.camera, this.tier);
     // chapter one only begins to count once the prologue has handed over
-    if (this.quests && !(this.prologue && this.prologue.running)) this.quests.update(dt, this.player);
+    if (this.quests && !(this.prologue && this.prologue.running)) {
+      this.quests.update(dt, this.player, { materials: this.materials, bandits: this.bandits });
+    }
+    // M5 · the mission props, their givers and the places to stand
+    if (this.questprops) {
+      const qLive = !paused && !this.playerDown && !(this.cinematic && this.cinematic.active) && !this.cinematicLock;
+      this.questprops.update(dt, this.player.pos, this.sky.nightMix || 0, qLive);
+    }
+    // a finished mission's lantern: it follows him after dark
+    if (this.questMod && this.questMod.night) {
+      if (!this.questLamp) {
+        this.questLamp = new THREE.PointLight(0xffc070, 0, 16, 2);
+        this.scene.add(this.questLamp);
+      }
+      const nm = this.sky.nightMix || 0;
+      this.questLamp.position.set(this.player.pos.x, this.player.pos.y + 1.9, this.player.pos.z);
+      this.questLamp.intensity = (0.2 + nm * 2.4) * (0.92 + Math.sin(this.time * 5.3) * 0.08);
+    } else if (this.questLamp) this.questLamp.intensity = 0;
     if (this.altar) this.altar.update(dt, this.player.pos);
     if (this.palace) this.palace.update(dt, { time: this.time, lookAt: this.player.pos, lightScale: this.prologue && this.prologue.running ? 0.9 : 1 });
     if (this.village) this.village.update(dt, { time: this.time });
@@ -2821,6 +3045,87 @@ window.__magic = {
     }
   },
   questOpen: (tab) => { if (tab) game.ui.questTab = tab; game.ui.openQuests(); },
+  // ---- M5 · the side missions: states, the props in the world, and the presses
+  questBook: () => (game.quests ? game.quests.snapshot() : null),
+  questSubs: () => (game.quests ? game.quests.snapshot().subs : []),
+  questSub: (id) => {
+    const all = game.quests ? game.quests.snapshot().subs : [];
+    return all.find((s) => s.id === id) || null;
+  },
+  questAccept: (id) => game.quests.acceptSub(id),
+  questTurnIn: (id) => game.quests.turnInSub(id),
+  questTrack: (id) => game.quests.trackSub(id),
+  questProps: () => (game.questprops ? game.questprops.snapshot() : null),
+  questPropAt: (questId, objId, i = 0) => {
+    const s = game.questprops && game.questprops.snapshot();
+    if (!s) return null;
+    return s.props.find((p) => p.quest === questId && p.obj === objId && p.index === i) || null;
+  },
+  // stand on a prop of a mission and press E, exactly as a player would
+  questStand: (questId, objId, i = 0, off = 1.2) => {
+    const s = game.questprops && game.questprops.snapshot();
+    const p = s && s.props.find((x) => x.quest === questId && x.obj === objId && x.index === i);
+    if (!p) return null;
+    window.__magic.teleport(p.x + off, p.z);
+    return p;
+  },
+  questPress: () => {
+    const before = game.quests.snapshot().subs;
+    game.interact();
+    const pr = document.getElementById('prompt');
+    return {
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      subs: game.quests.snapshot().subs,
+      before: before.map((s) => ({ id: s.id, state: s.state })),
+    };
+  },
+  questGiverAt: (id) => {
+    const s = game.questprops && game.questprops.snapshot();
+    if (!s) return null;
+    const g = s.givers.find((x) => x.id === id);
+    if (!g) return null;
+    window.__magic.teleport(g.x + 1.4, g.z);
+    return g;
+  },
+  questTalk: (id) => {
+    const g = game.questprops && game.questprops.giverById.get(id);
+    if (!g) return null;
+    game.startQuestGiver(g);
+    return window.__magic.questDlg();
+  },
+  questDlg: () => {
+    const el = document.getElementById('dialog');
+    const opts = [...document.querySelectorAll('#dlgOpts button')].map((b) => ({ id: b.dataset.id, label: b.textContent }));
+    return { open: el ? !el.classList.contains('hidden') : false, say: (document.getElementById('dlgSay') || {}).textContent || '', opts };
+  },
+  questPick: (opt) => {
+    if (game._qPick) game._qPick(opt);
+    return window.__magic.questDlg();
+  },
+  questUseItem: (k) => game.useQuestItem(k),
+  questBag: () => (game.quests ? { ...game.quests.bag } : null),
+  questPerks: () => (game.quests ? { ...game.quests.perks } : null),
+  questGuard: () => ({ guard: (game.questMod && game.questMod.guard) || 1, kimchi: !!(game.kimchiUntil && game.time < game.kimchiUntil) }),
+  // finish chapter one and hand the side missions over without playing the altar
+  questOpenSubs: () => {
+    if (!game.quests) return null;
+    if (!game.quests.done) {
+      game.quests.objectives = { talk: 1, lake: 1, fire: 1, altar: 3 };
+      game.quests.checkComplete();
+    }
+    return game.quests.snapshot();
+  },
+  questResetSubs: () => {
+    if (!game.quests) return null;
+    game.quests.subs = {}; game.quests.bag = {}; game.quests.track = 'main';
+    game.quests.ch2 = { state: game.quests.done ? 'active' : 'locked', o: { seals: 0, grove: 0, village: 0 } };
+    game.quests.perks = { speed: 1, guard: 1, fireCd: 1, night: false };
+    game.quests.save();
+    game.refreshQuestMods();
+    if (game.questprops) game.questprops.refresh();
+    game.ui.renderQuests(game.quests.snapshot());
+    return game.quests.snapshot();
+  },
   // ------------------------------------------------ the beasts and the gems
   beasts: () => (game.beasts ? game.beasts.snapshot() : null),
   beastAt: (id) => {

@@ -632,6 +632,37 @@
   #tracker .o{font-size:11.5px;line-height:1.55;color:#b3a696;}
   #tracker .o b{color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;}
   #tracker .o.done{color:#8d8172;}
+  #tracker .g{margin:0 0 5px;font-size:10px;letter-spacing:.08em;color:#8b7f6c;}
+  #tracker .g.hidden{display:none;}
+
+  /* ---- the journal's grouped list and its buttons (M5 side missions) */
+  .qGroup{display:flex;align-items:center;gap:8px;padding:10px 12px 5px;font-size:9.5px;letter-spacing:.2em;color:#8d8172;}
+  .qGroup span{flex:1;}
+  .qGroup b{font-size:10px;color:#b19a74;font-variant-numeric:tabular-nums;}
+  .qGroup.active span{color:#e0b878;}
+  .qGroup.avail span{color:#c9a35c;}
+  .qGroup.done span{color:#7f9c86;}
+  .qItem.tracked{border-left-color:rgba(240,210,150,.85);}
+  .qItem.tracked .ti{color:#f4e3bd;}
+  .qItem.ready{border-left-color:rgba(143,214,160,.8);}
+  .qItem .ti i{font-style:normal;font-size:10px;color:#b19a74;letter-spacing:.06em;}
+  .qItem .tk{margin-left:6px;color:var(--gold-bright);letter-spacing:.1em;}
+  .qDetail .story{margin:10px 0 4px;padding-left:10px;border-left:2px solid rgba(201,163,92,.28);
+    font-size:12px;line-height:1.85;color:#a99a84;font-style:italic;}
+  .qDetail .giver .sep{opacity:.5;}
+  .qAct{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .qBtn{padding:7px 15px;background:rgba(201,163,92,.10);border:1px solid rgba(201,163,92,.42);
+    color:#f0dcb2;font-family:inherit;font-size:11.5px;letter-spacing:.1em;cursor:pointer;}
+  .qBtn:hover{background:rgba(201,163,92,.2);}
+  .qBtn.on{border-color:rgba(240,210,150,.8);color:#f7e9c4;background:rgba(201,163,92,.2);}
+  .qBtn.accept{border-color:rgba(240,196,110,.7);color:#ffe6b6;background:rgba(201,163,92,.18);}
+  .qBtn.use{margin-top:6px;padding:4px 10px;font-size:10.5px;}
+  .qNote{margin-top:8px;font-size:11px;line-height:1.7;color:#8d8172;}
+  .qNote.ready{color:#9fd6a6;}
+  .qRewards .qReward .coins{color:#e2c68e;}
+  .qState.ready{color:#9fd6a6;border-color:rgba(143,214,160,.4);}
+  .qState.on{color:#e2c68e;}
+  .qState.avail{color:#c9a35c;}
 
   /* prologue stage panel: the four lessons, on the right of the HUD */
   #stageBox{position:absolute;right:calc(18px + var(--sr));top:41%;width:246px;padding:9px 12px;
@@ -1044,6 +1075,7 @@
   <div id="tracker" class="hidden">
     <div class="k">주 미션</div>
     <div class="t"></div>
+    <div class="g hidden"></div>
     <div class="o"></div>
   </div>
   <div id="stageBox" class="hidden">
