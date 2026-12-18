@@ -50,16 +50,55 @@ export const TRUST_SHOP = 3;
 const STORE = 'aetheria.companions';
 
 // ---------------------------------------------------------------- commands
-// The hook the next milestone (지령 시스템) plugs into. `free` is the default:
-// no order given. The rest already carry working modifiers so a command set now
-// is felt at once; the UI and the per-command flavour come with the next task.
+// 지령 — the five orders the keeper gives the party, plus free action.
+//
+// Each order is a maintained stance with its own numbers, its own sustained
+// duration and its own cooldown, which begins when the order ends. On top of
+// that one shared switch cooldown (SWITCH_CD) keeps the party from being spun
+// from one order into another every frame. `free` never cools down.
+//
+//   assault  the line breaks forward: ×1.35 damage, ×0.68 attack interval, the
+//            formation moves AHEAD of the keeper — and enemy bolts knock the
+//            charging bodies about (stagger), which is the price of the charge.
+//   bulwark  close escort inside 1.8 m: the keeper takes ×0.70 damage, the gang
+//            is taunted onto the shield wall, Chorong's shield comes quicker.
+//   focus    one marked enemy: companions only strike that body, +25% on it.
+//   retreat  weapons down, the party falls back behind the keeper, +35% pace
+//            and the keeper's life mends while they withdraw.
+//   support  the casters' trade at full speed: ×0.58 cooldowns, +35% healing,
+//            +35% spell reach, and the keeper's own fire comes 15% sooner.
+export const SWITCH_CD = 3.0;
+export const COMMAND_IDS = ['free', 'assault', 'bulwark', 'focus', 'retreat', 'support'];
 export const COMMANDS = {
-  free: { id: 'free', damage: 1.0, cooldown: 1.0, heal: 1.0, guard: 1.0 },
-  assault: { id: 'assault', damage: 1.35, cooldown: 0.82, heal: 1.0, guard: 1.0 },
-  focus: { id: 'focus', damage: 1.18, cooldown: 1.0, heal: 1.0, guard: 1.0 },
-  bulwark: { id: 'bulwark', damage: 0.72, cooldown: 1.15, heal: 1.2, guard: 0.85 },
-  retreat: { id: 'retreat', damage: 0.5, cooldown: 1.2, heal: 1.5, guard: 1.0 },
-  support: { id: 'support', damage: 0.9, cooldown: 1.0, heal: 1.5, guard: 1.0 },
+  free: {
+    id: 'free', icon: '✦', hex: '#d8c9ae', color: 0xd8c9ae, ring: 0xc9a35c, form: 'shoulder',
+    dur: 0, cd: 0, damage: 1.0, cooldown: 1.0, heal: 1.0, guard: 1.0, speed: 1.0, range: 1.0, fire: 1.0,
+  },
+  assault: {
+    id: 'assault', icon: '⚔', hex: '#ff8a3c', color: 0xff8a3c, ring: 0xff6a24, form: 'vanguard',
+    dur: 18, cd: 14, damage: 1.35, cooldown: 0.68, heal: 0.9, guard: 1.0, speed: 1.12, range: 1.0, fire: 1.0,
+    detect: 1.3, stagger: 0.85,
+  },
+  bulwark: {
+    id: 'bulwark', icon: '🛡', hex: '#8fc2ff', color: 0x8fc2ff, ring: 0x8fc2ff, form: 'close',
+    dur: 22, cd: 12, damage: 0.78, cooldown: 1.12, heal: 1.2, guard: 1.0, speed: 0.94, range: 1.0, fire: 1.0,
+    taunt: 9.5, playerGuard: 0.70, shieldCd: 0.85,
+  },
+  focus: {
+    id: 'focus', icon: '◎', hex: '#ffd45a', color: 0xffd45a, ring: 0xffd45a, form: 'shoulder',
+    dur: 16, cd: 10, damage: 1.18, cooldown: 0.92, heal: 1.0, guard: 1.0, speed: 1.0, range: 1.15, fire: 1.0,
+    mark: 1.25,
+  },
+  retreat: {
+    id: 'retreat', icon: '↩', hex: '#8fd6a8', color: 0x8fd6a8, ring: 0x8fd6a8, form: 'rear',
+    dur: 10, cd: 18, damage: 0.0, cooldown: 1.0, heal: 1.5, guard: 1.0, speed: 1.35, range: 1.0, fire: 1.0,
+    regen: 2.6,
+  },
+  support: {
+    id: 'support', icon: '✧', hex: '#b58cff', color: 0xb58cff, ring: 0xb58cff, form: 'shoulder',
+    dur: 20, cd: 14, damage: 0.9, cooldown: 0.58, heal: 1.35, guard: 1.0, speed: 1.0, range: 1.35, fire: 0.85,
+    shieldCd: 0.58,
+  },
 };
 export const STANCES = ['auto', 'hold'];
 
@@ -264,6 +303,13 @@ export class Companions {
     this.shots = [];
     this.shield = { until: -1, absorb: 0, max: 0 };
     this.command = 'free';
+    this.cmd = { id: 'free', left: 0, cd: {}, switchLeft: 0, switchedAt: -99 };
+    this.focusTarget = null;
+    this.cmdFx = {};
+    this.focusMark = null;
+    this.cmdHudAt = -99;
+    this.commandStats = { switches: 0, byId: {}, expired: 0, refused: 0, staggers: 0, focused: 0 };
+    this.boltTick = 0;
     this.talk = null;
     this.time = 0;
     this.inCave = false;
@@ -280,6 +326,8 @@ export class Companions {
     this.matArrow = new THREE.MeshStandardMaterial({ color: 0x9a7d52, roughness: 0.8 });
 
     this.build();
+    this.buildCommandFx();
+    this.restoreCommand();
     this.applyPartyToWorld(true);
     this.syncHud();
   }
@@ -306,6 +354,14 @@ export class Companions {
   save() {
     this.data.lastAt = Date.now();
     if (!this.data.firstAt) this.data.firstAt = this.data.lastAt;
+    // the order the party is under rides along, with what is left of it
+    this.data.command = this.command;
+    this.data.commandLeft = +Math.max(0, this.cmd.left || 0).toFixed(2);
+    this.data.commandCds = {};
+    for (const id of COMMAND_IDS) this.data.commandCds[id] = +Math.max(0, this.cmd.cd[id] || 0).toFixed(2);
+    this.data.commandSwitch = +Math.max(0, this.cmd.switchLeft || 0).toFixed(2);
+    this.data.commandAt = Date.now();
+    this.data.stances = { ...(this.data.stances || {}) };
     try { localStorage.setItem(STORE, JSON.stringify(this.data)); } catch (e) { /* private mode */ }
   }
 
@@ -315,13 +371,386 @@ export class Companions {
   def(id) { return COMP_DEFS[id] || null; }
   name(id) { const d = COMP_DEFS[id]; return d ? t(d.nameKey) : id; }
   commandMods() { return COMMANDS[this.command] || COMMANDS.free; }
-  setCommand(cmd) { if (COMMANDS[cmd]) { this.command = cmd; this.syncHud(); return true; } return false; }
-  setStance(id, stance) {
+  setStance(id, stance, opts = {}) {
     const ent = this.ents[id];
     if (!ent || !STANCES.includes(stance)) return false;
     ent.stance = stance;
+    if (!this.data.stances) this.data.stances = {};
+    this.data.stances[id] = stance;
+    this.save();
+    if (!opts.silent && this.ui) {
+      this.ui.hint(t(`command.stance.${stance}.hint`, { name: this.name(id) }), 2600);
+      try { sfx.chime(stance === 'hold' ? 0.4 : 0.52); } catch (e) { /* ignore */ }
+    }
     this.syncHud();
     return true;
+  }
+
+  // ---------------------------------------------------------------- 지령
+  commandDef(id) { return COMMANDS[id] || COMMANDS.free; }
+  commandMods() { return COMMANDS[this.command] || COMMANDS.free; }
+  hasParty() { return this.data.party.length > 0; }
+  commandLeft() { return this.command === 'free' ? 0 : Math.max(0, this.cmd.left || 0); }
+  commandCdLeft(id) { return Math.max(0, this.cmd.cd[id] || 0); }
+  /** the keeper's own guard while the wall holds (방벽) */
+  playerGuard() { const d = this.commandMods(); return d.playerGuard || 1; }
+  /** the keeper's own spell reuse while the casters work (마법 지원) */
+  fireScale() { const d = this.commandMods(); return d.fire || 1; }
+
+  // the saved order comes back after a reload, with the time it has left
+  restoreCommand() {
+    const d = this.data || {};
+    const id = COMMANDS[d.command] ? d.command : 'free';
+    const age = d.commandAt ? Math.max(0, (Date.now() - d.commandAt) / 1000) : 0;
+    for (const k of COMMAND_IDS) {
+      const left = Math.max(0, (Number((d.commandCds || {})[k]) || 0) - age);
+      if (left > 0.05) this.cmd.cd[k] = left;
+    }
+    this.cmd.switchLeft = Math.max(0, (Number(d.commandSwitch) || 0) - age);
+    if (id !== 'free') {
+      const left = Math.max(0, (Number(d.commandLeft) || 0) - age);
+      if (left > 0.05) {
+        this.command = id;
+        this.cmd.id = id;
+        this.cmd.left = left;
+      } else {
+        this.command = 'free';
+        if (COMMANDS[id]) this.cmd.cd[id] = Math.max(this.cmd.cd[id] || 0, COMMANDS[id].cd - age);
+      }
+    }
+    this.cmd.id = this.command;
+  }
+
+  setCommand(id, opts = {}) {
+    const def = COMMANDS[id];
+    if (!def) return { ok: false, reason: 'none' };
+    if (!this.hasParty()) return this.refuse('noParty', opts);
+    if (id === this.command) {
+      if (this.ui && !opts.silent) this.ui.hint(t('command.toast.again', { name: t(`command.${id}.name`) }), 1800);
+      return { ok: false, reason: 'same', command: this.command };
+    }
+    if (!opts.force && this.cmdLive === false) return this.refuse('locked', opts);
+    const sw = this.cmd.switchLeft || 0;
+    if (sw > 0 && !opts.force) return this.refuse('switch', { left: sw, silent: opts.silent });
+    const cd = this.cmd.cd[id] || 0;
+    if (cd > 0 && !opts.force) return this.refuse('cd', { id, left: cd, silent: opts.silent });
+    const prev = this.command;
+    if (prev !== 'free' && COMMANDS[prev]) this.cmd.cd[prev] = COMMANDS[prev].cd;
+    this.command = id;
+    this.cmd.id = id;
+    this.cmd.left = def.dur || 0;
+    this.cmd.switchLeft = SWITCH_CD;
+    this.cmd.switchedAt = this.game.time || 0;
+    this.focusTarget = null;
+    this.commandStats.switches++;
+    this.commandStats.byId[id] = (this.commandStats.byId[id] || 0) + 1;
+    if (id === 'focus') { this.pickFocus(); this.commandStats.focused++; }
+    this.applyCommandFx(id);
+    this.save();
+    this.syncHud();
+    if (this.ui && !opts.silent) {
+      this.ui.showToast(t('command.toast.title', { name: t(`command.${id}.name`) }), t(`command.${id}.desc`), 3600);
+    }
+    return { ok: true, command: id, prev, left: +this.cmd.left.toFixed(1), cd: this.cmd.cd[id] || 0 };
+  }
+
+  /** the order has run its course and the party falls back on its own judgement */
+  expireCommand() {
+    const prev = this.command;
+    if (prev === 'free') return;
+    this.command = 'free';
+    this.cmd.id = 'free';
+    this.cmd.left = 0;
+    this.cmd.cd[prev] = COMMANDS[prev] ? COMMANDS[prev].cd : 0;
+    this.focusTarget = null;
+    this.commandStats.expired++;
+    this.applyCommandFx('free');
+    this.save();
+    this.syncHud();
+    if (this.ui) this.ui.hint(t('command.toast.expire', { name: t(`command.${prev}.name`) }), 3000);
+  }
+
+  refuse(reason, opts = {}) {
+    this.commandStats.refused++;
+    const ui = this.ui;
+    if (ui && !opts.silent) {
+      let msg = t('command.toast.locked');
+      if (reason === 'noParty') msg = t('command.toast.noParty');
+      else if (reason === 'switch') msg = t('command.toast.switch', { s: Math.ceil(opts.left || 0) });
+      else if (reason === 'cd') msg = t('command.toast.cooling', { name: t(`command.${opts.id}.name`), s: Math.ceil(opts.left || 0) });
+      ui.hint(msg, 2300);
+      try { sfx.alert(); } catch (e) { /* ignore */ }
+    }
+    return { ok: false, reason, ...opts, silent: undefined };
+  }
+
+  // ---------------------------------------------------------------- 지령 연출
+  buildCommandFx() {
+    const ringMat = (hex, additive) => new THREE.MeshBasicMaterial({
+      color: hex, transparent: true, opacity: 0, depthWrite: false, depthTest: false,
+      side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    for (const id of COMPANION_IDS) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const arcs = new THREE.Group();
+      const arcMat = ringMat(0xc9a35c, false);
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.80, 1.00, 20, 1, i * (Math.PI * 2 / 3), 1.02), arcMat);
+        m.rotation.x = -Math.PI / 2;
+        arcs.add(m);
+      }
+      const outer = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.19, 52), ringMat(0xc9a35c, true));
+      outer.rotation.x = -Math.PI / 2;
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.62, 30), ringMat(0xc9a35c, true));
+      halo.rotation.x = -Math.PI / 2; halo.position.y = 0.03;
+      grp.add(arcs, outer, halo);
+      grp.renderOrder = 4;
+      arcs.renderOrder = 4;
+      this.scene.add(grp);
+      this.cmdFx[id] = { grp, arcs, arcMat, outerMat: outer.material, haloMat: halo.material, burst: 0, on: false };
+    }
+  }
+
+  applyCommandFx(id) {
+    const def = COMMANDS[id] || COMMANDS.free;
+    const on = id !== 'free';
+    for (const cid of COMPANION_IDS) {
+      const fx = this.cmdFx[cid];
+      if (!fx) continue;
+      fx.arcMat.color.setHex(def.ring);
+      fx.outerMat.color.setHex(def.ring);
+      fx.haloMat.color.setHex(def.ring);
+      fx.on = on;
+      fx.burst = on ? 1 : 0.55;
+    }
+    if (!on) { if (this.focusMark) this.focusMark.visible = false; return; }
+    // stand the ring under each walking body at once: the first frame of the order
+    // already shows it, without waiting for the next update
+    for (const cid of this.data.party) {
+      const ent = this.ents[cid];
+      const fx = this.cmdFx[cid];
+      if (!ent || !fx) continue;
+      fx.grp.visible = true;
+      fx.grp.position.set(ent.x, ent.y + 0.08, ent.z);
+      fx.arcMat.opacity = 0.92;
+      fx.outerMat.opacity = 0.40;
+      fx.haloMat.opacity = 0.16;
+    }
+    const c = new THREE.Color(def.color);
+    for (const cid of this.data.party) {
+      const ent = this.ents[cid];
+      if (!ent) continue;
+      if (this.game.magic) {
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          this.game.magic.particles.spawn(
+            ent.x + Math.cos(a) * 0.8, ent.y + 0.15, ent.z + Math.sin(a) * 0.8,
+            Math.cos(a) * 1.5, 1.3 + Math.random() * 1.1, Math.sin(a) * 1.5,
+            c.r, c.g, c.b, 0.3, 0.72, -0.5, 1.3);
+        }
+      }
+      if (id === 'assault' && this.game.dust) this.game.dust(ent.x, ent.y + 0.2, ent.z, 3);
+    }
+    try { sfx.command(id); } catch (e) { /* ignore */ }
+  }
+
+  updateCommandFx(dt) {
+    const on = this.command !== 'free';
+    const tt = this.time;
+    for (const cid of COMPANION_IDS) {
+      const fx = this.cmdFx[cid];
+      const ent = this.ents[cid];
+      if (!fx || !ent) continue;
+      const show = on && this.active(cid) && ent.root.visible
+        && (!this.game.camera || Math.hypot(this.game.camera.position.x - ent.x, this.game.camera.position.z - ent.z) < 34);
+      fx.grp.visible = show;
+      if (!show) continue;
+      fx.grp.position.set(ent.x, ent.y + 0.08, ent.z);
+      fx.burst = Math.max(0, fx.burst - dt * 1.5);
+      const pulse = 0.5 + Math.sin(tt * 3.4 + ent.seed) * 0.5;
+      fx.arcMat.opacity = 0.62 + 0.3 * pulse + fx.burst * 0.3;
+      fx.outerMat.opacity = 0.16 + 0.22 * (1 - pulse) + fx.burst * 0.5;
+      fx.haloMat.opacity = 0.07 + 0.09 * pulse;
+      fx.arcs.rotation.y += dt * (this.command === 'bulwark' ? -0.9 : 1.5);
+      const s = 1 + pulse * 0.08 + fx.burst * 0.4;
+      fx.grp.scale.set(s, 1, s);
+    }
+  }
+
+  // ---------------------------------------------------------------- 집중 표적
+  /**
+   * The body the party is told to break: the one the keeper struck last (the
+   * gangs remember his fire), or else the most threatening of those engaged.
+   */
+  pickFocus() {
+    const g = this.game;
+    const b = g.bandits;
+    const p = this.player;
+    if (!b || !b.list || !p) { this.focusTarget = null; return null; }
+    let best = null, bd = Infinity;
+    const last = b.lastPlayerHitTarget;
+    if (last && !last.dead && (g.time - (b.lastPlayerHitAt || -99)) < 6) best = last;
+    if (!best) {
+      for (const x of b.list) {
+        if (x.dead) continue;
+        const d = Math.hypot(x.pos.x - p.pos.x, x.pos.z - p.pos.z);
+        if (d > 34) continue;
+        const engaged = x.state === 'alert' || x.state === 'chase' || x.state === 'attack' || x.state === 'aim';
+        const score = d - (engaged ? 12 : 0);
+        if (score < bd) { bd = score; best = x; }
+      }
+    }
+    this.focusTarget = best;
+    return best;
+  }
+
+  buildFocusMark() {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffd45a, transparent: true, opacity: 0.9, depthWrite: false,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 24), mat);
+    ring.rotation.x = Math.PI / 2;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 4), mat);
+    cone.position.y = 0.34; cone.rotation.x = Math.PI;
+    const cross = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 4, 1, Math.PI / 4, Math.PI * 2), mat);
+    cross.rotation.x = -Math.PI / 2; cross.position.y = 0.02;
+    grp.add(ring, cone, cross);
+    grp.visible = false;
+    this.scene.add(grp);
+    this.focusMark = grp;
+    this.focusMarkMat = mat;
+  }
+
+  updateFocus(dt) {
+    const g = this.game;
+    if (!this.focusMark) this.buildFocusMark();
+    let tgt = this.focusTarget;
+    if (!tgt || tgt.dead) {
+      tgt = this.pickFocus();
+      if (!tgt) {
+        this.focusMark.visible = false;
+        if (this.ui && (g.time - (this.focusHintAt || -99)) > 12) {
+          this.focusHintAt = g.time;
+          this.ui.hint(t('command.focus.none'), 2600);
+        }
+        return;
+      }
+    }
+    this.focusTarget = tgt;
+    this.focusMark.visible = true;
+    this.focusMark.position.set(tgt.pos.x, tgt.pos.y + 2.5 + Math.sin(g.time * 2.6) * 0.07, tgt.pos.z);
+    this.focusMark.rotation.y += dt * 1.7;
+    if (this.focusMarkMat) this.focusMarkMat.opacity = 0.62 + Math.sin(g.time * 5.2) * 0.28;
+  }
+
+  focusName() {
+    const b = this.focusTarget;
+    if (!b || b.dead) return '';
+    return t(b.nameKey) || '';
+  }
+
+  // ---------------------------------------------------------------- 지령의 결과
+  /** damage one companion's blow carries, with the order and the marked body folded in */
+  dmgFor(ent, b) {
+    let dmg = ent.def.dmg * (this.commandMods().damage || 1);
+    if (this.command === 'focus' && b && b === this.focusTarget && !b.dead) dmg *= COMMANDS.focus.mark;
+    return dmg;
+  }
+
+  /** 맹공: enemy bolts find the charging bodies instead of the keeper */
+  assaultBolts() {
+    const g = this.game;
+    const b = g.bandits;
+    if (!b || !b.boltPool) return;
+    for (const s of b.boltPool) {
+      if (!s.live) continue;
+      for (const cid of this.data.party) {
+        const ent = this.ents[cid];
+        if (!ent) continue;
+        const d = Math.hypot(s.pos.x - ent.x, s.pos.y - (ent.y + 1.05), s.pos.z - ent.z);
+        if (d > 0.8) continue;
+        s.live = false;
+        s.mesh.visible = false;
+        try { b.puff(s.pos); } catch (e) { /* ignore */ }
+        ent.stagger = Math.max(ent.stagger || 0, COMMANDS.assault.stagger);
+        ent.windup = 0; ent.castKind = null;
+        ent.cool = Math.max(ent.cool || 0, 0.45);
+        this.commandStats.staggers++;
+        if (g.magic) {
+          for (let i = 0; i < 8; i++) {
+            g.magic.particles.spawn(ent.x, ent.y + 1.2, ent.z,
+              (Math.random() - 0.5) * 2.4, 1.2 + Math.random(), (Math.random() - 0.5) * 2.4,
+              1.0, 0.42, 0.2, 0.26, 0.5, 0.8, 1.4);
+          }
+        }
+        if (this.ui && (g.time - (this.staggerHintAt || -99)) > 9) {
+          this.staggerHintAt = g.time;
+          this.ui.hint(t('command.assault.stagger', { name: this.name(cid) }), 2200);
+        }
+        break;
+      }
+    }
+  }
+
+  /** 방벽: the shield wall calls the gang onto itself */
+  bulwarkTaunt() {
+    const g = this.game;
+    const b = g.bandits;
+    if (!b) return;
+    const id = this.data.party.includes('soedol') ? 'soedol' : this.data.party[0];
+    const ent = this.ents[id];
+    if (!ent) return;
+    b.taunt = { x: ent.x, z: ent.z, r: COMMANDS.bulwark.taunt, until: g.time + 0.35, id };
+  }
+
+  /** 후퇴: the keeper's breath comes back while the line falls away */
+  retreatRegen(dt, def) {
+    const g = this.game, p = this.player;
+    if (!p || g.hp <= 0 || g.hp >= g.hpMax) return;
+    const before = g.hp;
+    g.hp = Math.min(g.hpMax, g.hp + (def.regen || 0) * dt);
+    this.stats.healed = +((this.stats.healed || 0) + (g.hp - before)).toFixed(1);
+    if (g.ui && g.ui.setHp) g.ui.setHp(g.hp, g.hpMax);
+  }
+
+  // ---------------------------------------------------------------- 지령 시계
+  updateCommand(dt, live) {
+    this.cmdLive = live;
+    this.cmd.switchLeft = Math.max(0, (this.cmd.switchLeft || 0) - dt);
+    for (const id of COMMAND_IDS) {
+      const v = this.cmd.cd[id] || 0;
+      if (v > 0) this.cmd.cd[id] = Math.max(0, v - dt);
+    }
+    if (this.command !== 'free') {
+      if (live) {
+        this.cmd.left -= dt;
+        if (this.cmd.left <= 0) this.expireCommand();
+      }
+    }
+    this.updateCommandFx(dt);
+    if (this.command === 'focus') this.updateFocus(dt);
+    else if (this.focusMark) this.focusMark.visible = false;
+    if (!live) return;
+    if (this.command === 'assault') this.assaultBolts();
+    if (this.command === 'bulwark') this.bulwarkTaunt();
+    const def = this.commandMods();
+    if (def.regen) this.retreatRegen(dt, def);
+  }
+
+  // ---------------------------------------------------------------- formation
+  /** where an order puts a companion around the keeper (fx = metres ahead) */
+  formOffset(id) {
+    const idx = Math.max(0, this.data.party.indexOf(id));
+    const side = idx <= 0 ? -1 : 1;
+    switch (this.command) {
+      case 'assault': return { fx: 1.35, side: side * 1.95, run: true };
+      case 'bulwark': return { fx: -1.15, side: side * 0.90, run: false };
+      case 'retreat': return { fx: -3.45, side: side * 1.20, run: true };
+      default: return { fx: -2.35, side: side * 1.55, run: false };
+    }
   }
 
   // ---------------------------------------------------------------- rigs
@@ -358,7 +787,9 @@ export class Companions {
         homeX, homeZ, homeY: y, homeYaw: townNpc ? (townNpc.facing || 0) : Math.atan2(58 - homeX, 120 - homeZ),
         x: homeX, z: homeZ, y, yaw: townNpc ? (townNpc.facing || 0) : 0,
         phase: 0, seed: Math.random() * 10, cool: 0, windup: 0, windupMax: 1, castKind: null,
-        target: null, targetAtCast: null, lastMove: 0, stuckT: 0, stance: 'auto',
+        target: null, targetAtCast: null, lastMove: 0, stuckT: 0,
+        stance: (this.data.stances && this.data.stances[id]) || 'auto',
+        stagger: 0,
         state: 'wait', healCool: 2.5, shieldCool: 4, ai: { state: 'wait', command: 'free', targetIdx: -1 },
       };
       if (!hostNpc) {
@@ -590,13 +1021,12 @@ export class Companions {
     const ent = this.ents[id];
     const p = this.player;
     if (!ent || !p) return;
-    const idx = Math.max(0, this.data.party.indexOf(id));
-    const side = idx <= 0 ? -1 : 1;
+    const off = this.formOffset(id);
     const pyaw = p.yaw || 0;
     const fx = Math.sin(pyaw), fz = Math.cos(pyaw);
     const rx = Math.cos(pyaw), rz = -Math.sin(pyaw);
-    let x = p.pos.x - fx * 1.9 + rx * side * 1.45;
-    let z = p.pos.z - fz * 1.9 + rz * side * 1.45;
+    let x = p.pos.x + fx * off.fx + rx * off.side;
+    let z = p.pos.z + fz * off.fx + rz * off.side;
     const y = this.field.sample(x, z);
     ent.x = x; ent.z = z; ent.y = y; ent.yaw = pyaw;
     ent.root.position.set(x, y, z);
@@ -807,7 +1237,7 @@ export class Companions {
     const dx = b.pos.x - ent.x, dz = b.pos.z - ent.z;
     const d = Math.hypot(dx, dz);
     if (d > 3.1) return;
-    const dmg = ent.def.dmg * (this.commandMods().damage || 1);
+    const dmg = this.dmgFor(ent, b);
     const dir = new THREE.Vector3(dx / (d || 1), 0, dz / (d || 1));
     this.hitBandit(b, dmg, ent.id, dir, 'melee');
   }
@@ -823,7 +1253,7 @@ export class Companions {
     this.shots.push({
       kind: 'ember', owner: ent.id, x: sx, y: sy, z: sz,
       tx: b.pos.x, ty: b.pos.y + 1.1, tz: b.pos.z, target: b,
-      speed: 24, dmg: ent.def.dmg * (this.commandMods().damage || 1), life: 2.4, mesh, homing: true,
+      speed: 24, dmg: this.dmgFor(ent, b), life: 2.4, mesh, homing: true,
     });
     if (this.game.magic) {
       for (let i = 0; i < 5; i++) {
@@ -847,7 +1277,7 @@ export class Companions {
     this.shots.push({
       kind: 'arrow', owner: ent.id, x: sx, y: sy, z: sz,
       tx: b.pos.x, ty: b.pos.y + 1.08, tz: b.pos.z, target: b,
-      speed: 44, dmg: ent.def.dmg * (this.commandMods().damage || 1), life: 0.4 + d / 40, mesh, homing: false,
+      speed: 44, dmg: this.dmgFor(ent, b), life: 0.4 + d / 40, mesh, homing: false,
     });
     try { sfx.bowShot(); } catch (e) { /* ignore */ }
   }
@@ -911,7 +1341,7 @@ export class Companions {
     if (danger && this.shield.until < g.time && ent.shieldCool <= 0 && ent.windup <= 0) {
       const amount = Math.round(14 * (cmd.guard < 1 ? 1.15 : 1));
       this.shield = { until: g.time + 9, absorb: amount, max: amount };
-      ent.shieldCool = 12;
+      ent.shieldCool = 12 * (cmd.shieldCd || 1);
       ent.windup = 0.5; ent.windupMax = 0.5; ent.castKind = 'shield';
       this.stats.shields++;
       if (g.magic) {
@@ -932,7 +1362,7 @@ export class Companions {
       const before = g.hp;
       g.hp = Math.min(g.hpMax, g.hp + amount);
       if (g.ui && g.ui.setHp) g.ui.setHp(g.hp, g.hpMax);
-      ent.healCool = 7;
+      ent.healCool = 7 * (cmd.cooldown || 1);
       ent.windup = 0.5; ent.windupMax = 0.5; ent.castKind = 'heal';
       this.stats.heals++;
       this.stats.healed = +((this.stats.healed || 0) + (g.hp - before)).toFixed(1);
@@ -1035,6 +1465,20 @@ export class Companions {
       r.spine.rotation.y += (0 - r.spine.rotation.y) * k8;
       r.head.rotation.y = Math.sin(tt * 0.5) * 0.2;
     }
+    if ((ent.stagger || 0) > 0) {
+      const k = Math.min(1, ent.stagger / 0.55);
+      r.spine.rotation.x = -0.3 * k;
+      r.head.rotation.x = -0.22 * k;
+      r.armL.shoulder.rotation.x = -1.05 * k;
+      r.armR.shoulder.rotation.x = -0.85 * k;
+    } else if (this.command === 'bulwark' && ent.id === 'soedol') {
+      // the shield wall: the left arm comes up over the chest, the knees bend
+      r.armL.shoulder.rotation.x = -1.0;
+      r.armL.shoulder.rotation.z = 0.26;
+      r.spine.rotation.x = 0.12 + Math.sin((this.time + ent.seed) * 1.3) * 0.01;
+      r.legL.knee.rotation.x = 0.16;
+      r.legR.knee.rotation.x = 0.16;
+    }
     if (ent.windup > 0) {
       const k = 1 - ent.windup / (ent.windupMax || 1);
       if (ent.id === 'soedol') {
@@ -1092,6 +1536,7 @@ export class Companions {
     const live = ctx.active !== false && !ctx.paused && !g.playerDown;
     const f = this.field;
     const mods = this.commandMods();
+    this.updateCommand(dt, live);
 
     for (const id of COMPANION_IDS) {
       const ent = this.ents[id];
@@ -1147,19 +1592,28 @@ export class Companions {
       ent.lastMove = 0;
       let moving = false;
 
+      // a bolt found a charging body (맹공): it loses its swing for a breath
+      const stunned = (ent.stagger || 0) > 0;
+      if (stunned) ent.stagger = Math.max(0, ent.stagger - dt);
+
       // who is the nearest enemy within reach?
       let target = null, td = Infinity;
-      if (def.detect > 0 && ent.stance !== 'hold' && g.bandits && g.bandits.list) {
+      const mayFight = (mods.damage || 0) > 0 && this.command !== 'retreat';
+      if (!stunned && mayFight && def.detect > 0 && ent.stance !== 'hold' && g.bandits && g.bandits.list) {
+        const detect = def.detect * (mods.detect || 1);
+        const only = this.command === 'focus' && this.focusTarget && !this.focusTarget.dead ? this.focusTarget : null;
         for (const b of g.bandits.list) {
           if (b.dead) continue;
+          if (only && b !== only) continue;
           const dC = Math.hypot(b.pos.x - ent.x, b.pos.z - ent.z);
           const dP = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
           const engaged = b.state === 'alert' || b.state === 'chase' || b.state === 'attack' || b.state === 'aim';
-          const trig = dC < def.detect && (engaged || dP < 14);
+          const trig = dC < detect && (engaged || dP < 14);
           if (trig && dC < td) { td = dC; target = b; }
         }
       }
       ent.target = target;
+      if (stunned) ent.ai.state = 'stagger';
 
       if (ent.windup > 0) {
         ent.windup -= dt;
@@ -1181,7 +1635,7 @@ export class Companions {
         const dist = Math.hypot(dx, dz) || 1e-4;
         if (def.range <= 0) {
           // Soedol: charge in, then swing
-          if (dist > 2.05) { this.moveToward(ent, target.pos.x, target.pos.z, dt, def.run * (mods.damage > 1 ? 1.05 : 1)); moving = ent.lastMove > 0.002; }
+          if (dist > 2.05) { this.moveToward(ent, target.pos.x, target.pos.z, dt, def.run * (mods.speed || 1)); moving = ent.lastMove > 0.002; }
           else ent.yaw = angleLerp(ent.yaw, Math.atan2(dx, dz), Math.min(1, 10 * dt));
           if (dist <= 2.5 && ent.cool <= 0) {
             ent.windup = 0.26 * (mods.cooldown || 1); ent.windupMax = ent.windup;
@@ -1190,13 +1644,14 @@ export class Companions {
             this.stats.attacks[id] = (this.stats.attacks[id] || 0) + 1;
           }
         } else {
-          const want = def.range * 0.72;
-          if (dist > want + 1.5) { this.moveToward(ent, target.pos.x, target.pos.z, dt, def.run * 0.85); moving = ent.lastMove > 0.002; }
+          const reach = def.range * (mods.range || 1);
+          const want = reach * 0.72;
+          if (dist > want + 1.5) { this.moveToward(ent, target.pos.x, target.pos.z, dt, def.run * 0.85 * (mods.speed || 1)); moving = ent.lastMove > 0.002; }
           else if (dist < 4.2) {
             const ax = ent.x - (dx / dist) * 3.0, az = ent.z - (dz / dist) * 3.0;
-            this.moveToward(ent, ax, az, dt, def.speed * 0.9); moving = ent.lastMove > 0.002;
+            this.moveToward(ent, ax, az, dt, def.speed * 0.9 * (mods.speed || 1)); moving = ent.lastMove > 0.002;
           } else ent.yaw = angleLerp(ent.yaw, Math.atan2(dx, dz), Math.min(1, 9 * dt));
-          if (dist <= def.range && ent.cool <= 0) {
+          if (dist <= reach && ent.cool <= 0) {
             ent.windup = (id === 'asel' ? 0.24 : 0.34) * (mods.cooldown || 1);
             ent.windupMax = ent.windup;
             ent.castKind = id === 'asel' ? 'ember' : 'arrow';
@@ -1206,23 +1661,25 @@ export class Companions {
           }
         }
         if (ent.windup <= 0 && !target.dead) ent.yaw = angleLerp(ent.yaw, Math.atan2(dx, dz), Math.min(1, 8 * dt));
+      } else if (stunned) {
+        ent.ai.state = 'stagger';
       } else if (ent.stance === 'hold') {
         ent.ai.state = 'hold';
         const d = Math.hypot(p.pos.x - ent.x, p.pos.z - ent.z);
         if (d < 14) ent.yaw = angleLerp(ent.yaw, Math.atan2(p.pos.x - ent.x, p.pos.z - ent.z), Math.min(1, 2.5 * dt));
       } else {
-        // follow the mage at his shoulder
-        const idx = Math.max(0, this.data.party.indexOf(id));
-        const side = idx <= 0 ? -1 : 1;
+        // follow the mage at his shoulder — or ahead, or close in, by the order
+        const off = this.formOffset(id);
         const pyaw = p.yaw || 0;
         const fx = Math.sin(pyaw), fz = Math.cos(pyaw);
         const rx = Math.cos(pyaw), rz = -Math.sin(pyaw);
-        const tx = p.pos.x - fx * 2.35 + rx * side * 1.55;
-        const tz = p.pos.z - fz * 2.35 + rz * side * 1.55;
+        const tx = p.pos.x + fx * off.fx + rx * off.side;
+        const tz = p.pos.z + fz * off.fx + rz * off.side;
         const dTarget = Math.hypot(tx - ent.x, tz - ent.z);
         const dPlayer = Math.hypot(p.pos.x - ent.x, p.pos.z - ent.z);
+        const pace = mods.speed || 1;
         if (dTarget > 0.55) {
-          const sp = (dTarget > 1.7 || dPlayer > 4.5) ? def.run : def.speed;
+          const sp = ((dTarget > 1.7 || dPlayer > 4.5) ? def.run : def.speed) * pace;
           this.moveToward(ent, tx, tz, dt, sp);
           moving = ent.lastMove > 0.002;
         } else {
@@ -1245,6 +1702,7 @@ export class Companions {
     }
 
     this.updateShots(dt);
+    this.tickCommandHud();
   }
 
   // ---------------------------------------------------------------- reports
@@ -1283,7 +1741,7 @@ export class Companions {
     });
     return {
       trust: { ...this.data.trust }, party: [...this.data.party], max: MAX_PARTY, joinAt: TRUST_JOIN,
-      command: this.command, commands: Object.keys(COMMANDS),
+      command: this.command, commands: Object.keys(COMMANDS), commandState: this.commandState(),
       companions: list, flags: { ...this.data.flags, camps: { ...this.data.flags.camps } },
       stats: JSON.parse(JSON.stringify(this.stats)),
       shield: { active: this.shield.until > (this.game ? this.game.time : 0), absorb: +(this.shield.absorb || 0).toFixed(1), max: this.shield.max || 0 },
@@ -1292,10 +1750,47 @@ export class Companions {
     };
   }
 
+  /** what the 지령 bar, the wheel and the mobile strip draw */
+  commandState() {
+    const def = this.commandMods();
+    const list = COMMAND_IDS.map((id) => {
+      const d = COMMANDS[id];
+      const cd = Math.max(0, this.cmd.cd[id] || 0);
+      return {
+        id, icon: d.icon, color: d.hex, hex: d.hex,
+        name: t(`command.${id}.name`), desc: t(`command.${id}.desc`),
+        cd: +cd.toFixed(1), dur: d.dur, cdBase: d.cd, left: id === this.command ? +this.commandLeft().toFixed(1) : 0,
+        active: id === this.command, ready: cd <= 0.05,
+      };
+    });
+    return {
+      id: this.command, name: t(`command.${def.id}.name`), icon: def.icon, color: def.hex, hex: def.hex,
+      desc: t(`command.${def.id}.desc`),
+      left: +this.commandLeft().toFixed(1), dur: def.dur || 0,
+      switchLeft: +Math.max(0, this.cmd.switchLeft || 0).toFixed(1),
+      party: this.data.party.length, max: MAX_PARTY,
+      list,
+      focus: this.focusTarget && !this.focusTarget.dead ? {
+        x: +this.focusTarget.pos.x.toFixed(1), z: +this.focusTarget.pos.z.toFixed(1), name: this.focusName(),
+      } : null,
+      stats: { ...this.commandStats, byId: { ...this.commandStats.byId } },
+    };
+  }
+
   syncHud() {
     if (!this.ui) return;
     if (this.ui.setCompanions) this.ui.setCompanions(this.snapshot());
     if (this.ui.setParty) this.ui.setParty({ party: this.partyHud() });
+    if (this.ui.setCommand) this.ui.setCommand(this.commandState());
+  }
+
+  /** the clock on the bar: numbers and the drain of the active order, ten a second */
+  tickCommandHud() {
+    const g = this.game;
+    if (!this.ui || !this.ui.setCommand) return;
+    if (g.time - this.cmdHudAt < 0.1) return;
+    this.cmdHudAt = g.time;
+    this.ui.setCommand(this.commandState());
   }
 
   applyLocale() {
@@ -1314,10 +1809,16 @@ export class Companions {
     this.talk = null;
     this.stats = { attacks: {}, hits: {}, damage: {}, kills: {}, heals: 0, healed: 0, shields: 0, damageTakenSaved: 0 };
     this.command = 'free';
+    this.cmd = { id: 'free', left: 0, cd: {}, switchLeft: 0, switchedAt: -99 };
+    this.focusTarget = null;
+    this.commandStats = { switches: 0, byId: {}, expired: 0, refused: 0, staggers: 0, focused: 0 };
+    if (this.game.bandits) this.game.bandits.taunt = null;
+    this.applyCommandFx('free');
     for (const id of COMPANION_IDS) {
       const ent = this.ents[id];
       if (!ent) continue;
       ent.stance = 'auto'; ent.cool = 0; ent.windup = 0; ent.castKind = null; ent.target = null;
+      ent.stagger = 0;
       if (ent.hostNpc) { ent.hostNpc.away = false; ent.root.position.set(ent.homeX, ent.homeY, ent.homeZ); ent.root.rotation.y = ent.homeYaw; }
       else if (id !== 'asel') { ent.x = ent.homeX; ent.z = ent.homeZ; ent.y = ent.homeY; ent.root.position.set(ent.homeX, ent.homeY, ent.homeZ); ent.root.rotation.y = ent.homeYaw; }
     }

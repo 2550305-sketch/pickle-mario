@@ -378,4 +378,35 @@ export const sfx = {
       tone(420, 210, 0.06, 0.004, 0.18, 'sine');
     } catch (e) { /* ignore */ }
   },
+  // ---------------------------------------------------------------- 지령
+  // each order has its own short call: a horn for the charge, a bell for the
+  // wall, a bright ping for the mark, a falling breath for the fall-back and a
+  // rising arpeggio for the casters
+  command(id = 'free') {
+    try {
+      if (id === 'assault') {
+        tone(196, 294, 0.15, 0.02, 0.34, 'sawtooth');
+        tone(98, 147, 0.20, 0.03, 0.42, 'triangle');
+        noise(900, 1.1, 0.10, 0.04, 0.30);
+        setTimeout(() => { try { tone(392, 523, 0.085, 0.02, 0.28, 'triangle'); } catch (e) { /* ignore */ } }, 70);
+      } else if (id === 'bulwark') {
+        tone(523, 523, 0.10, 0.01, 0.55, 'triangle');
+        tone(784, 784, 0.055, 0.01, 0.62, 'sine');
+        noise(420, 0.7, 0.055, 0.02, 0.40);
+      } else if (id === 'focus') {
+        tone(1318, 1760, 0.07, 0.004, 0.34, 'sine');
+        setTimeout(() => { try { tone(1760, 2093, 0.042, 0.004, 0.30, 'sine'); } catch (e) { /* ignore */ } }, 60);
+      } else if (id === 'retreat') {
+        tone(523, 349, 0.09, 0.02, 0.42, 'triangle');
+        tone(349, 233, 0.07, 0.03, 0.50, 'sine');
+        noise(700, 1.0, 0.04, 0.05, 0.34);
+      } else if (id === 'support') {
+        [523, 659, 784, 1047].forEach((n, i) => setTimeout(() => {
+          try { tone(n, n * 1.5, 0.055, 0.006, 0.42, 'sine'); } catch (e) { /* ignore */ }
+        }, i * 55));
+      } else {
+        tone(392, 523, 0.045, 0.01, 0.22, 'triangle');
+      }
+    } catch (e) { /* ignore */ }
+  },
 };

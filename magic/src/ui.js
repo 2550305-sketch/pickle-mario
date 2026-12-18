@@ -1,6 +1,8 @@
 // DOM layer: boot screen, HUD, settings, touch buttons and the dialog box.
 import { t, getLocale, setLocale, LOCALES } from './i18n.js';
 
+const STANCE_IDS = ['auto', 'hold'];
+
 export class UI {
   constructor() {
     this.el = {
@@ -131,6 +133,22 @@ export class UI {
       heroConfirm: document.getElementById('heroConfirm'),
       heroHint: document.getElementById('heroHint'),
       partyHud: document.getElementById('partyHud'),
+      rightStack: document.getElementById('rightStack'),
+      cmdBar: document.getElementById('cmdBar'),
+      cmdList: document.getElementById('cmdList'),
+      cmdTitle: document.getElementById('cmdTitle'),
+      cmdBtn: document.getElementById('cmdBtn'),
+      cmdBtnLb: document.getElementById('cmdBtnLb'),
+      cmdBtnSt: document.getElementById('cmdBtnSt'),
+      cmdWheel: document.getElementById('cmdWheel'),
+      cwSegs: document.getElementById('cwSegs'),
+      cwCenter: document.getElementById('cwCenter'),
+      cwCenterLb: document.getElementById('cwCenterLb'),
+      cwName: document.getElementById('cwName'),
+      cwMeta: document.getElementById('cwMeta'),
+      cwDesc: document.getElementById('cwDesc'),
+      cwKeys: document.getElementById('cwKeys'),
+      cmdStrip: document.getElementById('cmdStrip'),
     };
     this.handlers = {};
     this._hintTimer = 0;
@@ -141,6 +159,13 @@ export class UI {
     this.matSnap = null;
     this.compSnap = null;
     this.partySnap = null;
+    this.cmdSnap = null;
+    this.cmdVisible = false;
+    this.wheelOpen = false;
+    this.wheelSel = 0;
+    this.stripOpen = false;
+    this._cmdRows = null;
+    this._cmdKey = '';
     this.bind();
   }
 
@@ -173,7 +198,59 @@ export class UI {
       this.openQuests();
     });
     if (e.btnBow) e.btnBow.addEventListener('click', () => { if (this.onBow) this.onBow(); });
+    // 지령: the bar's rows, the phone's ⚔ button and its strip, the wheel's slices
+    if (e.cmdList) e.cmdList.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.cc');
+      if (!b) return;
+      if (this.onCommand) this.onCommand(b.dataset.cmd, 'bar');
+    });
+    if (e.cmdBtn) {
+      e.cmdBtn.addEventListener('click', () => this.toggleStrip());
+      e.cmdBtn.addEventListener('keydown', (ev) => {
+        if (ev.code === 'Enter' || ev.code === 'Space') { ev.preventDefault(); this.toggleStrip(); }
+      });
+    }
+    if (e.cmdStrip) {
+      e.cmdStrip.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.cs');
+        if (!b) return;
+        const id = b.dataset.cmd;
+        this.closeStrip();
+        if (this.onCommand) this.onCommand(id, 'strip');
+      });
+    }
+    if (e.cwSegs) {
+      e.cwSegs.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.cwSeg');
+        if (!b) return;
+        const id = b.dataset.cmd;
+        this.closeWheel();
+        if (this.onCommand) this.onCommand(id, 'wheel');
+      });
+      e.cwSegs.addEventListener('pointerover', (ev) => {
+        const b = ev.target.closest('.cwSeg');
+        if (!b) return;
+        const i = this.wheelIds().indexOf(b.dataset.cmd);
+        if (i >= 0) { this.wheelSel = i; this.renderWheel(); }
+      });
+    }
+    if (e.cwCenter) {
+      e.cwCenter.addEventListener('click', () => {
+        const id = this.wheelIds()[this.wheelSel] || 'free';
+        this.closeWheel();
+        if (this.onCommand) this.onCommand(id, 'wheel');
+      });
+      e.cwCenter.addEventListener('pointerover', () => {
+        const i = this.wheelIds().indexOf('free');
+        if (i >= 0) { this.wheelSel = i; this.renderWheel(); }
+      });
+    }
     if (e.questDetail) e.questDetail.addEventListener('click', (ev) => {
+      const sb = ev.target.closest('button[data-stance]');
+      if (sb && !sb.disabled) {
+        if (this.onCompanionStance) this.onCompanionStance(sb.dataset.id, sb.dataset.stance);
+        return;
+      }
       const cb = ev.target.closest('button[data-comp]');
       if (cb && !cb.disabled) {
         const [act, cid] = (cb.dataset.comp || '').split(':');
@@ -281,6 +358,19 @@ export class UI {
       if (document.body.classList.contains('cine')) return;
       // the homestead card and the placement ghost own their keys
       if (document.body.classList.contains('building') || document.body.classList.contains('placing')) return;
+      // 지령: the wheel owns Z/X/Enter/Esc while it is up, and G opens and closes it
+      if (this.wheelOpen) {
+        if (ev.code === 'KeyZ' || ev.code === 'ArrowLeft') { ev.preventDefault(); this.nudgeWheel(-1); return; }
+        if (ev.code === 'KeyX' || ev.code === 'ArrowRight') { ev.preventDefault(); this.nudgeWheel(1); return; }
+        if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { ev.preventDefault(); this.wheelPick(); return; }
+        if (ev.code === 'Escape' || ev.code === 'KeyG') { ev.preventDefault(); this.closeWheel(); return; }
+      }
+      if (ev.code === 'KeyG' && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+        if (!this.cmdShowOn()) return;
+        ev.preventDefault();
+        this.toggleWheel();
+        return;
+      }
       // a talk takes the number keys, the arrows and Enter for its answers
       if (this.dialogOpen) {
         const digit = /^(Digit|Numpad)([1-9])$/.exec(ev.code);
@@ -348,6 +438,8 @@ export class UI {
     }
     if (this.el.stageBox) this.applyStageLabels();
     if (this.heroOpen) this.applyHeroLabels();
+    this._cmdKey = '';
+    if (this.cmdSnap) this.renderCommand();
   }
 
   // ------------------------------------------------ the settings card's words
@@ -808,6 +900,10 @@ export class UI {
         + `<div class="compTrustRow"><span class="lb">${t('companion.trust')}</span>`
         + `<div class="compBar"><i style="width:${val}%"></i></div><b class="val">${val}</b></div>`
         + `<div class="compTier">${tier} · ${c.active ? t('companion.cond.active') : (c.trust || 0) >= (s.joinAt || 50) ? t('companion.cond.ok') : t('companion.cond.locked', { trust: val, need: s.joinAt || 50 })}</div>`
+        + `<div class="compStanceRow"><span class="lb">${t('command.stance.title')}</span>`
+        + STANCE_IDS.map((st) => `<button type="button" class="compStance${(c.stance || 'auto') === st ? ' on' : ''}"`
+          + ` data-stance="${st}" data-id="${c.id}" title="${t(`command.stance.${st}.note`)}">${t(`command.stance.${st}`)}</button>`).join('')
+        + `</div>`
         + `<div class="compBtnRow">${btn}</div>`
         + `</div>`;
     }
@@ -839,6 +935,229 @@ export class UI {
       + `<span class="bar"><i style="width:${Math.max(0, Math.min(100, p.trust || 0))}%"></i></span>`
       + `</div>`).join('');
   }
+
+  // ------------------------------------------------------- the commands (M4)
+  // 지령: one compact bar under the party strip on a PC, a ⚔ button on a phone,
+  // a round wheel on G. Every tile shows the order's name, its cooldown count
+  // and — while it holds — the seconds it has left as a draining line.
+  setCommand(snap) {
+    this.cmdSnap = snap;
+    this.renderCommand();
+  }
+
+  setCommandVisible(on) {
+    if (this.cmdVisible === !!on) return;
+    this.cmdVisible = !!on;
+    if (!on) { this.closeWheel(); this.closeStrip(); }
+    this.renderCommand();
+  }
+
+  cmdShowOn() { return !!(this.cmdVisible && this.cmdSnap && this.cmdSnap.party > 0); }
+  wheelIds() { return ['free', 'assault', 'bulwark', 'focus', 'retreat', 'support']; }
+  isWheelOpen() { return this.wheelOpen; }
+
+  renderCommand() {
+    const e = this.el;
+    const s = this.cmdSnap;
+    if (!e.cmdBar) return;
+    const show = this.cmdShowOn();
+    const touch = document.body.classList.contains('touch');
+    e.cmdBar.classList.toggle('hidden', !(show && !touch));
+    if (e.cmdBtn) e.cmdBtn.classList.toggle('hidden', !(show && touch));
+    if (!show) {
+      if (this.wheelOpen) this.closeWheel();
+      if (this.stripOpen) this.closeStrip();
+      return;
+    }
+    const key = `${s.list.map((x) => x.id + ':' + x.name).join('|')}#${document.documentElement.lang}`;
+    if (!this._cmdRows || this._cmdKey !== key) this.buildCommandTiles();
+    if (e.cmdTitle) e.cmdTitle.textContent = t('command.title');
+    const act = s.list.find((c) => c.id === s.id) || s.list[0];
+    if (e.cmdBtn) {
+      e.cmdBtn.classList.toggle('on', s.id !== 'free');
+      e.cmdBtn.style.setProperty('--c', act.color);
+      if (e.cmdBtnSt) {
+        e.cmdBtnSt.textContent = s.id === 'free' ? act.name : `${act.name} ${Math.ceil(s.left)}s`;
+      }
+    }
+    for (const c of s.list) {
+      const on = c.id === s.id;
+      const row = this._cmdRows && this._cmdRows[c.id];
+      if (row) {
+        row.classList.toggle('on', on);
+        row.classList.toggle('cool', !on && !c.ready);
+        const cd = row.querySelector('.cd');
+        if (cd) cd.textContent = on ? `${Math.ceil(c.left)}s` : (c.ready ? '' : `${Math.ceil(c.cd)}`);
+        const tm = row.querySelector('.tm');
+        if (tm) tm.style.width = on && c.dur > 0 ? `${Math.max(0, Math.min(100, (c.left / c.dur) * 100)).toFixed(1)}%` : '0%';
+        row.title = `${c.name} — ${c.desc}`;
+      }
+      const tile = this._stripTiles && this._stripTiles[c.id];
+      if (tile) {
+        tile.classList.toggle('on', on);
+        tile.classList.toggle('cool', !on && !c.ready);
+        const cd = tile.querySelector('.cd');
+        if (cd) cd.textContent = on ? `${Math.ceil(c.left)}s` : (c.ready ? '' : `${Math.ceil(c.cd)}`);
+      }
+      const seg = this._cwTiles && this._cwTiles[c.id];
+      if (seg) {
+        seg.classList.toggle('on', on);
+        seg.classList.toggle('cool', !on && !c.ready);
+        const cd = seg.querySelector('.cd');
+        if (cd) cd.textContent = on ? `${Math.ceil(c.left)}s` : (c.ready ? '' : `${Math.ceil(c.cd)}s`);
+      }
+    }
+    if (this.wheelOpen) this.renderWheel();
+  }
+
+  buildCommandTiles() {
+    const e = this.el;
+    const s = this.cmdSnap;
+    if (!s) return;
+    this._cmdKey = `${s.list.map((x) => x.id + ':' + x.name).join('|')}#${document.documentElement.lang}`;
+    this._cmdRows = {};
+    this._stripTiles = {};
+    this._cwTiles = {};
+    if (e.cmdList) {
+      e.cmdList.innerHTML = '';
+      for (const c of s.list) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cc';
+        b.dataset.cmd = c.id;
+        b.style.setProperty('--c', c.color);
+        b.innerHTML = `<i>${c.icon}</i><span class="nm">${c.name}</span><span class="cd"></span><span class="tm"></span>`;
+        e.cmdList.appendChild(b);
+        this._cmdRows[c.id] = b;
+      }
+    }
+    if (e.cmdStrip) {
+      e.cmdStrip.innerHTML = '';
+      for (const c of s.list) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cs';
+        b.dataset.cmd = c.id;
+        b.style.setProperty('--c', c.color);
+        b.innerHTML = `<span class="ic">${c.icon}</span><span class="nm">${c.name}</span><span class="cd"></span>`;
+        e.cmdStrip.appendChild(b);
+        this._stripTiles[c.id] = b;
+      }
+    }
+    if (e.cwSegs) {
+      e.cwSegs.innerHTML = '';
+      const ring = s.list.filter((c) => c.id !== 'free');
+      ring.forEach((c, i) => {
+        const a = (i * (360 / ring.length)) - 90;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cwSeg';
+        b.dataset.cmd = c.id;
+        b.style.setProperty('--c', c.color);
+        b.style.transform = `rotate(${a}deg) translate(96px) rotate(${-a}deg)`;
+        b.innerHTML = `<span class="ic">${c.icon}</span><span class="nm">${c.name}</span><span class="cd"></span>`;
+        e.cwSegs.appendChild(b);
+        this._cwTiles[c.id] = b;
+      });
+    }
+    if (e.cwCenterLb) e.cwCenterLb.textContent = t('command.free.name');
+    if (e.cwKeys) e.cwKeys.textContent = t('command.wheel.keys');
+  }
+
+  renderWheel() {
+    const e = this.el;
+    const s = this.cmdSnap;
+    if (!e.cmdWheel || !s) return;
+    const ids = this.wheelIds();
+    const sel = ids[this.wheelSel] || 'free';
+    const item = s.list.find((c) => c.id === sel) || s.list[0];
+    for (const id of ids) {
+      const tile = this._cwTiles && this._cwTiles[id];
+      if (tile) tile.classList.toggle('sel', id === sel);
+    }
+    if (e.cwCenter) e.cwCenter.classList.toggle('sel', sel === 'free');
+    if (e.cwName) e.cwName.textContent = item.name;
+    if (e.cwDesc) e.cwDesc.textContent = item.desc;
+    if (e.cwMeta) {
+      const bits = [];
+      if (item.dur > 0) bits.push(t('command.dur', { s: item.dur }));
+      bits.push(item.cdBase > 0 ? t('command.cd', { s: item.cdBase }) : t('command.cd.none'));
+      e.cwMeta.textContent = bits.join(' · ');
+    }
+  }
+
+  openWheel() {
+    if (!this.cmdShowOn()) return false;
+    const s = this.cmdSnap;
+    const ids = this.wheelIds();
+    this.wheelSel = Math.max(0, ids.indexOf(s.id));
+    this.wheelOpen = true;
+    this.closeStrip();
+    if (this.el.cmdWheel) this.el.cmdWheel.classList.remove('hidden');
+    this.renderWheel();
+    return true;
+  }
+
+  closeWheel() {
+    const was = this.wheelOpen;
+    this.wheelOpen = false;
+    if (this.el.cmdWheel) this.el.cmdWheel.classList.add('hidden');
+    return was;
+  }
+
+  toggleWheel() { if (this.wheelOpen) { this.closeWheel(); return false; } return this.openWheel(); }
+
+  nudgeWheel(d) {
+    if (!this.wheelOpen) return false;
+    const ids = this.wheelIds();
+    this.wheelSel = (this.wheelSel + (d || 1) + ids.length) % ids.length;
+    this.renderWheel();
+    return true;
+  }
+
+  wheelPick() {
+    if (!this.wheelOpen) return false;
+    const id = this.wheelIds()[this.wheelSel] || 'free';
+    this.closeWheel();
+    if (this.onCommand) this.onCommand(id, 'wheel');
+    return true;
+  }
+
+  openStrip() {
+    const e = this.el;
+    if (!e.cmdStrip || !this.cmdShowOn()) return false;
+    this.stripOpen = true;
+    this.closeWheel();
+    this.renderCommand();
+    e.cmdStrip.classList.remove('hidden');
+    document.body.classList.add('commanding');
+    const vw = window.innerWidth, vh = window.innerHeight;
+    if (vw >= vh) {
+      e.cmdStrip.style.left = '50%';
+      e.cmdStrip.style.right = 'auto';
+      e.cmdStrip.style.top = 'auto';
+      e.cmdStrip.style.bottom = 'calc(104px + env(safe-area-inset-bottom, 0px))';
+      e.cmdStrip.style.transform = 'translateX(-50%)';
+    } else {
+      const r = e.cmdBtn ? e.cmdBtn.getBoundingClientRect() : { bottom: 140 };
+      e.cmdStrip.style.left = 'auto';
+      e.cmdStrip.style.transform = 'none';
+      e.cmdStrip.style.bottom = 'auto';
+      e.cmdStrip.style.right = 'calc(14px + env(safe-area-inset-right, 0px))';
+      e.cmdStrip.style.top = `${Math.round(r.bottom + 8)}px`;
+    }
+    return true;
+  }
+
+  closeStrip() {
+    const was = this.stripOpen;
+    this.stripOpen = false;
+    if (this.el.cmdStrip) this.el.cmdStrip.classList.add('hidden');
+    document.body.classList.remove('commanding');
+    return was;
+  }
+
+  toggleStrip() { if (this.stripOpen) { this.closeStrip(); return false; } return this.openStrip(); }
 
   // the small always-on tracker on the right of the HUD
   applyTracker(snap) {

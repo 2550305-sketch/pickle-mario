@@ -818,6 +818,9 @@ class Game {
     // the materials page opens on the bag as it stands now
     ui.onQuestsOpen = () => { this.refreshBag(); if (this.companions) this.companions.syncHud(); };
     ui.onCompanionAction = (id, act) => this.companionAction(id, act);
+    ui.onCompanionStance = (id, st) => { if (this.companions) this.companions.setStance(id, st); };
+    // 지령: a row of the bar, a tile of the phone strip or a slice of the wheel
+    ui.onCommand = (id) => { this.commandOrder(id); };
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
       if (!this.prologue) return;
@@ -1140,6 +1143,37 @@ class Game {
     return r;
   }
 
+  // ---------------------------------------------------------- M4 · 지령
+  // an order may be given only where the keeper still holds the road: not under
+  // the letterbox, a menu, a talk, a shop, the build ghost or a fallen body
+  canCommand() {
+    if (!this.started || !this.companions) return false;
+    if (this.playerDown) return false;
+    if (this.cinematic && this.cinematic.active) return false;
+    if (this.cinematicLock) return false;
+    if (this.prologue && this.prologue.running) return false;
+    if (this.title && this.title.state && this.title.state !== 'done') return false;
+    const ui = this.ui;
+    if (!ui) return false;
+    if (ui.settingsOpen || ui.dialogOpen || ui.questsOpen || ui.heroOpen) return false;
+    if (this.townui && this.townui.isOpen) return false;
+    if (this.buildui && this.buildui.isOpen) return false;
+    if (this.buildings && this.buildings.placing) return false;
+    return true;
+  }
+
+  commandOrder(id) {
+    if (!this.companions) return { ok: false, reason: 'none' };
+    if (!this.canCommand()) return this.companions.refuse('locked');
+    return this.companions.setCommand(id);
+  }
+
+  updateCommandHud() {
+    if (!this.ui || !this.ui.setCommandVisible) return;
+    const on = this.canCommand() && !!this.companions && this.companions.hasParty();
+    this.ui.setCommandVisible(on);
+  }
+
   // ---------------------------------------------------------- quest wiring
   wireQuests() {
     const q = this.quests;
@@ -1191,8 +1225,10 @@ class Game {
   hurtPlayer(dmg, from, at) {
     if (this.playerDown || !this.started) return;
     // a ward from the chapel or the bench, the forge's tempered guard and the
-    // shards' armour all blunt the blow
-    const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1);
+    // shards' armour all blunt the blow — and under 방벽 the shield wall takes a
+    // third of it on the party's own bodies
+    const guard = ((this.boonMod && this.boonMod.guard) || 1) * ((this.bldMod && this.bldMod.guard) || 1)
+      * (this.companions ? this.companions.playerGuard() : 1);
     let taken = dmg * guard;
     // M4 · Chorong's shield drinks the blow before it lands
     if (this.companions) taken = this.companions.absorb(taken);
@@ -2150,6 +2186,7 @@ class Game {
     if (this.companions) {
       const cLive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
       this.companions.update(dt, { camera: this.camera, playerPos: this.player.pos, night: this.sky.nightMix || 0, active: cLive, paused });
+      this.updateCommandHud();
     }
     // the seven beasts, the hidden gems and the bow: they keep still under a
     // cutscene, a menu, the title or a fallen keeper, exactly like everything else
@@ -2407,7 +2444,8 @@ class Game {
       m.castFireball(origin, dir);
       this.player.castFireballSeen = true;
       // heat past the threshold makes the wind-up drag: the bolt comes slower
-      this.fireCdBase = (this.desert && this.desert.overheated ? 0.42 * 1.5 : 0.42) * (this.fireCdScale || 1);
+      this.fireCdBase = (this.desert && this.desert.overheated ? 0.42 * 1.5 : 0.42) * (this.fireCdScale || 1)
+        * (this.companions ? this.companions.fireScale() : 1);
       m.cooldown = this.fireCdBase;
       this.player.castTimer = 0.3;
       this.camRig.addShake(0.05);
@@ -2429,7 +2467,8 @@ class Game {
     m.castMeteor(target);
     this.player.meteorSeen = true;
     if (this.prologue) this.prologue.onMeteorCast();
-    this.meteorCdBase = (this.desert && this.desert.overheated ? 9 * 1.25 : 9) * ((this.bldMod && this.bldMod.meteorCd) || 1);
+    this.meteorCdBase = (this.desert && this.desert.overheated ? 9 * 1.25 : 9) * ((this.bldMod && this.bldMod.meteorCd) || 1)
+      * (this.companions ? this.companions.fireScale() : 1);
     m.meteorCooldown = this.meteorCdBase;
     this.player.castTimer = 0.5;
     this.ui.hint('메테오 — 하늘의 불이 떨어진다', 2000);
@@ -3288,6 +3327,119 @@ window.__magic = {
     };
   },
   compShield: () => (game.companions ? { until: game.companions.shield.until, absorb: game.companions.shield.absorb, now: game.time } : null),
+  // ------------------------------------------------ M4 · 지령 (the orders)
+  cmdState: () => (game.companions ? game.companions.commandState() : null),
+  cmdSet: (id) => (game.commandOrder ? game.commandOrder(id) : null),
+  cmdForce: (id) => (game.companions ? game.companions.setCommand(id, { force: true }) : null),
+  cmdCan: () => (game.canCommand ? game.canCommand() : false),
+  cmdVisible: () => {
+    const bar = document.getElementById('cmdBar');
+    const btn = document.getElementById('cmdBtn');
+    return {
+      can: game.canCommand ? game.canCommand() : false,
+      flag: !!(game.ui && game.ui.cmdVisible),
+      party: game.companions ? game.companions.data.party.length : 0,
+      bar: bar ? !bar.classList.contains('hidden') : false,
+      btn: btn ? !btn.classList.contains('hidden') : false,
+      btnText: btn ? btn.textContent.trim() : '',
+    };
+  },
+  cmdBar: () => [...document.querySelectorAll('#cmdBar .cc')].map((r) => ({
+    id: r.dataset.cmd,
+    name: (r.querySelector('.nm') || {}).textContent || '',
+    cd: (r.querySelector('.cd') || {}).textContent || '',
+    on: r.classList.contains('on'), cool: r.classList.contains('cool'),
+    width: (r.querySelector('.tm') || {}).style ? r.querySelector('.tm').style.width : '',
+    title: r.title || '',
+  })),
+  cmdTap: (id) => {
+    const b = document.querySelector(`#cmdBar .cc[data-cmd="${id}"]`);
+    if (!b) return null;
+    b.click();
+    return game.companions ? game.companions.commandState() : null;
+  },
+  cmdWheel: (on) => {
+    if (!game.ui) return null;
+    if (on) game.ui.openWheel(); else game.ui.closeWheel();
+    return {
+      open: !!game.ui.isWheelOpen(),
+      sel: (game.ui.wheelIds() || [])[game.ui.wheelSel],
+      name: (document.getElementById('cwName') || {}).textContent || '',
+      meta: (document.getElementById('cwMeta') || {}).textContent || '',
+      desc: (document.getElementById('cwDesc') || {}).textContent || '',
+      keys: (document.getElementById('cwKeys') || {}).textContent || '',
+      segs: [...document.querySelectorAll('#cwSegs .cwSeg')].map((s) => ({
+        id: s.dataset.cmd, name: (s.querySelector('.nm') || {}).textContent || '',
+        cd: (s.querySelector('.cd') || {}).textContent || '',
+        sel: s.classList.contains('sel'), on: s.classList.contains('on'), cool: s.classList.contains('cool'),
+      })),
+      center: (document.getElementById('cwCenter') || {}).textContent || '',
+    };
+  },
+  cmdWheelKey: (code) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }));
+    return {
+      open: !!(game.ui && game.ui.isWheelOpen()),
+      sel: game.ui ? (game.ui.wheelIds() || [])[game.ui.wheelSel] : null,
+      name: (document.getElementById('cwName') || {}).textContent || '',
+      command: game.companions ? game.companions.command : null,
+    };
+  },
+  cmdStrip: (on) => {
+    if (!game.ui) return null;
+    if (on) game.ui.openStrip(); else game.ui.closeStrip();
+    const box = document.getElementById('cmdStrip');
+    const r = box ? box.getBoundingClientRect() : null;
+    return {
+      open: !!game.ui.stripOpen, hidden: box ? box.classList.contains('hidden') : null,
+      body: document.body.classList.contains('commanding'),
+      rect: r ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null,
+      tiles: [...document.querySelectorAll('#cmdStrip .cs')].map((x) => ({
+        id: x.dataset.cmd, name: (x.querySelector('.nm') || {}).textContent || '',
+        on: x.classList.contains('on'), cool: x.classList.contains('cool'),
+      })),
+    };
+  },
+  cmdStripTap: (id) => {
+    const b = document.querySelector(`#cmdStrip .cs[data-cmd="${id}"]`);
+    if (!b) return null;
+    b.click();
+    return { open: !!(game.ui && game.ui.stripOpen), command: game.companions ? game.companions.command : null };
+  },
+  cmdStance: (id, st) => (game.companions ? game.companions.setStance(id, st, { silent: true }) : null),
+  cmdStats: () => (game.companions ? JSON.parse(JSON.stringify(game.companions.commandStats)) : null),
+  cmdFocus: () => {
+    const c = game.companions;
+    if (!c) return null;
+    const b = c.focusTarget;
+    return {
+      mark: !!(c.focusMark && c.focusMark.visible),
+      target: b ? { name: t(b.nameKey), x: +b.pos.x.toFixed(1), z: +b.pos.z.toFixed(1), hp: +b.hp.toFixed(0), dead: !!b.dead } : null,
+    };
+  },
+  cmdGuard: (dmg = 20, restore = true) => {
+    const before = game.hp;
+    game.hurtPlayer(dmg, null, null);
+    const after = game.hp;
+    const taken = +(before - after).toFixed(2);
+    if (restore) { game.hp = before; if (game.ui) game.ui.setHp(game.hp, game.hpMax); }
+    return { before: +before.toFixed(1), taken, guard: +(taken / dmg).toFixed(3) };
+  },
+  cmdCd: () => ({ fireCdBase: +(game.fireCdBase || 0).toFixed(3), meteorCdBase: +(game.meteorCdBase || 0).toFixed(3) }),
+  cmdStep: (sec = 1) => {
+    const c = game.companions;
+    if (!c) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      if (game.bandits) game.bandits.update(1 / 30, game.player, { paused: false, playerAlive: !game.playerDown });
+      c.update(1 / 30, { camera: game.camera, playerPos: game.player.pos, night: 0, active: true, paused: false });
+      game.time += 1 / 30;
+    }
+    return { state: c.commandState(), party: c.data.party.map((id) => {
+      const e = c.ents[id];
+      return { id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), dist: +Math.hypot(e.x - game.player.pos.x, e.z - game.player.pos.z).toFixed(2), ai: e.ai.state, stance: e.stance, stagger: +(e.stagger || 0).toFixed(2) };
+    }) };
+  },
   mapEstate: () => (game.map ? game.map.estate : null),
   mapPickEstate: () => {
     const m = game.map;

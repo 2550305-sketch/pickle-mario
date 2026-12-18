@@ -869,15 +869,103 @@
   }
 
   /* ---- M4 · companions: the party strip on the HUD and the journal page */
-  #partyHud{position:absolute;right:calc(14px + var(--sr));top:calc(58px + var(--st));display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;}
+  #rightStack{position:absolute;right:calc(14px + var(--sr));top:calc(58px + var(--st));display:flex;flex-direction:column;gap:5px;align-items:flex-end;pointer-events:none;}
+  #partyHud{display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;}
   #partyHud .pc{display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:118px;background:linear-gradient(180deg, rgba(14,15,22,.62), rgba(10,11,17,.5));border:1px solid rgba(201,163,92,.26);border-radius:3px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #partyHud .pc .ic{font-size:12px;color:var(--gold-bright);line-height:1;width:14px;text-align:center;}
   #partyHud .pc .nm{flex:1 1 auto;font-size:10.5px;letter-spacing:.05em;color:#eadfc9;white-space:nowrap;}
   #partyHud .pc .bar{flex:0 0 36px;height:4px;background:rgba(6,6,10,.72);border:1px solid rgba(201,163,92,.32);position:relative;overflow:hidden;}
   #partyHud .pc .bar i{position:absolute;inset:0;width:0%;background:linear-gradient(90deg,#c9a35c,#f0d29a);}
+
+  /* ---- M4 · 지령: the compact bar under the party strip (PC), the wheel (G) and the phone strip */
+  #cmdBar{display:flex;flex-direction:column;gap:3px;pointer-events:auto;padding:4px 5px 5px;
+    background:linear-gradient(180deg, rgba(14,15,22,.66), rgba(10,11,17,.52));border:1px solid rgba(201,163,92,.26);border-radius:3px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #cmdBar .cbHead{display:flex;align-items:center;gap:5px;padding:0 2px 2px;font-size:9px;letter-spacing:.2em;color:#a89a80;}
+  #cmdBar .cbHead .ic{font-size:10px;color:var(--gold-bright);line-height:1;}
+  #cmdBar .cbHead b{font-weight:600;letter-spacing:.18em;color:#c9a35c;}
+  #cmdBar .cbHead .key{margin-left:auto;font-size:8.5px;letter-spacing:.06em;color:#8b8072;border:1px solid rgba(201,163,92,.28);border-radius:2px;padding:0 4px;}
+  #cmdBar .cbList{display:flex;flex-direction:column;gap:3px;}
+  #cmdBar .cc{position:relative;display:flex;align-items:center;gap:5px;padding:2px 6px 3px;min-width:128px;overflow:hidden;
+    border:1px solid rgba(201,163,92,.18);border-radius:2px;background:rgba(8,9,14,.44);color:#cfc3ad;
+    font-family:inherit;font-size:10px;letter-spacing:.05em;text-align:left;cursor:pointer;}
+  #cmdBar .cc i{font-style:normal;font-size:11px;line-height:1;width:12px;text-align:center;color:var(--c,#c9a35c);}
+  #cmdBar .cc .nm{flex:1 1 auto;white-space:nowrap;}
+  #cmdBar .cc .cd{font-size:9px;color:#8b8377;font-variant-numeric:tabular-nums;min-width:18px;text-align:right;}
+  #cmdBar .cc .tm{position:absolute;left:0;bottom:0;height:2px;width:0%;background:linear-gradient(90deg,var(--c,#c9a35c),#f0d29a);opacity:.85;}
+  #cmdBar .cc:hover{border-color:rgba(240,210,154,.5);color:#fff1d4;}
+  #cmdBar .cc.on{border-color:var(--c,#f0d29a);color:#fff3d6;background:linear-gradient(90deg, rgba(62,42,18,.72), rgba(18,14,12,.5));}
+  #cmdBar .cc.on .cd{color:var(--c,#f0d29a);}
+  #cmdBar .cc.cool .nm{color:#7c7367;}
+  #cmdBar .cc.cool .cd{color:#c98a5a;}
+  #cmdBar .cc.focusMarked .nm::after{content:" ◎";color:#ffd45a;}
+  #cmdBtn{display:none;align-items:center;gap:5px;padding:5px 10px;border-radius:12px;pointer-events:auto;cursor:pointer;
+    background:linear-gradient(180deg, rgba(24,20,26,.84), rgba(12,11,16,.82));border:1px solid rgba(201,163,92,.45);
+    color:#f0dcb6;font-size:10.5px;letter-spacing:.08em;}
+  #cmdBtn .ic{font-size:12px;line-height:1;color:var(--gold-bright);}
+  #cmdBtn .st{font-size:9.5px;color:#c9a35c;font-variant-numeric:tabular-nums;}
+  #cmdBtn.on{border-color:rgba(255,196,120,.9);box-shadow:0 0 18px rgba(255,160,70,.32);}
+  body.touch #cmdBtn{display:flex;}
+  body.touch #cmdBar{display:none !important;}
+  body.cine #cmdBar,body.cine #cmdBtn{opacity:0;pointer-events:none;}
+  /* the wheel: five orders round the free centre, a line of text beside it */
+  #cmdWheel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:44;display:flex;align-items:center;gap:16px;
+    padding:14px 18px 14px 14px;pointer-events:auto;border-radius:6px;
+    background:radial-gradient(circle at 32% 38%, rgba(20,17,22,.9), rgba(6,6,10,.94));border:1px solid rgba(201,163,92,.34);
+    box-shadow:0 26px 80px rgba(0,0,0,.72);}
+  #cmdWheel .cwDisc{position:relative;width:286px;height:286px;flex:0 0 auto;}
+  #cmdWheel .cwRing{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(201,163,92,.32);
+    background:radial-gradient(circle, rgba(34,27,22,.45) 38%, rgba(10,9,12,.24) 72%);}
+  #cmdWheel .cwSeg{position:absolute;left:50%;top:50%;width:98px;height:54px;margin:-27px 0 0 -49px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    background:linear-gradient(180deg, rgba(34,27,22,.94), rgba(13,11,14,.94));border:1px solid rgba(201,163,92,.28);
+    border-radius:4px;color:#cfc3ad;font-family:inherit;}
+  #cmdWheel .cwSeg .ic{font-size:15px;line-height:1;color:var(--c,#c9a35c);}
+  #cmdWheel .cwSeg .nm{font-size:10.5px;letter-spacing:.05em;}
+  #cmdWheel .cwSeg .cd{font-size:8.5px;color:#8b8377;font-variant-numeric:tabular-nums;}
+  #cmdWheel .cwSeg.on{border-color:var(--c,#f0d29a);color:#fff3d6;box-shadow:0 0 22px rgba(255,170,90,.22) inset,0 0 18px rgba(255,170,90,.18);}
+  #cmdWheel .cwSeg.sel{border-color:rgba(255,236,204,.9);box-shadow:0 0 26px rgba(255,220,160,.3);}
+  #cmdWheel .cwSeg.cool .cd{color:#c98a5a;}
+  #cmdWheel .cwCenter{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#ffeccd;
+    background:radial-gradient(circle at 40% 34%, rgba(80,54,24,.94), rgba(18,14,12,.95));border:1px solid rgba(240,210,154,.55);
+    box-shadow:inset 0 0 24px rgba(255,150,60,.2);}
+  #cmdWheel .cwCenter .ic{font-size:16px;line-height:1;color:var(--c,#f0d29a);}
+  #cmdWheel .cwCenter b{font-size:10.5px;letter-spacing:.1em;font-weight:600;}
+  #cmdWheel .cwCenter.sel{border-color:#fff0d2;box-shadow:0 0 26px rgba(255,220,160,.36);}
+  #cmdWheel .cwInfo{width:228px;color:#c9bca6;}
+  #cmdWheel .cwTitle{display:flex;align-items:baseline;gap:8px;}
+  #cmdWheel .cwTitle b{font-size:14px;letter-spacing:.06em;color:#f4e2bc;font-weight:600;}
+  #cmdWheel .cwTitle span{font-size:9.5px;letter-spacing:.06em;color:#9a8e7c;}
+  #cmdWheel .cwInfo p{margin:6px 0 0;font-size:11.5px;line-height:1.65;color:#b3a696;}
+  #cmdWheel .cwKeys{margin-top:9px;font-size:9.5px;letter-spacing:.1em;color:#7d7264;border-top:1px solid rgba(201,163,92,.2);padding-top:7px;}
+  /* the phone strip: six tiles that fire at a tap and close themselves */
+  #cmdStrip{position:fixed;z-index:43;display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:5px;padding:7px;pointer-events:auto;
+    background:linear-gradient(180deg, rgba(18,16,20,.92), rgba(8,7,11,.94));border:1px solid rgba(201,163,92,.38);border-radius:5px;
+    box-shadow:0 18px 50px rgba(0,0,0,.62);}
+  #cmdStrip .cs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:46px;padding:4px 2px;
+    border:1px solid rgba(201,163,92,.24);border-radius:3px;background:rgba(10,10,15,.72);color:#cfc3ad;
+    font-family:inherit;font-size:9.5px;letter-spacing:.02em;}
+  #cmdStrip .cs .ic{font-size:14px;line-height:1;color:var(--c,#c9a35c);}
+  #cmdStrip .cs .cd{font-size:8px;color:#8b8377;font-variant-numeric:tabular-nums;}
+  #cmdStrip .cs.on{border-color:var(--c,#f0d29a);color:#fff3d6;box-shadow:0 0 16px rgba(255,170,90,.25);}
+  #cmdStrip .cs.cool{opacity:.55;}
+  body.cine #cmdStrip,body.talking #cmdStrip{display:none !important;}
+  body.commanding #prompt{opacity:0 !important;}
+  body.commanding #tracker,body.commanding #stageBox{opacity:0 !important;}
+  @media (max-aspect-ratio:1/1){
+    /* portrait phones: six tiles in two rows, hung under the ⚔ button */
+    #cmdStrip{grid-template-columns:repeat(3,minmax(56px,1fr));}
+    #cmdWheel{flex-direction:column;gap:10px;padding:12px;}
+    #cmdWheel .cwDisc{width:236px;height:236px;}
+    #cmdWheel .cwSeg{width:86px;height:48px;margin:-24px 0 0 -43px;}
+    #cmdWheel .cwInfo{width:min(300px,86vw);text-align:center;}
+    #cmdWheel .cwTitle{justify-content:center;}
+    #cmdWheel .cwInfo p{font-size:11px;}
+  }
   @media (max-height:560px){
     /* landscape phones: the talk button sits on the right edge at this height, so the party strip steps left of it */
-    #partyHud{right:calc(100px + var(--sr));top:calc(54px + var(--st));}
+    #rightStack{right:calc(100px + var(--sr));top:calc(54px + var(--st));}
   }
   @media (max-width: 620px){
     .qTabs{padding:0 8px;gap:0;overflow-x:auto;}
@@ -903,6 +991,11 @@
   .compTrustRow .val{font-size:11px;color:#f0d29a;font-weight:600;font-variant-numeric:tabular-nums;min-width:22px;text-align:right;}
   .compTier{font-size:10px;letter-spacing:.04em;color:#8d8172;}
   .compBtnRow{margin-top:5px;display:flex;}
+  .compStanceRow{display:flex;align-items:center;gap:5px;margin-top:3px;}
+  .compStanceRow .lb{font-size:9.5px;letter-spacing:.16em;color:#8d8172;}
+  .compStance{padding:3px 8px;background:rgba(10,10,15,.5);border:1px solid rgba(201,163,92,.22);color:#a89a80;font-family:inherit;font-size:10px;letter-spacing:.06em;cursor:pointer;border-radius:2px;}
+  .compStance.on{color:#ffe9c2;border-color:rgba(240,210,154,.72);background:rgba(90,60,24,.5);}
+  .compStance:hover{color:#f4e2bc;}
   .compBtn{padding:7px 12px;background:rgba(201,163,92,.12);border:1px solid rgba(201,163,92,.45);color:#f0dcb2;font-family:inherit;font-size:11.5px;letter-spacing:.08em;cursor:pointer;}
   .compBtn:disabled{opacity:.42;cursor:default;}
   .compBtn.join{border-color:rgba(240,206,140,.78);}
@@ -958,7 +1051,18 @@
     <div class="t"></div>
     <div class="o"></div>
   </div>
-  <div id="partyHud" class="hidden"></div>
+  <div id="rightStack">
+    <div id="partyHud" class="hidden"></div>
+    <div id="cmdBar" class="hidden">
+      <div class="cbHead" id="cmdHead">
+        <span class="ic">⚔</span><b id="cmdTitle">지령</b><span class="key">G</span>
+      </div>
+      <div class="cbList" id="cmdList"></div>
+    </div>
+    <div id="cmdBtn" class="cmdBtn hidden" role="button" tabindex="0">
+      <span class="ic">⚔</span><span class="lb" id="cmdBtnLb">지령</span><span class="st" id="cmdBtnSt"></span>
+    </div>
+  </div>
   <div id="prompt"></div>
 </div>
 
@@ -976,6 +1080,19 @@
 </div>
 
 <div id="hint" class="hidden"></div>
+<div id="cmdWheel" class="hidden">
+  <div class="cwDisc">
+    <div class="cwRing"></div>
+    <div id="cwSegs"></div>
+    <button type="button" class="cwCenter" id="cwCenter" data-cmd="free"><span class="ic">✦</span><b id="cwCenterLb">자유</b></button>
+  </div>
+  <div class="cwInfo">
+    <div class="cwTitle"><b id="cwName"></b><span id="cwMeta"></span></div>
+    <p id="cwDesc"></p>
+    <div class="cwKeys" id="cwKeys">Z · X 이동 · Enter 확정 · Esc 닫기</div>
+  </div>
+</div>
+<div id="cmdStrip" class="hidden"></div>
 <div id="storm"></div>
 <div id="raidVeil"></div>
 <div id="caveVeil"></div>

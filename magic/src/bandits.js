@@ -207,6 +207,14 @@ class Bandit {
     const dx = player.pos.x - this.pos.x;
     const dz = player.pos.z - this.pos.z;
     const dist = Math.hypot(dx, dz);
+    // 방벽: the shield wall calls the gang onto itself — while a taunt stands and
+    // this body is inside its reach, it turns and steps at the companion instead
+    const taunt = this.sys.taunt && this.sys.taunt.until > this.sys.time ? this.sys.taunt : null;
+    let adx = dx, adz = dz;
+    if (taunt) {
+      const tdx = taunt.x - this.pos.x, tdz = taunt.z - this.pos.z;
+      if (Math.hypot(tdx, tdz) < taunt.r) { adx = tdx; adz = tdz; }
+    }
     const cfg = this.cfg;
     this.timer += dt;
     this.cool = Math.max(0, this.cool - dt);
@@ -235,22 +243,23 @@ class Bandit {
       case 'chase': {
         const leash = Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z);
         if (dist > cfg.chase || leash > cfg.chase + 8) { this.state = 'return'; this.timer = 0; break; }
-        this.face(dx, dz, dt, 10);
+        const adist = Math.hypot(adx, adz) || 1e-4;
+        this.face(adx, adz, dt, 10);
         if (this.kind === 'blade') {
-          if (dist > cfg.reach * 0.85) this.step(dt, player.pos.x, player.pos.z, cfg.speed);
+          if (adist > cfg.reach * 0.85) this.step(dt, this.pos.x + adx, this.pos.z + adz, cfg.speed);
           if (dist < cfg.reach && this.cool <= 0) { this.state = 'attack'; this.timer = 0; this.swing = 0; this.hitDone = false; }
         } else {
           if (dist < cfg.keepAway) {
             this.step(dt, this.pos.x - dx * 2, this.pos.z - dz * 2, cfg.speed * 0.9);
-          } else if (dist > cfg.reach) {
-            this.step(dt, player.pos.x, player.pos.z, cfg.speed);
+          } else if (adist > cfg.reach) {
+            this.step(dt, this.pos.x + adx, this.pos.z + adz, cfg.speed);
           }
           if (dist < cfg.reach && this.cool <= 0) { this.state = 'aim'; this.timer = 0; }
         }
         break;
       }
       case 'attack': {
-        this.face(dx, dz, dt, 6);
+        this.face(adx, adz, dt, 6);
         this.swing = Math.min(1, this.timer / cfg.windup);
         if (this.timer >= cfg.windup && !this.hitDone) {
           this.hitDone = true;
@@ -267,7 +276,7 @@ class Bandit {
         break;
       }
       case 'aim': {
-        this.face(dx, dz, dt, 7);
+        this.face(adx, adz, dt, 7);
         this.swing = Math.min(1, this.timer / cfg.windup);
         if (this.timer >= cfg.windup) {
           this.sys.fireBolt(this, player);
@@ -337,6 +346,9 @@ export class Bandits {
     this.camps = [];
     this.list = [];
     this.bolts = [];
+    this.taunt = null;
+    this.lastPlayerHitTarget = null;
+    this.lastPlayerHitAt = -99;
     this.time = 0;
     this.build();
     this.buildMeshes();
@@ -638,6 +650,8 @@ export class Bandits {
       if (d > radius) continue;
       const k = 1 - 0.55 * (d / radius);
       const dir = new THREE.Vector3(cx - pos.x, 0, cz - pos.z).normalize();
+      this.lastPlayerHitTarget = b;
+      this.lastPlayerHitAt = this.time;
       b.takeHit(dmgBase * k, dir);
       if (this.cbSpark) this.cbSpark(cx, cy, cz, 5, 1.2);
     }
@@ -650,6 +664,8 @@ export class Bandits {
       if (b.dead) continue;
       const cy = b.pos.y + 1.0;
       if (segDist(p._prev, p.pos, b.pos.x, cy, b.pos.z) < 0.72) {
+        this.lastPlayerHitTarget = b;
+        this.lastPlayerHitAt = this.time;
         return new THREE.Vector3(b.pos.x, cy, b.pos.z);
       }
     }
@@ -668,6 +684,9 @@ export class Bandits {
 
   // ---------------------------------------------------------------- state
   reset() {
+    this.taunt = null;
+    this.lastPlayerHitTarget = null;
+    this.lastPlayerHitAt = -99;
     for (const b of this.list) {
       b.dead = false; b.deadT = 0; b.hp = b.hpMax; b.state = 'idle'; b.timer = 0;
       b.pos.set(b.home.x, this.field.sample(b.home.x, b.home.z), b.home.z);
