@@ -52,6 +52,7 @@ export class WorldMap {
     this.hover = null;
     this.marks = [];
     this.markers = PLACE_MARKERS;
+    this.estate = null;          // the keeper's homestead: { level, built[], inscribed, rev }
     this.fogCanvas = null;
     this.fogDirty = true;
     this._fogInset = null;
@@ -136,6 +137,8 @@ export class WorldMap {
   // the seven beasts' grounds and the seven hidden gems: the sheet keeps them
   setBeasts(list) { this.beasts = list || null; }
   setRelics(snap) { this.relics = snap || null; }
+  // the keeper's own estate: its rank and every building standing on the plot
+  setEstate(info) { this.estate = info || null; }
 
   // ------------------------------------------------------------------- base
   buildBase() {
@@ -353,6 +356,20 @@ export class WorldMap {
   }
 
   // ------------------------------------------------------------ size / input
+  // a browser under memory pressure can let go of the backing store of a canvas
+  // that is not on screen: the sheet's terrain base is such a canvas, so before
+  // it is shown a few specks are read back and the terrain is redrawn if the
+  // image has gone blank
+  baseLooksEmpty() {
+    try {
+      const c = this.base.getContext('2d');
+      for (const [x, y] of [[320, 320], [100, 100], [540, 540], [200, 480], [460, 160]]) {
+        if (c.getImageData(x, y, 1, 1).data[3] !== 0) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   resize() {
     const c = this.el.canvas;
     const rect = c.getBoundingClientRect();
@@ -496,6 +513,9 @@ export class WorldMap {
     this.fadeIn = 0;
     this.pick = null;
     this.hover = null;
+    // if the terrain base was dropped by the browser while the sheet was away,
+    // draw it again so the map never opens on an empty sheet
+    if (this.baseLooksEmpty()) { this.buildBase(); this.fogDirty = true; }
     this.renderInfo(null);
     this.el.screen.classList.remove('hidden');
     this.el.screen.classList.toggle('inset', inset);
@@ -689,6 +709,26 @@ export class WorldMap {
       sub = item.body;
       const d = this.distTo(item.x, item.z);
       meta = d === null ? '' : t('map.info.near', { dist: d });
+    } else if (item.kind === 'estate') {
+      // the homestead card: its rank, how many buildings stand and of what kinds,
+      // and how far the keeper is from its gate right now
+      const es = this.estate || { level: 0, built: [], inscribed: false };
+      const lv = Math.max(0, Math.min(3, es.level || 0));
+      title = t(`estate.rank.${lv}`);
+      const list = es.built || [];
+      if (list.length) {
+        const counts = {};
+        for (const b of list) counts[b.type] = (counts[b.type] || 0) + 1;
+        const kinds = Object.keys(counts)
+          .map((k) => `${t(`build.${k}.name`)}${counts[k] > 1 ? ' ×' + counts[k] : ''}`).join(' · ');
+        sub = t('map.info.estateBuilt', { n: list.length, kinds });
+      } else {
+        sub = t('map.info.estateEmpty');
+      }
+      const ex = es.x !== undefined ? es.x : item.x, ez = es.z !== undefined ? es.z : item.z;
+      const d = this.distTo(ex, ez);
+      meta = d === null ? '' : t('map.info.near', { dist: d });
+      if (es.inscribed) meta += (meta ? ' · ' : '') + t('map.info.estateInked');
     }
     this.el.infoT.textContent = title;
     this.el.infoS.textContent = sub;
@@ -782,9 +822,14 @@ export class WorldMap {
     const drawLabel = (lm, px, py, major) => {
       const fs = font(14.5, 600);
       ctx.font = fs;
-      const nm = t(`landmark.${lm.key}.name`);
+      const nm = lm.id === 'estate'
+        ? t(`estate.rank.${(this.estate && this.estate.level) || 0}`)
+        : t(`landmark.${lm.key}.name`);
+      // an estate's label can be pushed a little under its emblem so the camp's
+      // label beside it does not sit on top of it
+      const dy = (lm.labelDy || 0) * D;
       const w = ctx.measureText(nm).width;
-      const box = { x0: px - w / 2 - 3 * D, x1: px + w / 2 + 3 * D, y0: py + 18 * D, y1: py + 50 * D };
+      const box = { x0: px - w / 2 - 3 * D, x1: px + w / 2 + 3 * D, y0: py + 18 * D + dy, y1: py + 50 * D + dy };
       if (!major) {
         for (const b of labelBoxes) {
           if (box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0) return false;
@@ -797,23 +842,25 @@ export class WorldMap {
       ctx.font = fs;
       ctx.lineWidth = 3.4 * D;
       ctx.strokeStyle = 'rgba(232,210,172,0.72)';
-      ctx.strokeText(nm, 0, 30 * D);
+      ctx.strokeText(nm, 0, 30 * D + dy);
       ctx.fillStyle = 'rgba(28,18,8,0.95)';
-      ctx.fillText(nm, 0, 30 * D);
+      ctx.fillText(nm, 0, 30 * D + dy);
       if (!this.inset) {
         ctx.font = font(9.5, 400);
         const sb = t(`landmark.${lm.key}.sub`);
         ctx.lineWidth = 3 * D;
         ctx.strokeStyle = 'rgba(232,210,172,0.6)';
-        ctx.strokeText(sb, 0, 42 * D);
+        ctx.strokeText(sb, 0, 42 * D + dy);
         ctx.fillStyle = 'rgba(60,44,24,0.86)';
-        ctx.fillText(sb, 0, 42 * D);
+        ctx.fillText(sb, 0, 42 * D + dy);
       }
       ctx.restore();
       return true;
     };
     const pendingLabels = [];
+    let estateMarks = [];
     for (const lm of LANDMARKS) {
+      if (lm.id === 'estate') continue;
       if (!this.found.has(lm.id)) continue;
       const [px, py] = toC(lm.x, lm.z);
       const inkT = this.ink && this.ink.id === lm.id ? Math.min(1, this.ink.t / 1.1) : 1;
@@ -855,6 +902,86 @@ export class WorldMap {
         ctx.globalAlpha = 1;
       }
       ctx.restore();
+    }
+    // the keeper's homestead: its emblem sits at the heart of the plot and every
+    // building actually raised stands as a small ink glyph where it was placed.
+    // Inked once (the place-inking cutscene), then it grows as the estate does.
+    if (this.found.has('estate')) {
+      const lm = LANDMARKS.find((l) => l.id === 'estate');
+      if (lm) {
+        const es = this.estate || { level: 0, built: [], inscribed: false };
+        const [px, py] = toC(lm.x, lm.z);
+        const inkT = this.ink && this.ink.id === 'estate' ? Math.min(1, this.ink.t / 1.1) : 1;
+        ctx.save();
+        ctx.translate(px, py);
+        if (this.inset && this.ink && this.ink.id === 'estate') {
+          const lit = ctx.createRadialGradient(0, 0, 0, 0, 0, 118 * D);
+          lit.addColorStop(0, 'rgba(244,226,190,0.36)');
+          lit.addColorStop(0.42, 'rgba(238,216,176,0.18)');
+          lit.addColorStop(1, 'rgba(238,216,176,0)');
+          ctx.fillStyle = lit;
+          ctx.beginPath(); ctx.arc(0, 0, 118 * D, 0, Math.PI * 2); ctx.fill();
+          const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, 64 * D);
+          gl.addColorStop(0, 'rgba(255,214,150,0.34)');
+          gl.addColorStop(0.55, 'rgba(255,196,120,0.12)');
+          gl.addColorStop(1, 'rgba(255,196,120,0)');
+          ctx.fillStyle = gl;
+          ctx.beginPath(); ctx.arc(0, 0, 64 * D, 0, Math.PI * 2); ctx.fill();
+        }
+        // the estate's own ring: a wide double circle drawn in as the ink lands
+        ctx.strokeStyle = 'rgba(38,26,14,0.95)';
+        ctx.lineWidth = 2.6 * D;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const a0 = -Math.PI * 0.6;
+        ctx.arc(0, 0, 13.5 * D, a0, a0 + Math.PI * 2 * inkT);
+        ctx.stroke();
+        if (inkT > 0.45) {
+          ctx.globalAlpha = Math.min(1, (inkT - 0.45) / 0.3);
+          ctx.save();
+          ctx.scale(1.16, 1.16);
+          this.drawPlaceIcon(ctx, 'estate', D);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+        estateMarks.push({ kind: 'estate', id: 'estate', x: lm.x, z: lm.z });
+
+        // the buildings raised on the plot: at the world sheet's scale the plot
+        // is only a few dozen pixels across, so each building is hung as a small
+        // ink badge on the emblem's ring, set in the true direction of the
+        // building from the anchor stone (badges pushed apart so none hides another)
+        const built = es.built || [];
+        if (built.length) {
+          const badges = built.map((b, i) => ({ b, i, a: Math.atan2(b.z - lm.z, b.x - lm.x) }));
+          badges.sort((p, q) => p.a - q.a);
+          const gap = Math.min(1.25, (Math.PI * 2) / Math.max(1, badges.length));
+          for (let k = 1; k < badges.length; k++) {
+            if (badges[k].a - badges[k - 1].a < gap) badges[k].a = badges[k - 1].a + gap;
+          }
+          if (badges.length > 1 && badges[badges.length - 1].a - badges[0].a > Math.PI * 2 - gap + 0.01) {
+            badges[badges.length - 1].a = badges[0].a - (Math.PI * 2 - gap);
+          }
+          const orbit = 21.5 * D;
+          for (const bd of badges) {
+            if (inkT < 0.55 + bd.i * 0.06) continue;
+            const gx = Math.cos(bd.a) * orbit, gy = Math.sin(bd.a) * orbit;
+            ctx.save();
+            ctx.translate(px + gx, py + gy);
+            ctx.fillStyle = 'rgba(234,214,178,0.86)';
+            ctx.beginPath(); ctx.arc(0, 0, 8.4 * D, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(46,32,14,0.72)';
+            ctx.lineWidth = 1.1 * D;
+            ctx.beginPath(); ctx.arc(0, 0, 8.4 * D, 0, Math.PI * 2); ctx.stroke();
+            this.drawEstateBuilding(ctx, bd.b.type, D * 0.82);
+            ctx.restore();
+            estateMarks.push({ kind: 'estate', id: 'estate', x: bd.b.x, z: bd.b.z });
+          }
+        }
+        if (!this.inset || (this.ink && this.ink.id === 'estate')) {
+          pendingLabels.push({ lm, px, py, major: false });
+        }
+      }
     }
     // the major places take their names first; the rest fill in where they fit
     for (const pass of [true, false]) {
@@ -935,6 +1062,7 @@ export class WorldMap {
     }
 
     this.marks = [];
+    if (estateMarks.length) { for (const m of estateMarks) this.marks.push(m); estateMarks = []; }
     // the seven beasts' grounds: a faint ring where each keeps, and the small
     // mark of the land's hidden gem — filled when it is still in the rock,
     // hollow once it has been claimed
@@ -1245,7 +1373,114 @@ export class WorldMap {
       ctx.lineWidth = 1.1 * D; ctx.strokeStyle = 'rgba(32,22,12,0.95)';
       ctx.beginPath(); ctx.moveTo(2.0 * D, -2.2 * D); ctx.lineTo(2.0 * D, -0.6 * D); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(2.0 * D, 0.6 * D, 1.4 * D, 1.6 * D, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === 'estate') {
+      // the keeper's homestead: a low keep with two crenel towers, a lit gate
+      // and a flame rising off its roof
+      ctx.fillRect(-5.8 * D, -1.2 * D, 11.6 * D, 7.0 * D);
+      ctx.fillRect(-7.6 * D, -2.8 * D, 3.2 * D, 8.8 * D);
+      ctx.fillRect(4.4 * D, -2.8 * D, 3.2 * D, 8.8 * D);
+      ctx.fillRect(-8.0 * D, -4.0 * D, 2.0 * D, 1.5 * D);
+      ctx.fillRect(-5.6 * D, -4.0 * D, 2.0 * D, 1.5 * D);
+      ctx.fillRect(3.8 * D, -4.0 * D, 2.0 * D, 1.5 * D);
+      ctx.fillRect(6.2 * D, -4.0 * D, 2.0 * D, 1.5 * D);
+      // the gate: a pale arch cut into the wall
+      ctx.fillStyle = 'rgba(236,218,184,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(-1.7 * D, 5.8 * D);
+      ctx.lineTo(-1.7 * D, 1.0 * D);
+      ctx.arc(0, 1.0 * D, 1.7 * D, Math.PI, 0);
+      ctx.lineTo(1.7 * D, 5.8 * D);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(32,22,12,0.95)';
+      // the flame over the roofline: two tongues, the taller one leaning
+      ctx.beginPath();
+      ctx.moveTo(0, -10.8 * D);
+      ctx.quadraticCurveTo(3.8 * D, -7.6 * D, 2.0 * D, -4.2 * D);
+      ctx.quadraticCurveTo(1.3 * D, -5.4 * D, 0.4 * D, -5.0 * D);
+      ctx.quadraticCurveTo(0.2 * D, -6.6 * D, -0.6 * D, -7.2 * D);
+      ctx.quadraticCurveTo(-1.6 * D, -6.0 * D, -1.2 * D, -5.0 * D);
+      ctx.quadraticCurveTo(-2.0 * D, -5.3 * D, -2.4 * D, -4.6 * D);
+      ctx.quadraticCurveTo(-3.4 * D, -7.8 * D, 0, -10.8 * D);
+      ctx.closePath();
+      ctx.fill();
     } else { ctx.beginPath(); ctx.arc(0, 0, 4 * D, 0, Math.PI * 2); ctx.fill(); }
+  }
+
+  // the small ink glyphs of the estate's own buildings on the sheet: a roof,
+  // an anvil, a rune ring, a tower and a hearth, each in the same dark ink
+  drawEstateBuilding(ctx, type, D) {
+    ctx.fillStyle = 'rgba(32,22,12,0.95)';
+    ctx.strokeStyle = 'rgba(32,22,12,0.95)';
+    ctx.lineWidth = 1.3 * D;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (type === 'hut') {
+      // a thatched roof over a low wall, with its door
+      ctx.beginPath();
+      ctx.moveTo(-5.4 * D, -0.6 * D); ctx.lineTo(0, -5.6 * D); ctx.lineTo(5.4 * D, -0.6 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(-3.8 * D, -0.6 * D, 7.6 * D, 4.8 * D);
+      ctx.fillStyle = 'rgba(236,218,184,0.92)';
+      ctx.fillRect(-1.0 * D, 1.2 * D, 2.0 * D, 3.0 * D);
+    } else if (type === 'bench') {
+      // an anvil on its block with a hammer laid across it
+      ctx.fillRect(-3.6 * D, 2.6 * D, 7.2 * D, 1.8 * D);
+      ctx.beginPath();
+      ctx.moveTo(-4.8 * D, -1.4 * D); ctx.lineTo(3.8 * D, -1.4 * D); ctx.lineTo(2.8 * D, 0.8 * D);
+      ctx.lineTo(-3.0 * D, 0.8 * D); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-1.0 * D, 0.8 * D, 2.0 * D, 1.8 * D);
+      ctx.beginPath(); ctx.moveTo(3.8 * D, -1.4 * D); ctx.lineTo(5.8 * D, -0.9 * D); ctx.lineTo(3.8 * D, -0.4 * D); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-2.2 * D, -5.2 * D); ctx.lineTo(2.4 * D, -2.6 * D); ctx.stroke();
+      ctx.fillRect(1.6 * D, -3.6 * D, 2.0 * D, 1.5 * D);
+    } else if (type === 'rune') {
+      // a circle with a four-pointed star at its heart
+      ctx.beginPath(); ctx.arc(0, 0, 5.2 * D, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+        const rr = (i % 2 ? 1.3 : 3.4) * D;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 1.1 * D, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 4.0 * D, Math.sin(a) * 4.0 * D);
+        ctx.lineTo(Math.cos(a) * 5.0 * D, Math.sin(a) * 5.0 * D);
+        ctx.stroke();
+      }
+    } else if (type === 'tower') {
+      // a narrow watchtower with crenels its pointed cap and a beacon slit
+      ctx.fillRect(-2.6 * D, -2.6 * D, 5.2 * D, 8.2 * D);
+      ctx.fillRect(-3.4 * D, -3.9 * D, 1.6 * D, 1.4 * D);
+      ctx.fillRect(1.8 * D, -3.9 * D, 1.6 * D, 1.4 * D);
+      ctx.fillRect(-1.0 * D, -3.9 * D, 2.0 * D, 1.4 * D);
+      ctx.beginPath();
+      ctx.moveTo(-3.2 * D, -3.9 * D); ctx.lineTo(0, -8.2 * D); ctx.lineTo(3.2 * D, -3.9 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(236,218,184,0.92)';
+      ctx.fillRect(-0.7 * D, -0.6 * D, 1.4 * D, 2.4 * D);
+    } else if (type === 'forge') {
+      // a hearth arch with a flame over the coals
+      ctx.beginPath();
+      ctx.moveTo(-4.4 * D, 4.4 * D);
+      ctx.lineTo(-4.4 * D, -0.6 * D);
+      ctx.arc(0, -0.6 * D, 4.4 * D, Math.PI, 0);
+      ctx.lineTo(4.4 * D, 4.4 * D);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(236,218,184,0.92)';
+      ctx.beginPath();
+      ctx.moveTo(0, 3.0 * D);
+      ctx.quadraticCurveTo(2.0 * D, 0.4 * D, 0.8 * D, -1.6 * D);
+      ctx.quadraticCurveTo(0.2 * D, -0.8 * D, -0.6 * D, -1.0 * D);
+      ctx.quadraticCurveTo(-2.0 * D, 1.0 * D, 0, 3.0 * D);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, 3.6 * D, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   // the legend: a parchment slip in the corner that never scales with the map
@@ -1258,6 +1493,7 @@ export class WorldMap {
       { label: t('map.legend.trail'), kind: 'trail' },
       { label: t('map.legend.sign'), kind: 'sign' },
       { label: t('map.legend.place'), kind: 'place' },
+      { label: t('map.legend.estate'), kind: 'estate' },
       { label: t('map.legend.camp'), kind: 'camp' },
       { label: t('map.legend.beast'), kind: 'beast' },
       { label: t('map.legend.relic'), kind: 'relic' },
@@ -1322,6 +1558,11 @@ export class WorldMap {
           ctx.beginPath(); ctx.arc(bx + 9 * D, by - 1 * D, 5 * D, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = 'rgba(32,22,12,0.95)';
           ctx.beginPath(); ctx.arc(bx + 9 * D, by - 1 * D, 2 * D, 0, Math.PI * 2); ctx.fill();
+        } else if (e.kind === 'estate') {
+          ctx.save();
+          ctx.translate(bx + 9 * D, by - 1 * D);
+          this.drawPlaceIcon(ctx, 'estate', D * 0.72);
+          ctx.restore();
         } else if (e.kind === 'camp') {
           ctx.strokeStyle = 'rgba(52,30,22,0.95)'; ctx.fillStyle = 'rgba(52,30,22,0.9)';
           ctx.lineWidth = 1.5 * D;

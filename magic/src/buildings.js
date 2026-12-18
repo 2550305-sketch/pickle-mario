@@ -24,6 +24,11 @@ export const ESTATE_STORE = 'aetheria.estate';
 export const ESTATE = { x: 58, z: 120, r: 58, anchor: 2.4 };
 export const BUILD_ORDER = ['hut', 'bench', 'rune', 'tower', 'forge'];
 export const BUILD_TIME = 2.2;
+// the estate rises in rank as it is built up: a bare plot, the first ember, a
+// lantern-lit homestead, and the radiant seat of Arden once all five stand
+export const ESTATE_RANKS = ['estate.rank.0', 'estate.rank.1', 'estate.rank.2', 'estate.rank.3'];
+// the guests who come up the plain to see the homestead (visitors.js owns them)
+export const VISITOR_IDS = ['asel', 'merchant', 'smith', 'grandma', 'burner'];
 
 export const BUILD_TYPES = {
   hut: { id: 'hut', icon: '⌂', radius: 2.9, maxSpread: 1.2, maxSlope: 0.17, placeDist: 6.8, cost: { wood: 8, stone: 4 } },
@@ -53,21 +58,30 @@ export const AURA_RADIUS = 7.5;
 // ---------------------------------------------------------------- the record
 function freshSave() {
   return {
-    v: 1,
+    v: 2,
     site: { x: ESTATE.x, z: ESTATE.z, r: ESTATE.r },
     buildings: [],
     upgrades: { bench: {}, forge: {} },
     seq: 0,
     counters: { built: 0, rests: 0, towerShots: 0 },
     met: {},
+    // the estate's own record: whether its ground has been found and inked on
+    // the parchment map, which rank it has risen to, and how often guests came
+    estate: { discovered: false, inscribed: false, level: 0, since: 0, visits: 0 },
+    // who has come up the plain to see it: visits, talks, gifts, the last day
+    visitors: {},
   };
+}
+
+function freshVisitor() {
+  return { visits: 0, talks: 0, gifts: 0, lastVisitAt: 0, lastGiftAt: 0, lastGiftDay: '', lastTalkAt: 0 };
 }
 
 export function loadEstate() {
   const out = freshSave();
   try {
     const raw = JSON.parse(localStorage.getItem(ESTATE_STORE) || 'null');
-    if (raw && raw.v === 1) {
+    if (raw && (raw.v === 1 || raw.v === 2)) {
       if (Array.isArray(raw.buildings)) {
         for (const b of raw.buildings) {
           if (!b || !BUILD_TYPES[b.type]) continue;
@@ -94,9 +108,39 @@ export function loadEstate() {
         out.counters.towerShots = Math.floor(Number(raw.counters.towerShots) || 0);
       }
       if (raw.met && typeof raw.met === 'object') out.met = { ...raw.met };
+      if (raw.estate && typeof raw.estate === 'object') {
+        const e = raw.estate;
+        out.estate.discovered = !!e.discovered;
+        out.estate.inscribed = !!e.inscribed;
+        out.estate.level = Math.max(0, Math.min(ESTATE_RANKS.length - 1, Math.floor(Number(e.level) || 0)));
+        out.estate.since = Math.floor(Number(e.since) || 0);
+        out.estate.visits = Math.floor(Number(e.visits) || 0);
+      }
+      if (raw.visitors && typeof raw.visitors === 'object') {
+        for (const id of VISITOR_IDS) {
+          const src = raw.visitors[id];
+          if (!src || typeof src !== 'object') continue;
+          const v = freshVisitor();
+          v.visits = Math.floor(Number(src.visits) || 0);
+          v.talks = Math.floor(Number(src.talks) || 0);
+          v.gifts = Math.floor(Number(src.gifts) || 0);
+          v.lastVisitAt = Math.floor(Number(src.lastVisitAt) || 0);
+          v.lastGiftAt = Math.floor(Number(src.lastGiftAt) || 0);
+          v.lastGiftDay = typeof src.lastGiftDay === 'string' ? src.lastGiftDay.slice(0, 16) : '';
+          v.lastTalkAt = Math.floor(Number(src.lastTalkAt) || 0);
+          out.visitors[id] = v;
+        }
+      }
     }
   } catch (e) { /* private mode */ }
   return out;
+}
+
+// a visitor's own record inside the estate save (created on first use)
+export function visitorRecord(save, id) {
+  if (!save.visitors) save.visitors = {};
+  if (!save.visitors[id]) save.visitors[id] = freshVisitor();
+  return save.visitors[id];
 }
 
 function persist(state) {
@@ -1163,6 +1207,8 @@ export class Buildings {
     this.time = 0;
     this.save = loadEstate();
     this.seq = this.save.seq || 0;
+    this.mapRev = 1;
+    this.anchorY = 0;
     this._auraOn = false;
     this._resting = false;
     this._forgeSmoke = 0;
@@ -1204,6 +1250,7 @@ export class Buildings {
     const g = new THREE.Group();
     g.name = 'estate-site';
     const ay = this.field.sample(ESTATE.x, ESTATE.z);
+    this.anchorY = ay;
     g.position.set(ESTATE.x, ay, ESTATE.z);
     // the anchor waystone: a weathered menhir with rune light and a small brazier
     {
@@ -1288,7 +1335,10 @@ export class Buildings {
         const z = ESTATE.z + Math.sin(a) * ESTATE.r;
         if (this.roads && this.roads.walkAt(x, z) > 0.06) continue;
         let bad = false;
-        for (const lm of lms) if (Math.hypot(x - lm.x, z - lm.z) < (lm.r || 10) * 0.9) { bad = true; break; }
+        for (const lm of lms) {
+          if (lm.id === 'estate') continue;
+          if (Math.hypot(x - lm.x, z - lm.z) < (lm.r || 10) * 0.9) { bad = true; break; }
+        }
         for (const tw of TOWNS) if (Math.hypot(x - tw.x, z - tw.z) < tw.r + 2) { bad = true; break; }
         if (bad) continue;
         const h = this.field.sample(x, z);
@@ -1321,6 +1371,8 @@ export class Buildings {
       this.addBlockersFor(rec);
     }
     this._built = this.recs.filter((r) => r.built).length;
+    // a save written before the rank existed (or by hand) still reads its rank
+    this.syncEstate(false);
   }
 
   makeRecord(id, type, x, z, rot) {
@@ -1387,7 +1439,96 @@ export class Buildings {
     }));
     this.save.seq = this.seq;
     this.save.counters.built = this.save.counters ? (this.save.counters.built || 0) : 0;
+    this.save.v = 2;
     persist(this.save);
+    this.mapRev = (this.mapRev || 1) + 1;
+  }
+
+  // ---------------------------------------------------------------- the estate's own record
+  // the rank the estate has risen to from what stands on it: nothing yet, the
+  // first ember, a lantern-lit homestead (three roofs or three kinds), and the
+  // radiant seat of Arden when all five kinds of building stand
+  estateLevel() {
+    const built = this.recs.filter((r) => r.built);
+    if (!built.length) return 0;
+    const kinds = new Set(built.map((r) => r.type));
+    if (kinds.size >= BUILD_ORDER.length) return 3;
+    if (built.length >= 3 || kinds.size >= 3) return 2;
+    return 1;
+  }
+
+  estateRank() {
+    const level = Math.max(0, Math.min(ESTATE_RANKS.length - 1, this.save.estate.level || 0));
+    return { level, nameKey: ESTATE_RANKS[level], name: t(ESTATE_RANKS[level]) };
+  }
+
+  // called whenever the ground changes: a rise in rank is kept, and the rest of
+  // the game hears about it once (main raises the promotion toast and inks the map)
+  syncEstate(notify = true) {
+    const level = this.estateLevel();
+    const prev = this.save.estate.level || 0;
+    if (level !== prev) {
+      this.save.estate.level = level;
+      this.save.estate.since = Date.now();
+      this.saveState();
+      if (notify && this.onEstatePromoted) {
+        try { this.onEstatePromoted(level, prev); } catch (e) { /* ignore */ }
+      }
+    }
+    return { level, prev };
+  }
+
+  markDiscovered() {
+    if (!this.save.estate.discovered) { this.save.estate.discovered = true; this.saveState(); }
+  }
+
+  // the place-inking cutscene has reached the map: written down so a reload knows
+  markInscribed() {
+    this.save.estate.discovered = true;
+    if (!this.save.estate.inscribed) { this.save.estate.inscribed = true; this.saveState(); }
+    else this.saveState();
+    if (this.onInscribed) { try { this.onInscribed(); } catch (e) { /* ignore */ } }
+  }
+
+  anchorNear(pos, maxDist = 4.4) {
+    if (!pos) return false;
+    if (Math.abs((pos.y || 0) - this.anchorY) > 6) return false;
+    return Math.hypot(pos.x - ESTATE.x, pos.z - ESTATE.z) <= maxDist;
+  }
+
+  // what the map needs to draw the estate: its rank, and every building raised
+  mapInfo() {
+    const built = this.recs.filter((r) => r.built);
+    const counts = {};
+    for (const r of built) counts[r.type] = (counts[r.type] || 0) + 1;
+    return {
+      x: ESTATE.x, z: ESTATE.z, r: ESTATE.r,
+      level: this.save.estate.level || 0,
+      inscribed: !!this.save.estate.inscribed,
+      built: built.map((r) => ({ type: r.type, x: +r.x.toFixed(1), z: +r.z.toFixed(1) })),
+      counts,
+    };
+  }
+
+  // the estate's share of the keeper's numbers, gathered in one list for the ledger:
+  // max life, fireball rest, fire damage, ward, meteor rest, arrow, and what each
+  // standing building keeps doing for him
+  estateEffects() {
+    const up = this.save.upgrades || {};
+    const b = up.bench || {}, f = up.forge || {};
+    const out = [];
+    if (b.ward) out.push({ key: 'estate.effect.maxhp', vars: { n: 15 * b.ward } });
+    if (b.ember) out.push({ key: 'estate.effect.firecd', vars: { n: 8 * b.ember } });
+    if (b.arrow) out.push({ key: 'estate.effect.arrow', vars: { n: 12 * b.arrow } });
+    if (f.blade) out.push({ key: 'estate.effect.fire', vars: { n: 8 * f.blade } });
+    if (f.bulwark) out.push({ key: 'estate.effect.guard', vars: { n: 5 * f.bulwark } });
+    if (f.meteor) out.push({ key: 'estate.effect.meteor', vars: { n: 10 * f.meteor } });
+    if (this.countBuilt('rune')) out.push({ key: 'estate.effect.aura', vars: {} });
+    if (this.countBuilt('hut')) out.push({ key: 'estate.effect.hut', vars: {} });
+    if (this.countBuilt('bench')) out.push({ key: 'estate.effect.bench', vars: {} });
+    if (this.countBuilt('tower')) out.push({ key: 'estate.effect.tower', vars: {} });
+    if (this.countBuilt('forge')) out.push({ key: 'estate.effect.forge', vars: {} });
+    return out;
   }
 
   // ---------------------------------------------------------------- costs
@@ -1438,6 +1579,7 @@ export class Buildings {
     if (dc < r + ESTATE.anchor + 1.0) return { ok: false, reason: 'ruin' };
     const lms = (this.game && this.game.landmarks) || [];
     for (const lm of lms) {
+      if (lm.id === 'estate') continue;
       const lr = (lm.r || 12) * 0.72 + r + 1.5;
       if (Math.hypot(x - lm.x, z - lm.z) < lr) return { ok: false, reason: 'ruin' };
     }
@@ -1655,6 +1797,8 @@ export class Buildings {
     this._built = this.recs.filter((r) => r.built).length;
     this.save.counters.built = (this.save.counters.built || 0) + 1;
     this.saveState();
+    // the first roof (or the third, or the fifth kind) raises the estate's rank
+    const rank = this.syncEstate(true);
     const g = this.game;
     if (g) {
       if (g.camRig) g.camRig.addShake(0.26);
@@ -1664,6 +1808,7 @@ export class Buildings {
         g.ui.showToast(name, t('build.toast.done', { name }), 4200);
         g.ui.hint(t(`build.hint.${rec.type}`), 5600);
       }
+      void rank;
     }
     try { sfx.buildDone(); } catch (e) { /* ignore */ }
   }
@@ -2016,6 +2161,14 @@ export class Buildings {
     this.seq = 0;
     this._built = 0; this._shots = 0; this._auraOn = false; this._resting = false;
     try { localStorage.removeItem(ESTATE_STORE); } catch (e) { /* ignore */ }
+    // the verification wipe also takes the estate off the map and calls its guests home
+    if (this.game && this.game.map) {
+      const m = this.game.map;
+      if (m.found && m.found.has('estate')) { m.found.delete('estate'); m.save(); }
+      if (m.ink && m.ink.id === 'estate') m.ink = null;
+      m.estate = null;
+    }
+    if (this.game && this.game.visitors && this.game.visitors.reset) this.game.visitors.reset();
     this.saveState();
   }
 
@@ -2039,6 +2192,11 @@ export class Buildings {
       blockers: this.blockers.length,
       beams: this.beams.length,
       seq: this.seq,
+      estate: { ...this.save.estate },
+      rank: this.estateRank(),
+      visitors: JSON.parse(JSON.stringify(this.save.visitors || {})),
+      anchor: { x: ESTATE.x, z: ESTATE.z, y: +this.anchorY.toFixed(1), near: this.game && this.game.player ? this.anchorNear(this.game.player.pos, 4.4) : false },
+      mapRev: this.mapRev,
       saved: (() => { try { return !!localStorage.getItem(ESTATE_STORE); } catch (e) { return false; } })(),
     };
   }

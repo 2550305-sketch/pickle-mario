@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { mulberry32, noise2 } from './noise.js';
 import { TOWNS, SOTDAE, SERVICES } from './towns-data.js';
+import { ESTATE } from './buildings.js';
 
 // `key` selects the three-language name and one line in the dictionary
 // (landmark.<key>.name / .sub). Names stay here only as a readable fallback.
@@ -72,6 +73,15 @@ export const LANDMARKS = [
     id: 'sotdae', key: 'sotdae', name: '솟대 고개', sub: '바람이 새를 세워 둔 언덕',
     x: SOTDAE.x, z: SOTDAE.z, r: SOTDAE.r, icon: 'sotdae', clear: 23, major: false,
     shot: { dir: 2.6, orbit: 0.42, dist: 42, height: 9, lookY: 8.2, sweep: 0.26, drift: 0.13 },
+  },
+  // the keeper's own homestead on the Arden plain: its place on the map, its
+  // name in the first-arrival shot and its ink mark come from here; the ground
+  // and the five buildings raised on it belong to buildings.js. It is unscattered
+  // (scatter.js skips it) so the trees around the plot are left as they were.
+  {
+    id: 'estate', key: 'estate', name: '영지', sub: '아르덴 들판에 세운 우리의 불',
+    x: ESTATE.x, z: ESTATE.z, r: 30, icon: 'estate', major: false, labelDy: 22,
+    shot: { orbit: 0.36, dist: 76, height: 26, lookY: 4.2, sweep: 0.22, drift: 0.12 },
   },
 ];
 

@@ -228,6 +228,9 @@ export class Cinematic {
     this.map.explore(lm.x, lm.z, Math.max(140, lm.r * 1.8));
     const finish = () => {
       this.end();
+      // the keeper's own homestead is not in the landmark table alone: its
+      // ink mark is written into the estate save as well
+      if (id === 'estate' && this.game && this.game.buildings) this.game.buildings.markInscribed();
       if (this.ui) this.ui.showToast(name, t('landmark.discovered', { name }), 3800);
       if (onDone) onDone();
     };

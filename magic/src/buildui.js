@@ -118,6 +118,17 @@ export class BuildUI {
     return true;
   }
 
+  // the estate ledger: what stands on the plot, what it does for the keeper,
+  // which rank the estate has risen to, and who is visiting right now
+  openEstate() {
+    if (!this.canOpen()) return false;
+    this.mode = 'estate';
+    this.building = null;
+    this.note = null;
+    this.show();
+    return true;
+  }
+
   show() {
     this.open_ = true;
     this.el.screen.classList.remove('hidden');
@@ -188,6 +199,7 @@ export class BuildUI {
     if (!b) return;
     e.body.innerHTML = '';
     if (this.mode === 'menu') this.renderMenu();
+    else if (this.mode === 'estate') this.renderEstate();
     else this.renderStation();
     void e;
   }
@@ -204,6 +216,33 @@ export class BuildUI {
     const p = g.player ? g.player.pos : null;
     const inside = p ? Math.hypot(p.x - ESTATE.x, p.z - ESTATE.z) <= ESTATE.r : false;
     if (!inside) e.body.appendChild(this.noteLine(t('build.outsideNote'), 'bad'));
+    // the ledger is always in reach from the card: the estate's rank, what it
+    // gives him and who is standing in its yard
+    {
+      const rank = b.estateRank ? b.estateRank() : { level: 0, name: '' };
+      const led = document.createElement('button');
+      led.type = 'button';
+      led.className = 'bRow eLedgerRow';
+      led.dataset.act = 'ledger';
+      const ic = document.createElement('div');
+      ic.className = 'ic';
+      ic.textContent = '❖';
+      const main = document.createElement('div');
+      main.className = 'bMain';
+      const nm = document.createElement('b');
+      nm.className = 'nm';
+      nm.textContent = `${t('estate.ledger.name')} · ${rank.name}`;
+      const ds = document.createElement('span');
+      ds.className = 'ds';
+      ds.textContent = t('estate.ledger.sub');
+      main.appendChild(nm); main.appendChild(ds);
+      const act = document.createElement('i');
+      act.className = 'act';
+      act.textContent = t('estate.ledger.open');
+      led.append(ic, main, act);
+      led.addEventListener('click', (ev) => { ev.stopPropagation(); this.openEstate(); });
+      e.body.appendChild(led);
+    }
     e.body.appendChild(this.section('build.section.build'));
     for (const type of BUILD_ORDER) {
       const def = BUILD_TYPES[type];
@@ -248,6 +287,150 @@ export class BuildUI {
       list.textContent = raised.map((type) => `${BUILD_TYPES[type].icon} ${t(`build.${type}.name`)} × ${b.countBuilt(type)}`).join('  ·  ');
       e.body.appendChild(list);
     }
+  }
+
+  // ---------------------------------------------------------------- the estate ledger
+  // The keeper's own record of the homestead: the rank it has risen to, every
+  // building standing on the plot, the whole of what the estate does for his
+  // numbers, and the guests who are on the ground right now. One glance, in the
+  // same gothic card and the same three tongues as the build menu.
+  renderEstate() {
+    const e = this.el;
+    const g = this.game;
+    const b = g.buildings;
+    const rank = b.estateRank();
+    const built = b.recs.filter((r) => r.built);
+    e.title.textContent = t('estate.title');
+    e.sub.textContent = `${rank.name} · ${t('estate.sub', { n: built.length })}`;
+    e.purse.textContent = '';
+    e.purse.appendChild(this.bagLine());
+
+    // the banner: pips up to the rank reached, its name, and whether the sheet
+    // has taken the estate in yet
+    const ban = document.createElement('div');
+    ban.className = 'eBanner';
+    const pips = document.createElement('div');
+    pips.className = 'ePips';
+    pips.textContent = [1, 2, 3].map((i) => (i <= rank.level ? '◆' : '◇')).join(' ');
+    const rn = document.createElement('b');
+    rn.className = 'eRankName';
+    rn.textContent = rank.name;
+    const ink = document.createElement('div');
+    ink.className = 'eInk ' + (b.save.estate.inscribed ? 'ok' : 'no');
+    ink.textContent = b.save.estate.inscribed ? t('estate.inked.yes') : t('estate.inked.no');
+    ban.append(pips, rn, ink);
+    e.body.appendChild(ban);
+
+    // what stands on the plot
+    e.body.appendChild(this.section('estate.section.buildings'));
+    if (!built.length) {
+      e.body.appendChild(this.noteLine(t('build.raised.none'), 'line'));
+    } else {
+      for (const type of BUILD_ORDER) {
+        const n = b.countBuilt(type);
+        if (!n) continue;
+        const def = BUILD_TYPES[type];
+        const row = document.createElement('div');
+        row.className = 'bRow eRow';
+        row.dataset.type = type;
+        const ic = document.createElement('div');
+        ic.className = 'ic';
+        ic.textContent = def.icon;
+        const main = document.createElement('div');
+        main.className = 'bMain';
+        const nm = document.createElement('b');
+        nm.className = 'nm';
+        nm.textContent = t(`build.${type}.name`) + (n > 1 ? `  × ${n}` : '');
+        const ds = document.createElement('span');
+        ds.className = 'ds';
+        ds.textContent = t(`build.${type}.sub`);
+        main.append(nm, ds);
+        row.append(ic, main);
+        e.body.appendChild(row);
+      }
+    }
+
+    // the estate's whole mark on the keeper's numbers
+    e.body.appendChild(this.section('estate.section.effects'));
+    const effects = b.estateEffects();
+    if (!effects.length) {
+      e.body.appendChild(this.noteLine(t('estate.effects.none'), 'line'));
+    } else {
+      const ul = document.createElement('div');
+      ul.className = 'eEffs';
+      for (const ef of effects) {
+        const li = document.createElement('div');
+        li.className = 'eEff';
+        li.textContent = t(ef.key, ef.vars);
+        ul.appendChild(li);
+      }
+      e.body.appendChild(ul);
+    }
+
+    // the guests on the ground, and what the estate remembers of them
+    e.body.appendChild(this.section('estate.section.visitors'));
+    const vs = g.visitors && g.visitors.snapshot ? g.visitors.snapshot() : { active: [], records: {}, visits: 0 };
+    if (!vs.active.length) {
+      e.body.appendChild(this.noteLine(t(built.length ? 'estate.visitors.none' : 'estate.visitors.needBuild'), 'line'));
+    } else {
+      for (const v of vs.active) {
+        const row = document.createElement('div');
+        row.className = 'bRow eRow eVisRow';
+        row.dataset.visitor = v.id;
+        const ic = document.createElement('div');
+        ic.className = 'ic';
+        ic.textContent = '❖';
+        const main = document.createElement('div');
+        main.className = 'bMain';
+        const nm = document.createElement('b');
+        nm.className = 'nm';
+        nm.textContent = v.name;
+        const ds = document.createElement('span');
+        ds.className = 'ds';
+        ds.textContent = t(v.talking ? 'estate.visitors.talking' : `visitor.state.${v.state}`);
+        main.append(nm, ds);
+        const act = document.createElement('i');
+        act.className = 'act';
+        const rec = vs.records[v.id] || {};
+        act.textContent = t('estate.visitors.record', { n: rec.visits || 1 });
+        row.append(ic, main, act);
+        e.body.appendChild(row);
+      }
+    }
+    if (vs.visits > 0) {
+      e.body.appendChild(this.noteLine(t('estate.visitors.total', { n: vs.visits }), 'line'));
+    }
+
+    // the rest of the record: what the estate has done since it was raised
+    e.body.appendChild(this.section('estate.section.record'));
+    const cnt = b.save.counters || {};
+    const recLine = document.createElement('div');
+    recLine.className = 'tMats';
+    recLine.textContent = t('estate.counters', {
+      built: built.length,
+      rests: cnt.rests || 0, shots: cnt.towerShots || 0, visits: vs.visits || 0,
+    });
+    e.body.appendChild(recLine);
+
+    // and the way back to the build menu
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'bRow eGoBuild';
+    go.dataset.act = 'build';
+    const gic = document.createElement('div');
+    gic.className = 'ic'; gic.textContent = '⚒';
+    const gmain = document.createElement('div');
+    gmain.className = 'bMain';
+    const gnm = document.createElement('b');
+    gnm.className = 'nm'; gnm.textContent = t('build.title');
+    const gds = document.createElement('span');
+    gds.className = 'ds'; gds.textContent = t('estate.ledger.toBuild');
+    gmain.append(gnm, gds);
+    const gact = document.createElement('i');
+    gact.className = 'act'; gact.textContent = t('estate.ledger.openBuild');
+    go.append(gic, gmain, gact);
+    go.addEventListener('click', (ev) => { ev.stopPropagation(); this.openMenu(); });
+    e.body.appendChild(go);
   }
 
   renderStation() {

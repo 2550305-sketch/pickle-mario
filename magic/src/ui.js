@@ -1090,8 +1090,8 @@ export class UI {
     const e = this.el;
     this.openDialog();
     // who is in the frame: the keeper, or one of the town's people
-    if (view.face) this.drawFolkPortrait(view.face);
-    else this.drawAselPortrait();
+    if (view.face === 'asel' || !view.face) this.drawAselPortrait();
+    else this.drawFolkPortrait(view.face);
     this.dlgView = view;
     this.dlgPick = onPick;
     this.setSpeaker(view.speaker, view.title);
@@ -1152,6 +1152,9 @@ export class UI {
       charcoalInn: { skin: '#bd9374', hair: '#33281f', cloth: '#5a4a3e' },
       willowShop: { skin: '#c8a084', hair: '#2c231d', cloth: '#4e5a6a' },
       charcoalShop: { skin: '#b98f70', hair: '#2f2620', cloth: '#4a5a44', hat: '#6f6046' },
+      // the estate's own guests: the wandering merchant and the journeyman smith
+      merchant: { skin: '#c8a27e', hair: '#2b2119', cloth: '#3e4f63', hat: '#8a7550' },
+      smith: { skin: '#b0825f', hair: '#241c16', cloth: '#3a3b36', hat: '#6f6046', apron: true },
     }[key] || { skin: '#c8a084', hair: '#2c231d', cloth: '#4e5a6a' };
     const g = cv.getContext('2d');
     const W = cv.width, H = cv.height, cx = W * 0.5;
@@ -1176,6 +1179,17 @@ export class UI {
     g.beginPath();
     g.moveTo(cx - W * 0.12, H * 0.66); g.lineTo(cx, H * 0.8); g.lineTo(cx + W * 0.12, H * 0.66);
     g.closePath(); g.fill();
+    // a leather apron for the smith
+    if (P.apron) {
+      g.fillStyle = 'rgba(91,69,48,0.95)';
+      g.beginPath();
+      g.moveTo(cx - W * 0.17, H); g.lineTo(cx - W * 0.13, H * 0.69);
+      g.lineTo(cx + W * 0.13, H * 0.69); g.lineTo(cx + W * 0.17, H);
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(40,28,18,0.6)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx - W * 0.11, H * 0.69); g.lineTo(cx - W * 0.07, H * 0.62);
+      g.moveTo(cx + W * 0.11, H * 0.69); g.lineTo(cx + W * 0.07, H * 0.62); g.stroke();
+    }
     // the head, a touch smaller for the child
     const hr = P.small ? 0.78 : 1;
     const hy = H * 0.44, hw = W * 0.19 * hr, hh = H * 0.235 * hr;

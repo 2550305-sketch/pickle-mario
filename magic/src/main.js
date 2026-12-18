@@ -49,6 +49,7 @@ import { Updraft } from './updraft.js';
 import { WildHarvest, loadBag, saveBag } from './harvest.js';
 import { Buildings, BUILD_TYPES, ESTATE, BUILD_ORDER, AURA_RADIUS } from './buildings.js';
 import { BuildUI } from './buildui.js';
+import { Visitors } from './visitors.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { MusicDirector } from './bgm.js';
 import { audioState, setBgmVolume, setSfxVolume, setMuted, volumes, setCaveEcho, caveEcho } from './audio.js';
@@ -376,6 +377,9 @@ class Game {
       this.buildui = new BuildUI(this);
       this.buildui.game = this;
       this.buildings.onPreview = (pl) => { if (this.buildui) this.buildui.updatePlaceBar(pl); };
+      // the estate rises in rank as it is built up, and its first roof settles it
+      this.buildings.onEstatePromoted = (level, prev) => this.onEstatePromoted(level, prev);
+      this.buildings.onInscribed = () => { this._mapEstateRev = -1; if (this.ui && this.buildui && this.buildui.isOpen && this.buildui.mode === 'estate') this.buildui.render(); };
     } catch (err) {
       console.warn('buildings unavailable', err);
       this.buildings = null;
@@ -566,6 +570,17 @@ class Game {
     this.map.setQuests(this.quests);
     this.cinematic = new Cinematic(this.ui, this.map, this);
     this.ui.onMapClosed = () => {};
+    // the guests who come up to see the homestead once a roof stands on it
+    try {
+      this.visitors = this.buildings ? new Visitors(this.scene, this.field, this.buildings, this) : null;
+    } catch (err) {
+      console.warn('visitors unavailable', err);
+      this.visitors = null;
+    }
+    if (this.map && this.buildings) {
+      this.map.setEstate(this.buildings.mapInfo());
+      this._mapEstateRev = this.buildings.mapRev;
+    }
 
     // the royal seat above the road and the village beneath it: the prologue's stage
     ui.progress(0.93, '왕좌와 성문을 세우는 중…');
@@ -1219,6 +1234,40 @@ class Game {
     if (rec.type === 'tower') { this.buildings.towerReport(rec); return; }
   }
 
+  // E at the anchor stone: the estate ledger (rank, buildings, effects, guests)
+  openEstateLedger() {
+    if (!this.buildings || !this.buildui) return false;
+    return this.buildui.openEstate();
+  }
+
+  // the estate has risen a rank (the first roof, the third, or all five kinds):
+  // a toast says its new name, and if the parchment map has not taken the place
+  // in yet, the place-inking cutscene runs now
+  onEstatePromoted(level, prev) {
+    if (this.map && this.buildings) { this.map.setEstate(this.buildings.mapInfo()); this._mapEstateRev = this.buildings.mapRev; }
+    if (level <= prev) return;
+    const name = t(`estate.rank.${level}`);
+    if (level === 1 && this.map && !this.map.found.has('estate') && this.cinematic && this.started) {
+      // the first roof settles the estate: letterbox, the shot of the ground, the ink
+      if (this.cinematic.playDiscovery('estate')) return;
+    }
+    if (this.ui) this.ui.showToast(t('estate.promote.title'), t('estate.promote.sub', { name }), 4200);
+  }
+
+  // a guest of the homestead: the gothic dialog, its words drawn from the estate
+  startVisitorTalk(v) {
+    if (!this.visitors || !v) return;
+    const first = this.visitors.talkTo(v);
+    if (!first) return;
+    this._visPick = (id) => {
+      const next = this.visitors ? this.visitors.pick(id) : null;
+      if (!next) { this.ui.closeDialog(); return; }
+      this.ui.showDialog(next, this._visPick);
+    };
+    this.ui.onDialogClose = () => { if (this.visitors) this.visitors.endTalk(); };
+    this.ui.showDialog(first, this._visPick);
+  }
+
   onBanditKill(b, camp) {
     this.hitstop = Math.max(this.hitstop, 0.13);
     if (this.camRig) this.camRig.addShake(0.44);
@@ -1549,6 +1598,16 @@ class Game {
       return;
     }
     if (this.ui.setTalkLabel) this.ui.setTalkLabel('touch.talk');
+    // a guest of the homestead within arm's reach speaks first
+    const vis = this.started && this.visitors ? this.visitors.nearest(this.player.pos, 3.3) : null;
+    this._visNear = vis;
+    if (vis && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      this.ui.showPrompt(t('visitor.prompt', { name: t(vis.def.nameKey) }), t('visitor.button'));
+      if (this.ui.setTalkLabel) this.ui.setTalkLabel('visitor.button');
+      if (this.npc) this.npc.suppressPrompt = true;
+      return;
+    }
     // a raised hut, bench, forge or tower within arm's reach owns the prompt next
     if (this.buildings && this.buildings.placing) {
       this.ui.showPrompt(null);
@@ -1560,6 +1619,15 @@ class Game {
       && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
       this.ui.showPrompt(t(`build.prompt.${bld.type}`), t(`build.btn.${bld.type}`));
       if (this.ui.setTalkLabel) this.ui.setTalkLabel(`build.btn.${bld.type}`);
+      if (this.npc) this.npc.suppressPrompt = true;
+      return;
+    }
+    // the anchor stone at the heart of the estate: E opens the estate ledger
+    if (this.started && this.buildings && this.buildings.anchorNear(this.player.pos, 4.4)
+      && !this.ui.dialogOpen && !(this.cinematic && this.cinematic.active)
+      && !(this.townui && this.townui.isOpen) && !(this.buildui && this.buildui.isOpen)) {
+      this.ui.showPrompt(t('estate.prompt'), t('estate.btn'));
+      if (this.ui.setTalkLabel) this.ui.setTalkLabel('estate.btn');
       if (this.npc) this.npc.suppressPrompt = true;
       return;
     }
@@ -1639,10 +1707,19 @@ class Game {
       const tn = this.towns.nearestNpc(this.player.pos, 3.4);
       if (tn) { this.townInteract(tn); return; }
     }
+    // a guest standing in the estate yard
+    if (this.visitors && this.started) {
+      const v = this.visitors.nearest(this.player.pos, 3.3);
+      if (v) { this.startVisitorTalk(v); return; }
+    }
     // a raised hut, bench, forge or watchtower at the homestead
     if (this.buildings) {
       const b = this.buildings.nearestInteractive(this.player.pos, 3.9);
       if (b) { this.onBuildingInteract(b); return; }
+      // the anchor stone: the estate ledger
+      if (this.started && this.buildings.anchorNear(this.player.pos, 4.4)) {
+        if (this.openEstateLedger()) return;
+      }
     }
     if (this.altar && this.quests) {
       const near = this.altar.nearestRune(this.player.pos, 3.8);
@@ -1833,6 +1910,14 @@ class Game {
     this.updateRoadHint(dt);
     // the town keepers breathe, work their trade and turn to the mage
     if (this.towns) this.towns.update(dt, this.player, this.sky.nightMix || 0);
+    // the guests of the homestead stroll between its buildings; they hold still
+    // under the title, a cutscene, a menu, a dialog or a fallen keeper
+    if (this.visitors) {
+      const vLive = !paused && !this.cinematicLock && !(this.cinematic && this.cinematic.active) && !this.playerDown;
+      this.visitors.update(dt, {
+        camera: this.camera, playerPos: this.player.pos, night: this.sky.nightMix || 0, active: vLive,
+      });
+    }
     // the rising air of the grove and the World Tree sanctuary: the wings read
     // this number this frame
     if ((this.mushrooms || this.greattree) && this.player) {
@@ -2010,6 +2095,10 @@ class Game {
     }
     if (this.roadside && this.roadside.group.userData.update) this.roadside.group.userData.update(dt);
     if (this.map) { this.map.update(dt, this.player); this.checkDiscovery(); }
+    if (this.map && this.buildings && this._mapEstateRev !== this.buildings.mapRev) {
+      this._mapEstateRev = this.buildings.mapRev;
+      this.map.setEstate(this.buildings.mapInfo());
+    }
     this.updateGlideHud();
     if (this.music) this.music.update(dt);
     this.renderFrame();
@@ -2892,6 +2981,133 @@ window.__magic = {
     game.player.pos.set(x, game.field.sample(x, z) + 0.1, z);
     if (game.applyBuildingMods) game.applyBuildingMods(0);
     return { pos: [+x.toFixed(1), +z.toFixed(1)], mod: game.bldMod ? { ...game.bldMod } : null, fireCdScale: +(game.fireCdScale || 1).toFixed(3) };
+  },
+  // ------------------------------------------------ the estate ledger & guests (M3)
+  estateLedgerScrape: () => {
+    const card = document.getElementById('buildCard');
+    const body = document.getElementById('buildBody');
+    const ban = body ? body.querySelector('.eBanner') : null;
+    return {
+      open: !!(game.buildui && game.buildui.isOpen), mode: game.buildui ? game.buildui.mode : null,
+      title: (document.getElementById('buildTitle') || {}).textContent || '',
+      sub: (document.getElementById('buildSub') || {}).textContent || '',
+      rank: ban ? (ban.querySelector('.eRankName') || {}).textContent || '' : '',
+      pips: ban ? (ban.querySelector('.ePips') || {}).textContent || '' : '',
+      ink: ban ? (ban.querySelector('.eInk') || {}).textContent || '' : '',
+      sections: [...document.querySelectorAll('#buildBody .tSec')].map((s) => s.textContent),
+      buildings: [...document.querySelectorAll('#buildBody .eRow')].filter((r) => r.dataset.type).map((r) => ({
+        type: r.dataset.type, name: (r.querySelector('.nm') || {}).textContent || '',
+        ds: (r.querySelector('.ds') || {}).textContent || '',
+      })),
+      effects: [...document.querySelectorAll('#buildBody .eEff')].map((x) => x.textContent),
+      visitors: [...document.querySelectorAll('#buildBody .eVisRow')].map((r) => ({
+        id: r.dataset.visitor, name: (r.querySelector('.nm') || {}).textContent || '',
+        ds: (r.querySelector('.ds') || {}).textContent || '', act: (r.querySelector('.act') || {}).textContent || '',
+      })),
+      notes: [...document.querySelectorAll('#buildBody .tNote')].map((x) => x.textContent),
+      mats: [...document.querySelectorAll('#buildBody .tMats')].map((x) => x.textContent),
+      card: card ? (() => { const r = card.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })() : null,
+      inView: card ? (() => { const r = card.getBoundingClientRect(); return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; })() : null,
+    };
+  },
+  estateLedger: () => {
+    if (!game.buildui) return null;
+    game.buildui.openEstate();
+    return window.__magic.estateLedgerScrape();
+  },
+  // stand at the anchor stone (angle picks a side clear of any building)
+  estateAnchor: (ang) => {
+    const b = game.buildings;
+    if (!b) return null;
+    let best = null;
+    for (let k = 0; k < 16; k++) {
+      const a = (ang === undefined ? 0.6 : ang) + k * 0.39;
+      const x = ESTATE.x + Math.cos(a) * 3.6, z = ESTATE.z + Math.sin(a) * 3.6;
+      let ok = true;
+      for (const r of b.recs) if (r.built && Math.hypot(r.x - x, r.z - z) < r.r + 1.3) { ok = false; break; }
+      if (ok) { best = { x, z }; break; }
+    }
+    if (!best) return null;
+    window.__magic.teleport(best.x, best.z);
+    game.player.onGround = true;
+    game.player.yaw = Math.atan2(ESTATE.x - best.x, ESTATE.z - best.z);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.12;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    const pr = document.getElementById('prompt');
+    return {
+      pos: [+best.x.toFixed(1), +best.z.toFixed(1)],
+      near: b.anchorNear(game.player.pos, 4.4),
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  visitors: () => (game.visitors ? game.visitors.snapshot() : null),
+  visitorCome: (id) => {
+    if (!game.visitors) return null;
+    const v = game.visitors.spawn(id || game.visitors.nextVisitorId());
+    return { spawned: v ? v.id : null, snap: game.visitors.snapshot() };
+  },
+  visitorStep: (sec = 1) => {
+    if (!game.visitors) return null;
+    const n = Math.max(1, Math.round(sec * 30));
+    for (let i = 0; i < n; i++) {
+      game.visitors.update(1 / 30, { camera: game.camera, playerPos: game.player.pos, night: game.sky.nightMix || 0, active: true });
+      game.time += 1 / 30;
+    }
+    return game.visitors.snapshot();
+  },
+  visitorGo: (i = 0) => {
+    const v = game.visitors && game.visitors.active[i];
+    if (!v) return null;
+    const px = v.x + Math.sin(v.yaw) * 1.5, pz = v.z + Math.cos(v.yaw) * 1.5;
+    window.__magic.teleport(px, pz);
+    game.player.onGround = true;
+    game.player.yaw = Math.atan2(v.x - px, v.z - pz);
+    game.camRig.yaw = game.player.yaw + Math.PI;
+    game.camRig.pitch = 0.12;
+    game.updateRegion(1);
+    game.updateNpcAndTrial(0.016);
+    const pr = document.getElementById('prompt');
+    return {
+      id: v.id, x: +v.x.toFixed(1), z: +v.z.toFixed(1), state: v.state,
+      dist: +Math.hypot(game.player.pos.x - v.x, game.player.pos.z - v.z).toFixed(2),
+      prompt: pr ? pr.textContent : '', shown: pr ? pr.classList.contains('show') : false,
+      btnTalk: (document.getElementById('btnTalk') || {}).textContent || '',
+    };
+  },
+  visitorDlg: () => {
+    const box = document.getElementById('dialog');
+    return {
+      shown: !!box && !box.classList.contains('hidden'),
+      speaker: (document.getElementById('dlgWho') || {}).textContent || '',
+      say: (document.getElementById('dlgSay') || {}).textContent || '',
+      options: [...document.querySelectorAll('#dlgOpts button')].map((b) => ({ id: b.dataset.id || '', label: b.textContent || '' })),
+      snap: game.visitors ? game.visitors.snapshot() : null,
+      coins: game.coins, mats: game.materials ? { ...game.materials } : null,
+    };
+  },
+  visitorTalk: () => { game.interact(); return window.__magic.visitorDlg(); },
+  visitorPick: (id) => {
+    const btn = document.querySelector(`#dlgOpts button[data-id="${id}"]`);
+    if (!btn) return null;
+    btn.click();
+    return window.__magic.visitorDlg();
+  },
+  visitorClose: () => { game.ui.closeDialog(); if (game.visitors) game.visitors.endTalk(); return window.__magic.visitorDlg(); },
+  mapEstate: () => (game.map ? game.map.estate : null),
+  mapPickEstate: () => {
+    const m = game.map;
+    if (!m) return null;
+    m.renderInfo({ kind: 'estate', id: 'estate', x: m.estate ? m.estate.x : 58, z: m.estate ? m.estate.z : 120 });
+    const box = document.getElementById('mapInfo');
+    return box && !box.classList.contains('hidden') ? {
+      title: (box.querySelector('.it') || {}).textContent || '',
+      sub: (box.querySelector('.is') || {}).textContent || '',
+      meta: (box.querySelector('.im') || {}).textContent || '',
+      text: box.textContent.trim(),
+    } : null;
   },
   openBag: () => { game.ui.questTab = 'materials'; game.ui.openQuests(); return true; },
   bagRows: () => [...document.querySelectorAll('#questDetail .matCard')].map((c) => ({
