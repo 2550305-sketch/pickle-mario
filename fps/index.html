@@ -2203,6 +2203,8 @@ body.touch #closetBtn{padding:8px 12px}
     html body.touch #ammoWrap{right:var(--edge-r) !important;}
     html body #upgradeBar{right:var(--edge-r) !important;left:auto !important;}
     html body.touch #upgradeBar{right:auto !important;left:var(--edge-l) !important;top:calc(140px + var(--edge-t)) !important;}
+    /* v7.49 — 가로 폰(높이 390 안팎)에서는 업그레이드 카드를 HP 바 아래 한 줄로 눕혀서, 왼쪽 아래 조이스틱을 잡는 손가락 자리와 겹치지 않게 한다 */
+    html body.touch #upgradeBar{flex-direction:row !important;gap:6px !important;}
     html body.touch #comboWrap{right:var(--edge-r) !important;top:calc(118px + var(--edge-t)) !important;}
     html body #lobbyHint{left:50% !important;max-width:calc(100vw - var(--edge-l) - var(--edge-r) - 8px) !important;}
     html body.touch.inLobby #lobbyHint{bottom:calc(168px + var(--edge-b)) !important;}
@@ -3373,7 +3375,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <div class="colBar"><span>모드 · 맵 · 난이도</span><button class="colClose" data-close="menu"><i data-icon="close" data-size="13"></i></button></div>
       <div class="mobileStage"></div>
       <div class="card" id="updLogCard">
-        <div class="cardHead"><div class="t">업데이트 로그</div><div class="v" id="updMenuVer">v7.48</div></div>
+        <div class="cardHead"><div class="t">업데이트 로그</div><div class="v" id="updMenuVer">v7.49</div></div>
         <button class="setOpenBtn" id="updLogBtnMenu" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px"><i data-icon="bolt" data-size="13"></i> <span>최근 업데이트 보기</span></button>
       </div>
       <div class="card">
@@ -3988,13 +3990,13 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
   <button id="verX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="11"></i></button>
 </div>
 
-<!-- ================= v7.48 업데이트 로그 (패치 노트) ================= -->
+<!-- ================= v7.49 업데이트 로그 (패치 노트) ================= -->
 <div id="updateLog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="updTitle">
   <div class="updBox">
     <div class="updHead">
       <span class="setIco" data-icon="bolt" data-size="16"></span>
       <h3 id="updTitle">업데이트 로그</h3>
-      <span class="updVer" id="updVer">v7.48</span>
+      <span class="updVer" id="updVer">v7.49</span>
       <button class="setX" id="updX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
     </div>
     <div class="updBody" id="updBody"></div>
@@ -4380,27 +4382,13 @@ const ZoomGuard = (() => {
     document.addEventListener(type, (e) => guard('gesture:' + type, e), { passive: false });
   });
   document.addEventListener('dblclick', (e) => guard('dblclick', e), { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) guard('pinch', e);
+  }, { passive: false });
   // 버튼·입력칸 위의 연속 탭은 막지 않는다 (빠르게 두 번 누르는 조작이 씹히지 않도록)
   const isInteractive = (el) => {
     try { return !!(el && el.closest && el.closest('button,a,input,select,textarea,label,[role="button"]')); } catch (_) { return false; }
   };
-  document.addEventListener('touchmove', (e) => {
-    if (!(e.touches && e.touches.length > 1)) return;
-    /* v7.48 — 한 손가락은 조이스틱(캔버스), 다른 손가락은 버튼(훈련·순위표·미션·강화 카드 등) 위에 있는 상태는
-       핀치가 아니라 '이동 중 버튼 탭'이다. 여기서 preventDefault 하면 브라우저가 합성 click 을 만들지 않아
-       버튼이 눌리지 않으므로, 버튼이 끼어 있으면 핀치 가드를 건너뛴다(화면 확대는 viewport·gesture 가드가 막는다). */
-    let uiTouch = false;
-    try {
-      if (isInteractive(e.target)) uiTouch = true;
-      if (!uiTouch) {
-        for (let i = 0; i < e.touches.length; i++) {
-          const tg = e.touches[i] && e.touches[i].target;
-          if (isInteractive(tg)) { uiTouch = true; break; }
-        }
-      }
-    } catch (_) {}
-    if (!uiTouch) guard('pinch', e);
-  }, { passive: false });
   document.addEventListener('touchend', (e) => {
     const t = e.changedTouches && e.changedTouches[0];
     if (!t) return;
@@ -9379,7 +9367,6 @@ function openQuest(tab) {
   }
   questEnsure(acc);
   attRefresh(acc);
-  try { resetTouch36('quest'); } catch (e) {}   /* v7.48 — 이동 중 열어도 조이스틱·핀치 입력 정리 */
   QUEST_UI.open = true;
   QUEST_UI.tab = tab === 'mission' ? 'mission' : 'daily';
   QUEST_UI.period = questDayKey() + '|' + questWeekKey();
@@ -17924,7 +17911,7 @@ const FB = {
   open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true, tab: 'write',
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
-const FB_VER = 'v7.48';
+const FB_VER = 'v7.49';
 
 /* ---------------- 발판(3D) ---------------- */
 let feedbackBooth = null;
@@ -24397,7 +24384,6 @@ function renderCloset() {
 function openCloset(tab) {
   if (!currentAccount()) return false;
   if (tab && CLOSET_TABS.some((t) => t.id === tab)) CLOSET.tab = tab;
-  try { resetTouch36('closet'); } catch (e) {}   /* v7.48 — 이동 중 열어도 조이스틱·핀치 입력 정리 */
   CLOSET.open = true; CLOSET.last = 0;
   document.body.classList.add('closetOn');
   closeLobbyPanels(); closeWardrobe(); resetCountdown(true);
@@ -35647,7 +35633,6 @@ function openStory(opts) {
   }
   STORY_UI.open = true;
   STORY_UI.from = (G.phase === 'lobby' ? 'lobby' : 'home');
-  try { resetTouch36('story'); } catch (e) {}   /* v7.48 — 이동 중 눌러도 조이스틱 입력 정리 */
   STORY_UI.camp = null;
   STORY_UI.anim = null;
   try { Sound.ui(); } catch (e) {}
@@ -37127,51 +37112,64 @@ const LOOK_SENS_PLAY = 0.0041, LOOK_SENS_LOBBY = 0.0052;
    · FEEDBACK 창이 열려 있는 동안에도 게임 키(점프 등)를 막는다
    ============================================================ */
 /* ============================================================
-   v7.48 — 터치 탭 핸들러(이동 중 버튼 탭 보완)
-   · iOS Safari 는 한 손가락이 캔버스(조이스틱)를 누른 채 다른 손가락으로 버튼을 탭하면
-     합성 click 이 오지 않을 수 있다(ZoomGuard 의 멀티터치 touchmove preventDefault 등).
-   · 그래서 손가락이 닿은 곳을 기억해 touchend 에서 탭(움직임 16px 미만·0.9초 미만)이면
-     직접 el.click() 을 부르고, 뒤따라 올 수 있는 합성 click 은 캡처 단계에서 한 번만 막는다.
-   · PC 마우스 click·키보드 Enter 는 그대로 기존 click 리스너가 처리한다.
+   v7.49 — 전투 중 체력·무기 업그레이드 카드: 조이스틱으로 이동하는 중에도 누른다
+   · 한 손가락이 캔버스(조이스틱)를 잡고 움직이는 멀티터치에서는 iOS Safari 가 두 번째 손가락의
+     pointerdown·합성 click 을 주지 않을 수 있고, ZoomGuard 의 멀티터치 touchmove preventDefault 가
+     click 합성을 막는다. 그래서 업그레이드 카드에 닿은 손가락(identifier)을 기억했다가
+     짧은 탭이면 touchend 에서 직접 구매 함수를 부른다.
+   · 손가락별로 identifier 를 따로 기록하므로 조이스틱·시선 손가락과 섞이지 않고,
+     조이스틱 이동 상태도 건드리지 않는다(카드 손가락만 소비).
+   · 카드 위에서 16px 넘게 움직인 터치는 탭이 아니다(오발동 방지). 누르고 있는 시간은 따지지 않아서
+     프레임이 잠깐 버벅여도 누른 뒤 떼면 그대로 구매된다.
+   · PC 마우스 click 은 기존처럼 click 리스너가 처리하고, 터치 탭 뒤에 올 수 있는 합성 click 은
+     한 번 무시해서 두 번 사지 않게 한다.
    ============================================================ */
-function bindTapAction(el) {
-  if (!el || el.__tap48) return false;
-  el.__tap48 = true;
-  let start = null, lastTap = 0;
-  const begin = (x, y) => { start = { x: x, y: y, t: performance.now() }; };
-  el.addEventListener('touchstart', (e) => {
-    const t = e.changedTouches && e.changedTouches[0];
-    if (t) begin(t.clientX, t.clientY);
-  }, { passive: true });
-  el.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse') return;
-    begin(e.clientX, e.clientY);
-  }, { passive: true });
-  el.addEventListener('touchcancel', () => { start = null; });
-  el.addEventListener('touchend', (e) => {
-    const t = e.changedTouches && e.changedTouches[0];
-    const s = start; start = null;
-    if (!s || !t) return;
-    if (Math.hypot(t.clientX - s.x, t.clientY - s.y) >= 16 || performance.now() - s.t >= 900) return;
-    lastTap = performance.now();
-    try { const R = window.__tapRec48 = window.__tapRec48 || {}; const k = el.id || 'anon'; R[k] = (R[k] || 0) + 1; } catch (_) {}
-    if (e.cancelable) e.preventDefault();          /* 뒤따르는 합성 click 중복 방지 */
-    e.stopPropagation();
-    try { el.__tap48go = true; el.click(); } catch (_) { el.__tap48go = false; }
-  }, { passive: false });
-  el.addEventListener('click', (e) => {
-    const byUs = !!el.__tap48go;
-    el.__tap48go = false;
-    if (byUs) return;                              /* 우리가 부른 click 은 통과 */
-    if (performance.now() - lastTap < 700) { e.stopImmediatePropagation(); e.preventDefault(); }
-  }, true);
-  return true;
-}
-/* 이동 중에도 눌려야 하는 버튼들 — 상단 칩·옷장·계정·전투 업그레이드 카드·일시정지 */
-function bindMoveTap48() {
-  ['#wupBtn', '#leadBtn', '#commBtn', '#missionBtn', '#storyBtn', '#settingsLobbyBtn', '#closetBtn',
-   '#accChip', '#upGun', '#upHp', '#pauseBtn', '#lobbyNetBtn'
-  ].forEach((sel) => { try { bindTapAction($(sel)); } catch (e) {} });
+function bindUpgradeTouch49() {
+  const bind = (sel, fn) => {
+    const el = $(sel);
+    if (!el || el.__upT49) return;
+    el.__upT49 = true;
+    const down = new Map();   /* touch identifier → { x, y, t } */
+    el.addEventListener('touchstart', (e) => {
+      el.__upTouchAt49 = performance.now();
+      const ts = e.changedTouches || [];
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        down.set(t.identifier, { x: t.clientX, y: t.clientY, t: performance.now() });
+      }
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      const ts = e.changedTouches || [];
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        const s = down.get(t.identifier);
+        if (s && Math.hypot(t.clientX - s.x, t.clientY - s.y) >= 16) down.delete(t.identifier);   /* 드래그는 탭이 아니다 */
+      }
+    }, { passive: true });
+    const finish = (e, cancelled) => {
+      const ts = e.changedTouches || [];
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        const s = down.get(t.identifier);
+        down.delete(t.identifier);
+        if (cancelled || !s) continue;
+        if (Math.hypot(t.clientX - s.x, t.clientY - s.y) >= 16) continue;   /* 카드 위에서 미끄러진 터치는 탭이 아니다 */
+        el.__upTouchAt49 = performance.now();
+        try { const R = window.__upTap49 = window.__upTap49 || {}; R[sel] = (R[sel] || 0) + 1; } catch (_) {}
+        if (e.cancelable) { try { e.preventDefault(); } catch (_) {} }   /* 뒤따라 올 합성 click 중복 방지 */
+        try { fn(); } catch (_) {}
+      }
+    };
+    el.addEventListener('touchend', (e) => finish(e, false), { passive: false });
+    el.addEventListener('touchcancel', (e) => finish(e, true), { passive: true });
+    el.addEventListener('click', () => {
+      /* 터치로 누른 직후 브라우저가 뒤따라 보내는 합성 click 은 무시한다(두 번 사지 않게). PC 마우스 click 은 그대로 산다 */
+      if (el.__upTouchAt49 && performance.now() - el.__upTouchAt49 < 700) { el.__upTouchAt49 = 0; return; }
+      fn();
+    });
+  };
+  bind('#upGun', () => buyGunUpgrade());
+  bind('#upHp', () => buyHpUpgrade());
   return true;
 }
 function isTypingTarget(el) {
@@ -37644,9 +37642,6 @@ function bindInput() {
       fn();
     };
     el.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY, t: performance.now() }; e.stopPropagation(); }, { passive: true });
-    /* v7.48 — iOS 는 다른 손가락이 조이스틱에 머무는 동안 두 번째 손가락의 pointerdown 을 주지 않을 수 있어
-       touchstart 로도 시작점을 기록한다 */
-    el.addEventListener('touchstart', (e) => { const t = e.changedTouches && e.changedTouches[0]; if (t) start = { x: t.clientX, y: t.clientY, t: performance.now() }; }, { passive: true });
     el.addEventListener('touchend', (e) => {
       const t = e.changedTouches && e.changedTouches[0];
       const isTap = !!(start && t && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 16 && performance.now() - start.t < 900);
@@ -37714,8 +37709,8 @@ function bindInput() {
   /* 철문 연출은 화면을 탭하면 건너뛴다 */
   const gw = $('#gateWrap');
   if (gw) gw.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (GATE.active) GATE.finish(); }, { capture: true });
-  $('#upGun').addEventListener('click', () => buyGunUpgrade());
-  $('#upHp').addEventListener('click', () => buyHpUpgrade());
+  /* v7.49 — 업그레이드 카드: PC 마우스 click 과 이동 중 터치 탭(touchend)을 모두 처리한다 */
+  bindUpgradeTouch49();
   $('#sens2').addEventListener('input', (e) => { G.sens = parseFloat(e.target.value); SETTINGS.sens = G.sens; saveSettings(); });
   $('#sens2').value = G.sens;
 }
@@ -38962,7 +38957,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.48';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.49';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -39083,20 +39078,33 @@ function bindVersionUI() {
    · 설정 · 대기실 메뉴 · 새 버전 배너에서 열린다. 한국어/English 모두 지원.
    ============================================================ */
 const UPDATE_LOG = [
-  { v: '7.48', date: '2026-12-19', tag: 'NEW',
-    ko: { t: '튜토리얼 버튼 맞춤 · 이동 중 강화 버튼 수정', b: [
+  { v: '7.49', date: '2026-12-19', tag: 'NEW',
+    ko: { t: '전투 중 체력·무기 업그레이드, 이동하면서 누르기', b: [
+      '조이스틱으로 이동하는 동안에도 전투 화면의 총 업그레이드·체력 업그레이드 카드를 누르면 바로 강화돼요 (골드 차감 · 토스트 표시)',
+      '한 손가락이 조이스틱을 잡고 있으면 합성 클릭이 오지 않아 눌리지 않던 문제 수정 — 업그레이드 카드에 닿은 손가락을 따로 추적해 짧은 탭이면 바로 구매해요',
+      '카드 위에서 16px 넘게 드래그하면 오발동하지 않고, 카드를 눌러도 조이스틱 이동은 끊기지 않아요',
+      'PC에서는 이동(WASD) 중 1 · 2 단축키와 마우스 클릭이 그대로 동작해요',
+      '가로 폰에서는 업그레이드 카드를 HP 바 아래 한 줄로 눕혀 왼쪽 아래 조이스틱을 잡는 자리와 겹치지 않게 했어요',
+      'v7.48에서 잘못 넓게 넣었던 대기실 상단 버튼 이동 중 탭 보완은 원래 동작으로 되돌렸어요 (튜토리얼 개편은 그대로 유지)'
+    ] },
+    en: { t: 'Upgrade HP / weapon while moving in battle', b: [
+      'The in-battle Weapon Upgrade and HP Upgrade cards now respond while you move with the joystick — gold is spent and the toast shows right away',
+      'Fixed taps being dropped during multi-touch because no synthetic click arrives — each finger on an upgrade card is tracked on its own and a short tap buys immediately',
+      'A drag of 16px or more across a card does not buy anything, and tapping a card no longer interrupts joystick movement',
+      'On PC the 1 / 2 hotkeys and mouse click keep working while moving with WASD',
+      'On phone landscape the upgrade cards now sit in one row under the HP bar, clear of the joystick thumb area at the lower left',
+      'Reverted the v7.48 lobby top-bar moving-tap change back to its original behaviour (the tutorial overhaul stays)'
+    ] } },
+  { v: '7.48', date: '2026-12-19',
+    ko: { t: '튜토리얼 버튼 맞춤', b: [
       '튜토리얼을 지금 화면의 버튼에 맞게 다시 정리 — 대기실 투어가 상단 버튼 순서(메뉴 · 상점 · 옷 상점 · 순위표 · 커뮤니티 · 훈련 · 미션 · 스토리 · 설정)와 옷장을 차례로 안내하고, PC는 실제 화면에 보이는 버튼만 강조해요',
       '전투 훈련에 슬라이드 단계를 추가하고, PC(WASD · 마우스 · Space · Shift · 좌클릭 · R)와 모바일(조이스틱 · 점프 · 슬라이드 · 발사 · R 버튼) 문구를 따로 맞췄어요',
-      '대기실 3D 투어에 시점 조절(두 손가락 핀치 · PC 마우스 휠)과 미션보드 안내를 추가하고, E 키 / 모바일 E 버튼 안내를 실제 버튼 이름에 맞췄어요',
-      '조이스틱으로 이동하는 동안 상단 훈련(⚡) · 순위표 · 커뮤니티 · 미션 · 스토리 · 설정 · 옷장 버튼과 전투 업그레이드 카드가 눌리지 않던 문제 수정',
-      '이동 중 모달을 열면 조이스틱 · 핀치 · 시선 입력을 자동으로 정리해 닫은 뒤에도 조작이 꼬이지 않아요'
+      '대기실 3D 투어에 시점 조절(두 손가락 핀치 · PC 마우스 휠)과 미션보드 안내를 추가하고, E 키 / 모바일 E 버튼 안내를 실제 버튼 이름에 맞췄어요'
     ] },
-    en: { t: 'Tutorial matches the real buttons · upgrade button works while moving', b: [
+    en: { t: 'Tutorial matches the real buttons', b: [
       'The tutorial now follows the buttons actually on screen — the lobby tour highlights 메뉴 · 상점 · 옷 상점 · 순위표 · 커뮤니티 · 훈련 · 미션 · 스토리 · 설정 in top-bar order, then the wardrobe; on PC only the buttons that stay visible are highlighted',
       'Added a Slide step to combat training and split the hints per device: PC (WASD · mouse · Space · Shift · left-click · R) and mobile (joystick · Jump · Slide · Fire · R buttons)',
-      'The 3D lobby tour now explains camera zoom (two-finger pinch / mouse wheel) and the mission board, and names the real interact control: E key on PC, the E button on mobile',
-      'Fixed top-bar buttons (훈련 · 순위표 · 커뮤니티 · 미션 · 스토리 · 설정 · 옷장) and in-battle upgrade cards not responding while moving with the joystick',
-      'Opening a modal while moving now clears joystick, pinch and look input so controls do not stick after closing it'
+      'The 3D lobby tour now explains camera zoom (two-finger pinch / mouse wheel) and the mission board, and names the real interact control: E key on PC, the E button on mobile'
     ] } },
   { v: '7.47', date: '2026-12-19',
     ko: { t: '대기실 핀치 줌 · 업데이트 로그 · 새 버전 배너 수정', b: [
@@ -39568,7 +39576,6 @@ function openLeaderboard(board) {
   LBD.data = null;
   LBD.err = '';
   LBD.open = true;
-  try { resetTouch36('leaderboard'); } catch (e) {}   /* v7.48 — 이동 중 열어도 조이스틱·핀치 입력 정리 */
   el.classList.remove('hidden');
   try { closeLobbyPanels(); } catch (e) {}
   try { resetCountdown(true); } catch (e) {}
@@ -39946,7 +39953,6 @@ function openWup() {
   const el = $('#wup');
   if (!el) return false;
   if (!currentAccount()) { toast(I18N.L('계정이 필요해요', 'Pick an account first'), 'warn'); return false; }
-  try { resetTouch36('wup'); } catch (e) {}   /* v7.48 — 이동 중 열어도 조이스틱·핀치·시선 입력을 놓아 준다 */
   WU.open = true;
   el.classList.remove('hidden');
   try { closeLobbyPanels(); } catch (e) {}
@@ -40298,7 +40304,6 @@ function openCommunity(board) {
   if (!el) return false;
   if (board && COMM_BOARDS.some((b) => b.id === board)) COMM.board = board;
   COMM.open = true;
-  try { resetTouch36('community'); } catch (e) {}   /* v7.48 — 이동 중 열어도 조이스틱·핀치 입력 정리 */
   el.classList.remove('hidden');
   try { closeLobbyPanels(); } catch (e) {}
   try { resetCountdown(true); } catch (e) {}
@@ -40671,8 +40676,6 @@ function boot() {
   updateLobbyStage();
   buildWeaponRig();
   bindInput();
-  /* v7.48 — 조이스틱으로 이동하는 동안에도 상단 칩·옷장·업그레이드 카드가 눌리게 */
-  try { bindMoveTap48(); } catch (e) { console.warn('[v748]', e); }
   initNetUI();
   initLobbyV5UI();
   /* 저장소 점검: localStorage 가 막혔으면 IndexedDB 사본으로 되살리고, 둘 다 막혔으면 안내 */
@@ -40738,7 +40741,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.48',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.49',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -44319,23 +44322,19 @@ window.__fps = {
     reset() { VER.hold = false; VER.latest = ''; VER.dismissed = false; renderVersionBanner(); return this.state(); },
     check() { return checkForNewVersion(true); }
   },
-  /* ---- v7.48 검증용: 이동 중 버튼 탭 · 튜토리얼 스포트라이트 위치 ---- */
+  /* ---- v7.49 검증용: 전투 업그레이드 카드 이동 중 터치 ---- */
+  v749: {
+    upTouch() {
+      const g = document.getElementById('upGun'), h = document.getElementById('upHp');
+      return {
+        bound: !!(g && g.__upT49) && !!(h && h.__upT49),
+        taps: JSON.parse(JSON.stringify(window.__upTap49 || {}))
+      };
+    },
+    resetTaps() { window.__upTap49 = {}; return true; }
+  },
+  /* ---- v7.48 검증용: 튜토리얼 스포트라이트 위치 ---- */
   v748: {
-    wupOpen() { return !!WU.open; },
-    modalState() {
-      const on = (s) => { const el = document.querySelector(s); return !!(el && !el.classList.contains('hidden')); };
-      return { wup: !!WU.open && on('#wup'), lead: !!LBD.open && on('#lead'), comm: !!COMM.open && on('#comm'),
-        quest: !!QUEST_UI.open && on('#quest'), closet: !!CLOSET.open, settings: !!SET_OPEN && on('#settings'),
-        updateLog: !!UPDLOG.open, story: !!STORY_UI.open, wardrobe: !!WR.open, phase: G.phase };
-    },
-    tapBound() {
-      return ['wupBtn', 'leadBtn', 'commBtn', 'missionBtn', 'storyBtn', 'settingsLobbyBtn', 'closetBtn', 'accChip', 'upGun', 'upHp', 'pauseBtn', 'lobbyNetBtn']
-        .map((id) => { const el = document.getElementById(id); return { id: id, tap: !!(el && el.__tap48) }; });
-    },
-    tapRecords() {
-      const r = window.__tapRec48 || {};
-      return JSON.parse(JSON.stringify(r));
-    },
     tutorialDetail() {
       const wrap = $('#spotWrap'), hole = $('#ssHole'), bub = $('#spotBubble');
       const hr = hole ? hole.getBoundingClientRect() : null;
