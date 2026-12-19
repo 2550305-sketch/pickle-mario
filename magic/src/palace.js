@@ -1074,6 +1074,15 @@ export function createPalace(scene, field, tier = {}) {
     brazier(fx - 5.2, gz + 2.6, 1.6),
     brazier(fx + 5.2, gz + 2.6, 1.6),
   ];
+  // each brazier carries a small warm light of its own: by night the terrace
+  // and the gatehouse stand in firelight instead of going dark
+  const brazierLights = [];
+  for (const b of braziers) {
+    const l = new THREE.PointLight(0xff9a48, 0, 20, 2);
+    l.position.set(b.x, groundY + b.y + 0.55, b.z);
+    scene.add(l);
+    brazierLights.push(l);
+  }
 
   // ------------------------------------------------------------ the dressing
   {
@@ -1165,12 +1174,23 @@ export function createPalace(scene, field, tier = {}) {
         }
       }
       const flick = 0.9 + Math.sin(t * 2.7) * 0.05 + Math.sin(t * 9.1) * 0.04;
+      const night = opts.night ?? 0;
+      // by night the hall burns brighter: the chandeliers, the sconces and the
+      // gate torches turn from warm light into the palace's own beacon
       for (const l of lights) {
         const base = l === gateLight ? 26 : 62;
-        l.intensity = base * flick * (opts.lightScale ?? 1);
+        l.intensity = base * flick * (opts.lightScale ?? 1) * (1 + 0.95 * night);
       }
+      for (let i = 0; i < brazierLights.length; i++) {
+        const bl = brazierLights[i];
+        bl.intensity = (3 + night * 30) * (0.82 + 0.18 * Math.sin(t * 8.4 + i * 1.7));
+      }
+      // the tower and front windows glow from within after dark, as if the
+      // hall behind them were lit for the king
+      mat.windowDark.emissive.setHex(0xffa24a);
+      mat.windowDark.emissiveIntensity = 1.75 * night + 0.06;
       for (const g of glows) {
-        g.material.opacity = 0.55 + 0.16 * Math.sin(t * 3.1 + g.position.z);
+        g.material.opacity = (0.55 + 0.16 * Math.sin(t * 3.1 + g.position.z)) * (0.85 + 0.45 * night);
       }
       for (const b of banners) b.update(t);
       king.rig.spine.rotation.x = 0.10 + Math.sin(t * 0.9) * 0.012;

@@ -5,11 +5,12 @@ import { mulberry32, noise2 } from './noise.js';
 import { TOWNS, SOTDAE, SERVICES } from './towns-data.js';
 import { ESTATE } from './buildings.js';
 import { applyPbr, pbr } from './pbrtex.js';
+import { PROLOGUE_PAGE } from './mode.js';
 
 // `key` selects the three-language name and one line in the dictionary
 // (landmark.<key>.name / .sub). Names stay here only as a readable fallback.
 // `r` is how close the mage must come for the first-arrival cutscene.
-export const LANDMARKS = [
+const ALL_LANDMARKS = [
   { id: 'camp', key: 'camp', name: '잿불의 야영지', sub: '아셀의 불', x: 26, z: 66, r: 24, icon: 'camp' },
   { id: 'lake', key: 'lake', name: '거울호수', sub: '물 밑의 종탑', x: -160, z: 78, r: 95, icon: 'lake' },
   { id: 'tower', key: 'tower', name: '무너진 탑', sub: '검은이끼 숲', x: -235, z: -150, r: 38, icon: 'tower' },
@@ -85,6 +86,15 @@ export const LANDMARKS = [
     shot: { orbit: 0.36, dist: 76, height: 26, lookY: 4.2, sweep: 0.22, drift: 0.12 },
   },
 ];
+
+// The royal seat exists only on the prologue's own page. In the open world the
+// map carries no palace mark at all; on the prologue page the palace is a
+// standing palace, not a ruin, so its name says so.
+export const LANDMARKS = PROLOGUE_PAGE
+  ? ALL_LANDMARKS.map((l) => (l.id === 'palace'
+    ? { ...l, key: 'palaceRoyal', name: '아르덴 왕궁', sub: '잿불의 밤, 마지막 왕좌' }
+    : l))
+  : ALL_LANDMARKS.filter((l) => l.id !== 'palace');
 
 // the shop and inn doors inside the towns: smaller marks on the sheet, drawn
 // once the town itself has been found. Their names and one-liners come from

@@ -50,10 +50,11 @@
   #letterBottom{bottom:0;transform:translateY(100%);}
   body.cine #letterTop{transform:translateY(0);}
   body.cine #letterBottom{transform:translateY(0);}
-  #cineCaption{position:fixed;left:0;right:0;bottom:calc(13.5vh + 18px);z-index:71;text-align:center;pointer-events:none;
+  #cineCaption{position:fixed;left:0;right:0;bottom:calc(13.5vh + 18px);z-index:71;text-align:center;pointer-events:none;padding:0 5vw;
     opacity:0;transition:opacity .5s ease;}
   #cineCaption.show{opacity:1;}
   #cineCaption .ct{font-family:var(--serif);font-size:clamp(18px,2.6vw,30px);font-weight:600;letter-spacing:.16em;
+    line-height:1.35;white-space:normal;text-wrap:balance;
     color:#f4e6c8;text-shadow:0 2px 18px rgba(0,0,0,.85), 0 0 30px rgba(255,150,60,.25);}
   #cineCaption .cs{margin-top:6px;font-size:12.5px;letter-spacing:.28em;color:#c9a35c;}
   /* the letterbox owns the screen while a scene runs: the HUD steps aside */
@@ -738,6 +739,14 @@
   #stageBox .o{font-size:11.5px;line-height:1.6;color:#c5b39c;}
   #stageBox .n{float:right;font-variant-numeric:tabular-nums;font-size:11px;color:#f0d29a;}
   body.cine #stageBox,body.cine #tracker,body.cine #heroBox{opacity:0;}
+
+  /* the prologue stage panel on a short landscape phone: clear of the touch buttons */
+  @media (max-height: 560px) and (min-aspect-ratio: 1/1){
+    #stageBox{left:50%; right:auto; transform:translateX(-50%); top:calc(58px + var(--st)); width:min(300px, 44vw); padding:6px 10px; text-align:center; border-left:none; border-top:2px solid rgba(255,150,70,.6);}
+    #stageBox .t{margin:2px 0 3px; font-size:11.5px;}
+    #stageBox .o{font-size:10px; line-height:1.45;}
+    #stageBox .n{float:none; margin-left:6px;}
+  }
 
   /* ------------ the hero card: name and element, in the gothic frame ------------ */
   #heroModal{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;

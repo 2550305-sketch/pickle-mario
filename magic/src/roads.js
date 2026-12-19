@@ -9,6 +9,12 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2 } from './noise.js';
 import { TOWNS, SOTDAE, TOWN_BY_ID } from './towns-data.js';
+import { PROLOGUE_PAGE } from './mode.js';
+
+// The palace and the village under it live only on the prologue's own page.
+// In the open world no signpost board points at them: the roads stay, the
+// destinations that no longer stand there are left off the boards.
+const PROLOGUE_ONLY_DEST = new Set(['palace', 'market']);
 
 // the camp keeps its name for the NPC and the narrative
 export const PLACES = {
@@ -646,11 +652,13 @@ export class Roads {
       if (!p) continue;
       const near = this.nearest(p.x, p.z, 4);
       const spot = this.offRoad(p.x, p.z, 6.5);
-      const boards = f.boards.map((b) => {
-        const t = PLACES[b.to];
-        const d = t ? this.roadDistance(spot, t) : 0;
-        return { key: b.key || DEST[b.to], to: b.to, dist: Math.round(d / 10) * 10 };
-      });
+      const boards = f.boards
+        .filter((b) => PROLOGUE_PAGE || !PROLOGUE_ONLY_DEST.has(b.to))
+        .map((b) => {
+          const t = PLACES[b.to];
+          const d = t ? this.roadDistance(spot, t) : 0;
+          return { key: b.key || DEST[b.to], to: b.to, dist: Math.round(d / 10) * 10 };
+        });
       this.forks.push({
         id: f.id, x: spot.x, z: spot.z, cx: p.x, cz: p.z,
         kind: f.sign, camp: !!f.camp, boards, near,

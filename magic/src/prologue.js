@@ -14,21 +14,39 @@ import { PLACES } from './roads.js';
 import { WORLD } from './world.js';
 import { buildHumanoid } from './humanoid.js';
 import { sfx } from './sfx.js';
+import { PROLOGUE_PAGE, INDEX_URL } from './mode.js';
+import { ELEMENT_TINT, applyElementTint, loadPrologueSave, savePrologue } from './hero.js';
 
 const STORE = 'aetheria.prologue';
 const GATE_KINDS = ['walk', 'sprint', 'jump', 'slide'];
 const GATE_Z = [120, 96, 74, 52];
 const CAMP = { x: 24, z: 74 };
-const RAID_TIME = 0.752;          // the sun just under the horizon: a blood-red dusk
-const DAY_TIME = 0.62;            // late afternoon for the road to the palace
-const ELEMENT_TINT = {
-  fire: 0xff7a2a, frost: 0x8fd0ff, wind: 0xa8e6b8, earth: 0xd8a24a,
-};
+// The prologue is played at night: the moon over the King's Road, the palace
+// windows and torches burning against the dark, and — when the raid comes —
+// the village fires lighting the sky from below.
+const NIGHT_TIME = 0.88;          // deep night on the road to the palace (21:07)
+const RAID_TIME = 0.94;           // the raid: the blackest hour, under the blood-red veil
 const RAIDERS = [
   { x: 12, z: 66 }, { x: 30, z: 62 },
 ];
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+function torchTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 40, 2, 32, 40, 32);
+  grd.addColorStop(0, 'rgba(255,252,236,1)');
+  grd.addColorStop(0.30, 'rgba(255,200,110,0.95)');
+  grd.addColorStop(0.64, 'rgba(255,110,30,0.5)');
+  grd.addColorStop(1, 'rgba(140,30,0,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 // ------------------------------------------------------------------ raider
 // A robed apostle of the dark: walks the mage down, swings once it is close,
@@ -195,19 +213,18 @@ export class Prologue {
     this._elTint = 0;
     this.time = 0;
     this.heroConfirmed = false;
+    this.torches = null;
+    this.torchT = 0;
+    this.leaving = false;
   }
 
   // ------------------------------------------------------------- persistence
   load() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (raw && raw.v) return raw;
-    } catch (e) { /* private mode */ }
-    return { v: 1, done: false, stage: 0, name: '', element: 'fire' };
+    return loadPrologueSave();
   }
 
   save() {
-    try { localStorage.setItem(STORE, JSON.stringify(this.data)); } catch (e) { /* ignore */ }
+    savePrologue(this.data);
   }
 
   get done() { return !!this.data.done; }
@@ -339,6 +356,53 @@ export class Prologue {
     this.group.visible = true;
   }
 
+  // the King's Road at night: iron braziers on timber posts down the road from
+  // the south gate to the palace, each with its own flame and a warm pool of
+  // light on the paving
+  buildRoadTorches() {
+    if (this.torches) return;
+    const tex = torchTexture();
+    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.92 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.55, metalness: 0.6 });
+    this.torches = [];
+    const zs = [174, 154, 136, 112, 88, 66, 44, 30];
+    for (let i = 0; i < zs.length; i++) {
+      const z = zs[i];
+      const p = this.roadPoint(z);
+      const n = this.roadPoint(z + 2);
+      const dx = n.x - p.x, dz = n.z - p.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const side = i % 2 ? 1 : -1;
+      const ox = p.x + (-dz / l) * 3.3 * side;
+      const oz = p.z + (dx / l) * 3.3 * side;
+      const y = this.field.sample(ox, oz);
+      const grp = new THREE.Group();
+      grp.position.set(ox, y, oz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.7, 7), wood);
+      post.position.y = 1.35; post.castShadow = true; grp.add(post);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.26, 0.34, 10), iron);
+      bowl.position.y = 2.78; grp.add(bowl);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+      sp.scale.setScalar(1.7); sp.position.y = 3.15; grp.add(sp);
+      const light = new THREE.PointLight(0xff9a4a, 10, 18, 2);
+      light.position.y = 3.1; grp.add(light);
+      this.group.add(grp);
+      this.torches.push({ sp, light, phase: i * 1.7, y: 3.15 });
+    }
+  }
+
+  updateTorches(dt) {
+    if (!this.torches) return;
+    this.torchT += dt;
+    const t = this.torchT;
+    for (const L of this.torches) {
+      const f = 0.86 + Math.sin(t * (7.3 + L.phase * 0.3) + L.phase) * 0.12 + Math.sin(t * 13.1 + L.phase) * 0.06;
+      L.sp.scale.setScalar(1.7 * f);
+      L.sp.position.y = L.y + Math.sin(t * 5.2 + L.phase) * 0.08;
+      L.light.intensity = 11 * (0.82 + 0.18 * f);
+    }
+  }
+
   // once the prologue is over the gates stay as worn roadside stones
   dimGates() {
     for (const gate of this.gates) {
@@ -462,6 +526,7 @@ export class Prologue {
   startStage1() {
     const g = this.game;
     this.buildGates();
+    this.buildRoadTorches();
     this.stage = 1;
     this.active = true;
     this.data.stage = 1;
@@ -472,8 +537,9 @@ export class Prologue {
       this.savedAutoTod = g.autoTod;
     }
     g.autoTod = false;
-    g.timeOfDay = DAY_TIME;
-    g.sky.setTimeOfDay(DAY_TIME);
+    g.timeOfDay = NIGHT_TIME;
+    g.sky.setTimeOfDay(NIGHT_TIME);
+    g.sky.tickFog(g.renderer);
     if (this.village) this.village.extinguish();
     if (this.palace) this.palace.resetGate();
     this.setBandits(false);
@@ -518,10 +584,13 @@ export class Prologue {
     const to = v3(tx, Math.max(ground + 3.4, this.field.sample(tx, tz) + 2.6), tz);
     const look = v3(p.x + dx * 16, this.field.sample(p.x + dx * 16, p.z + dz * 16) + 2.0, p.z + dz * 16);
     const lookTo = v3(p.x + dx * 30, this.field.sample(p.x + dx * 30, p.z + dz * 30) + 2.4, p.z + dz * 30);
-    this.shot(from, to, look, lookTo, 3.4);
+    this.shot(from, to, look, lookTo, 3.95);
+    // why he runs: dark apostles and black magic seen on the outer border, and
+    // a city that can only be warned if the king hears it before it burns
     cin.caption(t('prologue.intro.caption'), t('prologue.intro.sub'));
-    cin.cue(1.70, () => cin.caption(t('prologue.start.caption'), t('prologue.start.sub')));
-    cin.cue(3.60, finish);
+    cin.cue(1.25, () => cin.caption(t('prologue.motive.caption'), t('prologue.motive.sub')));
+    cin.cue(2.65, () => cin.caption(t('prologue.start.caption'), t('prologue.start.sub')));
+    cin.cue(3.95, finish);
   }
 
   // ---------------------------------------------------------------- stage 2
@@ -537,6 +606,10 @@ export class Prologue {
     // stand the mage at the foot of the dais
     const px = th.x, pz = th.z + 7.5;
     this.place(px, pz, this.faceTo(px, pz, th.x, th.z));
+    g.autoTod = false;
+    g.timeOfDay = NIGHT_TIME;
+    g.sky.setTimeOfDay(NIGHT_TIME);
+    g.sky.tickFog(g.renderer);
     g.ui.showPrompt(null);
     const cin = g.cinematic;
     this.busy = true;
@@ -614,23 +687,8 @@ export class Prologue {
 
   // the chosen element tints the ember: same fire, another colour of it
   applyElement(el) {
-    const tint = ELEMENT_TINT[el] || ELEMENT_TINT.fire;
-    const g = this.game;
-    this._elTint = tint;
-    if (g.magic) {
-      for (const slot of g.magic.lights || []) slot.light.color.setHex(tint);
-      g.magic.flash.color.setHex(tint);
-      g.magic.wildLight.color.setHex(tint);
-      g.magic.fireSprite && (g.magic.tintHex = tint);
-    }
-    if (g.player && g.player.crystalMat) {
-      g.player.crystalMat.color.setHex(tint);
-      g.player.crystalMat.emissive.setHex(tint);
-    }
-    if (g.fpHands && g.fpHands.gemMat) {
-      g.fpHands.gemMat.color.setHex(tint);
-      g.fpHands.gemMat.emissive.setHex(tint);
-    }
+    this._elTint = ELEMENT_TINT[el] || ELEMENT_TINT.fire;
+    applyElementTint(this.game, el);
   }
 
   startBlessing() {
@@ -670,6 +728,8 @@ export class Prologue {
     this.save();
     this.syncStagePanel();
     this.clearRaiders();
+    // the village stands whole again for the raid to take it down
+    if (this.village) this.village.extinguish();
     this.fireKills = 0;
     this.meteorCast = false;
     this.wasDown = false;
@@ -704,9 +764,10 @@ export class Prologue {
     };
     cin.begin({ hint: t('cine.skip') });
     cin._finish = () => {
-      // a skip must still leave the village burning and the fight ready
+      // a skip must still leave the village burning, its roofs down, the fight ready
       if (this.village) {
         this.village.igniteAll();
+        this.village.collapseAll();
         this.village.alarm();
       }
       finish();
@@ -729,10 +790,14 @@ export class Prologue {
       5.2
     );
     cin.cue(5.2, () => {
-      // and then the mage himself, out on the stair, with the village burning
+      // out over the square: the thatched roofs tilt and come down one after
+      // another, the wreckage glowing under the lit palace on the hill above
+      const c1x = mk.x + 17, c1z = mk.z + 42, c2x = mk.x + 11, c2z = mk.z + 32;
+      const y1 = Math.max(mkY + 13.5, this.field.sample(c1x, c1z) + 6.5);
+      const y2 = Math.max(mkY + 10.6, this.field.sample(c2x, c2z) + 5.0);
       this.pathShot(
-        [[px - 0.2, pf + 2.3, pz - 4.4], [px + 0.4, pf + 2.6, pz - 2.8]],
-        [[mk.x + 5, mkY + 1.4, mk.z - 4], [mk.x + 3, mkY + 1.2, mk.z - 2]],
+        [[c1x, y1, c1z], [c2x, y2, c2z]],
+        [[mk.x, mkY + 2.2, mk.z - 2], [mk.x, mkY + 3.6, mk.z - 4]],
         6.6
       );
     });
@@ -899,6 +964,16 @@ export class Prologue {
     this.data.stage = 4;
     this.save();
     this.syncStagePanel();
+    // whatever still stood is down now: the escape looks back on burning wreckage
+    if (this.village) {
+      this.village.igniteAll();
+      this.village.collapseAll();
+    }
+    // still the same black hour as the raid, so the escape is always at night
+    g.autoTod = false;
+    g.timeOfDay = RAID_TIME;
+    g.sky.setTimeOfDay(RAID_TIME);
+    g.sky.tickFog(g.renderer);
     const cin = g.cinematic;
     this.busy = true;
     this.sceneDone = false;
@@ -938,8 +1013,12 @@ export class Prologue {
     this.active = false;
     this.busy = false;
     this.clearRaiders();
-    // the world returns to the present: fires out, the ruins as they were
-    if (this.village) this.village.extinguish();
+    // the village stays as it fell — burning wreckage — until the prologue page
+    // hands over to the open world; a replay resets it in startStage1
+    if (this.village) {
+      this.village.igniteAll();
+      this.village.collapseAll();
+    }
     this.dimGates();
     if (this.veil) this.veil.style.opacity = '0';
     if (this.palace) this.palace.openGate();
@@ -955,6 +1034,12 @@ export class Prologue {
     g.ui.showToast(t('prologue.done.toast'), t('prologue.done.sub'), 5200);
     g.ui.hint(t('prologue.done.hint'), 7000);
     if (g.quests) g.onQuestChange(g.quests.snapshot());
+    // the prologue page hands over to the open world: the record is saved, and
+    // the browser walks out of the burning gate onto index.html
+    if (PROLOGUE_PAGE && !this.leaving) {
+      this.leaving = true;
+      setTimeout(() => { try { location.href = INDEX_URL + '?fromPrologue=1'; } catch (e) { /* ignore */ } }, 3000);
+    }
   }
 
   placeAtCamp() {
@@ -1006,6 +1091,7 @@ export class Prologue {
   update(dt) {
     this.time += dt;
     const g = this.game;
+    this.updateTorches(dt);
     if (g.cinematic && g.cinematic.active) return;
     if (!this.active || this.done) return;
     if (this.busy) return;
@@ -1051,6 +1137,11 @@ export class Prologue {
       hero: this.heroName,
       raid: this.raidState(),
       villageBurning: this.village ? this.village.burning : 0,
+      villageCollapsed: this.village ? this.village.collapsedCount : 0,
+      villageCollapsing: this.village ? this.village.collapsingCount : 0,
+      nightMix: +(this.game.sky ? this.game.sky.nightMix || 0 : 0).toFixed(2),
+      tod: +(+this.game.timeOfDay).toFixed(3),
+      leaving: !!this.leaving,
       modal: !!(document.getElementById('heroModal') && !document.getElementById('heroModal').classList.contains('hidden')),
       pos: g_playerPos(this.game),
     };

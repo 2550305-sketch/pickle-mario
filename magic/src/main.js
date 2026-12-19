@@ -61,6 +61,8 @@ import { Life } from './life.js';
 import { LifeUI } from './lifeui.js';
 import { RECIPE_BY_ID } from './life.js';
 import { Bosses } from './bosses.js';
+import { PROLOGUE_PAGE, PROLOGUE_URL, INDEX_URL } from './mode.js';
+import { loadPrologueSave, prologueDone, heroElement, ELEMENT_TINT, applyElementTint } from './hero.js';
 
 const LIGHT_BUDGET = { low: 6, medium: 10, high: 14 };
 const _sunP = new THREE.Vector3();
@@ -150,6 +152,12 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('c');
     this.ui = new UI();
+    // index.html is the open world; prologue.html is the prologue's own page,
+    // where the palace and its village stand. Only that page ever builds them.
+    this.prologuePage = PROLOGUE_PAGE;
+    this.palace = null;
+    this.village = null;
+    this.prologue = null;
     // the score: four themes that follow where the mage is and what he is in
     this.music = new MusicDirector(this);
     this.tierName = detectTier();
@@ -218,6 +226,16 @@ class Game {
   async boot() {
     const ui = this.ui;
     const canvas = this.canvas;
+    if (this.prologuePage) {
+      const q = new URLSearchParams(location.search);
+      const replay = q.get('replay') === '1';
+      const stage = q.get('stage');
+      if (!replay && stage === null && prologueDone()) {
+        // the prologue is already finished: its page hands straight back to the open world
+        location.replace(INDEX_URL);
+        return new Promise(() => {});
+      }
+    }
     await initI18n();
     onLocale(() => {
       this.ui.applyLocale();
@@ -641,16 +659,20 @@ class Game {
       this._mapEstateRev = this.buildings.mapRev;
     }
 
-    // the royal seat above the road and the village beneath it: the prologue's stage
-    ui.progress(0.93, '왕좌와 성문을 세우는 중…');
-    await nextFrame();
-    try {
-      this.palace = createPalace(this.scene, field, this.tier);
-      this.village = createVillage(this.scene, field, this.roads, this.tier);
-    } catch (err) {
-      console.warn('palace unavailable', err);
-      this.palace = null;
-      this.village = null;
+    // the royal seat above the road and the village beneath it: they stand only
+    // on the prologue's own page (prologue.html). The open world never creates
+    // them, so no view, height or hour of travel can show the palace or its town.
+    if (this.prologuePage) {
+      ui.progress(0.93, '왕좌와 성문을 세우는 중…');
+      await nextFrame();
+      try {
+        this.palace = createPalace(this.scene, field, this.tier);
+        this.village = createVillage(this.scene, field, this.roads, this.tier);
+      } catch (err) {
+        console.warn('palace unavailable', err);
+        this.palace = null;
+        this.village = null;
+      }
     }
 
     ui.progress(0.94, '잔불을 피우는 중…');
@@ -682,9 +704,12 @@ class Game {
       this.bandits = null;
     }
 
-    // the prologue drives the world until it is finished, then chapter one does
-    this.prologue = new Prologue(this);
-    if (this.palace && this.village) this.prologue.setPieces(this.palace, this.village);
+    // the prologue drives the world until it is finished, then chapter one does —
+    // and it lives only on its own page, beside the palace it burns
+    if (this.prologuePage) {
+      this.prologue = new Prologue(this);
+      if (this.palace && this.village) this.prologue.setPieces(this.palace, this.village);
+    }
 
     // M4 · the companions: trust, the party, and the bodies that walk with him
     try {
@@ -780,18 +805,36 @@ class Game {
     if (this.relics) this.ui.setRelics(this.relics.snapshot());
 
     ui.onStart = () => this.start();
-    // the dark title screen: the loading veil lifts onto him sitting by the fire
-    this.title = new TitleScreen(this);
     const params = new URLSearchParams(location.search);
-    const skipTitle = params.get('skipTitle') === '1';
-    if (skipTitle) {
-      this.title.state = 'done';
-      this.title.group.visible = false;
-      this.beginPlay({});
+    if (this.prologuePage) {
+      // the prologue page has no title screen: the boot veil lifts straight onto
+      // the night road (or the saved stage of the prologue)
+      this.title = null;
+      const stageParam = params.get('stage');
+      if (stageParam !== null && this.prologue) {
+        const st = Math.max(1, Math.min(4, parseInt(stageParam, 10) || 1));
+        const saved = this.prologue.data;
+        this.prologue.data = {
+          ...saved, v: 1, done: false,
+          stage: st === 1 ? 0 : st,
+        };
+        this.prologue.stage = this.prologue.data.stage;
+        this.prologue.save();
+      }
+      this.beginPlay({ boot: true, replay: params.get('replay') === '1' });
     } else {
-      this.title.enter();
-      // verification affordances: hold the title at one moment of the wake
-      if (params.get('wake')) this.title.seek(parseFloat(params.get('wake')) || 0);
+      // the dark title screen: the loading veil lifts onto him sitting by the fire
+      this.title = new TitleScreen(this);
+      const skipTitle = params.get('skipTitle') === '1' || params.get('fromPrologue') === '1';
+      if (skipTitle) {
+        this.title.state = 'done';
+        this.title.group.visible = false;
+        this.beginPlay({ fromPrologue: params.get('fromPrologue') === '1' });
+      } else {
+        this.title.enter();
+        // verification affordances: hold the title at one moment of the wake
+        if (params.get('wake')) this.title.seek(parseFloat(params.get('wake')) || 0);
+      }
     }
     if (params.get('settings') === '1') this.ui.openSettings();
     this.loop = this.loop.bind(this);
@@ -913,9 +956,10 @@ class Game {
     });
     ui.onMap = () => this.toggleMap();
     ui.onPrologueReplay = () => {
-      if (!this.prologue) return;
       ui.closeSettings();
-      this.prologue.restart();
+      if (this.prologuePage && this.prologue) { this.prologue.restart(); return; }
+      // the open world has no palace: replaying opens the prologue's own page from its first gate
+      this.goToPrologue('replay=1');
     };
     ui.onHeroOpen = () => {
       this.paused = true;
@@ -1098,9 +1142,58 @@ class Game {
     this.beginPlay(opts);
   }
 
+  // the prologue lives on its own page; any hand-off to it is a page change
+  goToPrologue(query = '') {
+    if (this._leaving) return;
+    this._leaving = true;
+    try { this.ui.veil(true); } catch (e) { /* ignore */ }
+    const url = PROLOGUE_URL + (query ? `?${query}` : '');
+    setTimeout(() => { try { location.assign(url); } catch (e) { location.href = url; } }, 60);
+  }
+
+  // the name and element chosen at the king's audience, read from the save the
+  // prologue wrote ('aetheria.prologue') — the open world has no Prologue object
+  applySavedHero() {
+    const data = loadPrologueSave();
+    const el = heroElement(data);
+    const name = String(data.name || '').trim() || t('prologue.hero.defaultName');
+    this.ui.setHero(name, t(`element.${el}`), ELEMENT_TINT[el]);
+    applyElementTint(this, el);
+    return { name, element: el };
+  }
+
+  // chapter one starts at the ember camp, facing Asel's fire
+  startAtCamp() {
+    const CAMP = { x: 24, z: 74 };
+    const p = this.player, c = this.camRig, field = this.field;
+    const face = Math.atan2(PLACES.camp.x - CAMP.x, PLACES.camp.z - CAMP.z);
+    const y = field.sample(CAMP.x, CAMP.z) + 0.1;
+    p.pos.set(CAMP.x, y, CAMP.z);
+    p.vel.set(0, 0, 0);
+    p.onGround = true;
+    p.glideDeployed = false;
+    p.yaw = face;
+    p.root.position.copy(p.pos);
+    p.root.rotation.y = face;
+    c.yaw = face + Math.PI;
+    c.pitch = 0.2;
+    c.target.set(CAMP.x, y + 1.46, CAMP.z);
+    const cy = Math.cos(c.pitch);
+    c._smoothPos.set(CAMP.x + Math.sin(c.yaw) * cy * c.dist, y + 1.46 + Math.sin(c.pitch) * c.dist, CAMP.z + Math.cos(c.yaw) * cy * c.dist);
+    this.camera.position.copy(c._smoothPos);
+    this.camera.lookAt(c.target);
+    p.updateIdle(0.016, { camRig: c });
+  }
+
   // the world takes over from the title (or from a plain start)
   beginPlay(opts = {}) {
-    if (this.started || !this.input) return;
+    if (this.started || !this.input || this._leaving) return;
+    // the open world has no palace: a new game (prologue not yet finished) is
+    // played on the prologue's own page first. ?skipPrologue=1 is the dev skip.
+    if (!this.prologuePage) {
+      const devSkip = new URLSearchParams(location.search).get('skipPrologue') === '1';
+      if (!prologueDone() && !devSkip) { this.goToPrologue(); return; }
+    }
     // the wake flash must not outlive the hand-off: on a phone the frame loop
     // already belongs to the world, so the overlay fades itself out from here
     const wf = this.title && this.title.dom && this.title.dom.flash;
@@ -1145,10 +1238,27 @@ class Game {
     this.camRig.target.set(this.player.pos.x, this.player.pos.y + 1.46, this.player.pos.z);
     this.camera.fov = this.camRig.fovBase;
     this.camera.updateProjectionMatrix();
-    // the prologue takes the mage from here: the road to the gate, or the camp
-    if (this.prologue) {
-      this.ui.setPrologueActive(!this.prologue.done);
-      this.prologue.onPlayStart();
+    // the prologue page takes the mage from here: the night road to the gate, or
+    // the saved stage. The open world starts chapter one at the ember camp.
+    if (this.prologuePage) {
+      if (this.prologue) {
+        this.ui.setPrologueActive(!this.prologue.done);
+        if (opts.replay) this.prologue.restart();
+        else this.prologue.onPlayStart();
+      }
+    } else {
+      this.ui.setPrologueActive(false);
+      this.applySavedHero();
+      this.startAtCamp();
+      if (opts.fromPrologue) {
+        this.timeOfDay = 0.55;
+        this.sky.setTimeOfDay(this.timeOfDay);
+        this.sky.tickFog(this.renderer);
+        if (this.ui.el.tod) this.ui.el.tod.value = Math.round(this.timeOfDay * 100);
+        this.ui.showToast(t('prologue.done.toast'), t('prologue.done.sub'), 5200);
+        this.ui.hint(t('prologue.done.hint'), 7000);
+      }
+      if (this.quests) this.onQuestChange(this.quests.snapshot());
     }
     // now that he stands in his opening place, the score picks the right theme
     if (this.music && this.music.started) this.music.setTheme(this.music.resolve(), 2.0, true);
@@ -2568,8 +2678,8 @@ class Game {
       this.questLamp.intensity = (0.2 + nm * 2.4) * (0.92 + Math.sin(this.time * 5.3) * 0.08);
     } else if (this.questLamp) this.questLamp.intensity = 0;
     if (this.altar) this.altar.update(dt, this.player.pos);
-    if (this.palace) this.palace.update(dt, { time: this.time, lookAt: this.player.pos, lightScale: this.prologue && this.prologue.running ? 0.9 : 1 });
-    if (this.village) this.village.update(dt, { time: this.time });
+    if (this.palace) this.palace.update(dt, { time: this.time, lookAt: this.player.pos, lightScale: this.prologue && this.prologue.running ? 0.9 : 1, night: this.sky.nightMix || 0 });
+    if (this.village) this.village.update(dt, { time: this.time, night: this.sky.nightMix || 0, game: this });
     this.updateNpcAndTrial(dt);
     // M6 · the dungeons: portals, wardens, plates, bolts, clones and the boss bar
     if (this.bosses) {
@@ -4105,6 +4215,17 @@ window.__magic = {
   },
   // ------------------------------------------------ prologue harness
   prologue: () => (game.prologue ? game.prologue.snapshot() : null),
+  // the open world's own checks: no palace, no village, no prologue inside index.html
+  worldObjects: () => {
+    const names = [];
+    if (game.scene) game.scene.traverse((o) => { if (o.name) names.push(o.name); });
+    return {
+      page: PROLOGUE_PAGE ? 'prologue' : 'index',
+      palace: !!game.palace, village: !!game.village, prologue: !!game.prologue,
+      hasPalace: names.includes('palace'), hasVillage: names.includes('village'), hasPrologue: names.includes('prologue'),
+      landmarks: (game.landmarks || []).map((l) => l.id),
+    };
+  },
   prologueStart: () => { if (game.prologue) game.prologue.startStage1(); return game.prologue && game.prologue.snapshot(); },
   prologueReplay: () => { if (game.prologue) game.prologue.restart(); return game.prologue && game.prologue.snapshot(); },
   prologueHero: (name, el) => {
@@ -4175,8 +4296,9 @@ window.__magic = {
       g.input.meteorPressed = false;
       g.magic.update(dt);
       if (g.prologue) g.prologue.update(dt);
-      if (g.palace) g.palace.update(dt, { time: g.time });
-      if (g.village) g.village.update(dt, { time: g.time });
+      const nMix = g.sky ? (g.sky.nightMix || 0) : 0;
+      if (g.palace) g.palace.update(dt, { time: g.time, night: nMix });
+      if (g.village) g.village.update(dt, { time: g.time, night: nMix, game: g });
       g.time += dt;
     }
     const pl = g.prologue;
@@ -4195,7 +4317,15 @@ window.__magic = {
   },
   // walk the road until the next gate answers (or the frames run out)
   prologueWalk: (frames = 240, opts = {}) => window.__magic.prologueSim({ frames, z: opts.z === undefined ? 1 : opts.z, x: opts.x || 0, sprint: !!opts.sprint, jumpAt: opts.jumpAt, slideAt: opts.slideAt }),
-  hero: () => ({ hero: game.ui.hero || null, name: game.prologue && game.prologue.data.name, element: game.prologue && game.prologue.data.element }),
+  hero: () => {
+    const saved = loadPrologueSave();
+    return {
+      hero: game.ui.hero || null,
+      name: (game.prologue && game.prologue.data.name) || saved.name,
+      element: (game.prologue && game.prologue.data.element) || heroElement(saved),
+      done: game.prologue ? !!game.prologue.done : !!saved.done,
+    };
+  },
   skipScene: () => { if (game.cinematic && game.cinematic.active) game.cinematic.skip(); return game.cinematic && game.cinematic.active; },
   // drive the letterbox's own clock to a moment (captions, cues, camera)
   cineTo: (sec) => {
@@ -4203,15 +4333,32 @@ window.__magic = {
     if (!c || !c.active) return { active: false, elapsed: 0 };
     const step = 1 / 30;
     let guard = 0;
-    while (c.active && c.elapsed < sec && guard < 3000) { c.update(step); guard++; }
+    while (c.active && c.elapsed < sec && guard < 3000) {
+      c.update(step);
+      // the scenes' own props (the burning village, the palace gate) keep the same clock
+      const nMix = game.sky ? (game.sky.nightMix || 0) : 0;
+      if (game.village) game.village.update(step, { time: game.time + c.elapsed, night: nMix, game });
+      if (game.palace) game.palace.update(step, { time: game.time + c.elapsed, night: nMix });
+      guard++;
+    }
     return {
       active: c.active, elapsed: +c.elapsed.toFixed(2), freeze: !!game.freezeCam,
       caption: (document.querySelector('#cineCaption .ct') || {}).textContent || '',
       sub: (document.querySelector('#cineCaption .cs') || {}).textContent || '',
     };
   },
+  page: () => (PROLOGUE_PAGE ? 'prologue' : 'index'),
   palaceInfo: () => (game.palace ? { gate: game.palace.gate, throne: game.palace.throne, open: game.palace.gateOpen } : null),
-  villageInfo: () => (game.village ? { burning: game.village.burning, houses: game.village.houses.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), burning: h.burning })) } : null),
+  villageInfo: () => (game.village ? {
+    burning: game.village.burning,
+    collapsed: game.village.collapsedCount,
+    collapsing: game.village.collapsingCount,
+    debris: game.village.debrisCount,
+    houses: game.village.houses.map((h) => ({
+      x: +h.x.toFixed(1), z: +h.z.toFixed(1), burning: h.burning,
+      burn: +h.burn.toFixed(2), collapse: +h.collapse.toFixed(2), collapsed: h.collapsed,
+    })),
+  } : null),
   t: (key, vars) => t(key, vars),
   // ------------------------------------------------ score harness
   music: () => (game.music ? game.music.snapshot() : null),

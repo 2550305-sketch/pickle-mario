@@ -34,6 +34,7 @@ import { buildHumanoid } from './humanoid.js';
 import { t } from './i18n.js';
 import { sfx } from './sfx.js';
 import { WORLD } from './world.js';
+import { heroFromStore } from './dialogue.js';
 
 export const COMPANION_IDS = ['asel', 'soedol', 'yeonu', 'chorong'];
 export const TRUST_JOIN = 50;
@@ -1079,7 +1080,8 @@ export class Companions {
   heroName() {
     const g = this.game;
     const p = g && g.prologue && g.prologue.data;
-    const nm = (p && p.name) || '';
+    // the open world has no Prologue object: the name comes from the save
+    const nm = (p && p.name) || (heroFromStore() || {}).name || '';
     return nm || t('estate.keeper.fallback');
   }
 
