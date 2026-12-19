@@ -6,8 +6,9 @@
 // POST /account/rename   { nick, token, newNick }  → (v1.3.0) 닉네임 변경, 데이터 키 이전
 // POST /account/password { nick, token, currentPassword, newPassword } → (v1.3.0) 비밀번호 변경
 // GET  /account/check?nick=...                     → 닉네임 사용 가능 여부
-// GET  /leaderboard?board=story|level|kills|train  → (v1.5.0) 공개 순위표
+// GET  /leaderboard?board=story|level|kills|train&page=1&limit=20&nick=내닉 → (v1.5.0) 공개 순위표
 //        v1.6.0 — board=train 은 '훈련 레벨'이 아니라 한계돌파(한돌) 단계로 매긴다
+//        v1.7.0 — page·limit 으로 전체 순위를 페이지별로 나눠 준다 (totalPages 포함)
 // GET  /admin/accounts                             → (관리자 전용) 전체 계정 목록
 // DELETE /admin/accounts/:nick                     → (관리자 전용) 계정 삭제
 //
@@ -35,7 +36,7 @@ export const ADMIN_ACCOUNT_NICK = '우선김부터먹어';
 export const ADMIN_LIST_MAX = 500;
 /* ============================================================
    v1.4.0 — 순위표(LEADERBOARD)
-   · GET /leaderboard?board=story|level|kills|train&limit=20&nick=내닉
+   · GET /leaderboard?board=story|level|kills|train&page=1&limit=20&nick=내닉
    · 계정에 저장된 공개 기록(닉네임·레벨·경험치·처치·스토리 진행도)만으로 순위를 만든다
    · 비밀번호 해시·salt·토큰은 어떤 응답에도 넣지 않는다
    · 관리자 계정('우선김부터먹어')은 진행도가 시험용으로 채워져 있어 순위에서 제외하고
@@ -43,8 +44,14 @@ export const ADMIN_LIST_MAX = 500;
    v1.6.0 — board=train(훈련)은 '한돌 기준'으로 바뀌었다:
      ① 한계돌파 단계 합계(breaks) ② 훈련 레벨 합계(trained) ③ 레벨 ④ 처치 ⑤ 닉네임
      (친구 제보: "리더보드에서 트레이닝 순위는 트레이닝말고 한돌기준으로")
+   v1.7.0 — 친구 제보: "리더보드는 10등까지 말고 페이지별로 전체순위 볼수있게도 해주세요"
+     · page(1부터)·limit(1~50, 기본 20)로 전체 순위를 페이지별로 돌려준다
+     · 응답에 page·limit·totalPages·total 을 함께 주고, page 가 범위를 넘으면 마지막 페이지로 맞춘다
+     · nick 으로 찾는 '내 순위'(me)는 페이지와 상관없이 전체 순위 기준으로 돌려준다
+     · page 를 주지 않으면 예전처럼 1페이지(앞 limit 명) — 기존 호출과 호환
    ============================================================ */
 export const LEADERBOARD_MAX = 50;
+export const LEADERBOARD_DEFAULT_LIMIT = 20;
 export const LEADERBOARD_BOARDS = ['story', 'level', 'kills', 'train'];
 /** board 별칭 — 'break'/'한돌' 도 훈련(한돌) 보드로 받아 준다 */
 export const LEADERBOARD_ALIASES = { break: 'train', '한돌': 'train', hanol: 'train' };
@@ -534,7 +541,10 @@ export class AccountStore {
       : (LEADERBOARD_ALIASES[boardRaw] || 'story');
     const limitParam = url.searchParams.get('limit');
     const limitNum = (limitParam == null || limitParam === '') ? NaN : Number(limitParam);
-    const limit = Math.min(LEADERBOARD_MAX, Math.max(1, Number.isFinite(limitNum) ? Math.round(limitNum) : 20));
+    const limit = Math.min(LEADERBOARD_MAX, Math.max(1, Number.isFinite(limitNum) ? Math.round(limitNum) : LEADERBOARD_DEFAULT_LIMIT));
+    const pageParam = url.searchParams.get('page');
+    const pageNum = (pageParam == null || pageParam === '') ? NaN : Number(pageParam);
+    const pageReq = Math.max(1, Number.isFinite(pageNum) ? Math.round(pageNum) : 1);
     const wantNick = nickKey(url.searchParams.get('nick'));
 
     const rows = this.sql.exec(
@@ -559,7 +569,12 @@ export class AccountStore {
     }
     ranked.forEach((it, i) => { it.rank = i + 1; });
 
-    const items = ranked.slice(0, limit).map((it) => AccountStore.publicRow(it));
+    /* v1.7.0 — 전체 순위를 페이지별로. page 는 1부터, 범위를 넘으면 마지막 페이지로 맞춘다 */
+    const total = ranked.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const page = Math.min(pageReq, totalPages);
+    const start = (page - 1) * limit;
+    const items = ranked.slice(start, start + limit).map((it) => AccountStore.publicRow(it));
     const meRow = wantNick ? ranked.find((it) => nickKey(it.nick) === wantNick) : null;
     const adminRow = wantNick ? all.find((it) => it.admin && nickKey(it.nick) === wantNick) : null;
 
@@ -567,15 +582,18 @@ export class AccountStore {
       ok: true,
       service: 'space-fps-leaderboard',
       board,
+      page,
+      limit,
+      totalPages,
       count: items.length,
-      total: ranked.length,
+      total,
       storyTotal: STORY_TOTAL_STAGES,
       /* v1.6.0 — train 보드의 정렬 기준을 클라이언트가 화면에 그대로 쓸 수 있게 알려 준다 */
       sortBy: board === 'train' ? 'breaks' : board,
       items,
       me: meRow ? AccountStore.publicRow(meRow) : null,
       meAdmin: !!adminRow,
-      version: '1.6.0'
+      version: '1.7.0'
     });
   }
 

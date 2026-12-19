@@ -6,7 +6,8 @@
 // POST /feedback                플레이어 피드백 저장 (Durable Object FeedbackRoom)
 // GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
 // GET  /feedback/status         저장된 피드백 개수
-// GET  /leaderboard?board=story|level|kills  (v1.4.0) 공개 순위표 — 계정 저장소에서 읽습니다.
+// GET  /leaderboard?board=story|level|kills|train&page=1&limit=20&nick=내닉  (v1.4.0) 공개 순위표 — 계정 저장소에서 읽습니다.
+//        v1.7.0 — page·limit 으로 전체 순위를 페이지별로 (totalPages 포함)
 // GET  /community?board=qna|guide|free|all  (v1.5.0) 커뮤니티 게시판 글 목록
 // POST /community               (v1.5.0) 글쓰기 — Q&A · 공략글 · 자유게시판
 // GET  /community/:id           (v1.5.0) 글 하나 + 댓글
@@ -57,7 +58,7 @@ export default {
           room: '/rooms/CODE',
           feedback: '/feedback',
           community: '/community?board=qna|guide|free|all',
-          leaderboard: '/leaderboard?board=story|level|kills|train',
+          leaderboard: '/leaderboard?board=story|level|kills|train&page=1&limit=20&nick=NAME',
           accountRegister: '/account/register',
           accountLogin: '/account/login',
           accountSave: '/account/save',

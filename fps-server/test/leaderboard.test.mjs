@@ -196,3 +196,109 @@ test('leaderboard — v1.6.0 훈련 보드는 "한돌 기준": 한돌이 훈련 
   const lv = await board(env2, '?board=level');
   assert.deepEqual(lv.json.items.map((i) => i.nick), ['C', 'B', 'A']);
 });
+
+test('leaderboard — v1.7.0 page·limit 으로 전체 순위를 페이지별로 나눠 준다', async () => {
+  const env = makeAccountStore(AccountStore);
+  /* 12명: 레벨이 높은 p01 이 스토리 동점일 때 맨 위 */
+  for (let i = 1; i <= 12; i++) {
+    await register(env, 'p' + String(i).padStart(2, '0'), '1234', storyData([], '', 100 - i, i));
+  }
+
+  /* page 를 주지 않으면 예전처럼 1페이지·기본 20 명 */
+  const def = await board(env, '?board=level');
+  assert.equal(def.json.page, 1);
+  assert.equal(def.json.limit, 20);
+  assert.equal(def.json.totalPages, 1);
+  assert.equal(def.json.total, 12);
+  assert.equal(def.json.items.length, 12);
+
+  const p1 = await board(env, '?board=level&limit=5&page=1');
+  assert.equal(p1.json.page, 1);
+  assert.equal(p1.json.limit, 5);
+  assert.equal(p1.json.totalPages, 3);
+  assert.equal(p1.json.total, 12);
+  assert.equal(p1.json.count, 5);
+  assert.deepEqual(p1.json.items.map((i) => i.nick), ['p01', 'p02', 'p03', 'p04', 'p05']);
+  assert.deepEqual(p1.json.items.map((i) => i.rank), [1, 2, 3, 4, 5]);
+
+  const p2 = await board(env, '?board=level&limit=5&page=2');
+  assert.equal(p2.json.page, 2);
+  assert.equal(p2.json.totalPages, 3);
+  assert.deepEqual(p2.json.items.map((i) => i.nick), ['p06', 'p07', 'p08', 'p09', 'p10']);
+  assert.deepEqual(p2.json.items.map((i) => i.rank), [6, 7, 8, 9, 10]);
+
+  const p3 = await board(env, '?board=level&limit=5&page=3');
+  assert.equal(p3.json.page, 3);
+  assert.equal(p3.json.count, 2);
+  assert.deepEqual(p3.json.items.map((i) => i.nick), ['p11', 'p12']);
+  assert.deepEqual(p3.json.items.map((i) => i.rank), [11, 12]);
+
+  /* 페이지가 범위를 넘거나 0·음수·숫자가 아니면 1~totalPages 안으로 맞춘다 */
+  const over = await board(env, '?limit=5&page=99');
+  assert.equal(over.json.page, 3);
+  assert.deepEqual(over.json.items.map((i) => i.nick), ['p11', 'p12']);
+  const zero = await board(env, '?limit=5&page=0');
+  assert.equal(zero.json.page, 1);
+  assert.deepEqual(zero.json.items.map((i) => i.nick), ['p01', 'p02', 'p03', 'p04', 'p05']);
+  const neg = await board(env, '?limit=5&page=-4');
+  assert.equal(neg.json.page, 1);
+  const nan = await board(env, '?limit=5&page=abc');
+  assert.equal(nan.json.page, 1);
+
+  /* limit 도 1~50 으로 자른다 */
+  const l0 = await board(env, '?limit=0');
+  assert.equal(l0.json.limit, 1);
+  assert.equal(l0.json.items.length, 1);
+  assert.equal(l0.json.totalPages, 12);
+  const lhuge = await board(env, '?limit=999');
+  assert.equal(lhuge.json.limit, LEADERBOARD_MAX);
+  assert.equal(lhuge.json.totalPages, 1);
+
+  /* nick 의 '내 순위'(me)는 어느 페이지를 봐도 전체 순위 기준 */
+  const me = await board(env, '?board=level&limit=5&page=1&nick=p12');
+  assert.equal(me.json.page, 1);
+  assert.equal(me.json.me.nick, 'p12');
+  assert.equal(me.json.me.rank, 12);
+  assert.equal(me.json.items.some((i) => i.nick === 'p12'), false);
+});
+
+test('leaderboard — v1.7.0 한돌(train) 보드도 페이지별로 한돌 순서·전체 순위를 지킨다', async () => {
+  const env = makeAccountStore(AccountStore);
+  await register(env, 'A', '1234', sampleData({ wlv: { ar: 10 } }));   // breaks 0
+  await register(env, 'B', '1234', sampleData({ wlv: { ar: 11 } }));   // breaks 1
+  await register(env, 'C', '1234', sampleData({ wlv: { ar: 12 } }));   // breaks 2
+  await register(env, 'D', '1234', sampleData({ wlv: { ar: 13 } }));   // breaks 3
+  await register(env, 'E', '1234', sampleData({ wlv: { ar: 20 } }));   // breaks 10
+
+  const p1 = await board(env, '?board=train&limit=2&page=1');
+  assert.equal(p1.json.sortBy, 'breaks');
+  assert.equal(p1.json.totalPages, 3);
+  assert.deepEqual(p1.json.items.map((i) => i.nick), ['E', 'D']);
+  assert.deepEqual(p1.json.items.map((i) => i.rank), [1, 2]);
+
+  const p2 = await board(env, '?board=train&limit=2&page=2');
+  assert.deepEqual(p2.json.items.map((i) => i.nick), ['C', 'B']);
+  assert.deepEqual(p2.json.items.map((i) => i.rank), [3, 4]);
+
+  const p3 = await board(env, '?board=train&limit=2&page=3');
+  assert.deepEqual(p3.json.items.map((i) => i.nick), ['A']);
+  assert.equal(p3.json.items[0].rank, 5);
+});
+
+test('leaderboard — v1.7.0 빈 순위표와 관리자 제외 뒤의 페이지 수', async () => {
+  const empty = makeAccountStore(AccountStore);
+  const e = await board(empty, '?board=story&page=5&limit=10');
+  assert.equal(e.json.page, 1);
+  assert.equal(e.json.totalPages, 1);
+  assert.equal(e.json.total, 0);
+  assert.deepEqual(e.json.items, []);
+
+  const env = makeAccountStore(AccountStore);
+  await register(env, ADMIN_ACCOUNT_NICK, '1234', storyData(['mars-1', 'mars-2'], 'mars-2', 20, 9000));
+  for (let i = 1; i <= 7; i++) await register(env, 'q' + i, '1234', storyData([], '', i, i));
+  const b = await board(env, '?board=level&limit=5&page=2');
+  assert.equal(b.json.total, 7);            // 관리자 1명은 빠진 7명 기준
+  assert.equal(b.json.totalPages, 2);
+  assert.equal(b.json.items.length, 2);
+  assert.deepEqual(b.json.items.map((i) => i.rank), [6, 7]);
+});
