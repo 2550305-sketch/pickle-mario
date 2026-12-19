@@ -49,7 +49,7 @@ const H = {
   zB: -13.0,       // back wall centre line
   t: 0.9,          // wall thickness
   top: 15.6,       // head of the walls
-  floor: 0.16,     // hall floor surface above the pad
+  floor: 0.05,     // hall floor surface: a hand's step above the court, so no grass shows through
   gallery: 8.9,    // mezzanine floor
   cornice: 9.7,    // the band between the two window tiers
 };
