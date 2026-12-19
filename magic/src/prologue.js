@@ -249,9 +249,9 @@ export class Prologue {
   }
 
   // stand the mage somewhere and put the boom behind him at once
-  place(x, z, faceYaw) {
+  place(x, z, faceYaw, floorAt = null) {
     const g = this.game, p = g.player;
-    const y = this.field.sample(x, z) + 0.1;
+    const y = (typeof floorAt === 'number' ? floorAt : this.field.sample(x, z)) + 0.1;
     p.pos.set(x, y, z);
     p.vel.set(0, 0, 0);
     p.onGround = true;
@@ -459,11 +459,15 @@ export class Prologue {
         }
       }
     }
-    // a player who wanders around the gates still gets his audience
+    // a player who wanders around the gates still gets his audience: the 4x
+    // palace opens its doors when he reaches the forecourt before the terrace
     if (this.palace) {
+      const c = this.palace.court;
       const th = this.palace.throne;
       const p = g.player.pos;
-      if (Math.hypot(p.x - th.x, p.z - th.z) < 10.5) {
+      const atCourt = p.z < c.z && Math.abs(p.x - c.x) < c.hw;
+      const atThrone = Math.hypot(p.x - th.x, p.z - th.z) < 26;
+      if (atCourt || atThrone) {
         for (let i = this.gateIndex; i < this.gates.length; i++) this.lightGate(this.gates[i]);
         this.gateIndex = this.gates.length;
         this.palace.openGate();
@@ -602,10 +606,12 @@ export class Prologue {
     this.data.stage = 2;
     this.save();
     this.syncStagePanel();
-    const th = this.palace ? this.palace.throne : { x: PLACES.palace.x, z: PLACES.palace.z - 7 };
-    // stand the mage at the foot of the dais
-    const px = th.x, pz = th.z + 7.5;
-    this.place(px, pz, this.faceTo(px, pz, th.x, th.z));
+    const th = this.palace ? this.palace.throne : { x: 46, z: -90 };
+    const fl = this.palace ? this.palace.floorY : this.field.sample(th.x, th.z);
+    // stand the mage at the foot of the dais on the palace's own floor (the 4x
+    // hall floor stands a step above the ground the heightfield knows)
+    const px = th.x, pz = th.z + 33;
+    this.place(px, pz, this.faceTo(px, pz, th.x, th.z), this.palace ? fl : null);
     g.autoTod = false;
     g.timeOfDay = NIGHT_TIME;
     g.sky.setTimeOfDay(NIGHT_TIME);
@@ -623,32 +629,28 @@ export class Prologue {
     };
     cin.begin({ hint: t('cine.skip') });
     cin._finish = openModal;
-    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, this.field.sample(th.x, th.z) + 2, th.z);
+    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, fl + 10.5, th.z);
     const face = v3(kingLook.x, kingLook.y - 0.1, kingLook.z);
-    // The audience is three looks on the same beat: the king in his hall over
-    // the mage's shoulder, then the tall windows of the south wall — and the
-    // village far below them — then the slow push in to the king's face.
+    // The audience is three looks on the same beat inside the 4x hall: down the
+    // whole length of the hall to the king on his throne, then out on the terrace
+    // over the balustrade to the village far below, then the slow push in to the
+    // king's own face (the king and the mage keep their normal size).
     this.pathShot(
-      [[th.x + 3.8, kingLook.y - 0.5, th.z + 9.6], [th.x + 2.8, kingLook.y - 0.5, th.z + 8.4]],
-      [[th.x + 0.4, kingLook.y - 0.4, th.z], [th.x + 0.2, kingLook.y - 0.2, th.z]],
+      [[th.x + 11.0, fl + 3.0, th.z + 56], [th.x + 9.0, fl + 3.2, th.z + 49]],
+      [[th.x + 0.5, kingLook.y - 1.0, th.z], [th.x + 0.3, kingLook.y - 1.2, th.z]],
       3.4
     );
     const village = this.palace && this.palace.villageView ? this.palace.villageView : PLACES.market;
     const vy = this.field.sample(village.x, village.z);
-    const pf = this.palace ? this.palace.floorY : this.field.sample(th.x, th.z);
+    // the terrace look: from the terrace down through the great gate arch (the
+    // only opening the 60 m gatehouse leaves) to the village far below it
     cin.cue(3.4, () => {
-      // out on the terrace: over the balustrade and down onto the village
-      const tx2 = PLACES.palace.x - 11.5, tz2 = PLACES.palace.z + 10.2;
-      this.pathShot(
-        [[tx2, pf + 3.2, tz2], [tx2 + 0.4, pf + 3.15, tz2 - 0.8]],
-        [[village.x, vy + 2.2, village.z - 4], [village.x - 1, vy + 1.6, village.z - 2]],
-        3.6
-      );
+      this.terraceShot(cin, 3.6);
     });
     cin.cue(7.0, () => {
       this.pathShot(
-        [[th.x + 3.6, kingLook.y - 0.4, th.z + 4.6], [th.x + 1.8, kingLook.y - 0.2, th.z + 2.0]],
-        [[th.x + 0.2, kingLook.y - 0.5, th.z], [th.x, face.y, face.z]],
+        [[th.x + 7.0, kingLook.y + 1.6, th.z + 13], [th.x + 3.2, kingLook.y + 0.45, th.z + 9.0]],
+        [[th.x + 0.3, kingLook.y - 0.5, th.z], [th.x, kingLook.y - 0.15, th.z]],
         7.2
       );
     });
@@ -706,17 +708,32 @@ export class Prologue {
     };
     cin.begin({ hint: t('cine.skip') });
     cin._finish = goRaid;
-    const th = this.palace ? this.palace.throne : { x: PLACES.palace.x, z: PLACES.palace.z - 7 };
-    const gy = this.field.sample(th.x, th.z);
-    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, gy + 2, th.z);
+    const th = this.palace ? this.palace.throne : { x: 46, z: -90 };
+    const kingLook = this.palace ? this.palace.kingAnchor.clone() : v3(th.x, this.field.sample(th.x, th.z) + 10.5, th.z);
     this.shot(
-      v3(th.x + 3.8, gy + 5.0, th.z + 5.6), v3(th.x + 2.2, gy + 4.6, th.z + 4.2),
+      v3(th.x + 5.2, kingLook.y + 0.9, th.z + 9.6), v3(th.x + 3.0, kingLook.y + 0.4, th.z + 6.4),
       v3(kingLook.x - 0.1, kingLook.y - 0.5, kingLook.z), v3(kingLook.x, kingLook.y - 0.2, kingLook.z),
       5.2
     );
     cin.caption(t('prologue.king.bless1', { name: this.heroName }), t('prologue.king.name'));
     cin.cue(2.40, () => cin.caption(t('prologue.king.bless2', { name: this.heroName }), t('prologue.king.name')));
     cin.cue(5.20, goRaid);
+  }
+
+  // the terrace look shared by the audience and the raid: from the terrace's
+  // west bay — south of the hall, west of the gatehouse, so the sight to the
+  // village clears the great gate — over the low parapet down to the village
+  terraceShot(cin, dur) {
+    const village = this.palace && this.palace.villageView ? this.palace.villageView : PLACES.market;
+    const vy = this.field.sample(village.x, village.z);
+    const fl = this.palace ? this.palace.floorY : 0;
+    const ax = this.palace ? this.palace.throne.x : 46;
+    const cx = ax - 44;                      // 2 on the old axis: west of the gate
+    this.pathShot(
+      [[cx + 0.5, fl + 2.5, -4.2], [cx - 0.5, fl + 2.45, -8.6]],
+      [[village.x + 2, vy + 1.2, village.z - 8], [village.x - 2, vy + 0.9, village.z - 2]],
+      dur
+    );
   }
 
   // ---------------------------------------------------------------- stage 3
@@ -733,9 +750,10 @@ export class Prologue {
     this.fireKills = 0;
     this.meteorCast = false;
     this.wasDown = false;
-    // the mage steps out into the yard as the sky turns
+    // the mage steps out into the palace's forecourt as the sky turns
     const yard = PLACES.palace;
-    const px = yard.x + 2, pz = yard.z + 17;
+    const ax = this.palace ? this.palace.throne.x : 46;
+    const px = ax + 3, pz = 22;
     this.place(px, pz, this.faceTo(px, pz, PLACES.market.x, PLACES.market.z));
     g.timeOfDay = RAID_TIME;
     g.sky.setTimeOfDay(RAID_TIME);
@@ -775,29 +793,19 @@ export class Prologue {
     const gy = this.field.sample(px, pz);
     const mk = PLACES.market;
     const mkY = this.field.sample(mk.x, mk.z);
-    const th = this.palace ? this.palace.throne : { x: PLACES.palace.x, z: PLACES.palace.z - 7 };
-    const pf = this.palace ? this.palace.floorY : gy;
-    // the first look is from inside the hall: the village catches fire below the
-    // tall windows while the king's palace still stands; then the mage, already
-    // out in the yard, watches it burn
-    // the first look is from the terrace: over the balustrade the village below
-    // catches fire while the king's palace still stands; then the mage, already
-    // out in the yard, watches it burn
-    const tvx = PLACES.palace.x - 11.5, tvz = PLACES.palace.z + 10.2;
-    this.pathShot(
-      [[tvx, pf + 3.2, tvz], [tvx + 0.4, pf + 3.15, tvz - 0.8]],
-      [[mk.x, mkY + 2.4, mk.z - 4], [mk.x - 1, mkY + 1.6, mk.z - 2]],
-      5.2
-    );
+    // the first look is from the terrace of the 4x palace: over the balustrade
+    // the village below catches fire while the king's palace still stands
+    this.terraceShot(cin, 5.2);
     cin.cue(5.2, () => {
       // out over the square: the thatched roofs tilt and come down one after
-      // another, the wreckage glowing under the lit palace on the hill above
+      // another, the wreckage glowing below the 4x palace standing lit on the
+      // hill behind the roofs — its towers and windows kept in the frame
       const c1x = mk.x + 17, c1z = mk.z + 42, c2x = mk.x + 11, c2z = mk.z + 32;
       const y1 = Math.max(mkY + 13.5, this.field.sample(c1x, c1z) + 6.5);
       const y2 = Math.max(mkY + 10.6, this.field.sample(c2x, c2z) + 5.0);
       this.pathShot(
         [[c1x, y1, c1z], [c2x, y2, c2z]],
-        [[mk.x, mkY + 2.2, mk.z - 2], [mk.x, mkY + 3.6, mk.z - 4]],
+        [[mk.x + 5, mkY + 16.5, mk.z - 20], [mk.x + 6, mkY + 18.5, mk.z - 26]],
         6.6
       );
     });
@@ -834,11 +842,11 @@ export class Prologue {
   spawnRaiders() {
     const g = this.game;
     this.raiders = [];
-    const base = PLACES.palace;
+    const ax = this.palace ? this.palace.throne.x : 46;
     for (let i = 0; i < RAIDERS.length; i++) {
       const o = RAIDERS[i];
-      const x = base.x + (i === 0 ? -9 : 11);
-      const z = base.z + 22 + i * 2;
+      const x = ax + (i === 0 ? -9 : 9);
+      const z = 29 + i * 2;
       const r = new Raider(this, x, z, { yaw: Math.PI });
       this.raiders.push(r);
     }
@@ -934,17 +942,19 @@ export class Prologue {
     if (this.stage !== 3 || this.busy) return;
     const g = this.game;
     const left = this.raidersLeft;
+    const ax = this.palace ? this.palace.throne.x : 46;
     if (left === 0 && this.fireKills < 1) {
       // never let the fireball lesson be missed
-      const r = new Raider(this, PLACES.palace.x + 4, PLACES.palace.z + 18, { yaw: Math.PI });
+      const r = new Raider(this, ax + 4, 27, { yaw: Math.PI });
       this.raiders.push(r);
       g.ui.hint(t('prologue.raid.hint.fire'), 4200);
       return;
     }
     if (left === 0 && this.fireKills >= 1 && !this.meteorCast) {
-      // the warded apostles step out of the smoke: only the sky's fire breaks them
+      // the warded apostles step out of the smoke at the gatehouse: only the
+      // sky's fire breaks them
       for (let i = 0; i < 3; i++) {
-        const r = new Raider(this, PLACES.palace.x - 8 + i * 8, PLACES.palace.z + 25 + i * 2, { yaw: Math.PI, warded: true });
+        const r = new Raider(this, ax - 10 + i * 10, 36 + i, { yaw: Math.PI, warded: true });
         this.raiders.push(r);
       }
       g.ui.showToast(t('prologue.raid.obj2'), t('prologue.raid.hint.ward'), 5200);
@@ -991,11 +1001,17 @@ export class Prologue {
     };
     const yard = PLACES.palace;
     const gy = this.field.sample(yard.x, yard.z);
-    // the palace from outside — its towers and its tall windows — and the road away
-    const from = v3(yard.x + 21, gy + 15, yard.z + 31);
-    const to = v3(yard.x + 15, gy + 17, yard.z + 41);
-    const look = v3(yard.x - 1, gy + 11, yard.z - 2);
-    const lookTo = v3(yard.x - 1, gy + 8, yard.z - 2);
+    const th4 = this.palace ? this.palace.throne : { x: 46, z: -90 };
+    const fl4 = this.palace ? this.palace.floorY : gy;
+    // the 4x palace from outside — its towers, its lit windows and the torchlit
+    // gatehouse pulling back from the road away (the camera keeps the whole
+    // 112 m facade and its 115 m spires in the frame)
+    const ax4 = th4.x;
+    if (this.palace) this.palace.openGate();
+    const from = v3(ax4 + 80, fl4 + 31, 104);
+    const to = v3(ax4 + 62, fl4 + 37, 134);
+    const look = v3(ax4 + 8, fl4 + 44, -38);
+    const lookTo = v3(ax4 + 8, fl4 + 36, -38);
     this.shot(from, to, look, lookTo, 11.0);
     cin.caption(t('prologue.stage4.caption1'), t('prologue.stage4.name'));
     cin.cue(3.20, () => cin.caption(t('prologue.stage4.caption2'), t('prologue.stage4.name')));
@@ -1109,7 +1125,7 @@ export class Prologue {
       this.wasDown = false;
       g.hp = g.hpMax;
       g.ui.setHp(g.hp, g.hpMax);
-      this.place(PLACES.palace.x + 7, PLACES.palace.z + 16, Math.PI);
+      this.place((this.palace ? this.palace.throne.x : 46) + 7, 24, Math.PI);
       g.ui.hint(t('prologue.raid.down'), 3600);
     }
   }

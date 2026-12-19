@@ -5,7 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, mulberry32, smoothstep } from './noise.js';
-import { biomeWeights } from './world.js';
+import { biomeWeights, inPalaceMarble } from './world.js';
 import { CASCADE_GLSL } from './shadow.js';
 import { ATMOS_PARS } from './atmos.js';
 
@@ -611,6 +611,7 @@ export class GrassField {
         const h3 = GrassField.hash(x, z, 3);
         const px = x + h1 * pitch;
         const pz = z + h2 * pitch;
+        if (inPalaceMarble(px, pz)) continue;
         const h = field.sample(px, pz);
         if (h < minY || h > 330) { st.lowH++; continue; }
         // the road thins the sward instead of stopping it at a line: bare bed in
@@ -678,6 +679,7 @@ export class GrassField {
         const h3 = GrassField.hash(x, z, 13);
         const px = x + h1 * pitch;
         const pz = z + h2 * pitch;
+        if (inPalaceMarble(px, pz)) continue;
         const h = field.sample(px, pz);
         if (h < WORLD.waterLevel + 0.3 || h > 70) continue;
         if (this.roads) {

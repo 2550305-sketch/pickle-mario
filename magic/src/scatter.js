@@ -7,7 +7,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './world.js';
 import { noise2, mulberry32 } from './noise.js';
-import { biomeWeights } from './world.js';
+import { biomeWeights, inPalaceCourt } from './world.js';
+import { PROLOGUE_PAGE } from './mode.js';
 import { forestDensity, canopyHeight, gapAt } from './forest.js';
 import { groveOpen, GROVE } from './mushroom.js';
 import { greattreeOpen, greattreeClear, GREAT } from './greattree.js';
@@ -638,6 +639,8 @@ export function createScatter(field, quality, roads) {
   clearings.push({ x: GROVE.x, z: GROVE.z, r: GROVE.r * 1.02 });
   // the World Tree: its trunk, roots and root terrace stand in their own clearing
   clearings.push({ x: GREAT.x, z: GREAT.z, r: 90 });
+  // the 4x royal palace on the prologue page owns its whole levelled court
+  if (PROLOGUE_PAGE) clearings.push({ x: 46, z: -40, r: 122 });
 
   // ---- pass 1: the open country, as it was, with the counts the tier allows
   const grid = 11.5;
@@ -647,6 +650,7 @@ export function createScatter(field, quality, roads) {
       const jx = gx + rng() * grid;
       const jz = gz + rng() * grid;
       if (Math.hypot(jx, jz) > lim) continue;
+      if (inPalaceCourt(jx, jz)) continue;          // the palace court stays clear
       const h = field.sample(jx, jz);
       if (h > 330) continue;                       // no woods on the high rock
       const onRoad = roads ? roads.at(jx, jz) : 0;

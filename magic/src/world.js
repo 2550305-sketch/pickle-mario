@@ -8,6 +8,26 @@
 // between them, and the ranges carrying on far past the rim into the haze.
 import { fbm, ridged, smoothstep, clamp } from './noise.js';
 import { SOTDAE, TOWN_PADS } from './towns-data.js';
+import { PROLOGUE_PAGE } from './mode.js';
+
+// The royal palace of the prologue page has been raised fourfold: its hall now
+// runs from the gate on the King's Road (z = 34) up to the apse at z = -114 and
+// spans x = -22..114. The whole seat stands on one level marble shelf pressed
+// into the hillside: this is that shelf (a rounded box pad, prologue page only,
+// so the open world never changes). Its height is the old forecourt's own.
+export const PALACE_GROUND = { x: 46, z: -41, hx: 68, hz: 91, margin: 64, h: 9.9, k: 1.0 };
+// the marble the palace covers (podium + terrace): no grass, flowers or grove
+// trees grow through it while the palace stands
+const PALACE_MARBLE = { x: 46, z: -64.5, hx: 69, hz: 65.5 };
+export function inPalaceMarble(x, z) {
+  return PROLOGUE_PAGE && Math.abs(x - PALACE_MARBLE.x) < PALACE_MARBLE.hx && Math.abs(z - PALACE_MARBLE.z) < PALACE_MARBLE.hz;
+}
+// the whole levelled court around the palace: the forecourt, the gate and a
+// margin, kept clear of wild trees, boulders and harvest nodes
+const PALACE_COURT = { x: 46, z: -40, hx: 71, hz: 93 };
+export function inPalaceCourt(x, z) {
+  return PROLOGUE_PAGE && Math.abs(x - PALACE_COURT.x) < PALACE_COURT.hx && Math.abs(z - PALACE_COURT.z) < PALACE_COURT.hz;
+}
 
 // ---------------------------------------------------------------- biomes
 // Each region is a soft-weighted blob of terrain character; walking between them
@@ -91,12 +111,16 @@ const PADS = [
   { id: 'ashruin', x: -856, z: -250, r: 20, blend: 2.2, k: 0.93 },
   { id: 'sandruin', x: 648, z: -18, r: 20, blend: 2.2, k: 0.93 },
   { id: 'abyss', x: 990, z: -165, r: 24, blend: 2.0, k: 0.94 },
+  // the 4x seat of Arden (prologue page only): one flat shelf from the apse to
+  // the gatehouse, pressed last so it wins over every smaller pad it meets
+  ...(PROLOGUE_PAGE ? [{ id: 'palaceCourt', box: true, ...PALACE_GROUND }] : []),
 ];
 const _padCache = new Map();
 let _inPad = false;
 // the plinth height is the average of the untouched ground around the site, so
 // the pad meets its hillside without a step
 function padTarget(p) {
+  if (p.h !== undefined) return p.h;
   let v = _padCache.get(p.id);
   if (v !== undefined) return v;
   _inPad = true;
@@ -286,9 +310,28 @@ export function terrainHeight(x, z) {
     h = h * guard + smax * (1 - guard);
   }
 
+  // flatten the spawning meadow a little so the first seconds read clean — done
+  // before the shelves, so a pad (the palace court) always wins where it stands
+  const sd = Math.hypot(x - WORLD.spawn.x, z - WORLD.spawn.z);
+  const flat = smoothstep(46, 8, sd) * 0.75;
+  if (flat > 0) {
+    const base = 9.5 + fbm(WORLD.spawn.x * 0.00205 + 31.7, WORLD.spawn.z * 0.00205 - 12.3, 4, 2.02, 0.5) * 21;
+    h = h * (1 - flat) + base * flat;
+  }
+
   // the ruins, the gate and the mill stand on level shelves
   if (!_inPad) {
     for (const p of PADS) {
+      if (p.box) {
+        // a rounded box shelf: flat inside hx/hz, blended to nothing at margin
+        const dx = Math.abs(x - p.x) - p.hx, dz = Math.abs(z - p.z) - p.hz;
+        const qx = Math.max(dx, 0), qz = Math.max(dz, 0);
+        const dist = Math.hypot(qx, qz) + Math.min(0, Math.max(dx, dz));
+        if (dist > p.margin) continue;
+        const t = (dist <= 0 ? 1 : smoothstep(p.margin, 0, dist)) * (p.k || 0.92);
+        if (t > 0.001) h = h * (1 - t) + padTarget(p) * t;
+        continue;
+      }
       const dx = x - p.x, dz = z - p.z;
       if (dx > p.r * (p.blend || 2.0) || dx < -p.r * (p.blend || 2.0) || dz > p.r * (p.blend || 2.0) || dz < -p.r * (p.blend || 2.0)) continue;
       const d = Math.hypot(dx, dz);
@@ -299,13 +342,6 @@ export function terrainHeight(x, z) {
     }
   }
 
-  // flatten the spawning meadow a little so the first seconds read clean
-  const sd = Math.hypot(x - WORLD.spawn.x, z - WORLD.spawn.z);
-  const flat = smoothstep(46, 8, sd) * 0.75;
-  if (flat > 0) {
-    const base = 9.5 + fbm(WORLD.spawn.x * 0.00205 + 31.7, WORLD.spawn.z * 0.00205 - 12.3, 4, 2.02, 0.5) * 21;
-    h = h * (1 - flat) + base * flat;
-  }
   return h;
 }
 

@@ -13,6 +13,15 @@
 // whole thing is one group the prologue can open, light and shoot a camera
 // through. Heights are local: y = 0 is the ground at the palace pad, +z is south
 // (the gate, the road, the village), +x is east.
+//
+// 4x: the whole seat has been raised fourfold. Every architectural measure below
+// (walls, windows, columns, towers, gates, throne, roof, chandeliers) is still
+// written in the hall's own design measure and built into `arch`, a child group
+// scaled by SCALE about the gate axis and the hall floor: the gatehouse stays at
+// the head of the King's Road (z = 34) and the palace grows north, east and west
+// from it — the facade now stands at z = -30 and the apse at z = -114. The
+// people who stand in it (the king on his throne, the two guards) keep their own
+// normal size and are placed in world space beside the scaled hall.
 import * as THREE from '../vendor/three.module.min.js';
 import { mulberry32, noise2, fbm } from './noise.js';
 import { buildHumanoid } from './humanoid.js';
@@ -20,12 +29,18 @@ import { PLACES } from './roads.js';
 import { applyPbr } from './pbrtex.js';
 
 export const PALACE = {
-  x: PLACES.palace.x,          // 60
+  x: PLACES.palace.x,          // 60 (design anchor)
   z: PLACES.palace.z,          // 10
   gateZ: 30,                   // the gatehouse stands on the fork of the road
   throne: { x: PLACES.palace.x, z: PLACES.palace.z - 7 },
   yard: { x: PLACES.palace.x, z: PLACES.palace.z + 10 },
 };
+
+// ---------------------------------------------------------------- 4x the seat
+export const SCALE = 4;                 // every architectural measure ×4
+export const AXIS_X = 46;               // world x of the palace axis (clear of the wind altar)
+export const PIVOT_Z = 34;               // world z of the gatehouse (unchanged, on the King's Road)
+const DESIGN_X = PALACE.x, DESIGN_Z = PALACE.z;
 
 // ---------------------------------------------------------------- the measure
 const H = {
@@ -39,7 +54,7 @@ const H = {
   cornice: 9.7,    // the band between the two window tiers
 };
 const TOWER = { x: 16.9, z: 5.2, w: 5.9, top: 22.6 };
-const TERRACE = { z0: 8.5, z1: 15.4, x: 16.2, h: 1.08 };
+const TERRACE = { z0: 8.5, z1: 15.4, x: 14.8, h: 1.08 };
 const GATE = { z: PALACE.gateZ - PALACE.z + 4, towerX: 7.4, w: 15.0, h: 7.9, towerH: 10.2 };
 
 const RM = (a, b, t) => a + (b - a) * t;
@@ -120,9 +135,11 @@ function interiorEnv(size) {
 function makeMaterials(detail) {
   const tile = detail > 0.6 ? 512 : 256;
   const wallMap = marbleTexture(tile, [243, 236, 221], 0.7);
-  wallMap.repeat.set(0.36, 0.36);
+  // the seat is built at SCALE and the map repeats are in design units: the
+  // veined marble keeps the density it had before the hall was raised fourfold
+  wallMap.repeat.set(0.36 * SCALE, 0.36 * SCALE);
   const floorMap = marbleTexture(tile, [248, 243, 233], 0.5);
-  floorMap.repeat.set(0.13, 0.13);
+  floorMap.repeat.set(0.13 * SCALE, 0.13 * SCALE);
   const env = interiorEnv(64);
   const marble = new THREE.MeshStandardMaterial({
     map: wallMap, color: C.marble, roughness: 0.62, metalness: 0.0,
@@ -161,19 +178,21 @@ function makeMaterials(detail) {
   const windowDark = new THREE.MeshStandardMaterial({
     color: 0x2f3b4a, roughness: 0.16, metalness: 0.25, envMap: env, envMapIntensity: 1.1, side: THREE.DoubleSide,
   });
-  // M7: veined marble, gilt bronze and royal cloth get the shared PBR relief
-  applyPbr(marble, 'stone', { map: false, normal: 0.55 });
-  applyPbr(marbleDeep, 'stone', { map: false, normal: 0.55 });
-  applyPbr(floor, 'stone', { map: false, normal: 0.45 });
-  applyPbr(ivory, 'plaster', { normal: 0.5 });
-  applyPbr(gold, 'metal', { normal: 0.55 });
-  applyPbr(goldDeep, 'metal', { normal: 0.55 });
-  applyPbr(goldGlow, 'metal', { normal: 0.55 });
-  applyPbr(bronze, 'metal', { normal: 0.7 });
-  applyPbr(blue, 'fabric');
-  applyPbr(crimson, 'fabric');
-  applyPbr(slate, 'stone', { normal: 1.1 });
-  applyPbr(dark, 'stone', { normal: 0.8 });
+  // M7: veined marble, gilt bronze and royal cloth get the shared PBR relief —
+  // repeated SCALE times so the grain stays as fine on the 4x walls and velvet
+  const P4 = { repeat: SCALE };
+  applyPbr(marble, 'stone', { map: false, normal: 0.55, ...P4 });
+  applyPbr(marbleDeep, 'stone', { map: false, normal: 0.55, ...P4 });
+  applyPbr(floor, 'stone', { map: false, normal: 0.45, ...P4 });
+  applyPbr(ivory, 'plaster', { normal: 0.5, ...P4 });
+  applyPbr(gold, 'metal', { normal: 0.55, ...P4 });
+  applyPbr(goldDeep, 'metal', { normal: 0.55, ...P4 });
+  applyPbr(goldGlow, 'metal', { normal: 0.55, ...P4 });
+  applyPbr(bronze, 'metal', { normal: 0.7, ...P4 });
+  applyPbr(blue, 'fabric', P4);
+  applyPbr(crimson, 'fabric', P4);
+  applyPbr(slate, 'stone', { normal: 1.1, ...P4 });
+  applyPbr(dark, 'stone', { normal: 0.8, ...P4 });
   slate.flatShading = false; slate.needsUpdate = true;
   return { env, marble, marbleDeep, floor, ivory, gold, goldDeep, goldGlow, glass, blue, crimson, slate, bronze, dark, windowDark };
 }
@@ -373,7 +392,7 @@ export function createPalace(scene, field, tier = {}) {
   scene.add(group);
 
   const ox = PALACE.x, oz = PALACE.z;
-  const groundY = field.sample(ox, oz);
+  const groundY = field.sample(AXIS_X, PIVOT_Z);
   // children are placed in world x/z with local heights; the group carries the
   // ground level of the palace pad
   group.position.set(0, groundY, 0);
@@ -399,7 +418,23 @@ export function createPalace(scene, field, tier = {}) {
   const floorY = yAt(ox, oz) + H.floor;      // local height of the floor surface
   const fx = ox, fz = oz;
 
-  const add = (mesh, x, y, z, ry = 0, parent = group) => {
+  // ---- the 4x seat --------------------------------------------------------
+  // every architectural piece below is built in the old design measure inside
+  // `arch`, which scales it SCALE-fold about the gate axis (x = AXIS_X,
+  // z = PIVOT_Z) and the hall floor (y = floorY): the floor surface stays where
+  // a walker's feet are, the gatehouse stays at the head of the road, and the
+  // hall soars to the north and both sides.
+  const arch = new THREE.Group();
+  arch.name = 'palaceArch';
+  arch.scale.setScalar(SCALE);
+  arch.position.set(AXIS_X - SCALE * DESIGN_X, floorY - SCALE * floorY, PIVOT_Z - SCALE * PIVOT_Z);
+  group.add(arch);
+  const wx = (dx) => AXIS_X + SCALE * (dx - DESIGN_X);
+  const wy = (dy) => floorY + SCALE * (dy - floorY);          // y relative to the outer group
+  const wz = (dz) => PIVOT_Z + SCALE * (dz - PIVOT_Z);
+  const wY = (dy) => groundY + wy(dy);                         // world y (for scene lights)
+
+  const add = (mesh, x, y, z, ry = 0, parent = arch) => {
     mesh.position.set(x, y, z);
     if (ry) mesh.rotation.y = ry;
     mesh.castShadow = true;
@@ -440,45 +475,15 @@ export function createPalace(scene, field, tier = {}) {
     const med = new THREE.Mesh(new THREE.RingGeometry(2.45, 2.7, 40), mat.goldDeep);
     med.rotation.x = -Math.PI / 2;
     med.position.set(fx, floorY + 0.014, fz + 4.4);
-    group.add(med);
+    arch.add(med);
     const star = new THREE.Mesh(new THREE.CircleGeometry(2.45, 40), mat.marbleDeep);
     star.rotation.x = -Math.PI / 2;
     star.position.set(fx, floorY + 0.01, fz + 4.4);
-    group.add(star);
+    arch.add(star);
   }
 
-  // The hall is cut into the hillside at its north end, so the bedrock stands a
-  // little above the floor there. A stepped marble plinth follows the ground
-  // along every wall and the apse rises on its own sanctuary step: the hall
-  // reads as built into the slope, and no grass shows up through the floor.
-  const skirtLine = (ax, az, bx, bz, nx, nz) => {
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.round(len / 1.5));
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2;
-      const cx = ax + (bx - ax) * tm, cz = az + (bz - az) * tm;
-      let top = -99;
-      for (const t of [t0, tm, t1]) top = Math.max(top, yAt(ax + (bx - ax) * t, az + (bz - az) * t));
-      const h = Math.max(0.55, top - floorY + 0.18);
-      const d = 1.8;
-      const seg = len / n + 0.02;
-      pilasters.push({
-        p: [cx + nx * d / 2, floorY + h / 2 - 0.22, cz + nz * d / 2],
-        s: [Math.abs(nx) > 0.5 ? d : seg, h, Math.abs(nz) > 0.5 ? d : seg],
-      });
-    }
-  };
-  {
-    const xi = H.hx - H.t / 2;                       // inner face of a side wall
-    const z0 = H.zB + H.t / 2 + 0.02, z1 = H.zF - H.t / 2 - 0.02;
-    const x0 = -xi, x1 = xi;
-    skirtLine(fx + xi, fz + z0, fx + xi, fz + z1, -1, 0);
-    skirtLine(fx - xi, fz + z0, fx - xi, fz + z1, 1, 0);
-    skirtLine(fx + x0, fz + z0, fx + x1, fz + z0, 0, 1);
-    // the front only either side of the portal
-    skirtLine(fx + x0, fz + z1, fx - 2.9, fz + z1, 0, -1);
-    skirtLine(fx + 2.9, fz + z1, fx + x1, fz + z1, 0, -1);
-  }
+  // The hall stands on one level shelf now (the court pad), so no bedrock skirt
+  // is needed: the podium and the terrace are the only walls the floor meets.
 
   // ------------------------------------------------------------ the walls
   // both long walls: five bays with a tall arched window, and a clerestory tier
@@ -498,7 +503,7 @@ export function createPalace(scene, field, tier = {}) {
     mesh.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    arch.add(mesh);
     for (const yy of [2.3, H.cornice - 0.4, H.top - 0.45]) {
       strips.push({ p: [fx + side * (H.hx - H.t * 0.5 - 0.04), floorY + yy, fz + wallMidZ], s: [0.1, 0.15, wallLen - 0.2] });
     }
@@ -515,7 +520,7 @@ export function createPalace(scene, field, tier = {}) {
     mesh.position.set(fx, floorY, fz + H.zF);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    arch.add(mesh);
     // the rose: a gilt ring and its tracery, inside and out
     for (const dir of [-1, 1]) {
       for (let i = 0; i < 8; i++) {
@@ -534,7 +539,7 @@ export function createPalace(scene, field, tier = {}) {
     mesh.position.set(fx, floorY, fz + H.zB);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    arch.add(mesh);
   }
 
   // window dress: a gilt sill, jambs, an arch and slim muntins at every opening
@@ -614,7 +619,7 @@ export function createPalace(scene, field, tier = {}) {
     roof.position.set(fx, floorY + H.top + 0.55, fz + wallMidZ);
     roof.castShadow = true;
     roof.receiveShadow = true;
-    group.add(roof);
+    arch.add(roof);
     strips.push({ p: [fx, floorY + H.top + 5.86, fz + wallMidZ], s: [frontW - wallLen + 0.8, 0.16, 0.2] });
     // a gilt lantern on the ridge
     const lant = new THREE.Group();
@@ -634,7 +639,7 @@ export function createPalace(scene, field, tier = {}) {
     lant.add(spire);
     lant.position.set(fx, floorY + H.top + 5.8, fz + wallMidZ);
     lant.children.forEach((m) => { m.castShadow = true; });
-    group.add(lant);
+    arch.add(lant);
   }
 
   // ------------------------------------------------------------ the interior
@@ -663,41 +668,56 @@ export function createPalace(scene, field, tier = {}) {
   }
 
   // the sanctuary: the north end of the hall is one raised marble platform, the
-  // throne standing on it — the hall is built into a hillside and the platform
-  // is what makes the ground and the floor agree
-  const throneZ = fz + (PALACE.throne.z - PALACE.z);   // local -7
-  const platformFront = fz + H.zB + 10.6;              // world z of its south edge
-  add(box(mat.marble, H.hx * 2 - H.t, 1.3, 10.7), fx, floorY + 0.25, fz + H.zB + 5.35);
+  // throne standing on it. This is the one piece the king and the mage stand on,
+  // so it is built in its own group at 1.5x the old measure (a 2 m dais, a 5 m
+  // throne) instead of the hall's 4x: the hall soars, the seat stays a seat.
+  const THRONE_S = 1.5;
+  const throneZ = fz + (PALACE.throne.z - PALACE.z);   // design -7
+  const throneWZ = wz(throneZ);                        // world z of the throne
+  const platformFront = fz + H.zB + 10.6;              // design z of the dais' south edge
+  const throneG = new THREE.Group();
+  throneG.name = 'palaceThrone';
+  throneG.scale.setScalar(THRONE_S);
+  // local origin of the group: the hall floor on the axis, at the throne's z
+  throneG.position.set(AXIS_X, floorY, throneWZ);
+  group.add(throneG);
+  // a part in the throne's own design measure (x/z design, y above the hall floor)
+  const tp = (mesh, x, y, z) => {
+    mesh.position.set(x - fx, y - floorY, z - throneZ);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    throneG.add(mesh);
+    return mesh;
+  };
+  tp(box(mat.marble, H.hx * 2 - H.t, 1.3, 10.7), fx, floorY + 0.25, fz + H.zB + 5.35);
   for (let i = 0; i < 3; i++) {
-    add(box(mat.marbleDeep, H.hx * 2 - H.t, 0.3, 0.55), fx, floorY + 0.75 - i * 0.3, platformFront + 0.28 + i * 0.55);
+    tp(box(mat.marbleDeep, H.hx * 2 - H.t, 0.3, 0.55), fx, floorY + 0.75 - i * 0.3, platformFront + 0.28 + i * 0.55);
   }
-  strips.push({ p: [fx, floorY + 0.61, platformFront + 0.02], s: [H.hx * 2 - H.t - 0.3, 0.06, 0.08] });
+  tp(box(mat.gold, H.hx * 2 - H.t - 0.3, 0.06, 0.08), fx, floorY + 0.61, platformFront + 0.02);
   const daisY = floorY + 0.9;
 
   // the throne: white marble, gilt posts, crimson velvet, a crest above
   {
-    add(box(mat.marble, 2.3, 0.34, 1.9), fx, daisY + 1.02, throneZ);
+    tp(box(mat.marble, 2.3, 0.34, 1.9), fx, daisY + 1.02, throneZ);
     const back = box(mat.marble, 2.3, 3.2, 0.34);
     back.rotation.x = -0.08;
-    add(back, fx, daisY + 2.5, throneZ - 0.86);
+    tp(back, fx, daisY + 2.5, throneZ - 0.86);
     for (const side of [-1, 1]) {
-      add(box(mat.marble, 0.3, 0.64, 1.7), fx + side * 1.16, daisY + 1.34, throneZ);
-      add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), mat.gold), fx + side * 1.16, daisY + 1.78, throneZ + 0.78);
-      add(box(mat.gold, 0.16, 3.2, 0.22), fx + side * 1.13, daisY + 2.5, throneZ - 0.86);
+      tp(box(mat.marble, 0.3, 0.64, 1.7), fx + side * 1.16, daisY + 1.34, throneZ);
+      tp(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), mat.gold), fx + side * 1.16, daisY + 1.78, throneZ + 0.78);
+      tp(box(mat.gold, 0.16, 3.2, 0.22), fx + side * 1.13, daisY + 2.5, throneZ - 0.86);
     }
-    add(box(mat.crimson, 2.06, 0.2, 1.56), fx, daisY + 1.28, throneZ + 0.02);
-    add(box(mat.crimson, 1.9, 2.1, 0.16), fx, daisY + 2.42, throneZ - 0.66);
+    tp(box(mat.crimson, 2.06, 0.2, 1.56), fx, daisY + 1.28, throneZ + 0.02);
+    tp(box(mat.crimson, 1.9, 2.1, 0.16), fx, daisY + 2.42, throneZ - 0.66);
     for (const side of [-1, 1]) {
-      strips.push({ p: [fx + side * 0.98, daisY + 2.42, throneZ - 0.56], s: [0.07, 2.2, 0.06] });
+      tp(box(mat.gold, 0.07, 2.2, 0.06), fx + side * 0.98, daisY + 2.42, throneZ - 0.56);
     }
-    strips.push({ p: [fx, daisY + 3.5, throneZ - 0.56], s: [2.04, 0.07, 0.06] });
-    strips.push({ p: [fx, daisY + 1.34, throneZ - 0.56], s: [2.04, 0.07, 0.06] });
-    const crest = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 6, 22), mat.gold);
-    crest.position.set(fx, daisY + 4.35, throneZ - 0.8);
-    group.add(crest);
-    const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mat.goldGlow);
-    jewel.position.set(fx, daisY + 4.35, throneZ - 0.76);
-    group.add(jewel);
+    tp(box(mat.gold, 2.04, 0.07, 0.06), fx, daisY + 3.5, throneZ - 0.56);
+    tp(box(mat.gold, 2.04, 0.07, 0.06), fx, daisY + 1.34, throneZ - 0.56);
+    tp(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 6, 22), mat.gold), fx, daisY + 4.35, throneZ - 0.8);
+    tp(new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mat.goldGlow), fx, daisY + 4.35, throneZ - 0.76);
+    // a crimson runner down the dais steps
+    tp(box(mat.crimson, 1.6, 0.03, 1.2), fx, daisY + 0.87, throneZ + 1.55);
   }
   // the sunburst on the apse wall, behind and above the king
   {
@@ -705,7 +725,7 @@ export function createPalace(scene, field, tier = {}) {
     const wallZ = fz + H.zB + H.t * 0.5;
     const sun = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), mat.goldGlow);
     sun.position.set(fx, cy, wallZ + 0.01);
-    group.add(sun);
+    arch.add(sun);
     const n = detail > 0.6 ? 40 : 24;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -717,17 +737,21 @@ export function createPalace(scene, field, tier = {}) {
     }
   }
 
-  // the king and his guards
+  // the king and his guards — people, so they keep their own size and stand in
+  // world space on the 4x floor: the king on the velvet cushion of the throne
+  // (its seat now 4.8 m up on the dais), the guards at the foot of the steps
   const king = makeKing();
-  king.rig.root.position.set(fx, daisY + 1.2, throneZ + 0.02);
+  const seatTopW = groundY + floorY + THRONE_S * (daisY - floorY + 1.38);
+  const kingRootWY = seatTopW - 0.18;
+  king.rig.root.position.set(AXIS_X, kingRootWY - groundY, throneWZ + 0.03);
   king.rig.root.rotation.y = 0;      // he faces south, down the hall
   group.add(king.rig.root);
-  const kingAnchor = new THREE.Vector3(ox, groundY + daisY + 2.75, throneZ);
+  const kingAnchor = new THREE.Vector3(AXIS_X, kingRootWY + 1.55, throneWZ);
 
   const guards = [];
   for (const side of [-1, 1]) {
     const gd = makeGuard(side);
-    gd.rig.root.position.set(fx + side * 6.6, floorY + 0.02, throneZ + 6.4);
+    gd.rig.root.position.set(AXIS_X + side * 9.9, floorY, throneWZ + THRONE_S * 6.4);
     gd.rig.root.rotation.y = side * -0.14;
     gd.rig.root.add(gd.spear);
     group.add(gd.rig.root);
@@ -739,7 +763,6 @@ export function createPalace(scene, field, tier = {}) {
   for (const side of [-1, 1]) {
     strips.push({ p: [fx + side * 2.2, floorY + 0.045, 13.7], s: [0.16, 0.02, 8.2] });
   }
-  add(box(mat.blue, 3.4, 0.04, 1.9), fx, floorY + 0.925, throneZ + 1.6);
 
   // gilt candelabra down both sides of the carpet
   for (const side of [-1, 1]) {
@@ -755,7 +778,7 @@ export function createPalace(scene, field, tier = {}) {
         }));
         gl.scale.setScalar(0.5);
         gl.position.set(cxo, floorY + 2.84, czo);
-        group.add(gl);
+        arch.add(gl);
         glows.push(gl);
       }
     }
@@ -769,10 +792,10 @@ export function createPalace(scene, field, tier = {}) {
       const y0 = floorY + 12.3;
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 6), mat.gold);
       chain.position.set(fx, y0 + 1.55, z);
-      group.add(chain);
+      arch.add(chain);
       const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat.goldGlow);
       finial.position.set(fx, y0 - 0.2, z);
-      group.add(finial);
+      arch.add(finial);
       const tiers = [[1.5, 0.55], [1.05, 1.15], [0.62, 1.7]];
       for (const [r, ty] of tiers) {
         chRings.push({ p: [fx, y0 + ty, z], s: [r, r, r], r: [Math.PI / 2, 0, 0] });
@@ -787,12 +810,14 @@ export function createPalace(scene, field, tier = {}) {
         }));
         haze.scale.setScalar(r * 2.6);
         haze.position.set(fx, y0 + ty + 0.25, z);
-        group.add(haze);
+        arch.add(haze);
         glows.push(haze);
       }
       if (i < maxLights) {
-        const l = new THREE.PointLight(0xffe6bc, 0, 30, 1.75);
-        l.position.set(fx, y0 + 0.6, z);
+        // the hall's own warm light: hung well below the scaled chandelier so it
+        // pools on the floor of a 62 m-high hall instead of blowing out the roof
+        const l = new THREE.PointLight(0xffe6bc, 0, 30 * SCALE, 1.75);
+        l.position.set(wx(fx), wY(floorY + 4.0), wz(z));
         scene.add(l);
         lights.push(l);
       }
@@ -806,13 +831,13 @@ export function createPalace(scene, field, tier = {}) {
       const cup = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 8, 1, true), mat.gold);
       cup.rotation.x = Math.PI;
       cup.position.set(x, floorY + 6.1, fz + z + 2.0);
-      group.add(cup);
+      arch.add(cup);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({
         map: glowTex, color: 0xffd9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
       gl.scale.setScalar(1.4);
       gl.position.set(x, floorY + 6.35, fz + z + 2.0);
-      group.add(gl);
+      arch.add(gl);
       glows.push(gl);
     }
   }
@@ -822,15 +847,15 @@ export function createPalace(scene, field, tier = {}) {
     const x = fx + side * 10.4, z = fz + H.zB + 0.9;
     const b = driftingBanner(2.3, 9.0, C.blue, side * 1.3);
     b.mesh.position.set(x, floorY + 7.8, z);
-    group.add(b.mesh);
+    arch.add(b.mesh);
     banners.push(b);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), mat.gold);
     rod.rotation.z = Math.PI / 2;
     rod.position.set(x, floorY + 12.35, z);
-    group.add(rod);
+    arch.add(rod);
     const emblem = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 5, 18), mat.goldGlow);
     emblem.position.set(x, floorY + 9.7, z + 0.14);
-    group.add(emblem);
+    arch.add(emblem);
   }
 
   // ------------------------------------------------------------ the terrace
@@ -841,29 +866,48 @@ export function createPalace(scene, field, tier = {}) {
     const tw = TERRACE.x * 2;
     add(box(mat.floor, tw, 0.34, tz1 - tz0), fx, floorY - 0.16, (tz0 + tz1) / 2);
     add(box(mat.marbleDeep, tw, 3.4, tz1 - tz0), fx, floorY - 2.0, (tz0 + tz1) / 2);
-    for (const [a, b] of [[-TERRACE.x, -3.6], [3.6, TERRACE.x]]) {
-      const len = b - a;
-      strips.push({ p: [fx + (a + b) / 2, floorY + 0.05, tz1 - 0.2], s: [len, 0.2, 0.5] });
-      strips.push({ p: [fx + (a + b) / 2, floorY + TERRACE.h, tz1 - 0.2], s: [len + 0.3, 0.16, 0.6] });
-      const n = Math.round(len / (detail > 0.6 ? 0.44 : 0.8));
-      for (let i = 0; i < n; i++) {
-        balusters.push({ p: [fx + RM(a + 0.3, b - 0.3, n > 1 ? i / (n - 1) : 0.5), floorY + 0.09, tz1 - 0.2], s: [1.1, 1.62, 1.1] });
-      }
+    // the balustrade is the one piece a walker stands right beside: it is built
+    // in world space at a human height (1.28 m) instead of the 4x architecture,
+    // so the parapet reads as a railing and the village stays in view over it
+    {
+      const ly0 = floorY;                          // hall floor, local to the group
+      const zFront = wz(tz1), zBack = wz(tz0);
+      const xW0 = wx(fx - TERRACE.x + 0.2), xW1 = wx(fx + TERRACE.x - 0.2);
+      const gap0 = wx(fx - 3), gap1 = wx(fx + 3);   // the portal's own opening (24 m)
+      const railH = 1.28, curbH = 0.22;
+      const worldBals = [];
+      const run = (ax, az, bx, bz) => {
+        const len = Math.hypot(bx - ax, bz - az);
+        const ry = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        add(box(mat.marbleDeep, len, curbH, 0.55), mx, ly0 + curbH / 2, mz, ry, group);
+        add(box(mat.marbleDeep, len + 0.4, 0.2, 0.72), mx, ly0 + railH, mz, ry, group);
+        const n = Math.max(2, Math.round(len / 0.95));
+        for (let i = 0; i <= n; i++) {
+          const t = i / n;
+          const px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
+          worldBals.push({ p: [px, ly0 + curbH, pz], s: [0.86, 1.02, 0.86] });
+        }
+        // newel posts at both ends
+        for (const [px, pz] of [[ax, az], [bx, bz]]) {
+          add(box(mat.marble, 0.7, railH + 0.45, 0.7), px, ly0 + (railH + 0.45) / 2, pz, 0, group);
+          add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), mat.gold), px, ly0 + railH + 0.62, pz, 0, group);
+        }
+      };
+      run(xW0, zFront, gap0, zFront);
+      run(gap1, zFront, xW1, zFront);
+      run(xW0, zFront, xW0, zBack);
+      run(xW1, zFront, xW1, zBack);
+      const balGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(0.12, 0.0), new THREE.Vector2(0.17, 0.08), new THREE.Vector2(0.11, 0.24),
+        new THREE.Vector2(0.19, 0.58), new THREE.Vector2(0.11, 0.86), new THREE.Vector2(0.16, 1.0),
+      ], 8);
+      const balMesh = instanced(balGeo, mat.marble, worldBals);
+      if (balMesh) group.add(balMesh);
     }
-    for (const side of [-1, 1]) {
-      const x = fx + side * (TERRACE.x - 0.2);
-      strips.push({ p: [x, floorY + TERRACE.h, (tz0 + tz1) / 2], s: [0.6, 0.16, tz1 - tz0] });
-      strips.push({ p: [x, floorY + 0.05, (tz0 + tz1) / 2], s: [0.5, 0.2, tz1 - tz0] });
-      const n = Math.round((tz1 - tz0) / (detail > 0.6 ? 0.44 : 0.8));
-      for (let i = 0; i < n; i++) {
-        balusters.push({ p: [x, floorY + 0.09, RM(tz0 + 0.3, tz1 - 0.3, n > 1 ? i / (n - 1) : 0.5)], s: [1.1, 1.62, 1.1] });
-      }
-    }
-    // the stair down to the yard (shallow, and the player walks the ground)
-    for (let i = 0; i < 4; i++) {
-      add(box(mat.marbleDeep, 6.6 + i * 1.2, 0.3, 1.1), fx, floorY - 0.42 - i * 0.32, tz1 + 0.55 + i * 1.05);
-    }
-    // urns with bay trees at the foot of the stair
+    // the court is one level shelf: the terrace opens straight onto the
+    // forecourt through the gap in the balustrade (no stair to sink into the pad)
+    // urns with bay trees either side of that opening, on the forecourt ground
     for (const side of [-1, 1]) {
       const ux = fx + side * 4.9, uz = tz1 + 0.8;
       const urn = new THREE.Mesh(new THREE.LatheGeometry([
@@ -871,19 +915,19 @@ export function createPalace(scene, field, tier = {}) {
         new THREE.Vector2(0.34, 0.72), new THREE.Vector2(0.22, 0.86), new THREE.Vector2(0.30, 0.94),
         new THREE.Vector2(0.30, 1.0),
       ], 14), mat.goldDeep);
-      urn.position.set(ux, floorY + 0.02, uz);
+      urn.position.set(ux, floorY - 0.05, uz);
       urn.scale.setScalar(0.72);
       urn.castShadow = true;
-      group.add(urn);
+      arch.add(urn);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 6), mat.bronze);
-      trunk.position.set(ux, floorY + 0.55, uz);
-      group.add(trunk);
+      trunk.position.set(ux, floorY + 0.48, uz);
+      arch.add(trunk);
       const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 1),
         new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.9, flatShading: true }));
-      crown.position.set(ux, floorY + 1.05, uz);
+      crown.position.set(ux, floorY + 0.98, uz);
       crown.scale.set(1, 1.3, 1);
       crown.castShadow = true;
-      group.add(crown);
+      arch.add(crown);
     }
   }
 
@@ -951,11 +995,11 @@ export function createPalace(scene, field, tier = {}) {
     dome.position.set(tx, floorY + TOWER.top + 0.95, tz);
     dome.scale.y = 0.92;
     dome.castShadow = true;
-    group.add(dome);
+    arch.add(dome);
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 2.2, 6), mat.goldGlow);
     spike.position.set(tx, floorY + TOWER.top + 3.6, tz);
-    group.add(spike);
-    towers.push({ x: tx, z: tz, top: groundY + floorY + TOWER.top + 3.6 });
+    arch.add(spike);
+    towers.push({ x: wx(tx), z: wz(tz), top: wY(floorY + TOWER.top + 4.7) });
   }
 
   // ------------------------------------------------------------ the gate
@@ -964,9 +1008,9 @@ export function createPalace(scene, field, tier = {}) {
   const gz = fz + GATE.z;
   const gateY = yAt(ox, gz);
   const gate = new THREE.Group();
-  group.add(gate);
+  arch.add(gate);
   {
-    const mesh = new THREE.Mesh(piercedWall(GATE.w, GATE.h, 1.4, [{ x: 0, w: 7.6, sill: 0.15, spring: 3.9 }]), mat.marble);
+    const mesh = new THREE.Mesh(piercedWall(GATE.w, GATE.h, 1.4, [{ x: 0, w: 7.6, sill: 0.02, spring: 3.9 }]), mat.marble);
     mesh.position.set(fx, gateY, gz);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1027,8 +1071,8 @@ export function createPalace(scene, field, tier = {}) {
     port.position.y = gateY;
     gate.add(port);
   }
-  const gateLight = new THREE.PointLight(0xffb066, 0, 24, 1.8);
-  gateLight.position.set(ox, groundY + gateY + 3.6, gz + 1.6);
+  const gateLight = new THREE.PointLight(0xffb066, 0, 24 * SCALE, 1.8);
+  gateLight.position.set(wx(ox), wY(floorY + 3.4), wz(gz + 1.6));
   scene.add(gateLight);
   lights.push(gateLight);
 
@@ -1047,39 +1091,40 @@ export function createPalace(scene, field, tier = {}) {
     }
     add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.12), carve), x, gy + 2.05, z + 0.35);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.1), carve), x, gy + 1.88, z + 0.36);
-    jang.push({ x, z });
+    jang.push({ x: wx(x), z: wz(z) });
   }
 
   // ------------------------------------------------------------ fire
-  const brazier = (x, z, h) => {
-    const gy = yAt(x, z);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, h, 8), mat.goldDeep), x, gy + h / 2, z);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.28, 0.4, 12), mat.gold), x, gy + h, z);
+  // the braziers stand where a walker stands: world-space, a little over two
+  // metres to the bowl, so the fire is a hand's reach above the eye
+  const brazier = (x, z, base, h) => {
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, h, 8), mat.goldDeep), x, base + h / 2, z, 0, group);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.28, 0.4, 12), mat.gold), x, base + h, z, 0, group);
     const sprites = [];
     for (let i = 0; i < 3; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: flameTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
       }));
       sp.scale.setScalar(0.9 - i * 0.18);
-      sp.position.set(x, gy + h + 0.34 + i * 0.05, z);
+      sp.position.set(x, base + h + 0.34 + i * 0.05, z);
       group.add(sp);
       sprites.push(sp);
     }
-    flames.push({ sprites, x, y: gy + h + 0.3, z, phase: rng() * 6.28 });
-    return { x, y: gy + h, z };
+    flames.push({ sprites, x, y: base + h + 0.3, z, phase: rng() * 6.28 });
+    return { x, y: groundY + base + h, z };
   };
   const braziers = [
-    brazier(fx - 13.4, fz + TERRACE.z1 - 1.5, 1.3),
-    brazier(fx + 13.4, fz + TERRACE.z1 - 1.5, 1.3),
-    brazier(fx - 5.2, gz + 2.6, 1.6),
-    brazier(fx + 5.2, gz + 2.6, 1.6),
+    brazier(AXIS_X - 55, -2.2, floorY, 1.9),
+    brazier(AXIS_X + 55, -2.2, floorY, 1.9),
+    brazier(AXIS_X - 20, 41.0, 0, 2.1),
+    brazier(AXIS_X + 20, 41.0, 0, 2.1),
   ];
   // each brazier carries a small warm light of its own: by night the terrace
   // and the gatehouse stand in firelight instead of going dark
   const brazierLights = [];
   for (const b of braziers) {
-    const l = new THREE.PointLight(0xff9a48, 0, 20, 2);
-    l.position.set(b.x, groundY + b.y + 0.55, b.z);
+    const l = new THREE.PointLight(0xff9a48, 0, 20 * 3, 1.8);
+    l.position.set(b.x, b.y + 1.6, b.z);
     scene.add(l);
     brazierLights.push(l);
   }
@@ -1088,40 +1133,40 @@ export function createPalace(scene, field, tier = {}) {
   {
     const unit = new THREE.BoxGeometry(1, 1, 1);
     const stripMesh = instanced(unit, mat.gold, strips);
-    if (stripMesh) group.add(stripMesh);
+    if (stripMesh) arch.add(stripMesh);
     const archMesh = instanced(new THREE.TorusGeometry(1, 0.032, 5, 20, Math.PI), mat.gold,
       rings.filter((it) => !it.full).map((it) => ({ p: it.p, s: [it.s[0], it.s[1], 1], r: it.r })));
-    if (archMesh) group.add(archMesh);
+    if (archMesh) arch.add(archMesh);
     const roseMesh = instanced(new THREE.TorusGeometry(1, 0.028, 5, 22), mat.gold,
       rings.filter((it) => it.full).map((it) => ({ p: it.p, s: [it.s[0], it.s[1], 1], r: [0, Math.PI / 2, 0] })));
-    if (roseMesh) group.add(roseMesh);
+    if (roseMesh) arch.add(roseMesh);
     const muntinMesh = instanced(unit, mat.goldDeep, muntins);
-    if (muntinMesh) group.add(muntinMesh);
+    if (muntinMesh) arch.add(muntinMesh);
     const ribMesh = instanced(unit, mat.goldDeep, ribs, false);
-    if (ribMesh) group.add(ribMesh);
+    if (ribMesh) arch.add(ribMesh);
     const balGeo = new THREE.LatheGeometry([
       new THREE.Vector2(0.055, 0.0), new THREE.Vector2(0.075, 0.05), new THREE.Vector2(0.05, 0.14),
       new THREE.Vector2(0.09, 0.30), new THREE.Vector2(0.05, 0.44), new THREE.Vector2(0.07, 0.5),
     ], 8);
     const balMesh = instanced(balGeo, mat.marble, balusters);
-    if (balMesh) group.add(balMesh);
+    if (balMesh) arch.add(balMesh);
     const pilMesh = instanced(unit, mat.marble, pilasters);
-    if (pilMesh) group.add(pilMesh);
+    if (pilMesh) arch.add(pilMesh);
     if (reveals.length) {
       const revMesh = instanced(new THREE.PlaneGeometry(1, 1), mat.windowDark, reveals, false);
-      if (revMesh) group.add(revMesh);
+      if (revMesh) arch.add(revMesh);
     }
     if (panes.length) {
       const paneMesh = instanced(new THREE.PlaneGeometry(1, 1), mat.glass, panes, false);
-      if (paneMesh) group.add(paneMesh);
+      if (paneMesh) arch.add(paneMesh);
     }
     if (chRings.length) {
       const ringMesh = instanced(new THREE.TorusGeometry(1, 0.028, 5, 16), mat.gold, chRings, false);
-      if (ringMesh) group.add(ringMesh);
+      if (ringMesh) arch.add(ringMesh);
     }
     if (chCandles.length) {
       const candleMesh = instanced(new THREE.CylinderGeometry(0.032, 0.036, 0.26, 6), mat.ivory, chCandles, false);
-      if (candleMesh) group.add(candleMesh);
+      if (candleMesh) arch.add(candleMesh);
       const dropGeo = new THREE.OctahedronGeometry(0.055, 0);
       const drops = [];
       const nDrop = detail > 0.6 ? 150 : 50;
@@ -1135,7 +1180,7 @@ export function createPalace(scene, field, tier = {}) {
         color: 0xf7f4ee, roughness: 0.08, metalness: 0.1, envMap: mat.env, envMapIntensity: 1.4,
       });
       const dropMesh = instanced(dropGeo, dropMat, drops, false);
-      if (dropMesh) group.add(dropMesh);
+      if (dropMesh) arch.add(dropMesh);
     }
   }
 
@@ -1143,11 +1188,24 @@ export function createPalace(scene, field, tier = {}) {
   let openT = 0, opening = false, gateOpen = false;
   const tmp = new THREE.Vector3();
 
+  // the world-side anchors (the scaled architecture lives in `arch`)
+  const floorW = groundY + floorY;
+  const throneW = { x: AXIS_X, z: throneWZ, y: groundY + floorY + THRONE_S * (daisY - floorY) };
+  const frontWZ = wz(fz + H.zF);                 // the portal wall
+  const terraceW = {
+    x0: wx(fx - TERRACE.x), x1: wx(fx + TERRACE.x),
+    z0: wz(fz + TERRACE.z0), z1: wz(fz + TERRACE.z1), y: floorW,
+  };
   return {
-    group, king: king.rig, kingAnchor, guards, braziers, jang,
-    gate: { x: ox, z: gz, y: groundY + gateY, towers },
-    throne: { x: ox, z: throneZ, y: groundY + daisY },
-    floorY: groundY + floorY,
+    group, arch, king: king.rig, kingAnchor, guards, braziers, jang, towers,
+    scale: SCALE, axisX: AXIS_X,
+    gate: { x: AXIS_X, z: PIVOT_Z, y: wY(gateY), towers },
+    throne: throneW,
+    floorY: floorW,
+    portal: { x: AXIS_X, z: frontWZ, y: floorW },
+    terrace: terraceW,
+    // the forecourt right before the terrace: reaching it starts the audience
+    court: { x: AXIS_X, z: terraceW.z1 + 10, hw: 36 },
     // where the village lies from this hall: a camera that wants to look down
     // at it aims here
     villageView: { x: PLACES.market.x, z: PLACES.market.z },
@@ -1178,17 +1236,22 @@ export function createPalace(scene, field, tier = {}) {
       // by night the hall burns brighter: the chandeliers, the sconces and the
       // gate torches turn from warm light into the palace's own beacon
       for (const l of lights) {
-        const base = l === gateLight ? 26 : 62;
+        // the hall now spans 4x the distance and its floor is pale marble: the
+        // chandeliers light the room warmly instead of blowing it out
+        const base = l === gateLight ? 26 * 10 : 62 * 6;
         l.intensity = base * flick * (opts.lightScale ?? 1) * (1 + 0.95 * night);
       }
       for (let i = 0; i < brazierLights.length; i++) {
         const bl = brazierLights[i];
-        bl.intensity = (3 + night * 30) * (0.82 + 0.18 * Math.sin(t * 8.4 + i * 1.7));
+        bl.intensity = (3 + night * 30) * 8 * (0.82 + 0.18 * Math.sin(t * 8.4 + i * 1.7));
       }
       // the tower and front windows glow from within after dark, as if the
-      // hall behind them were lit for the king
+      // hall behind them were lit for the king; the great glass panes take a
+      // warm light of their own so the whole facade burns softly from the road
       mat.windowDark.emissive.setHex(0xffa24a);
       mat.windowDark.emissiveIntensity = 1.75 * night + 0.06;
+      mat.glass.emissive.setHex(0xffb060);
+      mat.glass.emissiveIntensity = 0.5 * night;
       for (const g of glows) {
         g.material.opacity = (0.55 + 0.16 * Math.sin(t * 3.1 + g.position.z)) * (0.85 + 0.45 * night);
       }

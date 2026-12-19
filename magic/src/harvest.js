@@ -15,7 +15,7 @@
 // open, gently sloping ground away from those places, and a node that has been
 // cut grows back after a while so the wood never runs out.
 import * as THREE from '../vendor/three.module.min.js';
-import { WORLD } from './world.js';
+import { WORLD, inPalaceCourt } from './world.js';
 import { clamp, mulberry32 } from './noise.js';
 import { sfx } from './sfx.js';
 import { regionAt } from './traits.js';
@@ -272,6 +272,7 @@ export class WildHarvest {
       if (Math.hypot(x - GREAT.x, z - GREAT.z) < GREAT.r + 14) return false;
       // not in the middle of a ruin or the prologue's own ground
       if (Math.hypot(x - PLACES.palace.x, z - PLACES.palace.z) < 22) return false;
+      if (inPalaceCourt(x, z)) return false;
       if (Math.hypot(x - PLACES.camp.x, z - PLACES.camp.z) < 15) return false;
       if (Math.hypot(x - PLACES.cave.x, z - PLACES.cave.z) < 13) return false;
       if (Math.hypot(x - PLACES.altar.x, z - PLACES.altar.z) < 15) return false;
