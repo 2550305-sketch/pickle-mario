@@ -251,6 +251,17 @@ export class SkySystem {
     this.dayT = 0.62;
     this._fogDirty = true;
     this._probeTime = 0;
+    this._probeDayT = undefined;
+    this._initTod = false;
+    // scratch objects: the hour is recomputed many times a second while it flows,
+    // so the sky keeps its working colours and vectors instead of building new ones
+    this._c = {
+      warm: new THREE.Color(1.0, 0.42, 0.16), white: new THREE.Color(1.0, 0.96, 0.9), moonCol: new THREE.Color(0.55, 0.68, 1.0),
+      sunC: new THREE.Color(), lightC: new THREE.Color(), hemi: new THREE.Color(0x6d86ab), fill: new THREE.Color(0x7fa6e0),
+      dayFog: new THREE.Color(0.62, 0.72, 0.86), duskFog: new THREE.Color(0.92, 0.55, 0.38), night: new THREE.Color(0.035, 0.05, 0.085),
+    };
+    this._dir = new THREE.Vector3();
+    this._lightDir = new THREE.Vector3();
     this.setTimeOfDay(this.dayT);
   }
 
@@ -295,6 +306,7 @@ export class SkySystem {
     const lum = col.r * 0.3 + col.g * 0.5 + col.b * 0.2;
     col.lerp(new THREE.Color(lum, lum, lum), 0.18);
     this.ambientSky.copy(col);
+    this._probeDayT = this.dayT;
   }
 
   tickFog(renderer) {
@@ -307,33 +319,34 @@ export class SkySystem {
   // dayT is a full 24h day: 0 = midnight, 0.25 = 6am, 0.5 = noon, 0.75 = 6pm
   setTimeOfDay(t) {
     const nextT = ((t % 1) + 1) % 1;
-    // the fog probe renders the sky and reads it back: that stalls the GPU, so
-    // it only runs when the hour actually moved, not on every frame
-    const moved = !(Math.abs(nextT - (this.dayT || 0)) < 8e-4);
+    // frame() calls this every frame with the same hour: nothing to recompute until it moves
+    if (this._initTod && Math.abs(nextT - this.dayT) < 1e-6) return this.uniforms.uSunDir.value;
+    // the fog probe renders the sky and reads it back: that stalls the GPU, so it
+    // only runs when the hour has moved by a good few minutes (about 1.3 s of flow),
+    // not every eighth of a second while the sun is drifting
+    const moved = this._probeDayT === undefined || Math.abs(nextT - this._probeDayT) >= 0.008;
     this.dayT = nextT;
     const hour = this.dayT * 24;
     const elevDeg = 68 * Math.sin(((hour - 6) / 12) * Math.PI);
     const az = ((hour - 12) / 24) * Math.PI * 2 + 0.9;
     const el = THREE.MathUtils.degToRad(elevDeg);
-    const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
+    const dir = this._dir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
     this.uniforms.uSunDir.value.copy(dir);
     this.sunElevation = elevDeg;
 
     const low = smoothstep(0.35, 0.0, dir.y);            // near the horizon
     const nightMix = smoothstep(0.04, -0.14, dir.y);     // sun below the horizon
     this.nightMix = nightMix;
-    const warm = new THREE.Color(1.0, 0.42, 0.16);
-    const white = new THREE.Color(1.0, 0.96, 0.9);
-    const moonCol = new THREE.Color(0.55, 0.68, 1.0);
-    const sunC = white.clone().lerp(warm, low * 0.92);
-    const lightC = sunC.clone().lerp(moonCol, nightMix);
+    const c = this._c;
+    const sunC = c.sunC.copy(c.white).lerp(c.warm, low * 0.92);
+    const lightC = c.lightC.copy(sunC).lerp(c.moonCol, nightMix);
     this.uniforms.uSunColor.value.copy(lightC);
     this.uniforms.uNightMix.value = nightMix;
     this.uniforms.uSunPower.value = lerp(42, 15, smoothstep(0.0, 0.45, dir.y)) * (1 - 0.86 * nightMix) + 1.5 * nightMix;
     this.uniforms.uTurbidity.value = lerp(3.6, 2.2, smoothstep(0.0, 0.5, dir.y));
 
     // one shadow-casting light: the sun by day, the moon by night
-    const lightDir = dir.clone();
+    const lightDir = this._lightDir.copy(dir);
     if (nightMix > 0.5) lightDir.copy(dir).multiplyScalar(-1).setY(Math.max(0.32, -dir.y));
     lightDir.normalize();
     this.lightDir = lightDir;
@@ -342,18 +355,16 @@ export class SkySystem {
     const golden = smoothstep(0.34, 0.02, dir.y) * smoothstep(-0.16, -0.02, dir.y);
     this.sun.color.copy(lightC);
     this.sun.intensity = dayScale * (2.60 + 0.7 * golden) + nightMix * 0.72;
-    this.hemi.color.copy(new THREE.Color(0x6d86ab)).lerp(sunC, low * 0.5 + 0.10 * (1 - nightMix));
+    this.hemi.color.copy(c.hemi).lerp(sunC, low * 0.5 + 0.10 * (1 - nightMix));
     this.hemi.groundColor.setRGB(0.30, 0.25, 0.17).multiplyScalar(1 - nightMix * 0.7);
     this.hemi.intensity = lerp(1.62, 0.86, low) * (1 - nightMix * 0.74) + 0.12;
-    this.fill.color.copy(new THREE.Color(0x7fa6e0));
+    this.fill.color.copy(c.fill);
     this.fill.intensity = lerp(0.86, 0.56, low) * (1 - nightMix * 0.6) + 0.10;
 
     // fog / horizon colour, matched to the sky by eye before the probe refines it
-    const dayFog = new THREE.Color(0.62, 0.72, 0.86);
-    const duskFog = new THREE.Color(0.92, 0.55, 0.38);
-    const night = new THREE.Color(0.035, 0.05, 0.085);
-    this.fogColor.copy(dayFog).lerp(duskFog, low * 0.85).lerp(night, nightMix * 0.95);
+    this.fogColor.copy(c.dayFog).lerp(c.duskFog, low * 0.85).lerp(c.night, nightMix * 0.95);
     this.ambientSky.copy(this.fogColor);
+    this._initTod = true;
     if (moved) this._fogDirty = true;
     return dir;
   }

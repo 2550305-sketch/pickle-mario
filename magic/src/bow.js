@@ -19,6 +19,8 @@ import { applyPbr } from './pbrtex.js';
 const GRAV = 3.4;            // an arrow falls slower than a stone — it is fletched
 const SPEED = 62;            // metres a second, before the legendary bow
 const MAX_ARROWS = 6;
+let ARROW_PARTS = null;      // one shared set of arrow geometry and materials
+const ARROW_FWD = new THREE.Vector3(0, 0, -1);
 
 function glowTexture(size = 96) {
   const c = document.createElement('canvas');
@@ -45,6 +47,7 @@ export class Bow {
     this.relics = game.relics;
     this.beasts = game.beasts;
 
+    this.unlocked = false;      // Asel hands it over on the first talk (quests.bow)
     this.equipped = false;
     this.aimHeld = false;
     this.aim = 0;             // 0..1, damped
@@ -262,6 +265,11 @@ export class Bow {
   toggle(on) {
     const next = on === undefined ? !this.equipped : !!on;
     if (next === this.equipped) return this.equipped;
+    // the bow is a gift of the story: before Asel gives it, the key and the button do nothing
+    if (next && !this.unlocked) {
+      if (this.game.ui && this.game.ui.hint) this.game.ui.hint(t('bow.locked'), 3200);
+      return false;
+    }
     this.equipped = next;
     this.player.staff.visible = !next;
     this.player.handLight.visible = !next;
@@ -370,28 +378,39 @@ export class Bow {
   }
 
   arrowMesh() {
+    // one geometry, three materials and one glint sprite are shared by every arrow:
+    // the old code built a fresh set (and a fresh canvas texture) for each shot and
+    // never disposed them, so a quiver of arrows leaked GPU memory every time
+    let p = ARROW_PARTS;
+    if (!p) {
+      const shaftGeo = new THREE.CylinderGeometry(0.018, 0.018, 1.15, 6);
+      const headGeo = new THREE.ConeGeometry(0.045, 0.16, 6);
+      const finGeo = new THREE.PlaneGeometry(0.06, 0.22);
+      const shaftMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0xa98a5a, roughness: 0.85 }), 'wood');
+      const headMat = applyPbr(new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.25, metalness: 0.85, emissive: 0x2a2a2a }), 'metal', { normal: 0.8 });
+      const finMat = new THREE.MeshBasicMaterial({ color: 0xe8d8b8, side: THREE.DoubleSide });
+      const glintMat = new THREE.SpriteMaterial({
+        map: glowTexture(), color: 0xffd9a0, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      p = ARROW_PARTS = { shaftGeo, headGeo, finGeo, shaftMat, headMat, finMat, glintMat };
+    }
     const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 6),
-      applyPbr(new THREE.MeshStandardMaterial({ color: 0xa98a5a, roughness: 0.85 }), 'wood'));
+    const shaft = new THREE.Mesh(p.shaftGeo, p.shaftMat);
     shaft.rotation.x = Math.PI / 2;
     g.add(shaft);
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 6),
-      applyPbr(new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.25, metalness: 0.85, emissive: 0x2a2a2a }), 'metal', { normal: 0.8 }));
+    const head = new THREE.Mesh(p.headGeo, p.headMat);
     head.rotation.x = -Math.PI / 2;
     head.position.z = -0.64;
     g.add(head);
     for (let i = 0; i < 3; i++) {
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.22),
-        new THREE.MeshBasicMaterial({ color: 0xe8d8b8, side: THREE.DoubleSide }));
+      const f = new THREE.Mesh(p.finGeo, p.finMat);
       f.position.z = 0.46;
       f.rotation.z = (i / 3) * Math.PI * 2;
       f.rotation.y = Math.PI / 2;
       g.add(f);
     }
-    const glint = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: 0xffd9a0, transparent: true, opacity: 0.5,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
+    const glint = new THREE.Sprite(p.glintMat);
     glint.scale.setScalar(0.22);
     glint.position.z = -0.7;
     g.add(glint);
@@ -405,7 +424,7 @@ export class Bow {
     }
     const mesh = this.arrowMesh();
     mesh.position.copy(from);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize());
+    mesh.quaternion.setFromUnitVectors(ARROW_FWD, dir.clone().normalize());
     this.root.add(mesh);
     this.arrows.push({
       mesh, pos: from.clone(), vel: dir.clone().normalize().multiplyScalar(speed),
@@ -625,7 +644,7 @@ export class Bow {
 
   snapshot() {
     return {
-      equipped: this.equipped, aim: +this.aim.toFixed(2), arrows: this.arrows.length,
+      unlocked: this.unlocked, equipped: this.equipped, aim: +this.aim.toFixed(2), arrows: this.arrows.length,
       last: this.lastShot,
       lastHit: this._lastHit || null,
     };

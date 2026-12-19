@@ -159,6 +159,21 @@ export class Water {
     }
   }
 
+  // the mirror pass re-renders the whole valley at the lake's shore: when the lake
+  // is out of view (another quarter of the continent, or behind a ridge) there is
+  // nothing to mirror and the pass is skipped entirely
+  lakeVisible(camera) {
+    if (!this._frustum) {
+      this._frustum = new THREE.Frustum();
+      this._projScreen = new THREE.Matrix4();
+      this._sphere = new THREE.Sphere(new THREE.Vector3(WORLD.lake.x, WORLD.waterLevel, WORLD.lake.z), this.size * 0.5 + 6);
+    }
+    camera.updateMatrixWorld();
+    this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._projScreen);
+    return this._frustum.intersectsSphere(this._sphere);
+  }
+
   renderReflection(renderer, camera, hideList) {
     if (!this.enabledReflection || !this.rt) return;
     const y = WORLD.waterLevel;

@@ -2499,7 +2499,10 @@ export class Beasts {
       b.body.rotation.y = Math.sin(t * 0.5) * 0.05;
       b.glowSprites.forEach((sp, i) => { sp.material.opacity = 0.18 + 0.14 * Math.sin(t * 1.7 + i); });
       const d = this.playerDist(x, z);
-      const lit = d < 220 || this.reactions.whale;
+      // !! : with no reaction yet this.reactions.whale is undefined, and
+      // `false || undefined` would leave lit undefined → light.visible = undefined,
+      // which three.js reads as visible (a stray point light for the whole grove)
+      const lit = d < 220 || !!this.reactions.whale;
       b.light.visible = lit && this.tier !== 'low';
       b.light.intensity = lit ? (this.tier === 'low' ? 8 : 16) * (0.9 + 0.1 * Math.sin(t * 2)) : 0;
       e.pos.set(x, y, z);

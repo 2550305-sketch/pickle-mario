@@ -62,6 +62,10 @@ import { LifeUI } from './lifeui.js';
 import { RECIPE_BY_ID } from './life.js';
 import { Bosses } from './bosses.js';
 
+const LIGHT_BUDGET = { low: 6, medium: 10, high: 14 };
+const _sunP = new THREE.Vector3();
+const _sunFwd = new THREE.Vector3();
+
 const TIERS = {
   low: {
     label: '낮음', grass: 18000, grassCards: 2, grassNearRadius: 12, grassNearPitch: 0.20,
@@ -543,6 +547,7 @@ class Game {
       this.ui.setRelics(this.relics.snapshot());
     };
     this.bow = new Bow(this);
+    this.bow.unlocked = !!this.quests.bow;
     this.bow.onGround = (pos) => {
       sfx.arrowHit(this.desert && this.desert.heat > 0.01 ? 'stone' : 'wood');
       this.dust(pos.x, pos.y, pos.z, 2);
@@ -1273,6 +1278,9 @@ class Game {
       this.ui.hint(t('quest.objectiveDone', { name: t(o.key) }), 3400);
     });
     q.on('complete', () => this.playGlideUnlock());
+    // the first lesson of chapter one hands over the ember bow (Asel's gift)
+    q.on('bow', () => this.onBowUnlock());
+    this.syncBowState(true);
     // ---- M5 · the side missions: accepted, each step, ready, finished, and the
     // chapters opening one after the other
     q.onGrant = (grant, quest) => this.grantQuest(grant, quest);
@@ -1365,6 +1373,7 @@ class Game {
     const ready = !!(snap && snap.ready);
     this.ui.renderQuests(snap);
     this.ui.applyTracker(snap);    this.ui.setGlideState(!!(snap && snap.glide), this.player ? this.player.glideDeployed : false);
+    this.syncBowState();
     if (this.altar) this.altar.setReady(ready || !!(snap && snap.done));
     if (this._prevReady === false && ready && !(snap && snap.done)) {
       this.ui.showToast(t('quest.trialOpen'), t('landmark.altar.name'), 4400);
@@ -1380,6 +1389,35 @@ class Game {
     if (!force && key === this._glideHudKey) return;
     this._glideHudKey = key;
     this.ui.setGlideState(this.quests.glide, this.player.glideDeployed);
+  }
+
+  // the bow follows the quest book: locked until Asel hands it over, live from then on
+  syncBowState(force = false) {
+    const on = !!(this.quests && this.quests.bow);
+    if (!force && this._bowHudKey === on) {
+      if (this.bow) this.bow.unlocked = on;
+      return;
+    }
+    this._bowHudKey = on;
+    if (this.bow) {
+      this.bow.unlocked = on;
+      if (!on && this.bow.equipped) this.bow.toggle(false);
+    }
+    if (this.ui && this.ui.setBowUnlocked) this.ui.setBowUnlocked(on);
+  }
+
+  onBowUnlock() {
+    this.syncBowState(true);
+    if (this.bow) this.bow.unlocked = true;
+    this.ui.hint(t('bow.unlock.sub'), 6200);
+    try { sfx.chime(1.05); } catch (e) { /* ignore */ }
+    if (this.player) this.spark(this.player.pos.x, this.player.pos.y + 1.2, this.player.pos.z, 16, 1.1);
+    // the trust toast of the same talk comes first: the bow's own toast waits its turn
+    clearTimeout(this._bowToastT);
+    this._bowToastT = setTimeout(() => {
+      if (!this.quests || !this.quests.bow) return;
+      this.ui.showToast(t('quest.unlocked', { name: t('bow.unlock.title') }), t('bow.unlock.sub'), 6200);
+    }, 900);
   }
 
   showSealedHint(force = false) {
@@ -2265,16 +2303,7 @@ class Game {
       updateWind(dt, this.player.pos.y, 'meadow');
       if (this.grass) {
         this.grass.setWind(wind.dir, 0.55 + (wind.strength + wind.gust) * 0.85);
-        this.grass.setLighting({
-          sunDir: this.sky.sunDir,
-          sunColor: this.sky.sun.color,
-          skyColor: this.sky.hemi.color,
-          groundColor: this.sky.hemi.groundColor,
-          fogColor: this.sky.fogColor,
-          fogDensity: WORLD.fogDensity,
-          sunStrength: this.sky.sun.intensity * 0.55,
-          ambient: 0.52 + this.sky.hemi.intensity * 0.52,
-        });
+        this.setGrassLighting(0, false);
         this.grass.update(dt, this.camera, this.player.pos);
       }
       this.terrain.update(this.camera.position.x, this.camera.position.z);
@@ -2502,17 +2531,7 @@ class Game {
       else if (mg) this.atmos.setGlow(mg, mg.power);
       else this.atmos.setGlow(null, 0);
     }
-    this.grass.setLighting({
-      sunDir: this.sky.sunDir,
-      sunColor: this.sky.sun.color,
-      skyColor: this.sky.hemi.color,
-      groundColor: this.sky.hemi.groundColor,
-      fogColor: this.sky.fogColor,
-      fogDensity: WORLD.fogDensity,
-      // under the closed roof the sward stands in shade: less sun, less sky
-      sunStrength: this.sky.sun.intensity * 0.55 * (1 - 0.42 * canHere),
-      ambient: (0.52 + this.sky.hemi.intensity * 0.52) * (1 - 0.26 * canHere),
-    });
+    this.setGrassLighting(canHere, true);
     this.grass.setFlash(this.magic.flash.pos, this.magic.flash.power);
     // the air itself warms to the nearest fire: a spell blast or a burning wood
     const fw = this.wildfire && this.wildfire.bright.power > this.magic.flash.power
@@ -2739,14 +2758,35 @@ class Game {
   }
 
   env() {
-    return {
-      sunDir: this.sky.sunDir,
-      sunColor: this.sky.sun.color,
-      sunIntensity: this.sky.sun.intensity / 2.6,
-      skyColor: this.sky.hemi.color,
-      fogColor: this.sky.fogColor,
-      fogDensity: WORLD.fogDensity,
-    };
+    const e = this._envArgs || (this._envArgs = {});
+    e.sunDir = this.sky.sunDir;
+    e.sunColor = this.sky.sun.color;
+    e.sunIntensity = this.sky.sun.intensity / 2.6;
+    e.skyColor = this.sky.hemi.color;
+    e.fogColor = this.sky.fogColor;
+    e.fogDensity = WORLD.fogDensity;
+    return e;
+  }
+
+  // the meadow's light, written into one reused record instead of a fresh literal
+  // every frame (the grass shader reads it straight into its uniforms)
+  setGrassLighting(canHere, inPlay) {
+    const a = this._grassArgs || (this._grassArgs = {});
+    a.sunDir = this.sky.sunDir;
+    a.sunColor = this.sky.sun.color;
+    a.skyColor = this.sky.hemi.color;
+    a.groundColor = this.sky.hemi.groundColor;
+    a.fogColor = this.sky.fogColor;
+    a.fogDensity = WORLD.fogDensity;
+    if (inPlay) {
+      // under the closed roof the sward stands in shade: less sun, less sky
+      a.sunStrength = this.sky.sun.intensity * 0.55 * (1 - 0.42 * canHere);
+      a.ambient = (0.52 + this.sky.hemi.intensity * 0.52) * (1 - 0.26 * canHere);
+    } else {
+      a.sunStrength = this.sky.sun.intensity * 0.55;
+      a.ambient = 0.52 + this.sky.hemi.intensity * 0.52;
+    }
+    this.grass.setLighting(a);
   }
 
   handleMagic(paused, dt) {
@@ -2870,10 +2910,15 @@ class Game {
   }
 
   renderFrame() {
+    // the light budget is settled here, after every owner has had its say on
+    // which lanterns are lit, and right before the camera's list is built
+    this.updateLightBudget();
     const r = this.renderer;
     this.frames = (this.frames || 0) + 1;
-    // reflections first (they re-render the scene from the mirrored eye)
-    if (this.water && this.water.enabledReflection) {
+    // reflections first (they re-render the scene from the mirrored eye) — only
+    // when the lake disc is actually in view: a reflection nobody can see is a
+    // second full scene render thrown away
+    if (this.water && this.water.enabledReflection && (!this.water.lakeVisible || this.water.lakeVisible(this.camera))) {
       const hide = this.grass.meshes ? this.grass.meshes.slice() : [this.grass.mesh, this.grass.fMesh];
       if (this.npc) hide.push(this.npc.root);
       // the first-person hands ride the eye: a mirrored camera would hang them
@@ -2901,8 +2946,8 @@ class Game {
   sunScreenPos() {
     if (!this._sunUv) this._sunUv = new THREE.Vector2(0.5, 0.5);
     const d = this.sky.sunDir;
-    const p = new THREE.Vector3().copy(this.camera.position).addScaledVector(d, 1200);
-    const fwd = new THREE.Vector3();
+    const p = _sunP.copy(this.camera.position).addScaledVector(d, 1200);
+    const fwd = _sunFwd;
     this.camera.getWorldDirection(fwd);
     const behind = d.dot(fwd);
     p.project(this.camera);
@@ -2913,6 +2958,68 @@ class Game {
     vis *= THREE.MathUtils.smoothstep(d.y, 0.01, 0.14);
     this.sunVis = vis;
     return this._sunUv;
+  }
+
+  // Forward rendering charges every lit pixel for every visible point light, so a
+  // valley holding thirty lanterns, hearths and shrines pays thirty times over even
+  // when the mage stands alone in a dark field. Each frame only the tier's budget of
+  // the lights that reach the eye strongest stays on; the rest — nearly all of them
+  // beyond their own range already — step off the camera's layer. (The layer, not
+  // .visible: the grove, the World Tree and the cavern use .visible as their own
+  // switch, and a light switched off here must still read as on to its owner.)
+  // The number of lights the camera sees stays fixed, so no shader is recompiled.
+  updateLightBudget() {
+    let lb = this._lb;
+    const budget = LIGHT_BUDGET[this.tierName] ?? LIGHT_BUDGET.medium;
+    if (!lb) {
+      lb = this._lb = {
+        list: [], scanAt: -9, budget,
+        anchor: new THREE.Vector3(), v: new THREE.Vector3(), cands: [],
+      };
+    }
+    lb.budget = budget;
+    if (lb.list.length === 0 || this.time - lb.scanAt >= 0.5) {
+      lb.scanAt = this.time;
+      const list = [];
+      // every point light in the scene, even one whose grove or cave is hidden
+      // right now: when the owner shows it again it is already known and gets
+      // budgeted on the same frame instead of waiting for the next scan
+      const walk = (o) => {
+        if (o.isPointLight) { list.push(o); return; }
+        const ch = o.children;
+        for (let i = 0; i < ch.length; i++) walk(ch[i]);
+      };
+      walk(this.scene);
+      lb.list = list;
+    }
+    const anchor = lb.anchor.copy(this.camera.position);
+    const cands = lb.cands;
+    cands.length = 0;
+    for (let i = 0; i < lb.list.length; i++) {
+      const l = lb.list[i];
+      // a light its owner switched off (distance cull, shut grove) stays with its owner
+      if (l.visible === false) continue;
+      let live = true;
+      for (let p = l.parent; p && p !== this.scene; p = p.parent) { if (p.visible === false) { live = false; break; } }
+      if (!live) continue;
+      l.getWorldPosition(lb.v);
+      const d = lb.v.distanceTo(anchor);
+      const R = l.distance > 0 ? l.distance : 40;
+      const k = Math.min(1, d / R);
+      const att = Math.max(0, 1 - k * k * k * k);
+      const score = (l.intensity * att * att) / Math.max(d * d, 1);
+      cands.push({ l, score, d });
+    }
+    cands.sort((a, b) => (b.score - a.score) || (a.d - b.d));
+    for (let i = 0; i < cands.length; i++) {
+      const l = cands[i].l;
+      // layer 0 is the one the camera looks on; layer 1 is where a culled light waits
+      if (i < budget) {
+        if (l.layers.mask !== 1) l.layers.set(0);
+      } else if (l.layers.mask !== 2) {
+        l.layers.set(1);
+      }
+    }
   }
 
   trackFps(dt) {
@@ -3065,6 +3172,25 @@ window.__magic = {
     exposure: game.post ? game.post.exposure : null,
   }),
   pbr: () => pbrStats(),
+  // how many point lights the renderer actually pays for right now: the walk
+  // skips hidden groups and lights that stepped off the camera's layer
+  lights: () => {
+    const g = game; const out = { point: 0, pointOn: 0, budget: g._lb ? g._lb.budget : null, list: [], inList: 0, culled: 0 };
+    const known = g._lb ? new Set(g._lb.list) : null;
+    const walk = (o, ok) => {
+      if (!ok || o.visible === false) return;
+      if (o.isPointLight) {
+        if (known && known.has(o)) out.inList++;
+        if (!(o.layers.mask & 1)) { out.culled++; return; }
+        out.point++; if (o.intensity > 0.01) out.pointOn++; out.list.push(+o.intensity.toFixed(2));
+        return;
+      }
+      for (const c of o.children) walk(c, true);
+    };
+    walk(g.scene, true);
+    out.list.sort((a, b) => b - a);
+    return out;
+  },
   start: (o) => game.start(o),
   titlePlay: () => (game.title ? game.title.play() : null),
   titleSkip: () => (game.title ? game.title.finish({ skipped: true }) : null),
@@ -3204,7 +3330,8 @@ window.__magic = {
   questReset: () => {
     if (!game.quests) return;
     game.quests.reset();
-    game._glideShown = false; game._glideDone = false; game._glideHudKey = null;
+    game._glideShown = false; game._glideDone = false; game._glideHudKey = null; game._bowHudKey = null;
+    game.syncBowState(true);
     if (game.player) { game.player.glideUnlocked = false; game.player.glideDeployed = false; game.player.castFireballSeen = false; }
     if (game.altar) {
       game.altar.resetTrial();
@@ -3305,6 +3432,8 @@ window.__magic = {
   bowEquip: (on) => (game.bow ? game.bow.toggle(on) : null),
   bowState: () => (game.bow ? game.bow.snapshot() : null),
   bowShoot: () => (game.bow ? game.bow.fire() : null),
+  // the story's gift: hand over the ember bow the way Asel's first talk does
+  bowGrant: () => { if (game.quests) game.quests.grantBow(); game.syncBowState(true); return !!(game.bow && game.bow.unlocked); },
   // stand a bowshot from a gem and put the camera's own ray on it
   relicAim: (id, dist = 16) => {
     if (!game.relics) return null;
@@ -5405,7 +5534,7 @@ window.__magic = {
   bossQuestPrep: (stage = 1) => {
     const q = game.quests;
     if (!q) return null;
-    if (stage >= 1) { q.done = true; q.glide = true; q.objectives = { talk: 1, lake: 1, fire: 1, altar: 3 }; q.ch2 = { state: 'active', o: { seals: 3, grove: 1, village: 1, warlord: 0 } }; }
+    if (stage >= 1) { q.done = true; q.glide = true; q.bow = true; q.objectives = { talk: 1, lake: 1, fire: 1, altar: 3 }; q.ch2 = { state: 'active', o: { seals: 3, grove: 1, village: 1, warlord: 0 } }; }
     if (stage >= 2) { q.ch2 = { state: 'active', o: { seals: 3, grove: 1, village: 1, warlord: 0 } }; }
     if (stage >= 3) { q.ch2.state = 'done'; q.ch2.o.warlord = 1; q.ch3 = { state: 'active', o: { highland: 0, warlord: 0 } }; }
     if (stage >= 4) { q.ch3.state = 'done'; q.ch3.o = { highland: 1, warlord: 1 }; q.ch4 = { state: 'active', o: { abyss: 0, final: 0 } }; }

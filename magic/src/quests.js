@@ -50,6 +50,7 @@ export class Quests {
     this.accepted = true;        // the first chapter is live from the first breath
     this.done = false;
     this.glide = false;
+    this.bow = false;            // the ember bow: handed over by Asel on the first talk
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
     // chapter two and the side missions
     this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0, warlord: 0 } };
@@ -63,7 +64,7 @@ export class Quests {
     this.onGrant = null;         // set by the game: pays out coins and materials
     this.onPerk = null;          // set by the game: the perks changed
     this.listeners = { objective: null, progress: null, complete: null, unlocked: null, change: null,
-      subaccept: null, substep: null, subready: null, subdone: null, chapter: null, track: null };
+      subaccept: null, substep: null, subready: null, subdone: null, chapter: null, track: null, bow: null };
     this._t = 0;
     this.load();
   }
@@ -79,11 +80,15 @@ export class Quests {
   load() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (!raw) return;
+      if (!raw) { this._bowBridge(); return; }
       this.accepted = raw.accepted !== false;
       this.done = !!raw.done;
       this.glide = !!raw.glide;
       this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0, ...(raw.objectives || {}) };
+      // a save from before the bow was a story gift: anyone who had already spoken
+      // with Asel (or gone further) owns it, so nobody is locked out of what they played
+      if (raw.bow !== undefined) this.bow = !!raw.bow;
+      else this.bow = !!(this.objectives.talk >= 1 || this.done || this.glide);
       this.subs = raw.subs || {};
       this.bag = raw.bag || {};
       this.track = raw.track === undefined ? 'main' : raw.track;
@@ -98,12 +103,27 @@ export class Quests {
     if (this.done && this.ch2.state === 'locked') this.ch2.state = 'active';
     if (this.ch2.state === 'done' && this.ch3.state === 'locked') this.ch3.state = 'active';
     if (this.ch3.state === 'done' && this.ch4.state === 'locked') this.ch4.state = 'active';
+    // more old-save bridges: a chapter under way, a guardian felled or a gem already
+    // taken all mean the keeper carried the bow before the gift was written down
+    this._bowBridge();
+  }
+
+  _bowBridge() {
+    if (this.bow) return;
+    if (this.ch2.state !== 'locked' || this.ch3.state !== 'locked' || this.ch4.state !== 'locked') { this.bow = true; return; }
+    try {
+      const braw = JSON.parse(localStorage.getItem('aetheria.bosses') || 'null');
+      const rraw = JSON.parse(localStorage.getItem('aetheria.relics') || 'null');
+      if (braw && braw.defeated && Object.keys(braw.defeated).length) this.bow = true;
+      if (braw && braw.skills && (braw.skills.storm || braw.skills.lance)) this.bow = true;
+      if (rraw && rraw.found && Object.keys(rraw.found).length) this.bow = true;
+    } catch (e) { /* ignore a broken save */ }
   }
 
   save() {
     try {
       localStorage.setItem(STORE, JSON.stringify({
-        v: 2, accepted: this.accepted, done: this.done, glide: this.glide,
+        v: 2, accepted: this.accepted, done: this.done, glide: this.glide, bow: this.bow,
         objectives: this.objectives, subs: this.subs, bag: this.bag, track: this.track,
         ch2: this.ch2, ch3: this.ch3, ch4: this.ch4, perks: this.perks,
       }));
@@ -144,7 +164,23 @@ export class Quests {
   }
 
   // ---------------------------------------------------------------- events
-  noteTalk() { return this.setObjective('talk', 1); }
+  noteTalk() {
+    const changed = this.setObjective('talk', 1);
+    // the first lesson of the chapter is the one that hands over the bow
+    if (changed) this.grantBow();
+    return changed;
+  }
+
+  // Asel's gift: the ember bow is the keeper's own answer to a hidden gem, and
+  // until he gives it the bow key and its buttons do nothing
+  grantBow() {
+    if (this.bow) return false;
+    this.bow = true;
+    this.save();
+    this.emit('bow', { first: true });
+    this.emit('change', this.snapshot());
+    return true;
+  }
   noteLake() { return this.setObjective('lake', 1); }
   noteFire() { return this.setObjective('fire', 1); }
 
@@ -643,6 +679,7 @@ export class Quests {
     for (const s of subs) counts[s.state] = (counts[s.state] || 0) + 1;
     return {
       glide: this.glide,
+      bow: this.bow,
       done: this.done,
       ready: this.readyForTrial,
       main,
@@ -659,7 +696,7 @@ export class Quests {
 
   // a tiny hook for verification pages: forget everything and start over
   reset() {
-    this.accepted = true; this.done = false; this.glide = false;
+    this.accepted = true; this.done = false; this.glide = false; this.bow = false;
     this.objectives = { talk: 0, lake: 0, fire: 0, altar: 0 };
     this.subs = {}; this.bag = {}; this.track = 'main';
     this.ch2 = { state: 'locked', o: { seals: 0, grove: 0, village: 0, warlord: 0 } };

@@ -27,8 +27,10 @@ export class UI {
       spells: {
         fire: document.getElementById('spellFire'),
         meteor: document.getElementById('spellMeteor'),
+        glide: document.getElementById('spellGlide'),
         storm: document.getElementById('spellStorm'),
         lance: document.getElementById('spellLance'),
+        bow: document.getElementById('spellBow'),
       },
       bossBar: document.getElementById('bossBar'),
       bossKicker: document.getElementById('bossKicker'),
@@ -1527,13 +1529,45 @@ export class UI {
     if (this.bowOn) set(this.el.btnFire, 'touch.shoot');
     if (this.el.btnSkill1) set(this.el.btnSkill1, 'skill.storm');
     if (this.el.btnSkill2) set(this.el.btnSkill2, 'skill.lance');
+    if (this.el.spells && this.el.spells.bow) {
+      const sp = this.el.spells.bow;
+      const label = t('bow.slot');
+      sp.title = this.bowUnlocked ? `${label} · T` : t('bow.locked');
+      sp.setAttribute('aria-label', label);
+    }
     if (this.bossSkills) this.setBossSkills(this.bossSkills);
     if (this.viewModeLabel) this.setViewLabel(this.viewModeLabel);
     this.setLock(this.lockState || false);
   }
 
+  // the ember bow: Asel's gift. Before he hands it over the phone button and the
+  // desktop slot stay out of reach; the moment it is given both light up
+  setBowUnlocked(on) {
+    const unlocked = !!on;
+    if (this.bowUnlocked === unlocked) return;
+    this.bowUnlocked = unlocked;
+    const sp = this.el.spells && this.el.spells.bow;
+    if (sp) {
+      sp.classList.toggle('locked', !unlocked);
+      sp.classList.toggle('ready', unlocked);
+      const label = t('bow.slot');
+      sp.title = unlocked ? `${label} · T` : t('bow.locked');
+      sp.setAttribute('aria-label', label);
+    }
+    if (this.el.btnBow) this.el.btnBow.classList.toggle('hidden', !unlocked);
+    if (!unlocked) this.setBowState(false);
+    else {
+      const b = this.el.btnBow;
+      if (b) {
+        const s = b.querySelector('span:last-child');
+        if (s) s.textContent = t('touch.bow');
+      }
+    }
+  }
+
   // the bow takes the place of the spell in the hand: the fire button looses it
   setBowState(on) {
+    if (on && this.bowUnlocked === false) on = false;
     this.bowOn = !!on;
     const e = this.el;
     if (e.btnBow) e.btnBow.classList.toggle('on', !!on);
@@ -1569,11 +1603,15 @@ export class UI {
   setStamina(v, show) {
     if (!this.el.stamFill) return;
     const on = !!show;
+    const pct = Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10;
+    const key = (on ? 1 : 0) + '|' + (on && v < 0.32 ? 1 : 0) + '|' + pct;
+    if (this._stamKey === key) return;
+    this._stamKey = key;
     if (this.el.vitals) {
       this.el.vitals.classList.toggle('mountain', on);
       this.el.vitals.classList.toggle('winded', on && v < 0.32);
     }
-    this.el.stamFill.style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
+    this.el.stamFill.style.width = pct.toFixed(1) + '%';
   }
 
   // the Ash Dunes' heat: the bar appears with the desert trait and burns red
@@ -1581,11 +1619,15 @@ export class UI {
   setHeat(v, show, overheat = false) {
     if (!this.el.heatFill) return;
     const on = !!show;
+    const pct = Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10;
+    const key = (on ? 1 : 0) + '|' + (on && !!overheat ? 1 : 0) + '|' + pct;
+    if (this._heatKey === key) return;
+    this._heatKey = key;
     if (this.el.vitals) {
       this.el.vitals.classList.toggle('desert', on);
       this.el.vitals.classList.toggle('scorched', on && !!overheat);
     }
-    this.el.heatFill.style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
+    this.el.heatFill.style.width = pct.toFixed(1) + '%';
   }
 
   setPurse(coins, shards) {
@@ -1686,14 +1728,20 @@ export class UI {
   setCooldown(which, frac) {
     const sp = this.el.spells[which];
     if (!sp) return;
+    const f = Math.max(0, Math.min(1, Number(frac) || 0));
+    // idle cooldowns repaint nothing: the same value is written sixty times a second otherwise
+    const q = Math.round(f * 500);
+    if (!this._cdKey) this._cdKey = {};
+    if (this._cdKey[which] === q) return;
+    this._cdKey[which] = q;
     const cd = sp.querySelector('.cd');
-    cd.style.transform = `scaleY(${Math.max(0, Math.min(1, frac))})`;
-    sp.classList.toggle('ready', frac <= 0.001 && !sp.classList.contains('locked'));
+    cd.style.transform = `scaleY(${f})`;
+    sp.classList.toggle('ready', f <= 0.001 && !sp.classList.contains('locked'));
     // the phone button dims for the same time, so casting there reads as well
     const b = which === 'fire' ? this.el.btnFire : which === 'meteor' ? this.el.btnMeteor : which === 'storm' ? this.el.btnSkill1 : which === 'lance' ? this.el.btnSkill2 : null;
     if (b) {
-      b.classList.toggle('cooling', frac > 0.02);
-      b.style.setProperty('--cd', (Math.max(0, Math.min(1, frac)) * 360).toFixed(0) + 'deg');
+      b.classList.toggle('cooling', f > 0.02);
+      b.style.setProperty('--cd', Math.round(f * 360) + 'deg');
     }
   }
 
@@ -1767,7 +1815,19 @@ export class UI {
   }
 
   showPrompt(text, label) {
-    if (!text) { this.el.prompt.classList.remove('show'); this.el.btnTalk.classList.add('hidden'); this.talkAvailable = false; return; }
+    if (!text) {
+      if (this._promptText === null) return;
+      this._promptText = null;
+      this._promptLabel = null;
+      this.el.prompt.classList.remove('show');
+      this.el.btnTalk.classList.add('hidden');
+      this.talkAvailable = false;
+      return;
+    }
+    // the probe runs every frame: write the prompt only when it actually changes
+    if (this._promptText === text && this._promptLabel === (label || '대화')) return;
+    this._promptText = text;
+    this._promptLabel = label || '대화';
     this.el.prompt.textContent = text;
     this.el.prompt.classList.add('show');
     this.el.btnTalk.classList.remove('hidden');
