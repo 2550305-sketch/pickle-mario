@@ -733,6 +733,50 @@
   #verX{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;
     border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dff3ff;cursor:pointer;}
   #verX:active{transform:scale(.94);}
+  /* v7.47 — 배너에서 바로 업데이트 로그 열기 */
+  #verLog{flex:none;padding:6px 10px;border-radius:9px;border:1px solid rgba(56,232,255,.55);background:rgba(56,232,255,.14);
+    color:#dff8ff;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;font-family:inherit;}
+  #verLog:active{transform:scale(.96);}
+  /* ================= v7.47 업데이트 로그 모달 ================= */
+  #updateLog{position:fixed;inset:0;z-index:74;display:flex;align-items:center;justify-content:center;
+    padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
+    background:rgba(2,5,10,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #updateLog.hidden{display:none !important;}
+  .updBox{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(16,26,46,.985),rgba(6,10,20,.99));border:1px solid rgba(56,232,255,.34);
+    box-shadow:0 26px 70px rgba(0,0,0,.72),inset 0 0 40px rgba(56,232,255,.05);}
+  .updHead{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid rgba(56,232,255,.2);
+    background:linear-gradient(90deg,rgba(56,232,255,.14),transparent 70%);flex:none;}
+  .updHead .setIco{display:flex;color:#7df0ff;}
+  .updHead h3{margin:0;font-size:15px;font-weight:900;color:#eafcff;letter-spacing:.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .updVer{flex:none;font-size:10px;font-weight:900;color:#ffe08a;border:1px solid rgba(255,209,102,.5);background:rgba(255,209,102,.12);border-radius:999px;padding:3px 8px;white-space:nowrap;}
+  .updBody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;}
+  .updCard{flex:none;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.04);border-radius:12px;padding:9px 11px;}
+  .updCard.latest{border-color:rgba(56,232,255,.45);background:linear-gradient(135deg,rgba(56,232,255,.12),rgba(255,255,255,.03));}
+  .updTop{display:flex;align-items:center;gap:7px;margin-bottom:3px;}
+  .updV{font-size:13px;font-weight:900;color:#eafcff;flex:none;}
+  .updTag{flex:none;font-size:9px;font-weight:900;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgba(77,255,158,.16);color:#b8ffd6;border:1px solid rgba(77,255,158,.42);}
+  .updDate{font-size:9.5px;color:#7fa7c8;font-weight:700;margin-left:auto;white-space:nowrap;}
+  .updT{font-size:11.5px;font-weight:900;color:#9fe6ff;margin-bottom:4px;line-height:1.35;}
+  .updB{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
+  .updB li{position:relative;padding-left:11px;font-size:10.8px;line-height:1.5;color:#c6deef;font-weight:600;}
+  .updB li::before{content:'';position:absolute;left:1px;top:.58em;width:4px;height:4px;border-radius:50%;background:#7df0ff;}
+  .updFoot{flex:none;display:flex;align-items:center;gap:8px;padding:9px 13px;border-top:1px solid rgba(56,232,255,.14);background:rgba(4,9,16,.6);}
+  .updNow{font-size:10px;color:#8fb6d8;font-weight:700;margin-right:auto;white-space:nowrap;}
+  .updFoot .primaryBtn{flex:0 0 auto;padding:8px 16px;font-size:12px;}
+  @media (max-height:430px){
+    #verLog{padding:5px 8px;font-size:10px;}
+    html body #updateLog{padding:var(--edge-t,6px) var(--edge-r,8px) var(--edge-b,6px) var(--edge-l,8px) !important;}
+    .updHead{padding:6px 10px;} .updHead h3{font-size:13px;}
+    .updBody{padding:6px 9px;gap:5px;}
+    .updCard{padding:6px 9px;} .updT{font-size:10.5px;margin-bottom:2px;} .updB li{font-size:10px;line-height:1.38;}
+    .updFoot{padding:5px 10px;} .updFoot .primaryBtn{padding:6px 12px;font-size:11px;}
+  }
+  @media (max-width:420px){
+    #verLog{padding:5px 8px;font-size:10px;}
+    .updBox{border-radius:14px;}
+  }
   /* 화면별 위치: 홈은 하단 중앙, 대기장은 상단 칩 줄 아래(3D 스테이지 위) */
   #verBanner{top:auto;bottom:calc(var(--edge-b,12px) + 8px);}
   body.inLobby #verBanner{top:calc(var(--edge-t,12px) + 56px);bottom:auto;}
@@ -3326,6 +3370,10 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     <div class="lobbyCol" id="lobbyMenu">
       <div class="colBar"><span>모드 · 맵 · 난이도</span><button class="colClose" data-close="menu"><i data-icon="close" data-size="13"></i></button></div>
       <div class="mobileStage"></div>
+      <div class="card" id="updLogCard">
+        <div class="cardHead"><div class="t">업데이트 로그</div><div class="v" id="updMenuVer">v7.47</div></div>
+        <button class="setOpenBtn" id="updLogBtnMenu" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px"><i data-icon="bolt" data-size="13"></i> <span>최근 업데이트 보기</span></button>
+      </div>
       <div class="card">
         <div class="cardHead"><div class="t" id="padCardTitle">매치 발판</div><div class="v" id="padValue">DUELS 홀</div></div>
         <div id="padCardBody" style="font-size:11px;line-height:1.65;color:#a9c8e2;margin:2px 0 8px">
@@ -3872,6 +3920,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <div class="setNote" id="setNote">렉이 걸리면 저사양, 구형 폰이면 초저사양을 골라 주세요 — 해상도·그림자·장식·재질이 줄어듭니다.</div>
     </div>
     <div class="setFoot">
+      <button class="setOpenBtn" id="setUpdateLog" style="flex:0 0 auto">업데이트 로그</button>
       <button class="primaryBtn" id="setDone">닫기</button>
     </div>
   </div>
@@ -3932,8 +3981,26 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
 <div id="verBanner" role="status" aria-live="polite">
   <span class="vbIco" data-icon="bolt" data-size="13"></span>
   <span class="vbTx" id="verText">새 버전이 나왔어요!</span>
+  <button id="verLog">업데이트 로그</button>
   <button id="verGo">새로고침</button>
   <button id="verX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="11"></i></button>
+</div>
+
+<!-- ================= v7.47 업데이트 로그 (패치 노트) ================= -->
+<div id="updateLog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="updTitle">
+  <div class="updBox">
+    <div class="updHead">
+      <span class="setIco" data-icon="bolt" data-size="16"></span>
+      <h3 id="updTitle">업데이트 로그</h3>
+      <span class="updVer" id="updVer">v7.47</span>
+      <button class="setX" id="updX" aria-label="닫기" title="닫기"><i data-icon="close" data-size="13"></i></button>
+    </div>
+    <div class="updBody" id="updBody"></div>
+    <div class="updFoot">
+      <span class="updNow" id="updNote">지금 실행 중인 버전</span>
+      <button class="primaryBtn" id="updDone">닫기</button>
+    </div>
+  </div>
 </div>
 
 <!-- ================= MATCH START INTRO ================= -->
@@ -5116,6 +5183,8 @@ const I18N = (() => {
     '보낼 내용을 조금만 더 적어 주세요.': 'Please write a little more.',
     '받은 피드백': 'Inbox',
     '새로고침': 'Refresh',
+    '업데이트 로그': 'Update log',
+    '최근 업데이트 보기': 'View recent updates',
     '아직 받은 피드백이 없어요.': 'No feedback yet.',
     '불러오는 중…': 'Loading…',
     '불러오지 못했어요.': 'Could not load.',
@@ -17838,7 +17907,7 @@ const FB = {
   open: false, rating: 5, cat: 'bug', busy: false, standT: 0, armed: true, tab: 'write',
   cooldownUntil: 0, adminLoadedAt: 0, inbox: null, sending: false, lastError: ''
 };
-const FB_VER = 'v7.46';
+const FB_VER = 'v7.47';
 
 /* ---------------- 발판(3D) ---------------- */
 let feedbackBooth = null;
@@ -18628,6 +18697,7 @@ function bindAdminAccUI() {
 
 /* ESC — 맨 위에 열린 층부터 하나만 닫는다 (모달이 있으면 홈으로 튀지 않게) */
 function overlayEscape() {
+  if (typeof UPDLOG !== 'undefined' && UPDLOG && UPDLOG.open) { closeUpdateLog(); return true; }
   if (typeof HUDED !== 'undefined' && HUDED.open) { closeHudEditor(); return true; }
   if (AA && AA.open) { closeAdminAcc(); return true; }
   if (typeof LBD !== 'undefined' && LBD && LBD.open) { closeLeaderboard(); return true; }
@@ -19081,9 +19151,49 @@ const lobbyWorld = {
 };
 let lobbyPads = [], lobbyZone = null, lobbyDrag = null, lobbyZoneSlot = -1;
 let lobbyCamYaw = 0, lobbyCamPitch = 0.16;
-/* v7.29 — 대기실 줌(핀치·휠)은 없앴다. 3인칭 카메라 거리는 이 고정 배율 하나로만 정해진다.
-   기존 기본값 1.0 × 이 배율 = 1.4 — 대기실 전체와 문·아바타가 한눈에 넓게 보이는 거리. */
+/* v7.29 — 기본 3인칭 카메라 거리 배율: 기본값 1.0 × 1.4 = 1.4 (3.7m 기준 5.18m) — 대기실 전체와 문·아바타가 한눈에 넓게 보이는 거리. */
 const LOBBY_CAM_DIST = 1.4;
+/* v7.47 — 대기실 카메라 줌: 두 손가락 핀치(모바일)·마우스 휠(PC)로 아바타에 붙었다 떨어진다.
+   1 = 기본, 작을수록 줌인(가까이), 클수록 줌아웃(멀리). 실제 거리 = 기본 거리 × LOBBY_CAM_DIST × lobbyCamZoom. */
+const LOBBY_ZOOM = { min: 0.5, max: 2.0, def: 1 };
+let lobbyCamZoom = LOBBY_ZOOM.def;
+/* v7.47 — 대기실 핀치 후보/진행 상태. ids 는 '시야(look)' 손가락 두 개의 pointerId 뿐이며
+   조이스틱 포인터는 절대 들어오지 않는다. active 는 거리 변화가 데드존을 넘어 줌이 실제로 시작된 상태. */
+let lobbyPinch = null;
+const LOBBY_PINCH_DEADZONE = 18;   /* px — 두 시야 손가락 사이 거리가 이만큼 변해야 핀치 줌으로 인정 */
+function setLobbyZoom(z) {
+  lobbyCamZoom = clamp(Number(z) || LOBBY_ZOOM.def, LOBBY_ZOOM.min, LOBBY_ZOOM.max);
+  return lobbyCamZoom;
+}
+/* v7.47 — 대기실에서만, 1인칭 연습장·모달·철문 연출·전투 중에는 줌(휠·핀치)이 개입하지 않는다. */
+function lobbyModalOpen47() {
+  if (typeof UPDLOG !== 'undefined' && UPDLOG && UPDLOG.open) return true;
+  if (typeof HUDED !== 'undefined' && HUDED && HUDED.open) return true;
+  if (typeof AA !== 'undefined' && AA && AA.open) return true;
+  if (typeof LBD !== 'undefined' && LBD && LBD.open) return true;
+  if (typeof WU !== 'undefined' && WU && WU.open) return true;
+  if (typeof COMM !== 'undefined' && COMM && COMM.open) return true;
+  if (typeof STORY_BOOK !== 'undefined' && STORY_BOOK && STORY_BOOK.open) return true;
+  if (typeof SET_OPEN !== 'undefined' && SET_OPEN) return true;
+  if (typeof KFXPV !== 'undefined' && KFXPV && KFXPV.open) return true;
+  if (typeof CLOSET !== 'undefined' && CLOSET && CLOSET.open) return true;
+  if (typeof PV !== 'undefined' && PV && PV.open) return true;
+  if (typeof MS !== 'undefined' && MS && MS.open) return true;
+  if (typeof FB !== 'undefined' && FB && FB.open) return true;
+  if (typeof WR !== 'undefined' && WR && WR.open) return true;
+  const ca = document.querySelector('#cloudAcc'); if (ca && !ca.classList.contains('hidden')) return true;
+  const cf = document.querySelector('#confirm'); if (cf && !cf.classList.contains('hidden')) return true;
+  const nr = document.querySelector('#netRoom'); if (nr && !nr.classList.contains('hidden')) return true;
+  if (document.body.classList.contains('panel-menu') || document.body.classList.contains('panel-shop')) return true;
+  return false;
+}
+function lobbyZoomAllowed() {
+  if (G.phase !== 'lobby') return false;
+  if (TRAIN.inside) return false;
+  if (GATE.active) return false;
+  if (lobbyModalOpen47()) return false;
+  return true;
+}
 let freeCam = null;   // 검증용 자유 카메라 (__fps.camOrbit) — 게임 플레이에서는 항상 null
 /* 1인칭(연습장)에서는 위·아래로 훨씬 넓게 볼 수 있어야 한다 — 3인칭은 궤도 카메라 한계 유지 */
 const camPitchMin = () => (TRAIN.inside ? -1.15 : -0.35);
@@ -24636,7 +24746,7 @@ const GATE = {
     const theta = front + d * e;
     const portraitView = window.innerHeight > window.innerWidth * 1.05;
     const rFront = portraitView ? 4.9 : 4.6;
-    const rBack = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST;
+    const rBack = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST * lobbyCamZoom;
     const rad = rFront + (rBack - rFront) * e;
     const elev = 0.62 + lobbyCamPitch * 2.4;
     const yFront = p.pos.y + 1.55, yBack = p.pos.y + 1.6 + elev;
@@ -24952,7 +25062,7 @@ function updateLobbyAnim(dt, t) {
     lobbyCamera.fov = gc.fov;
   } else {
     const portraitView = window.innerHeight > window.innerWidth * 1.05;
-    const dist = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST, elev = 0.62 + lobbyCamPitch * 2.4;
+    const dist = (portraitView ? 5.0 : 3.7) * LOBBY_CAM_DIST * lobbyCamZoom, elev = 0.62 + lobbyCamPitch * 2.4;
     let cx = p.pos.x + Math.sin(lobbyCamYaw) * dist;
     let cz = p.pos.z + Math.cos(lobbyCamYaw) * dist;
     let cy = p.pos.y + 1.6 + elev - lLand;
@@ -25330,6 +25440,8 @@ function enterLobby() {
   lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
   lobbyPlayer.yaw = 0; lobbyPlayer.faceYaw = 0;
   lobbyCamYaw = 0; lobbyCamPitch = 0.16;
+  lobbyCamZoom = LOBBY_ZOOM.def;   /* v7.47 — 대기실에 새로 들어올 때는 기본 거리에서 시작 */
+  lobbyPinch = null;
   lobbyZone = null;
   LOBBY_CD.pad = null; LOBBY_CD.live = false; LOBBY_CD.t = 0;
   const lc = $('#lobbyCountWrap'); if (lc) lc.classList.remove('show');
@@ -37197,8 +37309,39 @@ function bindInput() {
     if (G.phase === 'lobby') { lobbyInput.joyX = tx; lobbyInput.joyZ = ty; }
     else { G.input.joyX = tx; G.input.joyZ = ty; }
   };
-  /* v7.29 — 대기실 터치도 본편과 같은 단순 2분할이다: 왼쪽 45% = 조이스틱, 그 밖 = 시선 회전.
-     줌(핀치)을 없앴으므로 두 번째 손가락이 이동 입력을 건드릴 일이 없다. */
+  /* v7.47 — 대기실 터치: 왼쪽 45% = 조이스틱, 그 밖 = 시야 회전 + 두 손가락 핀치 줌.
+     · 조이스틱을 잡은 손가락(kind 'stick')은 시야 회전·핀치 후보에서 절대 제외한다.
+     · 시야(look) 손가락이 1개일 때만 시선 회전. 2개가 되면 핀치 후보가 되어 두 손가락 모두 시선 회전을 멈추고,
+       두 손가락 사이 거리가 데드존(18px)을 넘어 변한 순간부터 핀치 줌이 시작된다(그 전에는 줌·회전 모두 없음).
+     · 핀치 중 한 손가락이 떨어지면 남은 손가락의 기준점은 이미 현재 위치로 갱신돼 있어 시점이 튀지 않는다. */
+  const lobbyLookList = () => {
+    const out = [];
+    touchMap.forEach((t, id) => {
+      if (t && t.kind === 'look' && t.lobby && !(stick && id === stick.id)) out.push({ id: id, x: t.x, y: t.y });
+    });
+    return out;
+  };
+  const lobbyPinchDist = () => {
+    if (!lobbyPinch) return 0;
+    const a = touchMap.get(lobbyPinch.ids[0]), b = touchMap.get(lobbyPinch.ids[1]);
+    if (!a || !b) return 0;
+    return Math.max(14, Math.hypot(a.x - b.x, a.y - b.y));
+  };
+  const syncLobbyPinch = (why) => {
+    if (!lobbyZoomAllowed()) { lobbyPinch = null; return; }
+    const looks = lobbyLookList();
+    if (looks.length < 2) { lobbyPinch = null; return; }
+    const a = looks[0], b = looks[1];
+    if (lobbyPinch && lobbyPinch.ids[0] === a.id && lobbyPinch.ids[1] === b.id) return;   // 같은 두 손가락으로 계속
+    lobbyPinch = {
+      ids: [a.id, b.id], d0: Math.max(14, Math.hypot(a.x - b.x, a.y - b.y)),
+      active: false, dRef: 0, zRef: lobbyCamZoom, why: why || ''
+    };
+  };
+  const clearLobbyLookTouches = () => {
+    touchMap.forEach((t, id) => { if (t && t.kind === 'look' && t.lobby) touchMap.delete(id); });
+    lobbyPinch = null;
+  };
   canvas.addEventListener('pointerdown', (e) => {
     if (G.phase === 'lobby') {
       Sound.init();
@@ -37210,9 +37353,11 @@ function bindInput() {
           canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
           return;
         }
-        /* 그 밖의 손가락은 시선 회전 — 조이스틱을 잡고 있어도 이동은 그대로 두고 시선만 돌린다 */
-        touchMap.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY });
+        /* 그 밖의 손가락은 시야 회전 — 조이스틱을 잡고 있어도 이동은 그대로 두고 시선만 돌린다.
+           오른쪽 시야 영역의 두 번째 손가락이면 핀치 후보가 된다(연습장·모달·철문 연출 중 또는 왼쪽 영역의 여분 손가락은 후보에 넣지 않는다). */
+        touchMap.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY, lobby: lobbyZoomAllowed() && !leftZone });
         if (stick === null) stickBase.classList.remove('on');
+        syncLobbyPinch('down');
         canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
         return;
       }
@@ -37249,25 +37394,51 @@ function bindInput() {
   canvas.addEventListener('pointermove', (e) => {
     const t = touchMap.get(e.pointerId);
     if (!t) return;
-    if (t.kind === 'stick' && stick) setJoy(e.clientX - stick.x, e.clientY - stick.y);
-    else if (t.kind === 'look') {
-      const dx = e.clientX - t.x, dy = e.clientY - t.y;
-      t.x = e.clientX; t.y = e.clientY;
-      if (G.phase === 'lobby') {
-        lobbyCamYaw -= dx * LOOK_SENS_LOBBY;
-        lobbyCamPitch = clamp(lobbyCamPitch + dy * LOOK_SENS_LOBBY * 0.58, camPitchMin(), camPitchMax());
-      } else {
-        G.player.yaw -= dx * LOOK_SENS_PLAY * G.sens;
-        G.player.pitch = clamp(G.player.pitch - dy * LOOK_SENS_PLAY * G.sens, -1.45, 1.45);
+    if (t.kind === 'stick' && stick) { setJoy(e.clientX - stick.x, e.clientY - stick.y); return; }
+    if (t.kind !== 'look') return;
+    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    t.x = e.clientX; t.y = e.clientY;
+    if (G.phase === 'lobby') {
+      if (t.lobby) {
+        /* 핀치 후보의 두 손가락 중 하나가 움직이면: 데드존을 넘는 순간 핀치 시작, 이후 거리 비율로 줌.
+           이 동안에는 시선 회전을 하지 않는다(손가락 기준점은 위에서 현재 위치로 갱신해 둔다). */
+        if (lobbyPinch && (lobbyPinch.ids[0] === e.pointerId || lobbyPinch.ids[1] === e.pointerId)) {
+          const d = lobbyPinchDist();
+          if (!lobbyPinch.active) {
+            if (d > 0 && Math.abs(d - lobbyPinch.d0) >= LOBBY_PINCH_DEADZONE) {
+              lobbyPinch.active = true; lobbyPinch.dRef = d; lobbyPinch.zRef = lobbyCamZoom;
+            }
+          } else if (d > 0) {
+            setLobbyZoom(lobbyPinch.zRef * (lobbyPinch.dRef / d));   // 벌리면(d↑) 배율↓ → 줌인
+          }
+          return;
+        }
       }
+      if (lobbyLookList().length >= 2) return;   // 시야 영역 두 손가락이 핀치 후보/진행 중이거나 스친 순간 — 어느 손가락이든 시선 회전 보류
+      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
+      lobbyCamYaw -= dx * LOOK_SENS_LOBBY;
+      lobbyCamPitch = clamp(lobbyCamPitch + dy * LOOK_SENS_LOBBY * 0.58, camPitchMin(), camPitchMax());
+    } else {
+      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
+      G.player.yaw -= dx * LOOK_SENS_PLAY * G.sens;
+      G.player.pitch = clamp(G.player.pitch - dy * LOOK_SENS_PLAY * G.sens, -1.45, 1.45);
     }
   });
   const endPointer = (e) => {
+    const t = touchMap.get(e.pointerId);
     touchMap.delete(e.pointerId);
     if (stick && e.pointerId === stick.id) releaseStick('pointer-end');
+    else if (G.phase === 'lobby' && t && t.kind === 'look' && t.lobby) syncLobbyPinch('up');
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  /* v7.47 — PC: 대기실에서만 마우스 휠로 줌인/줌아웃. 연습장(1인칭)·모달·패널·철문 연출·전투 중에는 먹지 않는다. */
+  canvas.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || !e.deltaY) return;            // 트랙패드 핀치(ctrl+휠)는 ZoomGuard 담당
+    if (!lobbyZoomAllowed()) return;
+    e.preventDefault();
+    setLobbyZoom(lobbyCamZoom * (e.deltaY > 0 ? 1.09 : 1 / 1.09));   // 아래로 굴리면 줌아웃(멀리), 위로 굴리면 줌인(가까이)
+  }, { passive: false });
   /* v7.36 — 캔버스가 아닌 곳(패널·버튼·브라우저 제스처)에서 손가락이 떨어져도 조이스틱이 묶이지 않게.
      window 캡처 단계는 대상 요소와 상관없이 모든 포인터를 받으므로, 살아 있는 손가락 목록을
      여기서 직접 관리한다. 조이스틱을 잡은 손가락이 이미 떠난 상태라면 새 터치가 바로 이어받는다. */
@@ -37281,8 +37452,8 @@ function bindInput() {
   window.addEventListener('pointercancel', dropPointer('window-cancel'), true);
   /* 손가락이 하나도 남지 않았다면 조이스틱은 반드시 놓인 상태다 (터치 이벤트는 window 까지 올라온다).
      phase 전환·모달·컷신으로 pointerup 을 놓쳐도 다음 터치에 조이스틱이 되살아난다. */
-  window.addEventListener('touchend', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('all-fingers-up'); } }, { passive: true, capture: true });
-  window.addEventListener('touchcancel', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('touch-cancel'); } }, { passive: true, capture: true });
+  window.addEventListener('touchend', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('all-fingers-up'); try { clearLobbyLookTouches(); } catch (err) {} } }, { passive: true, capture: true });
+  window.addEventListener('touchcancel', (e) => { if (!e.touches || e.touches.length === 0) { livePointers.clear(); releaseStick('touch-cancel'); try { clearLobbyLookTouches(); } catch (err) {} } }, { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) try { resetTouchInput('hidden'); } catch (err) {} });
   window.addEventListener('blur', () => { try { resetTouchInput('blur'); } catch (err) {} });
 
@@ -37320,21 +37491,28 @@ function bindInput() {
   function resetTouchInput(why) {
     try { touchMap.clear(); } catch (e) {}
     try { holdLook.clear(); } catch (e) {}
+    lobbyPinch = null;   /* v7.47 — 화면 전환·모달·일시정지에서 핀치 상태도 함께 버린다 */
     releaseStick(why || 'reset');
     try { G.input.fire = false; G.input.jump = false; G.input.slide = false; G.input.f = 0; G.input.b = 0; G.input.l = 0; G.input.r = 0; } catch (e) {}
     try { lobbyInput.jump = false; } catch (e) {}
     return true;
   }
   window.__resetTouchInput36 = resetTouchInput;
-  window.__touchState36 = () => ({
-    stick: stick ? { id: stick.id, x: Math.round(stick.x), y: Math.round(stick.y) } : null,
-    touches: touchMap.size, live: livePointers.size,
-    joy: [+(G.input.joyX || 0).toFixed(2), +(G.input.joyZ || 0).toFixed(2)],
-    lobbyJoy: [+(lobbyInput.joyX || 0).toFixed(2), +(lobbyInput.joyZ || 0).toFixed(2)],
-    knob: stickBase.classList.contains('on'), why: STICKDBG.why,
-    phase: G.phase, cut: !!(G.cut && G.cut.active), wswap: !!WSWAP.open,
-    touchUI: $('#touchUI') ? getComputedStyle($('#touchUI')).visibility : null
-  });
+  window.__touchState36 = () => {
+    let looks = 0;
+    touchMap.forEach((t) => { if (t && t.kind === 'look' && t.lobby) looks++; });
+    return {
+      stick: stick ? { id: stick.id, x: Math.round(stick.x), y: Math.round(stick.y) } : null,
+      touches: touchMap.size, looks: looks, live: livePointers.size,
+      zoom: +lobbyCamZoom.toFixed(3),
+      pinch: lobbyPinch ? { active: !!lobbyPinch.active, ids: lobbyPinch.ids.slice(), d0: +lobbyPinch.d0.toFixed(1), dRef: +(lobbyPinch.dRef || 0).toFixed(1), zRef: +(lobbyPinch.zRef || 0).toFixed(3), why: lobbyPinch.why || '' } : null,
+      joy: [+(G.input.joyX || 0).toFixed(2), +(G.input.joyZ || 0).toFixed(2)],
+      lobbyJoy: [+(lobbyInput.joyX || 0).toFixed(2), +(lobbyInput.joyZ || 0).toFixed(2)],
+      knob: stickBase.classList.contains('on'), why: STICKDBG.why,
+      phase: G.phase, cut: !!(G.cut && G.cut.active), wswap: !!WSWAP.open,
+      touchUI: $('#touchUI') ? getComputedStyle($('#touchUI')).visibility : null
+    };
+  };
 
   const bindHold = (sel, on, off) => {
     const el = $(sel);
@@ -38638,7 +38816,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.46';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.47';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -38653,7 +38831,7 @@ const CG_ENV = (function () {
   } catch (e) {}
   return false;
 })();
-const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '' };
+const VER = { latest: '', timer: null, checkedAt: 0, failed: 0, dismissed: false, lastPhase: '', hold: false };
 function verParts(v) {
   return String(v == null ? '' : v).split(/[^0-9]+/).filter((s) => s !== '').map((n) => parseInt(n, 10) || 0);
 }
@@ -38677,15 +38855,22 @@ function renderVersionBanner() {
   if (tx) tx.textContent = I18N.L('새 버전(v' + VER.latest + ')이 나왔어요!', 'New version (v' + VER.latest + ') is out!');
   const go = $('#verGo');
   if (go) { const t = I18N.L('새로고침', 'Refresh'); if (go.textContent !== t) go.textContent = t; }
+  const lg = $('#verLog');
+  if (lg) { const t = I18N.L('업데이트 로그', 'Update log'); if (lg.textContent !== t) lg.textContent = t; lg.setAttribute('aria-label', t); }
+  const uver = $('#updMenuVer'); if (uver) uver.textContent = 'v' + GAME_VERSION;
   const x = $('#verX');
   if (x) { x.setAttribute('aria-label', I18N.L('닫기', 'Close')); x.setAttribute('title', I18N.L('닫기', 'Close')); }
   el.classList.toggle('show', versionBannerWanted());
 }
 async function checkForNewVersion(force) {
+  if (VER.hold && !force) return null;   /* v7.47 검증 훅: simulate 중에는 주기 점검이 덮어쓰지 않는다 */
   if (document.hidden && !force) return null;
   let js = null;
   try {
-    const r = await fetch(VERSION_JSON_URL + '?t=' + Date.now(), { cache: 'no-store', mode: 'cors' });
+    /* v7.47 — 항상 캐시를 건너뛴 새 version.json: no-store + 매번 다른 일회성 쿼리 */
+    const bust = 't=' + Date.now() + '&r=' + Math.random().toString(36).slice(2, 8);
+    const url = VERSION_JSON_URL + (VERSION_JSON_URL.indexOf('?') >= 0 ? '&' : '?') + bust;
+    const r = await fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit' });
     if (!r.ok) throw new Error('http ' + r.status);
     js = await r.json();
   } catch (e) {
@@ -38705,12 +38890,150 @@ function startVersionWatch() {
   clearInterval(VER.timer);
   VER.timer = setInterval(() => { try { checkForNewVersion(); } catch (e) {} }, 60000);
 }
+/* v7.47 — 새 버전 배너 '새로고침': location.reload() 는 브라우저·CDN 캐시(max-age=600)에 남은 옛 index.html 을
+   그대로 다시 받아 배너가 계속 뜰 수 있다. 주소에 일회성 _v 쿼리를 붙여 새 문서를 받아 오고,
+   임베드(itch.io·Game Jolt iframe)라면 먼저 바깥 페이지(또는 같은 출처 부모)를 새로고침한다. */
+function hardReloadUrl47() {
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('_v', String(Date.now()));
+    return u.toString();
+  } catch (e) { return location.href; }
+}
+function reloadFresh47() {
+  try {
+    if (window.parent && window.parent !== window) {
+      try { window.parent.location.reload(); return; } catch (e) {}
+    }
+  } catch (e) {}
+  try {
+    if (window.top && window.top !== window) {
+      const ref = document.referrer || '';
+      if (/^https?:\/\//i.test(ref)) { try { window.top.location.href = ref; return; } catch (e) {} }
+    }
+  } catch (e) {}
+  try { location.replace(hardReloadUrl47()); return; } catch (e) {}
+  try { location.reload(); } catch (e) {}
+}
 function bindVersionUI() {
   const go = $('#verGo');
-  if (go) go.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} location.reload(); });
+  if (go) go.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} reloadFresh47(); });
   const x = $('#verX');
   if (x) x.addEventListener('click', () => { VER.dismissed = true; try { Sound.ui(); } catch (e) {} renderVersionBanner(); });
+  const lg = $('#verLog');
+  if (lg) lg.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} openUpdateLog(); });
+  const ux = $('#updX'); if (ux) ux.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeUpdateLog(); });
+  const ud = $('#updDone'); if (ud) ud.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} closeUpdateLog(); });
+  const su = $('#setUpdateLog'); if (su) su.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} openUpdateLog(); });
+  const um = $('#updLogBtnMenu'); if (um) um.addEventListener('click', () => { try { Sound.ui(); } catch (e) {} openUpdateLog(); });
+  const uBack = $('#updateLog');
+  if (uBack) uBack.addEventListener('pointerdown', (e) => { if (e.target === uBack) { try { Sound.ui(); } catch (er) {} closeUpdateLog(); } });
+  window.addEventListener('spacefps:lang', () => { try { renderUpdateLog(); renderVersionBanner(); } catch (e) {} });
   startVersionWatch();
+}
+
+/* ============================================================
+   v7.47 — 업데이트 로그 (패치 노트) 모달
+   · 설정 · 대기실 메뉴 · 새 버전 배너에서 열린다. 한국어/English 모두 지원.
+   ============================================================ */
+const UPDATE_LOG = [
+  { v: '7.47', date: '2026-12-19', tag: 'NEW',
+    ko: { t: '대기실 핀치 줌 · 업데이트 로그 · 새 버전 배너 수정', b: [
+      '대기실 3인칭 카메라 줌 추가 — 폰은 두 손가락 오므리기/벌리기(핀치), PC는 마우스 휠로 가까이·멀리',
+      '조이스틱으로 이동하면서 오른손 한 손가락은 시야 회전, 두 손가락은 핀치 줌 — 살짝 스치는 손가락에 반응하지 않게 데드존(18px)과 조이스틱 손가락 분리 적용',
+      '1인칭 연습장 · 열린 모달 · 전투 중에는 대기실 줌이 작동하지 않음',
+      '업데이트 로그 창 추가 (한국어 / English) — 설정, 대기실 메뉴, 새 버전 배너에서 열기',
+      '새 버전 배너가 새로고침 후에도 계속 뜨던 문제 수정 — 실행 중인 버전보다 실제로 높을 때만 표시하고, 새로고침은 캐시를 건너뛰어 최신 파일을 불러옴'
+    ] },
+    en: { t: 'Lobby pinch zoom · Update log · version banner fix', b: [
+      'Third-person lobby camera zoom — pinch with two fingers on touch, mouse wheel on PC',
+      'While moving with the joystick: one finger rotates the view, two fingers pinch-zoom — an 18px deadzone and joystick finger separation keep them from mixing',
+      'Zoom stays off in the first-person training room, open modals and matches',
+      'New Update Log window (Korean / English) — open it from Settings, the lobby menu or the new-version banner',
+      'Fixed the new-version banner staying up after Refresh — it shows only when the server version is truly newer than the running build, and Refresh bypasses caches'
+    ] } },
+  { v: '7.46', date: '2026-12-17',
+    ko: { t: '순위표 전체 순위 페이지 넘기기', b: [
+      '순위표에서 이전/다음 버튼과 번호 버튼으로 전체 순위를 페이지별로 넘겨 보기',
+      '한 페이지에 10 · 20 · 50명 선택, 총 인원과 쪽수 표시, 내 순위는 어느 페이지에서나 위에 고정',
+      '탭을 바꾸면 1페이지부터 시작하고, 빠르게 넘겨도 늦게 온 옛 응답은 무시'
+    ] },
+    en: { t: 'Leaderboard pages through the whole ranking', b: [
+      'Page through the full leaderboard with Prev/Next and numbered page buttons',
+      'Pick 10, 20 or 50 players per page, with total players and page count; your own rank stays pinned on every page',
+      'Switching tabs resets to page 1, and late responses are ignored when paging quickly'
+    ] } },
+  { v: '7.45', date: '2026-12-17',
+    ko: { t: '투명벽 · 충돌 정리, 순위표 한돌 탭', b: [
+      '상자와 기둥 위 2.1m 투명 벽 제거 — 올라설 수 없는 윗면은 그냥 밟을 수 없게 처리',
+      '쓰러진 연습 더미 · 회전한 벤치와 소파 · 트로피 진열장 · 무기 거치대 · 쌓인 상자의 충돌을 실제 모습에 맞게',
+      '저사양 · 화질 변경으로 숨겨진 장식이 남기던 충돌 제거',
+      '순위표의 훈련 탭이 "한돌(Limit Break)" 탭으로 — 한계돌파 단계 순, 훈련 수치로 동률 정리'
+    ] },
+    en: { t: 'Invisible walls and collision cleanup, Limit Break tab', b: [
+      'Removed the 2.1m invisible boxes above crates and pillars — tops you cannot stand on are simply unstandable',
+      'Fallen training dummies, rotated benches and sofas, trophy cases, weapon stands and stacked crates now collide as they actually look',
+      'Hidden scenery (low spec or lower quality) no longer leaves collision behind',
+      'The leaderboard training tab becomes 한돌 (Limit Break), ranked by limit break steps with training as the tiebreak'
+    ] } },
+  { v: '7.44', date: '2026-12-16',
+    ko: { t: '트로피 · 한계돌파 · 커뮤니티 게시판', b: [
+      '순위표 항목에 트로피 아이콘 표시',
+      '훈련 Lv.10 이후 한계돌파(Limit Break) — 상한 없이 다시 강화, 비용은 오를수록 증가',
+      '대기실 칩과 순위표에 한계돌파 단계 배지 표시',
+      '게임 안에 커뮤니티 게시판 추가 — 질문 · 공략 · 자유 게시판, 글과 댓글, 한국어 / English, 서버 저장'
+    ] },
+    en: { t: 'Trophies · Limit Break · Community board', b: [
+      'Trophy icons on leaderboard entries',
+      'Limit Break after training Lv.10 — keep upgrading with no cap and rising coin/shard costs',
+      'Limit break step badges on the lobby chip and the leaderboard',
+      'Community board inside the game — Q&A, guides and free boards with posts, replies, KO/EN labels and server storage'
+    ] } }
+];
+const UPDLOG = { open: false };
+function renderUpdateLog() {
+  const box = document.querySelector('#updBody');
+  if (!box) return;
+  const ko = I18N.lang === 'ko';
+  const L = (a, b) => (ko ? a : b);
+  let html = '';
+  for (let i = 0; i < UPDATE_LOG.length; i++) {
+    const e = UPDATE_LOG[i], loc = ko ? e.ko : e.en;
+    html += '<div class="updCard' + (e.tag === 'NEW' ? ' latest' : '') + '">';
+    html += '<div class="updTop"><span class="updV">v' + e.v + '</span>';
+    if (e.tag === 'NEW') html += '<span class="updTag">NEW</span>';
+    html += '<span class="updDate">' + e.date + '</span></div>';
+    html += '<div class="updT">' + loc.t + '</div><ul class="updB">';
+    for (let k = 0; k < loc.b.length; k++) html += '<li>' + loc.b[k] + '</li>';
+    html += '</ul></div>';
+  }
+  box.innerHTML = html;
+  const title = document.querySelector('#updTitle'); if (title) title.textContent = L('업데이트 로그', 'Update log');
+  const ver = document.querySelector('#updVer'); if (ver) ver.textContent = 'v' + GAME_VERSION;
+  const x = document.querySelector('#updX');
+  if (x) { x.setAttribute('aria-label', L('닫기', 'Close')); x.setAttribute('title', L('닫기', 'Close')); }
+  const note = document.querySelector('#updNote'); if (note) note.textContent = L('지금 실행 중인 버전', 'Currently running');
+  const done = document.querySelector('#updDone'); if (done) done.textContent = L('닫기', 'Close');
+}
+function openUpdateLog() {
+  const el = document.querySelector('#updateLog');
+  if (!el) return false;
+  try { resetTouch36('update-log'); } catch (e) {}
+  UPDLOG.open = true;
+  renderUpdateLog();
+  el.classList.remove('hidden');
+  try { Sound.ui(); } catch (e) {}
+  try {
+    const body = document.querySelector('#updBody');
+    if (body) body.scrollTop = 0;
+  } catch (e) {}
+  return true;
+}
+function closeUpdateLog() {
+  const el = document.querySelector('#updateLog');
+  UPDLOG.open = false;
+  if (el) el.classList.add('hidden');
+  return true;
 }
 
 /* ---------------- WORLD ANIMATION ---------------- */
@@ -40249,7 +40572,7 @@ function boot() {
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
 window.__fps = {
-  version: '7.46',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.47',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -41304,14 +41627,19 @@ window.__fps = {
       err: window.__patErr25 || ''
     };
   },
-  /* v7.29 — 읽기 전용: 대기실 카메라는 고정 거리(배율 1.4)이고 줌 조작은 없다. */
-  lobbyZoom26() {
+  /* v7.47 — 대기실 카메라 줌(배율 0.5~2.0, 1 = 기본). 값 없이 부르면 상태, 값을 주면 배율 설정. */
+  lobbyZoom26(v) {
+    if (v !== undefined) setLobbyZoom(v);
     const p = lobbyPlayer;
+    const ts = (typeof window.__touchState36 === 'function') ? window.__touchState36() : null;
     return {
-      zoom: LOBBY_CAM_DIST,
+      zoom: +lobbyCamZoom.toFixed(3), min: LOBBY_ZOOM.min, max: LOBBY_ZOOM.max, base: LOBBY_CAM_DIST,
       dist: +(lobbyCamera.position.distanceTo(new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z))).toFixed(2),
       phase: G.phase, scale: window.visualViewport ? +window.visualViewport.scale.toFixed(2) : null,
-      yaw: +lobbyCamYaw.toFixed(3), pitch: +lobbyCamPitch.toFixed(3), zoomable: false,
+      yaw: +lobbyCamYaw.toFixed(3), pitch: +lobbyCamPitch.toFixed(3), zoomable: true,
+      allowed: lobbyZoomAllowed(), deadzone: LOBBY_PINCH_DEADZONE,
+      pinch: lobbyPinch ? { active: !!lobbyPinch.active, ids: lobbyPinch.ids.slice(), d0: +lobbyPinch.d0.toFixed(1), dRef: +(lobbyPinch.dRef || 0).toFixed(1), zRef: +(lobbyPinch.zRef || 0).toFixed(3) } : null,
+      looks: ts ? ts.looks : null, stickId: ts && ts.stick ? ts.stick.id : null,
       fov: +lobbyCamera.fov.toFixed(1),
       cam: [+lobbyCamera.position.x.toFixed(2), +lobbyCamera.position.y.toFixed(2), +lobbyCamera.position.z.toFixed(2)]
     };
@@ -43821,9 +44149,44 @@ window.__fps = {
         url: VERSION_JSON_URL
       };
     },
-    simulate(v) { VER.latest = v || '99.0'; VER.checkedAt = Date.now(); renderVersionBanner(); return this.state(); },
-    reset() { VER.latest = ''; VER.dismissed = false; renderVersionBanner(); return this.state(); },
+    simulate(v) { VER.hold = true; VER.latest = v || '99.0'; VER.checkedAt = Date.now(); renderVersionBanner(); return this.state(); },
+    reset() { VER.hold = false; VER.latest = ''; VER.dismissed = false; renderVersionBanner(); return this.state(); },
     check() { return checkForNewVersion(true); }
+  },
+  /* ---- v7.47 검증용: 업데이트 로그 · 새 버전 배너 새로고침 ---- */
+  v747: {
+    updateLogOpen() { return openUpdateLog(); },
+    updateLogClose() { return closeUpdateLog(); },
+    updateLogState() {
+      const el = document.querySelector('#updateLog');
+      const body = document.querySelector('#updBody');
+      const box = document.querySelector('.updBox');
+      let geo = null;
+      try {
+        const br = box.getBoundingClientRect();
+        geo = { box: [br.left, br.top, br.right, br.bottom].map((v) => +v.toFixed(1)), vw: window.innerWidth, vh: window.innerHeight,
+          scrollH: body.scrollHeight, clientH: body.clientHeight, overflowX: body.scrollWidth > body.clientWidth + 1,
+          btns: Array.from(document.querySelectorAll('#updX, #updDone')).map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => +v.toFixed(1)); }) };
+      } catch (e) {}
+      return { open: UPDLOG.open, shown: !!(el && !el.classList.contains('hidden')),
+        title: (document.querySelector('#updTitle') || {}).textContent || '',
+        ver: (document.querySelector('#updVer') || {}).textContent || '',
+        cards: body ? body.querySelectorAll('.updCard').length : 0,
+        versions: body ? Array.from(body.querySelectorAll('.updV')).map((e) => e.textContent) : [],
+        latest: body && body.querySelector('.updCard.latest .updV') ? body.querySelector('.updCard.latest .updV').textContent : '',
+        tag: body && body.querySelector('.updTag') ? body.querySelector('.updTag').textContent : '',
+        text: body ? body.textContent.replace(/\s+/g, ' ').trim() : '',
+        items: body ? Array.from(body.querySelectorAll('.updB li')).map((e) => e.textContent) : [],
+        note: (document.querySelector('#updNote') || {}).textContent || '',
+        done: (document.querySelector('#updDone') || {}).textContent || '',
+        bannerLog: (document.querySelector('#verLog') || {}).textContent || '',
+        geo: geo };
+    },
+    bannerState() { return window.__fps.versionCheck.state(); },
+    bannerSimulate(v) { return window.__fps.versionCheck.simulate(v); },
+    bannerReset() { return window.__fps.versionCheck.reset(); },
+    bannerCheck() { return window.__fps.versionCheck.check(); },
+    hardReloadUrl() { return hardReloadUrl47(); }
   }
 };
 window.__G = G;
