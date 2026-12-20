@@ -164,8 +164,13 @@ test('e2e 친구 방: 코드 생성 → 2명 입장(1/4→2/4) → 준비 → �
   assert.equal(startA.by, 'host');
   assert.ok(startA.startAt - startA.serverTime > 400 && startA.startAt - startA.serverTime <= 650);
 
-  // 카운트다운이 끝나면 playing
-  await sleep(750);
+  // 카운트다운이 끝나면 서버 Alarm 이 자동으로 room(state:playing) 을 보낸다
+  const roomPlaying = await a.next((m) => m.t === 'room' && m.state === 'playing', 2500);
+  assert.equal(roomPlaying.count, 2);
+  assert.equal(roomPlaying.label, '2/4');
+  assert.equal(roomPlaying.mode, 'coop');
+  assert.equal(roomPlaying.stage, 3);
+  assert.ok(roomPlaying.serverTime >= startA.startAt - 50, 'startAt 이후에 playing 이 된다');
   const st2 = await (await fetch(`${BASE}/rooms/${code}`)).json();
   assert.equal(st2.state, 'playing');
   assert.equal(st2.count, 2);

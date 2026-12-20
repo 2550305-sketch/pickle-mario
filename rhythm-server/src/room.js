@@ -170,8 +170,8 @@ export class RhythmRoom {
     const rawCode = url.searchParams.get('code') || url.searchParams.get('room') || '';
     const codeParam = sanitizeCode(rawCode);
     const createFlag = url.searchParams.get('create') === '1' || url.searchParams.get('action') === 'create' || /^new$/i.test(rawCode);
-    const existing = this.players();
     let m = await this.meta();
+    const existing = this.players();
 
     if (createFlag) {
       // 친구 방 만들기: 빈 방이어야 하고, mode/stage/playMode 를 정해 새 meta 를 씁니다.
@@ -221,8 +221,10 @@ export class RhythmRoom {
       await this.saveMeta(m);
     }
 
+    // 저장소를 기다리는 사이 다른 입장이 있었을 수 있어 최신 접속자로 다시 셉니다.
+    const current = this.players();
     const capacity = m.autoStart && m.autoStartCount > 0 ? Math.min(MAX_PLAYERS, m.autoStartCount) : MAX_PLAYERS;
-    if (existing.length >= capacity) {
+    if (current.length >= capacity) {
       return jsonResponse({
         ok: false, error: 'room_full', code: m.code, max: capacity,
         message: `방이 가득 찼어요 (${capacity}명).`
@@ -235,7 +237,7 @@ export class RhythmRoom {
     this.ctx.acceptWebSocket(server);
 
     const player = {
-      id: this.nextId(existing),
+      id: this.nextId(current),
       name: sanitizeName(url.searchParams.get('nick')),
       ready: false,
       joinedAt: Date.now(),
