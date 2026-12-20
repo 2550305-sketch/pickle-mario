@@ -62,7 +62,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;outline:none
   box-shadow:0 6px 0 #b97300, 0 12px 20px rgba(0,0,0,.35); transition:transform .06s, box-shadow .06s; letter-spacing:.01em;}
 .big-btn:active{transform:translateY(4px); box-shadow:0 2px 0 #b97300, 0 5px 10px rgba(0,0,0,.3);}
 #btnStart{margin-top:clamp(10px,2.4vh,24px);}
-.hint{margin-top:clamp(6px,1.6vh,14px); color:#c7d2ff; font-weight:700; font-size:clamp(11px,1.7vh,14px); opacity:.92;}
+.hint{margin-top:clamp(6px,1.6vh,14px); color:#fff; font-weight:800; font-size:clamp(11px,1.7vh,14px); display:inline-block;
+  background:rgba(22,27,58,.62); border:1.5px solid rgba(255,255,255,.22); border-radius:999px; padding:4px 14px;}
 .mid-btn{background:#fff; color:#1c2350; font-weight:900; font-size:clamp(14px,2.1vh,18px); padding:10px 22px; border-radius:999px;
   box-shadow:0 4px 0 #9aa5d6, 0 8px 14px rgba(0,0,0,.22); transition:transform .06s, box-shadow .06s;}
 .mid-btn:active{transform:translateY(3px); box-shadow:0 1px 0 #9aa5d6;}
@@ -193,7 +194,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;outline:none
 }
 
 /* ============================================================
-   v2 — 카툰 일러스트 스킨 (프리로더 · 캐릭터 썸네일 · 카드 배경)
+   v3 — 심플 플랫 카툰 일러스트 스킨 (프리로더 · 캐릭터 썸네일 · 카드 배경)
    ============================================================ */
 .load-screen{z-index:60; background:radial-gradient(circle at 50% 32%, #3b2a86 0%, #1a2260 55%, #0f1230 100%);
   transition:opacity .38s ease;}
@@ -244,12 +245,12 @@ img.rs-emoji{width:clamp(48px,7.4vh,66px); height:clamp(48px,7.4vh,66px); object
 <canvas id="cv"></canvas>
 <div id="probe"></div>
 
-<!-- ================= LOADING (v2 카툰 일러스트 프리로더) ================= -->
+<!-- ================= LOADING (v3 심플 카툰 일러스트 프리로더) ================= -->
 <div id="scrLoad" class="screen overlay load-screen">
   <div class="load-box">
-    <div class="load-title">리듬 히어로즈 <span>v2</span></div>
+    <div class="load-title">리듬 히어로즈 <span>v3</span></div>
     <div class="load-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♬</i></div>
-    <div class="load-sub">🎨 카툰 일러스트를 불러오는 중…</div>
+    <div class="load-sub">🎨 심플 카툰 일러스트를 불러오는 중…</div>
     <div class="load-bar"><div id="loadFill" class="load-fill"></div></div>
     <div id="loadPct" class="load-pct">0%</div>
   </div>
@@ -258,7 +259,7 @@ img.rs-emoji{width:clamp(48px,7.4vh,66px); height:clamp(48px,7.4vh,66px); object
 <!-- ================= TITLE ================= -->
 <div id="scrTitle" class="screen">
   <div class="title-box">
-    <div class="tag">🥁 선우의 3번째 웹 게임 · 🎨 카툰 v2</div>
+    <div class="tag">🥁 선우의 3번째 웹 게임 · 🎨 심플 카툰 v3</div>
     <h1 class="logo" aria-label="리듬 히어로즈">
       <span style="--c:#ff6b6b;--r:-5deg">리</span><span style="--c:#ffa94d;--r:4deg">듬</span>
       <span class="gap"></span>
@@ -1376,12 +1377,11 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
       const st = G.st, b = G.beat, real = G.isReal;
       if (real && !st.egg1 && b >= 40) {
         st.egg1 = true; st.stole = true; st.dog = { t0: t }; G.eggSeen = true;
-        showBanner('🐶 강아지 난입!!', '배추를 훔쳐 간다!!', 2.3);
         SFX.whoosh(Audio.ctx.currentTime, 0.4, 1.2); SFX.boing(Audio.ctx.currentTime + 0.15, 0.8);
         G.eggLog.push('강아지 난입');
       }
       if (real && !st.egg2 && b >= 64) {
-        st.egg2 = true; showBanner('🎆 불꽃놀이 축제!!', '밤 촛불 마당 → 축제 개막!', 2.3);
+        st.egg2 = true;
         G.eggLog.push('불꽃놀이 축제');
       }
       const tgtN = real && b >= 40 ? 1 : 0, tgtF = real && b >= 64 ? 1 : 0;
@@ -1868,8 +1868,8 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
 
     frame(G, dt, t) {
       const st = G.st, b = G.beat, real = G.isReal;
-      if (real && !st.egg1 && b >= DARK_BEAT) { st.egg1 = true; G.eggSeen = true; showBanner('⚡ 정전!!', '경기장 불이 모두 꺼졌다!', 1.5); G.eggLog.push('정전'); }
-      if (real && !st.egg2 && b >= NEON_BEAT) { st.egg2 = true; showBanner('🌃 네온 야간 경기!!', '수박·물풍선이 날아온다!', 2.3); G.eggLog.push('네온 야간 경기 + 수박·물풍선'); }
+      if (real && !st.egg1 && b >= DARK_BEAT) { st.egg1 = true; G.eggSeen = true; G.eggLog.push('정전'); }
+      if (real && !st.egg2 && b >= NEON_BEAT) { st.egg2 = true; G.eggLog.push('네온 야간 경기 + 수박·물풍선'); }
       const tDark = (real && b >= DARK_BEAT && b < NEON_BEAT) ? 1 : 0;
       const tNeon = (real && b >= NEON_BEAT) ? 1 : 0;
       st.dark += (tDark - st.dark) * clamp(dt * 9, 0, 1);
@@ -2096,7 +2096,6 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
       if (dark > 0.02) {
         const fl = st.egg1 && b < NEON_BEAT ? (hash(Math.floor(t * 24)) > 0.82 ? 0.45 : 0) : 0;
         c.fillStyle = `rgba(4,4,18,${clamp(dark * 0.82 - fl, 0, 1)})`; c.fillRect(0, 0, W, H);
-        if (st.egg1 && b < NEON_BEAT) { txt(c, '⚡ 정전 ⚡', W / 2, S.Y(0.46), Math.min(W * 0.11, 60 * u + 20), Math.floor(t * 12) % 2 ? '#ffd43b' : '#ffffff', { outline: '#161b3a', outlineW: 8, alpha: 0.9 * clamp(1 - (b - DARK_BEAT) / 3, 0.2, 1) }); }
       }
       /* hit flash */
       if (st.flash > 0.02) { c.fillStyle = `rgba(255,255,255,${st.flash * 0.45})`; c.fillRect(0, 0, W, H); }
@@ -2355,8 +2354,8 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
 
     frame(G, dt, t) {
       const st = G.st, b = G.beat, real = G.isReal;
-      if (real && !st.egg1 && b >= SPACE_BEAT) { st.egg1 = true; G.eggSeen = true; showBanner('🚀 우주 캣타워 왕국으로 변신!!', '중력 따윈 잊어라! 냥냥 우주 대모험!', 2.4); G.eggLog.push('우주 캣타워 왕국 변신'); SFX.whoosh(Audio.ctx.currentTime + 0.02, 0.5, 1.2); }
-      if (real && !st.egg2 && b >= FEINT_BEAT) { st.egg2 = true; showBanner('🐱 뚱냥이 2연타 페인트 발동!!', '뿅-뿅! 두 번 온다! 침착하게 피해!', 2.2); G.eggLog.push('뚱냥이 2연타 페인트'); }
+      if (real && !st.egg1 && b >= SPACE_BEAT) { st.egg1 = true; G.eggSeen = true; G.eggLog.push('우주 캣타워 왕국 변신'); SFX.whoosh(Audio.ctx.currentTime + 0.02, 0.5, 1.2); }
+      if (real && !st.egg2 && b >= FEINT_BEAT) { st.egg2 = true; G.eggLog.push('뚱냥이 2연타 페인트'); }
       const tgt = real && b >= SPACE_BEAT ? 1 : 0;
       st.space += (tgt - st.space) * clamp(dt * 3.2, 0, 1);
       /* mallet impact fires on the exact beat of each cue */
@@ -2808,9 +2807,9 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
 
     frame(G, dt, t) {
       const st = G.st, b = G.beat, real = G.isReal;
-      if (real && !st.egg1 && b >= DARK_BEAT) { st.egg1 = true; G.eggSeen = true; showBanner('⚡ 삐-잉! 정전!!', '콘서트홀 불이 모두 꺼졌다!', 1.5); G.eggLog.push('정전'); }
-      if (real && !st.egg2 && b >= NEON_BEAT) { st.egg2 = true; showBanner('🌈 네온 콘서트홀!!', '레이저 쇼가 시작된다!', 2.0); G.eggLog.push('네온 콘서트홀'); }
-      if (real && !st.egg3 && b >= SOLO_BEAT) { st.egg3 = true; showBanner('🎶 플루트·드럼 솔로 난입!!', '폭주하는 솔로를 받아쳐라!', 2.2); G.eggLog.push('플루트·드럼 솔로 난입'); }
+      if (real && !st.egg1 && b >= DARK_BEAT) { st.egg1 = true; G.eggSeen = true; G.eggLog.push('정전'); }
+      if (real && !st.egg2 && b >= NEON_BEAT) { st.egg2 = true; G.eggLog.push('네온 콘서트홀'); }
+      if (real && !st.egg3 && b >= SOLO_BEAT) { st.egg3 = true; G.eggLog.push('플루트·드럼 솔로 난입'); }
       const tD = (real && b >= DARK_BEAT && b < NEON_BEAT) ? 1 : 0, tN = (real && b >= NEON_BEAT) ? 1 : 0;
       st.dark += (tD - st.dark) * clamp(dt * 9, 0, 1);
       st.neon += (tN - st.neon) * clamp(dt * 5, 0, 1);
@@ -2974,7 +2973,6 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
       if (dark > 0.02) {
         const fl = st.egg1 && b < NEON_BEAT ? (hash(Math.floor(t * 24)) > 0.84 ? 0.4 : 0) : 0;
         c.fillStyle = `rgba(4,4,18,${clamp(dark * 0.84 - fl, 0, 1)})`; c.fillRect(0, 0, W, H);
-        if (st.egg1 && b < NEON_BEAT) { c.save(); c.globalAlpha = clamp(1 - (b - DARK_BEAT) / 3, 0.25, 1); glow(c, podX, podTop - 180 * u, 120 * u, '#ffe066', 0.5); /* owl eyes glow */ fillCircle(c, podX - 22 * u, podTop - 170 * u, 12 * u, '#ffe066'); fillCircle(c, podX + 22 * u, podTop - 170 * u, 12 * u, '#ffe066'); c.restore(); txt(c, '⚡ 삐-잉! 정전 ⚡', W / 2, S.Y(0.24), Math.min(W * 0.1, 54 * u + 18), Math.floor(t * 12) % 2 ? '#ffd43b' : '#ffffff', { outline: '#161b3a', outlineW: 8 }); }
       }
     },
 
@@ -3176,8 +3174,8 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
 
     frame(G, dt, t) {
       const st = G.st, b = G.beat, real = G.isReal;
-      if (real && !st.egg1 && b >= SIREN_BEAT) { st.egg1 = true; G.eggSeen = true; showBanner('🚨 비상 사이렌!!', '격납고 문이 열린다! 우주선 격납고로 변신!', 2.5); G.eggLog.push('비상 사이렌 → 우주선 격납고'); }
-      if (real && !st.egg2 && b >= PICKLE_BEAT) { st.egg2 = true; st.pickleT = t; showBanner('🥒 초록 ㅍ 피클 로봇 깜짝 등장!!', '삐빅- 안녕! 나는 피클 로봇!', 2.5); G.eggLog.push('초록 ㅍ 피클 로봇'); SFX.pop(Audio.ctx.currentTime + 0.02, 800); }
+      if (real && !st.egg1 && b >= SIREN_BEAT) { st.egg1 = true; G.eggSeen = true; G.eggLog.push('비상 사이렌 → 우주선 격납고'); }
+      if (real && !st.egg2 && b >= PICKLE_BEAT) { st.egg2 = true; st.pickleT = t; G.eggLog.push('초록 ㅍ 피클 로봇'); SFX.pop(Audio.ctx.currentTime + 0.02, 800); }
       const tgt = real && b >= SIREN_BEAT ? 1 : 0;
       st.hangar += (tgt - st.hangar) * clamp(dt * 3.0, 0, 1);
       /* current robot switch: stay on the finished robot until the next robot's head approach is close */
@@ -3557,13 +3555,11 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
         if (!st.dispatched[i] && b >= sec.start) {
           st.dispatched[i] = true;
           st.trans = { t0: t, sec: i };
-          showBanner(sec.label, sec.sub, 1.75);
         }
       });
       if (st.trans && t - st.trans.t0 > 0.75) st.trans = null;
       if (real && !st.egg1 && b >= FINISH_BEAT) {
         st.egg1 = true; G.eggSeen = true;
-        showBanner('💥 히어로 합체 필살기!!', '다섯 히어로의 무지개 빔!!', 2.2);
         G.eggLog.push('히어로 합체 필살기');
         const c = Audio.ctx ? Audio.ctx.currentTime : 0; SFX.boom(c + 0.02, 1.0);
       }
@@ -3677,7 +3673,7 @@ function fireworkSpark(c, x, y, r, col, k, seed) {
           /* white flash */
           c.globalAlpha = a * 0.5; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
           c.restore();
-          if (tk < 0.55) comicText(c, '출동!!', S.X(0.5), S.Y(0.34), Math.min(W * 0.15, 92 * u + 40), cur.fg, { k: clamp(tk / 0.2, 0, 1), outline: '#161b3a', outlineW: 12, rot: -0.06, alpha: clamp((0.55 - tk) * 3, 0, 1) });
+          /* v3: 이스터에그·전환 안내 텍스트 배너 없음 — 배경·캐릭터 변화만으로 알린다 */
         }
       }
       /* hero suit sparkle floating */
@@ -3752,7 +3748,7 @@ function buildSelect() {
     const card = document.createElement('div');
     card.className = 'stage-card' + (id === 6 ? ' final' : '');
     card.style.setProperty('--c1', m.colors[0]); card.style.setProperty('--c2', m.colors[1]);
-    /* v2: 카툰 일러스트 배경 썸네일 */
+    /* v3: 심플 카툰 일러스트 배경 썸네일 */
     card.style.backgroundImage = `linear-gradient(180deg, rgba(12,16,40,.18) 0%, rgba(12,16,40,.72) 58%, rgba(12,16,40,.88) 100%), url("assets/bg_st${id}.webp")`;
     card.innerHTML = `
       <div class="sc-top"><span class="sc-emoji">${m.emoji}</span><span class="sc-num">${id === 6 ? 'FINAL' : 'STAGE ' + id}</span><span class="sc-egg ${r && r.egg ? 'on' : ''}">🥚 ${r && r.egg ? '목격!' : '비밀'}</span></div>
@@ -4251,7 +4247,7 @@ window.__rhythm = {
 
 'use strict';
 /* ============================================================
-   리듬 히어로즈 v2 — 카툰 일러스트 에셋 레이어
+   리듬 히어로즈 v3 — 심플 플랫 카툰 일러스트 에셋 레이어
    (배경/캐릭터 WebP 스프라이트 프리로드 + 이미지 기반 렌더링)
    ============================================================ */
 
@@ -4444,21 +4440,15 @@ drawAttract = function (c, clock) {
     c.fillStyle = linGrad(c, 0, 0, 0, H, [[0, '#1a2260'], [0.5, '#3b2a86'], [1, '#7a2f86']]);
     c.fillRect(0, 0, W, H);
   }
-  /* 반짝이 보케 */
-  for (let i = 0; i < 7; i++) {
-    const x = ((hash(i * 4.7) + clock * 0.012 * (0.5 + hash(i * 2.1))) % 1.1) * W;
-    const y = H * (0.16 + hash(i * 9.3) * 0.6) + Math.sin(clock * 1.3 + i) * 10 * u;
-    glow(c, x, y, (16 + hash(i) * 18) * u, i % 2 ? '#ffe066' : '#ff7ac8', 0.35 + 0.2 * Math.sin(clock * 2 + i));
-  }
-  /* 떠다니는 음표 */
-  for (let i = 0; i < 8; i++) {
-    const x = ((hash(i * 3.3) + clock * 0.02 * (0.5 + hash(i))) % 1.12) * W;
-    const y = H * (0.12 + hash(i * 7.1) * 0.62) + Math.sin(clock * 1.5 + i) * 14 * u;
-    const s = (14 + hash(i * 5.7) * 14) * u;
-    const cols = ['#ffd43b', '#ff7ac8', '#69db7c', '#4dabf7', '#ff9f43'];
-    c.save(); c.globalAlpha = 0.62;
-    if (i % 2) noteGlyph(c, x, y, s, cols[i % 5], Math.sin(clock + i) * 0.25);
-    else noteGlyph2(c, x, y, s, cols[i % 5], Math.sin(clock + i) * 0.2);
+  /* v3: 심플한 배경 위에는 글로우·반짝이를 얹지 않고, 떠다니는 음표 3개만 은은하게 */
+  for (let i = 0; i < 3; i++) {
+    const x = ((hash(i * 3.3) + clock * 0.012 * (0.5 + hash(i + 4))) % 1.12) * W;
+    const y = H * (0.16 + hash(i * 7.1) * 0.46) + Math.sin(clock * 1.5 + i) * 10 * u;
+    const s = (13 + hash(i * 5.7) * 10) * u;
+    const cols = ['#ffd43b', '#ff7ac8', '#69db7c'];
+    c.save(); c.globalAlpha = 0.34;
+    if (i % 2) noteGlyph(c, x, y, s, cols[i % 3], Math.sin(clock + i) * 0.2);
+    else noteGlyph2(c, x, y, s, cols[i % 3], Math.sin(clock + i) * 0.16);
     c.restore();
   }
   /* 아래쪽 히어로 퍼레이드 (일러스트 스프라이트) */
@@ -4779,23 +4769,17 @@ STAGES[5].draw = function (c, S, G) {
     }
     v2Sprite(c, name, bx, by, h, p);
   }
-  /* 초록 ㅍ 피클 로봇 깜짝 등장 */
+  /* 초록 ㅍ 피클 로봇 — v3: 배너·말풍선 없이 왼쪽에서 조용히 슥 등장해 손을 흔든다 */
   if (G.isReal && st.egg2) {
-    const pkIn = clamp((t - (st.pickleT === undefined ? t : st.pickleT)) / 0.45, 0, 1);
-    const sc = 0.6 + 0.4 * easeBack(pkIn);
-    const h2 = v2FitH(S, 'st5_picklebot', S.portrait ? 0.40 : 0.20, S.portrait ? 0.24 : 0.44) * sc;
-    const px = S.X(0.125), py = S.Y(0.965);
-    glow(c, px, py - h2 * 0.5, h2 * 0.72, '#4fd47a', 0.35);
-    v2Shadow(c, px, py + 2 * u, h2 * 0.64, 0.2);
-    v2Sprite(c, 'st5_picklebot', px, py, h2, { rot: Math.sin(t * 8) * 0.06, alpha: clamp(pkIn * 3, 0, 1) });
-    /* 말풍선 */
-    const fs = Math.max(11, Math.min(24, 22 * u));
-    const bw = fs * 6.4, bh = fs * 1.9;
-    const bxx = px + 34 * u, byy = py - h2 - 20 * u;
-    fillRR(c, bxx - bw / 2 + 3, byy - bh / 2 + 4, bw, bh, 14, 'rgba(0,0,0,.25)');
-    fillRR(c, bxx - bw / 2, byy - bh / 2, bw, bh, 14, '#ffffff', '#146b32', Math.max(2.5, fs * 0.16));
-    fillPoly(c, [[bxx - fs * 0.5, byy + bh / 2 - 2], [bxx - fs * 0.1, byy + bh / 2 + fs * 0.9], [bxx + fs * 0.35, byy + bh / 2 - 2]], '#ffffff');
-    txt(c, '삐빅! ㅍ!', bxx, byy + 1, fs, '#146b32');
+    const pkIn = clamp((t - (st.pickleT === undefined ? t : st.pickleT)) / 0.75, 0, 1);
+    const slide = easeOut(pkIn);
+    const h2 = v2FitH(S, 'st5_picklebot', S.portrait ? 0.40 : 0.20, S.portrait ? 0.24 : 0.44);
+    const px = lerp(-h2 * 0.55, S.X(0.125), slide);
+    const py = S.Y(0.965);
+    const waveRot = Math.sin(t * 5.2) * 0.075 * slide;
+    const hopY = Math.abs(Math.sin(t * 2.6)) * 5 * u * slide;
+    if (slide > 0.05) v2Shadow(c, px, py + 2 * u, h2 * 0.64, 0.2 * slide);
+    v2Sprite(c, 'st5_picklebot', px, py - hopY, h2, { rot: waveRot, alpha: slide });
   }
   /* 미스 경보 */
   if (p.pose === 'miss' && G.react) {
@@ -4875,7 +4859,6 @@ STAGES[6].draw = function (c, S, G) {
       }
       c.globalAlpha = a * 0.42; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
       c.restore();
-      if (tk < 0.55) comicText(c, '출동!!', S.X(0.5), S.Y(0.34), Math.min(W * 0.15, 92 * u + 40), cur.fg, { k: clamp(tk / 0.2, 0, 1), outline: '#161b3a', outlineW: 12, rot: -0.06, alpha: clamp((0.55 - tk) * 3, 0, 1) });
     }
   }
 };
@@ -5000,16 +4983,19 @@ drawLane = function (c) {
     const oc = document.createElement('canvas'); oc.width = im.naturalWidth; oc.height = im.naturalHeight;
     const octx = oc.getContext('2d'); octx.drawImage(im, 0, 0);
     const d = octx.getImageData(0, 0, oc.width, oc.height).data;
-    let opaque = 0, transparent = 0, whiteOpaque = 0;
+    let opaque = 0, transparent = 0, whiteOpaque = 0, bandOpaque = 0, bandTotal = 0;
     const total = oc.width * oc.height;
+    const cx0 = Math.floor(oc.width * 0.4), cx1 = Math.ceil(oc.width * 0.6);
     for (let i = 0; i < d.length; i += 4) {
       const a = d[i + 3];
+      const px = (i >> 2) % oc.width;
+      if (px >= cx0 && px < cx1) { bandTotal++; if (a > 200) bandOpaque++; }
       if (a > 250) { opaque++; if (d[i] > 244 && d[i + 1] > 244 && d[i + 2] > 244) whiteOpaque++; }
       else if (a < 8) transparent++;
     }
     const w = oc.width, h = oc.height;
     const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => d[(y * w + x) * 4 + 3]);
-    return { w, h, opaqueFrac: opaque / total, transparentFrac: transparent / total, whiteOpaqueFrac: whiteOpaque / total, corners, centerAlpha: d[(((h >> 1) * w) + (w >> 1)) * 4 + 3] };
+    return { w, h, opaqueFrac: opaque / total, transparentFrac: transparent / total, whiteOpaqueFrac: whiteOpaque / total, centerBandOpaqueFrac: bandOpaque / Math.max(1, bandTotal), corners, centerAlpha: d[(((h >> 1) * w) + (w >> 1)) * 4 + 3] };
   };
   window.__rhythm.canvasColorStats = () => {
     const cvEl = document.getElementById('cv');
