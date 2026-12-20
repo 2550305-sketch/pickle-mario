@@ -192,16 +192,73 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;outline:none
   .sel-mode-info{margin-left:0; width:100%;}
 }
 
+/* ============================================================
+   v2 — 카툰 일러스트 스킨 (프리로더 · 캐릭터 썸네일 · 카드 배경)
+   ============================================================ */
+.load-screen{z-index:60; background:radial-gradient(circle at 50% 32%, #3b2a86 0%, #1a2260 55%, #0f1230 100%);
+  transition:opacity .38s ease;}
+.load-screen.done{opacity:0; pointer-events:none;}
+.load-box{width:min(88vw,460px); background:#fffaf0; border:5px solid #161b3a; border-radius:26px;
+  padding:clamp(16px,2.6vh,24px) clamp(16px,4vw,26px) clamp(14px,2.2vh,20px); text-align:center;
+  box-shadow:0 12px 0 rgba(0,0,0,.28), 0 24px 40px rgba(0,0,0,.45);}
+.load-title{font-weight:900; font-size:clamp(22px,4vh,32px); color:#161b3a; letter-spacing:-.02em;}
+.load-title span{display:inline-block; background:#ff5d73; color:#fff; font-size:.6em; padding:2px 10px; border-radius:999px;
+  vertical-align:middle; transform:rotate(-4deg); border:2px solid #161b3a; margin-left:4px;}
+.load-notes{display:flex; justify-content:center; gap:10px; margin:4px 0 0; font-size:clamp(20px,3.4vh,28px);}
+.load-notes i{font-style:normal; display:inline-block; color:#ff9f43; animation:loadBounce .9s ease-in-out infinite;}
+.load-notes i:nth-child(2){animation-delay:.15s; color:#4d9bff;}
+.load-notes i:nth-child(3){animation-delay:.3s; color:#2fd07a;}
+@keyframes loadBounce{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-9px) rotate(6deg)}}
+.load-sub{font-weight:800; color:#4a5490; font-size:clamp(12px,2vh,15px); margin:2px 0 10px;}
+.load-bar{height:22px; border-radius:999px; background:#e5ebff; border:3px solid #161b3a; overflow:hidden; box-shadow:inset 0 2px 0 rgba(0,0,0,.08);}
+.load-fill{height:100%; width:0%; border-radius:999px; background:repeating-linear-gradient(45deg,#ffd43b 0 12px,#ffb020 12px 24px); transition:width .12s linear;}
+.load-pct{font-weight:900; color:#161b3a; margin-top:6px; font-size:clamp(14px,2.2vh,18px);}
+
+/* howto / result 캐릭터 일러스트 썸네일 */
+img.ht-emoji{width:clamp(56px,8.6vh,80px); height:clamp(56px,8.6vh,80px); object-fit:contain; flex:none;
+  filter:drop-shadow(0 4px 0 rgba(0,0,0,.16));}
+img.rs-emoji{width:clamp(48px,7.4vh,66px); height:clamp(48px,7.4vh,66px); object-fit:contain; flex:none;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.14));}
+
+/* 카툰 외곽선 버튼 */
+.big-btn,.mid-btn{border:3px solid #161b3a;}
+.act-btn{border:3px solid #161b3a; box-shadow:0 6px 0 #5a3600, 0 10px 22px rgba(0,0,0,.4);}
+.act-btn.pressed{box-shadow:0 2px 0 #5a3600, 0 4px 10px rgba(0,0,0,.35);}
+
+/* 스테이지 카드: 일러스트 배경 썸네일 위에 텍스트 */
+.stage-card{background-color:var(--c1); background-size:cover; background-position:center 40%; background-repeat:no-repeat;
+  min-height:172px; justify-content:flex-end;}
+.stage-card::before{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(12,16,40,.18) 0%, rgba(12,16,40,.72) 58%, rgba(12,16,40,.88) 100%); pointer-events:none;}
+.stage-card > *{position:relative; z-index:1;}
+.stage-card::after{z-index:1;}
+.sc-name{font-size:clamp(18px,2.7vh,24px); text-shadow:0 2px 0 #161b3a, 0 0 12px rgba(0,0,0,.55);}
+.sc-desc{text-shadow:0 1px 0 rgba(0,0,0,.55);}
+.tag{max-width:94vw;}
+.foot{width:fit-content; max-width:94vw; margin:10px auto 0; background:rgba(12,16,40,.66); padding:7px 16px; border-radius:999px;
+  color:#e8edff; border:1.5px solid rgba(255,255,255,.22);}
+.stage-card{background-position:center 42%;}
+
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="probe"></div>
 
+<!-- ================= LOADING (v2 카툰 일러스트 프리로더) ================= -->
+<div id="scrLoad" class="screen overlay load-screen">
+  <div class="load-box">
+    <div class="load-title">리듬 히어로즈 <span>v2</span></div>
+    <div class="load-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♬</i></div>
+    <div class="load-sub">🎨 카툰 일러스트를 불러오는 중…</div>
+    <div class="load-bar"><div id="loadFill" class="load-fill"></div></div>
+    <div id="loadPct" class="load-pct">0%</div>
+  </div>
+</div>
+
 <!-- ================= TITLE ================= -->
 <div id="scrTitle" class="screen">
   <div class="title-box">
-    <div class="tag">🥁 선우의 3번째 웹 게임</div>
+    <div class="tag">🥁 선우의 3번째 웹 게임 · 🎨 카툰 v2</div>
     <h1 class="logo" aria-label="리듬 히어로즈">
       <span style="--c:#ff6b6b;--r:-5deg">리</span><span style="--c:#ffa94d;--r:4deg">듬</span>
       <span class="gap"></span>
@@ -233,7 +290,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;outline:none
 <div id="scrHowto" class="screen overlay hidden">
   <div class="card howto-card">
     <div class="howto-top">
-      <span id="htEmoji" class="ht-emoji">🥋</span>
+      <img id="htEmoji" class="ht-emoji" alt="" src="assets/st1_idle.webp" />
       <div><div id="htNum" class="ht-num">STAGE 1</div><div id="htName" class="ht-name">쿵짝 김치 뒤집기</div></div>
       <span id="htMode" class="ht-mode">연습</span>
     </div>
@@ -267,7 +324,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:none;outline:none
 <div id="scrResult" class="screen overlay hidden">
   <div class="card result-card">
     <div class="rs-head">
-      <span id="rsEmoji" class="rs-emoji">🥋</span>
+      <img id="rsEmoji" class="rs-emoji" alt="" src="assets/st1_idle.webp" />
       <div><div id="rsStage" class="rs-stage">스테이지 1 · 쿵짝 김치 뒤집기</div><div id="rsMode" class="rs-mode">연습 모드</div></div>
     </div>
     <div class="rs-main">
@@ -3695,6 +3752,8 @@ function buildSelect() {
     const card = document.createElement('div');
     card.className = 'stage-card' + (id === 6 ? ' final' : '');
     card.style.setProperty('--c1', m.colors[0]); card.style.setProperty('--c2', m.colors[1]);
+    /* v2: 카툰 일러스트 배경 썸네일 */
+    card.style.backgroundImage = `linear-gradient(180deg, rgba(12,16,40,.18) 0%, rgba(12,16,40,.72) 58%, rgba(12,16,40,.88) 100%), url("assets/bg_st${id}.webp")`;
     card.innerHTML = `
       <div class="sc-top"><span class="sc-emoji">${m.emoji}</span><span class="sc-num">${id === 6 ? 'FINAL' : 'STAGE ' + id}</span><span class="sc-egg ${r && r.egg ? 'on' : ''}">🥚 ${r && r.egg ? '목격!' : '비밀'}</span></div>
       <div class="sc-name">${m.name}</div>
@@ -3741,7 +3800,8 @@ function startStage(stage, isReal, skipHowto) {
   G.pendingCount = G.cues.length;
   if (mod.init) mod.init(G);
   /* howto */
-  $('htEmoji').textContent = mod.emoji;
+  $('htEmoji').src = `assets/st${stage}_idle.webp`;
+  $('htEmoji').alt = mod.name;
   $('htNum').textContent = stage === 6 ? 'FINAL STAGE' : 'STAGE ' + stage;
   $('htName').textContent = mod.name;
   const hm = $('htMode'); hm.textContent = G.isReal ? '🔥 실전 모드' : '🎯 연습 모드'; hm.className = 'ht-mode' + (G.isReal ? ' real' : '');
@@ -3874,7 +3934,8 @@ function finishStage() {
   const mod = G.module;
   const isNew = Save.record(G.stage, G.isReal ? 'real' : 'practice', res);
   /* fill DOM */
-  $('rsEmoji').textContent = mod.emoji;
+  $('rsEmoji').src = `assets/st${G.stage}_${(rank === 'S' || rank === 'A') ? 'hit' : 'idle'}.webp`;
+  $('rsEmoji').alt = mod.name;
   $('rsStage').textContent = `${G.stage === 6 ? 'FINAL' : '스테이지 ' + G.stage} · ${mod.name}`;
   $('rsMode').textContent = G.isReal ? '🔥 실전 모드' : '🎯 연습 모드';
   const rk = $('rsRank'); rk.textContent = rank; rk.className = 'rank ' + rank;
@@ -4186,6 +4247,798 @@ window.__rhythm = {
       next: q ? { b: q.b, t: q.t, kind: q.kind } : null, eggSeen: G.eggSeen, eggLog: G.eggLog.slice(), banner: G.banner ? G.banner.text : null };
   }
 };
+
+
+'use strict';
+/* ============================================================
+   리듬 히어로즈 v2 — 카툰 일러스트 에셋 레이어
+   (배경/캐릭터 WebP 스프라이트 프리로드 + 이미지 기반 렌더링)
+   ============================================================ */
+
+const ASSET_BASE = 'assets/';
+const ASSET_LIST = [
+  'bg_title',
+  'bg_st1', 'bg_st1_egg', 'bg_st2', 'bg_st2_egg', 'bg_st3', 'bg_st3_egg',
+  'bg_st4', 'bg_st4_egg', 'bg_st5', 'bg_st5_egg', 'bg_st6', 'bg_st6_egg',
+  'st1_idle', 'st1_hit', 'st1_meh', 'st1_miss',
+  'st2_idle', 'st2_hit', 'st2_meh', 'st2_miss',
+  'st3_idle', 'st3_hit', 'st3_meh', 'st3_miss',
+  'st4_idle', 'st4_hit', 'st4_meh', 'st4_miss',
+  'st5_idle', 'st5_hit', 'st5_meh', 'st5_miss', 'st5_picklebot',
+  'st6_idle', 'st6_hit', 'st6_meh', 'st6_miss'
+];
+
+const Assets = {
+  img: {}, total: ASSET_LIST.length, loaded: 0, errors: [], done: false,
+  url(n) { return ASSET_BASE + n + '.webp'; },
+  ok(n) { const im = this.img[n]; return !!(im && im.complete && im.naturalWidth > 0); }
+};
+
+function preloadAssets(onProgress) {
+  return new Promise(resolve => {
+    if (!ASSET_LIST.length) { resolve(); return; }
+    let finished = 0;
+    const tick = () => {
+      finished++; Assets.loaded = finished;
+      if (onProgress) { try { onProgress(finished / ASSET_LIST.length); } catch (e) { /* ignore */ } }
+      if (finished >= ASSET_LIST.length) resolve();
+    };
+    ASSET_LIST.forEach(name => {
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => { if (im.naturalWidth > 0) Assets.img[name] = im; else Assets.errors.push(name); tick(); };
+      im.onerror = () => { Assets.errors.push(name); tick(); };
+      im.src = Assets.url(name);
+    });
+  });
+}
+
+/* ============================================================
+   공용 이미지 드로잉 헬퍼
+   ============================================================ */
+const V2Trace = { bg: [], sprites: [], stage: 0 };
+function v2TraceReset(id) { V2Trace.bg.length = 0; V2Trace.sprites.length = 0; V2Trace.stage = id; }
+function v2TraceAdd(list, name) { if (list.indexOf(name) < 0) list.push(name); }
+
+function v2DrawBg(c, S, name, alpha) {
+  const img = Assets.img[name];
+  const W = S.W, H = S.H;
+  if (!img) { c.fillStyle = '#1a2260'; c.fillRect(0, 0, W, H); return false; }
+  v2TraceAdd(V2Trace.bg, name);
+  const ir = img.width / img.height, cr = W / H;
+  let sx, sy, sw, sh;
+  if (cr > ir) { sw = img.width; sh = img.width / cr; sx = 0; sy = (img.height - sh) * 0.5; }
+  else { sh = img.height; sw = img.height * cr; sy = 0; sx = (img.width - sw) * 0.5; }
+  c.save();
+  c.globalAlpha = alpha === undefined ? 1 : alpha;
+  c.imageSmoothingEnabled = true;
+  c.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+  c.restore();
+  return true;
+}
+
+function v2FitH(S, name, fracW, fracH) {
+  const img = Assets.img[name];
+  if (!img) return S.H * 0.3;
+  const a = img.width / img.height;
+  return Math.min(fracW * S.W / a, fracH * S.H);
+}
+
+/* 바닥 중앙 고정 스프라이트. o = {ox, oy, rot, sx, sy, alpha, flip} — 중심 피벗 회전 */
+function v2Sprite(c, name, x, baseY, h, o) {
+  const img = Assets.img[name];
+  if (!img) return false;
+  v2TraceAdd(V2Trace.sprites, name);
+  o = o || {};
+  const w = h * img.width / img.height;
+  c.save();
+  if (o.alpha !== undefined) c.globalAlpha *= o.alpha;
+  c.translate(x + (o.ox || 0), baseY + (o.oy || 0) - h * 0.5);
+  if (o.rot) c.rotate(o.rot);
+  const sx = (o.sx === undefined ? 1 : o.sx) * (o.flip ? -1 : 1), sy = (o.sy === undefined ? 1 : o.sy);
+  if (sx !== 1 || sy !== 1) c.scale(sx, sy);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+  c.restore();
+  return true;
+}
+
+function v2Shadow(c, x, baseY, w, alpha) {
+  if (w <= 0) return;
+  fillEllipse(c, x, baseY, w * 0.5, Math.max(4, w * 0.1), `rgba(0,0,0,${alpha === undefined ? 0.22 : alpha})`);
+}
+
+/* ============================================================
+   표정/포즈 상태 머신 (idle / hit / meh / miss / whiff)
+   ============================================================ */
+function v2Pose(G, o) {
+  o = o || {};
+  const u = View.u, b = G.beat, t = G.t;
+  const r = G.react;
+  const dt = r ? t - r.t : 99;
+  let group = null;
+  if (r) {
+    if (r.kind === 'perfect' || r.kind === 'good') group = 'hit';
+    else if (r.kind === 'meh') group = 'meh';
+    else if (r.kind === 'miss') group = 'miss';
+    else if (r.kind === 'whiff') group = 'whiff';
+  }
+  const hitDur = o.hitDur || 0.85, mehDur = o.mehDur || 0.95, missDur = o.missDur || 1.5;
+  const res = { pose: 'idle', rot: 0, ox: 0, oy: 0, sx: 1, sy: 1, alpha: 1, hidden: false };
+  /* 기본 숨쉬기 바운스 + 박자 예비동작 */
+  const bobK = o.bob === undefined ? 1 : o.bob;
+  res.oy = Math.sin(b * Math.PI) * 5 * u * bobK;
+  const wnd = G.untilNext < 0.5 ? Math.sin((1 - G.untilNext / 0.5) * Math.PI * 0.5) : 0;
+  if (wnd > 0.001) {
+    res.sy = 1 - 0.07 * wnd; res.sx = 1 + 0.05 * wnd;
+    res.rot = Math.sin(b * Math.PI * 4) * 0.055 * wnd * (o.windTilt === undefined ? 1 : o.windTilt);
+  }
+  if (group === 'hit' && dt < hitDur) {
+    res.pose = 'hit';
+    const jd = o.hitJumpDur || 0.55;
+    const k = clamp(dt / jd, 0, 1);
+    const jh = (o.jump === undefined ? 100 : o.jump) * (r.kind === 'perfect' ? 1 : 0.55);
+    res.oy = -Math.sin(k * Math.PI) * jh * u;
+    const popK = clamp(dt / 0.26, 0, 1);
+    const pop = 1 + 0.15 * Math.sin(popK * Math.PI) * (r.kind === 'perfect' ? 1 : 0.65);
+    res.sx = pop; res.sy = 2 - pop;
+    const tail = 1 - clamp(dt / hitDur, 0, 1);
+    res.rot = Math.sin(dt * 19) * 0.07 * tail + (o.hitTilt || 0) * clamp(dt / 0.2, 0, 1);
+  } else if (group === 'meh' && dt < mehDur) {
+    res.pose = 'meh';
+    const k = 1 - dt / mehDur;
+    res.rot = Math.sin(dt * 26) * 0.13 * k;
+    res.sy = 0.95; res.sx = 1.045;
+    res.ox = Math.sin(dt * 42) * 3.5 * u * k;
+  } else if (group === 'whiff' && dt < 0.42) {
+    res.pose = 'meh';
+    const k = clamp(dt / 0.26, 0, 1);
+    res.oy = -Math.sin(k * Math.PI) * 22 * u;
+    res.sy = 0.95; res.sx = 1.03;
+  } else if (group === 'miss' && dt < missDur) {
+    res.pose = 'miss';
+    const style = o.missStyle || 'default';
+    const dir = r.id !== undefined && r.id >= 0 ? (r.id % 2 ? -1 : 1) : 1;
+    if (style === 'fly') {
+      const fd = o.missFlyDur || 0.9;
+      if (dt < fd) {
+        res.ox = dir * dt * 430 * u; res.oy = -(1450 * dt - 1750 * dt * dt) * u; res.rot = dir * dt * 9;
+      } else { res.hidden = true; }
+    } else if (style === 'tumble') {
+      const k = clamp(dt / 0.55, 0, 1);
+      if (dt <= 0.55) { res.rot = dir * easeIO(k) * TAU; res.oy = -Math.sin(k * Math.PI) * 95 * u * (o.jump === undefined ? 1 : o.jump / 100 + 0.2); }
+      else { res.rot = dir * 0.06; res.sy = 0.9; res.sx = 1.06; }
+    } else if (style === 'squash') {
+      const k = clamp(dt / 0.32, 0, 1);
+      res.sy = 1 - 0.16 * Math.sin(k * Math.PI); res.sx = 1 + 0.12 * Math.sin(k * Math.PI);
+      res.rot = Math.sin(dt * 22) * 0.07 * (1 - clamp(dt / missDur, 0, 1));
+    } else {
+      const k = clamp(dt / 0.5, 0, 1);
+      res.oy = -Math.sin(k * Math.PI) * 46 * u;
+      res.rot = Math.sin(dt * 20) * 0.12 * (1 - clamp(dt / missDur, 0, 1));
+      res.sy = 0.96; res.sx = 1.03;
+    }
+  }
+  return res;
+}
+
+/* ============================================================
+   타이틀/선택 화면 키아트 (drawAttract 대체)
+   ============================================================ */
+drawAttract = function (c, clock) {
+  const S = View, W = S.W, H = S.H, u = S.u;
+  v2TraceReset(0);
+  const img = Assets.img['bg_title'];
+  if (img) {
+    v2TraceAdd(V2Trace.bg, 'bg_title');
+    const z = 1.05 + 0.02 * Math.sin(clock * 0.33);
+    const ir = img.width / img.height, cr = W / H;
+    let sw, sh;
+    if (cr > ir) { sw = img.width / z; sh = sw / cr; } else { sh = img.height / z; sw = sh * cr; }
+    const sx = (img.width - sw) * (0.5 + 0.015 * Math.sin(clock * 0.27));
+    const sy = (img.height - sh) * (0.5 + 0.01 * Math.cos(clock * 0.21));
+    c.save(); c.imageSmoothingEnabled = true;
+    c.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    c.restore();
+  } else {
+    c.fillStyle = linGrad(c, 0, 0, 0, H, [[0, '#1a2260'], [0.5, '#3b2a86'], [1, '#7a2f86']]);
+    c.fillRect(0, 0, W, H);
+  }
+  /* 반짝이 보케 */
+  for (let i = 0; i < 7; i++) {
+    const x = ((hash(i * 4.7) + clock * 0.012 * (0.5 + hash(i * 2.1))) % 1.1) * W;
+    const y = H * (0.16 + hash(i * 9.3) * 0.6) + Math.sin(clock * 1.3 + i) * 10 * u;
+    glow(c, x, y, (16 + hash(i) * 18) * u, i % 2 ? '#ffe066' : '#ff7ac8', 0.35 + 0.2 * Math.sin(clock * 2 + i));
+  }
+  /* 떠다니는 음표 */
+  for (let i = 0; i < 8; i++) {
+    const x = ((hash(i * 3.3) + clock * 0.02 * (0.5 + hash(i))) % 1.12) * W;
+    const y = H * (0.12 + hash(i * 7.1) * 0.62) + Math.sin(clock * 1.5 + i) * 14 * u;
+    const s = (14 + hash(i * 5.7) * 14) * u;
+    const cols = ['#ffd43b', '#ff7ac8', '#69db7c', '#4dabf7', '#ff9f43'];
+    c.save(); c.globalAlpha = 0.62;
+    if (i % 2) noteGlyph(c, x, y, s, cols[i % 5], Math.sin(clock + i) * 0.25);
+    else noteGlyph2(c, x, y, s, cols[i % 5], Math.sin(clock + i) * 0.2);
+    c.restore();
+  }
+  /* 아래쪽 히어로 퍼레이드 (일러스트 스프라이트) */
+  const ids = [1, 2, 3, 4, 5];
+  const totalW = W * (S.portrait ? 0.94 : 0.86);
+  const cellW = totalW / ids.length;
+  for (let i = 0; i < ids.length; i++) {
+    const happy = Math.sin(clock * 2.2 + i * 1.3) > 0.68;
+    const name = 'st' + ids[i] + (happy ? '_hit' : '_idle');
+    const im2 = Assets.img[name]; if (!im2) continue;
+    v2TraceAdd(V2Trace.sprites, name);
+    const a = im2.width / im2.height;
+    const hh = Math.min(cellW * 1.18 / a, H * (S.portrait ? 0.15 : 0.235));
+    const ww = hh * a;
+    const x = W * 0.5 + (i - 2) * cellW + Math.sin(clock * 1.6 + i * 2.0) * 4 * u;
+    const bob = Math.abs(Math.sin(clock * 2.5 + i * 1.1)) * 9 * u;
+    const baseY = H * (S.portrait ? 1.0 : 0.985) - bob;
+    c.save(); c.translate(x, baseY - hh * 0.5); c.rotate(Math.sin(clock * 2.1 + i) * 0.05);
+    c.drawImage(im2, -ww * 0.5, -hh * 0.5, ww, hh);
+    c.restore();
+  }
+};
+
+/* ============================================================
+   STAGE 1 — 쿵짝 김치 뒤집기 (배추 히어로)
+   ============================================================ */
+function v2DrawDog(c, s, t, dir) {
+  c.save(); c.scale(s * (dir || 1), s);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  const run = Math.sin(t * 26), ink = '#161b3a';
+  c.save(); c.translate(-46, -14); c.rotate(-0.7 + Math.sin(t * 18) * 0.35);
+  fillEllipse(c, -22, -6, 26, 8, '#f4e2c4'); strokeEllipse(c, -22, -6, 26, 8, ink, 4); c.restore();
+  const legs = [[-30, 8, 1], [-14, 8, -1], [18, 8, -1], [36, 8, 1]];
+  for (const [lx, ly, sw] of legs) {
+    c.save(); c.translate(lx, ly); c.rotate(sw * run * 0.55);
+    fillRR(c, -7, 0, 14, 32, 7, '#f4e2c4', ink, 4); c.restore();
+  }
+  fillEllipse(c, 0, 0, 54, 34, '#fff6e4'); strokeEllipse(c, 0, 0, 54, 34, ink, 5);
+  fillEllipse(c, -14, -10, 14, 10, '#c98a4a', -0.3);
+  fillRR(c, 28, -18, 12, 40, 5, '#ff5d73', ink, 4);
+  fillCircle(c, 36, 22, 6, '#ffd43b'); strokeCircle(c, 36, 22, 6, ink, 3);
+  const hd = 42, hy = -26;
+  fillCircle(c, hd, hy, 27, '#fff6e4'); strokeCircle(c, hd, hy, 27, ink, 5);
+  c.save(); c.translate(hd - 16, hy - 14); c.rotate(0.3 + run * 0.12);
+  fillEllipse(c, -6, 12, 13, 24, '#c98a4a'); strokeEllipse(c, -6, 12, 13, 24, ink, 4); c.restore();
+  fillCircle(c, hd + 8, hy - 4, 4.5, ink);
+  fillEllipse(c, hd + 24, hy + 5, 7, 5, ink);
+  c.beginPath(); c.arc(hd + 16, hy + 12, 9, 0.1, Math.PI * 0.8); c.strokeStyle = ink; c.lineWidth = 3.5; c.stroke();
+  fillEllipse(c, hd + 15, hy + 22, 6, 8, '#ff7a8a');
+  c.restore();
+}
+
+STAGES[1].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(1);
+  const night = clamp(st.night || 0, 0, 1), fest = clamp(st.festival || 0, 0, 1);
+  /* 배경: 낮 한옥 마당 → 밤 불꽃축제 마당 */
+  v2DrawBg(c, S, 'bg_st1', 1);
+  if (night > 0.001) v2DrawBg(c, S, 'bg_st1_egg', night);
+  if (night > 0.04) glow(c, S.X(0.13), S.Y(0.15), 150 * u, '#c8d4ff', 0.2 * night);
+  /* 불꽃놀이 (실전 이스터에그) */
+  for (const f of st.fw || []) { const k = (t - f.t0) / 1.7; if (k >= 0 && k <= 1) fireworkSpark(c, f.x, f.y, f.r, f.col, k, f.seed); }
+  /* 축제 반짝이 */
+  if (fest > 0.05) {
+    c.save(); c.globalAlpha = 0.85 * fest;
+    for (let i = 0; i < 10; i++) {
+      const sx = hash(i * 2.9 + 1.3) * W, sy = S.Y(0.08 + hash(i * 5.3) * 0.42);
+      const tw = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7);
+      fillStar(c, sx, sy, (4 + hash(i) * 4) * u, 2 * u, 4, t * 0.6 + i, i % 2 ? '#fff3a8' : '#ffffff');
+    }
+    c.restore();
+  }
+  /* 주인공: 배추/김치 히어로 */
+  const p = v2Pose(G, { hitDur: 0.78, mehDur: 0.9, missDur: 1.45, missStyle: 'fly', missFlyDur: 0.92, jump: 78, windTilt: 1.6 });
+  const name = 'st1_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.76 : 0.42, S.portrait ? 0.38 : 0.44);
+  const bx = S.X(0.5), by = S.Y(0.685);
+  if (!p.hidden) {
+    v2Shadow(c, bx + (p.ox || 0) * 0.2, by + 3 * u, 150 * u * (p.pose === 'miss' ? 0.65 : 1), 0.2);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx, by - h * 0.5, h * 0.85, '#ffe066', 0.5 * (1 - k));
+      strokeCircle(c, bx, by - h * 0.5, h * (0.42 + k * 0.34), `rgba(255,224,102,${0.8 * (1 - k)})`, 6 * u * (1 - k) + 1);
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+  /* 강아지 난입 (실전 이스터에그) */
+  if (st.dog) {
+    const dk = t - st.dog.t0;
+    const k = clamp(dk / 1.9, 0, 1);
+    const dx = lerp(S.X(1.12), S.X(-0.2), easeIO(k));
+    const dy = S.Y(0.845) - Math.abs(Math.sin(k * 26)) * 15 * u;
+    if (k < 1) {
+      c.save(); c.translate(dx, dy); v2DrawDog(c, u * 1.05, t, -1); c.restore();
+      if (k > 0.28 && k < 0.72) comicText(c, '멍!!', dx + 34 * u, dy - 112 * u, 32 * u, '#fff', { outline: '#161b3a', rot: -0.1 });
+    }
+  }
+};
+
+/* ============================================================
+   STAGE 2 — 9회말 홈런왕 (호돌이)
+   ============================================================ */
+function v2DrawPitchObj(c, x, y, r, kind, rot) {
+  const ink = '#161b3a';
+  c.save(); c.translate(x, y); c.rotate(rot || 0);
+  if (kind === 'melon') {
+    fillCircle(c, 0, 0, r + 2.5, ink); fillCircle(c, 0, 0, r, '#3fa34d');
+    c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
+    c.strokeStyle = '#1f6b34'; c.lineWidth = r * 0.28;
+    for (const dx of [-0.55, 0, 0.55]) { c.beginPath(); c.moveTo(dx * r, -r); c.quadraticCurveTo(dx * r * 1.5, 0, dx * r, r); c.stroke(); }
+    c.restore();
+    fillEllipse(c, -r * 0.35, -r * 0.4, r * 0.34, r * 0.2, 'rgba(255,255,255,.55)', -0.5);
+  } else if (kind === 'balloon') {
+    fillCircle(c, 0, 0, r + 2.5, ink); fillCircle(c, 0, 0, r, '#63c5ff');
+    fillEllipse(c, -r * 0.35, -r * 0.4, r * 0.36, r * 0.22, 'rgba(255,255,255,.7)', -0.5);
+    fillPoly(c, [[-r * 0.3, r * 0.98], [r * 0.3, r * 0.98], [0, r * 1.4]], '#3a8fd8', ink, 2.5);
+  } else {
+    fillCircle(c, 0, 0, r + 2.5, ink); fillCircle(c, 0, 0, r, '#ffffff');
+    c.strokeStyle = '#e5384a'; c.lineWidth = Math.max(1.5, r * 0.16); c.lineCap = 'round';
+    for (const sg of [-1, 1]) {
+      c.beginPath(); c.arc(sg * r * 0.92, -r * 0.35, r * 0.5, sg > 0 ? Math.PI * 0.62 : Math.PI * 0.38 - Math.PI, sg > 0 ? Math.PI * 1.0 : Math.PI * 0.62, false);
+      c.stroke();
+      c.beginPath(); c.arc(sg * r * 0.92, r * 0.35, r * 0.5, sg > 0 ? -Math.PI * 0.0 : -Math.PI * 0.62, sg > 0 ? Math.PI * 0.38 : 0, false);
+      c.stroke();
+    }
+    fillEllipse(c, -r * 0.3, -r * 0.45, r * 0.28, r * 0.16, 'rgba(255,255,255,.8)', -0.5);
+  }
+  c.restore();
+}
+
+STAGES[2].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(2);
+  const neon = clamp(st.neon || 0, 0, 1), dark = clamp(st.dark || 0, 0, 1);
+  /* 배경: 낮 경기장 → 네온 야간 경기장 */
+  v2DrawBg(c, S, 'bg_st2', 1);
+  if (neon > 0.001) v2DrawBg(c, S, 'bg_st2_egg', neon);
+  /* 정전 연출 (배경 → 주인공 순서로 두 번 어둡게) */
+  const black = clamp(dark * (1 - neon), 0, 1);
+  if (black > 0.01) {
+    c.save(); c.globalAlpha = black * (0.5 + 0.04 * Math.sin(t * 30));
+    c.fillStyle = '#05081c'; c.fillRect(0, 0, W, H); c.restore();
+  }
+  /* 네온 야간 반짝이 */
+  if (neon > 0.05) {
+    c.save(); c.globalAlpha = 0.8 * neon;
+    for (let i = 0; i < 12; i++) {
+      const sx = hash(i * 2.7 + 0.6) * W, sy = S.Y(0.03 + hash(i * 6.1) * 0.3);
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.2 + i);
+      fillStar(c, sx, sy, (3.5 + hash(i) * 3.5) * u, 1.8 * u, 4, t * 0.4 + i, i % 3 ? '#4ff0ff' : '#ff7ac8');
+    }
+    c.restore();
+  }
+  /* 다가오는 투구 */
+  const q = G.nextCue, until = G.untilNext;
+  if (q && until <= 0.95 && until > 0) {
+    const p0 = { x: S.X(0.80), y: S.Y(0.56) }, p1 = { x: S.X(0.43), y: S.Y(0.745) };
+    const flying = until <= 0.30;
+    const pk = flying ? clamp(1 - until / 0.30, 0, 1) : 0;
+    const wind = flying ? 1 : clamp(1 - (until - 0.30) / 0.65, 0, 1);
+    const bx = flying ? lerp(p0.x, p1.x, pk) : p0.x + Math.sin(t * 20) * 3 * u;
+    const by = flying ? lerp(p0.y, p1.y, pk) - Math.sin(pk * Math.PI) * 48 * u : p0.y - 30 * u * wind;
+    const kind = q.pitch || 'ball';
+    if (flying) {
+      for (let i = 3; i >= 1; i--) {
+        const k2 = clamp(pk - i * 0.06, 0, 1);
+        c.save(); c.globalAlpha = 0.18 * (1 - i / 4);
+        v2DrawPitchObj(c, lerp(p0.x, p1.x, k2), lerp(p0.y, p1.y, k2) - Math.sin(k2 * Math.PI) * 48 * u, 16 * u * (1 - i * 0.06), kind, k2 * 10); c.restore();
+      }
+    }
+    v2DrawPitchObj(c, bx, by, 17 * u * (flying ? 1 : 0.86), kind, flying ? pk * 10 : t * 3);
+  }
+  /* 주인공: 호돌이 */
+  const p = v2Pose(G, { hitDur: 0.8, mehDur: 0.9, missDur: 1.55, missStyle: 'tumble', jump: 86, windTilt: 1.2 });
+  const name = 'st2_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.72 : 0.42, S.portrait ? 0.40 : 0.47);
+  const bx = S.X(0.40), by = S.Y(0.845);
+  if (!p.hidden) {
+    v2Shadow(c, bx, by + 3 * u, 140 * u, 0.22);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx, by - h * 0.5, h * 0.8, '#ffe066', 0.45 * (1 - k));
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+  /* 정전 잔여 어둠 (주인공도 함께 어두워지도록) */
+  if (black > 0.01) { c.save(); c.globalAlpha = black * 0.36; c.fillStyle = '#05081c'; c.fillRect(0, 0, W, H); c.restore(); }
+  /* 홈런 플래시 */
+  if (st.flash > 0.01) { c.save(); c.globalAlpha = clamp(st.flash, 0, 1) * 0.32; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.restore(); }
+};
+
+/* ============================================================
+   STAGE 3 — 냥냥 펀치 피하기 (병아리 + 뚱냥이)
+   ============================================================ */
+STAGES[3].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(3);
+  const sp = clamp(st.space || 0, 0, 1);
+  /* 배경: 거실 → 우주 캣타워 왕국 */
+  v2DrawBg(c, S, 'bg_st3', 1);
+  if (sp > 0.001) v2DrawBg(c, S, 'bg_st3_egg', sp);
+  if (sp > 0.04) {
+    c.save(); c.globalAlpha = 0.85 * sp;
+    for (let i = 0; i < 14; i++) {
+      const sx = hash(i * 2.3 + 0.9) * W, sy = S.Y(0.05 + hash(i * 5.1) * 0.52);
+      fillStar(c, sx, sy, (4 + hash(i) * 4) * u, 2 * u, 4, t * 0.4 + i, i % 2 ? '#fff3a8' : '#ffffff');
+    }
+    c.restore();
+  }
+  /* 주인공: 병아리 & 뚱냥이 */
+  const p = v2Pose(G, { hitDur: 0.82, mehDur: 0.9, missDur: 1.35, missStyle: 'squash', jump: 82, windTilt: 0.9 });
+  const name = 'st3_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.90 : 0.54, S.portrait ? 0.30 : 0.50);
+  const bx = S.X(0.5), by = S.Y(0.735);
+  /* 솜방망이 임팩트 링 */
+  if (st.impact) {
+    const k = clamp((t - st.impact.t0) / 0.45, 0, 1);
+    strokeCircle(c, S.X(0.37), S.Y(0.70), (26 + k * 95) * u, `rgba(255,255,255,${0.75 * (1 - k)})`, Math.max(1.5, 5 * u * (1 - k)));
+  }
+  if (!p.hidden) {
+    v2Shadow(c, bx, by + 3 * u, h * 1.15, 0.18);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx - h * 0.25, by - h * 0.45, h * 0.7, '#ffe066', 0.42 * (1 - k));
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+};
+
+/* ============================================================
+   STAGE 4 — 폭주 오케스트라 지휘자 (부엉이)
+   ============================================================ */
+STAGES[4].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(4);
+  const neon = clamp(st.neon || 0, 0, 1), dark = clamp(st.dark || 0, 0, 1);
+  /* 배경: 클래식 홀 → 네온 레이저 콘서트홀 */
+  v2DrawBg(c, S, 'bg_st4', 1);
+  if (neon > 0.001) v2DrawBg(c, S, 'bg_st4_egg', neon);
+  /* 정전 연출 (배경 → 주인공 순서로 두 번 어둡게) */
+  const black = clamp(dark * (1 - neon), 0, 1);
+  if (black > 0.01) {
+    c.save(); c.globalAlpha = black * (0.52 + 0.04 * Math.sin(t * 28));
+    c.fillStyle = '#05081c'; c.fillRect(0, 0, W, H); c.restore();
+  }
+  /* 레이저 빔 (네온) */
+  if (neon > 0.03) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const cols = ['#4ff0ff', '#ff4fd8', '#7cff6b', '#ffe066'];
+    for (let i = 0; i < 3; i++) {
+      const ax = S.X(0.2 + i * 0.3), ay = S.Y(0.02);
+      const a = Math.sin(t * 0.9 + i * 1.7) * 0.55 + Math.PI / 2;
+      const g = c.createLinearGradient(ax, ay, ax + Math.cos(a) * H, ay + Math.sin(a) * H);
+      g.addColorStop(0, rgba(cols[i % 4], 0.5 * neon)); g.addColorStop(1, rgba(cols[i % 4], 0));
+      c.strokeStyle = g; c.lineWidth = 8 * u; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + Math.cos(a) * H * 0.95, ay + Math.sin(a) * H * 0.95); c.stroke();
+    }
+    c.restore();
+  }
+  /* 주인공: 부엉이 지휘자 */
+  const p = v2Pose(G, { hitDur: 0.85, mehDur: 0.95, missDur: 1.5, missStyle: 'tumble', jump: 96, windTilt: 1.0 });
+  const name = 'st4_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.74 : 0.40, S.portrait ? 0.42 : 0.49);
+  const bx = S.X(0.5), by = S.Y(0.755);
+  if (!p.hidden) {
+    v2Shadow(c, bx, by + 3 * u, 135 * u, 0.26);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx, by - h * 0.5, h * 0.85, neon > 0.4 ? '#4ff0ff' : '#ffe066', 0.45 * (1 - k));
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+  /* 날아다니는 악보 (이스터에그) */
+  for (const s of st.sheets || []) {
+    const age = t - s.t0; if (age > 1.4) continue;
+    const q = u * 0.9;
+    c.save(); c.translate(S.X(0.5) + s.x * W * 0.3 + s.vx * age, S.Y(0.42) - (s.y || 0) + age * 60 * u); c.rotate(s.rot);
+    c.scale(q, q);
+    fillRR(c, -16, -20, 32, 40, 3, '#fffaf0', '#161b3a', 3);
+    c.strokeStyle = '#8a7f66'; c.lineWidth = 1.8;
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-11, -12 + i * 7); c.lineTo(11, -12 + i * 7); c.stroke(); }
+    c.restore();
+  }
+  /* 정전 잔여 어둠 (주인공도 함께 어두워지도록) */
+  if (black > 0.01) { c.save(); c.globalAlpha = black * 0.36; c.fillStyle = '#05081c'; c.fillRect(0, 0, W, H); c.restore(); }
+};
+
+/* ============================================================
+   STAGE 5 — 로봇 공장 조립 (조립 로봇 + 초록 ㅍ 피클 로봇)
+   ============================================================ */
+STAGES[5].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(5);
+  const hg = clamp(st.hangar || 0, 0, 1);
+  /* 배경: 로봇 공장 → 우주선 격납고 */
+  v2DrawBg(c, S, 'bg_st5', 1);
+  if (hg > 0.001) v2DrawBg(c, S, 'bg_st5_egg', hg);
+  /* 비상 사이렌 (격납고 변신) */
+  if (G.isReal && st.egg1) {
+    const sx = S.X(0.5), sy = S.Y(0.03);
+    const rot = (t * 4) % TAU;
+    const beamA = 0.32 * (0.5 + 0.5 * Math.sin(t * 8)) * clamp(1 - (b - 40) / 30, 0.2, 1);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = beamA;
+    c.fillStyle = '#ff2d4d'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(rot) * W * 0.6, sy + Math.sin(rot) * H * 0.4 + H * 0.3); c.lineTo(sx + Math.cos(rot + 0.3) * W * 0.6, sy + Math.sin(rot + 0.3) * H * 0.4 + H * 0.3); c.closePath(); c.fill();
+    c.restore();
+    fillCircle(c, sx, sy + 6 * u, 14 * u, Math.floor(t * 8) % 2 ? '#ff5d73' : '#ffd43b'); strokeCircle(c, sx, sy + 6 * u, 14 * u, '#4a0a14', 4 * u);
+  }
+  /* 주인공: 조립 로봇 */
+  const p = v2Pose(G, { hitDur: 0.82, mehDur: 0.95, missDur: 1.5, missStyle: 'default', jump: 92, windTilt: 1.1 });
+  const name = 'st5_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.72 : 0.42, S.portrait ? 0.42 : 0.50);
+  const bx = S.X(0.5), by = S.Y(0.835);
+  if (!p.hidden) {
+    v2Shadow(c, bx, by + 3 * u, 145 * u, 0.24);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx, by - h * 0.5, h * 0.8, '#4ff0ff', 0.45 * (1 - k));
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+  /* 초록 ㅍ 피클 로봇 깜짝 등장 */
+  if (G.isReal && st.egg2) {
+    const pkIn = clamp((t - (st.pickleT === undefined ? t : st.pickleT)) / 0.45, 0, 1);
+    const sc = 0.6 + 0.4 * easeBack(pkIn);
+    const h2 = v2FitH(S, 'st5_picklebot', S.portrait ? 0.40 : 0.20, S.portrait ? 0.24 : 0.44) * sc;
+    const px = S.X(0.125), py = S.Y(0.965);
+    glow(c, px, py - h2 * 0.5, h2 * 0.72, '#4fd47a', 0.35);
+    v2Shadow(c, px, py + 2 * u, h2 * 0.64, 0.2);
+    v2Sprite(c, 'st5_picklebot', px, py, h2, { rot: Math.sin(t * 8) * 0.06, alpha: clamp(pkIn * 3, 0, 1) });
+    /* 말풍선 */
+    const fs = Math.max(11, Math.min(24, 22 * u));
+    const bw = fs * 6.4, bh = fs * 1.9;
+    const bxx = px + 34 * u, byy = py - h2 - 20 * u;
+    fillRR(c, bxx - bw / 2 + 3, byy - bh / 2 + 4, bw, bh, 14, 'rgba(0,0,0,.25)');
+    fillRR(c, bxx - bw / 2, byy - bh / 2, bw, bh, 14, '#ffffff', '#146b32', Math.max(2.5, fs * 0.16));
+    fillPoly(c, [[bxx - fs * 0.5, byy + bh / 2 - 2], [bxx - fs * 0.1, byy + bh / 2 + fs * 0.9], [bxx + fs * 0.35, byy + bh / 2 - 2]], '#ffffff');
+    txt(c, '삐빅! ㅍ!', bxx, byy + 1, fs, '#146b32');
+  }
+  /* 미스 경보 */
+  if (p.pose === 'miss' && G.react) {
+    const dt = t - G.react.t;
+    if (dt >= 0 && dt < 0.35) { c.save(); c.globalAlpha = 0.22 * (1 - dt / 0.35); c.strokeStyle = '#ff2d4d'; c.lineWidth = 20 * u; c.strokeRect(0, 0, W, H); c.restore(); }
+  }
+};
+
+/* ============================================================
+   STAGE 6 — 최종판 · 히어로 대집합 리믹스
+   ============================================================ */
+const V2_SEC = [
+  { bg: ['#ff9a3d', '#ff3d6e'], fg: '#ffe066', name: '쿵짝 김치 히어로' },
+  { bg: ['#2f8cff', '#1746c4'], fg: '#ffe066', name: '홈런 히어로' },
+  { bg: ['#ff7ac8', '#7c4dff'], fg: '#fff3a8', name: '냥냥 히어로' },
+  { bg: ['#9b6bff', '#3d2bb5'], fg: '#ffe066', name: '오케스트라 히어로' },
+  { bg: ['#22c9c0', '#1c5aa8'], fg: '#ffe066', name: '로봇 히어로' },
+  { bg: ['#ffd43b', '#ff3d6e'], fg: '#ffe066', name: '히어로 대집합 피날레' }
+];
+
+STAGES[6].draw = function (c, S, G) {
+  const st = G.st, u = S.u, W = S.W, H = S.H, t = G.t, b = G.beat;
+  v2TraceReset(6);
+  const cur = V2_SEC[st.sec] || V2_SEC[0];
+  /* 배경: 히어로 시티 → 피날레 불꽃 무대 (섹션 5 진입 시 전환) */
+  const wantEgg = st.sec === 5 ? 1 : 0;
+  const nowMs = performance.now();
+  if (st._eggTo === undefined) { st._eggTo = wantEgg; st._eggK = wantEgg; st._eggLast = nowMs; }
+  if (wantEgg !== st._eggTo) { st._eggTo = wantEgg; }
+  const eggDt = clamp((nowMs - (st._eggLast || nowMs)) / 1000, 0, 0.2);
+  st._eggLast = nowMs;
+  st._eggK = st._eggK + (st._eggTo - st._eggK) * Math.min(1, eggDt * 3.4);
+  v2DrawBg(c, S, 'bg_st6', 1);
+  if (st._eggK > 0.001) v2DrawBg(c, S, 'bg_st6_egg', clamp(st._eggK, 0, 1));
+  /* 섹션 컬러 틴트 */
+  c.save(); c.globalAlpha = 0.14; c.fillStyle = linGrad(c, 0, 0, 0, H, [[0, cur.bg[1]], [1, cur.bg[0]]]); c.fillRect(0, 0, W, H); c.restore();
+  /* 회전 레이 */
+  c.save(); c.translate(S.X(0.5), S.Y(0.42)); c.globalAlpha = 0.07; c.fillStyle = '#fff8d0';
+  for (let i = 0; i < 12; i++) { c.save(); c.rotate(t * 0.1 + i * TAU / 12); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.max(W, H), -Math.max(W, H) * 0.05); c.lineTo(Math.max(W, H), Math.max(W, H) * 0.05); c.closePath(); c.fill(); c.restore(); }
+  c.restore();
+  /* 불꽃놀이 */
+  for (const f of st.fw || []) { const kk = (t - f.t0) / 1.4; if (kk >= 0 && kk <= 1) fireworkSpark(c, f.x, f.y, f.r, f.col, kk, f.seed); }
+  /* 좌우 가장자리 미니 히어로 응원단 */
+  if (st.sec !== 5 && S.W >= 520) {
+    const rowY = S.Y(0.80), rowS = u * 0.26;
+    const sides = [[1, 0.065], [3, 0.145], [5, 0.855], [2, 0.935]];
+    for (let i = 0; i < sides.length; i++) {
+      const m = STAGES[sides[i][0]]; if (!m || !m.heroParade) continue;
+      const bob = Math.abs(Math.sin(b * Math.PI + i * 1.3)) * 6 * u;
+      m.heroParade(c, S.X(sides[i][1]), rowY - bob, rowS, t + i * 1.7);
+    }
+  }
+  /* 중앙 주인공군 (히어로 대집합) */
+  const p = v2Pose(G, { hitDur: 0.85, mehDur: 0.95, missDur: 1.4, missStyle: 'default', jump: 70, windTilt: 0.6, bob: 0.6 });
+  const name = 'st6_' + p.pose;
+  const h = v2FitH(S, name, S.portrait ? 0.95 : 0.64, S.portrait ? 0.30 : 0.44);
+  const bx = S.X(0.5), by = S.Y(0.905);
+  if (!p.hidden) {
+    v2Shadow(c, bx, by + 2 * u, Math.min(h * 2.4, W * 0.7), 0.22);
+    if (p.pose === 'hit' && G.react && G.react.kind === 'perfect' && t - G.react.t < 0.45) {
+      const k = clamp((t - G.react.t) / 0.45, 0, 1);
+      glow(c, bx, by - h * 0.5, h * 1.3, cur.fg, 0.42 * (1 - k));
+    }
+    v2Sprite(c, name, bx, by, h, p);
+  }
+  /* 출동 전환 연출 */
+  if (st.trans) {
+    const tk = (t - st.trans.t0) / 0.7;
+    if (tk >= 0 && tk < 1) {
+      const a = (1 - tk) * (1 - tk);
+      c.save();
+      c.globalAlpha = a * 0.9; c.strokeStyle = '#ffffff'; c.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const ang = hash(i * 2.1 + st.trans.sec) * TAU; const r0 = Math.max(W, H) * (0.18 + 0.3 * tk), r1 = Math.max(W, H) * (0.5 + hash(i) * 0.3);
+        c.lineWidth = (8 + hash(i * 3) * 16) * u;
+        c.beginPath(); c.moveTo(S.X(0.5) + Math.cos(ang) * r0, S.Y(0.45) + Math.sin(ang) * r0); c.lineTo(S.X(0.5) + Math.cos(ang) * r1, S.Y(0.45) + Math.sin(ang) * r1); c.stroke();
+      }
+      c.globalAlpha = a * 0.42; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+      c.restore();
+      if (tk < 0.55) comicText(c, '출동!!', S.X(0.5), S.Y(0.34), Math.min(W * 0.15, 92 * u + 40), cur.fg, { k: clamp(tk / 0.2, 0, 1), outline: '#161b3a', outlineW: 12, rot: -0.06, alpha: clamp((0.55 - tk) * 3, 0, 1) });
+    }
+  }
+};
+
+/* ============================================================
+   스테이지 1~5의 hero / heroParade (스테이지 6용) — 스프라이트 버전
+   ============================================================ */
+[1, 2, 3, 4, 5].forEach(id => {
+  const M = STAGES[id]; if (!M) return;
+  M.hero = function (c, x, y, s, G, o) {
+    const p = v2Pose(G, { hitDur: 0.8, mehDur: 0.9, missDur: 1.3, missStyle: 'default', jump: 95, bob: 0.8 });
+    const h = s * 330;
+    v2Shadow(c, x, y + s * 3, h * 0.42, 0.22);
+    if (p.hidden) return;
+    if (!v2Sprite(c, 'st' + id + '_' + p.pose, x, y, h, p)) v2Sprite(c, 'st' + id + '_idle', x, y, h, p);
+  };
+  M.heroParade = function (c, x, y, s, t) {
+    const h = s * 300;
+    const bob = Math.abs(Math.sin(t * 3.1)) * 6 * s;
+    v2Sprite(c, 'st' + id + '_hit', x, y - bob, h, { rot: Math.sin(t * 2.6) * 0.05 });
+  };
+});
+
+/* ============================================================
+   노트 레인 (카툰 스타일로 다듬기)
+   ============================================================ */
+drawLane = function (c) {
+  const S = View, W = S.W, t = G.t;
+  const lh = S.portrait ? Math.max(44, Math.min(58, W * 0.125)) : Math.max(40, Math.min(56, S.H * 0.068));
+  const lw = S.portrait ? Math.min(W * 0.86, 520) : Math.min(W * 0.46, 600);
+  const lx = (W - lw) / 2, ly = S.safe.t + 46, cy = ly + lh / 2;
+  const tgtX = lx + lw - lh * 1.15, travel = lw - lh * 1.55, TRAVEL_T = 1.5;
+  /* 카툰 트랙 바 */
+  fillRR(c, lx - 3, ly - 3, lw + 6, lh + 6, lh / 2 + 3, 'rgba(22,27,58,.9)');
+  fillRR(c, lx, ly, lw, lh, lh / 2, '#fff6e0', '#161b3a', 3);
+  fillRR(c, lx + 8, ly + 5, lw - 16, lh * 0.30, lh * 0.15, 'rgba(255,255,255,.7)');
+  c.save(); c.strokeStyle = 'rgba(22,27,58,.2)'; c.lineWidth = Math.max(2, lh * 0.06); c.setLineDash([lh * 0.16, lh * 0.16]); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(lx + lh * 0.6, cy); c.lineTo(lx + lw - lh * 0.7, cy); c.stroke(); c.restore();
+  /* 판정선 불스아이 */
+  const beatPhase = ((G.beat % 1) + 1) % 1;
+  const bp = 1 + 0.14 * Math.exp(-beatPhase * 7);
+  const R = lh * 0.38 * bp;
+  fillCircle(c, tgtX, cy, R + Math.max(2.5, lh * 0.07), '#161b3a');
+  fillCircle(c, tgtX, cy, R, '#ffe066');
+  fillCircle(c, tgtX, cy, R * 0.66, '#fffaf0');
+  fillCircle(c, tgtX, cy, R * 0.3, '#ff5d73');
+  /* 마지막 판정 + 콤보 */
+  if (G.lastJudge) {
+    const d = t - G.lastJudge.t;
+    if (d < 0.7) {
+      const k = G.lastJudge.kind; const cols = { perfect: '#ffe066', good: '#8ff0a4', meh: '#ffc078', miss: '#ff8787' };
+      const lab = k === 'perfect' ? 'PERFECT' : k === 'good' ? 'GOOD' : k === 'meh' ? 'MEH' : 'MISS';
+      const al = clamp(1.2 - d * 1.6, 0, 1);
+      const fs = Math.min(22, lh * 0.44);
+      txt(c, lab, lx + lh * 0.7, cy, fs, cols[k], { align: 'left', outline: '#161b3a', outlineW: Math.min(6, lh * 0.16), alpha: al });
+      if (G.combo >= 2) txt(c, `×${G.combo}`, lx + lh * 0.7 + lab.length * fs * 0.62, cy, Math.min(20, lh * 0.4), '#ffffff', { align: 'left', outline: '#161b3a', outlineW: 5, alpha: al });
+    }
+  } else if (G.combo >= 2) {
+    txt(c, `×${G.combo}`, lx + lh * 0.7, cy, Math.min(20, lh * 0.4), '#ffffff', { align: 'left', outline: '#161b3a', outlineW: 5 });
+  }
+  /* 다가오는 박자 표식 */
+  for (const q of G.cues) {
+    if (q.t - t > TRAVEL_T) break;
+    if (q.res && t - q.t > 0.28) continue;
+    const x = tgtX - (q.t - t) / TRAVEL_T * travel;
+    if (x < lx + lh * 0.35 - lh) continue; if (x > tgtX + 4) continue;
+    const stn = KIND_NOTE[q.kind] || { col: '#ff7ac8', sym: '♪' };
+    const nr = lh * 0.36;
+    const appear = clamp((x - lx) / (lh * 0.8), 0, 1);
+    c.save(); c.globalAlpha = appear;
+    fillCircle(c, x - nr * 0.95, cy, nr * 0.52, rgba(stn.col, 0.35));
+    fillCircle(c, x, cy, nr + 3, '#161b3a');
+    fillCircle(c, x, cy, nr, stn.col);
+    fillEllipse(c, x - nr * 0.3, cy - nr * 0.42, nr * 0.42, nr * 0.22, 'rgba(255,255,255,.55)', -0.5);
+    txt(c, q.lab || stn.sym, x, cy + nr * 0.04, nr * 1.05, '#fff', { outline: '#161b3a', outlineW: nr * 0.24 });
+    c.restore();
+  }
+  /* 어프로치 링 */
+  if (G.nextCue) {
+    const dtq = G.nextCue.t - t;
+    if (dtq > 0 && dtq < 0.75) {
+      const k = dtq / 0.75; const rr = lh * (0.42 + 0.95 * k);
+      strokeCircle(c, tgtX, cy, rr, `rgba(255,224,102,${0.85 * (1 - k) + 0.15})`, Math.max(2.5, lh * 0.07 * k));
+    }
+  }
+  /* 히트 플래시 */
+  if (G.react && (G.react.kind === 'perfect' || G.react.kind === 'good' || G.react.kind === 'meh' || G.react.kind === 'miss')) {
+    const d = t - G.react.t;
+    if (d >= 0 && d < 0.3) {
+      const k = d / 0.3; const cols = { perfect: '#ffe066', good: '#8ff0a4', meh: '#ffc078', miss: '#ff8787' };
+      strokeCircle(c, tgtX, cy, lh * (0.45 + k * 0.95), cols[G.react.kind], Math.max(2.5, lh * 0.11 * (1 - k)));
+      fillCircle(c, tgtX, cy, lh * 0.36 * (1 - k), cols[G.react.kind]);
+    }
+  }
+};
+
+/* ============================================================
+   프리로더 + 부팅
+   ============================================================ */
+(function bootV2() {
+  const loadEl = document.getElementById('scrLoad');
+  const fill = document.getElementById('loadFill');
+  const pct = document.getElementById('loadPct');
+  /* 로딩 중 입력 차단 */
+  const block = e => { if (!Assets.done) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } };
+  window.addEventListener('keydown', block, true);
+  window.addEventListener('pointerdown', block, true);
+  if (loadEl) loadEl.classList.remove('hidden');
+  const t0 = performance.now();
+  const p = preloadAssets(k => {
+    if (fill) fill.style.width = Math.round(k * 100) + '%';
+    if (pct) pct.textContent = Math.round(k * 100) + '%';
+  });
+  window.__rhythm.assets = Assets;
+  window.__rhythm.assetReport = () => ASSET_LIST.map(n => {
+    const im = Assets.img[n];
+    return { name: n, ok: !!(im && im.complete && im.naturalWidth > 0), w: im ? im.naturalWidth : 0, h: im ? im.naturalHeight : 0 };
+  });
+  window.__rhythm.trace = () => ({ stage: V2Trace.stage, bg: V2Trace.bg.slice(), sprites: V2Trace.sprites.slice() });
+  window.__rhythm.spriteAlphaCheck = (name) => {
+    const im = Assets.img[name]; if (!im) return null;
+    const oc = document.createElement('canvas'); oc.width = im.naturalWidth; oc.height = im.naturalHeight;
+    const octx = oc.getContext('2d'); octx.drawImage(im, 0, 0);
+    const d = octx.getImageData(0, 0, oc.width, oc.height).data;
+    let opaque = 0, transparent = 0, whiteOpaque = 0;
+    const total = oc.width * oc.height;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a > 250) { opaque++; if (d[i] > 244 && d[i + 1] > 244 && d[i + 2] > 244) whiteOpaque++; }
+      else if (a < 8) transparent++;
+    }
+    const w = oc.width, h = oc.height;
+    const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => d[(y * w + x) * 4 + 3]);
+    return { w, h, opaqueFrac: opaque / total, transparentFrac: transparent / total, whiteOpaqueFrac: whiteOpaque / total, corners, centerAlpha: d[(((h >> 1) * w) + (w >> 1)) * 4 + 3] };
+  };
+  window.__rhythm.canvasColorStats = () => {
+    const cvEl = document.getElementById('cv');
+    const g = cvEl.getContext('2d');
+    const d = g.getImageData(0, 0, cvEl.width, cvEl.height).data;
+    let white = 0, n = 0; const set = new Set();
+    for (let i = 0; i < d.length; i += 4 * 37) {
+      n++;
+      const r = d[i], gg = d[i + 1], b = d[i + 2];
+      if (r > 248 && gg > 248 && b > 248) white++;
+      set.add(((r >> 4) << 8) | ((gg >> 4) << 4) | (b >> 4));
+    }
+    return { samples: n, whiteFrac: white / n, distinctColors: set.size };
+  };
+  window.__rhythm.assetsReady = p.then(() => {
+    Assets.done = true;
+    const remain = Math.max(0, 260 - (performance.now() - t0));
+    return new Promise(res => setTimeout(res, remain));
+  }).then(() => {
+    if (fill) fill.style.width = '100%';
+    if (pct) pct.textContent = '100%';
+    if (loadEl) {
+      loadEl.classList.add('done');
+      setTimeout(() => loadEl.classList.add('hidden'), 420);
+    }
+    refreshTitleStats();
+    return { total: Assets.total, loaded: Assets.loaded, errors: Assets.errors.slice() };
+  });
+})();
 
 </script>
 </body>
