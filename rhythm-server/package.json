@@ -1,0 +1,20 @@
+{
+  "name": "pickle-rhythm-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "《리듬 히어로즈》 실시간 멀티플레이 서버 — 합동(coop)·대전(versus), 친구 방 코드 + 온라인 빠른 매칭(N/4) (Cloudflare Workers + Durable Objects, 무료 요금제)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "dry-run": "wrangler deploy --dry-run --outdir=dist",
+    "check": "node --check src/protocol.js && node --check src/room.js && node --check src/matchmaker.js && node --check src/index.js && node --check client/rhythm-net.js && node --check scripts/check-config.mjs && node --check test/helpers.mjs && node --check test/room.test.mjs && node --check test/matchmaker.test.mjs && node --check test/worker.test.mjs && node --check test/client.test.mjs && node --check test/e2e.test.mjs && node --check test/serve-local.mjs",
+    "test": "node scripts/check-config.mjs && node --test test/room.test.mjs test/matchmaker.test.mjs test/worker.test.mjs test/client.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.86.0",
+    "ws": "^8.18.0",
+    "miniflare": "^4.20251118.0"
+  }
+}

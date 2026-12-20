@@ -1,0 +1,41 @@
+{
+  // 《리듬 히어로즈》 온라인 서버 — Cloudflare Workers + Durable Objects (무료 요금제)
+  // 리더보드(전 세계 순위표)는 없습니다. 방(RhythmRoom)과 빠른 매칭(MatchMaker)만 있습니다.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pickle-rhythm-server",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "observability": {
+    "enabled": true
+  },
+
+  // 친구 방/매칭된 방마다 RhythmRoom 하나, 빠른 매칭 대기열 전체에 MatchMaker 하나
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOM",
+        "class_name": "RhythmRoom"
+      },
+      {
+        "name": "MATCH",
+        "class_name": "MatchMaker"
+      }
+    ]
+  },
+
+  // 무료 요금제는 SQLite 기반 Durable Object 만 됩니다.
+  // new_sqlite_classes 를 쓰지 않으면 배포가 유료 요금제 안내로 막힙니다.
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RhythmRoom", "MatchMaker"]
+    }
+  ],
+
+  // 기본 시간 값(밀리초). 필요하면 여기서 바꾸고 다시 배포하면 됩니다.
+  "vars": {
+    "COUNTDOWN_MS": "3000",
+    "QUICK_FILL_MS": "10000",
+    "AUTO_GRACE_MS": "4000"
+  }
+}
