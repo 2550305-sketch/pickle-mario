@@ -21,6 +21,7 @@ rhythm-server/
 │  └─ protocol.js            상수·검증·방 코드 생성·CORS 응답 도구
 ├─ client/rhythm-net.js      클라이언트용 WebSocket 도우미 (RhythmNet)
 ├─ scripts/check-config.mjs  wrangler.jsonc 무료 요금제 설정 검사
+├─ scripts/verify-live.mjs   배포된/로컬 Worker 를 실제 WebSocket 2~4클라이언트로 검증 (34개 체크)
 └─ test/
    ├─ room.test.mjs          RhythmRoom 단위 테스트
    ├─ matchmaker.test.mjs    MatchMaker 단위 테스트
@@ -69,6 +70,17 @@ node test/serve-local.mjs     # http://127.0.0.1:8793
 curl http://127.0.0.1:8793/health
 curl http://127.0.0.1:8793/match/queue?mode=coop
 ```
+
+### 배포 후 라이브 검증
+
+```bash
+node scripts/verify-live.mjs https://pickle-rhythm-server.2550305.workers.dev
+# 또는 BASE_URL=http://127.0.0.1:8793 node scripts/verify-live.mjs   (로컬 serve-local 대상)
+```
+
+실제 WebSocket 클라이언트로 `/health`, 친구 방(생성→입장 1/4→2/4→시작 3초 카운트다운→hit 중계→coop 집계→rematch),
+온라인 매치 coop 2명(1/4→2/4→타이머 matched→자동 시작→finished), versus 4명(4/4 즉시 매칭→순위/우승자)을 확인합니다.
+(로컬 Miniflare 기본 설정에서 PASS 34 · FAIL 0 확인)
 
 ---
 
