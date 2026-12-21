@@ -740,17 +740,25 @@ export function createPalace(scene, field, tier = {}) {
   // the king and his guards — people, so they keep their own size and stand in
   // world space on the 4x floor: the king on the velvet cushion of the throne
   // (its seat now 4.8 m up on the dais), the guards at the foot of the steps
+  // v39: the throne stands 1.5x the old measure in a 4x hall, so a life-size
+  // (1.74 m) king read as a doll on a giant's chair. He is now 2.5x — seated
+  // about 3.3 m tall under a 7.5 m backrest — and sits deeper on the cushion.
+  const KING_SCALE = 2.5;
+  const KING_SIT = 0.82;
   const king = makeKing();
   const seatTopW = groundY + floorY + THRONE_S * (daisY - floorY + 1.38);
-  const kingRootWY = seatTopW - 0.18;
-  king.rig.root.position.set(AXIS_X, kingRootWY - groundY, throneWZ + 0.03);
+  const kingRootWY = seatTopW - 0.18 * KING_SCALE;
+  king.rig.root.scale.setScalar(KING_SCALE);
+  king.rig.root.position.set(AXIS_X, kingRootWY - groundY, throneWZ - 0.22);
   king.rig.root.rotation.y = 0;      // he faces south, down the hall
   group.add(king.rig.root);
-  const kingAnchor = new THREE.Vector3(AXIS_X, kingRootWY + 1.55, throneWZ);
+  const kingAnchor = new THREE.Vector3(AXIS_X, kingRootWY + 1.42 * KING_SCALE, throneWZ);
+  const kingHeadY = kingRootWY + 1.62 * KING_SCALE;
 
   const guards = [];
   for (const side of [-1, 1]) {
     const gd = makeGuard(side);
+    gd.rig.root.scale.setScalar(2.05);
     gd.rig.root.position.set(AXIS_X + side * 9.9, floorY, throneWZ + THRONE_S * 6.4);
     gd.rig.root.rotation.y = side * -0.14;
     gd.rig.root.add(gd.spear);
@@ -1197,7 +1205,7 @@ export function createPalace(scene, field, tier = {}) {
     z0: wz(fz + TERRACE.z0), z1: wz(fz + TERRACE.z1), y: floorW,
   };
   return {
-    group, arch, king: king.rig, kingAnchor, guards, braziers, jang, towers,
+    group, arch, king: king.rig, kingAnchor, kingHeadY, kingScale: KING_SCALE, guards, braziers, jang, towers,
     scale: SCALE, axisX: AXIS_X,
     gate: { x: AXIS_X, z: PIVOT_Z, y: wY(gateY), towers },
     throne: throneW,
@@ -1238,12 +1246,14 @@ export function createPalace(scene, field, tier = {}) {
       for (const l of lights) {
         // the hall now spans 4x the distance and its floor is pale marble: the
         // chandeliers light the room warmly instead of blowing it out
-        const base = l === gateLight ? 26 * 10 : 62 * 6;
-        l.intensity = base * flick * (opts.lightScale ?? 1) * (1 + 0.95 * night);
+        // v39: the night is a dark blue-black now, so the place keeps its
+        // torches warm without flooding the forecourt into daylight
+        const base = l === gateLight ? 26 * 1.5 : 62 * 0.8;
+        l.intensity = base * flick * (opts.lightScale ?? 1) * (1 + 0.30 * night);
       }
       for (let i = 0; i < brazierLights.length; i++) {
         const bl = brazierLights[i];
-        bl.intensity = (3 + night * 30) * 8 * (0.82 + 0.18 * Math.sin(t * 8.4 + i * 1.7));
+        bl.intensity = (3 + night * 5) * 2.2 * (0.82 + 0.18 * Math.sin(t * 8.4 + i * 1.7));
       }
       // the tower and front windows glow from within after dark, as if the
       // hall behind them were lit for the king; the great glass panes take a

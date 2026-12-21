@@ -1,5 +1,6 @@
 // DOM layer: boot screen, HUD, settings, touch buttons and the dialog box.
 import { t, getLocale, setLocale, LOCALES } from './i18n.js';
+import { drawHeroArt } from './pixelcine.js';
 
 const STANCE_IDS = ['auto', 'hold'];
 
@@ -136,6 +137,7 @@ export class UI {
       dlgClose: document.getElementById('dlgClose'),
       dlgHint: document.getElementById('dlgHint'),
       heroModal: document.getElementById('heroModal'),
+      heroArt: document.getElementById('heroArt'),
       heroTitle: document.getElementById('heroTitle'),
       heroSub: document.getElementById('heroSub'),
       heroWho: document.getElementById('heroWho'),
@@ -635,7 +637,18 @@ export class UI {
     this.pickElement(this.heroPick);
     e.heroModal.classList.remove('hidden');
     if (this.onHeroOpen) this.onHeroOpen();
+    // the pixel-art panel: the king on his throne, breathing, while the card is up
+    this._heroArtT = 0;
+    this.drawHeroPanel();
+    if (this._heroArtTimer) clearInterval(this._heroArtTimer);
+    this._heroArtTimer = setInterval(() => { if (this.heroOpen) { this._heroArtT += 0.11; this.drawHeroPanel(); } }, 110);
     setTimeout(() => { try { e.heroName.focus(); } catch (err) { /* ignore */ } }, 120);
+  }
+
+  drawHeroPanel() {
+    const c = this.el.heroArt;
+    if (!c) return;
+    try { drawHeroArt(c, { t: this._heroArtT || 0, element: this.heroPick || 'fire' }); } catch (e) { /* ignore */ }
   }
 
   applyHeroLabels() {
@@ -670,6 +683,7 @@ export class UI {
     const box = this.el.heroEls;
     if (box) [...box.children].forEach((b) => b.classList.toggle('on', b.dataset.el === el));
     this.refreshHeroNote();
+    this.drawHeroPanel();
   }
 
   refreshHeroNote() {
@@ -688,6 +702,7 @@ export class UI {
     const cb = this._heroCb;
     this._heroCb = null;
     this.heroOpen = false;
+    if (this._heroArtTimer) { clearInterval(this._heroArtTimer); this._heroArtTimer = null; }
     if (this.el.heroModal) this.el.heroModal.classList.add('hidden');
     if (this.onHeroClose) this.onHeroClose();
     if (cb) cb(name, el);
@@ -1708,7 +1723,7 @@ export class UI {
   }
 
   setQualityLabel(q) {
-    this.el.qTxt.textContent = { low: '낮음', medium: '보통', high: '높음' }[q] || q;
+    this.el.qTxt.textContent = { ultra: '최저', low: '낮음', medium: '보통', high: '높음' }[q] || q;
   }
 
   setQualityButtons(q) {

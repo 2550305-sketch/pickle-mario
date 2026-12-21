@@ -267,6 +267,7 @@ function softDot(size = 64) {
 }
 
 const TIER = {
+  ultra: { giants: 5, mid: 10, cluster: 50, spores: 40, lights: 1, halos: 4, updrafts: 2 },
   low: { giants: 12, mid: 30, cluster: 170, spores: 180, lights: 2, halos: 12, updrafts: 2 },
   medium: { giants: 20, mid: 48, cluster: 320, spores: 420, lights: 3, halos: 18, updrafts: 3 },
   high: { giants: 26, mid: 68, cluster: 480, spores: 760, lights: 4, halos: 24, updrafts: 3 },

@@ -64,11 +64,30 @@ import { Bosses } from './bosses.js';
 import { PROLOGUE_PAGE, PROLOGUE_URL, INDEX_URL } from './mode.js';
 import { loadPrologueSave, prologueDone, heroElement, ELEMENT_TINT, applyElementTint } from './hero.js';
 
-const LIGHT_BUDGET = { low: 6, medium: 10, high: 14 };
+const LIGHT_BUDGET = { ultra: 3, low: 6, medium: 10, high: 14 };
 const _sunP = new THREE.Vector3();
 const _sunFwd = new THREE.Vector3();
 
 const TIERS = {
+  // v39: the lightest stand — for a phone that is dropping frames: no realtime
+  // shadows, no post chain (straight to canvas), a quarter of the grass, a thin
+  // stand of trees, a half-res scene and a 0.75 canvas scale.
+  ultra: {
+    label: '최저', grass: 5000, grassCards: 1, grassNearRadius: 6, grassNearPitch: 0.36,
+    grassNearHeight: 0.45, grassNearWidth: 1.0, grassTex: 64,
+    grassFar: 3000, grassFarCards: 1, grassFarRadius: 14, grassFarPitch: 0.80,
+    grassFarHeight: 0.45, grassFarWidth: 1.3, grassFarTex: 64,
+    grassRadius: 14, grassPitch: 0.90, grassHeight: 0.45,
+    flowers: 60, trees: 50, bushes: 30, rocks: 40, reeds: 80, particles: 120,
+    reflection: 0, shadowMap: 256, msaa: 0, renderScale: 0.5, bloom: 0,
+    bloomThreshold: 1.5, cloudLayers: 0, cloudOctaves: 1, skySteps: 2, lights: 1,
+    windStrength: 0.6, cloakCols: 4, cloakRows: 5, clothIterations: 1,
+    hairStrands: 4, hairSegs: 3, shadow: false, lodCells: [14, 10, 5, 3], farRings: 24, bgCells: 3, scatterCull: 120,
+    ao: false, aoSamples: 0, aoRadius: 1.0, fxaa: false, shafts: false,
+    wingTier: 'low', wingFeathers: 2, wingSparks: 10, footSparks: 8, windMotes: 10, charDetail: 0.2,
+    forestTrees: 80, standTrees: 500, giants: 6, canopy: 160, ferns: 500, logs: 4, mossRocks: 20,
+    scatterShadow: 0, post: false, dprCap: 1, canvasScale: 0.7,
+  },
   low: {
     label: '낮음', grass: 18000, grassCards: 2, grassNearRadius: 12, grassNearPitch: 0.20,
     grassNearHeight: 0.52, grassNearWidth: 1.0, grassTex: 256,
@@ -84,7 +103,7 @@ const TIERS = {
     wingTier: 'low', wingFeathers: 4, wingSparks: 42, footSparks: 52, windMotes: 70, charDetail: 0.35,
     // the wood: a thinner stand, cheap undergrowth, few trunks in the shadows
     forestTrees: 520, standTrees: 6200, giants: 40, canopy: 1500, ferns: 6000, logs: 26, mossRocks: 150,
-    scatterShadow: 80,
+    scatterShadow: 80, post: true, dprCap: 2, canvasScale: 1,
   },
   medium: {
     label: '보통', grass: 30000, grassCards: 2, grassNearRadius: 16, grassNearPitch: 0.185,
@@ -100,7 +119,7 @@ const TIERS = {
     ao: true, aoSamples: 8, aoRadius: 1.1, fxaa: true, shafts: true,
     wingTier: 'medium', wingFeathers: 5, wingSparks: 72, footSparks: 92, windMotes: 130, charDetail: 0.75,
     forestTrees: 1400, standTrees: 11000, giants: 120, canopy: 3000, ferns: 12000, logs: 80, mossRocks: 400,
-    scatterShadow: 140,
+    scatterShadow: 140, post: true, dprCap: 2, canvasScale: 1,
   },
   high: {
     label: '높음', grass: 36000, grassCards: 3, grassNearRadius: 18, grassNearPitch: 0.175,
@@ -116,19 +135,28 @@ const TIERS = {
     ao: true, aoSamples: 14, aoRadius: 1.25, fxaa: true, shafts: true,
     wingTier: 'high', wingFeathers: 6, wingSparks: 110, footSparks: 140, windMotes: 200, charDetail: 1.0,
     forestTrees: 2500, standTrees: 17000, giants: 240, canopy: 4600, ferns: 18000, logs: 150, mossRocks: 850,
-    scatterShadow: 190,
+    scatterShadow: 190, post: true, dprCap: 2, canvasScale: 1,
   },
 };
 
 function detectTier() {
   const ua = navigator.userAgent || '';
-  const mobile = /iPhone|iPad|iPod|Android/i.test(ua) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const mobile = /iPhone|iPad|iPod|Android/i.test(ua) || coarse;
   const cores = navigator.hardwareConcurrency || 4;
-  const dpr = window.devicePixelRatio || 1;
+  const mem = navigator.deviceMemory || 0;      // GB where the browser reports it
+  let saveData = false;
+  try { saveData = !!(navigator.connection && navigator.connection.saveData); } catch (e) { /* ignore */ }
+  // v39: weak devices and data-saver modes go straight to the lightest stand
+  if (saveData || cores <= 2 || (mem && mem <= 2)) return 'ultra';
   if (mobile) {
-    return cores >= 6 ? 'medium' : 'low';
+    // phones (iPhone included) open on the ultra-low stand by default: shadows
+    // off, no post chain, half-res scene — the frame stays stable
+    if (cores <= 6 || (mem && mem <= 4)) return 'ultra';
+    if (/iPhone|iPad|iPod/i.test(ua) || Math.min(window.innerWidth, window.innerHeight) <= 480) return 'ultra';
+    return 'low';
   }
-  if (cores >= 8) return 'high';
+  if (cores >= 8 && !(mem && mem <= 4)) return 'high';
   if (cores >= 4) return 'medium';
   return 'low';
 }
@@ -273,7 +301,10 @@ class Game {
     });
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // the post chain tone-maps the HDR scene itself; the ultra stand's minimal
+    // blit pass tone-maps its 8-bit target, so the renderer itself stays linear
     renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = this.tier.shadow;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer = renderer;
@@ -855,13 +886,14 @@ class Game {
   makeSceneTarget() {
     const w = Math.max(2, Math.round(this.pixelW * this.tier.renderScale));
     const h = Math.max(2, Math.round(this.pixelH * this.tier.renderScale));
+    const minimal = this.tier.post === false;
     const rt = new THREE.WebGLRenderTarget(w, h, {
-      type: THREE.HalfFloatType,
+      type: minimal ? THREE.UnsignedByteType : THREE.HalfFloatType,
       colorSpace: THREE.LinearSRGBColorSpace,
       depthBuffer: true,
       samples: this.tier.msaa,
     });
-    rt.depthTexture = this.makeDepthTexture(w, h);
+    if (!minimal) rt.depthTexture = this.makeDepthTexture(w, h);
     return rt;
   }
 
@@ -978,8 +1010,10 @@ class Game {
 
   applyTier(name) {
     const old = this.tierName;
+    const oldPost = this.tier ? this.tier.post !== false : true;
     this.tierName = name;
     this.tier = { ...TIERS[name] };
+    setPbrTier(name);
     // what can be changed live without a reload
     if (this.grass) this.grass.applyQuality(this.tier);
     if (this.player) this.player.applyQuality(this.tier);
@@ -997,6 +1031,8 @@ class Game {
     if (this.treeUpdraft) this.treeUpdraft.setTier(name);
     if (this.mountain) this.mountain.setTier(name);
     if (this.desert) this.desert.setTier(name);
+    if (this.cave) this.cave.setTier(name);
+    if (this.harvest) this.harvest.setTier(name);
     if (this.post) {
       this.post.bloomStrength = this.tier.bloom;
       this.post.quality.bloom = this.tier.bloom;
@@ -1004,6 +1040,7 @@ class Game {
     if (this.renderer) {
       this.renderer.shadowMap.enabled = this.tier.shadow;
     }
+    if (this.renderer) this.resize();
     this.ui.setQualityLabel(name);
     if (old !== name) this.ui.hint(`${TIERS[name].label} 화질로 조정했습니다.`, 2200);
   }
@@ -1012,9 +1049,9 @@ class Game {
     const w = window.innerWidth, h = window.innerHeight;
     this.width = w; this.height = h;
     // internal detail is capped by the tier, the CSS canvas keeps full sharpness
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, (this.tier && this.tier.dprCap) || 2);
     if (this.renderer) {
-      this.renderer.setPixelRatio(this.dpr);
+      this.renderer.setPixelRatio(this.dpr * (this.tier?.canvasScale || 1));
       this.renderer.setSize(w, h, false);
     }
     if (this.camera) {
@@ -1037,13 +1074,14 @@ class Game {
     if (this.sceneRT) this.sceneRT.dispose();
     const w = Math.max(2, Math.round(this.pixelW * (this.tier?.renderScale || 1)));
     const h = Math.max(2, Math.round(this.pixelH * (this.tier?.renderScale || 1)));
+    const minimal = !!(this.tier && this.tier.post === false);
     this.sceneRT = new THREE.WebGLRenderTarget(w, h, {
-      type: THREE.HalfFloatType,
+      type: minimal ? THREE.UnsignedByteType : THREE.HalfFloatType,
       colorSpace: THREE.LinearSRGBColorSpace,
       depthBuffer: true,
       samples: this.tier ? this.tier.msaa : 0,
     });
-    this.sceneRT.depthTexture = this.makeDepthTexture(w, h);
+    if (!minimal) this.sceneRT.depthTexture = this.makeDepthTexture(w, h);
     return this.sceneRT;
   }
 
@@ -2022,7 +2060,10 @@ class Game {
       this.cave.firstSeen = true;
       this.ui.showToast(name, t('landmark.discovered', { name }), 3800);
     };
-    cin.begin({ shot: this.cave.buildShot(), duration: 4.9 });
+    cin.beginPixel('cave_discovery', {
+      duration: 4.9, id: 'crystalcave', kind: 'cave', night: true, hint: t('cine.skip'),
+      element: heroElement(loadPrologueSave()),
+    });
     cin.scene = { kind: 'discovery', id, lm: { id, x: this.cave.heart.x, z: this.cave.heart.z }, name, sub, finish };
     cin.phase = 0;
     cin._finish = finish;
@@ -2106,10 +2147,13 @@ class Game {
       this.ui.hint(t('glide.deployed'), 6400);
       this.updateGlideHud(true);
     };
-    cin.begin();
+    cin.beginPixel('glide_unlock', {
+      duration: 4.5, element: heroElement(loadPrologueSave()), hint: t('cine.skip'),
+    });
     cin.caption(c1, t('landmark.altar.sub'));
-    cin.later(() => cin.caption(c2, t('glide.unlock.title')), 1900);
-    cin.later(finish, 4500);
+    // the caption beat and the finish ride the cutscene's own clock (not wall timers)
+    cin.cue(1.9, () => { if (cin.active) cin.caption(c2, t('glide.unlock.title')); });
+    cin.cue(4.5, finish);
     cin._finish = finish;
   }
 
@@ -2583,7 +2627,7 @@ class Game {
       this.wildfire.update(dt, {
         camera: this.camera, playerPos: this.player.pos,
         night: this.sky.nightMix || 0,
-        particleScale: this.tierName === 'low' ? 0.55 : this.tierName === 'medium' ? 0.8 : 1,
+        particleScale: this.tierName === 'ultra' ? 0.3 : this.tierName === 'low' ? 0.55 : this.tierName === 'medium' ? 0.8 : 1,
       });
     }
     // the glowcap grove: the caps' own light, the spore air, the draughts
@@ -3020,6 +3064,9 @@ class Game {
   }
 
   renderFrame() {
+    // the 2D pixel-art cutscene stage covers the whole screen: the 3D scene is
+    // not drawn at all while a pixel scene runs (no GPU spent behind it)
+    if (this.cinematic && this.cinematic.pixelMode && this.cinematic.active) return;
     // the light budget is settled here, after every owner has had its say on
     // which lanterns are lit, and right before the camera's list is built
     this.updateLightBudget();
@@ -3035,6 +3082,24 @@ class Game {
       // in the water, so they step out of the reflection
       if (this.fpHands && this.fpHands.root.visible) hide.push(this.fpHands.root);
       this.water.renderReflection(r, this.camera, hide);
+    }
+    if (this.tier.post === false) {
+      // the ultra-low stand: an 8-bit half-res target, then one fullscreen
+      // blit (ACES + sRGB + vignette) — no bloom, AO, shafts or FXAA
+      r.setRenderTarget(this.sceneRT);
+      r.clear();
+      r.render(this.scene, this.camera);
+      this.lastInfo = {
+        calls: r.info.render.calls,
+        tris: r.info.render.triangles,
+        points: r.info.render.points,
+        programs: r.info.programs?.length,
+        geometries: r.info.memory.geometries,
+        textures: r.info.memory.textures,
+      };
+      this.post.exposure = 1.0;
+      this.post.renderMinimal(r, this.sceneRT.texture);
+      return;
     }
     r.setRenderTarget(this.sceneRT);
     r.clear();
@@ -3083,14 +3148,16 @@ class Game {
     const budget = LIGHT_BUDGET[this.tierName] ?? LIGHT_BUDGET.medium;
     if (!lb) {
       lb = this._lb = {
-        list: [], scanAt: -9, budget,
-        anchor: new THREE.Vector3(), v: new THREE.Vector3(), cands: [],
+        list: [], scanAt: -9, sortAt: -9, budget,
+        anchor: new THREE.Vector3(), v: new THREE.Vector3(), cands: [], pool: [],
       };
     }
     lb.budget = budget;
-    if (lb.list.length === 0 || this.time - lb.scanAt >= 0.5) {
-      lb.scanAt = this.time;
-      const list = [];
+    const now = this.time;
+    if (lb.list.length === 0 || now - lb.scanAt >= (this.tierName === 'ultra' ? 2.5 : 0.5)) {
+      lb.scanAt = now;
+      const list = lb.list;
+      list.length = 0;
       // every point light in the scene, even one whose grove or cave is hidden
       // right now: when the owner shows it again it is already known and gets
       // budgeted on the same frame instead of waiting for the next scan
@@ -3100,11 +3167,17 @@ class Game {
         for (let i = 0; i < ch.length; i++) walk(ch[i]);
       };
       walk(this.scene);
-      lb.list = list;
+      lb.sortAt = -9;
     }
+    // the camera's list of lights is re-sorted a few times a second, not every
+    // frame: the lights are fixed and the budget only has to follow the eye
+    if (now - lb.sortAt < (this.tierName === 'ultra' ? 0.35 : 0.18)) return;
+    lb.sortAt = now;
     const anchor = lb.anchor.copy(this.camera.position);
     const cands = lb.cands;
     cands.length = 0;
+    const pool = lb.pool;
+    let pi = 0;
     for (let i = 0; i < lb.list.length; i++) {
       const l = lb.list[i];
       // a light its owner switched off (distance cull, shut grove) stays with its owner
@@ -3118,7 +3191,12 @@ class Game {
       const k = Math.min(1, d / R);
       const att = Math.max(0, 1 - k * k * k * k);
       const score = (l.intensity * att * att) / Math.max(d * d, 1);
-      cands.push({ l, score, d });
+      // pooled candidate records: no fresh object per light per frame (GC-free)
+      let c = pool[pi];
+      if (!c) c = pool[pi] = { l: null, score: 0, d: 0 };
+      c.l = l; c.score = score; c.d = d;
+      cands.push(c);
+      pi++;
     }
     cands.sort((a, b) => (b.score - a.score) || (a.d - b.d));
     for (let i = 0; i < cands.length; i++) {
@@ -3147,6 +3225,14 @@ class Game {
     this.dynCooldown -= dt;
     if (this.dynCooldown > 0) return;
     const g = this.grass;
+    // v39: a device that cannot hold 30 fps on the low stand drops to ultra
+    if (fps < 31 && this.autoQuality && this.tierName !== 'ultra' && this.tierName !== 'low') {
+      this.applyTier('ultra');
+      this.dynLevel = 3;
+      this.dynCooldown = 6;
+      this.ui.hint('프레임을 지키기 위해 최저 화질로 전환했습니다', 2800);
+      return;
+    }
     if (fps < 43 && this.dynLevel < 3) {
       this.dynLevel++;
       this.dynCooldown = 2.5;
@@ -3220,6 +3306,7 @@ window.__magic = {
     } : null,
     quality: game.tierName,
     dynLevel: game.dynLevel,
+    pixel: game.cinematic && game.cinematic.pixel ? game.cinematic.pixel.snapshot() : null,
     title: game.title ? {
       state: game.title.state,
       wake: +game.title.wake.toFixed(2),
@@ -4345,9 +4432,43 @@ window.__magic = {
       active: c.active, elapsed: +c.elapsed.toFixed(2), freeze: !!game.freezeCam,
       caption: (document.querySelector('#cineCaption .ct') || {}).textContent || '',
       sub: (document.querySelector('#cineCaption .cs') || {}).textContent || '',
+      pixelMode: !!c.pixelMode, pixel: c.pixel ? c.pixel.snapshot() : null,
     };
   },
   page: () => (PROLOGUE_PAGE ? 'prologue' : 'index'),
+  // v39 test hooks: the pixel stage, the escape forest and the ultra stand
+  pixelInfo: () => (game.cinematic && game.cinematic.pixel ? game.cinematic.pixel.snapshot() : null),
+  escapeInfo: () => {
+    const pl = game.prologue;
+    if (!pl) return null;
+    const e = pl.escape;
+    if (!e) return { built: false };
+    const p = game.player.pos;
+    return {
+      built: true, active: pl.escapeActive, trees: e.trees, blockers: e.blockers.length,
+      blockersOnPlayer: (game.player.blockers || []).length, pathLen: +e.len.toFixed(1),
+      glow: { x: e.glow.x, z: e.glow.z, y: +e.glow.y.toFixed(2) },
+      start: { x: +e.start.x.toFixed(1), z: +e.start.z.toFixed(1) },
+      dist: +Math.hypot(p.x - e.glow.x, p.z - e.glow.z).toFixed(2),
+      pathDist: +e.distToPath(p.x, p.z).d.toFixed(2),
+      maxPathDist: +Math.max(...e.pts.map((q) => e.distToPath(q.x, q.z).d)).toFixed(2),
+      step: e.pts.filter((_, i) => i % 8 === 0).map((q) => ({ x: +q.x.toFixed(1), z: +q.z.toFixed(1) })),
+      stage: pl.stage, busy: pl.busy, done: pl.done, leaving: pl.leaving,
+    };
+  },
+  // the sky/lights as they actually are right now (night check)
+  lightInfo: () => ({
+    tod: +(+game.timeOfDay).toFixed(2), nightMix: +(game.sky ? game.sky.nightMix || 0 : 0).toFixed(2),
+    sunIntensity: +(game.sky ? game.sky.sun.intensity : 0).toFixed(2),
+    hemiIntensity: +(game.sky ? game.sky.hemi.intensity : 0).toFixed(2),
+    fillIntensity: +(game.sky ? game.sky.fill.intensity : 0).toFixed(2),
+    fog: game.sky ? game.sky.fogColor.toArray().map((v) => +v.toFixed(3)) : null,
+    nightDark: game.sky ? +(+game.sky.uniforms.uNightDark.value).toFixed(2) : 0,
+    fogColorCss: game.sky ? ('#' + game.sky.fogColor.getHexString()) : null,
+    tier: game.tierName, post: !!(game.tier && game.tier.post), shadow: !!(game.tier && game.tier.shadow),
+    renderScale: game.tier ? game.tier.renderScale : 1, dpr: game.dpr, rendererPR: game.renderer ? game.renderer.getPixelRatio() : 1,
+    drawCalls: game.lastInfo ? game.lastInfo.calls : null, tris: game.lastInfo ? game.lastInfo.tris : null,
+  }),
   palaceInfo: () => (game.palace ? { gate: game.palace.gate, throne: game.palace.throne, open: game.palace.gateOpen } : null),
   villageInfo: () => (game.village ? {
     burning: game.village.burning,
@@ -4437,6 +4558,8 @@ window.__magic = {
   // the block and the letterbox as the player sees them
   cinemaState: () => ({
     active: !!(game.cinematic && game.cinematic.active), lock: !!game.cinematicLock,
+    pixelMode: !!(game.cinematic && game.cinematic.pixelMode),
+    pixel: game.cinematic && game.cinematic.pixel ? game.cinematic.pixel.snapshot() : null,
     body: document.body.classList.contains('cine'),
     hud: getComputedStyle(document.getElementById('hud')).opacity,
     topBar: getComputedStyle(document.getElementById('letterTop')).transform,

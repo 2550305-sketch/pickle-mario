@@ -164,7 +164,7 @@ export class Relics {
     halo.scale.setScalar(2.6);
     g.add(halo);
 
-    const light = new THREE.PointLight(def.light, this.tier === 'low' ? 0 : 5.5, 28, 1.8);
+    const light = new THREE.PointLight(def.light, ((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 0 : 5.5, 28, 1.8);
     light.position.y = 0.15;
     // a light only while someone is near: the world's shaders stay cheap, and a
     // gem across the continent costs nothing
@@ -185,7 +185,7 @@ export class Relics {
         color: 0x6a6156, roughness: 0.95,
       }));
       plinth.position.y = -0.9;
-      plinth.castShadow = this.tier !== 'low';
+      plinth.castShadow = (this.tier !== 'low' && this.tier !== 'ultra');
       g.add(plinth);
     }
     if (def.water) {
@@ -195,7 +195,7 @@ export class Relics {
       }));
       rock.position.y = -1.95;
       rock.scale.set(1.1, 1.0, 1.0);
-      rock.castShadow = this.tier !== 'low';
+      rock.castShadow = (this.tier !== 'low' && this.tier !== 'ultra');
       g.add(rock);
     }
 
@@ -217,8 +217,8 @@ export class Relics {
     item.ring.visible = on;
     item.ring2.visible = on;
     item.halo.visible = on;
-    item.light.visible = on && this.tier !== 'low';
-    item.light.intensity = on ? (this.tier === 'low' ? 0 : 5.5) : 0;
+    item.light.visible = on && (this.tier !== 'low' && this.tier !== 'ultra');
+    item.light.intensity = on ? (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 0 : 5.5) : 0;
     item.socket.visible = !on;
   }
 
@@ -312,8 +312,8 @@ export class Relics {
         const pulse = 0.75 + 0.25 * Math.sin(t * 2.1);
         it.halo.material.opacity = 0.62 * pulse;
         it.halo.scale.setScalar(2.3 + 0.35 * pulse);
-        it.light.visible = d < 90 && this.tier !== 'low';
-        it.light.intensity = (this.tier === 'low' ? 0 : 5.0) * pulse;
+        it.light.visible = d < 90 && (this.tier !== 'low' && this.tier !== 'ultra');
+        it.light.intensity = (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 0 : 5.0) * pulse;
       }
     }
   }

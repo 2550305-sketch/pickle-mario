@@ -62,6 +62,7 @@ const KINDS = {
 const CELL = 500;          // metres of one draw-call cell
 const CULL = 340;          // a cell further than this stops drawing
 const TIER = {
+  ultra: { cull: 90, crown: 0.35 },
   low: { cull: 210, crown: 0.55 },
   medium: { cull: 280, crown: 0.8 },
   high: { cull: 340, crown: 1 },

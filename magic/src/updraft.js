@@ -104,6 +104,7 @@ function softDot(size = 48) {
 }
 
 const TIER = {
+  ultra: { motes: 8, columns: 2, ring: false },
   low: { motes: 26, columns: 2, ring: true },
   medium: { motes: 54, columns: 3, ring: true },
   high: { motes: 86, columns: 3, ring: true },

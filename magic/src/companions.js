@@ -319,7 +319,7 @@ export class Companions {
     this.stats = { attacks: {}, hits: {}, damage: {}, kills: {}, heals: 0, healed: 0, shields: 0, damageTakenSaved: 0 };
     this.healHintAt = -99;
     this.tierHigh = game.tierName === 'high';
-    this.detail = game.tierName === 'low' ? 0.35 : game.tierName === 'medium' ? 0.5 : 0.68;
+    this.detail = (game.tierName === 'low' || game.tierName === 'ultra') ? 0.35 : game.tierName === 'medium' ? 0.5 : 0.68;
 
     this.geoEmber = new THREE.SphereGeometry(0.11, 8, 6);
     this.matEmber = new THREE.MeshBasicMaterial({ color: 0xffa64a });

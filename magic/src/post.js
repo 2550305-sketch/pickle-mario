@@ -250,6 +250,38 @@ const fxaaFrag = /* glsl */`
   }
 `;
 
+// ultra-low stand: one pass from the 8-bit scene target to the canvas —
+// ACES + sRGB + a light vignette, no bloom, AO, shafts or FXAA
+const minimalFrag = /* glsl */`
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D tScene;
+  uniform float uExposure;
+  vec3 RRTAndODTFit(vec3 v){
+    vec3 a = v * (v + 0.0245786) - 0.000090537;
+    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+    return a / b;
+  }
+  vec3 aces(vec3 color){
+    const mat3 IN = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777);
+    const mat3 OUT = mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602);
+    color = IN * (color / 0.6);
+    color = RRTAndODTFit(color);
+    color = OUT * color;
+    return clamp(color, 0.0, 1.0);
+  }
+  vec3 toSRGB(vec3 c){
+    return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055, step(0.0031308, c));
+  }
+  void main(){
+    vec3 col = texture2D(tScene, vUv).rgb;
+    col = aces(col * uExposure);
+    vec2 d = vUv - 0.5;
+    col *= 1.0 - 0.30 * dot(d, d);
+    gl_FragColor = vec4(toSRGB(clamp(col, 0.0, 1.0)), 1.0);
+  }
+`;
+
 class FSQuad {
   constructor() {
     this.scene = new THREE.Scene();
@@ -360,6 +392,18 @@ export class PostFX {
       uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } },
       depthTest: false, depthWrite: false,
     });
+    this.minimalMat = new THREE.ShaderMaterial({
+      vertexShader: quadVert, fragmentShader: minimalFrag,
+      uniforms: { tScene: { value: null }, uExposure: { value: 1.06 } },
+      depthTest: false, depthWrite: false,
+    });
+  }
+
+  // the ultra-low stand: scene target -> canvas in a single fullscreen pass
+  renderMinimal(renderer, tex) {
+    this.minimalMat.uniforms.tScene.value = tex;
+    this.minimalMat.uniforms.uExposure.value = this.exposure * 1.06;
+    this.quad.render(renderer, this.minimalMat, null);
   }
 
   setSceneTarget(rt) { this.sceneRT = rt; }

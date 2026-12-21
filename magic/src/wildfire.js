@@ -224,6 +224,7 @@ class AshPool {
 
 // ------------------------------------------------------------------- the fire
 const TIER = {
+  ultra: { cells: 8, flames: 140, lights: 1, ash: 6, trees: 2, rate: 4, spread: 0.26 },
   low: { cells: 16, flames: 480, lights: 1, ash: 18, trees: 3, rate: 5.5, spread: 0.30 },
   medium: { cells: 32, flames: 900, lights: 2, ash: 30, trees: 6, rate: 8.0, spread: 0.34 },
   high: { cells: 58, flames: 1600, lights: 3, ash: 44, trees: 10, rate: 10.0, spread: 0.38 },

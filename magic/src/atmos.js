@@ -108,7 +108,7 @@ export const ATMOS_APPLY = /* glsl */`
 `;
 
 const _c = new THREE.Color();
-const _night = new THREE.Color(0.045, 0.062, 0.105);
+const _night = new THREE.Color(0.014, 0.022, 0.050);
 const _duskMist = new THREE.Color(0.92, 0.80, 0.70);
 const _mistWhite = new THREE.Color(0.80, 0.85, 0.92);
 const _air = new THREE.Color();
@@ -173,8 +173,9 @@ export class Atmosphere {
     // the mist over the lake takes the colour of the hour: milky and warm at dusk,
     // cold and faintly blue at dawn, and it always sits above the distant air
     this._mist.copy(this._haze);
-    this._mist.lerp(_mistWhite, 0.34 * this.tune.mistLift);
-    this._mist.multiplyScalar(1.0 + 0.26 * this.tune.mistLift);
+    // at night the mist is blue-black too, never a pale grey band
+    this._mist.lerp(_mistWhite, 0.34 * this.tune.mistLift * (1 - 0.88 * nightMix));
+    this._mist.multiplyScalar(1.0 + 0.26 * this.tune.mistLift * (1 - 0.65 * nightMix));
     this._mist.lerp(_duskMist, low * 0.30 * (1 - nightMix));
 
     this._sun.copy(sunColor || _c.setRGB(1, 0.7, 0.4));

@@ -14,6 +14,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { LANDMARKS } from './landmarks.js';
 import { t } from './i18n.js';
+import { PixelStage } from './pixelcine.js';
 
 const DISCOVERY_MS = 4900;
 const INK_AT_MS = 2050;
@@ -40,6 +41,10 @@ export class Cinematic {
       s: document.querySelector('#cineCaption .cs'),
       hint: document.getElementById('cineHint'),
     };
+    // the 2D pixel-art stage every cutscene is drawn on
+    this.pixelMode = false;
+    this.pixel = null;          // built lazily on the first pixel scene
+    this.pixelScene = null;
     window.addEventListener('keydown', (e) => {
       if (!this.active) return;
       if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
@@ -52,6 +57,23 @@ export class Cinematic {
   }
 
   get isActive() { return this.active; }
+
+  // ------------------------------------------------------- pixel-art scenes
+  // One flat 2D pixel canvas in place of a 3D camera move. The letterbox,
+  // captions, cues and the single skip path are the same ones as any scene.
+  beginPixel(sceneId, opts = {}) {
+    if (this.active) return false;
+    if (!this.pixel) this.pixel = new PixelStage(this.game);
+    if (!this.begin(opts)) return false;
+    this.pixelMode = true;
+    this.pixelScene = sceneId;
+    this.duration = opts.duration || 0;
+    this.shot = null;
+    this.pixel.show(sceneId, opts);
+    document.body.classList.add('cine-pixel');
+    if (opts.caption) this.caption(opts.caption, opts.sub);
+    return true;
+  }
 
   clear() {
     this.timers.forEach(clearTimeout);
@@ -103,8 +125,11 @@ export class Cinematic {
     this.shot = null;
     this.duration = 0;
     this._finish = null;
+    if (this.pixelMode && this.pixel) this.pixel.hide();
+    this.pixelMode = false;
+    this.pixelScene = null;
     this.clear();
-    document.body.classList.remove('cine');
+    document.body.classList.remove('cine', 'cine-pixel');
     if (this.el.cap) this.el.cap.classList.remove('show');
     if (this.game) {
       this.game.cinematicLock = false;
@@ -187,7 +212,11 @@ export class Cinematic {
       }
       if (this.cues.every((c) => c.done)) this.cues = [];
     }
-    if (this.shot && this.game) {
+    // the 2D pixel stage draws from the scene's own clock and never touches
+    // the 3D camera: the renderer can stand down while the overlay is up
+    if (this.pixelMode && this.pixel) {
+      this.pixel.update(this.elapsed, this.duration);
+    } else if (this.shot && this.game) {
       const k = this.duration > 0 ? Math.min(1, this.elapsed / this.duration) : 0;
       const s = this.shot.at(k);
       this.game.freezeCam = true;
@@ -234,7 +263,11 @@ export class Cinematic {
       if (this.ui) this.ui.showToast(name, t('landmark.discovered', { name }), 3800);
       if (onDone) onDone();
     };
-    this.begin({ shot: this.buildShot(lm), duration: DISCOVERY_MS / 1000 });
+    this.beginPixel('discovery', {
+      duration: DISCOVERY_MS / 1000, id, kind: lm.kind || lm.id, hint: t('cine.skip'),
+      element: this.game && this.game.prologue ? this.game.prologue.element : 'fire',
+      night: !!(this.game && this.game.sky && (this.game.sky.nightMix || 0) > 0.5),
+    });
     this.scene = { kind: 'discovery', id, lm, name, sub, finish };
     this.phase = 0;
     this._finish = finish;
@@ -244,9 +277,10 @@ export class Cinematic {
   // a short card with no map (the ember vow and the like)
   playMoment(title, sub, ms = 3200) {
     const finish = () => this.end();
-    this.begin({ duration: ms / 1000 });
+    this.beginPixel('moment', { duration: ms / 1000, hint: t('cine.skip') });
     this.caption(title, sub);
-    this.later(finish, ms);
+    // on the scene's own clock, so a slow frame never leaves the card hanging
+    this.cue(ms / 1000, finish);
     this._finish = finish;
     return true;
   }

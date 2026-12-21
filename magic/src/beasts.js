@@ -749,7 +749,7 @@ function leafCardGeo(size) {
 // a crown of leaf cards that the wood itself would take for its own
 function buildEnt(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const skin = barkSkin();
   const bark = mat(0xcdb695, { rough: 0.95, map: skin.map, normalMap: skin.normalMap, roughnessMap: skin.roughnessMap, normalScale: 1.3 });
   const barkDark = mat(0x8a7358, { rough: 1.0, map: skin.map, normalMap: skin.normalMap, roughnessMap: skin.roughnessMap, normalScale: 1.3 });
@@ -1006,7 +1006,7 @@ function buildEnt(tier) {
 // a sky whale: blunt rostrum, pleated throat, long pectoral fins, a notched fluke
 function buildWhale(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const skin = whaleSkin();
   const hide = mat(0xffffff, { rough: 0.55, metal: 0.05, map: skin.map, normalMap: skin.normalMap, roughnessMap: skin.roughnessMap, emissive: 0x63f0c8, ei: 1.15, emissiveMap: skin.emissiveMap, normalScale: 1.2 });
   const bellyMat = mat(0xffffff, { rough: 0.45, map: skin.map, normalMap: skin.normalMap, roughnessMap: skin.roughnessMap });
@@ -1183,7 +1183,7 @@ function buildWhale(tier) {
 // rows of overlapping flight feathers along real bones
 function buildBird(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const featherTex = featherCard();
   const gold = mat(0xe6c26a, { rough: 0.42, metal: 0.32, map: featherTex, alphaTest: 0.42, side: THREE.DoubleSide });
   const goldDark = mat(0xb08c3e, { rough: 0.5, metal: 0.28, map: featherTex, alphaTest: 0.42, side: THREE.DoubleSide });
@@ -1428,7 +1428,7 @@ function buildBird(tier) {
 // bat wing whose membrane hangs between real finger bones
 function buildDragon(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const scl = scaleSkin();
   const scaleMat = mat(0x86a0b0, { rough: 0.55, metal: 0.18, map: scl.map, normalMap: scl.normalMap, roughnessMap: scl.roughnessMap, normalScale: 1.2 });
   const scaleDark = mat(0x54707e, { rough: 0.6, metal: 0.2, map: scl.map, normalMap: scl.normalMap, roughnessMap: scl.roughnessMap, normalScale: 1.2 });
@@ -1731,7 +1731,7 @@ function buildDragon(tier) {
 // ============================================================ sand crustacean
 function buildCrab(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const chit = chitinSkin();
   const shell = mat(0xa9773f, { rough: 0.72, metal: 0.1, map: chit.map, normalMap: chit.normalMap, roughnessMap: chit.roughnessMap, normalScale: 1.25 });
   const shellDark = mat(0x7a5028, { rough: 0.8, map: chit.map, normalMap: chit.normalMap, roughnessMap: chit.roughnessMap, normalScale: 1.2 });
@@ -1933,7 +1933,7 @@ function buildCrab(tier) {
 // back, and a skin that lights its own way in the dark
 function buildLizard(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const basalt = basaltSkin();
   const hide = mat(0x6a6680, { rough: 0.78, metal: 0.05, map: basalt.map, normalMap: basalt.normalMap, roughnessMap: basalt.roughnessMap, emissive: 0x2fd8ff, ei: 0.55, emissiveMap: basalt.emissiveMap, normalScale: 1.2 });
   const hideDark = mat(0x4a4658, { rough: 0.85, map: basalt.map, normalMap: basalt.normalMap, roughnessMap: basalt.roughnessMap, emissive: 0x1f9ad0, ei: 0.35, emissiveMap: basalt.emissiveMap });
@@ -2143,7 +2143,7 @@ function buildLizard(tier) {
 // a lake dragon: one continuous tube bending through the water, a horned head
 function buildSerpent(tier) {
   const g = new THREE.Group();
-  const low = tier === 'low';
+  const low = (tier === 'low' || tier === 'ultra');
   const scl = scaleSkin();
   const hide = mat(0x2f8f86, { rough: 0.5, metal: 0.12, map: scl.map, normalMap: scl.normalMap, roughnessMap: scl.roughnessMap, emissive: 0x0a3a3a, ei: 0.5, normalScale: 1.15 });
   const hideDark = mat(0x1d6a68, { rough: 0.55, metal: 0.1, map: scl.map, normalMap: scl.normalMap, roughnessMap: scl.roughnessMap, emissive: 0x083030, ei: 0.4 });
@@ -2503,8 +2503,8 @@ export class Beasts {
       // `false || undefined` would leave lit undefined → light.visible = undefined,
       // which three.js reads as visible (a stray point light for the whole grove)
       const lit = d < 220 || !!this.reactions.whale;
-      b.light.visible = lit && this.tier !== 'low';
-      b.light.intensity = lit ? (this.tier === 'low' ? 8 : 16) * (0.9 + 0.1 * Math.sin(t * 2)) : 0;
+      b.light.visible = lit && (this.tier !== 'low' && this.tier !== 'ultra');
+      b.light.intensity = lit ? (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 8 : 16) * (0.9 + 0.1 * Math.sin(t * 2)) : 0;
       e.pos.set(x, y, z);
       if (d < 200 && Math.random() < dt * 0.12 && this.onCall) this.onCall('whale', x, y, z);
     };
@@ -2538,8 +2538,8 @@ export class Beasts {
       b.tail.rotation.x = Math.sin(t * 0.8) * 0.12;
       b.head.rotation.y = Math.sin(t * 0.45) * 0.22;
       const d = this.playerDist(x, z);
-      b.light.visible = d < 240 && this.tier !== 'low';
-      b.light.intensity = d < 240 ? (this.tier === 'low' ? 5 : 11) : 0;
+      b.light.visible = d < 240 && (this.tier !== 'low' && this.tier !== 'ultra');
+      b.light.intensity = d < 240 ? (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 5 : 11) : 0;
       e.pos.set(x, y, z);
       if (d < 260 && Math.random() < dt * 0.08 && this.onCall) this.onCall('bird', x, y, z);
     };
@@ -2594,8 +2594,8 @@ export class Beasts {
         }
       }
       const d = this.playerDist(x, z);
-      b.light.visible = d < 260 && this.tier !== 'low';
-      b.light.intensity = d < 260 ? (this.tier === 'low' ? 6 : 14) : 0;
+      b.light.visible = d < 260 && (this.tier !== 'low' && this.tier !== 'ultra');
+      b.light.intensity = d < 260 ? (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 6 : 14) : 0;
     };
     return e;
   }
@@ -2711,7 +2711,7 @@ export class Beasts {
       b.tongue.scale.set(0.4 + Math.max(0, flick - 0.75) * 3.2, 1, 1);
       b.tongue.visible = flick > 0.75;
       b.light.visible = true;
-      b.light.intensity = this.tier === 'low' ? 12 : 20;
+      b.light.intensity = ((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 12 : 20;
       b.group.visible = true;
       e.pos.set(x, y, z);
     };
@@ -2757,8 +2757,8 @@ export class Beasts {
 
       // wake light where the back cuts the surface
       const near = clamp(1 - (WORLD.waterLevel - headY) / 1.2, 0, 1);
-      b.light.visible = near > 0.05 && this.tier !== 'low';
-      b.light.intensity = near > 0.05 ? (this.tier === 'low' ? 5 : 10) * near : 0;
+      b.light.visible = near > 0.05 && (this.tier !== 'low' && this.tier !== 'ultra');
+      b.light.intensity = near > 0.05 ? (((this.tier === 'low' || this.tier === 'ultra') || this.tier === 'ultra') ? 5 : 10) * near : 0;
       e.pos.set(head.x, head.y, head.z);
       if (surf > 0.6 && Math.random() < dt * 0.6 && this.onCall) this.onCall('serpent', head.x, head.y, head.z);
     };

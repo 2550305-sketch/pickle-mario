@@ -32,6 +32,7 @@ export function mountainWeight(x, z) {
 }
 
 const TIER = {
+  ultra: { snow: 50, rocks: 30, prisms: 3 },
   low: { snow: 160, rocks: 90, prisms: 4 },
   medium: { snow: 360, rocks: 200, prisms: 5 },
   high: { snow: 640, rocks: 320, prisms: 6 },

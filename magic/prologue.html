@@ -1296,6 +1296,27 @@
     .qTabs{padding:0 4px;gap:0;overflow-x:auto;}
     .qTabs button{padding:8px 4px 7px;font-size:9.5px;letter-spacing:0;white-space:nowrap;}
   }
+
+  /* ------------ v39 · 2D pixel-art cutscene stage & pixel UI ------------ */
+  #pixelCine canvas{filter:none;}
+  body.cine-pixel #cineCaption{bottom:calc(13.5vh + 12px);}
+  body.cine-pixel #cineCaption .ct{font-family:'Noto Serif KR','AppleMyungjo',monospace;font-size:clamp(17px,2.4vw,27px);letter-spacing:.14em;
+    color:#ffe9bd;padding:6px 16px;background:rgba(4,6,14,.74);border:2px solid rgba(230,191,106,.68);
+    box-shadow:4px 4px 0 rgba(0,0,0,.55);display:inline-block;text-shadow:none;}
+  body.cine-pixel #cineCaption .cs{margin-top:8px;font-size:11.5px;letter-spacing:.26em;color:#e6bf6a;
+    background:rgba(4,6,14,.6);display:inline-block;padding:2px 10px;text-shadow:none;}
+  body.cine-pixel #cineHint{color:rgba(255,232,190,.62);}
+  body.cine-pixel #letterTop,body.cine-pixel #letterBottom{background:#04060e;}
+  /* the hero card becomes a pixel-art panel: sharp corners, no blur, chunky border */
+  #heroModal{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;background:rgba(3,4,10,.80) !important;}
+  #heroCard{background:#0d1018 !important;border:2px solid #c9a35c !important;border-radius:0 !important;
+    box-shadow:6px 6px 0 rgba(0,0,0,.72), 0 0 0 2px #241a10 !important;clip-path:none !important;padding-top:14px !important;}
+  #heroCard::before,#heroCard::after{display:none !important;}
+  #heroArt{display:block;width:100%;height:auto;aspect-ratio:384/112;margin:2px 0 10px;image-rendering:pixelated;
+    border:2px solid rgba(201,163,92,.55);background:#070a14;box-shadow:3px 3px 0 rgba(0,0,0,.5);}
+  #heroCard h2,#heroCard .hs,#heroCard .who{letter-spacing:.16em;}
+  #heroName,#heroConfirm,.hmEl{border-radius:0 !important;}
+  .hmEl .g{filter:none !important;font-size:17px;}
 </style>
 </head>
 <body>
@@ -1429,6 +1450,7 @@
         <button data-q="low">낮음</button>
         <button data-q="medium">보통</button>
         <button data-q="high">높음</button>
+        <button data-q="ultra">최저</button>
       </div></div>
     <div class="row"><div class="lbl" id="bgmLb">배경 음악<span class="sub" id="bgmSub">상황에 따라 곡이 바뀝니다</span></div>
       <input type="range" id="bgmSlider" min="0" max="100" value="70" /></div>
@@ -1580,6 +1602,7 @@
   <div id="heroCard">
     <h2 id="heroTitle">이름과 속성</h2>
     <div class="who" id="heroWho">아르덴의 왕<span>잿더미 위의 왕좌</span></div>
+    <canvas id="heroArt" width="384" height="112" aria-hidden="true"></canvas>
     <div class="hs" id="heroSub">왕이 묻는다 — 이름과, 다룰 마법의 속성</div>
     <label class="hmLb" for="heroName" id="heroNameLb">이름</label>
     <input id="heroName" type="text" maxlength="16" autocomplete="off" placeholder="이름을 적어라" />

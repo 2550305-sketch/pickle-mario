@@ -6,6 +6,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const CONFIG = {
+  // ultra: no realtime shadow cascades at all (both lights stay off)
+  ultra: [],
   low: [
     { size: 26, map: 1024, bias: -0.00035, normalBias: 0.03, radius: 1.4 },
   ],
@@ -117,7 +119,7 @@ export class ShadowCascades {
   }
 
   applyTier(tierName) {
-    const cfg = CONFIG[tierName] || CONFIG.high;
+    const cfg = CONFIG[tierName] !== undefined ? CONFIG[tierName] : CONFIG.high;
     this.lights.forEach((entry, i) => {
       const n = cfg[i] || null;
       const { light } = entry;

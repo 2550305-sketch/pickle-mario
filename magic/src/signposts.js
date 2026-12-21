@@ -545,7 +545,7 @@ export function createRoadside(scene, field, roads, quality = {}) {
   group.name = 'roadside';
   scene.add(group);
   const placed = [];
-  const lowTier = quality.name === 'low' || (quality.charDetail !== undefined && quality.charDetail < 0.5);
+  const lowTier = (quality.name === 'low' || quality.name === 'ultra') || (quality.charDetail !== undefined && quality.charDetail < 0.5);
 
   const put = (obj, x, z, yaw = 0, sink = 0.06) => {
     const y = field.sample(x, z);

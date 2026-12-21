@@ -185,6 +185,7 @@ function softSprite(size = 64) {
 }
 
 const TIER_CFG = {
+  ultra: { shafts: 12, motes: 0, shaftDist: 44, moteDist: 16 },
   low: { shafts: 44, motes: 0, shaftDist: 70, moteDist: 26 },
   medium: { shafts: 130, motes: 90, shaftDist: 100, moteDist: 38 },
   high: { shafts: 240, motes: 240, shaftDist: 138, moteDist: 48 },

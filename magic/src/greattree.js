@@ -508,6 +508,7 @@ const LEAF_FRAG = /* glsl */`
 `;
 
 const TIER = {
+  ultra: { foliage: 44, blossoms: 8, leaves: 40, lights: 1, shafts: 1, crystals: 8 },
   low: { foliage: 118, blossoms: 26, leaves: 160, lights: 1, shafts: 4, crystals: 26 },
   medium: { foliage: 156, blossoms: 46, leaves: 280, lights: 2, shafts: 6, crystals: 40 },
   high: { foliage: 192, blossoms: 70, leaves: 420, lights: 3, shafts: 6, crystals: 56 },

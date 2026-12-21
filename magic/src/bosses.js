@@ -740,7 +740,7 @@ class BossEntity {
       if (g.ui) g.ui.hint(t('boss.final.phase2.hint'), 4200);
     };
     if (cin.active) cin.end();
-    cin.begin({ shot: sys.bossShot(this), duration: 3.8 });
+    cin.beginPixel('boss_phase2', { duration: 3.8, visual: 'final', element: (g.prologue && g.prologue.element) || 'fire', hint: t('cine.skip') });
     cin.caption(t('boss.final.phase2.title'), t('boss.final.phase2.sub'));
     cin.cue(0.4, () => { if (this.state === 'transition') { try { sfx.bossRoar('final'); } catch (e) { /* ignore */ } if (g.camRig) g.camRig.addShake(0.4); } });
     cin.cue(1.3, () => { if (this.state === 'transition') sys.burst(this.pos.x, this.pos.y + 3.4, this.pos.z, 0xff6ad8, 38, 1.5); });
@@ -1425,7 +1425,10 @@ export class Bosses {
       this.beginFight(b);
     };
     if (cin.active) cin.end();
-    cin.begin({ shot: this.bossShot(b), duration: def.kind === 'final' ? 4.4 : 3.7 });
+    cin.beginPixel('boss_intro', {
+      duration: def.kind === 'final' ? 4.4 : 3.7, visual: def.visual, kind: def.kind, id: def.id,
+      element: (g.prologue && g.prologue.element) || 'fire', hint: t('cine.skip'),
+    });
     cin.caption(name, title);
     cin.cue(0.3, () => { if (b.state === 'intro') { try { sfx.bossRoar(def.visual); } catch (e) { /* ignore */ } if (g.camRig) g.camRig.addShake(def.kind === 'final' ? 0.5 : 0.28); } });
     cin.cue(def.kind === 'final' ? 3.9 : 3.2, finish);
@@ -1491,7 +1494,10 @@ export class Bosses {
     };
     if (cin.active) cin.end();
     const isFinal = def.kind === 'final';
-    cin.begin({ shot: this.bossShot(b), duration: isFinal ? 5.0 : 3.2 });
+    cin.beginPixel(isFinal ? 'ending' : 'boss_defeat', {
+      duration: isFinal ? 5.0 : 3.2, isFinal, visual: def.visual,
+      element: (g.prologue && g.prologue.element) || 'fire', hint: t('cine.skip'),
+    });
     if (isFinal) {
       cin.caption(t('boss.final.ending1.title'), t('boss.final.ending1.sub'));
       cin.cue(0.3, () => { if (b.state === 'dying') { try { sfx.bossDeath(); } catch (e) { /* ignore */ } if (g.camRig) g.camRig.addShake(0.5); } });

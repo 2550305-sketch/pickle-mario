@@ -328,7 +328,7 @@ export class TitleScreen {
     if (this.dom.root) this.dom.root.classList.add('out');
     const cin = this.game.cinematic;
     if (cin) {
-      cin.begin(t('title.skip'));
+      cin.beginPixel('title_wake', { duration: 2.55, hint: t('title.skip') });
       cin._finish = () => this.finish(true);
       this.cinematic = cin;
     }
@@ -550,7 +550,7 @@ export class TitleScreen {
       this.state = 'waking';
       if (this.dom.root) this.dom.root.classList.add('out');
       const cin = this.game.cinematic;
-      if (cin && !cin.active) { cin.begin(t('title.skip')); this.cinematic = cin; }
+      if (cin && !cin.active) { cin.beginPixel('title_wake', { duration: 2.55, hint: t('title.skip') }); this.cinematic = cin; }
     }
     this.freeze = false;
     this.handed = false;

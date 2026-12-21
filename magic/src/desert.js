@@ -48,6 +48,7 @@ export function desertWeight(x, z) {
 }
 
 const TIER = {
+  ultra: { rocks: 50, shrubs: 140, sand: 140, crystals: 6 },
   low: { rocks: 150, shrubs: 520, sand: 520, crystals: 12 },
   medium: { rocks: 300, shrubs: 1000, sand: 1000, crystals: 14 },
   high: { rocks: 520, shrubs: 1700, sand: 1500, crystals: 16 },

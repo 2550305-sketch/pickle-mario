@@ -16,7 +16,7 @@ const TAU = Math.PI * 2;
 // texture edge in texels by tier (high / medium / low)
 let RES = 192;
 export function setPbrTier(tierName) {
-  RES = tierName === 'low' ? 80 : tierName === 'medium' ? 128 : 192;
+  RES = tierName === 'ultra' ? 48 : tierName === 'low' ? 80 : tierName === 'medium' ? 128 : 192;
   return RES;
 }
 export function pbrResolution() { return RES; }

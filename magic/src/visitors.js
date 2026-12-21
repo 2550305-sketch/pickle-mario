@@ -94,7 +94,7 @@ export class Visitors {
     this.cooldown = 9.0;     // seconds between one walking home and the next setting out
     this.talk = null;        // the guest in conversation right now
     this.time = 0;
-    this.detail = buildings && buildings.tierName === 'low' ? 0.35
+    this.detail = buildings && (buildings.tierName === 'low' || buildings.tierName === 'ultra') ? 0.35
       : buildings && buildings.tierName === 'medium' ? 0.5 : 0.68;
   }
 
@@ -105,7 +105,7 @@ export class Visitors {
 
   maxActive() {
     const tier = this.buildings && this.buildings.tierName;
-    return tier === 'low' ? 1 : 2;
+    return (tier === 'low' || tier === 'ultra') ? 1 : 2;
   }
 
   record(id) {

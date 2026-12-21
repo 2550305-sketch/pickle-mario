@@ -62,6 +62,7 @@ const POOL = { from: 14, to: 15, r: 6.6 };
 const HEART = { from: 18, to: 19, r: 7.4 };
 
 const TIER = {
+  ultra: { shards: 1, teeth: 16, rubble: 12, mist: 40, lights: 1, halos: 4 },
   low: { shards: 1, teeth: 34, rubble: 26, mist: 120, lights: 1, halos: 10 },
   medium: { shards: 1, teeth: 62, rubble: 48, mist: 260, lights: 2, halos: 16 },
   high: { shards: 1, teeth: 92, rubble: 74, mist: 440, lights: 3, halos: 24 },
