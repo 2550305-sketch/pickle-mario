@@ -3095,6 +3095,46 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
   }
 </style>
 
+<style id="v752-css">
+/* ============================================================
+   v7.52 — 모바일: PC 전용 항목 숨김 + 업그레이드 버튼 컴팩트 재배치
+   ============================================================ */
+.kMobOnly{display:none !important;}
+body.touch .kPcOnly{display:none !important;}
+body.touch .kMobOnly{display:inline !important;}
+body.touch .controls2 .kMobOnly{display:block !important;}
+body.touch #setKeyRow,body.touch #setKeyPanel{display:none !important;}
+body.touch .kEsc{display:none !important;}
+/* 터치 기기 전투 HUD: 업그레이드 카드를 컴팩트하게 (세로 폰은 왼쪽 가장자리) */
+body.touch #upgradeBar{right:auto;left:calc(11px + var(--sl));top:calc(140px + var(--st));bottom:auto;transform:none;flex-direction:column;gap:6px;align-items:flex-start;}
+body.touch .upBtn{width:118px;padding:4px 7px 5px 8px;border-radius:11px;}
+body.touch .upBtn::after{width:2px;}
+body.touch .upFx{display:none;}
+body.touch .upKey{display:none;}
+body.touch .upTop{gap:4px;}
+body.touch .upIcon{font-size:12px;}
+body.touch .upTitle{font-size:9.5px;letter-spacing:0;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+body.touch .upLv{font-size:9px;margin-top:1px;}
+body.touch .upLv .n{font-size:10.5px;}
+body.touch .upCostRow{margin-top:1px;gap:3px;justify-content:flex-start;}
+body.touch .upCost{font-size:11px;}
+/* 가로 폰(높이 560 이하): 우측 하단 미니 아이콘형 2버튼 바 —
+   점프·슬라이드 위, 재장전 왼쪽, 조준선에서 오른쪽으로 충분히 떨어진 자리.
+   조이스틱(왼손)을 잡은 채 오른손 엄지로 동시에 누를 수 있다. */
+@media (orientation:landscape) and (max-height:560px){
+  html body.touch #upgradeBar{right:calc(var(--edge-r) + 64px) !important;left:auto !important;top:auto !important;
+    bottom:calc(var(--edge-b) + 126px) !important;transform:none !important;flex-direction:row !important;gap:6px !important;align-items:flex-end;}
+  html body.touch .upBtn{width:70px;min-height:46px;padding:4px 5px 5px 6px;}
+  html body.touch .upTop{justify-content:center;}
+  html body.touch .upTitle{display:none;}
+  html body.touch .upLv{text-align:center;font-size:9px;}
+  html body.touch .upCostRow{justify-content:center;}
+  html body.touch .upCost{font-size:10.5px;}
+  /* 처치 피드: 가로 폰에서는 최근 2건만, 콤보 표시 왼쪽으로 옮겨 업그레이드 버튼·콤보와 겹치지 않게 */
+  html body.touch #killFeed{right:calc(var(--edge-r) + 52px) !important;width:150px;}
+  html body.touch #killFeed .kf:nth-child(n+3){display:none;}
+}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -3154,13 +3194,13 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
   </div>
 
   <div id="upgradeBar">
-    <button class="upBtn" id="upGun">
+    <button class="upBtn" id="upGun" aria-label="총 업그레이드">
       <div class="flash"></div>
       <div class="upTop"><span class="upIcon bullet" data-icon="bullet" data-size="13"></span><span class="upTitle">총 업그레이드</span><span class="upKey">1</span></div>
       <div class="upLv">Lv.<span class="n" id="gunLvVal">0</span></div>
       <div class="upCostRow"><span class="upCost" id="gunCost">◆ 50</span><span class="upFx" id="gunFx">피해 +0%</span></div>
     </button>
-    <button class="upBtn hp" id="upHp">
+    <button class="upBtn hp" id="upHp" aria-label="체력 업그레이드">
       <div class="flash"></div>
       <div class="upTop"><span class="upIcon" data-icon="shield" data-size="13"></span><span class="upTitle">체력 업그레이드</span><span class="upKey">2</span></div>
       <div class="upLv">Lv.<span class="n" id="hpLvVal">0</span></div>
@@ -3366,9 +3406,10 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     </div>
 
     <div class="controls2" data-i18n-html="homeControlsPc">
-      <div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div>
-      <div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div>
-      <div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>
+      <div class="kPcOnly"><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div>
+      <div class="kMobOnly"><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div>
+      <div class="kPcOnly"><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>
+      <div class="kMobOnly"><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, 상단 <b>메뉴/상점</b> 버튼으로 패널 열기 · 가까이 가면 뜨는 <b>사용</b> 버튼으로 상호작용</div>
     </div>
     <div class="homeFoot">
       <div class="hint">계정마다 보유 돈·장착 무기·모드별 최고 기록이 따로 저장됩니다</div>
@@ -3486,7 +3527,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <div class="creditLine" id="creditLobby" aria-label="Credits">Coded by <b>Pickle AI</b><i>·</i>Directed by <b>Wosongimbutumugu</b><i>·</i>Made in <b>Korea</b></div>
       </div>
       <div class="line2" id="startDesc">배틀 · 네온 사이버 아레나 · 보통 · 펄스 돌격소총</div>
-      <div class="line3" data-i18n-html="lobbyLine3">3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b></div>
+      <div class="line3" data-i18n-html="lobbyLine3">3D 로비를 걸어 다니며 선택 · <span class="kPcOnly"><b>E</b> 상호작용 · <b>O</b> 옷장 · </span>상단 <b>메뉴/상점</b></div>
     </div>
     <button id="closetBtn" aria-label="내 옷장">
       <span class="cbInner">
@@ -3534,10 +3575,10 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
     </div>
     <div class="ttGap"></div>
     <span class="ttKey" id="trainKeyHint">클릭하면 마우스 시선 고정</span>
-    <button id="trainExit">나가기 <span style="opacity:.6">ESC</span></button>
+    <button id="trainExit">나가기 <span class="kEsc" style="opacity:.6">ESC</span></button>
   </div>
   <div id="trainActions">
-    <button id="btnTrainReload" type="button"><b>R</b><span id="trainReloadTx">재장전</span></button>
+    <button id="btnTrainReload" type="button"><b id="trainReloadIco">R</b><span id="trainReloadTx">재장전</span></button>
     <button id="btnTrainFire" type="button"><b>◎</b>사격</button>
   </div>
 </div>
@@ -3549,7 +3590,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <span class="wrTag">WARDROBE</span>
       <span class="wrTitle">옷 상점</span>
       <span class="wrMoney" id="wrMoney">₵ 0</span>
-      <button id="wrClose">닫기 ESC</button>
+      <button id="wrClose">닫기<span class="kEsc"> ESC</span></button>
     </div>
     <div class="wrTabs" id="wrTabs">
       <button data-wr="hat" class="on"><i data-icon="hat" data-size="13"></i> 모자 <b id="wrCntHat">20</b></button>
@@ -3600,7 +3641,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <span class="mcTag">MY WARDROBE</span>
       <span class="mcTitle">내 옷장</span>
       <span class="mcMoney" id="mcMoney">₵ 0</span>
-      <button id="mcClose">닫기 ESC</button>
+      <button id="mcClose">닫기<span class="kEsc"> ESC</span></button>
     </div>
     <div class="mcBody">
       <div class="mcStage">
@@ -3742,7 +3783,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
         <button class="storyTool" id="storyWardrobeBtn" type="button" aria-label="옷장" title="옷장 (Wardrobe)"><i data-icon="shirt" data-size="13"></i><span id="storyWardrobeTx">옷장</span></button>
         <button class="storyTool" id="storySettingsBtn" type="button" aria-label="설정" title="설정 (Settings)"><i data-icon="gear" data-size="15"></i><span id="storySettingsTx">설정</span></button>
         <button class="storyBack hidden" id="storyBack">◂ 이야기 선택</button>
-        <button class="storyX" id="storyClose">닫기 ESC</button>
+        <button class="storyX" id="storyClose">닫기<span class="kEsc"> ESC</span></button>
       </div>
     </div>
     <div class="storyHead">
@@ -3931,7 +3972,7 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
           <button class="setOpenBtn mini" id="setHudReset">초기화</button>
         </div>
       </div>
-      <div class="setRow">
+      <div class="setRow" id="setKeyRow">
         <div class="setLbl"><b id="setKeyLbl">키 설정</b><small id="setKeySub">PC 키를 눌러 바꾸기</small></div>
         <div class="setCtl"><button class="setOpenBtn" id="setKeyToggle">열기 ▾</button></div>
       </div>
@@ -4721,12 +4762,12 @@ const I18N = (() => {
   /* 통째로 바꿔야 하는 HTML 블록 (문장 안에 <b> 태그가 섞여 있어 텍스트 노드로는 못 바꾸는 것들) */
   const HTML_I18N = {
     homeControlsPc: {
-      ko: '<div><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div><div><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div><div><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div>',
-      en: '<div><b>PC</b> · Click to aim · <b>WASD</b> move · <b>Space</b> jump · <b>Shift/C</b> slide · <b>Left-click</b> fire · <b>R</b> reload · <b>1/2</b> upgrade · <b>Esc</b> pause</div><div><b>Mobile</b> · Left stick to move · drag the right side to look · <b>Jump</b>/<b>Slide</b>/<b>Fire</b>/<b>R</b> buttons · tap upgrade cards</div><div><b>Lobby</b> · Walk the 3D lobby and step on map, mode and difficulty pads · <b>E</b> to interact at shops and the deploy gate · on mobile use the <b>Menu/Shop</b> buttons at the top</div>'
+      ko: '<div class="kPcOnly"><b>PC</b> · 클릭 → 마우스 조준 · <b>WASD</b> 이동 · <b>Space</b> 점프 · <b>Shift/C</b> 슬라이드 · <b>좌클릭</b> 사격 · <b>R</b> 재장전 · <b>1/2</b> 업그레이드 · <b>Esc</b> 일시정지</div><div class="kMobOnly"><b>모바일</b> · 왼쪽 조이스틱 이동 · 오른쪽 드래그 시선 · <b>점프</b>/<b>슬라이드</b>/<b>발사</b>/<b>R</b> 버튼 · 업그레이드 카드 터치</div><div class="kPcOnly"><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, <b>E</b>(상호작용) 상점·출격 게이트 · 모바일은 상단 <b>메뉴/상점</b> 버튼으로 패널 열기</div><div class="kMobOnly"><b>대기장</b> · 3D 로비를 직접 걸어 다니며 맵·모드·난이도 패드를 밟고, 상단 <b>메뉴/상점</b> 버튼으로 패널 열기 · 가까이 가면 뜨는 <b>사용</b> 버튼으로 상호작용</div>',
+      en: '<div class="kPcOnly"><b>PC</b> · Click to aim · <b>WASD</b> move · <b>Space</b> jump · <b>Shift/C</b> slide · <b>Left-click</b> fire · <b>R</b> reload · <b>1/2</b> upgrade · <b>Esc</b> pause</div><div class="kMobOnly"><b>Mobile</b> · Left stick to move · drag the right side to look · <b>Jump</b>/<b>Slide</b>/<b>Fire</b>/<b>R</b> buttons · tap upgrade cards</div><div class="kPcOnly"><b>Lobby</b> · Walk the 3D lobby and step on map, mode and difficulty pads · <b>E</b> to interact at shops and the deploy gate · on mobile use the <b>Menu/Shop</b> buttons at the top</div><div class="kMobOnly"><b>Lobby</b> · Walk the 3D lobby and step on map, mode and difficulty pads · open panels with the <b>Menu/Shop</b> buttons at the top · use the <b>USE</b> button when it appears</div>'
     },
     lobbyLine3: {
-      ko: '3D 로비를 걸어 다니며 선택 · <b>E</b> 상호작용 · <b>O</b> 옷장 · 상단 <b>메뉴/상점</b>',
-      en: 'Walk the 3D lobby to choose · <b>E</b> interact · <b>O</b> wardrobe · <b>Menu/Shop</b> on top'
+      ko: '3D 로비를 걸어 다니며 선택 · <span class="kPcOnly"><b>E</b> 상호작용 · <b>O</b> 옷장 · </span>상단 <b>메뉴/상점</b>',
+      en: 'Walk the 3D lobby to choose · <span class="kPcOnly"><b>E</b> interact · <b>O</b> wardrobe · </span><b>Menu/Shop</b> on top'
     },
     netJoinNote: {
       ko: '친구는 <b>방 참가</b>에서 코드를 입력하거나, 초대 링크를 열면 자동으로 들어와요.',
@@ -11648,6 +11689,7 @@ function buildWeaponModel(id) {
     add(boxMesh(0.012, 0.014, 0.2, neon), 0.085, 0.02, 0.05);
     add(boxMesh(0.012, 0.014, 0.2, neon), -0.085, 0.02, 0.05);
     parts = addGunDetails(g, def, { topY: 0.1, halfW: 0.08, rearZ: 0.24, muzzleZ: -0.7, muzzleY: 0.02, railZ: 0.06, railLen: 0.2, opticZ: 0.1, selZ: 0.12, releaseZ: 0.04, chargeSide: -0.09 });
+    parts.spin = cluster;   /* v7.52 — addGunDetails 가 parts 를 새로 만들어 덮어쓰므로 다시 연결 */
     muzzle.position.set(0, 0.02, -0.74);
     grip.set(0.0, -0.11, 0.24);
   } else if (id === 'rocket') {
@@ -11725,6 +11767,7 @@ function buildWeaponModel(id) {
     mag = boxMesh(0.05, 0.12, 0.09, MAT.metal(0x2b3749, 0.5, 0.4));
     mag.position.set(0, -0.13, 0.05); g.add(mag); mag.userData.base = mag.position.clone();
     parts = addGunDetails(g, def, { topY: 0.085, halfW: 0.04, rearZ: 0.24, muzzleZ: -0.62, muzzleY: 0.045, railZ: 0.04, railLen: 0.24, opticZ: 0.08, selZ: 0.05, releaseZ: 0.02, chargeSide: -0.05 });
+    parts.boltArrow = bolt;   /* v7.52 — 볼트 파츠 다시 연결 */
     muzzle.position.set(0, 0.045, -0.64);
     grip.set(0.0, -0.09, 0.22);
   } else if (id === 'burst') {
@@ -12032,6 +12075,7 @@ function buildWeaponModel(id) {
     add(boxMesh(0.06, 0.12, 0.07, dark), 0, -0.12, 0.2, -0.22);
     add(boxMesh(0.09, 0.1, 0.16, body), 0, 0.0, 0.3);
     parts = addGunDetails(g, def, { topY: 0.1, halfW: 0.08, rearZ: 0.24, muzzleZ: -0.6, muzzleY: 0.02, railZ: 0.05, railLen: 0.2, opticZ: 0.1, selZ: 0.12, releaseZ: 0.02, chargeSide: -0.09 });
+    parts.core = orb;   /* v7.52 — 보이드 코어 다시 연결 */
     muzzle.position.set(0, 0.02, -0.62);
     grip.set(0, -0.12, 0.18);
   } else if (id === 'sonic') {
@@ -12184,6 +12228,7 @@ function buildWeaponModel(id) {
     add(boxMesh(0.07, 0.14, 0.08, dark), 0, -0.14, 0.2, -0.24);
     add(boxMesh(0.11, 0.12, 0.2, obsidian), 0, 0, 0.3);
     parts = addGunDetails(g, def, { topY: 0.12, halfW: 0.09, rearZ: 0.26, muzzleZ: -0.62, muzzleY: 0.03, railZ: 0.06, railLen: 0.22, opticZ: 0.12, selZ: 0.13, releaseZ: 0.03, chargeSide: -0.1 });
+    parts.core = core;   /* v7.52 — 특이점 코어 다시 연결 */
     muzzle.position.set(0, 0.03, -0.64);
     grip.set(0, -0.13, 0.2);
   } else {
@@ -18120,7 +18165,7 @@ function feedbackScreenTexture() {
   c.fillText('★★★★★', 236, 315);
   c.shadowBlur = 0;
   c.fillStyle = 'rgba(157,123,255,.9)'; c.font = '900 30px Arial, sans-serif';
-  c.fillText(T('E 로 피드백 보내기'), 236, 392);
+  c.fillText(TOUCH ? I18N.L('터치로 피드백 보내기', 'Tap to send feedback') : T('E 로 피드백 보내기'), 236, 392);
   c.fillStyle = 'rgba(143,182,216,.75)'; c.font = '700 22px Arial, sans-serif';
   c.fillText('BUG · GAMEPLAY · GRAPHICS · BALANCE · UI · SOUND', 236, 442);
   return texFrom(cv);
@@ -20445,7 +20490,7 @@ function buildWardrobeBooth() {
   scr.position.set(0, 2.42, 1.43); scr.rotation.y = Math.PI; grp.add(scr);
   const s = neonSign('WARDROBE', 0xffc04d, { w: 4.6, size: 120 });
   s.position.set(0, 3.02, 1.4); s.rotation.y = Math.PI; grp.add(s);
-  const sub = labelSprite(L('옷장 · E 로 열기', 'Wardrobe · press E'), 0xffc04d, 2.6);
+  const sub = labelSprite(TOUCH ? L('옷장 · 터치로 열기', 'Wardrobe · tap to open') : L('옷장 · E 로 열기', 'Wardrobe · press E'), 0xffc04d, 2.6);
   sub.scale.multiplyScalar(0.6); sub.position.set(0, 2.06, 1.34); sub.rotation.y = Math.PI; grp.add(sub);
   /* 마네킹 2대 — 모자·상의가 천천히 돌아간다 */
   const spin = [];
@@ -22608,7 +22653,7 @@ function setLobbyHeldWeapon(id, silent) {
 }
 
 /* 연습장 1인칭 손+총 */
-let trainWeaponMesh = null, trainRigRight = null, trainRigLeft = null;
+let trainWeaponMesh = null, trainRigRight = null, trainRigLeft = null, trainLeftMag = null;
 function buildLobbyTrainRig() {
   if (trainRig) { lobbyCamera.remove(trainRig); disposeObject(trainRig); trainRig = null; }
   trainRig = new THREE.Group();
@@ -22622,6 +22667,10 @@ function buildLobbyTrainRig() {
   lh.rotation.set(1.25, -0.5, 0.1);
   hands.add(lh);
   trainRigLeft = lh;
+  trainLeftMag = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.1), MAT.metal(0x1e2836, 0.45, 0.5));
+  trainLeftMag.position.set(0, -0.06, -0.2);
+  trainLeftMag.visible = false;
+  lh.add(trainLeftMag);
   trainRig.add(hands);
   trainRigHands = hands;
   trainMuzzle = new THREE.Object3D();
@@ -22645,6 +22694,7 @@ function setTrainWeapon(id) {
   trainWeaponMesh.scale.setScalar(tmsc);
   trainWeaponMesh.position.set(wid === ADMIN_WEAPON_ID ? 0.06 : 0, wid === ADMIN_WEAPON_ID ? -0.09 : 0, wid === ADMIN_WEAPON_ID ? 0.04 : 0);
   trainWeaponMesh.rotation.set(0, 0.05, 0);
+  rbCaptureBase(trainWeaponMesh);   /* v7.52 — 재장전 모션 기준 자세 */
   trainWeaponMesh.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   trainRig.add(trainWeaponMesh);
   if (trainRigRight) { if (trainRigRight.parent) trainRigRight.parent.remove(trainRigRight); trainRigRight = null; }
@@ -23148,7 +23198,7 @@ function updateTraining(dt) {
     } else if (TRAIN.reloadT > 0) {
       /* v7.16 — 일반 무기도 실전과 똑같은 재장전 모션(탄창 빼기·끼우기·볼트)을 재생 */
       reloadPoseShared(trainK, dt, {
-        rig: trainRig, model: trainWeaponMesh, left: trainRigLeft, weapon: trainW,
+        rig: trainRig, model: trainWeaponMesh, left: trainRigLeft, weapon: trainW, leftMag: trainLeftMag,
         baseX: 0.25, restL: TRAIN_HAND_REST.p, rotL: TRAIN_HAND_REST.r, recoil: TRAIN.kick * 0.4
       });
     } else {
@@ -23182,6 +23232,9 @@ function updateTraining(dt) {
         trainRigRight.rotation.y = damp(trainRigRight.rotation.y, SOV_REST_R.r.y, 12, dt);
         trainRigRight.rotation.z = damp(trainRigRight.rotation.z, SOV_REST_R.r.z, 12, dt);
       }
+      /* v7.52 — 재장전이 끝난 뒤 총 모델·파츠를 원래 자세로 되돌린다 */
+      if (trainWeaponMesh) rbResetModel(trainWeaponMesh, dt);
+      if (trainLeftMag) trainLeftMag.visible = false;
     }
   }
   // 어드민 캐논 회전 링 · 더스트 (연습장 1인칭)
@@ -25202,10 +25255,10 @@ function updateLobbyAnim(dt, t) {
         ? I18N.L('공용 공터 — 밟으면 바로 입장 (실시간 다인 FFA · 보상 없음)', 'Public Empty Lot — step to enter (live FFA · no rewards)')
         : I18N.L('개인 공터 — 밟으면 바로 입장 (혼자 연습 · 모드 선택 · 보상 없음)', 'Private Empty Lot — step to enter (solo practice · pick a mode · no rewards)');
     }
-    else if (best.kind === 'showcase') txt = best.name + ' — E 로 구매·장착';
-    else if (best.kind === 'wardrobe') txt = '옷장 — E 로 모자·상의·바지 구매·장착';
-    else if (best.kind === 'feedback') txt = '피드백 — E 로 의견을 보내 주세요';
-    else if (best.kind === 'missions') txt = tutLocked() ? tutLockText() : I18N.L('미션보드 — E 로 일일·주간 미션 확인', 'Mission board — press E for daily & weekly missions');
+    else if (best.kind === 'showcase') txt = TOUCH ? I18N.L(best.name + ' — 사용 버튼으로 구매·장착', I18N.T(best.name) + ' — tap USE to buy or equip') : best.name + ' — E 로 구매·장착';
+    else if (best.kind === 'wardrobe') txt = TOUCH ? I18N.L('옷장 — 사용 버튼으로 모자·상의·바지 구매·장착', 'Wardrobe — tap USE to buy and wear hats, tops and pants') : '옷장 — E 로 모자·상의·바지 구매·장착';
+    else if (best.kind === 'feedback') txt = TOUCH ? I18N.L('피드백 — 사용 버튼으로 의견을 보내 주세요', 'Feedback — tap USE to send your thoughts') : '피드백 — E 로 의견을 보내 주세요';
+    else if (best.kind === 'missions') txt = tutLocked() ? tutLockText() : (TOUCH ? I18N.L('미션보드 — 사용 버튼으로 일일·주간 미션 확인', 'Mission board — tap USE for daily & weekly missions') : I18N.L('미션보드 — E 로 일일·주간 미션 확인', 'Mission board — press E for daily & weekly missions'));
     const hint = $('#lobbyHint');
     if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'feedback' || best.kind === 'missions' || best.kind === 'lot'); }
   } else {
@@ -25468,7 +25521,7 @@ function endMatchIntro() {
     window.__exitTipShown = true;
     setTimeout(() => {
       if (G.phase !== 'playing') return;
-      toast(I18N.L('나가려면 오른쪽 위 PAUSE 버튼 (PC는 Esc)', 'To leave: PAUSE at the top right (Esc on PC)'), 'info');
+      toast(TOUCH ? I18N.L('나가려면 오른쪽 위 일시정지 버튼을 누르세요', 'To leave: tap the pause button at the top right') : I18N.L('나가려면 오른쪽 위 PAUSE 버튼 (PC는 Esc)', 'To leave: PAUSE at the top right (Esc on PC)'), 'info');
     }, 1400);
   }
 }
@@ -25699,6 +25752,7 @@ function buildWeaponRig() {
   weaponModel.scale.setScalar(msc);
   weaponModel.position.set(w.id === ADMIN_WEAPON_ID ? 0.06 : 0, w.id === ADMIN_WEAPON_ID ? -0.09 : (w.id === 'twin' ? -0.03 : 0), w.id === ADMIN_WEAPON_ID ? 0.04 : (w.id === 'twin' ? -0.05 : 0));
   weaponModel.rotation.set(0, 0.05, 0);
+  rbCaptureBase(weaponModel);   /* v7.52 — 재장전 모션 기준 자세 */
   weaponRig.add(weaponModel);
   // 오른손(네모난 블록 손) — 그립을 쥔다
   if (rightHand) { if (rightHand.parent) rightHand.parent.remove(rightHand); rightHand = null; }
@@ -26235,6 +26289,7 @@ function updatePlayer(dt) {
       if (mg.userData.base) { mg.position.copy(mg.userData.base); }
       mg.visible = true;
     }
+    if (weaponModel) rbResetModel(weaponModel, dt);   /* v7.52 — 재장전 후 총 모델·파츠 자세 복귀 */
     const kick19 = G.kick || 0;
     const slideW = G.slideK || 0;
     weaponRig.position.x = damp(weaponRig.position.x, baseX + swayX - (G.ads > 0.5 ? baseX : 0) + kick19 * 0.006, 8, dt);
@@ -26598,64 +26653,797 @@ function updateSovereignReloadPose(k, dt, o) {
   }
 }
 
-/* v7.16 — 재장전 자세(공용): 실전 뷰모델과 연습장 1인칭 리그가 같은 모션을 쓴다 */
-function reloadPoseShared(k, dt, C) {
-  const rig = C.rig;
-  if (!rig) return;
-  const parts = (C.model && C.model.userData.parts) || {};
-  const baseX = C.baseX === undefined ? 0.25 : C.baseX;
-  const rest = C.restL || new THREE.Vector3(0.008, -0.052, -0.19);
-  const rr = C.rotL || new THREE.Euler(0.96, -0.66, 0.06);
-  const recoil = C.recoil || 0;
-  const weaponId = (C.weapon && C.weapon.id) || '';
-  const tilt = kf(k, [[0, 0], [0.16, 0.34], [0.34, 0.5], [0.62, 0.46], [0.82, 0.2], [1, 0]]);
-  const dip = kf(k, [[0, 0], [0.16, 0.06], [0.5, 0.08], [0.8, 0.04], [1, 0]]);
-  const push = kf(k, [[0, 0], [0.1, 0.03], [0.3, 0.02], [0.5, 0.04], [0.72, 0.05], [0.9, 0.02], [1, 0]]);
-  rig.rotation.z = damp(rig.rotation.z, tilt, 16, dt);
-  rig.rotation.x = damp(rig.rotation.x, dip * 0.6 + recoil * 0.3, 16, dt);
-  rig.rotation.y = damp(rig.rotation.y, -tilt * 0.35, 16, dt);
-  rig.position.x = damp(rig.position.x, baseX + kf(k, [[0, 0], [0.3, 0.05], [0.6, 0.03], [1, 0]]), 14, dt);
-  rig.position.y = damp(rig.position.y, -0.235 - dip, 14, dt);
-  rig.position.z = damp(rig.position.z, -0.66 + push, 14, dt);
-  /* ① 탄창이 아래로 빠졌다가 새 탄창이 들어온다 */
-  const mag = parts.mag;
-  if (mag && mag.userData.base) {
-    const drop = smoothstep(0.03, 0.22, k);
-    const hide = k > 0.23 && k < 0.44;
-    mag.visible = !hide;
-    if (!hide) {
-      const insert = smoothstep(0.44, 0.56, k);
-      mag.position.set(mag.userData.base.x, mag.userData.base.y - drop * 0.42, mag.userData.base.z - drop * 0.1);
-      if (k > 0.43) mag.position.y = mag.userData.base.y + 0.16 * (1 - insert);
-    }
+/* ============================================================
+   v7.52 — 무기별 고유 재장전 모션 (26정 + 어드민 소버린 + 스토리 무기)
+   · 기존에는 모든 총이 하나의 공용 모션(reloadPoseShared)을 썼다.
+     이제 무기 id 마다 전용 동작(RB_SPECS)이 있고, 리그·총 모델·왼손·탄창·
+     노리쇠·볼트·코어 같은 파츠를 k(0~1) 타임라인에 맞춰 움직인다.
+   · 탄약이 실제로 들어가는 시점(0.8)과 소리 단계(0.2/0.5/0.62/0.76)에
+     모든 무기의 탄창 빼기·끼우기·랙킹 박자가 맞춰져 있다.
+   · 효과(김·스파크·글로우·링)는 총 모델에 붙은 가벼운 풀(FX)에서 나온다.
+   ============================================================ */
+function rbCaptureBase(model) {
+  if (!model) return;
+  const m = model;
+  m.userData.rb = { x: m.position.x, y: m.position.y, z: m.position.z, rx: m.rotation.x, ry: m.rotation.y, rz: m.rotation.z, s: m.scale.x };
+  const p = m.userData.parts || {};
+  if (p.mag) { p.mag.userData.rot0 = p.mag.rotation.clone(); p.mag.userData.sc0 = p.mag.scale.x; }
+  if (p.mag2) p.mag2.userData.rot0 = p.mag2.rotation.clone();
+  if (p.core) p.core.userData.rot0 = p.core.rotation.clone();
+  if (p.coreRing) p.coreRing.userData.rot0 = p.coreRing.rotation.clone();
+  if (p.selector) p.selector.userData.rot0 = p.selector.rotation.clone();
+  if (p.boltArm) p.boltArm.userData.rot0 = p.boltArm.rotation.clone();
+  if (p.boltArrow) p.boltArrow.userData.base = p.boltArrow.position.clone();
+  if (p.spin) p.spin.userData.rb0 = p.spin.rotation.z;
+  if (p.charging && !p.charging.userData.base) p.charging.userData.base = p.charging.position.clone();
+}
+function rbBase(model) {
+  if (!model) return null;
+  if (!model.userData.rb) rbCaptureBase(model);
+  return model.userData.rb;
+}
+
+/* ---------- 파츠 헬퍼 ---------- */
+function rbMag(P, o) {
+  const m = P.parts.mag; if (!m || !m.userData.base) return;
+  const k = P.k;
+  if (!m.userData.rot0) m.userData.rot0 = m.rotation.clone();
+  if (m.userData.sc0 === undefined) m.userData.sc0 = m.scale.x;
+  const k0 = o.k0 === undefined ? 0.08 : o.k0, k1 = o.k1 === undefined ? 0.24 : o.k1;
+  const g1 = o.g1 === undefined ? 0.44 : o.g1, i1 = o.i1 === undefined ? 0.6 : o.i1;
+  const dir = o.dir || [0, -0.4, -0.06];
+  const rot = o.rot || [0, 0, 0];
+  let p = 0, vis = true;
+  if (k <= k0) p = 0;
+  else if (k < k1) p = smoothstep(k0, k1, k);
+  else if (k < g1) { vis = o.keepOut ? true : false; p = 1; }
+  else if (k < i1) p = 1 - smoothstep(g1, i1, k);
+  else p = 0;
+  m.visible = vis;
+  if (!vis) return;
+  m.position.set(m.userData.base.x + dir[0] * p, m.userData.base.y + dir[1] * p, m.userData.base.z + dir[2] * p);
+  m.rotation.set(m.userData.rot0.x + rot[0] * p, m.userData.rot0.y + rot[1] * p, m.userData.rot0.z + rot[2] * p);
+  if (o.spin) m.rotation[o.axis || 'z'] += o.spin * Math.PI * 2 * p;
+  m.scale.setScalar(m.userData.sc0 * (1 - (1 - (o.scale || 1)) * p));
+}
+function rbCharge(P, pts) {
+  const c = P.parts.charging; if (!c) return;
+  if (!c.userData.base) c.userData.base = c.position.clone();
+  c.position.z = c.userData.base.z + kf(P.k, pts);
+}
+function rbSel(P, pts) {
+  const s = P.parts.selector; if (!s) return;
+  s.rotation.z = kf(P.k, pts);
+}
+function rbBolt(P, pts) {
+  const b = P.parts.boltArm; if (!b) return;
+  b.rotation.z = kf(P.k, pts);
+}
+function rbArrow(P, o) {
+  const a = P.parts.boltArrow; if (!a) return;
+  if (!a.userData.base) a.userData.base = a.position.clone();
+  const k = P.k;
+  if (o.z) a.position.z = a.userData.base.z + kf(k, o.z);
+  if (o.y) a.position.y = a.userData.base.y + kf(k, o.y);
+  if (o.vis && o.vis.length === 2) a.visible = !(k > o.vis[0] && k < o.vis[1]);
+}
+function rbCore(P, o) {
+  const c = P.parts.core; if (!c) return;
+  if (!c.userData.rot0) c.userData.rot0 = c.rotation.clone();
+  const k = P.k;
+  if (o.s) c.scale.setScalar(kf(k, o.s));
+  if (o.rz) c.rotation.z = kf(k, o.rz);
+  if (o.rx) c.rotation.x = kf(k, o.rx);
+  if (o.ry) c.rotation.y = kf(k, o.ry);
+}
+function rbCoreRing(P, o) {
+  const r = P.parts.coreRing; if (!r) return;
+  const k = P.k;
+  if (o.rz) r.rotation.z = kf(k, o.rz);
+  if (o.s) r.scale.setScalar(kf(k, o.s));
+}
+function rbSpin(P, turns) {
+  const s = P.parts.spin; if (!s) return;
+  if (s.userData.rb0 === undefined) s.userData.rb0 = s.rotation.z;
+  s.rotation.z = s.userData.rb0 + turns * Math.PI * 2 * P.k;
+}
+
+/* ---------- 재장전 효과 풀 (김 · 스파크 · 글로우 · 링) ---------- */
+const _rbV = new THREE.Vector3();
+function rbAnchor(model, which) {
+  const u = (model && model.userData) || {};
+  if (which === 'muzzle' && u.muzzle) return _rbV.copy(u.muzzle.position);
+  if (which === 'mag') { const m = u.parts && u.parts.mag; if (m && m.userData && m.userData.base) return _rbV.copy(m.userData.base); return _rbV.set(0, -0.18, 0.02); }
+  if (which === 'rear' || which === 'breech') return _rbV.set(0, 0.02, 0.27);
+  if (which === 'core') { const c = u.parts && u.parts.core; if (c) return _rbV.copy(c.position); return _rbV.set(0, 0.06, -0.3); }
+  if (which === 'vent') return _rbV.set(0, 0.14, -0.12);
+  if (which === 'top') return _rbV.set(0, 0.2, -0.1);
+  return _rbV.set(0, 0, -0.4);
+}
+function rbFxEnsure(model) {
+  if (!model) return null;
+  if (model.userData.rbfx) return model.userData.rbfx;
+  const grp = new THREE.Group(); grp.name = 'rbfx'; model.add(grp);
+  const fx = { grp, model, puffs: [], bits: [], rings: [], glow: null, acc: {} };
+  const glowT = glowTex();
+  for (let i = 0; i < 8; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false }));
+    sp.visible = false; grp.add(sp);
+    fx.puffs.push({ sp, age: 0, life: 0, vx: 0, vy: 0, vz: 0, s0: 0.1, s1: 0.3, op: 0.6 });
   }
-  if (parts.magRelease) parts.magRelease.position.x = (-0.055 - 0.018) + (k > 0.06 && k < 0.2 ? -0.008 : 0);
-  if (parts.selector) parts.selector.rotation.z = kf(k, [[0, 0], [0.2, 0.35], [0.5, 0.9], [0.8, 0.2], [1, 0]]);
-  /* ② 왼손 — 받침 → 탄창 빼기 → 새 탄창 끼우기 → 볼트 당기기 → 다시 받침 */
+  for (let i = 0; i < 14; i++) {
+    const mt = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), mt);
+    b.visible = false; grp.add(b);
+    fx.bits.push({ m: b, age: 0, life: 0, vx: 0, vy: 0, vz: 0, s: 1, grav: 0 });
+  }
+  for (let i = 0; i < 2; i++) {
+    const mt = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.011, 6, 24), mt);
+    r.visible = false; grp.add(r);
+    fx.rings.push({ m: r, age: 0, life: 0, s0: 0.35, s1: 2.1, on: false });
+  }
+  const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false }));
+  g.visible = false; grp.add(g);
+  fx.glow = { sp: g };
+  model.userData.rbfx = fx;
+  return fx;
+}
+function rbFxKill(model) {
+  const f = model && model.userData && model.userData.rbfx; if (!f) return;
+  f.puffs.forEach((p) => { p.life = 0; p.age = 0; p.sp.visible = false; });
+  f.bits.forEach((b) => { b.life = 0; b.age = 0; b.m.visible = false; });
+  f.rings.forEach((r) => { r.on = false; r.life = 0; r.m.visible = false; });
+  if (f.glow) f.glow.sp.visible = false;
+}
+function rbSpawnPuff(f, e) {
+  const p = f.puffs.find((x) => !x.sp.visible); if (!p) return;
+  const a = rbAnchor(f.model, e.anc || 'muzzle');
+  const sp = e.spread === undefined ? 0.05 : e.spread;
+  const d = e.drift || [0, 0.22, 0];
+  p.sp.position.set(a.x + rand(-sp, sp), a.y + rand(-sp, sp), a.z + rand(-sp, sp));
+  p.vx = d[0] + rand(-0.12, 0.12); p.vy = d[1] + rand(-0.06, 0.1); p.vz = d[2] + rand(-0.1, 0.1);
+  p.s0 = (e.size || 0.5) * rand(0.7, 1.1); p.s1 = p.s0 * (e.grow || 1.9); p.op = (e.op === undefined ? 0.35 : e.op) * rand(0.75, 1.05);
+  p.life = (e.life || 0.42) * rand(0.8, 1.15); p.age = 0;
+  p.sp.material.color.setHex(e.col === undefined ? 0xffffff : e.col);
+  p.sp.material.opacity = p.op; p.sp.scale.setScalar(p.s0); p.sp.visible = true;
+}
+function rbSpawnBits(f, e) {
+  const n = e.n || 3;
+  for (let i = 0; i < n; i++) {
+    const b = f.bits.find((x) => !x.m.visible); if (!b) return;
+    const a = rbAnchor(f.model, e.anc || 'mag');
+    const sp = e.spread === undefined ? 0.05 : e.spread;
+    b.m.position.set(a.x + rand(-sp, sp), a.y + rand(-sp, sp), a.z + rand(-sp, sp));
+    const s = e.spd === undefined ? 0.8 : e.spd;
+    const d = e.dir || [0, 0.25, 0.1];
+    b.vx = d[0] + rand(-s, s); b.vy = d[1] + rand(-s * 0.5, s * 1.1); b.vz = d[2] + rand(-s, s);
+    b.s = (e.size || 0.032) * rand(0.7, 1.25); b.life = (e.life || 0.34) * rand(0.75, 1.2); b.age = 0; b.grav = e.grav === undefined ? 2.2 : e.grav;
+    b.m.material.color.setHex(e.col === undefined ? 0xffffff : e.col);
+    b.m.material.opacity = 1; b.m.scale.setScalar(b.s); b.m.visible = true;
+    b.m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+  }
+}
+function rbSpawnRing(f, e) {
+  const r = f.rings.find((x) => !x.on) || f.rings[0]; if (!r) return;
+  const a = rbAnchor(f.model, e.anc || 'muzzle');
+  r.m.position.copy(a); r.m.rotation.set(0, 0, 0);
+  r.m.material.color.setHex(e.col === undefined ? 0xffffff : e.col);
+  r.m.material.opacity = e.op === undefined ? 0.85 : e.op;
+  r.s0 = e.size ? e.size * 0.35 : 0.4; r.s1 = e.size || 2.2; r.life = e.life || 0.4; r.age = 0; r.on = true;
+  r.m.scale.setScalar(r.s0); r.m.visible = true;
+}
+function rbFxStep(P, spec, k, dt) {
+  const model = P.model; if (!model) return;
+  const fx = spec.fx;
+  if (!fx) {
+    if (k <= 0.0005) { const f = model.userData.rbfx; if (f) rbFxKill(model); }
+    return;
+  }
+  const F = rbFxEnsure(model);
+  if (k <= 0.001) { rbFxKill(model); F.acc = {}; (fx.ring || []).forEach((e, i) => { F['r' + i] = false; }); }
+  model.userData.rbFxActive = true;
+  const t = now();
+  (fx.steam || []).forEach((e, i) => {
+    if (k >= e.at[0] && k <= e.at[1]) {
+      const key = 's' + i; F.acc[key] = (F.acc[key] || 0) + dt;
+      const rate = e.rate || 0.045;
+      if (F.acc[key] >= rate) { F.acc[key] = 0; rbSpawnPuff(F, e); }
+    }
+  });
+  (fx.bits || []).forEach((e, i) => {
+    if (k >= e.at[0] && k <= e.at[1]) {
+      const key = 'b' + i; F.acc[key] = (F.acc[key] || 0) + dt;
+      const rate = e.rate || 0.06;
+      if (F.acc[key] >= rate) { F.acc[key] = 0; rbSpawnBits(F, e); }
+    }
+  });
+  (fx.ring || []).forEach((e, i) => {
+    if (k >= e.at && k <= e.at + 0.08) { if (!F['r' + i]) { F['r' + i] = true; rbSpawnRing(F, e); } }
+    else if (k < e.at - 0.01) F['r' + i] = false;
+  });
+  let gOp = 0, gCol = 0xffffff, gSize = 0.8, gA = null;
+  (fx.glow || []).forEach((e) => {
+    if (k >= e.at[0] && k <= e.at[1]) {
+      const u = (k - e.at[0]) / Math.max(0.0001, e.at[1] - e.at[0]);
+      const env = Math.sin(Math.PI * clamp(u, 0, 1));
+      const op = env * (e.op === undefined ? 0.8 : e.op);
+      if (op > gOp) { gOp = op; gCol = e.col === undefined ? 0xffffff : e.col; gSize = e.size || 0.8; gA = rbAnchor(model, e.anc || 'core').clone(); }
+    }
+  });
+  const gs = F.glow.sp;
+  if (gOp > 0.02 && gA) {
+    gs.visible = true; gs.material.opacity = gOp; gs.material.color.setHex(gCol);
+    gs.scale.setScalar(gSize * (0.88 + 0.16 * Math.sin(t * 24)));
+    gs.position.copy(gA);
+  } else gs.visible = false;
+  for (const p of F.puffs) {
+    if (!p.sp.visible) continue;
+    p.age += dt;
+    if (p.age >= p.life) { p.sp.visible = false; continue; }
+    const u = p.age / p.life;
+    p.sp.position.x += p.vx * dt; p.sp.position.y += p.vy * dt; p.sp.position.z += p.vz * dt;
+    p.sp.scale.setScalar(lerp(p.s0, p.s1, u));
+    p.sp.material.opacity = p.op * (1 - u) * (1 - u * 0.35);
+  }
+  for (const b of F.bits) {
+    if (!b.m.visible) continue;
+    b.age += dt;
+    if (b.age >= b.life) { b.m.visible = false; continue; }
+    const u = b.age / b.life;
+    b.vy -= b.grav * dt;
+    b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt;
+    b.m.rotation.x += dt * 9; b.m.rotation.y += dt * 7;
+    b.m.scale.setScalar(b.s * (1 - u * 0.8));
+    b.m.material.opacity = 1 - u * u;
+  }
+  for (const r of F.rings) {
+    if (!r.on) continue;
+    r.age += dt;
+    if (r.age >= r.life) { r.on = false; r.m.visible = false; continue; }
+    const u = r.age / r.life;
+    r.m.scale.setScalar(lerp(r.s0, r.s1, 1 - (1 - u) * (1 - u)));
+    r.m.material.opacity = (1 - u) * 0.85;
+  }
+}
+
+/* ---------- 무기별 모션 정의 ---------- */
+const RB_SPECS = {};
+function rbDef(id, name, fn, fx) { RB_SPECS[id] = { id, name, fn, fx: fx || null }; }
+
+/* 1) 펄스 돌격소총 — 기울여 탄창 뽑기 → 새 탄창 → 노리쇠 당기기 */
+rbDef('ar', '기울여 탄창 교체 → 노리쇠 당기기', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.12,-.5],[.3,-.64],[.6,-.58],[.82,-.14],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.16,-.07],[.6,-.05],[.86,0],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.16],[.34,.22],[.62,.18],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.06],[.34,-.06],[.62,-.05],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.05],[.34,-.07],[.62,-.06],[.86,.01],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.34,.06],[.62,.05],[.86,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.01],[.18,.04],[.28,.05],[.36,.04],[.44,.02],[.55,.01],[.64,-.055],[.74,-.065],[.82,-.03],[.92,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.02],[.18,-.24],[.28,-.34],[.36,-.32],[.44,-.2],[.55,-.05],[.64,.09],[.74,.08],[.82,.02],[.92,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.02],[.18,.14],[.28,.16],[.36,.16],[.44,.14],[.55,.12],[.64,.36],[.74,.46],[.82,.3],[.92,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.5],[.44,-.4],[.64,.35],[.74,.3],[.92,0],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.2,.35],[.44,.3],[.64,-.25],[.92,0],[1,0]]);
+  rbMag(P, { k0:.08, k1:.24, g1:.44, i1:.58, dir:[0,-.42,-.06] });
+  rbCharge(P, [[.64,0],[.7,.1],[.77,.1],[.81,0],[1,0]]);
+  rbSel(P, [[0,0],[.14,.4],[.55,.9],[.82,.12],[1,0]]);
+  P.lmVis = k > .34 && k < .5;
+}, { steam:[{ at:[.68,.84], anc:'rear', col:0xbfe6ff, size:.22, rate:.05, life:.28, op:.22 }], bits:[{ at:[.66,.78], anc:'rear', col:0x8fe8ff, rate:.05, n:2, spd:.5, life:.22, size:.022 }] });
+
+/* 2) 네온 샷건 — 하단 튜브에 셸 3발 장전 → 펌프 랙킹 */
+rbDef('shotgun', '하단 튜브 셸 연속 장전 → 펌프 랙킹', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.3],[.3,.36],[.6,.34],[.78,.22],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.32],[.3,-.38],[.62,-.34],[.86,-.06],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.12],[.6,.1],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.16,-.04],[.62,-.04],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.16,-.03],[.62,-.03],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.16,.04],[.62,.04],[.86,0],[1,0]]);
+  /* 왼손: 셸 3발을 아래 튜브에 밀어 넣고(왕복 3회) → 펌프를 잡고 랙킹 */
+  P.lh.x = kf(k, [[0,0],[.14,.02],[.22,.02],[.32,-.01],[.42,.02],[.52,-.01],[.62,.01],[.70,0],[.84,0],[.94,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.14,-.12],[.22,-.24],[.32,-.10],[.42,-.24],[.52,-.09],[.62,-.22],[.70,-.08],[.78,-.08],[.84,-.1],[.94,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.14,.04],[.22,.1],[.32,.03],[.42,.1],[.52,.03],[.62,.09],[.70,.14],[.78,.24],[.84,.14],[.94,0],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.3],[.7,.2],[.84,.3],[.94,0],[1,0]]);
+  rbCharge(P, [[0,0],[.06,.16],[.64,.16],[.7,0],[.74,0],[.78,.18],[.86,.2],[.92,0],[1,0]]);
+  P.lmVis = false;
+}, { bits:[{ at:[.2,.64], anc:'mag', col:0xffb066, rate:.11, n:2, spd:.35, life:.4, size:.05, grav:1.2, dir:[0,.15,.05] }], steam:[{ at:[.72,.9], anc:'muzzle', col:0xbfc9d6, size:.24, rate:.04, life:.32, op:.24 }] });
+
+/* 3) 스톰 SMG — 빠른 교체 + 노리쇠 슬랩 */
+rbDef('smg', '빠른 교체 → 노리쇠 슬랩', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.08,-.34],[.2,-.42],[.42,-.34],[.66,-.16],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.1,.14],[.44,.1],[.7,0],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.1,-.05],[.44,-.03],[.7,.02],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.1,.01],[.44,.01],[.7,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.1,-.05],[.44,-.04],[.7,.02],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.1,.05],[.52,.05],[.7,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.05,.03],[.14,.04],[.3,.03],[.42,.02],[.5,-.04],[.58,-.05],[.72,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.05,-.2],[.14,-.32],[.3,-.2],[.42,-.04],[.5,.08],[.58,.08],[.72,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.05,.1],[.14,.14],[.3,.12],[.42,.1],[.5,.34],[.58,.44],[.72,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.14,-.5],[.5,.3],[.72,0],[1,0]]);
+  rbMag(P, { k0:.05, k1:.15, g1:.28, i1:.4, dir:[0,-.4,.02], rot:[0,0,.35] });
+  rbCharge(P, [[.5,0],[.56,.11],[.62,.11],[.66,0],[1,0]]);
+  rbSel(P, [[0,0],[.1,.55],[.4,1.3],[.7,.2],[1,0]]);
+  P.lmVis = k > .2 && k < .34;
+}, { steam:[{ at:[.52,.66], anc:'rear', col:0xcfe6ff, size:.18, rate:.04, life:.24, op:.22 }] });
+
+/* 4) 이온 스나이퍼 — 볼트 열기 → 탄창 교체 → 볼트 닫기 */
+rbDef('sniper', '볼트 액션 열기 → 탄창 교체 → 볼트 닫기', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.1,-.3],[.3,-.44],[.62,-.4],[.86,-.08],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.12,-.02],[.3,-.05],[.62,-.04],[.86,.02],[.94,0],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.1,.1],[.4,.14],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.02],[.7,-.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,.01],[.7,.01],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.03],[.7,.03],[.86,0],[1,0]]);
+  rbBolt(P, [[.06,0],[.14,1.55],[.34,1.55],[.42,0],[.7,0],[.78,1.55],[.9,1.55],[.97,0],[1,0]]);
+  rbMag(P, { k0:.28, k1:.42, g1:.56, i1:.7, dir:[0,-.36,.03], rot:[.15,0,.2] });
+  P.lh.x = kf(k, [[0,0],[.08,.03],[.18,-.03],[.3,.04],[.42,.05],[.56,.04],[.68,.02],[.8,.03],[.9,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,.08],[.18,.04],[.3,-.22],[.42,-.32],[.56,-.22],[.68,-.05],[.8,.06],[.9,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.16],[.18,.2],[.3,.12],[.42,.16],[.56,.14],[.68,.08],[.8,.3],[.9,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.1,-.4],[.3,-.4],[.8,.3],[.9,0],[1,0]]);
+  P.lmVis = k > .46 && k < .64;
+}, { glow:[{ at:[.86,1], anc:'muzzle', col:0xc9b4ff, size:.4, op:.32 }], steam:[{ at:[.78,.95], anc:'rear', col:0xd8cfff, size:.18, rate:.05, life:.3, op:.22 }] });
+
+/* 5) 플라즈마 라이플 — 과열 벤트 스팀 → 에너지 셀 회전 장착 → 차지 글로우 */
+rbDef('plasma', '과열 벤트 스팀 → 에너지 셀 회전 장착 → 차지 글로우', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.1,.26],[.3,.4],[.6,.36],[.86,.06],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.1,.12],[.34,.16],[.62,.12],[.86,-.02],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.12,-.12],[.5,-.14],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.12,-.03],[.6,-.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.12,.06],[.5,.06],[.6,.02],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.12,.03],[.62,.04],[.86,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.02],[.24,.02],[.36,.04],[.48,.03],[.58,.01],[.7,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,.16],[.24,.14],[.36,-.2],[.48,-.3],[.58,-.14],[.7,.02],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.1],[.24,.14],[.36,.12],[.48,.14],[.58,.1],[.7,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.16,.6],[.36,-.4],[.7,0],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.12,.7],[.24,.7],[.4,.1],[.7,0],[1,0]]);
+  rbMag(P, { k0:.36, k1:.46, g1:.52, i1:.66, dir:[0,-.34,.02], spin:1.0, axis:'y' });
+  rbCharge(P, [[.68,0],[.74,.12],[.8,.12],[.85,0],[1,0]]);
+  P.lmVis = k > .42 && k < .58;
+}, { steam:[{ at:[.06,.34], anc:'top', col:0xff8ab0, size:.34, rate:.035, life:.46, drift:[.05,.3,-.05], op:.3 }], glow:[{ at:[.5,.98], anc:'muzzle', col:0xff3d7f, size:.5, op:.42 }], bits:[{ at:[.4,.56], anc:'mag', col:0xff8ab0, rate:.05, n:2, spd:.5, life:.26, size:.022 }] });
+
+/* 6) 화염방사기 — 연료 탱크 분리·회전 → 새 탱크 → 점화 체크 */
+rbDef('flame', '연료 탱크 분리 → 새 탱크 → 점화 체크', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.32],[.32,.38],[.62,.36],[.82,.16],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.38],[.32,-.46],[.62,-.42],[.86,-.1],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.12],[.62,.1],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.04],[.62,-.04],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.02],[.62,-.02],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.05],[.62,.05],[.86,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.02],[.24,.04],[.36,.04],[.5,.03],[.62,.02],[.72,-.03],[.82,-.02],[.92,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.12],[.24,-.28],[.36,-.34],[.5,-.26],[.62,-.14],[.72,.05],[.82,.03],[.92,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.08],[.24,.14],[.36,.16],[.5,.14],[.62,.1],[.72,.2],[.82,.12],[.92,0],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.16,.9],[.3,.9],[.42,0],[.52,-.9],[.64,-.9],[.74,0],[1,0]]);
+  rbMag(P, { k0:.16, k1:.3, g1:.48, i1:.66, dir:[0,-.42,.08], spin:1.0, axis:'z' });
+  rbSel(P, [[.66,0],[.72,.5],[.8,.5],[.88,0],[1,0]]);
+  P.lmVis = k > .36 && k < .52;
+}, { steam:[{ at:[.06,.34], anc:'muzzle', col:0xffb066, size:.34, rate:.04, life:.4, drift:[0,.3,-.08], op:.34 }], bits:[{ at:[.56,.9], anc:'muzzle', col:0xffd28a, rate:.035, n:2, spd:.6, life:.34, size:.026, dir:[0,.4,-.3] }], glow:[{ at:[.66,.98], anc:'muzzle', col:0xff7a1e, size:.42, op:.34 }] });
+
+/* 7) 미니건 — 배럴 클러스터 회전 + 드럼 탈착 + 커버 슬램 */
+rbDef('minigun', '배럴 회전 · 드럼 탈착 → 커버 슬램', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.14],[.34,.18],[.66,.16],[.86,.04],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.24],[.34,.32],[.64,.28],[.86,.08],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.14],[.64,.12],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.16,.04],[.64,.04],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.16,-.04],[.34,-.06],[.64,-.05],[.86,-.01],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.16,.04],[.64,.04],[.86,0],[1,0]]);
+  rbSpin(P, 2.6 * smoothstep(.02,.2,k) * (1 - smoothstep(.72,.96,k)) + 1.2 * smoothstep(.62,.76,k) * (1 - smoothstep(.92,1,k)));
+  rbMag(P, { k0:.14, k1:.3, g1:.5, i1:.68, dir:[.22,-.36,.02], rot:[0,1.7,.7] });
+  rbCharge(P, [[.62,0],[.68,0],[.72,.13],[.78,.13],[.82,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.12,.08],[.26,.14],[.38,.14],[.54,.1],[.66,.03],[.76,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.12,-.14],[.26,-.3],[.38,-.32],[.54,-.24],[.66,-.06],[.76,.02],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.12,.08],[.26,.16],[.38,.18],[.54,.14],[.66,.12],[.76,.04],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.2,.4],[.4,.2],[.7,-.1],[.82,0],[1,0]]);
+  P.lmVis = k > .36 && k < .54;
+}, { steam:[{ at:[.02,.52], anc:'muzzle', col:0xd6e0ea, size:.34, rate:.05, life:.44, drift:[0,.3,0], op:.24 }], bits:[{ at:[.64,.78], anc:'rear', col:0xffe6a3, rate:.05, n:2, spd:.5, life:.22, size:.022 }] });
+
+/* 8) 로켓 런처 — 어깨에서 내려 브리치 오픈 → 포탄 삽입 → 폐쇄 */
+rbDef('rocket', '어깨에서 내려 브리치 오픈 → 포탄 삽입 → 폐쇄', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.4],[.34,.46],[.64,.42],[.86,.12],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.2],[.34,-.28],[.64,-.24],[.86,-.05],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.24],[.64,.22],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.03],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.11],[.34,-.13],[.64,-.11],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.02],[.64,.03],[.86,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.12,-.02],[.26,-.02],[.42,-.01],[.54,0],[.64,0],[.8,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.12,.1],[.26,.14],[.42,.08],[.54,.12],[.64,.04],[.8,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.12,.34],[.26,.52],[.42,.4],[.54,.5],[.64,.3],[.8,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.14,-.5],[.56,-.4],[.8,0],[1,0]]);
+  rbCharge(P, [[.56,0],[.62,.11],[.68,.11],[.74,0],[1,0]]);
+  P.lmVis = k > .3 && k < .54; P.lmScale = [0.9, 2.1, 0.9];
+}, { steam:[{ at:[.12,.52], anc:'breech', col:0xd0d8e2, size:.34, rate:.045, life:.44, drift:[0,.25,.1], op:.28 }], bits:[{ at:[.56,.7], anc:'breech', col:0xffb066, rate:.05, n:2, spd:.55, life:.24, size:.024 }] });
+
+/* 9) 레일건 — 셀 후방 배출 + 스파크 → 셀 장착 → 레일 발광 */
+rbDef('rail', '셀 배출 스파크 → 셀 장착 → 레일 발광', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.1,-.05],[.34,-.07],[.64,-.04],[.84,.02],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.1,-.16],[.34,-.2],[.64,-.16],[.84,-.02],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.12,.08],[.64,.06],[.84,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.12,-.02],[.6,-.02],[.84,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.12,.01],[.6,.01],[.84,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.12,.07],[.34,.08],[.64,.07],[.84,0],[1,0]]);
+  rbMag(P, { k0:.1, k1:.26, g1:.44, i1:.62, dir:[0,-.28,.32], rot:[.4,0,.35] });
+  rbCharge(P, [[.66,0],[.72,.11],[.79,.11],[.84,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.02],[.2,.02],[.32,.03],[.46,.03],[.58,.01],[.68,-.04],[.78,-.05],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.1],[.2,-.2],[.32,-.14],[.46,-.2],[.58,-.06],[.68,.08],[.78,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.1],[.2,.26],[.32,.32],[.46,.26],[.58,.14],[.68,.36],[.78,.44],[.88,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.3],[.7,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .34 && k < .5;
+}, { bits:[{ at:[.12,.3], anc:'mag', col:0x8fe8ff, rate:.035, n:3, spd:.9, life:.3, size:.024, dir:[0,.2,.25] }, { at:[.46,.6], anc:'mag', col:0x8fe8ff, rate:.05, n:2, spd:.7, life:.24, size:.022 }], glow:[{ at:[.46,.99], anc:'muzzle', col:0x8fe8ff, size:.62, op:.5 }], ring:[{ at:.78, anc:'muzzle', col:0xc9fbff, size:1.7, life:.36, op:.6 }] });
+
+/* 10) 유탄 발사기 — 드럼 회전 탈착 + 락 */
+rbDef('grenade', '드럼 회전 탈착 → 락', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.34],[.34,.4],[.64,.36],[.86,.1],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.24],[.34,.32],[.64,.28],[.86,.06],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,-.12],[.64,-.1],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.05],[.34,-.07],[.64,-.05],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.05],[.64,.05],[.86,0],[1,0]]);
+  rbMag(P, { k0:.12, k1:.3, g1:.5, i1:.66, dir:[.14,-.34,.06], spin:1.15, axis:'x' });
+  rbCharge(P, [[.7,0],[.76,.12],[.82,.12],[.86,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.05],[.24,.1],[.36,.1],[.5,.07],[.62,.03],[.74,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.12],[.24,-.26],[.36,-.28],[.5,-.22],[.62,-.08],[.74,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.06],[.24,.14],[.36,.16],[.5,.12],[.62,.1],[.74,.02],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.16,.6],[.3,.6],[.44,-.2],[.6,-.4],[.74,0],[1,0]]);
+  P.lmVis = k > .36 && k < .52;
+}, { bits:[{ at:[.16,.34], anc:'mag', col:0x9dff5c, rate:.05, n:2, spd:.6, life:.24, size:.022 }, { at:[.52,.66], anc:'mag', col:0xffd08a, rate:.05, n:2, spd:.6, life:.24, size:.022 }], steam:[{ at:[.7,.88], anc:'muzzle', col:0xffd9a8, size:.24, rate:.05, life:.3, op:.24 }] });
+
+/* 11) 석궁 — 볼트 빼기 → 새 볼트 장전 → 시위 당겨 쏘기 */
+rbDef('crossbow', '볼트 교체 → 시위 당겨 장전', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,-.24],[.34,-.3],[.62,-.24],[.84,.06],[.9,0],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.3],[.34,-.36],[.62,-.3],[.8,-.1],[.9,-.02],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.12],[.62,.1],[.84,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.03],[.62,-.03],[.84,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.05],[.34,-.07],[.62,-.05],[.84,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.62,.04],[.84,0],[1,0]]);
+  rbArrow(P, { z:[[0,0],[.1,-.36],[.36,.34],[.5,0],[1,0]], vis:[.25,.36], y:[[0,0],[.1,-.02],[.36,.02],[.5,0],[1,0]] });
+  rbCharge(P, [[.52,0],[.62,.14],[.72,.16],[.78,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.01],[.2,.03],[.34,.02],[.46,.01],[.58,0],[.72,-.02],[.86,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.06],[.2,-.16],[.34,-.08],[.46,-.04],[.58,.02],[.72,.06],[.86,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.02],[.2,.1],[.34,.06],[.46,.12],[.58,.2],[.72,.34],[.86,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.2],[.6,.2],[.86,0],[1,0]]);
+}, { bits:[{ at:[.76,.86], anc:'muzzle', col:0xa0ff6a, rate:.03, n:2, spd:.5, life:.22, size:.02 }], glow:[{ at:[.74,.96], anc:'muzzle', col:0xd8ffb0, size:.38, op:.32 }] });
+
+/* 12) 3점사 라이플 — 반대쪽으로 기울여 교체 + 노리쇠 3번 톡톡 */
+rbDef('burst', '반대 기울임 교체 → 노리쇠 3연 타격', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.1,.42],[.28,.52],[.56,.46],[.82,.1],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.12,.16],[.56,.14],[.82,0],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.12,.05],[.56,.04],[.82,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.12,-.03],[.56,-.03],[.82,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.12,-.05],[.3,-.06],[.56,-.05],[.82,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.12,.03],[.56,.03],[.82,0],[1,0]]);
+  rbMag(P, { k0:.07, k1:.2, g1:.4, i1:.54, dir:[0,-.4,-.04] });
+  rbCharge(P, [[.58,0],[.61,.1],[.64,0],[.67,.1],[.7,0],[.73,.1],[.77,0],[1,0]]);
+  rbSel(P, [[0,0],[.1,.4],[.5,1.25],[.8,.3],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.06,.02],[.16,.04],[.28,.04],[.4,.02],[.5,.01],[.56,-.05],[.64,-.05],[.72,-.05],[.8,-.02],[.92,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.06,-.06],[.16,-.24],[.28,-.32],[.4,-.22],[.5,-.06],[.56,.09],[.64,.09],[.72,.09],[.8,.02],[.92,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.06,.04],[.16,.14],[.28,.16],[.4,.14],[.5,.1],[.56,.36],[.64,.44],[.72,.36],[.8,.24],[.92,.02],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.6,.3],[.92,0],[1,0]]);
+  P.lmVis = k > .3 && k < .46;
+}, { bits:[{ at:[.59,.78], anc:'rear', col:0x8fb4ff, rate:.03, n:2, spd:.45, life:.2, size:.02 }] });
+
+/* 13) 냉기총 — 냉각 김 분출 + 탱크 회전 교체 + 성에 글로우 */
+rbDef('cryo', '냉각 김 분출 → 탱크 회전 교체', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.28],[.34,.34],[.64,.3],[.84,.12],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.38],[.34,.46],[.64,.42],[.86,.1],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,-.16],[.64,-.14],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,.02],[.34,.03],[.64,.02],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  P.rig.rx += Math.sin(k * 95) * 0.012 * smoothstep(.04,.12,k) * (1 - smoothstep(.8,.95,k));
+  P.lh.x = kf(k, [[0,0],[.1,.02],[.22,.02],[.34,.04],[.46,.04],[.58,.02],[.7,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.08],[.22,-.26],[.34,-.34],[.46,-.26],[.58,-.1],[.7,.02],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.1],[.22,.16],[.34,.18],[.46,.14],[.58,.1],[.7,.04],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.16,-.8],[.3,-.8],[.44,0],[.58,.8],[.7,.8],[.8,0],[1,0]]);
+  rbMag(P, { k0:.14, k1:.32, g1:.48, i1:.66, dir:[0,-.4,.08], spin:-.85, axis:'z' });
+  rbCharge(P, [[.68,0],[.74,.1],[.8,.1],[.84,0],[1,0]]);
+  P.lmVis = k > .36 && k < .52;
+}, { steam:[{ at:[.03,.42], anc:'muzzle', col:0xbff4ff, size:.36, rate:.03, life:.52, drift:[0,.26,-.05], op:.32 }, { at:[.3,.7], anc:'mag', col:0xdffaff, size:.28, rate:.055, life:.44, drift:[0,.2,.05], op:.26 }], glow:[{ at:[.45,.95], anc:'muzzle', col:0x5ce8ff, size:.44, op:.36 }] });
+
+/* 14) 텍티컬 리볼버 — 한 손 손목 플립 + 실린더 스윙·회전 */
+rbDef('revolver', '손목 플립 → 실린더 스윙·회전 → 스냅', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.1,.55],[.28,.6],[.56,.58],[.72,.2],[.82,-.06],[.92,0],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.1,-.42],[.28,-.46],[.56,-.4],[.72,-.14],[.88,.03],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.1,.12],[.28,.16],[.56,.1],[.72,.02],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.1,-.02],[.56,-.02],[.8,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.1,-.04],[.3,-.05],[.6,-.03],[.78,.01],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.1,.02],[.56,.02],[.8,0],[1,0]]);
+  /* 왼손은 총에서 떨어져 상대를 가리키며 기다린다 (한 손 재장전) */
+  P.lh.x = kf(k, [[0,0],[.1,-.06],[.3,-.07],[.62,-.05],[.84,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.14],[.3,-.16],[.62,-.12],[.84,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.1],[.3,.12],[.62,.1],[.84,0],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.12,.5],[.62,.4],[.84,0],[1,0]]);
+  /* 실린더: 왼쪽으로 스윙해 나와 회전(탄피 배출·재장전) 후 닫힌다 */
+  const c = P.parts.mag;
+  if (c && c.userData.base) {
+    if (!c.userData.rot0) c.userData.rot0 = c.rotation.clone();
+    const out = kf(k, [[0,0],[.1,0],[.22,1],[.58,1],[.72,0],[1,0]]);
+    const spin = kf(k, [[0,0],[.22,0],[.58,1],[.7,1],[1,1]]);
+    c.position.set(c.userData.base.x - .15 * out, c.userData.base.y - .07 * out, c.userData.base.z + .06 * out);
+    c.rotation.set(c.userData.rot0.x + .16 * out, c.userData.rot0.y, c.userData.rot0.z + .35 * out);
+    c.rotation.y += spin * Math.PI * 2;
+  }
+  rbCharge(P, [[.74,0],[.8,.09],[.86,0],[1,0]]);
+  rbSel(P, [[0,0],[.1,.3],[.7,.3],[.86,0],[1,0]]);
+}, { steam:[{ at:[.74,.92], anc:'muzzle', col:0xffe0a0, size:.2, rate:.05, life:.26, op:.22 }], bits:[{ at:[.2,.56], anc:'mag', col:0xffc04d, rate:.08, n:2, spd:.5, life:.3, size:.026, dir:[-.2,.2,.1] }], glow:[{ at:[.74,.96], anc:'muzzle', col:0xffc04d, size:.32, op:.3 }] });
+
+/* 15) 벡터 카빈 — 옆으로 크게 기울인 캔트 교체 + 노리쇠 슬랩 */
+rbDef('carbine', '캔트(옆 기울임) 교체 → 노리쇠 슬랩', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.08,.64],[.24,.74],[.46,.68],[.7,.24],[.88,0],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.1,-.24],[.44,-.28],[.7,-.08],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.1,-.06],[.44,-.04],[.7,.02],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.1,.04],[.44,.04],[.7,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.1,.02],[.3,.03],[.5,.02],[.7,.01],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.1,.04],[.46,.04],[.7,0],[1,0]]);
+  rbMag(P, { k0:.06, k1:.18, g1:.36, i1:.5, dir:[.09,-.38,-.02], rot:[0,0,-.55] });
+  rbCharge(P, [[.54,0],[.6,.11],[.65,.11],[.69,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.05,.02],[.14,.04],[.26,.04],[.36,.02],[.46,.01],[.54,-.05],[.62,-.06],[.76,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.05,-.08],[.14,-.24],[.26,-.32],[.36,-.22],[.46,-.05],[.54,.09],[.62,.09],[.76,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.05,.04],[.14,.14],[.26,.16],[.36,.14],[.46,.1],[.54,.36],[.62,.44],[.76,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.6,.3],[.8,0],[1,0]]);
+  P.lmVis = k > .26 && k < .42;
+}, { bits:[{ at:[.56,.66], anc:'rear', col:0x6ad0ff, rate:.03, n:2, spd:.4, life:.2, size:.018 }] });
+
+/* 16) 하울러 DMR — 차분한 저격 교체 + 스코프 글린트 */
+rbDef('dmr', '차분한 탄창 교체 → 노리쇠 당김 → 스코프 글린트', (k, P) => {
+  P.rig.rz = kf(k, [[0,0],[.14,-.26],[.34,-.34],[.64,-.3],[.86,-.06],[1,0]]);
+  P.rig.rx = kf(k, [[0,0],[.14,-.04],[.34,-.06],[.64,-.04],[.86,0],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.1],[.64,.08],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.02],[.64,-.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.03],[.34,-.04],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  rbMag(P, { k0:.12, k1:.26, g1:.46, i1:.62, dir:[0,-.34,.02] });
+  rbCharge(P, [[.66,0],[.72,.1],[.78,.1],[.82,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.01],[.18,.04],[.3,.04],[.44,.02],[.56,.01],[.66,-.05],[.76,-.06],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.04],[.18,-.22],[.3,-.3],[.44,-.2],[.56,-.06],[.66,.08],[.76,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.02],[.18,.12],[.3,.15],[.44,.13],[.56,.1],[.66,.34],[.76,.44],[.88,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.35],[.68,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .34 && k < .5;
+}, { glow:[{ at:[.84,.99], anc:'muzzle', col:0xffd0a8, size:.42, op:.38 }], bits:[{ at:[.68,.8], anc:'rear', col:0xffd0a8, rate:.06, n:1, spd:.35, life:.2, size:.018 }] });
+
+/* 17) 아크 테이저 — 프롱 스파크 + 배터리 교체 + 방전 */
+rbDef('arc', '프롱 스파크 → 배터리 교체 → 방전', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.1,.2],[.34,.26],[.64,.22],[.86,.04],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.1,-.22],[.34,-.28],[.64,-.24],[.86,-.04],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.1],[.64,.08],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.02],[.64,-.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,.02],[.34,.03],[.64,.02],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  P.rig.rz += Math.sin(k * 140) * 0.022 * smoothstep(.04,.1,k) * (1 - smoothstep(.74,.9,k));
+  P.rig.rx += Math.cos(k * 120) * 0.014 * smoothstep(.04,.1,k) * (1 - smoothstep(.74,.9,k));
+  rbMag(P, { k0:.1, k1:.24, g1:.42, i1:.58, dir:[0,-.34,.04], rot:[0,0,.55] });
+  rbCharge(P, [[.66,0],[.72,.1],[.8,.1],[.84,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.02],[.18,.04],[.3,.04],[.42,.02],[.54,.01],[.66,-.05],[.76,-.05],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.06],[.18,-.22],[.3,-.3],[.42,-.2],[.54,-.06],[.66,.09],[.76,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.02],[.18,.12],[.3,.14],[.42,.12],[.54,.1],[.66,.36],[.76,.44],[.88,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.7,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .32 && k < .48;
+}, { bits:[{ at:[.04,.76], anc:'muzzle', col:0x7df9ff, rate:.05, n:3, spd:1.1, life:.22, size:.022, dir:[0,.3,.2], grav:.6 }, { at:[.12,.3], anc:'mag', col:0xe8ffff, rate:.05, n:2, spd:.9, life:.24, size:.022 }], glow:[{ at:[.04,.8], anc:'muzzle', col:0x7df9ff, size:.46, op:.4 }, { at:[.44,.96], anc:'muzzle', col:0xe8ffff, size:.56, op:.46 }], ring:[{ at:.78, anc:'muzzle', col:0xe8ffff, size:1.6, life:.32, op:.55 }] });
+
+/* 18) 애시드 스프레이어 — 탱크 나사 분리 + 산성 김 */
+rbDef('acid', '탱크 회전 분리·체결 + 산성 김', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.24],[.34,.3],[.64,.26],[.84,.1],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.4],[.34,-.48],[.64,-.44],[.86,-.1],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.16],[.64,.14],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.03],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.04],[.34,-.05],[.64,-.04],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  rbMag(P, { k0:.14, k1:.32, g1:.48, i1:.68, dir:[0,-.38,.1], spin:1.3, axis:'x' });
+  P.lh.x = kf(k, [[0,0],[.08,.02],[.2,.04],[.34,.04],[.46,.03],[.58,.02],[.7,0],[.84,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.1],[.2,-.24],[.34,-.34],[.46,-.28],[.58,-.12],[.7,.02],[.84,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.08],[.2,.14],[.34,.16],[.46,.14],[.58,.1],[.7,.04],[.84,.02],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.18,.95],[.32,.95],[.46,-.2],[.58,-.95],[.72,-.95],[.84,0],[1,0]]);
+  rbSel(P, [[.7,0],[.76,.45],[.84,.45],[.9,0],[1,0]]);
+  P.lmVis = k > .36 && k < .53;
+}, { steam:[{ at:[.05,.9], anc:'muzzle', col:0x9dff5c, size:.32, rate:.065, life:.46, drift:[.04,.24,-.06], op:.28 }], bits:[{ at:[.5,.76], anc:'muzzle', col:0xd8ffb0, rate:.06, n:2, spd:.4, life:.34, size:.024, dir:[0,.15,-.1], grav:2.8 }] });
+
+/* 19) 플랙 캐논 — 묵직하게 내려 드럼 교체 → 커버 슬램 */
+rbDef('flak', '무겁게 내려 드럼 교체 → 커버 슬램', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.14,.28],[.34,.34],[.66,.3],[.86,.08],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.14,-.32],[.34,-.4],[.66,-.36],[.86,-.08],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.16],[.66,.14],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.16,-.04],[.66,-.04],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.16,-.03],[.36,-.05],[.66,-.04],[.86,-.01],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.16,.04],[.66,.04],[.86,0],[1,0]]);
+  rbMag(P, { k0:.14, k1:.32, g1:.52, i1:.7, dir:[0,-.42,.08], rot:[.5,0,.45] });
+  rbCharge(P, [[.72,0],[.78,.14],[.84,.14],[.88,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.03],[.24,.05],[.36,.05],[.5,.03],[.64,.01],[.76,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.12],[.24,-.3],[.36,-.36],[.5,-.28],[.64,-.08],[.76,.02],[.9,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.08],[.24,.16],[.36,.18],[.5,.14],[.64,.12],[.76,.04],[.9,0],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.2,.5],[.44,.2],[.7,-.3],[.86,0],[1,0]]);
+  P.lmVis = k > .38 && k < .55;
+}, { steam:[{ at:[.06,.46], anc:'muzzle', col:0xd6dde6, size:.32, rate:.05, life:.42, drift:[0,.25,-.05], op:.24 }, { at:[.74,.95], anc:'muzzle', col:0xd6dde6, size:.28, rate:.04, life:.34, drift:[0,.3,-.1], op:.26 }], bits:[{ at:[.16,.34], anc:'mag', col:0xffb066, rate:.05, n:2, spd:.6, life:.24, size:.024 }] });
+
+/* 20) 보이드 캐논 — 코어 수축·팽창(중력 붕괴) + 셀 부유 교체 */
+rbDef('voidc', '코어 수축·팽창 + 셀 부유 교체', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.1],[.34,.14],[.64,.1],[.86,.02],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.18],[.34,-.22],[.64,-.18],[.86,-.02],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.3],[.64,.26],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.02],[.64,-.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,.05],[.34,.07],[.64,.05],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  P.rig.y += Math.sin(k * 14) * 0.012 * smoothstep(.05,.15,k) * (1 - smoothstep(.8,.95,k));
+  rbCore(P, { s:[[0,1],[.12,.85],[.3,.55],[.46,.6],[.62,1.35],[.74,1.15],[.86,1],[1,1]], ry:[[0,0],[.3,1.2],[.62,2.6],[.86,3.4],[1,3.4]] });
+  rbMag(P, { k0:.12, k1:.3, g1:.48, i1:.66, dir:[0,-.3,.06], spin:1.0, axis:'y' });
+  rbCharge(P, [[.68,0],[.74,.1],[.8,.1],[.84,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.02],[.22,.03],[.34,.04],[.46,.03],[.58,.01],[.7,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.08],[.22,-.24],[.34,-.34],[.46,-.28],[.58,-.1],[.7,.02],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.06],[.22,.14],[.34,.16],[.46,.14],[.58,.1],[.7,.04],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,.5],[.4,-.3],[.7,0],[1,0]]);
+  P.lmVis = k > .36 && k < .52;
+}, { glow:[{ at:[.04,.99], anc:'core', col:0xa06bff, size:.72, op:.5 }], ring:[{ at:.76, anc:'core', col:0xe0c8ff, size:1.9, life:.42, op:.6 }], bits:[{ at:[.46,.64], anc:'mag', col:0xc59bff, rate:.04, n:2, spd:.6, life:.28, size:.024, dir:[0,.2,0] }] });
+
+/* 21) 소닉 블래스터 — 접시 앞 음파 링 2연발 + 셀 교체 */
+rbDef('sonic', '음파 링 2연발 + 셀 교체', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.24],[.34,.28],[.64,.24],[.86,.06],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.2],[.34,.26],[.64,.22],[.86,.04],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.06],[.64,.05],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.02],[.64,-.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.02],[.64,-.02],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  P.rig.z += Math.sin(k * 105) * 0.016 * smoothstep(.42,.5,k) * (1 - smoothstep(.8,.92,k));
+  rbMag(P, { k0:.1, k1:.26, g1:.44, i1:.6, dir:[0,-.36,.04], rot:[0,0,.3] });
+  rbCharge(P, [[.62,0],[.68,.1],[.74,.1],[.78,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.02],[.18,.04],[.3,.04],[.42,.02],[.54,.01],[.64,-.05],[.74,-.05],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.06],[.18,-.22],[.3,-.3],[.42,-.2],[.54,-.06],[.64,.08],[.74,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.02],[.18,.12],[.3,.14],[.42,.12],[.54,.1],[.64,.34],[.74,.44],[.88,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.68,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .32 && k < .48;
+}, { ring:[{ at:.46, anc:'muzzle', col:0x5cd6ff, size:1.8, life:.36, op:.6 }, { at:.62, anc:'muzzle', col:0xc8f4ff, size:1.9, life:.36, op:.6 }], glow:[{ at:[.44,.95], anc:'muzzle', col:0x5cd6ff, size:.5, op:.4 }] });
+
+/* 22) 하푼 런처 — 작살 앞에서 밀어 넣기 + 브리치 락 */
+rbDef('harpoon', '작살 앞에서 밀어 넣기 → 브리치 락', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,-.28],[.34,-.34],[.64,-.3],[.86,-.04],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.28],[.34,.36],[.64,.32],[.86,.06],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,-.14],[.64,-.12],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,.03],[.64,.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.06],[.34,-.08],[.64,-.06],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  rbMag(P, { k0:.08, k1:.2, g1:.36, i1:.5, dir:[0,-.24,.08] });
+  rbCharge(P, [[.6,0],[.66,.16],[.73,.16],[.78,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.01],[.2,.03],[.34,.03],[.46,.02],[.56,.01],[.66,-.02],[.8,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.06],[.2,-.14],[.34,-.16],[.46,-.08],[.56,-.02],[.66,.06],[.8,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,-.12],[.2,-.26],[.34,-.3],[.46,-.14],[.56,.02],[.66,.2],[.8,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.3],[.6,.3],[.8,0],[1,0]]);
+  P.lmVis = k > .12 && k < .6; P.lmScale = [0.5, 2.6, 0.5];
+}, { steam:[{ at:[.1,.42], anc:'breech', col:0xd0d8e2, size:.24, rate:.05, life:.34, op:.24 }], bits:[{ at:[.58,.7], anc:'muzzle', col:0xc8ff8a, rate:.04, n:2, spd:.6, life:.24, size:.022 }] });
+
+/* 23) 스웜 런처 — 박스 탄창 교체 + 벌집 발사구 연기 */
+rbDef('swarm', '박스 탄창 교체 → 발사구 연기', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.28],[.34,.32],[.64,.28],[.86,.06],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.26],[.34,.32],[.64,.28],[.86,.06],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,-.1],[.64,-.1],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,.02],[.64,.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.04],[.34,-.05],[.64,-.04],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  P.rig.rz += Math.sin(k * 110) * 0.02 * smoothstep(.54,.58,k) * (1 - smoothstep(.66,.76,k));
+  rbMag(P, { k0:.09, k1:.24, g1:.44, i1:.6, dir:[0,-.4,.04] });
+  rbCharge(P, [[.64,0],[.7,.11],[.76,.11],[.8,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.06,.02],[.16,.04],[.28,.04],[.4,.02],[.52,.01],[.62,-.05],[.7,-.05],[.84,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.06,-.06],[.16,-.24],[.28,-.32],[.4,-.22],[.52,-.06],[.62,.08],[.7,.08],[.84,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.06,.03],[.16,.13],[.28,.15],[.4,.13],[.52,.1],[.62,.34],[.7,.44],[.84,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.64,.3],[.84,0],[1,0]]);
+  P.lmVis = k > .3 && k < .46;
+}, { steam:[{ at:[.52,.9], anc:'muzzle', col:0xffb0c4, size:.28, rate:.04, life:.4, drift:[0,.24,-.14], op:.3 }], bits:[{ at:[.14,.3], anc:'mag', col:0xff5d7f, rate:.06, n:2, spd:.5, life:.22, size:.02 }], glow:[{ at:[.48,.96], anc:'muzzle', col:0xff5d7f, size:.44, op:.38 }] });
+
+/* 24) 리코셰 디스크 — 원반 탄창 스택 회전 교체 + 레버 + 골드 링 */
+rbDef('disc', '원반 스택 회전 교체 → 레버 → 골드 링', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.14],[.34,.18],[.64,.14],[.86,.02],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,-.46],[.34,-.54],[.64,-.5],[.86,-.08],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.2],[.64,.18],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,-.03],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.03],[.34,-.04],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  rbMag(P, { k0:.1, k1:.28, g1:.46, i1:.64, dir:[0,-.3,.04], spin:1.6, axis:'x' });
+  rbCharge(P, [[.66,0],[.72,.1],[.79,.1],[.84,0],[1,0]]);
+  rbCore(P, { s:[[0,1],[.46,.8],[.66,1.35],[.8,1],[1,1]] });
+  rbCoreRing(P, { rz:[[0,0],[.46,0],[.66,4.2],[.86,5.2],[1,5.2]], s:[[0,1],[.46,.7],[.66,1.5],[.82,1],[1,1]] });
+  P.lh.x = kf(k, [[0,0],[.08,.02],[.18,.04],[.3,.04],[.42,.02],[.54,.01],[.66,-.05],[.76,-.05],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.08],[.18,-.24],[.3,-.32],[.42,-.22],[.54,-.06],[.66,.08],[.76,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.03],[.18,.13],[.3,.16],[.42,.13],[.54,.1],[.66,.34],[.76,.44],[.88,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.4],[.7,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .34 && k < .5;
+}, { bits:[{ at:[.12,.3], anc:'mag', col:0xffc93d, rate:.055, n:2, spd:.7, life:.24, size:.022 }, { at:[.48,.62], anc:'mag', col:0xfff0b8, rate:.055, n:2, spd:.7, life:.24, size:.022 }], glow:[{ at:[.46,.99], anc:'core', col:0xffc93d, size:.64, op:.48 }], ring:[{ at:.8, anc:'core', col:0xfff0b8, size:1.8, life:.36, op:.6 }] });
+
+/* 25) 추적자 런처 — 옆 탄창 옆으로 빼기 + 레이더 스윕 + 핑크 락 */
+rbDef('seeker', '옆 탄창 옆으로 빼기 → 레이더 스윕 → 락', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.12,.1],[.34,.14],[.64,.1],[.86,.02],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.12,.42],[.34,.48],[.64,.44],[.86,.08],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.34],[.64,.3],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.14,.02],[.64,.02],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.14,-.03],[.34,-.04],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.14,.04],[.64,.04],[.86,0],[1,0]]);
+  rbMag(P, { k0:.1, k1:.26, g1:.44, i1:.6, dir:[.26,-.14,.1], rot:[0,0,-.45] });
+  rbCharge(P, [[.62,0],[.68,.12],[.76,.12],[.8,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.08,.05],[.2,.12],[.32,.13],[.46,.1],[.58,.04],[.68,-.04],[.78,-.05],[.88,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.08,-.06],[.2,-.16],[.32,-.2],[.46,-.14],[.58,-.04],[.68,.08],[.78,.08],[.88,0],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.08,.06],[.2,.16],[.32,.2],[.46,.16],[.58,.12],[.68,.36],[.78,.44],[.88,.03],[1,0]]);
+  P.lh.rx = kf(k, [[0,0],[.2,-.3],[.7,.3],[.88,0],[1,0]]);
+  P.lmVis = k > .32 && k < .48;
+}, { glow:[{ at:[.48,.96], anc:'muzzle', col:0xff5d7f, size:.46, op:.38 }], bits:[{ at:[.14,.3], anc:'mag', col:0xff5d7f, rate:.055, n:2, spd:.5, life:.22, size:.02 }] });
+
+/* 26) 오버로드 멸망포 (스토리 전용) — 흑요석 중력 코어 폭주 + 셀 교체 */
+rbDef('singularity', '특이점 코어 폭주 → 셀 교체 → 충격파', (k, P) => {
+  P.rig.rx = kf(k, [[0,0],[.14,.26],[.34,.32],[.64,.28],[.86,.08],[1,0]]);
+  P.rig.rz = kf(k, [[0,0],[.14,-.34],[.34,-.42],[.64,-.38],[.86,-.08],[1,0]]);
+  P.rig.ry = kf(k, [[0,0],[.14,.2],[.64,.18],[.86,0],[1,0]]);
+  P.rig.x = kf(k, [[0,0],[.16,-.03],[.64,-.03],[.86,0],[1,0]]);
+  P.rig.y = kf(k, [[0,0],[.16,-.1],[.36,-.13],[.64,-.11],[.86,0],[1,0]]);
+  P.rig.z = kf(k, [[0,0],[.16,.05],[.64,.05],[.86,0],[1,0]]);
+  rbCore(P, { s:[[0,1],[.12,.8],[.3,.5],[.46,.6],[.64,1.5],[.76,1.2],[.86,1],[1,1]], rz:[[0,0],[.3,1.5],[.64,3.6],[.86,4.4],[1,4.4]] });
+  rbMag(P, { k0:.14, k1:.32, g1:.5, i1:.68, dir:[0,-.34,.06], spin:1.0, axis:'y' });
+  rbCharge(P, [[.7,0],[.76,.12],[.83,.12],[.87,0],[1,0]]);
+  P.lh.x = kf(k, [[0,0],[.1,.02],[.24,.04],[.36,.04],[.5,.02],[.62,.01],[.72,0],[1,0]]);
+  P.lh.y = kf(k, [[0,0],[.1,-.1],[.24,-.28],[.36,-.36],[.5,-.28],[.62,-.1],[.72,.02],[1,0]]);
+  P.lh.z = kf(k, [[0,0],[.1,.06],[.24,.14],[.36,.16],[.5,.14],[.62,.1],[.72,.04],[1,0]]);
+  P.lh.rz = kf(k, [[0,0],[.18,.9],[.32,.9],[.46,0],[.6,-.9],[.74,-.9],[.86,0],[1,0]]);
+  P.lmVis = k > .38 && k < .54;
+}, { glow:[{ at:[.04,.99], anc:'core', col:0xff3d7f, size:.78, op:.52 }], ring:[{ at:.78, anc:'core', col:0xff2d55, size:2.0, life:.42, op:.62 }], bits:[{ at:[.14,.34], anc:'core', col:0xff3d7f, rate:.045, n:3, spd:.8, life:.3, size:.024, dir:[0,.15,0] }], steam:[{ at:[.06,.4], anc:'core', col:0xff2d55, size:.34, rate:.055, life:.4, op:.26 }] });
+
+/* 공용 진입점 — 기존 이름(reloadPoseShared)을 그대로 쓰므로 전투·연습장 모두 이 모션을 탄다 */
+const RB_LEGACY_NONE = {};
+function reloadPoseShared(k, dt, C) {
+  const rig = C.rig; if (!rig) return;
+  const model = C.model || null;
+  const parts = (model && model.userData.parts) || {};
+  const weaponId = (C.weapon && C.weapon.id) || 'ar';
+  const spec = RB_SPECS[weaponId] || RB_SPECS.ar;
+  const rest = C.restL || new THREE.Vector3(0, -0.16, -0.26);
+  const rr = C.rotL || new THREE.Euler(1.25, -0.5, 0.1);
+  const baseX = C.baseX === undefined ? 0.25 : C.baseX;
+  const P = {
+    k, dt, parts, model, rest, rr,
+    rig: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+    mdl: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 },
+    lh: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+    lhVis: true, lmVis: false, lmScale: null
+  };
+  try { spec.fn(k, P); } catch (e) { /* 한 무기 모션 오류가 재장전 전체를 멈추지 않게 */ }
+  rig.position.set(baseX + P.rig.x, -0.235 + P.rig.y, -0.66 + P.rig.z);
+  rig.rotation.set(P.rig.rx, P.rig.ry, P.rig.rz);
+  if (model) {
+    const b = rbBase(model);
+    model.position.set(b.x + P.mdl.x, b.y + P.mdl.y, b.z + P.mdl.z);
+    model.rotation.set(b.rx + P.mdl.rx, b.ry + P.mdl.ry, b.rz + P.mdl.rz);
+    model.scale.setScalar(b.s * P.mdl.s);
+  }
   const lh = C.left;
   if (lh) {
-    lh.visible = true;
-    const hx = kf(k, [[0, rest.x], [0.08, rest.x + 0.01], [0.2, 0.055], [0.3, 0.06], [0.4, 0.06], [0.46, 0.045], [0.58, 0.03], [0.66, -0.05], [0.74, -0.055], [0.82, -0.02], [0.92, rest.x], [1, rest.x]]);
-    const hy = kf(k, [[0, rest.y], [0.08, rest.y - 0.02], [0.2, -0.30], [0.3, -0.40], [0.4, -0.44], [0.46, -0.34], [0.58, -0.12], [0.66, -0.06], [0.74, -0.075], [0.82, -0.02], [0.92, rest.y], [1, rest.y]]);
-    const hz = kf(k, [[0, rest.z], [0.08, rest.z + 0.02], [0.2, 0.055], [0.3, 0.075], [0.4, 0.09], [0.46, 0.08], [0.58, 0.075], [0.66, 0.12], [0.74, 0.20], [0.82, 0.14], [0.92, rest.z], [1, rest.z]]);
-    lh.position.set(hx, hy, hz);
-    lh.rotation.set(
-      kf(k, [[0, rr.x], [0.2, 0.55], [0.3, 0.35], [0.46, 0.4], [0.58, 0.7], [0.66, 0.35], [0.74, 0.2], [0.82, 0.55], [0.92, rr.x], [1, rr.x]]),
-      kf(k, [[0, rr.y], [0.2, -0.25], [0.4, -0.2], [0.58, -0.3], [0.74, -0.5], [0.92, rr.y], [1, rr.y]]),
-      kf(k, [[0, rr.z], [0.3, 0.35], [0.46, 0.3], [0.66, 0.45], [0.92, rr.z], [1, rr.z]])
-    );
-    if (C.leftMag) C.leftMag.visible = k > 0.5 && k < 0.62;
+    lh.visible = P.lhVis;
+    lh.position.set(rest.x + P.lh.x, rest.y + P.lh.y, rest.z + P.lh.z);
+    lh.rotation.set(rr.x + P.lh.rx, rr.y + P.lh.ry, rr.z + P.lh.rz);
   }
-  /* ③ 장전 레버(볼트/펌프) 당겼다 놓기 */
-  if (parts.charging && parts.charging.userData.base) {
-    const pullBack = smoothstep(0.64, 0.72, k) * (1 - smoothstep(0.74, 0.8, k));
-    parts.charging.position.z = parts.charging.userData.base.z + pullBack * 0.1;
-    parts.charging.position.y = parts.charging.userData.base.y + pullBack * 0.015;
-  } else if (parts.charging) {
-    const pullBack = smoothstep(0.64, 0.72, k) * (1 - smoothstep(0.74, 0.8, k));
-    parts.charging.position.z = (weaponId === 'shotgun' ? -0.2 : 0.18) + pullBack * 0.1;
+  if (C.leftMag) {
+    C.leftMag.visible = !!P.lmVis;
+    if (P.lmVis && P.lmScale) C.leftMag.scale.set(P.lmScale[0], P.lmScale[1], P.lmScale[2]);
+    else C.leftMag.scale.set(1, 1, 1);
   }
-  if (parts.boltArm) parts.boltArm.rotation.z = kf(k, [[0.6, 0], [0.66, 1.4], [0.74, 1.4], [0.8, 0], [1, 0]]);
+  rbFxStep(P, spec, k, dt);
+}
+/* 재장전이 끝나거나 취소되면 총 모델·파츠를 원래 자세로 되돌린다 (상태 꼬임 방지) */
+function rbResetModel(m, dt) {
+  if (!m || !m.userData) return;
+  const b = m.userData.rb;
+  if (b) {
+    const l = 1 - Math.exp(-16 * (dt || 0.016));
+    m.position.x += (b.x - m.position.x) * l; m.position.y += (b.y - m.position.y) * l; m.position.z += (b.z - m.position.z) * l;
+    m.rotation.x += (b.rx - m.rotation.x) * l; m.rotation.y += (b.ry - m.rotation.y) * l; m.rotation.z += (b.rz - m.rotation.z) * l;
+    if (Math.abs(m.scale.x - b.s) > 0.0005) m.scale.setScalar(m.scale.x + (b.s - m.scale.x) * l);
+  }
+  const p = m.userData.parts; if (!p) return;
+  const mg = p.mag;
+  if (mg && mg.userData.rot0) { mg.rotation.copy(mg.userData.rot0); if (mg.userData.sc0 !== undefined) mg.scale.setScalar(mg.userData.sc0); }
+  if (p.mag2 && p.mag2.userData) { if (p.mag2.userData.rot0) p.mag2.rotation.copy(p.mag2.userData.rot0); if (p.mag2.userData.base) p.mag2.position.copy(p.mag2.userData.base); if (p.mag2.visible === false) p.mag2.visible = true; }
+  if (p.selector) p.selector.rotation.z = p.selector.userData.rot0 ? p.selector.userData.rot0.z : 0;
+  if (p.boltArm) p.boltArm.rotation.copy(p.boltArm.userData.rot0 || new THREE.Euler(0, 0, 0));
+  const ar = p.boltArrow;
+  if (ar && ar.userData.base) { ar.position.copy(ar.userData.base); ar.visible = true; }
+  if (p.core) { p.core.scale.setScalar(1); if (p.core.userData.rot0) p.core.rotation.copy(p.core.userData.rot0); }
+  if (p.coreRing) { if (p.coreRing.userData.rot0) p.coreRing.rotation.copy(p.coreRing.userData.rot0); p.coreRing.scale.setScalar(1); }
+  if (p.spin && p.spin.userData.rb0 !== undefined) p.spin.rotation.z = p.spin.userData.rb0;
+  if (m.userData.rbFxActive) { rbFxKill(m); m.userData.rbFxActive = false; }
+}
+function rbClearReloadState(o) {
+  /* 재장전 취소·무기 교체 시 호출: 파츠와 모델을 즉시 원래대로 */
+  const m = o && o.model; if (!m) return;
+  rbResetModel(m, 1.0);
 }
 
 /* v7.16 — 트윈 탤론 전용 재장전: 두 권총을 동시에 아래로 내려 옆으로 벌리고, 두 탄창을 함께 갈아 끼운 뒤 다시 들어 올린다 */
@@ -26687,7 +27475,8 @@ function twinReloadPose(k, dt, C) {
       m.visible = !hide;
       if (!hide) {
         const insert = smoothstep(0.5, 0.64, k);
-        m.position.y = m.userData.base.y - drop * 0.4 + (k > 0.5 ? 0.16 * (1 - insert) : 0);
+        const out = drop * (1 - smoothstep(0.26, 0.5, k));   /* v7.52 — 재장전이 끝나면(mk→1) 탄창이 기준 자리로 돌아온다 */
+        m.position.y = m.userData.base.y - out * 0.4 + (k > 0.5 ? 0.16 * (1 - insert) : 0);
       }
     });
   }
@@ -26732,6 +27521,8 @@ function updateReloadAnim(dt) {
     G.reloading = false; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false; G.sovBurst = false;
     G.ammo = G.weapon.mag; if (sov) Sound.sovereignSettle(); else Sound.reloadEnd(); updateAmmoHUD();
     if (leftHand) leftHand.visible = false;
+    if (leftMag) { leftMag.visible = false; leftMag.scale.set(1, 1, 1); }
+    rbResetModel(weaponModel, 1.0);   /* v7.52 — 재장전 직후 자세·파츠 완전 복귀 */
   }
 }
 
@@ -35859,7 +36650,7 @@ function renderStory() {
   const ttl = $('#storyTitle');
   const back = $('#storyBack');
   if (back) back.classList.toggle('hidden', campIdx === null);
-  const x = $('#storyClose'); if (x) x.textContent = I18N.L('닫기 ESC', 'CLOSE ESC');
+  const x = $('#storyClose'); if (x) x.innerHTML = I18N.L('닫기<span class="kEsc"> ESC</span>', 'CLOSE<span class="kEsc"> ESC</span>');
   const swT = $('#storyWardrobeTx'); if (swT) swT.textContent = I18N.L('옷장', 'Wardrobe');
   const ssT = $('#storySettingsTx'); if (ssT) ssT.textContent = I18N.L('설정', 'Settings');
   if (campIdx === null) {
@@ -37675,14 +38466,23 @@ function bindInput() {
   };
   const setJoy = (dx, dy) => {
     const max = 56;
+    /* v7.52 — 조이스틱 데드존: 손가락을 얹고만 있어도 1~3px 떨림이 이동으로 새어
+       가만히 서 있을 때 조금씩 밀리던 문제를 막는다. 8px 안쪽은 입력 0, 바깥은 가장자리까지 부드럽게 이어진다 */
+    const DEAD = 8;
     const d = Math.hypot(dx, dy);
-    const k = d > max ? max / d : 1;
-    const x = dx * k, y = dy * k;
+    let x = 0, y = 0, tx = 0, ty = 0;
+    if (d > DEAD) {
+      const d2 = Math.min(d, max);
+      const ux = dx / d, uy = dy / d;
+      x = ux * d2; y = uy * d2;                       /* 손잡이는 손가락을 따라가되 최대 56px */
+      const mag = clamp((d - DEAD) / (max - DEAD), 0, 1);
+      tx = ux * mag; ty = uy * mag;                   /* 이동 입력은 데드존을 뺀 0~1 */
+    }
     stickKnob.style.left = 'calc(50% + ' + x + 'px)';
     stickKnob.style.top = 'calc(50% + ' + y + 'px)';
-    const tx = clamp(x / max, -1, 1), ty = clamp(y / max, -1, 1);
-    if (G.phase === 'lobby') { lobbyInput.joyX = tx; lobbyInput.joyZ = ty; }
-    else { G.input.joyX = tx; G.input.joyZ = ty; }
+    const tx2 = clamp(tx, -1, 1), ty2 = clamp(ty, -1, 1);
+    if (G.phase === 'lobby') { lobbyInput.joyX = tx2; lobbyInput.joyZ = ty2; }
+    else { G.input.joyX = tx2; G.input.joyZ = ty2; }
   };
   /* v7.47 — 대기실 터치: 왼쪽 45% = 조이스틱, 그 밖 = 시야 회전 + 두 손가락 핀치 줌.
      · 조이스틱을 잡은 손가락(kind 'stick')은 시야 회전·핀치 후보에서 절대 제외한다.
@@ -38855,7 +39655,7 @@ function tutTourStops() {
   const feedback = find((p) => p.kind === 'feedback');
   const duel = find((p) => p.kind === 'multi' && p.mode === 'duel') || find((p) => p.kind === 'multi');
   /* v7.48 — 실제 상호작용 버튼에 맞춘 문구: PC는 E 키, 터치 기기는 화면 오른쪽에 뜨는 E 버튼 */
-  const act = TOUCH ? '오른쪽에 뜨는 E 버튼' : 'E 키';
+  const act = TOUCH ? '오른쪽에 뜨는 사용 버튼' : 'E 키';
   const out = [];
   /* v7.48 — 맨 처음에 카메라 시점 조절(핀치 줌 / 마우스 휠) 안내 */
   { const c = tourCamFor(0, 4, 3.0); out.push({ id: 'camera', pos: c.pos, look: c.look, ko: '시점 조절', en: 'Camera',
@@ -38865,19 +39665,19 @@ function tutTourStops() {
       : 'Use the mouse wheel to zoom the camera in and out. Drag the mouse to turn the view.' }); }
   if (wardrobe) { const c = tourCamFor(wardrobe.x, wardrobe.z, 2.6); out.push({ id: 'wardrobe', pos: c.pos, look: c.look, ko: '옷 상점', en: 'Outfit Shop',
     dko: '옷 상점 부스예요. 가까이 가서 ' + act + '를 누르면 모자·상의·바지·승리 포즈·폭파 모션을 사고 입을 수 있어요.',
-    den: 'The outfit shop booth. Go close and press ' + (TOUCH ? 'the E button' : 'E') + ' to buy and wear hats, tops, pants, victory poses and blast motions.' }); }
+    den: 'The outfit shop booth. Go close and press ' + (TOUCH ? 'the USE button' : 'E') + ' to buy and wear hats, tops, pants, victory poses and blast motions.' }); }
   if (shop) { const c = tourCamFor(shop.x, shop.z, 2.4); out.push({ id: 'shop', pos: c.pos, look: c.look, ko: '무기 진열장', en: 'Weapon Showcase',
     dko: '무기가 진열된 무기 상점 홀. 가까이 가서 ' + act + '를 누르면 구매하거나 바로 장착할 수 있어요. (모두 26종)',
-    den: 'The weapon shop hall. Go close and press ' + (TOUCH ? 'the E button' : 'E') + ' to buy or equip a weapon — 26 in all.' }); }
+    den: 'The weapon shop hall. Go close and press ' + (TOUCH ? 'the USE button' : 'E') + ' to buy or equip a weapon — 26 in all.' }); }
   { const c = tourCamFor(40, -7, 2.4); out.push({ id: 'train', pos: c.pos, look: [40, 1.5, -7], ko: '연습장', en: 'Training Range',
     dko: '이 안으로 걸어 들어가면 26종 무기를 골라 마음껏 쏘고 재장전을 연습할 수 있어요.',
     den: 'Walk inside to try all 26 weapons and practise reloading as much as you like.' }); }
   if (missions) { const c = tourCamFor(missions.x, missions.z, 2.4); out.push({ id: 'missions', pos: c.pos, look: c.look, ko: '미션보드', en: 'Mission Board',
     dko: '가까이 가서 ' + act + '를 누르면 출석 보상과 일일·주간 미션을 확인해요. (튜토리얼을 마치면 열려요)',
-    den: 'Go close and press ' + (TOUCH ? 'the E button' : 'E') + ' to see daily rewards and missions. (Opens after the tutorial)' }); }
+    den: 'Go close and press ' + (TOUCH ? 'the USE button' : 'E') + ' to see daily rewards and missions. (Opens after the tutorial)' }); }
   if (feedback) { const c = tourCamFor(feedback.x, feedback.z, 2.4); out.push({ id: 'feedback', pos: c.pos, look: c.look, ko: '피드백 발판', en: 'Feedback Pad',
     dko: '하고 싶은 말이 있으면 여기서 ' + act + '로 보내 주세요. 제가 확인해요.',
-    den: 'Send feedback here with ' + (TOUCH ? 'the E button' : 'E') + ' — I read every note.' }); }
+    den: 'Send feedback here with ' + (TOUCH ? 'the USE button' : 'E') + ' — I read every note.' }); }
   if (duel) out.push({ id: 'duel', pos: [duel.x, 5.2, duel.z + 11], look: [duel.x, 1.2, duel.z], ko: '대전 발판', en: 'Duel Pad',
     dko: '친구와 1대1·2대2 대전을 시작하는 발판이에요. 파란 솔로 발판에 5초 서 있으면 혼자서도 바로 시작해요.',
     den: 'Step here to start a 1v1 or 2v2 duel with friends. Stand 5s on a blue solo pad to play alone.' });
@@ -39273,7 +40073,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.51';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.52';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -39394,6 +40194,23 @@ function bindVersionUI() {
    · 설정 · 대기실 메뉴 · 새 버전 배너에서 열린다. 한국어/English 모두 지원.
    ============================================================ */
 const UPDATE_LOG = [
+  { v: '7.52', date: '2026-12-22', tag: 'NEW',
+    ko: { t: '무기별 고유 재장전 모션 · 모바일 PC UI 정리 · 업그레이드 버튼 재배치 · 공터 정지 밀림 수정', b: [
+      '무기 26정 + 어드민 무기 소버린 오메가(그리고 스토리 무기)까지, 총마다 개성이 다른 전용 재장전 모션을 넣었어요 — 돌격소총은 기울여 탄창 교체 후 노리쇠 당기기, 산탄총은 하단 튜브에 셸 장전 후 펌프 랙킹, 저격총은 볼트 열고 탄창 교체 후 볼트 닫기, 리볼버는 손목 플립 + 실린더 스윙·회전, 에너지·냉각·산성 무기는 셀·탱크 교체와 발광·스팀·스파크, 런처·중화기는 어깨에서 내려 포탄·드럼 장전, 미니건은 배럴 회전 + 드럼 탈착, 보이드 캐논은 코어 수축·팽창 등',
+      '재장전 모션마다 김·스파크·에너지 글로우·충격파 링 같은 짧은 효과가 붙고, 탄약이 실제로 들어가는 시점(진행도 0.8)과 소리 단계(0.2 / 0.5 / 0.62 / 0.76)에 맞춰 움직여요',
+      '모바일에서 PC 전용 버튼·키 안내·설정을 숨겼어요 — 설정의 키 설정(PC 키 바인딩) 항목, 홈 화면 PC 조작 안내, 일시정지(Esc)·닫기(ESC) 배지, 대기실 E·O 키 안내, 연습장 키 안내와 R 배지, 강화 카드의 1·2 숫자 배지, 빈 공터 안내의 (PC는 Esc) 문구 — 데스크톱에서는 그대로 보여요',
+      '모바일 대기실의 상호작용 버튼은 E 대신 "사용"으로 바뀌고, 대기실 안내 문구와 3D 안내판도 모바일에 맞게 표시돼요',
+      '모바일 전투 중 총·체력 업그레이드 버튼을 컴팩트하게 줄여 가장자리로 재배치했어요 — 가로 모드는 우측 하단(점프·슬라이드 위, 재장전 왼쪽) 미니 아이콘형 2버튼이라 조준선과 시야를 가리지 않고, 조이스틱을 잡은 채로도 동시에 누를 수 있어요',
+      '빈 공터(개인·공용)에서 가만히 서 있을 때 조금씩 밀리던 문제를 고쳤어요 — 모바일 조이스틱에 데드존이 없어 손가락 미세한 떨림이 이동으로 새던 것을 8px 데드존으로 막았어요'
+    ] },
+    en: { t: 'Unique reload motion per weapon · mobile PC-UI cleanup · upgrade buttons relocated · Empty Lot drift fix', b: [
+      'Every weapon now has its own reload motion — all 26 weapons plus the admin Sovereign Omega (and the story weapon): assault rifles tilt to swap the magazine and rack the bolt, the shotgun loads shells into the tube and pumps, the sniper opens its bolt to swap mags, the revolver flicks the wrist and swings its cylinder, energy / cryo / acid weapons swap glowing cells and tanks with steam and sparks, launchers drop from the shoulder to load a round or drum, the minigun spins its barrels and swaps the drum, the Void Cannon collapses and swells its core, and more',
+      'Reload motions add short steam, spark, energy-glow and shockwave-ring effects, timed to the moment ammo actually loads (progress 0.8) and the sound stages (0.2 / 0.5 / 0.62 / 0.76)',
+      'PC-only buttons, key hints and settings are hidden on mobile — the key bindings section in Settings, PC control hints on the home screen, Pause (Esc) / Close (ESC) badges, lobby E / O key hints, training key hints and R badge, the 1 / 2 number badges on upgrade cards, and the (Esc on PC) note in the Empty Lot — while the desktop layout stays the same',
+      'The mobile lobby interact button now reads USE instead of E, and lobby hints and 3D signs match touch controls',
+      'In-game upgrade buttons are now compact and tucked to the edge on mobile — landscape uses mini icon buttons at the lower right (above Jump / Slide, left of Reload) that never cover the crosshair or view and still work while holding the joystick',
+      'Fixed slow drifting while standing still in the Empty Lot (private and public) — the touch joystick had no deadzone, so tiny finger jitter leaked into movement; it now ignores movement inside an 8px deadzone'
+    ] } },
   { v: '7.51', date: '2026-12-22', tag: 'NEW',
     ko: { t: '연습장 1인칭 수정 · 의상 보임 버그 수정 · 공용 공터 이름표', b: [
       '사격 연습장에서 동쪽(먼 과녁 쪽) 16m·남쪽 12m 구역에 들어가면 1인칭이 풀리고 3인칭으로 돌아가던 버그 수정 — v7.35에서 연습장을 48×44로 넓힐 때 남아 있던 옛 경계를 연습장 크기에 맞췄어요',
@@ -42189,8 +43006,16 @@ window.addEventListener('spacefps:lang', () => {
   try { if (LOT.ui.weapons) lotRenderWeapons(); } catch (e) {}
 });
 
+function lobbyActLabelV752() {
+  const el = document.getElementById('btnLobbyAct');
+  if (el) el.textContent = TOUCH ? I18N.L('사용', 'USE') : 'E';
+  const ric = document.getElementById('trainReloadIco');
+  if (ric && TOUCH) ric.textContent = '↻';
+}
+window.addEventListener('spacefps:lang', () => { try { lobbyActLabelV752(); } catch (e) {} });
+try { lobbyActLabelV752(); } catch (e) {}
 window.__fps = {
-  version: '7.51',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.52',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -45888,6 +46713,60 @@ window.__fps = {
     sceneDebug() {
       return { kids: scene.children.length, worldMap: world && world.def ? world.def.id : null,
         bounds: world ? { x: world.def.bounds.x, z: world.def.bounds.z } : null, colliders: world ? world.colliders.length : 0 };
+    }
+  },
+  v752: {
+    motions() {
+      const out = [];
+      WEAPONS.forEach((w) => out.push({ id: w.id, name: w.name, motion: (RB_SPECS[w.id] && RB_SPECS[w.id].name) || (w.id === 'twin' ? '쌍권총 양손 동시 교체(전용)' : ''), fx: RB_SPECS[w.id] && RB_SPECS[w.id].fx ? Object.keys(RB_SPECS[w.id].fx) : [] }));
+      out.push({ id: ADMIN_WEAPON_ID, name: ADMIN_WEAPON.name, motion: '공중 부양 에너지 코어·링·더스트 재결합(전용)', fx: ['burst', 'rings', 'dust'] });
+      out.push({ id: STORY_WEAPON_ID, name: STORY_WEAPON.name, motion: (RB_SPECS[STORY_WEAPON_ID] && RB_SPECS[STORY_WEAPON_ID].name) || '', fx: RB_SPECS[STORY_WEAPON_ID] && RB_SPECS[STORY_WEAPON_ID].fx ? Object.keys(RB_SPECS[STORY_WEAPON_ID].fx) : [] });
+      return out;
+    },
+    pads() { return lobbyPads.map((p) => ({ kind: p.kind, x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: p.r, weapon: p.weapon || null, name: p.name || '' })); },
+    sampleReload(k) {
+      if (!weaponModel || G.phase !== 'playing') return null;
+      G.reloading = true; G.ammoSet = false; G.reloadStage = 0; G.sovBurst = false;
+      G.reloadHold = clamp(Number(k) || 0, 0, 0.985);
+      updateReloadAnim(1 / 60);
+      return this.snapReload();
+    },
+    snapReload() {
+      if (!weaponModel) return null;
+      const r = (v) => Math.round(v * 10000) / 10000;
+      const P = weaponModel.userData.parts || {};
+      const fx = weaponModel.userData.rbfx;
+      return {
+        weapon: G.weapon ? G.weapon.id : null, k: (G.reloadT && G.weapon) ? r(G.reloadT / G.weapon.reload) : 0,
+        rig: [r(weaponRig.position.x), r(weaponRig.position.y), r(weaponRig.position.z), r(weaponRig.rotation.x), r(weaponRig.rotation.y), r(weaponRig.rotation.z)],
+        model: [r(weaponModel.position.x), r(weaponModel.position.y), r(weaponModel.position.z), r(weaponModel.rotation.x), r(weaponModel.rotation.y), r(weaponModel.rotation.z), r(weaponModel.scale.x)],
+        left: leftHand ? [r(leftHand.position.x), r(leftHand.position.y), r(leftHand.position.z), r(leftHand.rotation.x), r(leftHand.rotation.y), r(leftHand.rotation.z), leftHand.visible ? 1 : 0] : null,
+        leftMag: leftMag ? [leftMag.visible ? 1 : 0, r(leftMag.scale.x), r(leftMag.scale.y)] : null,
+        mag: P.mag ? [r(P.mag.position.x), r(P.mag.position.y), r(P.mag.position.z), r(P.mag.rotation.x), r(P.mag.rotation.y), r(P.mag.rotation.z), P.mag.visible ? 1 : 0] : null,
+        charge: P.charging ? [r(P.charging.position.z)] : null,
+        sel: P.selector ? r(P.selector.rotation.z) : null,
+        bolt: P.boltArm ? r(P.boltArm.rotation.z) : null,
+        arrow: P.boltArrow ? [r(P.boltArrow.position.z), r(P.boltArrow.position.y), P.boltArrow.visible ? 1 : 0] : null,
+        core: P.core ? [r(P.core.scale.x), r(P.core.rotation.y), r(P.core.rotation.z)] : null,
+        coreRing: P.coreRing ? [r(P.coreRing.rotation.z), r(P.coreRing.scale.x)] : null,
+        spin: P.spin ? r(P.spin.rotation.z) : null,
+        fx: fx ? { puffs: fx.puffs.filter((p) => p.sp.visible).length, bits: fx.bits.filter((b) => b.m.visible).length, rings: fx.rings.filter((x) => x.on).length, glow: !!(fx.glow && fx.glow.sp.visible) } : null
+      };
+    },
+    releaseReload() {
+      G.reloadHold = null; G.reloading = false; G.reloadT = 0; G.reloadStage = 0; G.ammoSet = false; G.sovBurst = false;
+      return true;
+    },
+    resetCheck() {
+      if (!weaponModel) return null;
+      rbResetModel(weaponModel, 1.0);
+      const P = weaponModel.userData.parts || {};
+      const b = weaponModel.userData.rb || {};
+      return {
+        model: [weaponModel.position.x - b.x, weaponModel.position.y - b.y, weaponModel.position.z - b.z, weaponModel.rotation.x - b.rx, weaponModel.rotation.y - b.ry, weaponModel.rotation.z - b.rz, weaponModel.scale.x - b.s],
+        mag: P.mag ? [P.mag.position.x - P.mag.userData.base.x, P.mag.position.y - P.mag.userData.base.y, P.mag.position.z - P.mag.userData.base.z, !!P.mag.visible] : null,
+        fxOn: !!(weaponModel.userData.rbfx && (weaponModel.userData.rbfx.puffs.some((p) => p.sp.visible) || weaponModel.userData.rbfx.glow.sp.visible))
+      };
     }
   },
   v749: {
