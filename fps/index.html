@@ -1563,6 +1563,11 @@
   .wsCard.on{border-color:#ffcf5c;background:rgba(70,52,12,.55);}
   @media (max-width:640px){ .lotModeGrid{grid-template-columns:1fr;} #lotBar{top:calc(64px + var(--st));gap:5px;padding:5px 7px;} #lotBar .lotBtn{padding:6px 9px;font-size:10.5px;} #lotBar .lotTitle{font-size:11px;} #lotBar .lotStat{font-size:10px;} }
   @media (max-height:480px){ #lotBar{top:calc(102px + var(--st));gap:4px;padding:4px 6px;} #lotBar .lotBtn{padding:5px 8px;font-size:10px;} #lotBar .lotTitle{font-size:10.5px;} #lotBar .lotStat{font-size:9.5px;} }
+
+  /* ================= v7.51 빈 공터 토스트 겹침 수정 ================= */
+  body.lotOn #toastWrap{top:calc(140px + var(--st));}
+  @media (max-width:640px){ body.lotOn #toastWrap{top:calc(112px + var(--st));} }
+  @media (max-height:480px){ body.lotOn #toastWrap{top:calc(144px + var(--st));} }
 </style>
 <style>
 /* ===================== v5 — 다중 방 대기장 UI ===================== */
@@ -7465,13 +7470,15 @@ const OUTFITS = [
   {
     id: 'top_tank', slot: 'top', name: '민소매 탱크탑', en: 'Tank Top', price: 400, set: 'sport',
     desc: '가벼운 민소매 · 어깨끈', c: { a: 0x4d6f57, b: 0x35503f, c: 0xd8ff8a },
+    /* v7.51 — 예전 상자(0.44×0.32×0.30)가 몸통(0.44×0.34×0.29)보다 작아 몸 안에 파묻혀 배 부분만 보였다.
+       몸통을 덮도록 상자를 키우고(0.47×0.35×0.33) 아래 단도 살짝 넓힘 */
     geo: [
-      { t: 'b', p: [0, 0.45, 0], s: [0.44, 0.32, 0.30], c: 'a' },
-      { t: 'b', p: [0, 0.24, 0], s: [0.45, 0.16, 0.31], c: 'a' },
+      { t: 'b', p: [0, 0.47, 0], s: [0.47, 0.35, 0.33], c: 'a' },
+      { t: 'b', p: [0, 0.22, 0], s: [0.47, 0.17, 0.33], c: 'a' },
       { t: 'b', p: [0.135, 0.615, 0], s: [0.07, 0.09, 0.24], c: 'b' },
       { t: 'b', p: [-0.135, 0.615, 0], s: [0.07, 0.09, 0.24], c: 'b' },
       { t: 'b', p: [0, 0.62, 0], s: [0.30, 0.04, 0.28], c: 'b' },
-      { t: 'b', p: [0, 0.38, -0.153], s: [0.20, 0.03, 0.02], c: 'c', g: 0.5 }
+      { t: 'b', p: [0, 0.38, -0.168], s: [0.20, 0.03, 0.02], c: 'c', g: 0.5 }
     ]
   },
   {
@@ -7530,14 +7537,16 @@ const OUTFITS = [
   {
     id: 'top_hotdog', slot: 'top', name: '핫도그 슈트', en: 'Hotdog Suit', price: 800, set: 'funny', setLabel: '웃긴 옷',
     desc: '번 사이 소시지 · 겨자 지그재그', c: { a: 0xd99a52, b: 0xa8692c, c: 0xffe066, d: 0xd8543a },
+    /* v7.51 — 예전에는 번이 z -0.15~+0.05 에만 있어 몸통(z ±0.145) 앞면에 5mm 걸치고 거의 다 파묻혔다.
+       번이 몸을 한 바퀴 감싸고, 소시지는 번보다 앞(z -0.27)으로 튀어나오게 좌표를 고침 */
     geo: [
-      { t: 'b', p: [0, 0.47, -0.05], s: [0.42, 0.36, 0.20], c: 'a' },
-      { t: 'c', p: [0, 0.47, -0.12], s: [0.115, 0.38, 0.115], c: 'd', r: [0, 0, Math.PI / 2] },
-      { t: 'b', p: [0, 0.30, -0.05], s: [0.44, 0.10, 0.21], c: 'b' },
-      { t: 'b', p: [0, 0.47, -0.155], s: [0.24, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, 0.5] },
-      { t: 'b', p: [0.09, 0.47, -0.155], s: [0.14, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, -0.5] },
-      { t: 'b', p: [0.30, 0.53, -0.03], s: [0.12, 0.22, 0.20], c: 'a' },
-      { t: 'b', p: [-0.30, 0.53, -0.03], s: [0.12, 0.22, 0.20], c: 'a' }
+      { t: 'b', p: [0, 0.47, 0], s: [0.46, 0.34, 0.34], c: 'a' },
+      { t: 'b', p: [0, 0.245, 0], s: [0.48, 0.19, 0.35], c: 'b' },
+      { t: 'c', p: [0, 0.47, -0.155], s: [0.115, 0.50, 0.115], c: 'd', r: [0, 0, Math.PI / 2] },
+      { t: 'b', p: [0, 0.47, -0.272], s: [0.24, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, 0.5] },
+      { t: 'b', p: [0.09, 0.47, -0.272], s: [0.14, 0.028, 0.02], c: 'c', g: 0.7, r: [0, 0, -0.5] },
+      { t: 'b', p: [0.295, 0.53, 0], s: [0.12, 0.22, 0.24], c: 'a' },
+      { t: 'b', p: [-0.295, 0.53, 0], s: [0.12, 0.22, 0.24], c: 'a' }
     ]
   },
   {
@@ -8302,13 +8311,16 @@ function outfitExtras(item) {
     if (ex) ex.forEach((s) => out.geo.push(s));
     return out;
   }
-  const b = specsBounds(item.geo);
+  /* v7.51 — 보조 파츠(밑단·깃·포켓)의 기준 폭은 몸통 실루엣으로만 잡는다.
+     소매·어깨판(|x|>0.24)까지 폭에 넣으면 밑단 판자가 0.7m로 부풀어 허리 양옆으로 판자가 튀어나왔다 */
+  const core = item.geo.filter((sp) => !sp.p || Math.abs(sp.p[0]) <= 0.24);
+  const b = specsBounds(core.length ? core : item.geo);
   const w = Math.max(0.06, b.x1 - b.x0), d = Math.max(0.06, b.z1 - b.z0), hh = Math.max(0.06, b.y1 - b.y0);
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
   if (slot === 'top') {
     const front = b.z0;
-    /* 모든 상의 — 밑단 마감 테 (어깨판이 넓은 v7.34 세트는 몸통 폭으로 줄여 널판처럼 보이지 않게) */
-    const hemW = (set === 'pharaoh' || set === 'diver') ? Math.min(w, 0.48) : w * 1.035;
+    /* 모든 상의 — 밑단 마감 테 (몸통 폭 기준 · 0.56m 상한) */
+    const hemW = (set === 'pharaoh' || set === 'diver') ? Math.min(w, 0.48) : Math.min(w * 1.035, 0.56);
     out.geo.push({ t: 'b', p: [cx, b.y0 + 0.018, cz], s: [hemW, 0.036, d * 1.035], c: 'b' });
     if (set === 'wizard' || set === 'formal' || set === 'aviation' || set === 'science' || set === 'street') {
       out.geo.push({ t: 'b', p: [cx, b.y1 - 0.02, cz], s: [w * 0.44, 0.03, d * 0.5], c: 'b' });   // 깃
@@ -8909,13 +8921,20 @@ function ensureOutfitThumbs(cb) {
     OUTFITS.forEach((item) => {
       if (window.__thumbOne && item.id !== window.__thumbOne) return;
       const nodes = buildOutfitNodes(item, 1);
-      /* 다리 좌우를 벌려 두 다리가 겹쳐 한 짝처럼 보이지 않게 (썸네일 전용) */
-      if (nodes.legL) nodes.legL.position.x = -0.132;
-      if (nodes.legR) nodes.legR.position.x = 0.132;
+      /* v7.51 — 사람 모형의 실제 피벗(머리 1.63 · 몸통 0.98 · 어깨 ±0.268, 1.575 · 다리 ±0.132, 0.92)에 놓고
+         양쪽 소매(armL·armR)를 모두 넣는다. 예전에는 armL 이 빠지고 armR 이 몸통 한가운데에 붙어,
+         소매가 있는 상의 7벌(기사·사이버·사무라이·피클·파라오·심해·어드민) 썸네일이 작은 조각처럼 보였다 */
       const holder = new THREE.Group();
-      const pieces = [nodes.hat, nodes.top, nodes.hip, nodes.legL, nodes.legR, nodes.armR].filter(Boolean);
-      if (!pieces.length) return;
-      pieces.forEach((p) => holder.add(p));
+      const place = (node, x, y, z) => { if (!node) return; node.position.set(x, y, z); holder.add(node); };
+      place(nodes.hat, 0, 1.63, 0);
+      place(nodes.top, 0, 0.98, 0);
+      place(nodes.hip, 0, 0.98, 0);
+      place(nodes.legL, -0.132, 0.92, 0);
+      place(nodes.legR, 0.132, 0.92, 0);
+      place(nodes.armL, -0.268, 1.575, 0);
+      place(nodes.armR, 0.268, 1.575, 0);
+      if (!holder.children.length) return;
+      const pieces = holder.children.slice();
       const box = new THREE.Box3().setFromObject(holder);
       const size = new THREE.Vector3(); box.getSize(size);
       const center = new THREE.Vector3(); box.getCenter(center);
@@ -12641,19 +12660,21 @@ function buildHumanoid(cfg) {
     P(0.022, 0.022, 0.022, M.accent, -0.19 * bulk, 0.655, -0.10 * bulk, torso, false); // 쇄골 발광 핀
     P(0.022, 0.022, 0.022, M.accent, 0.19 * bulk, 0.655, -0.10 * bulk, torso, false);
   }
-  /* 등 — 등판 판금 + 척추 라인 (3인칭·킬캠에서 보인다) */
-  P(0.36 * bulk, 0.30, 0.035, M.plate, 0, 0.50, 0.152 * bulk, torso, false);
-  P(0.02, 0.26, 0.02, M.accent, 0, 0.50, 0.175 * bulk, torso, false);
+  /* 등 — 등판 판금 + 척추 라인 (3인칭·킬캠에서 보인다)
+     v7.51 — 상의를 입으면 등판·배낭도 함께 숨긴다. 그동안 기본 등판·배낭(z 0.27)이 옷 뒤판(z 0.16~0.19)보다
+     뒤로 튀어나와, 대기실 3인칭(뒤에서 보는 시점)에서 상의 절반이 파란 배낭에 가려져 안 보였다 */
+  mark(P(0.36 * bulk, 0.30, 0.035, M.plate, 0, 0.50, 0.152 * bulk, torso, false), 'hideWithTop');
+  mark(P(0.02, 0.26, 0.02, M.accent, 0, 0.50, 0.175 * bulk, torso, false), 'hideWithTop');
   if (cfg.backpack) {                                                          // 등 배낭
-    P(0.28 * bulk, 0.28, 0.13, M.suit2, 0, 0.47, 0.20 * bulk, torso);
-    P(0.30 * bulk, 0.05, 0.14, M.dark, 0, 0.60, 0.20 * bulk, torso, false);
-    P(0.16 * bulk, 0.02, 0.02, M.accent, 0, 0.36, 0.27 * bulk, torso, false);
-    P(0.06 * bulk, 0.30, 0.04, M.dark, -0.09 * bulk, 0.48, 0.135 * bulk, torso, false);
-    P(0.06 * bulk, 0.30, 0.04, M.dark, 0.09 * bulk, 0.48, 0.135 * bulk, torso, false);
+    mark(P(0.28 * bulk, 0.28, 0.13, M.suit2, 0, 0.47, 0.20 * bulk, torso), 'hideWithTop');
+    mark(P(0.30 * bulk, 0.05, 0.14, M.dark, 0, 0.60, 0.20 * bulk, torso, false), 'hideWithTop');
+    mark(P(0.16 * bulk, 0.02, 0.02, M.accent, 0, 0.36, 0.27 * bulk, torso, false), 'hideWithTop');
+    mark(P(0.06 * bulk, 0.30, 0.04, M.dark, -0.09 * bulk, 0.48, 0.135 * bulk, torso, false), 'hideWithTop');
+    mark(P(0.06 * bulk, 0.30, 0.04, M.dark, 0.09 * bulk, 0.48, 0.135 * bulk, torso, false), 'hideWithTop');
     if (fine) {
-      P(0.20 * bulk, 0.035, 0.02, M.accent, 0, 0.52, 0.268 * bulk, torso, false);  // 배낭 표시등
-      P(0.05 * bulk, 0.11, 0.03, M.plate, -0.10 * bulk, 0.36, 0.262 * bulk, torso, false);
-      P(0.05 * bulk, 0.11, 0.03, M.plate, 0.10 * bulk, 0.36, 0.262 * bulk, torso, false);
+      mark(P(0.20 * bulk, 0.035, 0.02, M.accent, 0, 0.52, 0.268 * bulk, torso, false), 'hideWithTop');  // 배낭 표시등
+      mark(P(0.05 * bulk, 0.11, 0.03, M.plate, -0.10 * bulk, 0.36, 0.262 * bulk, torso, false), 'hideWithTop');
+      mark(P(0.05 * bulk, 0.11, 0.03, M.plate, 0.10 * bulk, 0.36, 0.262 * bulk, torso, false), 'hideWithTop');
     }
   }
 
@@ -19347,10 +19368,13 @@ lobbyPlayer.landK = 0; lobbyPlayer.jumpK = 0; lobbyPlayer.airT = 0; lobbyPlayer.
 let lobbyAvatar = null, lobbyAvatarParts = null, lobbyWeaponModel = null, lobbyWeaponHolder = null;
 let lobbyHoloTime = 0;
 
-/* 라벨 스프라이트 — 이름 뒤에 그 사람의 레벨을 붙여 그린다: `이름 · LV.3` */
-function labelSprite(text, color, w, level, admin) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+/* 라벨 스프라이트 — 이름 뒤에 그 사람의 레벨을 붙여 그린다: `이름 · LV.3`
+   v7.51 — res 를 주면 같은 도안을 해상도 res 배(예: 2 → 1024×320)로 더 크게 그린다(공용 공터 이름표) */
+function labelSprite(text, color, w, level, admin, res) {
+  const k = Math.max(1, Math.min(3, Number(res) || 1));
+  const cv = document.createElement('canvas'); cv.width = 512 * k; cv.height = 160 * k;
   const c = cv.getContext('2d');
+  if (k !== 1) c.scale(k, k);
   c.fillStyle = 'rgba(5,12,22,.74)';
   c.beginPath();
   const r = 30;
@@ -19419,6 +19443,7 @@ function labelSprite(text, color, w, level, admin) {
     c.fillText(lvTxt, x, y + 2);
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  if (k !== 1) { try { tex.anisotropy = 8; } catch (e) {} }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   const s = w || 2.6;
   sp.scale.set(s, s * 160 / 512, 1);
@@ -23523,7 +23548,10 @@ function lobbyInfo() {
     colliders: lobbyWorld.colliders.length,
     ramps: lobbyWorld.ramps.length,
     previews: Object.keys(MAP_PREVIEW).length,
-    training: { inside: TRAIN.inside, weapon: TRAIN.weapon, ammo: TRAIN.ammo, targets: TRAIN.targets.length, aliveTargets: TRAIN.targets.filter((t) => t.alive).length, dummies: TRAIN.dummies.length, downed: TRAIN.dummies.filter((d) => !d.alive).length, hits: TRAIN.hits, dmg: Math.round(TRAIN.dmg), reloadT: +TRAIN.reloadT.toFixed(2), firing: !!TRAIN.firing, ads: !!TRAIN.ads, drawer: !!TRAIN.drawer },
+    training: { inside: TRAIN.inside, weapon: TRAIN.weapon, ammo: TRAIN.ammo, targets: TRAIN.targets.length, aliveTargets: TRAIN.targets.filter((t) => t.alive).length, dummies: TRAIN.dummies.length, downed: TRAIN.dummies.filter((d) => !d.alive).length, hits: TRAIN.hits, dmg: Math.round(TRAIN.dmg), reloadT: +TRAIN.reloadT.toFixed(2), firing: !!TRAIN.firing, ads: !!TRAIN.ads, drawer: !!TRAIN.drawer,
+      rigVisible: !!(trainRig && trainRig.visible), avatarVisible: !!(lobbyAvatar && lobbyAvatar.visible), fov: +lobbyCamera.fov.toFixed(1),
+      cam: [+lobbyCamera.position.x.toFixed(2), +lobbyCamera.position.y.toFixed(2), +lobbyCamera.position.z.toFixed(2)],
+      firstPerson: !!(TRAIN.inside && trainRig && trainRig.visible && lobbyAvatar && !lobbyAvatar.visible) },
     countdown: LOBBY_CD.live ? { map: LOBBY_CD.map, t: +LOBBY_CD.t.toFixed(2), left: Math.max(0, +(LOBBY_CD.dur - LOBBY_CD.t).toFixed(2)), shown: $('#lobbyCount') ? $('#lobbyCount').textContent : null } : null,
     peers: Array.from(lobbyPeers.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), w: p.weaponId })),
     camYaw: +lobbyCamYaw.toFixed(2)
@@ -25064,8 +25092,11 @@ function updateLobbyAnim(dt, t) {
       tag._t = setTimeout(() => tag.classList.remove('show'), 1800);
     }
   }
-  // 연습장 입·퇴장
-  const inside = (p.pos.x > 16.4 && p.pos.x < 47.6 && p.pos.z > -15.6 && p.pos.z < 15.6);
+  // 연습장 입·퇴장 — v7.51: ROOM.train 확장(48×44, x 16~64 · z -16~28) 기준으로 계산한다.
+  // (v7.35 확장 전 32×32 시절의 x<47.6 · z<15.6 이 그대로 남아, 동쪽 16m·남쪽 12m 안으로 걸어 들어가면
+  //  연습장 밖으로 판정돼 1인칭이 풀리고 3인칭 대기실 카메라로 튀던 버그)
+  const TRN = ROOM.train;
+  const inside = (p.pos.x > TRN.x0 + 0.25 && p.pos.x < TRN.x1 - 0.25 && p.pos.z > TRN.z0 + 0.25 && p.pos.z < TRN.z1 - 0.25);
   if (inside && !TRAIN.inside) enterTrainingRoom();
   else if (!inside && TRAIN.inside) exitTrainingRoom();
 
@@ -39242,7 +39273,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.50';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.51';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -39363,7 +39394,24 @@ function bindVersionUI() {
    · 설정 · 대기실 메뉴 · 새 버전 배너에서 열린다. 한국어/English 모두 지원.
    ============================================================ */
 const UPDATE_LOG = [
-  { v: '7.50', date: '2026-12-22', tag: 'NEW',
+  { v: '7.51', date: '2026-12-22', tag: 'NEW',
+    ko: { t: '연습장 1인칭 수정 · 의상 보임 버그 수정 · 공용 공터 이름표', b: [
+      '사격 연습장에서 동쪽(먼 과녁 쪽) 16m·남쪽 12m 구역에 들어가면 1인칭이 풀리고 3인칭으로 돌아가던 버그 수정 — v7.35에서 연습장을 48×44로 넓힐 때 남아 있던 옛 경계를 연습장 크기에 맞췄어요',
+      '의상 썸네일 수정: 소매가 달린 상의 7벌(기사 흉갑 · 사이버 코트 · 사무라이 갑주 · 피클 수트 · 파라오 금장식 · 심해 잠수복 · 어드민 갑옷)이 옷 상점·옷장에서 작은 조각처럼 보이던 문제',
+      '민소매 탱크탑 · 핫도그 슈트가 몸 안에 파묻혀 잘 안 보이던 문제와, 상의 밑단 판자가 허리 양옆으로 넓게 튀어나오던 문제 수정',
+      '상의를 입으면 기본 등판·배낭을 함께 숨겨, 대기실 3인칭(뒤에서 보는 화면)에서도 옷이 배낭에 가리지 않게',
+      '공용 공터에서 다른 플레이어 머리 위에 이름표가 또렷하게 보여요 — 이름 · LV.X(어드민은 ADMIN 배지), 멀리 있어도 읽히는 크기, 벽 뒤·사망 중에는 숨고 리스폰 시 다시 표시',
+      '빈 공터 상단 바와 처치 알림 토스트가 겹치지 않게 알림 위치를 살짝 내렸어요'
+    ] },
+    en: { t: 'Training range first-person fix · outfit visibility fixes · Public Empty Lot nameplates', b: [
+      'Fixed first-person dropping back to third-person in part of the training range (the far 16m east and 12m south) — the range boundary still used the old 32×32 size from before the v7.35 48×44 expansion',
+      'Outfit thumbnails: the 7 sleeve tops (Knight Cuirass · Cyber Coat · Samurai Armor · Pickle Suit · Pharaoh Regalia · Dive Suit · Admin Cuirass) no longer look like tiny scattered pieces in the shop and wardrobe',
+      'Tank Top and Hotdog Suit no longer sink inside the body, and top hems no longer stick out wide past the waist',
+      'Wearing a top now also hides the default back plate and backpack, so outfits are no longer covered from behind in the third-person lobby',
+      'Other players in the Public Empty Lot now show a clear nameplate above their head — name · LV.X (gold ADMIN badge for the admin), sized to stay readable from afar, hidden behind walls and while dead, back on respawn',
+      'Toast notifications now sit below the Empty Lot top bar so they no longer overlap it'
+    ] } },
+  { v: '7.50', date: '2026-12-22',
     ko: { t: '빈 공터 — 보상 없는 완전 빈 연습장 (공용 · 개인)', b: [
       '대기실 메인 홀 구석(동쪽 벽 무기 거치대 앞)에 공용 공터 · 개인 공터 발판 2개 추가 — 밟으면 바로 입장해요',
       '빈 공터는 몬스터 · 장애물 · 장식이 없는 120m × 120m 완전히 빈 평지예요 (기본 맵의 4배 넓이) — 외곽은 옅은 투명 경계로만 막아요',
@@ -41330,8 +41378,17 @@ function lotSetPeerTag(p) {
   if (!p.model) return;
   if (p.tag) { p.model.remove(p.tag); if (p.tag.material && p.tag.material.map) p.tag.material.map.dispose(); p.tag = null; }
   const col = lotPeerColor(p.id);
-  const tag = labelSprite(T(p.name), col, 1.8, 0);
-  tag.position.y = 2.56; p.model.add(tag); p.tag = tag;
+  /* v7.51 — 대기실 이름표와 같은 서체·테두리·ADMIN 배지에 레벨(LV.X)까지 — 2배 해상도(1024×320)로 그려 또렷하게.
+     크기는 updatePractice 에서 거리에 맞춰 매 프레임 맞추고(화면에서 최소폭 유지), 깊이 검사로 벽 뒤에서는 가려진다 */
+  const lv = Math.max(0, Math.round(Number(p.level) || 0));
+  const tag = labelSprite(T(p.name), col, 1.0, lv, isAdminNick(p.name), 2);
+  tag.position.set(0, 2.5, 0);
+  tag.material.depthTest = true;
+  tag.material.depthWrite = false;
+  tag.renderOrder = 6;
+  tag.userData.lotTag = true;
+  p.model.add(tag); p.tag = tag;
+  p.tagSig = p.name + '|' + lv + '|' + (isAdminNick(p.name) ? 'A' : '') + '|' + I18N.lang;
 }
 function lotEnsurePeer(info) {
   if (!info || !info.id || info.id === LOT.myId) return null;
@@ -41349,7 +41406,7 @@ function lotEnsurePeer(info) {
       id: info.id, name: info.name || '친구', k: info.kills || 0, d: info.deaths || 0, alive: info.alive !== false,
       model, parts: model.userData.parts, humanoid: model.userData.humanoid || model,
       pos: new THREE.Vector3(0, 0, 0), tgt: new THREE.Vector3(0, 0, 0), yaw: 0, tyaw: 0, walkT: 0, walkAmp: 0,
-      hp: 100, wid: 'ar', outfit: { hat: '', top: '', bottom: '' }, last: now(), hitFlash: 0, gotPos: false, tag: model.userData.label || null
+      hp: 100, wid: 'ar', outfit: { hat: '', top: '', bottom: '' }, last: now(), hitFlash: 0, gotPos: false, tag: model.userData.label || null, level: 0
     };
     LOT.peerMap.set(info.id, p);
     lotSetPeerTag(p);
@@ -41397,6 +41454,11 @@ function lotPeerState(msg) {
     }
   }
   if (msg.w) p.wid = msg.w;
+  if (typeof msg.lvl === 'number' && msg.lvl !== p.level) {
+    p.level = Math.max(0, Math.round(msg.lvl) || 0);
+    const sig = p.name + '|' + p.level + '|' + (isAdminNick(p.name) ? 'A' : '') + '|' + I18N.lang;
+    if (sig !== p.tagSig) lotSetPeerTag(p);
+  }
   p.last = now();
 }
 function lotPeerShot(msg) {
@@ -41753,6 +41815,8 @@ function renderLotHud() {
   const bar = $('#lotBar'); if (!bar) return;
   const on = !!LOT.active;
   bar.classList.toggle('show', on);
+  /* v7.51 — 빈 공터 HUD 가 켜져 있는 동안에는 토스트를 상단 바 아래로 내려 겹치지 않게(body.lotOn) */
+  try { document.body.classList.toggle('lotOn', on); } catch (e) {}
   if (!on) return;
   const title = $('#lotBarTitle');
   const tt = '빈 공터 · ' + lotModeLabel();
@@ -41973,7 +42037,7 @@ function lotCleanup() {
     if (G.mapId === 'lot') G.mapId = 'neon';
   }
   LOT.saved = null;
-  try { const b = $('#lotBar'); if (b) b.classList.remove('show'); } catch (e) {}
+  try { const b = $('#lotBar'); if (b) b.classList.remove('show'); document.body.classList.remove('lotOn'); } catch (e) {}
   try { $('#hud').classList.remove('dim'); ['#scorePanel', '#killFeed', '#respawnMsg', '#roundHud'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('on'); }); } catch (e) {}
   try { const ub = $('#upgradeBar'); if (ub) ub.style.display = 'none'; const gc = $('#goldChip'); if (gc) gc.style.display = 'none'; } catch (e) {}
 }
@@ -42084,6 +42148,18 @@ function updatePractice(dt) {
       if (p.parts) poseHumanoid(p.parts, p.walkT, 0.55 * p.walkAmp, { carry: true });
       if (p.hitFlash > 0) { p.hitFlash = Math.max(0, p.hitFlash - dt); p.model.scale.setScalar(1 + p.hitFlash * 0.5); }
       else p.model.scale.setScalar(1);
+      /* v7.51 — 이름표: 거리와 상관없이 화면에서 읽을 수 있는 최소 폭 이상으로 키운다(120×120m 공터에서도 상대 위치를 알아보게) */
+      if (p.tag) {
+        const tx = p.pos.x - camera.position.x, tz = p.pos.z - camera.position.z;
+        const dist = Math.hypot(tx, tz);
+        const Hh = window.innerHeight || 800;
+        const tf = Math.tan(((camera.fov || 78) * Math.PI) / 360) || 0.8;
+        const wantPx = dist < 12 ? 230 : dist < 30 ? 190 : 150;
+        let tw = (wantPx / Hh) * 2 * Math.max(0.6, dist) * tf;
+        tw = clamp(tw, 2.0, 12);
+        p.tag.scale.set(tw, (tw * 160) / 512, 1);
+        p.tag.position.y = 2.42 + tw * 0.156;   /* 머리 위로 띄워 몸·총과 겹치지 않게 */
+      }
     }
   }
   renderLotHudThrottled(dt);
@@ -42114,7 +42190,7 @@ window.addEventListener('spacefps:lang', () => {
 });
 
 window.__fps = {
-  version: '7.50',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.51',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -45718,7 +45794,8 @@ window.__fps = {
         bot: bot ? { x: +bot.pos.x.toFixed(2), z: +bot.pos.z.toFixed(2), hp: Math.round(bot.hp), maxHp: bot.maxHp, alive: bot.alive, kills: bot.kills, deaths: bot.deaths, respawnT: +bot.respawnT.toFixed(2), invuln: +bot.invuln.toFixed(2), skill: bot.skill, hasModel: !!bot.model } : null,
         me: me ? { kills: me.kills, deaths: me.deaths, alive: me.alive, invuln: +me.invuln.toFixed(2) } : null,
         ws: LOT.wsState, wsOpen: !!(LOT.ws && LOT.ws.readyState === 1), myId: LOT.myId, room: LOT.room, latency: LOT.latency,
-        peers: Array.from(LOT.peerMap.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), hp: p.hp, alive: p.alive, k: p.k, d: p.d, yaw: +p.tyaw.toFixed(2), visible: p.model ? p.model.visible : false })),
+        peers: Array.from(LOT.peerMap.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), hp: p.hp, alive: p.alive, k: p.k, d: p.d, yaw: +p.tyaw.toFixed(2), visible: p.model ? p.model.visible : false, level: p.level || 0,
+          tag: p.tag ? { visible: p.tag.visible, w: +p.tag.scale.x.toFixed(2), h: +p.tag.scale.y.toFixed(2), y: +p.tag.position.y.toFixed(2), depthTest: !!p.tag.material.depthTest, hasMap: !!(p.tag.material && p.tag.material.map), admin: isAdminNick(p.name), sig: p.tagSig || '' } : null })),
         peerCount: LOT.peerMap.size,
         roster: LOT.roster.map((r) => ({ id: r.id, name: r.name, kills: r.kills, deaths: r.deaths, alive: r.alive })),
         lobbyNet: { conn: NET.connState, ws: !!NET.ws, connected: netConnected(), mode: NET.mode, code: NET.code },

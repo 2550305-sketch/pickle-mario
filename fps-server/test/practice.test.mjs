@@ -87,6 +87,7 @@ test('st 상태 중계: 보낸 사람을 뺀 나머지에게 id 를 서버가 �
   assert.equal(got.t, 'st');
   assert.equal(got.id, 'p1', '다른 사람 id 를 사칭할 수 없다');
   assert.equal(got.name, '선우');
+  assert.equal(got.lvl, 15, '접속 시 받은 레벨이 st 에 실린다 (이름표 LV 표시용)');
   assert.equal(got.x, 1); assert.equal(got.z, -2);
   assert.equal(got.w, 'ar');
 });

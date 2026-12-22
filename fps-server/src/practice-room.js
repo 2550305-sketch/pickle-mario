@@ -121,6 +121,7 @@ export class PracticeRoom {
     const player = {
       id: this.nextId(existing),
       name: nick,
+      level,
       room,
       joinedAt: Date.now(),
       kills: 0,
@@ -237,17 +238,20 @@ export class PracticeRoom {
   onState(ws, msg, player) {
     const out = {
       t: 'st', id: player.id, name: player.name,
+      /* v7.51 — 접속 시 받은 레벨(서버가 기억)을 그대로 실어 보낸다. 상대 머리 위 이름표에 `닉네임 · LV.X` 로 표시 */
+      lvl: Number.isFinite(player.level) ? player.level : 0,
       x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw, pitch: msg.pitch,
       hp: msg.hp, alive: !(msg.alive === false || msg.alive === 0 || msg.alive === '0' || msg.alive === 'false'),
       w: shortStr(msg.w, 24), m: msg.m ? 1 : 0, j: msg.j ? 1 : 0,
       hat: shortStr(msg.hat, 24), top: shortStr(msg.top, 24), bottom: shortStr(msg.bottom, 24)
     };
-    scrubNumbers(out, ['x', 'y', 'z', 'yaw', 'pitch', 'hp']);
+    scrubNumbers(out, ['x', 'y', 'z', 'yaw', 'pitch', 'hp', 'lvl']);
     if (typeof out.x !== 'number' || typeof out.z !== 'number') {
       this.sendError(ws, 'bad_message', '상태에는 x,z 좌표가 필요해요.');
       return;
     }
     clampNumber(out, 'hp', 0, 999, true);
+    clampNumber(out, 'lvl', 0, 9999, true);
     this.broadcast(out, ws);
   }
 

@@ -197,6 +197,7 @@ NET.role = 'guest'; NET.myId = guest.id; NET.code = guest.room; NET.roster = gue
   - `level` 이 `PRACTICE_MIN_LEVEL`(기본 15) 미만이면 `403 { ok:false, error:'level_locked', minLevel, level }` (어드민 `우선김부터먹어` 는 예외)
 - 서버 → 클라이언트: `welcome { id, code, roster, server, version, max }`(접속 직후·`hello` 에 답), `join/leave/roster { id, name, roster }`, `st`, `sh`, `hit`, `dead`, `rs`, `chat/emote`, `pong`, `bye`, `error`
   - `roster`: `[{ id, name, kills, deaths, alive }]` — 세션 카운터(저장 안 함)
+  - `st` 에는 접속 URL 의 `level` 로 받은 **`lvl`**(0~9999 정수)이 함께 실립니다 (v7.51 — 공용 공터 상대 머리 위 이름표의 `LV.X` 표시용)
 - 클라이언트 → 서버: `hello {name}`, `ping {ts}`, `leave`, `st/state { x,y,z,yaw,pitch,hp,alive,w,hat,top,bottom,m,j }`, `sh/shoot { x,y,z,dx,dy,dz,w }`, `hit { target,dmg,head }`, `dead { byId,byName }`, `rs/respawn { x,z }`, `chat/emote { text }`
   - 서버가 `id`(보낸 사람)·`by`(총 쏜 사람)를 다시 찍습니다. `dead` 는 본인 사망 보고이고, 서버가 `deaths+1` 과 킬러 `kills+1` 을 세어 `{ t:'dead', id, name, byId, byName, deaths, kills, roster }` 로 모두에게 보냅니다. 같은 사망의 중복 보고는 무시합니다. `rs` 를 받으면 그 사람은 다시 `alive:true` 입니다.
 - HTTP: `GET /practice/status` · `GET /practice/rooms/:code` → `{ ok, service, version, kind:'practice', room, count, max, minLevel, players }`
