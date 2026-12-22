@@ -3,6 +3,8 @@
 // GET  /health                  서버 생존 확인 (CORS 열림)
 // GET  /rooms/:code             방 접속자 목록
 // GET  /ws?room=CODE&nick=NAME  WebSocket 연결 (Durable Object GameRoom 으로 전달)
+// GET  /practice/ws?room=PUBLIC&nick=NAME  (v1.8.0) 빈 공터 공용 FFA 전용 WebSocket (별도 Durable Object PracticeRoom)
+// GET  /practice/status                     (v1.8.0) 공용 공터 접속자 목록 (PracticeRoom)
 // POST /feedback                플레이어 피드백 저장 (Durable Object FeedbackRoom)
 // GET  /feedback?limit=50       최근 피드백 목록 (어드민 화면)
 // GET  /feedback/status         저장된 피드백 개수
@@ -28,9 +30,10 @@ import { GameRoom } from './game-room.js';
 import { FeedbackRoom } from './feedback-room.js';
 import { AccountStore } from './accounts-room.js';
 import { CommunityRoom } from './community-room.js';
+import { PracticeRoom, PRACTICE_ROOM } from './practice-room.js';
 import { SERVICE, VERSION, DEFAULT_ROOM, CORS_HEADERS, sanitizeRoom, jsonResponse } from './protocol.js';
 
-export { GameRoom, FeedbackRoom, AccountStore, CommunityRoom };
+export { GameRoom, FeedbackRoom, AccountStore, CommunityRoom, PracticeRoom };
 
 export default {
   async fetch(request, env) {
@@ -56,6 +59,8 @@ export default {
           health: '/health',
           ws: '/ws?room=CODE&nick=NAME',
           room: '/rooms/CODE',
+          practiceWs: '/practice/ws?room=PUBLIC&nick=NAME',
+          practiceStatus: '/practice/status',
           feedback: '/feedback',
           community: '/community?board=qna|guide|free|all',
           leaderboard: '/leaderboard?board=story|level|kills|train&page=1&limit=20&nick=NAME',
@@ -170,6 +175,39 @@ export default {
         }));
       } catch (e) {
         return jsonResponse({ ok: false, error: 'accounts_unavailable', detail: String((e && e.message) || e) }, 503);
+      }
+    }
+
+    // v1.8.0 — 빈 공터 공용 FFA: 대기실(GAME_ROOM/LOBBY)과 완전히 분리된 PracticeRoom Durable Object.
+    //   대기실에서 들어오면 원래 LOBBY 소켓은 끊고 이 엔드포인트로만 붙습니다.
+    if (path === '/practice/ws') {
+      if (!env || !env.PRACTICE_ROOM) {
+        return jsonResponse({ ok: false, error: 'practice_unavailable' }, 503);
+      }
+      const room = sanitizeRoom(url.searchParams.get('room') || PRACTICE_ROOM);
+      const stub = env.PRACTICE_ROOM.get(env.PRACTICE_ROOM.idFromName('PRACTICE:' + room));
+      return stub.fetch(request);
+    }
+
+    // 공용 공터 상태 조회 (GET /practice/status 또는 GET /practice/rooms/:code)
+    {
+      const pm = path.match(/^\/practice\/rooms\/([A-Za-z0-9_-]{1,16})$/);
+      if (path === '/practice/status' || pm) {
+        if (method !== 'GET' && method !== 'HEAD') {
+          return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
+        }
+        if (!env || !env.PRACTICE_ROOM) {
+          return jsonResponse({ ok: false, error: 'practice_unavailable' }, 503);
+        }
+        const room = sanitizeRoom(pm ? pm[1] : (url.searchParams.get('room') || PRACTICE_ROOM));
+        try {
+          const stub = env.PRACTICE_ROOM.get(env.PRACTICE_ROOM.idFromName('PRACTICE:' + room));
+          const target = new URL('https://practice.internal/status');
+          target.searchParams.set('room', room);
+          return await stub.fetch(target.toString());
+        } catch (e) {
+          return jsonResponse({ ok: false, error: 'practice_unavailable', detail: String((e && e.message) || e) }, 503);
+        }
       }
     }
 

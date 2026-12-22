@@ -1538,6 +1538,31 @@
     .tutHint{font-size:9px;margin-top:3px;}
     #tutSkip{padding:5px 10px;font-size:10px;}
   }
+
+  /* ================= v7.50 빈 공터 ================= */
+  #lotBar{position:fixed;left:50%;top:calc(86px + var(--st));transform:translateX(-50%);z-index:14;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:14px;
+    background:rgba(6,14,24,.84);border:1px solid rgba(127,232,255,.36);box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;max-width:min(94vw,780px);}
+  #lotBar.show{display:flex;}
+  #lotBar .lotTitle{font-size:12px;font-weight:900;color:#dff6ff;letter-spacing:.02em;white-space:nowrap;}
+  #lotBar .lotStat{font-size:11px;font-weight:800;color:#9fd0e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  #lotBar .lotBtn{pointer-events:auto;padding:7px 12px;border-radius:10px;border:1px solid rgba(56,232,255,.5);background:rgba(12,34,50,.92);color:#e8fbff;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;font-family:inherit;}
+  #lotBar .lotBtn.danger{border-color:rgba(255,120,120,.65);background:rgba(48,16,20,.92);color:#ffd6d6;}
+  #lotBar .lotBtn.hidden{display:none !important;}
+  #lotModes{z-index:42;background:rgba(2,6,12,.72);backdrop-filter:blur(4px);}
+  #lotWeapons{z-index:42;background:rgba(2,6,12,.72);backdrop-filter:blur(4px);}
+  .lotSheet{max-width:min(660px,94vw);}
+  .lotModeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 10px;}
+  .lotModeCard{position:relative;text-align:left;padding:15px 13px 13px;border-radius:14px;border:1px solid rgba(56,232,255,.26);background:rgba(10,24,38,.88);color:#dff1ff;cursor:pointer;line-height:1.35;font-family:inherit;}
+  .lotModeCard b{display:block;font-size:14px;font-weight:900;color:#fff;padding-right:34px;}
+  .lotModeCard small{display:block;margin-top:6px;font-size:11px;color:#9fc4dc;font-weight:700;}
+  .lotModeCard.on{border-color:#ffcf5c;box-shadow:0 0 0 2px rgba(255,207,92,.25) inset;background:rgba(40,32,10,.86);}
+  .lotModeCard .lotTag{position:absolute;right:10px;top:10px;font-size:9px;font-weight:900;color:#7df0ff;letter-spacing:.08em;}
+  .lotDiffRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 4px;font-size:11.5px;font-weight:900;color:#ffd166;flex-wrap:wrap;}
+  .lotDiffRow .segRow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;min-width:230px;}
+  .lotDiffRow .segBtn.on{border-color:#ffcf5c;color:#fff;background:rgba(80,60,12,.72);}
+  .wsCard.on{border-color:#ffcf5c;background:rgba(70,52,12,.55);}
+  @media (max-width:640px){ .lotModeGrid{grid-template-columns:1fr;} #lotBar{top:calc(64px + var(--st));gap:5px;padding:5px 7px;} #lotBar .lotBtn{padding:6px 9px;font-size:10.5px;} #lotBar .lotTitle{font-size:11px;} #lotBar .lotStat{font-size:10px;} }
+  @media (max-height:480px){ #lotBar{top:calc(102px + var(--st));gap:4px;padding:4px 6px;} #lotBar .lotBtn{padding:5px 8px;font-size:10px;} #lotBar .lotTitle{font-size:10.5px;} #lotBar .lotStat{font-size:9.5px;} }
 </style>
 <style>
 /* ===================== v5 — 다중 방 대기장 UI ===================== */
@@ -3069,6 +3094,15 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
 <body>
 <canvas id="c"></canvas>
 
+<!-- ================= v7.50 빈 공터 상단 바 ================= -->
+<div id="lotBar">
+  <div class="lotTitle" id="lotBarTitle">빈 공터</div>
+  <div class="lotStat" id="lotBarStat"></div>
+  <button class="lotBtn" id="lotModeBtn" type="button">모드</button>
+  <button class="lotBtn" id="lotWpnBtn" type="button">무기</button>
+  <button class="lotBtn danger" id="lotExitBtn" type="button">나가기</button>
+</div>
+
 <!-- ================= HUD ================= -->
 <div id="hud">
   <div class="topbar">
@@ -3637,6 +3671,43 @@ body.touch #lobby #trainDrawer, body.touch #lobby #trainDrawer *{pointer-events:
       <button class="primaryBtn" id="wsSkip">건너뛰기</button>
     </div>
     <div class="pauseNote">고른 총은 이번 판에 바로 들고, 다음 판에도 그대로 써요</div>
+  </div>
+</div>
+
+<!-- ================= v7.50 빈 공터 (개인) 모드 선택 ================= -->
+<div id="lotModes" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="lotModesTitle">
+  <div class="sheet lotSheet">
+    <div class="wsTag">EMPTY LOT · PRIVATE</div>
+    <h2 id="lotModesTitle">개인 공터 · 모드 선택</h2>
+    <div class="subT" id="lotModesSub">보상(코인 · XP · 미션) 없이 마음껏 연습하는 빈 공터예요</div>
+    <div class="lotModeGrid" id="lotModeGrid"></div>
+    <div class="lotDiffRow" id="lotDiffRow">
+      <span id="lotDiffLabel">봇 난이도</span>
+      <div class="segRow" id="lotDiffSeg">
+        <button class="segBtn" data-lotdiff="easy" type="button">쉬움</button>
+        <button class="segBtn" data-lotdiff="normal" type="button">보통</button>
+        <button class="segBtn" data-lotdiff="hard" type="button">어려움</button>
+      </div>
+    </div>
+    <div class="rowBtns">
+      <button class="primaryBtn" id="lotModesClose" type="button">닫기</button>
+    </div>
+    <div class="pauseNote" id="lotModesNote">발판을 밟으면 바로 입장 · 언제든 상단 모드 버튼으로 바꿀 수 있어요</div>
+  </div>
+</div>
+
+<!-- ================= v7.50 빈 공터 무기 선택 ================= -->
+<div id="lotWeapons" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="lotWeaponsTitle">
+  <div class="sheet wsSheet">
+    <div class="wsTag">EMPTY LOT · WEAPON</div>
+    <h2 id="lotWeaponsTitle">무기 선택</h2>
+    <div class="subT" id="lotWeaponsSub">보유한 무기로 바로 바꿔 들어요</div>
+    <div class="wsCur" id="lotWCur">지금 무기</div>
+    <div class="wsGrid" id="lotWGrid"></div>
+    <div class="rowBtns">
+      <button class="primaryBtn" id="lotWClose" type="button">닫기</button>
+    </div>
+    <div class="pauseNote" id="lotWNote">고른 무기는 계정에 저장되고 공용 공터에서는 다른 사람에게도 보여요</div>
   </div>
 </div>
 
@@ -5561,7 +5632,8 @@ const I18N = (() => {
     asteroid: ['Asteroid Mines', 'Asteroid', 'Zero-g mining belt · drill towers and floating rocks'],
     cryo: ['Frozen Moon', 'Frozen', 'Ice plain · crevassed walls and gleaming spires'],
     orbit: ['Neon Orbit Station', 'Orbit', 'Spinning orbital station · neon ring corridors and a central core'],
-    nebula: ['Dark Nebula Fortress', 'Nebula', 'Dark fortress · spiked ramparts and the Overlord throne']
+    nebula: ['Dark Nebula Fortress', 'Nebula', 'Dark fortress · spiked ramparts and the Overlord throne'],
+    lot: ['Empty Lot', 'Lot', 'Completely empty flat ground · no rewards']
   };
   const OUTFIT_SET_EN = {
     '마법사 세트': 'Wizard set', '기사 세트': 'Knight set', '사무라이 세트': 'Samurai set',
@@ -5636,7 +5708,7 @@ const I18N = (() => {
         if (o.setLabel && OUTFIT_SET_EN[o.setLabel]) dict[o.setLabel] = OUTFIT_SET_EN[o.setLabel];
         if (OUTFIT_EN_DESC[o.id]) dict[o.desc] = OUTFIT_EN_DESC[o.id];
       });
-      const allMaps = MAP_DEFS.concat(typeof STORY_MAP_DEFS !== 'undefined' ? STORY_MAP_DEFS : []);
+      const allMaps = MAP_DEFS.concat(typeof STORY_MAP_DEFS !== 'undefined' ? STORY_MAP_DEFS : [], typeof PRACTICE_MAP_DEF !== 'undefined' ? [PRACTICE_MAP_DEF] : []);
       allMaps.forEach((m) => {
         const e = MAP_EN[m.id];
         if (!e) return;
@@ -8387,6 +8459,7 @@ function accountXpInfo(acc) {
   return { level, xp, need, pct: Math.round((xp / need) * 100) };
 }
 function addXP(n) {
+  if (typeof LOT !== 'undefined' && LOT.active) return null;   /* v7.50 빈 공터: XP 보상 0 */
   const acc = currentAccount();
   const amt = Math.max(0, Math.round(Number(n) || 0));
   if (!acc || !amt) return null;
@@ -9076,6 +9149,7 @@ function questCheckDone(acc, q) {
   });
 }
 function questBump(metric, amount) {
+  if (typeof LOT !== 'undefined' && LOT.active) return 0;   /* v7.50 빈 공터: 미션 카운트 0 */
   const acc = currentAccount();
   if (!acc || !metric) return 0;
   const n = Math.max(0, Math.round(Number(amount) || 0));
@@ -9089,6 +9163,7 @@ function questBump(metric, amount) {
 }
 /* 처치 1건 — 실제 무기/거리/슬라이드/점프/보스 여부를 그대로 기록 */
 function questOnKill(k) {
+  if (typeof LOT !== 'undefined' && LOT.active) return;   /* v7.50 빈 공터: 미션 카운트 0 */
   const acc = currentAccount();
   if (!acc) return;
   k = k || {};
@@ -9114,6 +9189,7 @@ function questOnKill(k) {
 }
 /* 판이 끝났을 때 — 모드별 완료·기록 미션 */
 function questOnRunEnd() {
+  if (typeof LOT !== 'undefined' && LOT.active) return;   /* v7.50 빈 공터: 미션 카운트 0 */
   const acc = currentAccount();
   if (!acc) return;
   const q = questEnsure(acc);
@@ -9140,6 +9216,7 @@ function questOnRunEnd() {
   try { questRefreshBadges(); } catch (e) {}
 }
 function questOnDuelEnd(won) {
+  if (typeof LOT !== 'undefined' && LOT.active) return;   /* v7.50 빈 공터: 미션 카운트 0 */
   const acc = currentAccount();
   if (!acc) return;
   const q = questEnsure(acc);
@@ -9987,6 +10064,7 @@ function deleteAccount(id) {
 function addMoney(n) {
   const a = currentAccount();
   if (!a) return 0;
+  if (typeof LOT !== 'undefined' && LOT.active) return a.money;   /* v7.50 빈 공터: 코인 보상 0 */
   a.money = Math.max(0, Math.round(a.money + n));
   saveDB();
   return a.money;
@@ -13808,10 +13886,19 @@ function makeCanvas(size, draw) {
   return t;
 }
 function floorTexture(id) {
-  const seeds = { neon: 11, yard: 27, core: 43, castle: 61, desert: 73, snow: 89, rooftop: 97 };
+  const seeds = { neon: 11, yard: 27, core: 43, castle: 61, desert: 73, snow: 89, rooftop: 97, lot: 113 };
   const R = seedRand(seeds[id] || 11);
   return makeCanvas(512, (c, S) => {
-    if (id === 'neon') {
+    if (id === 'lot') {
+      /* v7.50 빈 공터 바닥 — 밝은 회색 콘크리트 평지 + 옅은 격자 (넓은 평지에서 거리 감각용, 가볍게) */
+      c.fillStyle = '#9aa7b4'; c.fillRect(0, 0, S, S);
+      for (let i = 0; i < 2600; i++) { const v = 140 + Math.floor(R() * 40); c.fillStyle = `rgba(${v},${v + 4},${v + 8},${0.1 + R() * 0.16})`; c.fillRect(R() * S, R() * S, 2, 2); }
+      c.strokeStyle = 'rgba(60,76,92,.42)'; c.lineWidth = 3;
+      for (let i = 0; i <= 4; i++) { const p = (i * S) / 4; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke(); }
+      c.strokeStyle = 'rgba(60,76,92,.16)'; c.lineWidth = 1;
+      for (let i = 0; i < 16; i++) { const p = (i * S) / 16; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, S); c.stroke(); c.beginPath(); c.moveTo(0, p); c.lineTo(S, p); c.stroke(); }
+      c.strokeStyle = 'rgba(56,232,255,.55)'; c.lineWidth = 8; c.strokeRect(8, 8, S - 16, S - 16);
+    } else if (id === 'neon') {
       const g = c.createLinearGradient(0, 0, S, S);
       g.addColorStop(0, '#05080f'); g.addColorStop(0.5, '#0a1524'); g.addColorStop(1, '#070b16');
       c.fillStyle = g; c.fillRect(0, 0, S, S);
@@ -15160,7 +15247,23 @@ const STORY_MAP_DEFS = STORY_PLANETS.map((p) => Object.assign({}, p, {
   name: p.nameKo, short: p.shortKo, hint: p.hintKo, story: true,
   layout: p.layout || '', floorKind: p.floorKind || '', far: p.far || ''
 }));
-const ALL_MAP_DEFS = MAP_DEFS.concat(STORY_MAP_DEFS);
+/* ============================================================
+   v7.50 — 빈 공터 (연습 전용 맵 · KO: 빈 공터 / EN: Empty Lot)
+   · 몬스터·장애물·복잡한 장식이 없는 완전히 빈 평지 + 투명 외곽 경계만.
+   · 보상(코인·XP·파편·트로피·미션·순위표·스토리) 전부 0.
+   · 크기: 기본 맵 '네온'(bounds x30, z30 → 60m × 60m = 3,600㎡)의 4배.
+     → 빈 공터 bounds x60, z60 → 가로 120m × 세로 120m = 14,400㎡ (가로·세로 각 2배).
+   · 일반 맵 선택(MAP_DEFS)에는 넣지 않고, 대기실 메인 홀의 공용/개인 공터 발판으로만 들어간다.
+   ============================================================ */
+const PRACTICE_MAP_DEF = {
+  id: 'lot', name: '빈 공터', short: '공터', hint: '완전히 빈 평지 · 보상 없음', practice: true,
+  bounds: { x: 60, z: 60 }, fog: { color: 0x0c1c28, near: 60, far: 230 },
+  sky: { top: 0x061322, mid: 0x2e6f8f, bot: 0xc2e4ef }, style: 'lot',
+  pal: { wall: 0x8fa6ba, crate: 0x8fa8bd, accent: 0x7fe8ff, accent2: 0xffffff, metal: 0xa8bccb },
+  hemi: [0xeaf6ff, 0x7d95aa, 2.25], dir: { color: 0xf4fbff, i: 2.5, pos: [40, 70, 30] },
+  points: [], spawnRing: 26, targetSpread: 20
+};
+const ALL_MAP_DEFS = MAP_DEFS.concat(STORY_MAP_DEFS, [PRACTICE_MAP_DEF]);
 const storyPlanetIdx = (id) => STORY_PLANETS.findIndex((p) => p.id === id);
 const storyStageKey = (pIdx, stage) => STORY_PLANETS[pIdx].id + '-' + stage;
 const storyFinalPlanet = (pIdx) => storyCampOf(pIdx) === STORY_FINAL_CAMP && storyLocalOf(pIdx) === 9;
@@ -16206,8 +16309,8 @@ function buildMap(id) {
     l.position.set(pt[3], pt[4], pt[5]); group.add(l);
     const s = glowSprite(pt[0], 7, 0.45); s.position.copy(l.position); group.add(s);
   });
-  // ambient particles
-  {
+  // ambient particles (v7.50 빈 공터는 아무 장식도 두지 않는다)
+  if (def.id !== 'lot') {
     const pos = new Float32Array(360 * 3);
     for (let i = 0; i < 360; i++) {
       const r = rand(4, sc * 1.25), a = rand(0, Math.PI * 2);
@@ -16257,7 +16360,37 @@ function buildMap(id) {
     return pbr19(k19, base, { metal: mt, rough: rg, emissive: em, ei: ei, ns: 0.55 });
   };
   const wallH = style === 'concrete' ? 1.15 : style === 'sand' ? 4.2 : style === 'mars' ? 3.6 : style === 'rock' ? 4.0 : style === 'fortress' ? 4.8 : 4.6;
-  if (def.bounds.circle) {
+  if (def.id === 'lot') {
+    /* v7.50 빈 공터 외곽 — 단순한 투명 에너지 경계 + 위아래 레일·기둥만 (맵 밖으로 떨어지지·뚫고 나가지 않게) */
+    const bx = def.bounds.x, bz = def.bounds.z, BH = 3.2;
+    const panelMat = new THREE.MeshBasicMaterial({ color: def.pal.accent, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const railMat = MAT.glow(def.pal.accent, 0.9);
+    const postMat = MAT.metal(def.pal.metal, 0.4, 0.6, def.pal.accent, 0.25);
+    const sides = [
+      { x: 0, z: -bz - 0.6, w: bx * 2 + 2.4, d: 1.2, len: bx * 2 + 1.2 },
+      { x: 0, z: bz + 0.6, w: bx * 2 + 2.4, d: 1.2, len: bx * 2 + 1.2 },
+      { x: -bx - 0.6, z: 0, w: 1.2, d: bz * 2 + 2.4, len: bz * 2 + 1.2 },
+      { x: bx + 0.6, z: 0, w: 1.2, d: bz * 2 + 2.4, len: bz * 2 + 1.2 }
+    ];
+    sides.forEach((wl, si) => {
+      const horiz = si < 2;
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(wl.len, BH), panelMat);
+      panel.position.set(wl.x, BH / 2, wl.z); panel.rotation.y = horiz ? 0 : Math.PI / 2; group.add(panel);
+      [0.07, BH].forEach((yy) => {
+        const rail = boxMesh(horiz ? wl.len : 0.08, 0.08, horiz ? 0.08 : wl.len, railMat);
+        rail.position.set(wl.x, yy, wl.z); group.add(rail);
+      });
+      const n = 8;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n - 0.5;
+        const px = horiz ? wl.x + t * wl.len : wl.x, pz = horiz ? wl.z : wl.z + t * wl.len;
+        const post = boxMesh(0.16, BH + 0.24, 0.16, postMat);
+        post.position.set(px, (BH + 0.24) / 2, pz); group.add(post);
+      }
+      /* 투명하지만 막히는 외곽 경계: 높이 5m (점프로 넘기 불가, 총알도 여기서 멈춘다) */
+      addCollider(colliders, wl.x, wl.z, wl.w, 5.0, wl.d);
+    });
+  } else if (def.bounds.circle) {
     const R = def.bounds.circle + 0.7;
     const segs = 28;
     for (let i = 0; i < segs; i++) {
@@ -16920,6 +17053,8 @@ function buildMap(id) {
       peak.position.set(Math.cos(a) * d, h / 2 - 6, Math.sin(a) * d); peaks.add(peak);
     }
     group.add(peaks); decorGroups2.push(peaks);
+  } else if (def.id === 'lot') {
+    /* v7.50 빈 공터 — 원경 장식 없음 (완전히 빈 맵) */
   } else {
     const city = new THREE.Group();
     for (let i = 0; i < 16; i++) {
@@ -17010,7 +17145,7 @@ function buildMap(id) {
     p.y = groundHeightIn(spawnWorld, p.x, p.z, 0.6);
     spawnPoints.push(p);
   }
-  const startZ = def.id === 'yard' ? 12 : def.id === 'core' ? 18 : def.id === 'castle' ? 19 : def.id === 'desert' ? 18 : def.id === 'snow' ? 18 : def.id === 'rooftop' ? 16 : def.story ? 15 : 16;
+  const startZ = def.id === 'lot' ? 30 : def.id === 'yard' ? 12 : def.id === 'core' ? 18 : def.id === 'castle' ? 19 : def.id === 'desert' ? 18 : def.id === 'snow' ? 18 : def.id === 'rooftop' ? 16 : def.story ? 15 : 16;
   const playerStart = { x: 0, z: startZ, yaw: 0 };
   const safeStart = findSpawnIn(spawnWorld, playerStart.x, playerStart.z, 0.7);
   playerStart.x = safeStart.x; playerStart.z = safeStart.z;
@@ -17866,7 +18001,8 @@ const MODE_INFO = {
   survival: { label: '서바이벌', en: 'SURVIVAL', icon: 'hazard' },
   bot_duel: { label: 'AI 봇 대전', en: 'BOT DUEL', icon: 'drone' },
   online_duel: { label: '온라인 대전', en: 'ONLINE DUEL', icon: 'network' },
-  story: { label: '스토리', en: 'STORY', icon: 'rank' }
+  story: { label: '스토리', en: 'STORY', icon: 'rank' },
+  practice: { label: '빈 공터', en: 'EMPTY LOT', icon: 'aim' }
 };
 const modeLabelOf = (m) => (MODE_INFO[m] || MODE_INFO.battle).label;
 const isSurvival = () => G.mode === 'survival';
@@ -20662,6 +20798,7 @@ function padGuideArm(acc) {
 }
 /* 발판에 올라섰거나 매치를 시작했을 때 — 이 계정에서는 다시는 안내를 띄우지 않는다 */
 function padGuideConsume(why) {
+  if (typeof LOT !== 'undefined' && LOT.active && why === 'match') return false;   /* 빈 공터 입장은 튜토리얼 발판 안내를 끝내지 않는다 */
   const acc = currentAccount();
   if (!acc || acc.padGuide !== 'pending') return false;
   acc.padGuide = 'done';
@@ -22305,6 +22442,7 @@ function buildLobbyWorld() {
   buildFeedbackBooth();
   missionBooth = null;
   try { buildMissionBoard(); } catch (e) {}
+  try { buildLotPads(); } catch (e) { console.warn('[lot pads]', e); }
   buildWeaponsRoom();
   buildDuelsHall();
   buildPadGuide();   /* v7.37 — 튜토리얼 직후 발판 안내 경로(계정 플래그가 없으면 숨김) */
@@ -24814,6 +24952,7 @@ function playFromHome() {
 }
 
 function updateLobbyAnim(dt, t) {
+  if (G.phase !== 'lobby') return;   /* v7.50 — 빈 공터·전투 중에는 대기실 프레임을 돌리지 않는다 */
   lobbyHoloTime = t;
   /* v7.5 — 뒤늦게 도착한 계정/서버 저장 데이터도 대기실 아바타 옷에 반영 */
   lobbyOutfitAcc = (lobbyOutfitAcc || 0) + dt;
@@ -25005,6 +25144,11 @@ function updateLobbyAnim(dt, t) {
     if (!FB.open) FB.armed = true;
   }
   if (best && best !== prevZone) {
+    /* v7.50 — 공용/개인 공터 발판을 밟으면 바로 입장 */
+    if (best.kind === 'lot') {
+      if (enterEmptyLot(best.lotKind)) { try { Sound.ui(); } catch (e) {} return; }
+      /* 잠긴 발판: enterEmptyLot 이 잠금 사유를 토스트로 알려준다 — 계속 대기실에 머문다 */
+    }
     if (best.kind === 'mode' && best.mode !== G.mode) { G.mode = best.mode; Sound.ui(); renderLobby(); updateLobbyStage(); }
     else if (best.kind === 'diff' && best.diff !== G.diff) { G.diff = best.diff; Sound.ui(); renderLobby(); updateLobbyStage(); }
     else Sound.tick();
@@ -25019,12 +25163,20 @@ function updateLobbyAnim(dt, t) {
     else if (best.kind === 'multi') txt = MS.open ? '' : (best.mode === 'duel'
       ? I18N.L('대전 발판 ' + (best.idx + 1) + ' — 20초 뒤 맵 투표 · 무기 10초', 'Duel pad ' + (best.idx + 1) + ' — map vote in 20s · weapon 10s')
       : I18N.L('서바이벌 발판 ' + (best.idx + 1) + ' — 2명 이상 모이면 20초 뒤 맵 투표', 'Survival pad ' + (best.idx + 1) + ' — needs 2+ players · map vote in 20s'));
+    else if (best.kind === 'lot') {
+      const lg = lotGate(best.lotKind);
+      const nm = best.lotKind === 'public' ? I18N.L('공용 공터', 'Public Empty Lot') : I18N.L('개인 공터', 'Private Empty Lot');
+      if (!lg.ok) txt = nm + ' — ' + lg.msg;
+      else txt = best.lotKind === 'public'
+        ? I18N.L('공용 공터 — 밟으면 바로 입장 (실시간 다인 FFA · 보상 없음)', 'Public Empty Lot — step to enter (live FFA · no rewards)')
+        : I18N.L('개인 공터 — 밟으면 바로 입장 (혼자 연습 · 모드 선택 · 보상 없음)', 'Private Empty Lot — step to enter (solo practice · pick a mode · no rewards)');
+    }
     else if (best.kind === 'showcase') txt = best.name + ' — E 로 구매·장착';
     else if (best.kind === 'wardrobe') txt = '옷장 — E 로 모자·상의·바지 구매·장착';
     else if (best.kind === 'feedback') txt = '피드백 — E 로 의견을 보내 주세요';
     else if (best.kind === 'missions') txt = tutLocked() ? tutLockText() : I18N.L('미션보드 — E 로 일일·주간 미션 확인', 'Mission board — press E for daily & weekly missions');
     const hint = $('#lobbyHint');
-    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'feedback' || best.kind === 'missions'); }
+    if (hint) { hint.textContent = txt; hint.classList.add('show'); hint.classList.toggle('hot', best.kind === 'showcase' || best.kind === 'solo' || best.kind === 'multi' || best.kind === 'feedback' || best.kind === 'missions' || best.kind === 'lot'); }
   } else {
     const hint = $('#lobbyHint'); if (hint) hint.classList.remove('show');
   }
@@ -25193,7 +25345,17 @@ function updateLobbyAnim(dt, t) {
     if (pad.kind === 'mode' || pad.kind === 'diff') {
       if (lobbyZone === pad && pad.ring) pad.ring.material.opacity = 0.6 + Math.abs(Math.sin(t * 5)) * 0.4;
     }
+    if (pad.kind === 'lot') {
+      const hot = lobbyZone === pad;
+      const locked = !!pad.locked;
+      if (pad.ring) pad.ring.material.opacity = locked ? 0.22 : (0.5 + Math.abs(Math.sin(t * 2.2 + pad.x)) * 0.3 + (hot ? 0.2 : 0));
+      if (pad.disc) pad.disc.material.emissiveIntensity = damp(pad.disc.material.emissiveIntensity, locked ? 0.14 : (hot ? 1.4 : 0.42), 6, dt);
+      if (pad.light) pad.light.intensity = locked ? 10 : ((hot ? 40 : 22) + Math.sin(t * 3) * 5);
+      if (pad.sign) pad.sign.position.y = 2.85 + Math.sin(t * 1.4 + pad.x) * 0.04;
+      if (pad.icon) pad.icon.rotation.z += (locked ? 0.04 : 0.25) * dt;
+    }
   });
+  try { lotRefreshPadSigns(); } catch (e) {}
   LFX.update(dt);
   holoShaders.forEach((m) => { m.uniforms.uTime.value = t; });
 }
@@ -25405,6 +25567,7 @@ function clearIntroState() {
   } catch (e) {}
 }
 function enterLobby() {
+  try { if (LOT.active) lotCleanup(); } catch (e) {}
   try { if (WSWAP.open) closeWeaponSwap(); } catch (e) {}
   try { WSWAP.pending = 0; resetTouch36('enter-lobby'); } catch (e) {}
   /* 새 계정의 튜토리얼 질문은 유지하고, 그 외에는 닫는다 */
@@ -26578,6 +26741,24 @@ function castShot(origin, dir) {
       best = { t, type: 'target', obj: tg, head: false, off };
     }
   }
+  if (LOT.active && LOT.kind === 'public') {
+    for (const p of LOT.peerMap.values()) {
+      if (!p.alive) continue;
+      const th = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, p.pos.x, p.pos.y + 1.62, p.pos.z, 0.28);
+      if (th >= 0 && th < best.t) best = { t: th, type: 'lotpeer', obj: p, head: true };
+      const tb = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, p.pos.x, p.pos.y + 1.05, p.pos.z, 0.52);
+      if (tb >= 0 && tb < best.t) best = { t: tb, type: 'lotpeer', obj: p, head: false };
+    }
+  }
+  if (LOT.active && LOT.kind === 'private' && LOT.dummies.length) {
+    for (const d of LOT.dummies) {
+      if (!d.alive) continue;
+      const th = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, d.pos.x, d.pos.y + d.headHeight, d.pos.z, d.headR);
+      if (th >= 0 && th < best.t) best = { t: th, type: 'dummy', obj: d, head: true };
+      const tb = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, d.pos.x, d.pos.y + d.hitY, d.pos.z, d.radius);
+      if (tb >= 0 && tb < best.t) best = { t: tb, type: 'dummy', obj: d, head: false };
+    }
+  }
   if (G.duel) {
     const me = localFighter();
     for (const f of G.duel.fighters) {
@@ -26667,6 +26848,18 @@ function fireOnce(w) {
         damageEnemy(res.obj, w.dmg * (1 + 0.18 * G.gunLv) * mult, end, res.head, w);
         G.hits++;
         if (w.chain) { try { chainZap(res.obj, end, w); } catch (e) {} }
+        if (pierce === 0) break;
+        o = end.clone().addScaledVector(dir, 0.25);
+        continue;
+      } else if (rtype === 'lotpeer') {
+        lotHitPeer(res.obj, w.dmg * (1 + 0.18 * G.gunLv) * (res.head ? 1.8 : 1), res.head, end);
+        G.hits++; LOT.hits++;
+        if (pierce === 0) break;
+        o = end.clone().addScaledVector(dir, 0.25);
+        continue;
+      } else if (rtype === 'dummy') {
+        hitLotDummy(res.obj, w.dmg * (1 + 0.18 * G.gunLv) * (res.head ? 2.0 : 1), end, res.head, w);
+        G.hits++; LOT.hits++;
         if (pierce === 0) break;
         o = end.clone().addScaledVector(dir, 0.25);
         continue;
@@ -27854,6 +28047,20 @@ function updateProjectiles(dt) {
           if (t >= 0 && t <= segLen) { hit = { e: f, point: prev.clone().addScaledVector(dir, t), fighter: true }; break; }
         }
       }
+      if (!hit && LOT.active && LOT.kind === 'public') {
+        for (const peer of LOT.peerMap.values()) {
+          if (!peer.alive) continue;
+          const t = raySphere(prev.x, prev.y, prev.z, dir.x, dir.y, dir.z, peer.pos.x, peer.pos.y + 1.05, peer.pos.z, 0.55 + p.radius);
+          if (t >= 0 && t <= segLen) { hit = { e: peer, point: prev.clone().addScaledVector(dir, t), lotpeer: true }; break; }
+        }
+      }
+      if (!hit && LOT.active && LOT.kind === 'private' && LOT.dummies.length) {
+        for (const d of LOT.dummies) {
+          if (!d.alive) continue;
+          const t = raySphere(prev.x, prev.y, prev.z, dir.x, dir.y, dir.z, d.pos.x, d.pos.y + d.hitY, d.pos.z, d.radius + p.radius);
+          if (t >= 0 && t <= segLen) { hit = { e: d, point: prev.clone().addScaledVector(dir, t), dummy: true }; break; }
+        }
+      }
       if (hit) {
         /* v7.34 — 디스크는 적을 베고 계속 날아간다 (한 장으로 최대 slice마리) */
         if (p.slice > 0) {
@@ -27862,14 +28069,18 @@ function updateProjectiles(dt) {
           FX.spark(hit.point, { x: 0, y: 0.5, z: 0 }, p.glowColor || p.color, 8);
           FX.ring(hit.point, p.glowColor || p.color, 1.5);
           try { Sound.hit(false); } catch (e) {}
-          if (hit.fighter) damageFighter(hit.e, p.dmg, false, localFighter());
+          if (hit.lotpeer) lotHitPeer(hit.e, p.dmg, false, hit.point);
+          else if (hit.dummy) hitLotDummy(hit.e, p.dmg, hit.point, false, null);
+          else if (hit.fighter) damageFighter(hit.e, p.dmg, false, localFighter());
           else damageEnemy(hit.e, p.dmg, hit.point, false, { glow: p.glowColor });
           G.hits++;
           if (p.slice <= 0) { scene.remove(p.mesh); disposeObject(p.mesh); G.projectiles.splice(i, 1); }
           continue;
         }
         fxExplosion(FX_CTX, hit.point, p.glowColor, p.kind === 'rocket' ? 1.2 : p.kind === 'grenade' ? 1.0 : 0.75);
-        if (hit.fighter) damageFighter(hit.e, p.dmg, false, localFighter());
+        if (hit.lotpeer) lotHitPeer(hit.e, p.dmg, false, hit.point);
+        else if (hit.dummy) hitLotDummy(hit.e, p.dmg, hit.point, false, null);
+        else if (hit.fighter) damageFighter(hit.e, p.dmg, false, localFighter());
         else damageEnemy(hit.e, p.dmg, hit.point, false, { glow: p.glowColor });
         G.hits++;
         if (p.splash) splashDamage(hit.point, p.splash, p.dmg * 0.55);
@@ -27901,6 +28112,20 @@ function splashDamage(pos, radius, dmg) {
     if (!e.alive) continue;
     const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
     if (d < radius) damageEnemy(e, dmg * (1 - d / radius) + 4, new THREE.Vector3(e.pos.x, e.pos.y + e.hitY, e.pos.z), false, null);
+  }
+  if (LOT.active && LOT.dummies.length) {
+    for (const d of LOT.dummies) {
+      if (!d.alive) continue;
+      const dd = Math.hypot(d.pos.x - pos.x, d.pos.z - pos.z);
+      if (dd < radius) hitLotDummy(d, dmg * (1 - dd / radius) + 4, new THREE.Vector3(d.pos.x, d.pos.y + d.hitY, d.pos.z), false, null);
+    }
+  }
+  if (LOT.active && LOT.kind === 'public') {
+    for (const peer of LOT.peerMap.values()) {
+      if (!peer.alive) continue;
+      const dd = Math.hypot(peer.pos.x - pos.x, peer.pos.z - pos.z);
+      if (dd < radius) lotHitPeer(peer, dmg * (1 - dd / radius) + 4, false, new THREE.Vector3(peer.pos.x, peer.pos.y + 1.1, peer.pos.z));
+    }
   }
 }
 
@@ -32273,7 +32498,7 @@ function setupDuel(cfg) {
     label: (DUEL_OPTS[cfg.opt] ? DUEL_OPTS[cfg.opt].label : '1대1'),
     freeForAll: !(DUEL_OPTS[cfg.opt] && DUEL_OPTS[cfg.opt].teams),
     fighters: [], feed: [], timeLeft: DUEL_TIME, target: DUEL_TARGET_KILLS,
-    over: false, hudT: 0, online: !!cfg.online, myId: cfg.myId || null,
+    over: false, hudT: 0, online: !!cfg.online, myId: cfg.myId || null, practice: !!cfg.practice,
     round: 1, totalRounds: 5, roundSeconds: 90, roundTime: 90, roundState: 'live',
     roundWinner: null, roundEndT: 0, wins: [0, 0], finished: false, finalWinnerTeam: null
   };
@@ -32485,6 +32710,7 @@ function damageFighter(f, dmg, head, by) {
 }
 function fighterDown(f, by) {
   if (!f.alive) return;
+  const practice = !!(G.duel && G.duel.practice);   /* v7.50 빈 공터 봇 듀얼 — 보상 0 */
   f.alive = false; f.hp = 0; f.deaths++;
   f.diedAt = now();
   f.respawnT = 0;
@@ -32495,17 +32721,19 @@ function fighterDown(f, by) {
   /* 내가 처치했을 때 장착한 폭파 모션 */
   if (by && (by.isPlayer || by.id === 'me') && !f.isPlayer) {
     try { playKillFxAt(accountKillFx(currentAccount()), f.pos.clone()); } catch (err) {}
-    try { addXP(XP_KILL); } catch (err) {}
-    try {
-      questOnKill({
-        dist: (f.pos && G.player && G.player.pos) ? Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z) : 0,
-        wid: (by && by.wid) || (G.weapon && G.weapon.id) || '',
-        slide: (G.slideT || 0) > 0,
-        air: !!G.player && G.player.grounded === false,
-        boss: false,
-        money: 0
-      });
-    } catch (err) {}
+    if (!practice) {
+      try { addXP(XP_KILL); } catch (err) {}
+      try {
+        questOnKill({
+          dist: (f.pos && G.player && G.player.pos) ? Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z) : 0,
+          wid: (by && by.wid) || (G.weapon && G.weapon.id) || '',
+          slide: (G.slideT || 0) > 0,
+          air: !!G.player && G.player.grounded === false,
+          boss: false,
+          money: 0
+        });
+      } catch (err) {}
+    }
   }
   const killer = by ? (fighterById(by.id) || (by.id ? by : null)) : null;
   if (killer && killer.id !== f.id) {
@@ -32514,6 +32742,18 @@ function fighterDown(f, by) {
   }
   addKillFeed(by ? by.name : '환경', f.name, !!(by && by.isPlayer));
   Sound.kill();
+  if (practice) {
+    /* v7.50 — 킬캠·관전·라운드 없이 바로 리스폰 (XP·미션·기록 전부 0) */
+    if (f.isPlayer) {
+      LOT.alive = false; LOT.respawnT = 1.2; G.localDown = true; G.input.fire = false;
+      try { $('#hud').classList.add('dim'); const rm = $('#respawnMsg'); if (rm) { rm.classList.add('on'); const b = $('#respNum'); if (b) b.textContent = Math.ceil(LOT.respawnT); } } catch (err) {}
+    } else {
+      f.respawnT = 1.6;
+    }
+    updateDuelHUD(0.2);
+    renderLotHud();
+    return;
+  }
   if (f.isPlayer) duelLocalDeath(by || null);
   if (G.duel && G.duel.online) netSendDeath(f, by);
   updateDuelHUD(0.2);
@@ -32748,7 +32988,7 @@ function roundBanner(big, sub, cls) {
   roundBanner._t = setTimeout(() => el.classList.remove('on'), 1700);
 }
 function duelCheckRoundEnd() {
-  const D = G.duel; if (!D || D.roundState !== 'live') return;
+  const D = G.duel; if (!D || D.roundState !== 'live' || D.practice) return;
   const alive = D.fighters.filter((f) => f.alive);
   let ended = false, winner = null;
   if (!D.freeForAll) {
@@ -32969,6 +33209,7 @@ function updateVictory(dt) {
 }
 function updateDuel(dt) {
   const D = G.duel; if (!D || D.over) return;
+  if (D.practice) { updateDuelPractice(dt); return; }   /* v7.50 빈 공터 봇 듀얼 */
   if (D.roundState === 'over') {
     /* 라운드가 끝나도 킬캠/관전 카메라는 이어진다 (내가 죽은 라운드) */
     if (G.localDown) updateSpectator(dt);
@@ -33021,6 +33262,19 @@ function updateDuelHUD(dt) {
   if (D.hudT < 0.12) return;
   D.hudT = 0;
   const sb = $('#sbTitle'), st = $('#sbTime');
+  if (D.practice) {
+    const me = localFighter(); const bot = D.fighters.find((f) => f.isBot);
+    if (sb) sb.textContent = I18N.L('봇 듀얼 · ' + lotDiffLabel(), 'BOT DUEL · ' + lotDiffLabel());
+    if (st) st.textContent = I18N.L('킬 ' + (me ? me.kills : 0) + ' : ' + (bot ? bot.kills : 0), 'K ' + (me ? me.kills : 0) + ' : ' + (bot ? bot.kills : 0));
+    const rw0 = $('#sbRows');
+    if (rw0) rw0.innerHTML = D.fighters.map((f) =>
+      `<div class="sbRow ${f.isPlayer ? 'me' : ''} ${f.alive ? '' : 'dead'}">` +
+      `<span class="dot2" style="color:${hex6(f.color)}"></span>` +
+      `<span class="nm">${escapeHTML(f.isPlayer ? ((f.name || '나') + I18N.L(' (나)', ' (You)')) : botNameOf(f.name))}</span>` +
+      `<span class="k">${f.kills}</span><span class="d">${f.deaths}</span></div>`).join('');
+    renderKillFeed();
+    return;
+  }
   const sc = duelTeamScore();
   if (sb) {
     if (!D.freeForAll) sb.textContent = I18N.L('라운드 ', 'ROUND ') + D.round + '/' + D.totalRounds + ' · ' + sc[0] + ' : ' + sc[1];
@@ -33040,7 +33294,7 @@ function updateDuelHUD(dt) {
   renderKillFeed();
 }
 function endDuel(winner) {
-  const D = G.duel; if (!D || D.over) return;
+  const D = G.duel; if (!D || D.over || D.practice) return;
   D.over = true;
   VICT.active = false;
   if (VICT.group) { scene.remove(VICT.group); disposeObject(VICT.group); VICT.group = null; }
@@ -36579,8 +36833,8 @@ function prepareArena(mapId) {
   $('#touchUI').classList.toggle('show', TOUCH);
   $('#lobbyHint').classList.remove('show');
   $('#btnLobbyAct').classList.remove('show');
-  $('#upgradeBar').style.display = isWaveMode() ? 'flex' : 'none';
-  $('#goldChip').style.display = isWaveMode() ? 'flex' : 'none';
+  $('#upgradeBar').style.display = (isWaveMode() || isPractice()) ? 'flex' : 'none';
+  $('#goldChip').style.display = (isWaveMode() || isPractice()) ? 'flex' : 'none';
   $('#scorePanel').classList.toggle('on', isDuel());
   $('#killFeed').classList.toggle('on', isDuel());
   $('#btnZoom').classList.toggle('show', !!G.weapon.zoom && TOUCH);
@@ -36629,6 +36883,7 @@ function startGameNow() {
   try { lobbyPresenceLeave(); } catch (e) {}
   try { arenaWallReset(); } catch (e) {}   /* v7.32 — 새 매치의 맵 경계로 다시 계산한다 */
   prepareArena(G.mapId);
+  if (G.mode === 'practice' && INTRO.active) { try { endMatchIntro(); } catch (e) {} }
   if (G.mode === 'range') {
     G.timeLeft = 60;
     spawnTargets();
@@ -36647,6 +36902,10 @@ function startGameNow() {
     Sound.start();
   } else if (G.mode === 'bot_duel') {
     startBotDuel();
+    Sound.start();
+  } else if (G.mode === 'practice') {
+    /* v7.50 빈 공터 — 몬스터·웨이브 없이 바로 연습 시작 */
+    lotBeginMatch();
     Sound.start();
   } else if (G.tutCombat) {
     /* v7.17 — 전투 튜토리얼: 일반 웨이브 대신 조작 안내 후 적 3마리 */
@@ -36668,6 +36927,7 @@ function startGameNow() {
   /* v7.25 — 모드별 BGM: 사격장은 기존 전자 신스, 듀얼은 무음, 그 외는 오케스트라 전투곡 */
   try {
     if (G.mode === 'range') { Sound.battleBgm(false); Sound.lobbyBgm(true); }
+    else if (G.mode === 'practice') { Sound.battleBgm(false); Sound.lobbyBgm(true); }
     else if (isDuel()) { Sound.musicStop(0.4); Sound.lobbyBgm(false); }
     else { Sound.battleBgm(true); }
   } catch (e) {}
@@ -36692,6 +36952,7 @@ function showResultScreen(finished, died) {
   finalizeRun(finished, died);
 }
 function finalizeRun(finished, died) {
+  if (LOT.active) return;   /* v7.50 빈 공터: 결과·보상 처리 없음 */
   const acc = currentAccount();
   if (!acc) return enterHome();
   if (isDuel()) { endDuel(localFighter() || G.duel.fighters[0] || null); return; }
@@ -36839,8 +37100,8 @@ function updateHUD() {
   PERF23.hud++;
   if (!world) return;
   const g = G;
-  const duelMode = !!g.duel;
-  setTxt(hudE('scoreVal'), g.mode === 'range' ? fmt(g.score) : fmt(g.kills));
+  const duelMode = !!g.duel && g.mode !== 'practice';   /* v7.50 빈 공터(봇 듀얼)는 전용 HUD 를 쓴다 */
+  setTxt(hudE('scoreVal'), g.mode === 'range' ? fmt(g.score) : g.mode === 'practice' ? fmt(lotKills()) : fmt(g.kills));
   if (duelMode) {
     const me = localFighter();
     setTxt(hudE('subVal'), `킬 ${me ? me.kills : 0} · 데스 ${me ? me.deaths : 0}`);
@@ -36850,6 +37111,8 @@ function updateHUD() {
     setTxt(hudE('subVal'), `처치 · 위험도 ${Math.max(1, g.wave)}`);
   } else if (g.mode === 'story' && g.story) {
     setTxt(hudE('subVal'), I18N.L('처치 · 스테이지 ' + (g.story.p + 1) + '-' + g.story.s, 'Kills · Stage ' + (g.story.p + 1) + '-' + g.story.s));
+  } else if (g.mode === 'practice') {
+    setTxt(hudE('subVal'), I18N.L('연습 · 보상 없음', 'Practice · no rewards'));
   } else {
     setTxt(hudE('subVal'), `처치 · 웨이브 ${Math.max(1, g.wave)}`);
   }
@@ -36876,6 +37139,12 @@ function updateHUD() {
   } else if (g.mode === 'story' && g.story) {
     updateStoryHUD();
     setCls(hudE('centerPanel'), 'danger', g.player.hp / g.player.maxHp < 0.34);
+    setCls(hudE('comboWrap'), 'on', false);
+  } else if (g.mode === 'practice') {
+    setTxt(hudE('centerLabel'), I18N.L('빈 공터', 'EMPTY LOT'));
+    setTxt(hudE('centerVal'), lotCenterValue());
+    setTxt(hudE('centerSub'), lotCenterSub());
+    setCls(hudE('centerPanel'), 'danger', false);
     setCls(hudE('comboWrap'), 'on', false);
   } else {
     setTxt(hudE('centerLabel'), '웨이브');
@@ -37032,22 +37301,22 @@ function upgradeCost() {
 function gunCost() { return upgradeCost(); }
 function hpCost() { return upgradeCost(); }
 function buyGunUpgrade() {
-  if (G.phase !== 'playing' || !isWaveMode()) return false;
+  if (G.phase !== 'playing' || !(isWaveMode() || isPractice())) return false;
   const c = gunCost();
   if (G.gold < c) { Sound.deny(); toast('에너지 부족 — ' + c + ' 필요', 'warn'); shakeUpgrade('#upGun'); return false; }
   G.gold -= c; G.gunLv++;
-  try { questBump('upgradesBought', 1); } catch (e) {}
+  if (!LOT.active) { try { questBump('upgradesBought', 1); } catch (e) {} }
   Sound.upgrade();
   FX.popup(playerEye().add(new THREE.Vector3(0, 0.4, 0)), '무기 Lv.' + G.gunLv, 'crit');
   toast('총 업그레이드 Lv.' + G.gunLv + ' · 피해 +' + (G.gunLv * 18) + '%', 'good');
   flashUpgrade('#upGun'); updateHUD(); return true;
 }
 function buyHpUpgrade() {
-  if (G.phase !== 'playing' || !isWaveMode()) return false;
+  if (G.phase !== 'playing' || !(isWaveMode() || isPractice())) return false;
   const c = hpCost();
   if (G.gold < c) { Sound.deny(); toast('에너지 부족 — ' + c + ' 필요', 'warn'); shakeUpgrade('#upHp'); return false; }
   G.gold -= c; G.hpLv++;
-  try { questBump('upgradesBought', 1); } catch (e) {}
+  if (!LOT.active) { try { questBump('upgradesBought', 1); } catch (e) {} }
   G.player.maxHp += 30;
   G.player.hp = Math.min(G.player.maxHp, G.player.hp + 45);
   Sound.upgrade();
@@ -37071,10 +37340,20 @@ function togglePause(force) {
     G.phase = 'paused';
     try { resetTouch36('pause-open'); } catch (err) {}
     $('#pause').classList.remove('hidden');
+    try {
+      const pn = document.querySelector('#pause .pauseNote');
+      if (pn) pn.textContent = G.mode === 'practice'
+        ? I18N.L('빈 공터는 연습 전용이라 보상(코인·XP·미션)이 전혀 없어요. 나가면 대기실로 돌아가요.', 'The Empty Lot is practice only — no rewards (coins, XP, missions). Exit returns to the lobby.')
+        : I18N.L('나가면 이번 판은 종료되고 지금까지 번 돈은 계정에 저장돼요', 'Leaving ends this run; coins earned so far are saved to your account');
+    } catch (e) {}
     $('#pauseStats').innerHTML = isDuel() ? `
       <div class="stat"><div class="k">모드</div><div class="v">${G.duel ? G.duel.label : ''}</div></div>
       <div class="stat"><div class="k">내 킬</div><div class="v">${(() => { const m = localFighter(); return m ? m.kills : 0; })()}</div></div>
-      <div class="stat"><div class="k">남은 시간</div><div class="v">${G.duel ? fmtTime(G.duel.timeLeft) : '-'}</div></div>` : G.mode === 'story' && G.story ? `
+      <div class="stat"><div class="k">남은 시간</div><div class="v">${G.duel ? fmtTime(G.duel.timeLeft) : '-'}</div></div>` : G.mode === 'practice' ? `
+      <div class="stat"><div class="k">${I18N.L('모드', 'MODE')}</div><div class="v">${escapeHTML(lotModeLabel())}</div></div>
+      <div class="stat"><div class="k">${I18N.L('킬', 'KILLS')}</div><div class="v">${lotKills()}</div></div>
+      <div class="stat"><div class="k">${I18N.L('데스', 'DEATHS')}</div><div class="v">${lotDeaths()}</div></div>
+      <div class="stat"><div class="k">${I18N.L('보상', 'REWARDS')}</div><div class="v">0</div></div>` : G.mode === 'story' && G.story ? `
       <div class="stat"><div class="k">${I18N.L('스테이지', 'STAGE')}</div><div class="v">${G.story.p + 1}-${G.story.s}</div></div>
       <div class="stat"><div class="k">${I18N.L('웨이브', 'WAVE')}</div><div class="v">${Math.min(G.story.waves, Math.max(1, G.story.wave + 1))}<small>/${G.story.waves}</small></div></div>
       <div class="stat"><div class="k">${I18N.L('처치', 'KILLS')}</div><div class="v">${G.kills}</div></div>
@@ -37688,9 +37967,14 @@ function bindInput() {
   $('#accChip').addEventListener('click', () => { Sound.ui(); enterHome(); });
   $('#pauseBtn').addEventListener('click', () => togglePause());
   $('#resumeBtn').addEventListener('click', () => togglePause(false));
-  $('#restartBtn').addEventListener('click', () => { $('#pause').classList.add('hidden'); startGame(); });
+  $('#restartBtn').addEventListener('click', () => {
+    $('#pause').classList.add('hidden');
+    if (LOT.active) { lotRestart(); return; }
+    startGame();
+  });
   $('#quitBtn').addEventListener('click', () => {
     $('#pause').classList.add('hidden');
+    if (LOT.active) { leaveEmptyLot(); return; }
     if (G.duel && G.duel.online) { NET.started = false; netSend({ t: 'bye' }); netReset(); }
     enterLobby();
   });
@@ -37705,6 +37989,7 @@ function bindInput() {
   bindCloudUI();
   try { bindAccountManageUI(); } catch (e) { console.warn('[account manage]', e); }
   try { bindWeaponSwapUI(); } catch (e) { console.warn('[weapon swap]', e); }
+  try { initLotUI(); } catch (e) { console.warn('[lot ui]', e); }
   const hp = $('#homePlayBtn'); if (hp) hp.addEventListener('click', () => playFromHome());
   /* 철문 연출은 화면을 탭하면 건너뛴다 */
   const gw = $('#gateWrap');
@@ -38957,7 +39242,7 @@ function bindLowSpecTip() {
    · fps/version.json 을 주기적으로 읽어 지금 실행 중인 버전과 비교한다.
    · 매치 중에는 방해하지 않고, 홈·대기장일 때만 배너를 띄운다. 누르면 새로고침.
    ============================================================ */
-const GAME_VERSION = '7.49';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
+const GAME_VERSION = '7.50';   // ← 버전 올릴 때 __fps.version 과 함께 바꾼다
 const VERSION_JSON_URL = 'https://2550305-sketch.github.io/pickle-mario/fps/version.json';
 /* v7.30 — CrazyGames 임베드 환경에서는 새 버전 배너를 절대 띄우지 않는다.
    포털이 빌드를 직접 관리하므로 '새로고침' 배너는 홈 화면만 가린다. */
@@ -39078,7 +39363,26 @@ function bindVersionUI() {
    · 설정 · 대기실 메뉴 · 새 버전 배너에서 열린다. 한국어/English 모두 지원.
    ============================================================ */
 const UPDATE_LOG = [
-  { v: '7.49', date: '2026-12-19', tag: 'NEW',
+  { v: '7.50', date: '2026-12-22', tag: 'NEW',
+    ko: { t: '빈 공터 — 보상 없는 완전 빈 연습장 (공용 · 개인)', b: [
+      '대기실 메인 홀 구석(동쪽 벽 무기 거치대 앞)에 공용 공터 · 개인 공터 발판 2개 추가 — 밟으면 바로 입장해요',
+      '빈 공터는 몬스터 · 장애물 · 장식이 없는 120m × 120m 완전히 빈 평지예요 (기본 맵의 4배 넓이) — 외곽은 옅은 투명 경계로만 막아요',
+      '개인 공터: 모드 선택 — 자유 모드(회색 테스트 인형 5개) · 이동 표적 연습(움직이는 인형 5개) · 봇과의 듀얼(1대1 · 쉬움/보통/어려움, 쓰러지면 바로 리스폰)',
+      '공용 공터: 모드 · 맵 없이 무기만 고르고 실시간 다인 FFA — 같은 공용 공터에 들어온 사람끼리 바로 난입 · 전투 · 즉시 리스폰 (세션 킬/데스 표시)',
+      '보상은 전부 0 — 코인 · XP · 강화 파편 · 트로피 · 순위표 · 스토리 · 일일/주간 미션 · 사격장 기록 어디에도 쌓이지 않아요',
+      '대기실 서버와 분리: 개인 공터는 대기실 연결을 끊고 완전 로컬(서버 트래픽 0), 공용 공터는 대기실(LOBBY)과 다른 전용 공용 공터 서버(PracticeRoom)에만 연결해요',
+      '입장 조건: 튜토리얼을 마쳐야 공용·개인 공터 발판이 열리고, 공용 공터는 Lv.15 이상부터 입장할 수 있어요 (개인 공터는 레벨 제한 없음)'
+    ] },
+    en: { t: 'Empty Lot — a completely empty practice ground with zero rewards (Public · Private)', b: [
+      'Two new pads in the corner of the main lobby hall (in front of the east-wall weapon rack): Public Empty Lot and Private Empty Lot — step on one to enter right away',
+      'The Empty Lot is a flat, completely empty 120m × 120m ground with no monsters, obstacles or decoration (4× the area of the default map) — only a faint transparent boundary',
+      'Private Empty Lot — pick a mode: Free Mode (5 grey test dummies) · Moving Targets (5 sliding dummies) · Bot Duel 1v1 (Easy / Normal / Hard, instant respawn)',
+      'Public Empty Lot — weapon only (no mode or map) and live multiplayer FFA: drop in, fight and respawn instantly with session kills / deaths',
+      'Every reward is zero — coins, XP, shards, trophies, leaderboard, story, daily/weekly missions and range records never change here',
+      'Separated from the lobby server: the Private lot disconnects the lobby socket and runs fully offline (zero server traffic); the Public lot connects only to its own PracticeRoom server, apart from LOBBY',
+      'Requirements: the pads unlock after the tutorial, and the Public Empty Lot opens at Lv.15+ (the Private lot has no level requirement)'
+    ] } },
+  { v: '7.49', date: '2026-12-19',
     ko: { t: '전투 중 체력·무기 업그레이드, 이동하면서 누르기', b: [
       '조이스틱으로 이동하는 동안에도 전투 화면의 총 업그레이드·체력 업그레이드 카드를 누르면 바로 강화돼요 (골드 차감 · 토스트 표시)',
       '한 손가락이 조이스틱을 잡고 있으면 합성 클릭이 오지 않아 눌리지 않던 문제 수정 — 업그레이드 카드에 닿은 손가락을 따로 추적해 짧은 탭이면 바로 구매해요',
@@ -39298,6 +39602,7 @@ function updateGame(dt) {
     updateSurvivalPlayerState(dt);
   }
   if (G.mode === 'story') updateStory(dt);
+  if (G.mode === 'practice') updatePractice(dt);
   if (isWaveMode()) updatePickups(dt);
   if (G.duel) updateDuel(dt);
   if (G.duel && G.duel.online) netTick(dt);
@@ -40740,8 +41045,1076 @@ function boot() {
 
 /* ---------------- TEST / DEBUG API ---------------- */
 window.__i18n = I18N;
+/* ============================================================
+   v7.50 — 빈 공터 (Empty Lot) · 공용(실시간 다인 FFA) · 개인(자유 모드 / 이동 표적 / 봇 듀얼)
+   · 대기실 메인 홀 구석의 두 발판(공용 공터 · 개인 공터)을 밟으면 바로 입장한다.
+   · 개인 공터: 대기실(LOBBY) WebSocket 을 끊고 완전히 로컬로만 돈다. 서버 트래픽 0.
+                모드: 자유 모드(회색 테스트 인형 5개) · 이동 표적 연습(인형 5개) · 봇과의 듀얼(1v1, 난이도 3단계)
+   · 공용 공터: LOBBY 를 끊고 전용 Durable Object(PracticeRoom, /practice/ws)에만 붙는다.
+                모드/맵 없이 무기만 고르고, 실시간 FFA(위치·사격·피격·사망·리스폰, 세션 킬/데스). 즉시 난입·리스폰.
+   · 보상 완전 0: 코인 · XP · 강화 파편 · 트로피 · 리더보드 · 스토리 · 일일/주간 미션 · 사격장 기록 어디에도 집계하지 않는다.
+   · 맵 크기: 빈 공터 bounds x60·z60 → 120m × 120m = 14,400㎡ (기본 맵 네온 60m × 60m = 3,600㎡ 의 정확히 4배)
+   ============================================================ */
+const LOT_MODE = 'practice';
+const LOT_DEFAULT_ROOM = 'PUBLIC';
+const LOT_PUBLIC_MIN_LEVEL = 15;      /* 공용 공터 입장 최소 레벨 (Lv.15+) — 튜토리얼 완료는 공용·개인 공통 조건 */
+const LOT_PRACTICE_GOLD = 500;       /* 연습용 인게임 골드(◆) — 판마다 초기화, 계정에 저장되지 않음(보상 아님) */
+const LOT_DUMMY_COUNT = 5;
+const LOT_DUMMY_HP = 120;
+const LOT_DUMMY_SPOTS = [
+  { x: -13, z: 14 }, { x: -6.5, z: 10 }, { x: 0, z: 8 }, { x: 6.5, z: 10 }, { x: 13, z: 14 }
+];
+const LOT_BOT_SPAWNS = [{ x: 0, z: -12 }, { x: -16, z: -8 }, { x: 16, z: -8 }];
+const LOT_BOT_DIFF = {
+  easy:   { skill: 0.20, nameKo: '쉬움', nameEn: 'Easy' },
+  normal: { skill: 0.34, nameKo: '보통', nameEn: 'Normal' },
+  hard:   { skill: 0.48, nameKo: '어려움', nameEn: 'Hard' }
+};
+const LOT = {
+  active: false, kind: null,          /* 'private' | 'public' */
+  mode: 'free',                       /* 개인: 'free' | 'move' | 'bot' */
+  diff: 'normal',                     /* 봇 듀얼 난이도 */
+  ws: null, wsState: 'idle', myId: null, room: LOT_DEFAULT_ROOM,
+  roster: [], peerMap: new Map(),
+  kills: 0, deaths: 0,                /* 세션 카운터(저장 안 함) */
+  alive: true, respawnT: 0, invuln: 0,
+  dummies: [], dummyGroup: null,
+  stAcc: 0, pingAcc: 0, pingT: 0, latency: null,
+  feed: [], hudAcc: 0,
+  saved: null,                        /* 빈 공터 입장 전 대기실 선택(모드·맵·난이도) */
+  ui: { modes: false, weapons: false },
+  lastPos: null, lastMoveAt: 0
+};
+const isPractice = () => G.mode === 'practice';
+
+/* ---------- 대기실 메인 홀 발판 (공용 공터 · 개인 공터) ---------- */
+/* v7.50 — 입장 조건: 튜토리얼 완료(공용·개인 공통) · 공용 공터는 Lv.15 이상 (개인은 레벨 제한 없음, 어드민 계정은 통과) */
+function lotPublicLevelOk(acc) {
+  acc = acc || currentAccount();
+  if (!acc) return false;
+  if (isAdminAccount(acc)) return true;
+  return accountLevel(acc) >= LOT_PUBLIC_MIN_LEVEL;
+}
+function lotGate(kind) {
+  const acc = currentAccount();
+  if (!acc) return { ok: false, reason: 'account', msg: I18N.L('🔒 로그인 후 입장할 수 있어요', '🔒 Sign in to enter') };
+  const tutOn = tutNeeded(acc) || TUT.active || (TUT.phase && TUT.phase !== 'idle');
+  if (tutOn) {
+    return { ok: false, reason: 'tutorial', msg: I18N.L('🔒 튜토리얼 완료 후 입장 가능해요', '🔒 Available after finishing the tutorial') };
+  }
+  if (kind === 'public' && !lotPublicLevelOk(acc)) {
+    const lv = accountLevel(acc);
+    return { ok: false, reason: 'level', msg: I18N.L(`🔒 공용 공터는 Lv.${LOT_PUBLIC_MIN_LEVEL} 이상부터 입장할 수 있어요 (현재 Lv.${lv})`, `🔒 Public Empty Lot opens at Lv.${LOT_PUBLIC_MIN_LEVEL}+ (you are Lv.${lv})`) };
+  }
+  return { ok: true, reason: null, msg: '' };
+}
+function lotFitFont(c, text, maxW, startPx, weight, family) {
+  let px = startPx;
+  for (; px > 14; px -= 2) {
+    c.font = weight + ' ' + px + 'px ' + family;
+    if (c.measureText(text).width <= maxW) return px;
+  }
+  c.font = weight + ' ' + px + 'px ' + family;
+  return px;
+}
+function lotPadSignTex(kind, gate) {
+  const W = 512, H = 192, cv = mkCv(W, H), c = cv.getContext('2d');
+  const g = gate || lotGate(kind);
+  const col = kind === 'public' ? '#38e8ff' : '#ffcf5c';
+  const lockCol = g.ok ? col : (g.reason === 'level' ? '#ffb04d' : '#ff8b8b');
+  const fam = '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif';
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(5,12,20,.93)'; rr(c, 6, 6, W - 12, H - 12, 26); c.fill();
+  c.strokeStyle = g.ok ? col : lockCol; c.lineWidth = 6; c.globalAlpha = 0.92; rr(c, 6, 6, W - 12, H - 12, 26); c.stroke(); c.globalAlpha = 1;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const main = kind === 'public' ? I18N.L('공용 공터', 'Public Empty Lot') : I18N.L('개인 공터', 'Private Empty Lot');
+  const enCaps = kind === 'public' ? 'PUBLIC EMPTY LOT' : 'PRIVATE EMPTY LOT';
+  c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = col;
+  lotFitFont(c, main, W - 56, 56, '900', fam);
+  c.fillText(main, W / 2, 56);
+  c.shadowBlur = 0;
+  c.fillStyle = g.ok ? '#9fd0e6' : lockCol; c.font = '900 19px Arial, ' + fam;
+  c.fillText(enCaps, W / 2, 98);
+  /* 셋째 줄: 입장 가능하면 설명, 잠겨 있으면 잠금 안내(튜토리얼 / Lv.15+) */
+  let line3;
+  if (g.ok) line3 = kind === 'public' ? I18N.L('실시간 다인 FFA · 보상 없음', 'Live multiplayer FFA · no rewards')
+                                     : I18N.L('혼자 연습 · 모드 선택 · 보상 없음', 'Solo practice · pick a mode · no rewards');
+  else if (g.reason === 'level') line3 = I18N.L(`Lv.${LOT_PUBLIC_MIN_LEVEL}+ 전용 · 현재 Lv.${accountLevel(currentAccount())}`, `Lv.${LOT_PUBLIC_MIN_LEVEL}+ only · you are Lv.${accountLevel(currentAccount())}`);
+  else if (g.reason === 'tutorial') line3 = I18N.L('튜토리얼 완료 후 해금', 'Finish the tutorial first');
+  else line3 = I18N.L('로그인 후 입장', 'Sign in to enter');
+  c.fillStyle = g.ok ? '#dcf0fa' : lockCol;
+  lotFitFont(c, line3, W - 78, 25, '900', fam);
+  const tw = c.measureText(line3).width;
+  if (!g.ok) {
+    /* 자물쇠 아이콘 (글꼴 이모지에 기대지 않고 직접 그린다) */
+    const lx = W / 2 - tw / 2 - 20, ly = 146;
+    c.strokeStyle = lockCol; c.lineWidth = 4;
+    c.beginPath(); c.arc(lx, ly - 2, 8, Math.PI, 0); c.stroke();
+    c.fillStyle = lockCol; rr(c, lx - 12, ly - 2, 24, 18, 4); c.fill();
+    c.fillStyle = '#0b1622'; c.beginPath(); c.arc(lx, ly + 6, 3, 0, 6.3); c.fill();
+    c.fillStyle = lockCol;
+  }
+  c.fillText(line3, W / 2 + (g.ok ? 0 : 12), 146);
+  return texFrom(cv);
+}
+function lotGateSig(kind) {
+  const g = lotGate(kind);
+  return kind + '|' + (g.ok ? 'ok' : g.reason) + '|' + accountLevel(currentAccount()) + '|' + (I18N.lang || 'ko');
+}
+function lotRefreshPadSigns(force) {
+  lobbyPads.forEach((pad) => {
+    if (pad.kind !== 'lot' || !pad.sign) return;
+    const sig = lotGateSig(pad.lotKind);
+    const g = lotGate(pad.lotKind);
+    pad.locked = !g.ok; pad.lockReason = g.reason; pad.lockMsg = g.msg;
+    if (!force && pad.signSig === sig) return;
+    pad.signSig = sig;
+    const old = pad.sign.material.map;
+    pad.sign.material.map = lotPadSignTex(pad.lotKind, g);
+    pad.sign.material.needsUpdate = true;
+    if (old && old.dispose) { try { old.dispose(); } catch (e) {} }
+  });
+}
+function buildLotPads() {
+  /* 대기실 메인 홀 북동쪽(동쪽 벽 무기 거치대 앞, 미션보드·피드백/옷장 부스·벽과 겹치지 않는 자리)에 나란히 */
+  const PADS = [{ lotKind: 'public', x: 6.3, z: -8.0 }, { lotKind: 'private', x: 9.5, z: -8.0 }];
+  PADS.forEach((p) => {
+    const gate = lotGate(p.lotKind);
+    const color = p.lotKind === 'public' ? 0x38e8ff : 0xffcf5c;
+    const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); LB.g.add(grp);
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x111c28, metalness: 0.55, roughness: 0.38, emissive: color, emissiveIntensity: 0.42 });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.27, 0.14, 40), padMat);
+    disc.position.y = 0.07; grp.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.05, 8, 44), MAT.glow(color, 0.85));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.155; grp.add(ring);
+    /* 바닥 실루엣 — 공용은 사람 2명, 개인은 1명 */
+    const icv = mkCv(256, 256), ic = icv.getContext('2d');
+    ic.clearRect(0, 0, 256, 256);
+    ic.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    ic.shadowColor = ic.fillStyle; ic.shadowBlur = 18;
+    const person = (cx, cy, s) => {
+      ic.beginPath(); ic.arc(cx, cy - 60 * s, 24 * s, 0, 6.3); ic.fill();
+      ic.beginPath(); ic.moveTo(cx - 30 * s, cy - 28 * s); ic.lineTo(cx + 30 * s, cy - 28 * s);
+      ic.quadraticCurveTo(cx + 38 * s, cy - 28 * s, cx + 38 * s, cy - 18 * s); ic.lineTo(cx + 38 * s, cy + 52 * s);
+      ic.lineTo(cx - 38 * s, cy + 52 * s); ic.lineTo(cx - 38 * s, cy - 18 * s);
+      ic.quadraticCurveTo(cx - 38 * s, cy - 28 * s, cx - 30 * s, cy - 28 * s); ic.closePath(); ic.fill();
+    };
+    if (p.lotKind === 'public') { person(92, 150, 0.82); person(164, 150, 0.82); }
+    else { person(128, 146, 1.1); }
+    const icon = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: texFrom(icv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    icon.rotation.x = -Math.PI / 2; icon.position.y = 0.162; grp.add(icon);
+    /* 발판 위 간판 (앞뒤 양면) — KO/EN 이름과 잠금(Lv.15+ · 튜토리얼) 안내를 함께 그린다 */
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.95, 1.106), new THREE.MeshBasicMaterial({ map: lotPadSignTex(p.lotKind, gate), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    sign.position.set(0, 2.85, 0); grp.add(sign);
+    const post = cylMesh(0.045, 0.055, 2.2, MAT.metal(0x2b3644, 0.4, 0.6, color, 0.2), 8);
+    post.position.set(0, 1.1, -1.0); grp.add(post);
+    const light = new THREE.PointLight(color, gate.ok ? 22 : 10, 10, 2); light.position.set(0, 1.2, 0); grp.add(light);
+    const pad = {
+      kind: 'lot', id: 'lot-' + p.lotKind, lotKind: p.lotKind, x: p.x, z: p.z, r: 1.42, color,
+      name: I18N.L(p.lotKind === 'public' ? '공용 공터' : '개인 공터', p.lotKind === 'public' ? 'Public Empty Lot' : 'Private Empty Lot'),
+      grp, disc, ring, icon, sign, light,
+      locked: !gate.ok, lockReason: gate.reason, lockMsg: gate.msg, signSig: lotGateSig(p.lotKind)
+    };
+    lobbyPads.push(pad);
+  });
+  lotRefreshPadSigns(true);
+}
+
+/* ---------- 공용 공터 PracticeRoom WebSocket (대기실 LOBBY 와 별개) ---------- */
+function lotNetBase() {
+  /* 검증용: ?lotws=ws://127.0.0.1:PORT/practice/ws 로 로컬 PracticeRoom 에 붙을 수 있다 (기본은 라이브 서버) */
+  try {
+    const q = new URLSearchParams(location.search).get('lotws');
+    if (q) return String(q).replace(/\/+$/, '');
+  } catch (e) {}
+  return String(NET_SERVER).replace(/^http/, 'ws').replace(/\/+$/, '') + '/practice/ws';
+}
+function lotNetUrl(nick) {
+  /* 서버 1차 방어용 레벨 전달 — PracticeRoom 이 Lv.15 미만(어드민 계정 제외)을 403 으로 거절한다 */
+  const lv = accountLevel(currentAccount());
+  return lotNetBase() + '?room=' + encodeURIComponent(LOT.room || LOT_DEFAULT_ROOM) + '&nick=' + encodeURIComponent(String(nick || '플레이어').slice(0, 12)) + '&level=' + encodeURIComponent(String(lv));
+}
+function lotNetSend(msg) {
+  if (!LOT.ws || LOT.ws.readyState !== 1) return false;
+  try { LOT.ws.send(JSON.stringify(msg)); return true; } catch (e) { return false; }
+}
+function lotClearPeers() {
+  LOT.peerMap.forEach((p) => { if (p.model) { try { scene.remove(p.model); disposeObject(p.model); } catch (e) {} } });
+  LOT.peerMap.clear();
+}
+function lotNetClose(leave) {
+  const ws = LOT.ws;
+  LOT.ws = null; LOT.wsState = 'idle'; LOT.myId = null;
+  if (ws) {
+    if (leave) { try { ws.send(JSON.stringify({ t: 'leave' })); } catch (e) {} }
+    try { ws.close(1000, 'bye'); } catch (e) {}
+  }
+  lotClearPeers();
+}
+function lotNetConnect() {
+  lotNetClose(true);
+  return new Promise((resolve) => {
+    const acc = currentAccount();
+    const nick = (acc && acc.nick) || '플레이어';
+    let ws;
+    try { ws = new WebSocket(lotNetUrl(nick)); } catch (e) { LOT.wsState = 'error'; return resolve(false); }
+    LOT.ws = ws; LOT.wsState = 'connecting'; LOT.myId = null;
+    let settled = false;
+    const finish = (ok) => { if (settled) return; settled = true; clearTimeout(timer); resolve(ok); };
+    const timer = setTimeout(() => {
+      if (LOT.ws === ws) { try { ws.close(); } catch (e) {} LOT.ws = null; LOT.wsState = 'error'; }
+      finish(false);
+    }, 12000);
+    ws.onopen = () => {
+      if (LOT.ws !== ws) return;
+      LOT.wsState = 'open';
+      try { ws.send(JSON.stringify({ t: 'hello', name: nick })); } catch (e) {}
+    };
+    ws.onmessage = (ev) => {
+      if (LOT.ws !== ws) return;
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg || typeof msg !== 'object') return;
+      lotNetHandle(msg);
+      if (msg.t === 'welcome') { LOT.wsState = 'open'; finish(true); }
+      if (msg.t === 'error' && msg.code === 'room_full') finish(false);
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => {
+      const wasMine = LOT.ws === ws;
+      if (wasMine) { LOT.ws = null; LOT.wsState = 'idle'; LOT.myId = null; }
+      const ok = settled;
+      finish(false);
+      if (ok && wasMine && LOT.active && LOT.kind === 'public') {
+        try { toast(I18N.L('공용 공터 서버와 연결이 끊겼어요', 'Lost the Public Empty Lot server connection'), 'warn'); } catch (e) {}
+      }
+    };
+  });
+}
+function lotNetHandle(msg) {
+  switch (msg.t) {
+    case 'welcome':
+      LOT.myId = msg.id || LOT.myId;
+      if (Array.isArray(msg.roster)) LOT.roster = msg.roster;
+      lotSyncPeersFromRoster(); renderLotHud();
+      return;
+    case 'join':
+      if (Array.isArray(msg.roster)) { LOT.roster = msg.roster; lotSyncPeersFromRoster(); }
+      if (msg.id && msg.id !== LOT.myId && LOT.active && LOT.kind === 'public') {
+        try { toast(I18N.L((msg.name || '친구') + '님이 공용 공터에 들어왔어요', (msg.name || 'Friend') + ' joined the Public Empty Lot'), 'good'); } catch (e) {}
+      }
+      renderLotHud();
+      return;
+    case 'roster':
+      if (Array.isArray(msg.roster)) { LOT.roster = msg.roster; lotSyncPeersFromRoster(); }
+      renderLotHud();
+      return;
+    case 'leave':
+      if (Array.isArray(msg.roster)) LOT.roster = msg.roster;
+      if (msg.id) lotRemovePeer(msg.id);
+      lotSyncPeersFromRoster(); renderLotHud();
+      return;
+    case 'st': lotPeerState(msg); return;
+    case 'sh': lotPeerShot(msg); return;
+    case 'hit': lotOnNetHit(msg); return;
+    case 'dead': lotOnNetDead(msg); return;
+    case 'rs': lotOnNetRespawn(msg); return;
+    case 'pong': if (LOT.pingT) { LOT.latency = Math.max(0, Math.round(performance.now() - LOT.pingT)); LOT.pingT = 0; } return;
+    default: return;
+  }
+}
+/* ---------- 공용 공터 다른 플레이어 ---------- */
+function lotPeerColor(id) {
+  try { return peerColorFor(id); } catch (e) { return 0x38e8ff; }
+}
+function lotSetPeerTag(p) {
+  if (!p.model) return;
+  if (p.tag) { p.model.remove(p.tag); if (p.tag.material && p.tag.material.map) p.tag.material.map.dispose(); p.tag = null; }
+  const col = lotPeerColor(p.id);
+  const tag = labelSprite(T(p.name), col, 1.8, 0);
+  tag.position.y = 2.56; p.model.add(tag); p.tag = tag;
+}
+function lotEnsurePeer(info) {
+  if (!info || !info.id || info.id === LOT.myId) return null;
+  let p = LOT.peerMap.get(info.id);
+  if (!p) {
+    if (!scene) return null;
+    const col = lotPeerColor(info.id);
+    let model;
+    try { model = buildFighterModel({ name: info.name || '친구', color: col, team: 0, outfit: { hat: '', top: '', bottom: '' } }); }
+    catch (e) { return null; }
+    model.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    model.visible = info.alive !== false;
+    scene.add(model);
+    p = {
+      id: info.id, name: info.name || '친구', k: info.kills || 0, d: info.deaths || 0, alive: info.alive !== false,
+      model, parts: model.userData.parts, humanoid: model.userData.humanoid || model,
+      pos: new THREE.Vector3(0, 0, 0), tgt: new THREE.Vector3(0, 0, 0), yaw: 0, tyaw: 0, walkT: 0, walkAmp: 0,
+      hp: 100, wid: 'ar', outfit: { hat: '', top: '', bottom: '' }, last: now(), hitFlash: 0, gotPos: false, tag: model.userData.label || null
+    };
+    LOT.peerMap.set(info.id, p);
+    lotSetPeerTag(p);
+  }
+  if (info.name && info.name !== p.name) { p.name = info.name; lotSetPeerTag(p); }
+  if (typeof info.kills === 'number') p.k = info.kills;
+  if (typeof info.deaths === 'number') p.d = info.deaths;
+  if (typeof info.alive === 'boolean' && info.alive && !p.alive) { p.alive = true; if (p.model) p.model.visible = true; }
+  return p;
+}
+function lotRemovePeer(id) {
+  const p = LOT.peerMap.get(id);
+  if (!p) return;
+  if (p.model) { try { scene.remove(p.model); disposeObject(p.model); } catch (e) {} }
+  LOT.peerMap.delete(id);
+}
+function lotSyncPeersFromRoster() {
+  const ids = new Set();
+  (LOT.roster || []).forEach((r) => {
+    if (!r || !r.id) return;
+    if (r.id === LOT.myId) { LOT.kills = r.kills || 0; LOT.deaths = r.deaths || 0; return; }
+    ids.add(r.id);
+    lotEnsurePeer(r);
+  });
+  Array.from(LOT.peerMap.keys()).forEach((id) => { if (!ids.has(id)) lotRemovePeer(id); });
+}
+function lotPeerState(msg) {
+  if (!msg.id || msg.id === LOT.myId) return;
+  const p = lotEnsurePeer({ id: msg.id, name: msg.name });
+  if (!p) return;
+  if (typeof msg.x === 'number' && typeof msg.z === 'number') {
+    p.tgt.set(msg.x, typeof msg.y === 'number' ? msg.y : 0, msg.z);
+    if (!p.gotPos) { p.pos.copy(p.tgt); p.gotPos = true; }
+  }
+  if (typeof msg.yaw === 'number') p.tyaw = msg.yaw;
+  if (typeof msg.hp === 'number') p.hp = msg.hp;
+  p.moving = !!msg.m; p.air = !!msg.j;
+  const alive = !(msg.alive === false || msg.alive === 0 || msg.alive === '0' || msg.alive === 'false');
+  if (alive !== p.alive) { p.alive = alive; if (p.model) p.model.visible = alive; }
+  if (msg.hat !== undefined || msg.top !== undefined || msg.bottom !== undefined) {
+    const of = { hat: msg.hat || '', top: msg.top || '', bottom: msg.bottom || '' };
+    if (of.hat !== p.outfit.hat || of.top !== p.outfit.top || of.bottom !== p.outfit.bottom) {
+      p.outfit = of;
+      try { applyOutfitToHumanoid(p.humanoid, of); } catch (e) {}
+    }
+  }
+  if (msg.w) p.wid = msg.w;
+  p.last = now();
+}
+function lotPeerShot(msg) {
+  if (!msg || !world) return;
+  try {
+    const col = lotPeerColor(msg.id);
+    const from = new THREE.Vector3(msg.x, msg.y, msg.z);
+    const dir = new THREE.Vector3(msg.dx, msg.dy || 0, msg.dz).normalize();
+    const end = from.clone().addScaledVector(dir, 42);
+    FX.tracer(from, end, col); FX.flash(from, col);
+    Sound.shoot('smg');
+  } catch (e) {}
+}
+function lotMyName() { const acc = currentAccount(); return (acc && acc.nick) || '나'; }
+function lotStateMsg() {
+  const acc = currentAccount();
+  const of = acc ? accountOutfits(acc) : { hat: '', top: '', bottom: '' };
+  const moved = LOT.lastPos ? LOT.lastPos.distanceToSquared(G.player.pos) : 0;
+  if (LOT.lastPos) LOT.lastPos.copy(G.player.pos);
+  return {
+    t: 'st', x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2),
+    yaw: +G.player.yaw.toFixed(2), pitch: +G.player.pitch.toFixed(2), hp: Math.round(G.player.hp), alive: LOT.alive ? 1 : 0,
+    w: (G.weapon && G.weapon.id) || 'ar', m: moved > 0.002 ? 1 : 0, j: G.player.grounded ? 0 : 1,
+    hat: of.hat || '', top: of.top || '', bottom: of.bottom || ''
+  };
+}
+function lotOnNetHit(msg) {
+  if (!msg || msg.target !== LOT.myId) return;
+  if (!LOT.active || LOT.kind !== 'public' || !LOT.alive) return;
+  if (LOT.invuln > 0) return;
+  const dmg = Math.max(1, Math.round(Number(msg.dmg) || 0));
+  lotDamagePlayer(dmg, msg.by || null, msg.byName || '');
+}
+function lotDamagePlayer(dmg, byId, byName) {
+  G.player.hp = Math.max(0, G.player.hp - dmg);
+  try { flashDamage(); } catch (e) {}
+  try { Sound.damage(); } catch (e) {}
+  G.shake = Math.min(1, (G.shake || 0) + 0.32);
+  try { const p = byId ? LOT.peerMap.get(byId) : null; if (p) dmgDir19({ id: byId, pos: p.pos }); } catch (e) {}
+  updateHpHUD();
+  if (G.player.hp <= 0) lotPlayerDie(byId, byName);
+}
+function lotPlayerDie(byId, byName) {
+  if (!LOT.alive) return;
+  LOT.alive = false; LOT.deaths += 1; LOT.respawnT = 1.5;
+  G.localDown = true; G.input.fire = false;
+  const killer = byName || I18N.L('환경', 'Arena');
+  try { addLotFeed(killer, lotMyName(), false); } catch (e) {}
+  try { Sound.gameOver(); } catch (e) {}
+  try { $('#hud').classList.add('dim'); } catch (e) {}
+  lotNetSend({ t: 'dead', byId: byId || null, byName: byName || '' });
+  try { const rm = $('#respawnMsg'); if (rm) { rm.classList.add('on'); const b = $('#respNum'); if (b) b.textContent = Math.ceil(LOT.respawnT); } } catch (e) {}
+  renderLotHud();
+}
+function lotOnNetDead(msg) {
+  if (!msg || !msg.id) return;
+  if (Array.isArray(msg.roster)) LOT.roster = msg.roster;
+  if (msg.id === LOT.myId) { lotSyncPeersFromRoster(); renderLotHud(); return; }
+  const p = lotEnsurePeer({ id: msg.id, name: msg.name });
+  if (p) { p.alive = false; if (p.model) p.model.visible = false; if (typeof msg.deaths === 'number') p.d = msg.deaths; }
+  if (msg.byId === LOT.myId) {
+    LOT.kills += 1;
+    try { addLotFeed(lotMyName(), msg.name || '친구', true); } catch (e) {}
+    try { hitmarker('kill'); Sound.kill(); } catch (e) {}
+    try { toast(I18N.L((msg.name || '친구') + ' 처치!', (msg.name || 'Friend') + ' down!'), 'good'); } catch (e) {}
+  } else {
+    try { addLotFeed(msg.byName || I18N.L('환경', 'Arena'), msg.name || '친구', false); } catch (e) {}
+  }
+  lotSyncPeersFromRoster();
+  renderLotHud();
+}
+function lotOnNetRespawn(msg) {
+  if (!msg || !msg.id) return;
+  if (Array.isArray(msg.roster)) LOT.roster = msg.roster;
+  if (msg.id === LOT.myId) { lotSyncPeersFromRoster(); renderLotHud(); return; }
+  const p = lotEnsurePeer({ id: msg.id, name: msg.name });
+  if (p && typeof msg.x === 'number' && typeof msg.z === 'number') {
+    p.alive = true; p.model.visible = true;
+    p.pos.set(msg.x, 0, msg.z); p.tgt.set(msg.x, 0, msg.z); p.gotPos = true; p.last = now();
+  }
+  lotSyncPeersFromRoster();
+  renderLotHud();
+}
+function lotHitPeer(p, dmg, head, point) {
+  if (!p) return;
+  const d = Math.max(1, Math.round(dmg));
+  try { hitmarker(head ? 'crit' : 'hit'); } catch (e) {}
+  try {
+    FX.spark(point || p.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), { x: 0, y: 0.5, z: 0 }, 0xffd8a0, 4);
+    FX.popup((point || p.pos).clone().add(new THREE.Vector3(0, 0.45, 0)), String(d) + (head ? '!' : ''), head ? 'crit' : '');
+  } catch (e) {}
+  try { Sound.hit(head); } catch (e) {}
+  p.hitFlash = 0.16;
+  lotNetSend({ t: 'hit', target: p.id, dmg: d, head: !!head });
+}
+
+/* ---------- 개인 공터: 회색 테스트 인형 5개 (자유 모드 · 이동 표적) ---------- */
+function buildLotDummyModel() {
+  const g = new THREE.Group();
+  const grey = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, metalness: 0.16, roughness: 0.74 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x596672, metalness: 0.26, roughness: 0.6 });
+  const ring = new THREE.MeshStandardMaterial({ color: 0xd8e2ea, emissive: 0x7fe8ff, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.4 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.64, 0.14, 18), dark); base.position.y = 0.07; g.add(base);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 10), dark); pole.position.y = 0.64; g.add(pole);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.56, 6, 12), grey); torso.position.y = 1.5; g.add(torso);
+  const shoulders = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.2), grey); shoulders.position.y = 1.84; g.add(shoulders);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), grey); head.position.y = 2.2; g.add(head);
+  const target = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 24), ring); target.position.set(0, 1.52, 0.322); g.add(target);
+  g.userData = { torso, head, shoulders };
+  return g;
+}
+function lotDrawDummyHp(d) {
+  const cv = d.cv, c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(6,12,20,.82)'; rr(c, 4, 6, W - 8, H - 12, 16); c.fill();
+  c.strokeStyle = d.alive ? 'rgba(127,232,255,.7)' : 'rgba(255,120,120,.7)'; c.lineWidth = 3; rr(c, 4, 6, W - 8, H - 12, 16); c.stroke();
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#dff2fb'; c.font = '900 24px Arial, sans-serif';
+  c.fillText('DUMMY ' + (d.idx + 1), 18, 28);
+  c.textAlign = 'right'; c.fillStyle = '#9fd0e6';
+  c.fillText(d.alive ? Math.ceil(d.hp) + ' / ' + d.maxHp : 'DOWN', W - 18, 28);
+  const bw = W - 36, pct = d.alive ? Math.max(0, Math.min(1, d.hp / d.maxHp)) : 0;
+  c.fillStyle = 'rgba(255,255,255,.12)'; rr(c, 18, 46, bw, 18, 9); c.fill();
+  if (pct > 0) { c.fillStyle = pct > 0.35 ? '#7fe8ff' : '#ffb066'; rr(c, 18, 46, Math.max(8, bw * pct), 18, 9); c.fill(); }
+  d.tex.needsUpdate = true;
+}
+function lotClearDummies() {
+  LOT.dummies.forEach((d) => {
+    if (d.model) { try { scene.remove(d.model); disposeObject(d.model); } catch (e) {} }
+    if (d.bar) { try { scene.remove(d.bar); disposeObject(d.bar); } catch (e) {} }
+    if (d.tex && d.tex.dispose) { try { d.tex.dispose(); } catch (e) {} }
+  });
+  LOT.dummies = [];
+  if (LOT.dummyGroup) { try { scene.remove(LOT.dummyGroup); } catch (e) {} LOT.dummyGroup = null; }
+}
+function lotSpawnDummies(moving) {
+  lotClearDummies();
+  const grp = new THREE.Group(); grp.name = 'lotDummies'; scene.add(grp); LOT.dummyGroup = grp;
+  LOT_DUMMY_SPOTS.slice(0, LOT_DUMMY_COUNT).forEach((s, i) => {
+    const model = buildLotDummyModel();
+    model.position.set(s.x, 0, s.z);
+    model.scale.setScalar(1.28);
+    grp.add(model);
+    const cv = mkCv(256, 96), tex = texFrom(cv);
+    const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    bar.scale.set(2.1, 0.79, 1); bar.position.set(s.x, 3.62, s.z); grp.add(bar);
+    const d = {
+      id: 'd' + i, idx: i, baseX: s.x, baseZ: s.z, pos: new THREE.Vector3(s.x, 0, s.z),
+      hp: LOT_DUMMY_HP, maxHp: LOT_DUMMY_HP, alive: true, respawnT: 0, hitFlash: 0, shake: 0,
+      model, bar, cv, tex, radius: 0.5, hitY: 1.92, headHeight: 2.82, headR: 0.38,
+      moving: !!moving, amp: 4.2, speed: 0.65 + i * 0.13, phase: i * 1.15
+    };
+    LOT.dummies.push(d);
+    lotDrawDummyHp(d);
+  });
+}
+function hitLotDummy(d, dmg, point, head, w) {
+  if (!d || !d.alive) return;
+  const dm = Math.max(1, Math.round(dmg));
+  d.hp = Math.max(0, d.hp - dm);
+  d.hitFlash = 0.16; d.shake = 0.24;
+  try { hitmarker(head ? 'crit' : 'hit'); } catch (e) {}
+  try { Sound.hit(!!head); } catch (e) {}
+  try {
+    const pp = point || new THREE.Vector3(d.pos.x, 1.5, d.pos.z);
+    FX.spark(pp, { x: 0, y: 0.5, z: 0 }, 0xd6e2ec, 4);
+    FX.popup(pp.clone().add(new THREE.Vector3(0, 0.45, 0)), dm + (head ? '!' : ''), head ? 'crit' : '');
+  } catch (e) {}
+  if (d.hp <= 0) {
+    d.alive = false; d.respawnT = 1.6;
+    d.model.visible = false; d.bar.visible = false;
+    try { FX.popup(d.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), I18N.L('다운!', 'DOWN!'), 'crit'); } catch (e) {}
+    try { FX.ring(d.pos.clone().add(new THREE.Vector3(0, 0.05, 0)), 0xbfe8ff, 2.4); } catch (e) {}
+    try { Sound.kill(); } catch (e) {}
+  }
+  lotDrawDummyHp(d);
+  renderLotHud();
+}
+function lotUpdateDummies(dt, t) {
+  if (!LOT.dummies.length) return;
+  for (const d of LOT.dummies) {
+    if (!d.alive) {
+      d.respawnT -= dt;
+      if (d.respawnT <= 0) {
+        d.alive = true; d.hp = d.maxHp; d.hitFlash = 0; d.shake = 0;
+        d.model.visible = true; d.bar.visible = true;
+        lotDrawDummyHp(d);
+      }
+      continue;
+    }
+    if (d.moving) {
+      const nx = d.baseX + Math.sin(t * d.speed + d.phase) * d.amp;
+      d.pos.x = nx; d.model.position.x = nx; d.bar.position.x = nx;
+    }
+    if (d.hitFlash > 0) d.hitFlash = Math.max(0, d.hitFlash - dt);
+    if (d.shake > 0) d.shake = Math.max(0, d.shake - dt);
+    const wob = d.shake > 0 ? Math.sin(now() * 0.045) * d.shake * 1.7 : 0;
+    d.model.rotation.z = wob; d.model.rotation.x = wob * 0.35;
+    d.model.scale.setScalar(1.28 + (d.hitFlash > 0 ? 0.08 : 0));
+    d.bar.position.y = 3.62 + Math.sin(t * 1.6 + d.idx) * 0.05;
+  }
+}
+
+/* ---------- 개인 공터: 봇과의 듀얼 (기존 duel 엔진을 practice 모드로) ---------- */
+function lotPlacePlayerAt(x, z, faceCenter) {
+  const safe = findFreeStart(x, z, G.player.radius);
+  G.player.pos.set(safe.x, getGroundHeightAt(safe.x, safe.z, 4), safe.z);
+  G.player.vy = 0; G.player.grounded = true;
+  if (faceCenter) G.player.yaw = Math.atan2(-(0 - safe.x), -(0 - safe.z));
+  G.player.pitch = -0.02;
+  const me = localFighter();
+  if (me) { me.pos.copy(G.player.pos); me.yaw = G.player.yaw; }
+  G.ammo = G.weapon.mag; G.reloading = false; G.ammoSet = false; G.reloadStage = 0; G.nextShot = 0;
+  try { updateAmmoHUD(); } catch (e) {}
+}
+function lotStartBotDuel() {
+  const acc = currentAccount();
+  const def = LOT_BOT_DIFF[LOT.diff] || LOT_BOT_DIFF.normal;
+  const fighters = [
+    { id: 'me', name: (acc && acc.nick) || '나', team: 0, isPlayer: true, color: DUEL_COLORS[0] },
+    { id: 'bot1', name: BOT_NAMES[0], team: 1, isBot: true, skill: def.skill, color: DUEL_COLORS[1], outfit: BOT_OUTFITS[0] }
+  ];
+  setupDuel({ opt: '1v1', fighters, myId: 'me', practice: true });
+  const D = G.duel;
+  if (!D) return false;
+  D.practice = true;
+  D.totalRounds = 0; D.round = 0; D.roundTime = 0; D.roundState = 'live'; D.over = false;
+  try { $('#roundHud').classList.remove('on'); } catch (e) {}
+  const me = localFighter(), bot = D.fighters.find((f) => f.isBot);
+  G.player.maxHp = 120 + currentArmorBonus(); G.player.hp = G.player.maxHp;
+  if (me) { me.maxHp = G.player.maxHp; me.hp = G.player.maxHp; me.kills = 0; me.deaths = 0; me.invuln = 1.2; }
+  if (bot) { bot.maxHp = 120; bot.hp = 120; bot.kills = 0; bot.deaths = 0; bot.invuln = 1.2; bot.alive = true; }
+  lotPlacePlayerAt(0, 18, true);
+  if (bot) {
+    bot.pos.set(0, 0, -12); bot.yaw = Math.PI; bot.vy = 0; bot.grounded = true;
+    if (bot.model) { bot.model.position.copy(bot.pos); bot.model.rotation.y = bot.yaw; bot.model.visible = true; }
+  }
+  LOT.alive = true; LOT.respawnT = 0; LOT.invuln = 1.2; G.invuln = 1.2; G.localDown = false; G.spec = null;
+  try { $('#hud').classList.remove('dim'); const rm = $('#respawnMsg'); if (rm) rm.classList.remove('on'); } catch (e) {}
+  updateHpHUD(); updateAmmoHUD();
+  bigMsg(I18N.L('봇 듀얼 시작 · ' + lotDiffLabel(), 'Bot Duel · ' + lotDiffLabel()), 1700);
+  showBanner(I18N.L('봇 듀얼 · ' + lotDiffLabel(), 'BOT DUEL · ' + lotDiffLabel()));
+  try { Sound.waveStart(); } catch (e) {}
+  return true;
+}
+function updateDuelPractice(dt) {
+  const D = G.duel; if (!D) return;
+  const me = localFighter();
+  if (me) {
+    me.pos.copy(G.player.pos); me.yaw = G.player.yaw; me.pitch = G.player.pitch;
+    me.hp = G.player.hp; me.alive = !G.localDown;
+    me.invuln = Math.max(0, G.invuln || 0);
+  }
+  if (G.invuln > 0) G.invuln = Math.max(0, G.invuln - dt);
+  for (const f of D.fighters) { if (f.isBot && !f.remote) updateBotFighter(f, dt); }
+  for (const f of D.fighters) {
+    if (f.isPlayer) continue;
+    if (f.model) {
+      f.model.position.x = damp(f.model.position.x, f.pos.x, 16, dt);
+      f.model.position.y = damp(f.model.position.y, f.pos.y, 16, dt);
+      f.model.position.z = damp(f.model.position.z, f.pos.z, 16, dt);
+      f.model.rotation.y = damp(f.model.rotation.y, f.yaw, 14, dt);
+      f.model.visible = f.alive;
+      if (f.walkAmp !== undefined) poseHumanoid(f.parts, f.walkT, 0.5 * (f.walkAmp || 0), { carry: true });
+      if (f.hitFlash > 0) { f.hitFlash = Math.max(0, f.hitFlash - dt); f.model.scale.setScalar(1 + f.hitFlash * 0.5); }
+      else f.model.scale.setScalar(1);
+    }
+  }
+  if (!LOT.alive) {
+    LOT.respawnT -= dt;
+    const b = $('#respNum'); if (b) b.textContent = Math.max(0, Math.ceil(LOT.respawnT));
+    if (LOT.respawnT <= 0) lotRespawnPlayer();
+  } else if (LOT.invuln > 0) LOT.invuln = Math.max(0, LOT.invuln - dt);
+  updateDuelHUD(dt);
+}
+function lotRespawnPlayer() {
+  const bot = G.duel ? G.duel.fighters.find((f) => f.isBot) : null;
+  let spots = LOT_BOT_SPAWNS.slice();
+  if (LOT.kind === 'public') {
+    spots = (world && world.spawnPoints && world.spawnPoints.length) ? world.spawnPoints : [{ x: 0, z: 26 }];
+    if (spots.length > 10) spots = spots.filter((_, i) => i % 2 === 0);
+  }
+  let best = spots[0], bestD = -1;
+  const avoid = [];
+  if (bot && bot.alive) avoid.push(bot.pos);
+  if (LOT.kind === 'public') { for (const p of LOT.peerMap.values()) { if (p.alive) avoid.push(p.pos); } }
+  spots.forEach((s) => {
+    let d = 1e9;
+    avoid.forEach((a) => { d = Math.min(d, Math.hypot(a.x - s.x, a.z - s.z)); });
+    d += Math.random() * 2.5;
+    if (d > bestD) { bestD = d; best = s; }
+  });
+  const sx = (LOT.kind === 'public' ? best.x : best.x + rand(-1.5, 1.5));
+  const sz = (LOT.kind === 'public' ? best.z : best.z + rand(-1, 1));
+  lotPlacePlayerAt(sx, sz, true);
+  G.player.hp = G.player.maxHp;
+  const me = localFighter();
+  if (me) { me.hp = G.player.maxHp; me.alive = true; me.invuln = 1.2; }
+  LOT.alive = true; LOT.invuln = 1.2; G.invuln = 1.2; G.localDown = false;
+  try { $('#hud').classList.remove('dim'); const rm = $('#respawnMsg'); if (rm) rm.classList.remove('on'); } catch (e) {}
+  try { updateHpHUD(); updateAmmoHUD(); } catch (e) {}
+  if (LOT.kind === 'public') {
+    lotNetSend({ t: 'rs', x: +G.player.pos.x.toFixed(2), z: +G.player.pos.z.toFixed(2) });
+    lotNetSend(lotStateMsg());
+  }
+  renderLotHud();
+}
+
+/* ---------- 빈 공터 킬 피드 (세션 표시용 · 저장 안 함) ---------- */
+function addLotFeed(killer, victim, isMe) {
+  LOT.feed.unshift({ killer: killer || '?', victim: victim || '?', me: !!isMe, t: now() });
+  if (LOT.feed.length > 4) LOT.feed.length = 4;
+  renderLotFeed();
+}
+function renderLotFeed() {
+  const el = $('#killFeed'); if (!el) return;
+  const t = now();
+  LOT.feed = LOT.feed.filter((f) => t - f.t < 5);
+  if (!LOT.feed.length) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  el.classList.add('on');
+  el.innerHTML = LOT.feed.map((f) => `<div class="kf ${f.me ? 'me' : ''}"><b>${escapeHTML(f.killer)}</b> ${svgIcon('kill', 10)} ${escapeHTML(f.victim)}</div>`).join('');
+}
+
+/* ---------- 빈 공터 HUD ---------- */
+function lotDiffLabel() { const d = LOT_BOT_DIFF[LOT.diff] || LOT_BOT_DIFF.normal; return I18N.L(d.nameKo, d.nameEn); }
+function lotModeLabel() {
+  if (LOT.kind === 'public') return I18N.L('공용 FFA', 'Public FFA');
+  if (LOT.mode === 'bot') return I18N.L('봇 듀얼', 'Bot Duel');
+  if (LOT.mode === 'move') return I18N.L('이동 표적', 'Moving Targets');
+  return I18N.L('자유 모드', 'Free Mode');
+}
+function lotKills() {
+  if (G.duel && G.duel.practice) { const me = localFighter(); return me ? me.kills : 0; }
+  return LOT.kills || 0;
+}
+function lotDeaths() {
+  if (G.duel && G.duel.practice) { const me = localFighter(); return me ? me.deaths : 0; }
+  return LOT.deaths || 0;
+}
+function lotCenterValue() {
+  if (LOT.kind === 'public' || LOT.mode === 'bot') return String(lotKills());
+  return I18N.L('연습', 'FREE');
+}
+function lotCenterSub() {
+  if (LOT.kind === 'public') {
+    const n = 1 + LOT.peerMap.size;
+    return I18N.L(`${n}명 접속 · 데스 ${LOT.deaths}`, `${n} online · Deaths ${LOT.deaths}`);
+  }
+  if (LOT.mode === 'bot') return I18N.L(`데스 ${lotDeaths()} · ${lotDiffLabel()}`, `Deaths ${lotDeaths()} · ${lotDiffLabel()}`);
+  if (LOT.mode === 'move') return I18N.L('이동 표적 5개 · 보상 없음', '5 moving targets · no rewards');
+  return I18N.L('회색 인형 5개 · 보상 없음', '5 grey dummies · no rewards');
+}
+function renderLotHud() {
+  const bar = $('#lotBar'); if (!bar) return;
+  const on = !!LOT.active;
+  bar.classList.toggle('show', on);
+  if (!on) return;
+  const title = $('#lotBarTitle');
+  const tt = '빈 공터 · ' + lotModeLabel();
+  if (title && title.textContent !== tt) title.textContent = tt;
+  const stat = $('#lotBarStat');
+  let st = '';
+  if (LOT.kind === 'public') {
+    const n = 1 + LOT.peerMap.size;
+    st = I18N.L(`${n}명 접속 · 킬 ${LOT.kills} · 데스 ${LOT.deaths}`, `${n} online · K ${LOT.kills} · D ${LOT.deaths}`);
+    if (LOT.latency != null) st += ' · ' + LOT.latency + 'ms';
+    if (!LOT.ws) st = I18N.L('서버 연결 대기 중…', 'Connecting to server…') + ' · ' + st;
+  } else if (LOT.mode === 'bot') {
+    st = I18N.L(`킬 ${lotKills()} · 데스 ${lotDeaths()} · ${lotDiffLabel()}`, `Kills ${lotKills()} · Deaths ${lotDeaths()} · ${lotDiffLabel()}`);
+  } else if (LOT.mode === 'move') {
+    st = I18N.L('회색 이동 표적 5개 · 보상 없음', '5 grey moving targets · no rewards');
+  } else {
+    st = I18N.L('회색 테스트 인형 5개 · 보상 없음', '5 grey test dummies · no rewards');
+  }
+  if (stat && stat.textContent !== st) stat.textContent = st;
+  const mb = $('#lotModeBtn');
+  if (mb) { mb.classList.toggle('hidden', LOT.kind !== 'private'); mb.textContent = I18N.L('모드', 'Mode'); }
+  const wb = $('#lotWpnBtn'); if (wb) wb.textContent = I18N.L('무기', 'Weapon');
+  const eb = $('#lotExitBtn'); if (eb) eb.textContent = I18N.L('나가기', 'Exit');
+}
+function renderLotHudThrottled(dt) {
+  LOT.hudAcc = (LOT.hudAcc || 0) + dt;
+  if (LOT.hudAcc < 0.2) return;
+  LOT.hudAcc = 0;
+  renderLotHud();
+  renderLotFeed();
+}
+
+/* ---------- 빈 공터 모드 선택 UI (개인) ---------- */
+function lotOpenModes(open) {
+  const el = $('#lotModes'); if (!el) return false;
+  const on = open !== false && LOT.active && LOT.kind === 'private';
+  LOT.ui.modes = on;
+  el.classList.toggle('hidden', !on);
+  if (on) {
+    lotRenderModes();
+    try { resetTouch36('lot-modes'); } catch (e) {}
+    try { Sound.ui(); } catch (e) {}
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  }
+  return on;
+}
+function lotRenderModes() {
+  const grid = $('#lotModeGrid'); if (!grid) return;
+  const modes = [
+    { id: 'free', ko: '자유 모드', en: 'Free Mode', dko: '회색 테스트 인형 5개로 자유롭게 사격 · 무기 테스트', den: '5 grey test dummies — free shooting and weapon testing', tag: 'FREE' },
+    { id: 'move', ko: '이동 표적 연습', en: 'Moving Targets', dko: '좌우로 움직이는 회색 인형 5개를 맞혀 보세요', den: 'Five grey dummies sliding left and right', tag: 'TARGETS' },
+    { id: 'bot', ko: '봇과의 듀얼', en: 'Bot Duel 1v1', dko: 'AI 봇 1명과 1대1 · 쓰러지면 바로 리스폰', den: '1v1 against one AI bot · instant respawn', tag: '1v1' }
+  ];
+  grid.innerHTML = '';
+  modes.forEach((m) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'lotModeCard' + (LOT.mode === m.id ? ' on' : ''); b.dataset.lotmode = m.id;
+    b.innerHTML = '<span class="lotTag">' + m.tag + '</span><b>' + escapeHTML(I18N.L(m.ko, m.en)) + '</b><small>' + escapeHTML(I18N.L(m.dko, m.den)) + '</small>';
+    b.addEventListener('click', () => { lotSelectMode(m.id); });
+    grid.appendChild(b);
+  });
+  const t = $('#lotModesTitle'); if (t) t.textContent = I18N.L('개인 공터 · 모드 선택', 'Private Empty Lot · Mode');
+  const s = $('#lotModesSub'); if (s) s.textContent = I18N.L('보상(코인 · XP · 미션) 없이 마음껏 연습하는 빈 공터예요', 'Practice freely in the empty lot — no rewards (coins, XP, missions)');
+  const dl = $('#lotDiffLabel'); if (dl) dl.textContent = I18N.L('봇 난이도', 'Bot difficulty');
+  const dr = $('#lotDiffRow'); if (dr) dr.style.opacity = LOT.mode === 'bot' ? '1' : '.55';
+  $$('#lotDiffSeg [data-lotdiff]').forEach((b) => {
+    const id = b.dataset.lotdiff === 'easy' || b.dataset.lotdiff === 'hard' ? b.dataset.lotdiff : 'normal';
+    const d = LOT_BOT_DIFF[id];
+    b.textContent = I18N.L(d.nameKo, d.nameEn);
+    b.classList.toggle('on', LOT.diff === id);
+  });
+  const c = $('#lotModesClose'); if (c) c.textContent = I18N.L('닫기', 'Close');
+  const n = $('#lotModesNote'); if (n) n.textContent = I18N.L('발판을 밟으면 바로 입장 · 언제든 상단 모드 버튼으로 바꿀 수 있어요', 'Step on the pad to enter · switch modes any time from the Mode button');
+}
+function lotSelectMode(mode) {
+  const m = mode === 'bot' || mode === 'move' ? mode : 'free';
+  LOT.mode = m;
+  lotRenderModes();
+  if (!LOT.active || LOT.kind !== 'private') return false;
+  lotApplyPrivateMode(m);
+  lotOpenModes(false);
+  return true;
+}
+function lotSetDiff(d) {
+  LOT.diff = d === 'easy' || d === 'hard' ? d : 'normal';
+  lotRenderModes();
+  if (LOT.active && LOT.kind === 'private' && LOT.mode === 'bot') lotApplyPrivateMode('bot');
+  renderLotHud();
+  return LOT.diff;
+}
+function lotApplyPrivateMode(mode) {
+  LOT.mode = mode === 'bot' || mode === 'move' ? mode : 'free';
+  if (!LOT.active || LOT.kind !== 'private' || !world) return false;
+  lotClearEntities();
+  G.player.maxHp = 120 + currentArmorBonus(); G.player.hp = G.player.maxHp;
+  G.gold = LOT_PRACTICE_GOLD; G.gunLv = 0; G.hpLv = 0;
+  G.kills = 0; G.shots = 0; G.hits = 0; G.score = 0; G.runMoney = 0; G.runXp = 0;
+  LOT.alive = true; LOT.respawnT = 0; LOT.invuln = 1.2; G.invuln = 1.2; LOT.kills = 0; LOT.deaths = 0; LOT.hits = 0; LOT.shots = 0;
+  G.localDown = false; G.spec = null;
+  try { $('#hud').classList.remove('dim'); const rm = $('#respawnMsg'); if (rm) rm.classList.remove('on'); } catch (e) {}
+  if (LOT.mode === 'bot') {
+    lotPlacePlayerAt(0, 18, true);
+    lotStartBotDuel();
+  } else {
+    lotPlacePlayerAt(0, 30, true);
+    lotSpawnDummies(LOT.mode === 'move');
+    bigMsg(LOT.mode === 'move' ? I18N.L('이동 표적 연습 — 인형 5개를 맞혀 보세요', 'Moving Targets — hit the 5 dummies') : I18N.L('자유 모드 — 회색 테스트 인형 5개', 'Free Mode — 5 grey test dummies'), 1600);
+    showBanner('빈 공터 · ' + lotModeLabel());
+  }
+  try { Sound.ui(); } catch (e) {}
+  updateHpHUD(); updateAmmoHUD(); updateUpgradeHUD(); updateHUD();
+  renderLotHud();
+  return true;
+}
+
+/* ---------- 빈 공터 무기 선택 UI (개인 · 공용 공통) ---------- */
+function lotWeaponList() {
+  const acc = currentAccount(); if (!acc) return [];
+  return allWeapons().filter((w) => w && (acc.owned || []).indexOf(w.id) >= 0 && canUseWeapon(acc, w));
+}
+function lotOpenWeapons(open) {
+  const el = $('#lotWeapons'); if (!el) return false;
+  const on = open !== false && !!LOT.active;
+  LOT.ui.weapons = on;
+  el.classList.toggle('hidden', !on);
+  if (on) {
+    lotRenderWeapons();
+    try { resetTouch36('lot-weapons'); } catch (e) {}
+    try { Sound.ui(); } catch (e) {}
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  }
+  return on;
+}
+function lotRenderWeapons() {
+  const grid = $('#lotWGrid'); if (!grid) return;
+  const cur = G.weapon ? G.weapon.id : '';
+  const list = lotWeaponList();
+  grid.innerHTML = '';
+  list.forEach((w) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'wsCard' + (w.id === cur ? ' on' : ''); b.dataset.wid = w.id;
+    b.innerHTML = '<b>' + escapeHTML(I18N.L(w.name, weaponEn(w.id) || w.name)) + '</b>' +
+      '<small>' + escapeHTML(I18N.T(w.tag || '')) + '</small>' +
+      (w.trait ? '<small class="wsTrait" style="color:' + hexCol(w.color) + '">' + escapeHTML(I18N.T(w.trait)) + '</small>' : '') +
+      '<span class="wsStat">DMG ' + (w.dmg || 0) + ' · RPM ' + (w.rpm || 0) + '</span>';
+    b.addEventListener('click', () => { lotPickWeapon(w.id); });
+    grid.appendChild(b);
+  });
+  const curW = G.weapon || weaponById('ar');
+  const ce = $('#lotWCur'); if (ce) ce.textContent = I18N.L('지금 무기 · ' + curW.name, 'Now equipped · ' + (weaponEn(curW.id) || curW.name));
+  const t = $('#lotWeaponsTitle'); if (t) t.textContent = I18N.L('무기 선택', 'Weapon Select');
+  const s = $('#lotWeaponsSub'); if (s) s.textContent = LOT.kind === 'public'
+    ? I18N.L('공용 공터에서는 모드 · 맵 없이 무기만 골라요 · 보상 없음', 'Public Empty Lot: pick a weapon only — no mode or map · no rewards')
+    : I18N.L('보유한 무기로 바로 바꿔 들어요', 'Switch to any weapon you own');
+  const cl = $('#lotWClose'); if (cl) cl.textContent = I18N.L('닫기', 'Close');
+  const nt = $('#lotWNote'); if (nt) nt.textContent = I18N.L('고른 무기는 계정에 저장되고 공용 공터에서는 다른 사람에게도 보여요', 'Your pick is saved to your account and shown to others in the Public Empty Lot');
+}
+function lotPickWeapon(id) {
+  const w = trainedWeapon(id) || weaponById(id);
+  const acc = currentAccount();
+  if (!w || !acc) return false;
+  if (!lotWeaponList().some((x) => x.id === id)) return false;
+  acc.equipped = id; try { saveDB(); } catch (e) {}
+  G.weapon = w;
+  try { buildWeaponRig(); } catch (e) {}
+  G.ammo = w.mag; G.reloading = false; G.ammoSet = false; G.burstLeft = 0; G.fireConsumed = false;
+  try { updateHUD(); } catch (e) {}
+  try { Sound.upgrade(); } catch (e) {}
+  try { toast(I18N.L('무기를 바꿨어요 · ' + w.name, 'Weapon selected · ' + (weaponEn(id) || w.name)), 'good'); } catch (e) {}
+  renderLotHud();
+  if (LOT.kind === 'public') lotNetSend(lotStateMsg());
+  lotRenderWeapons();
+  return true;
+}
+
+/* ---------- 빈 공터 입장 · 퇴장 ---------- */
+function lotClearEntities() {
+  try { if (G.duel) { G.duel.fighters.forEach((f) => { if (f.model) { scene.remove(f.model); disposeObject(f.model); } }); G.duel = null; } } catch (e) {}
+  try { G.enemies.forEach((e) => { if (e.model) { scene.remove(e.model); disposeObject(e.model); } }); } catch (e) {}
+  G.enemies = [];
+  try { G.projectiles.forEach((p) => { if (p.mesh) { scene.remove(p.mesh); disposeObject(p.mesh); } }); } catch (e) {}
+  G.projectiles = [];
+  try { G.targets.forEach((t) => { if (t.model) { scene.remove(t.model); disposeObject(t.model); } }); } catch (e) {}
+  G.targets = [];
+  try { lotClearDummies(); } catch (e) {}
+  G.localDown = false; G.invuln = 0; G.spec = null;
+  try { ['#scorePanel', '#killFeed', '#roundHud', '#respawnMsg'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('on'); }); } catch (e) {}
+  try { $('#hud').classList.remove('dim'); } catch (e) {}
+  try { clearSpectate(); } catch (e) {}
+  try { bossP2Reset(); } catch (e) {}
+  try { resetFinalBoss(); } catch (e) {}
+  try { clearAcidPools(); } catch (e) {}
+  try { clearPickups(); } catch (e) {}
+  LOT.feed = []; try { renderLotFeed(); } catch (e) {}
+}
+function lotCloseUi() {
+  LOT.ui.modes = false; LOT.ui.weapons = false;
+  try { const a = $('#lotModes'); if (a) a.classList.add('hidden'); } catch (e) {}
+  try { const b = $('#lotWeapons'); if (b) b.classList.add('hidden'); } catch (e) {}
+}
+function lotCleanup() {
+  if (LOT.ws) { try { lotNetClose(true); } catch (e) {} }
+  LOT.ws = null; LOT.wsState = 'idle'; LOT.myId = null; LOT.roster = [];
+  try { lotClearPeers(); } catch (e) {}
+  lotCloseUi();
+  try { lotClearEntities(); } catch (e) {}
+  const sv = LOT.saved;
+  LOT.active = false; LOT.kind = null; LOT.mode = 'free';
+  LOT.alive = true; LOT.respawnT = 0; LOT.invuln = 0; LOT.kills = 0; LOT.deaths = 0; LOT.feed = [];
+  LOT.latency = null; LOT.lastPos = null; LOT.diff = LOT.diff || 'normal';
+  if (sv) {
+    if (sv.mode && sv.mode !== 'practice') G.mode = sv.mode;
+    if (sv.map && sv.map !== 'lot') G.mapId = sv.map;
+    if (sv.diff) G.diff = sv.diff;
+    if (sv.duelOpt) G.duelOpt = sv.duelOpt;
+  } else {
+    if (G.mode === 'practice') G.mode = 'battle';
+    if (G.mapId === 'lot') G.mapId = 'neon';
+  }
+  LOT.saved = null;
+  try { const b = $('#lotBar'); if (b) b.classList.remove('show'); } catch (e) {}
+  try { $('#hud').classList.remove('dim'); ['#scorePanel', '#killFeed', '#respawnMsg', '#roundHud'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('on'); }); } catch (e) {}
+  try { const ub = $('#upgradeBar'); if (ub) ub.style.display = 'none'; const gc = $('#goldChip'); if (gc) gc.style.display = 'none'; } catch (e) {}
+}
+function leaveEmptyLot() {
+  try { Sound.ui(); } catch (e) {}
+  try { lotCleanup(); } catch (e) {}
+  enterLobby();
+  return true;
+}
+function lotBeginMatch() {
+  if (!LOT.active) return;
+  G.gold = LOT_PRACTICE_GOLD; G.gunLv = 0; G.hpLv = 0;
+  G.kills = 0; G.shots = 0; G.hits = 0; G.score = 0;
+  try { updateUpgradeHUD(); } catch (e) {}
+  renderLotHud();
+}
+function enterEmptyLot(kind) {
+  const k = kind === 'public' ? 'public' : 'private';
+  if (LOT.active) return false;
+  const acc = currentAccount();
+  if (!acc) return false;
+  /* v7.50 추가 조건 — 튜토리얼 완료 전에는 공용·개인 둘 다 입장 불가, 공용 공터는 Lv.15 이상만 */
+  const gate = lotGate(k);
+  if (!gate.ok) {
+    try { Sound.deny(); } catch (e) {}
+    try { toast(gate.msg, 'warn'); } catch (e) {}
+    try { bigMsg(gate.msg, 1500); } catch (e) {}
+    return false;
+  }
+  /* 1) 대기실(LOBBY) WebSocket 을 깔끔하게 끊는다 — 공용이든 개인이든 대기실 서버 부하를 남기지 않는다 */
+  try { netCloseSocket(true); } catch (e) {}
+  try { const lh = $('#lobbyHint'); if (lh) lh.classList.remove('show', 'hot'); const ba = $('#btnLobbyAct'); if (ba) ba.classList.remove('show'); } catch (e) {}
+  try { clearLobbyPeers(); } catch (e) {}
+  try { updateLobbyNetChip(); } catch (e) {}
+  /* 2) 대기실 선택 기억 */
+  LOT.saved = { mode: G.mode === 'practice' ? 'battle' : G.mode, map: G.mapId === 'lot' ? 'neon' : G.mapId, diff: G.diff, duelOpt: G.duelOpt };
+  LOT.active = true; LOT.kind = k;
+  LOT.kills = 0; LOT.deaths = 0; LOT.hits = 0; LOT.shots = 0; LOT.feed = []; LOT.hudAcc = 0;
+  LOT.alive = true; LOT.respawnT = 0; LOT.invuln = 1.2; LOT.latency = null; LOT.myId = null; LOT.roster = [];
+  if (k === 'public') LOT.mode = 'ffa';
+  G.mode = 'practice'; G.mapId = 'lot'; G.diff = 'normal'; G.duelOpt = '1v1'; G.survMatesWanted = 0; G.tutCombat = false;
+  /* 3) 매치 준비 — 워프·인트로 없이 바로 입장 */
+  try { startGame({ nowarp: true }); } catch (e) { console.warn('[lot] start', e); }
+  LOT.lastPos = G.player.pos.clone();
+  /* 4) 종류별 준비 */
+  if (k === 'public') {
+    G.gold = LOT_PRACTICE_GOLD; G.gunLv = 0; G.hpLv = 0;
+    try { updateUpgradeHUD(); } catch (e) {}
+    bigMsg(I18N.L('공용 공터 · 실시간 FFA', 'Public Empty Lot · Live FFA'), 1700);
+    showBanner(I18N.L('공용 공터', 'PUBLIC EMPTY LOT'));
+    lotNetConnect().then((ok) => {
+      if (!LOT.active || LOT.kind !== 'public') return;
+      if (!ok) { try { toast(I18N.L('공용 공터 서버에 연결하지 못했어요 · 잠시 뒤 다시 시도해 주세요', 'Could not reach the Public Empty Lot server — try again in a moment'), 'warn'); } catch (e) {} }
+      renderLotHud();
+    });
+  } else {
+    try { lotApplyPrivateMode(LOT.mode === 'ffa' ? 'free' : LOT.mode); } catch (e) { console.warn('[lot] mode', e); }
+    lotOpenModes(true);
+  }
+  renderLotHud();
+  return true;
+}
+function lotRestart() {
+  if (!LOT.active) return false;
+  if (LOT.kind === 'private') return lotApplyPrivateMode(LOT.mode);
+  G.player.maxHp = 120 + currentArmorBonus(); G.player.hp = G.player.maxHp;
+  G.gold = LOT_PRACTICE_GOLD; G.gunLv = 0; G.hpLv = 0;
+  LOT.alive = true; G.localDown = false; G.invuln = 1.2; LOT.invuln = 1.2;
+  lotPlacePlayerAt(0, 30, true);
+  lotNetSend({ t: 'rs', x: +G.player.pos.x.toFixed(2), z: +G.player.pos.z.toFixed(2) });
+  lotNetSend(lotStateMsg());
+  updateHpHUD(); updateUpgradeHUD(); renderLotHud();
+  return true;
+}
+/* ---------- 빈 공터 프레임 갱신 ---------- */
+function updatePractice(dt) {
+  if (!LOT.active) return;
+  const t = now() / 1000;
+  if (LOT.kind === 'private') {
+    LOT.dumT = (LOT.dumT || 0) + dt;
+    if (LOT.mode !== 'bot') lotUpdateDummies(dt, LOT.dumT);
+  } else if (LOT.kind === 'public') {
+    if (!LOT.alive) {
+      LOT.respawnT -= dt;
+      const b = $('#respNum'); if (b) b.textContent = Math.max(0, Math.ceil(LOT.respawnT));
+      if (LOT.respawnT <= 0) lotRespawnPlayer();
+    } else if (LOT.invuln > 0) LOT.invuln = Math.max(0, LOT.invuln - dt);
+    LOT.stAcc += dt;
+    if (LOT.stAcc >= 0.1) {
+      LOT.stAcc = 0;
+      if (LOT.ws && LOT.ws.readyState === 1 && LOT.myId) lotNetSend(lotStateMsg());
+      LOT.pingAcc += 0.1;
+      if (LOT.pingAcc >= 2) { LOT.pingAcc = 0; LOT.pingT = performance.now(); lotNetSend({ t: 'ping', ts: Date.now() }); }
+    }
+    for (const p of LOT.peerMap.values()) {
+      if (!p.model) continue;
+      if (now() - p.last > 10) { p.model.visible = false; continue; }
+      if (!p.alive) { p.model.visible = false; continue; }
+      p.model.visible = true;
+      const k = 1 - Math.exp(-12 * dt);
+      const bx = p.pos.x, bz = p.pos.z;
+      p.pos.lerp(p.tgt, k);
+      const moved = Math.hypot(p.pos.x - bx, p.pos.z - bz);
+      p.walkT += moved * 7.5;
+      p.walkAmp = damp(p.walkAmp || 0, moved > 0.008 ? 0.8 : 0, 9, dt);
+      p.model.position.copy(p.pos);
+      p.model.rotation.y = damp(p.model.rotation.y, p.tyaw, 12, dt);
+      if (p.parts) poseHumanoid(p.parts, p.walkT, 0.55 * p.walkAmp, { carry: true });
+      if (p.hitFlash > 0) { p.hitFlash = Math.max(0, p.hitFlash - dt); p.model.scale.setScalar(1 + p.hitFlash * 0.5); }
+      else p.model.scale.setScalar(1);
+    }
+  }
+  renderLotHudThrottled(dt);
+}
+function initLotUI() {
+  const bind = (sel, fn) => {
+    const el = $(sel); if (!el || el.__lotBound) return;
+    el.__lotBound = true;
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); try { Sound.ui(); } catch (err) {} fn(e); });
+  };
+  bind('#lotModeBtn', () => lotOpenModes(!LOT.ui.modes));
+  bind('#lotWpnBtn', () => lotOpenWeapons(!LOT.ui.weapons));
+  bind('#lotExitBtn', () => leaveEmptyLot());
+  bind('#lotModesClose', () => lotOpenModes(false));
+  bind('#lotWClose', () => lotOpenWeapons(false));
+  $$('#lotDiffSeg [data-lotdiff]').forEach((b) => {
+    if (b.__lotBound) return; b.__lotBound = true;
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); try { Sound.ui(); } catch (err) {} lotSetDiff(b.dataset.lotdiff); });
+  });
+  const md = $('#lotModes'); if (md && !md.__lotBound) { md.__lotBound = true; md.addEventListener('click', (e) => { if (e.target === md) lotOpenModes(false); }); }
+  const wp = $('#lotWeapons'); if (wp && !wp.__lotBound) { wp.__lotBound = true; wp.addEventListener('click', (e) => { if (e.target === wp) lotOpenWeapons(false); }); }
+}
+window.addEventListener('spacefps:lang', () => {
+  if (!LOT.active) return;
+  try { renderLotHud(); } catch (e) {}
+  try { if (LOT.ui.modes) lotRenderModes(); } catch (e) {}
+  try { if (LOT.ui.weapons) lotRenderWeapons(); } catch (e) {}
+});
+
 window.__fps = {
-  version: '7.49',   // = GAME_VERSION (배포 확인용 리터럴)
+  version: '7.50',   // = GAME_VERSION (배포 확인용 리터럴)
   get ready() { return true; },
   /* v7.19 검증용 — 맵/모드 진입과 그래픽·타격감 상태 */
   mapTo(id) { G.mapId = id; return G.mapId; },
@@ -41371,6 +42744,11 @@ window.__fps = {
       net: this.netState(), modeLabel: $('#modeLabel').textContent,
       moneyValText: $('#moneyVal').textContent, goldValText: $('#goldVal').textContent,
       lobby: G.phase === 'lobby' ? lobbyInfo() : null,
+      lot: (typeof LOT !== 'undefined' && LOT.active) ? {
+        active: true, kind: LOT.kind, mode: LOT.mode, diff: LOT.diff, kills: lotKills(), deaths: lotDeaths(), alive: LOT.alive,
+        ws: LOT.wsState, myId: LOT.myId, peers: LOT.peerMap.size, roster: LOT.roster.length,
+        dummies: LOT.dummies.length, dummyAlive: LOT.dummies.filter((d) => d.alive).length
+      } : null,
       lobbyPlayer: { x: +lobbyPlayer.pos.x.toFixed(2), y: +lobbyPlayer.pos.y.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2), moving: +(lobbyPlayer.moving || 0).toFixed(2) },
     };
   },
@@ -44323,6 +45701,118 @@ window.__fps = {
     check() { return checkForNewVersion(true); }
   },
   /* ---- v7.49 검증용: 전투 업그레이드 카드 이동 중 터치 ---- */
+  v750: {
+    enter(kind) { return enterEmptyLot(kind); },
+    exit() { return leaveEmptyLot(); },
+    state() {
+      const bot = (G.duel && G.duel.practice) ? G.duel.fighters.find((f) => f.isBot) : null;
+      const me = (G.duel && G.duel.practice) ? localFighter() : null;
+      return {
+        active: LOT.active, kind: LOT.kind, mode: LOT.mode, diff: LOT.diff, gameMode: G.mode, map: G.mapId, phase: G.phase,
+        kills: lotKills(), deaths: lotDeaths(), alive: LOT.alive, respawnT: +LOT.respawnT.toFixed(2),
+        hp: Math.round(G.player.hp), maxHp: G.player.maxHp, gold: G.gold, gunLv: G.gunLv, hpLv: G.hpLv,
+        player: { x: +G.player.pos.x.toFixed(2), y: +G.player.pos.y.toFixed(2), z: +G.player.pos.z.toFixed(2), yaw: +G.player.yaw.toFixed(2), grounded: !!G.player.grounded },
+        weapon: G.weapon ? G.weapon.id : null, ammo: G.ammo, reloading: !!G.reloading,
+        dummies: LOT.dummies.map((d) => ({ idx: d.idx, x: +d.pos.x.toFixed(2), z: +d.pos.z.toFixed(2), hp: Math.round(d.hp), maxHp: d.maxHp, alive: d.alive, respawnT: +d.respawnT.toFixed(2), moving: d.moving, shake: +d.shake.toFixed(2), visible: d.model.visible })),
+        dummyCount: LOT.dummies.length,
+        bot: bot ? { x: +bot.pos.x.toFixed(2), z: +bot.pos.z.toFixed(2), hp: Math.round(bot.hp), maxHp: bot.maxHp, alive: bot.alive, kills: bot.kills, deaths: bot.deaths, respawnT: +bot.respawnT.toFixed(2), invuln: +bot.invuln.toFixed(2), skill: bot.skill, hasModel: !!bot.model } : null,
+        me: me ? { kills: me.kills, deaths: me.deaths, alive: me.alive, invuln: +me.invuln.toFixed(2) } : null,
+        ws: LOT.wsState, wsOpen: !!(LOT.ws && LOT.ws.readyState === 1), myId: LOT.myId, room: LOT.room, latency: LOT.latency,
+        peers: Array.from(LOT.peerMap.values()).map((p) => ({ id: p.id, name: p.name, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), tx: +p.tgt.x.toFixed(2), tz: +p.tgt.z.toFixed(2), hp: p.hp, alive: p.alive, k: p.k, d: p.d, yaw: +p.tyaw.toFixed(2), visible: p.model ? p.model.visible : false })),
+        peerCount: LOT.peerMap.size,
+        roster: LOT.roster.map((r) => ({ id: r.id, name: r.name, kills: r.kills, deaths: r.deaths, alive: r.alive })),
+        lobbyNet: { conn: NET.connState, ws: !!NET.ws, connected: netConnected(), mode: NET.mode, code: NET.code },
+        ui: { modes: LOT.ui.modes, weapons: LOT.ui.weapons, modesHidden: $('#lotModes') ? $('#lotModes').classList.contains('hidden') : null, weaponsHidden: $('#lotWeapons') ? $('#lotWeapons').classList.contains('hidden') : null },
+        bar: { shown: $('#lotBar') ? $('#lotBar').classList.contains('show') : false, title: ($('#lotBarTitle') || {}).textContent || '', stat: ($('#lotBarStat') || {}).textContent || '' },
+        mapDef: { id: world && world.def ? world.def.id : null, bounds: world ? world.def.bounds : null, colliders: world ? world.colliders.length : 0, meshes: world ? world.group.children.length : 0 },
+        errors: window.__fpsErrors.slice()
+      };
+    },
+    pads() { return lobbyPads.filter((p) => p.kind === 'lot').map((p) => ({ id: p.id, lotKind: p.lotKind, x: p.x, z: p.z, r: p.r, name: p.name, hasSign: !!p.sign, locked: !!p.locked, lockReason: p.lockReason || null, lockMsg: p.lockMsg || '' })); },
+    gate(kind) { return lotGate(kind); },
+    publicMinLevel() { return LOT_PUBLIC_MIN_LEVEL; },
+    hintText() { const h = $('#lobbyHint'); return h ? { text: h.textContent, shown: h.classList.contains('show'), hot: h.classList.contains('hot') } : null; },
+    stepPad(kind) {
+      const pad = lobbyPads.find((p) => p.kind === 'lot' && p.lotKind === kind);
+      if (!pad) return null;
+      if (G.phase !== 'lobby') { try { enterLobby(); } catch (e) {} }
+      lobbyZone = null;
+      lobbyPlayer.pos.set(pad.x, 0, pad.z); lobbyPlayer.pos.y = getGroundHeightAt(pad.x, pad.z, 2); lobbyPlayer.vy = 0; lobbyPlayer.grounded = true;
+      updateLobbyAnim(1 / 60, now());   /* 한 프레임 진행 — 실제 게임에서는 rAF 루프가 매 프레임 호출한다 */
+      return { kind, entered: LOT.active, zone: LOT.active ? null : (lobbyZone ? lobbyZone.id : null), x: +lobbyPlayer.pos.x.toFixed(2), z: +lobbyPlayer.pos.z.toFixed(2) };
+    },
+    modes(open) { return lotOpenModes(open === undefined ? true : open); },
+    selectMode(mode) { return lotSelectMode(mode); },
+    setDiff(d) { return lotSetDiff(d); },
+    weapons(open) { return lotOpenWeapons(open === undefined ? true : open); },
+    pickWeapon(id) { return lotPickWeapon(id); },
+    weaponList() { return lotWeaponList().map((w) => w.id); },
+    hitDummy(idx, dmg, head) {
+      const d = LOT.dummies[idx]; if (!d) return null;
+      hitLotDummy(d, dmg === undefined ? 30 : dmg, null, !!head, null);
+      return { hp: Math.round(d.hp), alive: d.alive, respawnT: +d.respawnT.toFixed(2), shake: +d.shake.toFixed(2) };
+    },
+    shootAt(x, y, z) {
+      const eye = playerEye();
+      const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
+      G.player.yaw = Math.atan2(-dx, -dz);
+      G.player.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      try { camera.rotation.set(G.player.pitch, G.player.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } catch (e) {}
+      G.nextShot = 0; G.reloading = false; G.ammoSet = false;
+      fireOnce(G.weapon);
+      return { shots: G.shots, hits: G.hits, ammo: G.ammo };
+    },
+    setBotPos(x, z) { const bot = G.duel ? G.duel.fighters.find((f) => f.isBot) : null; if (!bot) return null; bot.pos.set(x, 0, z); if (bot.model) bot.model.position.copy(bot.pos); return { x: bot.pos.x, z: bot.pos.z }; },
+    hurtMe(n) { if (!LOT.active || LOT.kind !== 'public') return null; lotDamagePlayer(Math.max(1, Math.round(n || 10)), null, ''); return { hp: Math.round(G.player.hp), alive: LOT.alive, deaths: LOT.deaths }; },
+    forceRespawn() { if (LOT.active && !LOT.alive) { LOT.respawnT = 0; } return { alive: LOT.alive, respawnT: LOT.respawnT }; },
+    dummies() { return LOT.dummies.map((d) => ({ idx: d.idx, x: +d.pos.x.toFixed(2), z: +d.pos.z.toFixed(2), hp: Math.round(d.hp), alive: d.alive })); },
+    botHit(n) { const bot = G.duel ? G.duel.fighters.find((f) => f.isBot) : null; if (!bot || !bot.alive) return null; damageFighter(bot, n || 25, false, localFighter()); return { hp: Math.round(bot.hp), alive: bot.alive, kills: localFighter() ? localFighter().kills : 0 }; },
+    pickScene(nx, ny) {
+      try {
+        const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        const hits = rc.intersectObjects(scene.children, true);
+        return hits.slice(0, 6).map((h) => {
+          const o = h.object; let path = [], q = o;
+          while (q && path.length < 4) { path.push(q.type + (q.name ? '[' + q.name + ']' : '') + (q.geometry ? ':' + q.geometry.type : '')); q = q.parent; }
+          return { d: +h.distance.toFixed(2), path: path.join(' < '), mat: o.material && o.material.type };
+        });
+      } catch (e) { return String(e); }
+    },
+    project(x, y, z) {
+      try {
+        const v = new THREE.Vector3(x, y, z).project(camera);
+        return { ndc: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)], inFront: v.z < 1, onScreen: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1,
+          px: Math.round((v.x * 0.5 + 0.5) * canvas.clientWidth), py: Math.round((-v.y * 0.5 + 0.5) * canvas.clientHeight) };
+      } catch (e) { return String(e); }
+    },
+    teleport(x, z) { lotPlacePlayerAt(x, z, false); return { x: +G.player.pos.x.toFixed(2), z: +G.player.pos.z.toFixed(2), yaw: +G.player.yaw.toFixed(2) }; },
+    face(x, z) { const eye = playerEye(); G.player.yaw = Math.atan2(-(x - eye.x), -(z - eye.z)); G.player.pitch = 0; return { yaw: +G.player.yaw.toFixed(2) }; },
+    reload() { G.reloading = false; G.ammoSet = false; startReload(); return { reloading: !!G.reloading, ammo: G.ammo }; },
+    hurtByBot(n) {
+      const D = G.duel; if (!D || !D.practice) return null;
+      const me = localFighter(); const bot = D.fighters.find((f) => f.isBot);
+      if (!me || !bot) return null;
+      me.invuln = 0; G.invuln = 0; me.alive = true;
+      damageFighter(me, Math.max(1, Math.round(n || 20)), false, bot);
+      return { hp: Math.round(G.player.hp), maxHp: G.player.maxHp, alive: LOT.alive, respawnT: +LOT.respawnT.toFixed(2), deaths: me.deaths, localDown: !!G.localDown };
+    },
+    damagePlayer(n) { if (G.phase !== 'playing') return null; G.invuln = 0; LOT.invuln = 0; damagePlayer(Math.max(1, Math.round(n || 20)), null); return { hp: Math.round(G.player.hp), alive: LOT.alive, deaths: LOT.deaths, localDown: !!G.localDown, respawnT: +LOT.respawnT.toFixed(2) }; },
+    rewardProbe() {
+      const before = currentAccount() ? JSON.parse(JSON.stringify(currentAccount())) : null;
+      let xp = null, money = null, q = null, dq = null;
+      try { xp = addXP(25); } catch (e) {}
+      try { money = addMoney(50); } catch (e) {}
+      try { q = questBump('matches', 1); } catch (e) {}
+      try { dq = questOnDuelEnd(true); } catch (e) {}
+      const after = currentAccount() ? JSON.parse(JSON.stringify(currentAccount())) : null;
+      return { xpReturn: xp, moneyReturn: money, qReturn: q, same: JSON.stringify(before) === JSON.stringify(after), lotActive: LOT.active };
+    },
+    accSnap() { const a = currentAccount(); return a ? JSON.parse(JSON.stringify(a)) : null; },
+    sceneDebug() {
+      return { kids: scene.children.length, worldMap: world && world.def ? world.def.id : null,
+        bounds: world ? { x: world.def.bounds.x, z: world.def.bounds.z } : null, colliders: world ? world.colliders.length : 0 };
+    }
+  },
   v749: {
     upTouch() {
       const g = document.getElementById('upGun'), h = document.getElementById('upHp');

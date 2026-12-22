@@ -231,3 +231,20 @@ fps-server/
 - 응답에는 비밀번호 해시·salt·토큰이 절대 들어가지 않습니다.
 - 인증 없음 `401 admin_auth_required`, 틀린 키 `403 bad_admin_key`, 틀린 토큰 `403 bad_token`.
 - 테스트: `node --test test/admin.test.mjs`
+
+## 13. 빈 공터 공용 FFA (v7.50 / server 1.8.0) — `PracticeRoom` Durable Object
+
+Space FPS v7.50 의 **공용 빈 공터** 전용 서버입니다. 대기실(`GAME_ROOM`/`GameRoom` → `LOBBY`)과는 **다른 Durable Object 클래스(`PRACTICE_ROOM` → `PracticeRoom`)** 이고 네임스페이스도 분리(`idFromName('PRACTICE:' + 방)`)되어 있어, 공용 공터에 사람이 몰려도 대기실 인스턴스에는 부하가 가지 않습니다. 게임에서 `공용 공터` 발판을 밟으면 대기실 WebSocket(`/ws?room=LOBBY…`)은 끊고 이 엔드포인트로만 붙습니다.
+
+| 경로 | 메서드 | 설명 |
+|---|---|---|
+| `/practice/ws?room=PUBLIC&nick=NAME&level=LV` | `GET` (Upgrade: websocket) | 공용 공터 FFA WebSocket (`PracticeRoom`) — 기본 방 `PUBLIC`, 상한 `MAX_PRACTICE`(24) |
+| `/practice/status` (`?room=PUBLIC`) | `GET` | 접속자 수·세션 킬/데스·`minLevel` (`kind: 'practice'`) |
+| `/practice/rooms/:code` | `GET` | 방 코드로 조회 (대기실 `/rooms/:code` 와 같은 모양) |
+
+- **입장 조건 1차 방어**: `level` 쿼리가 없거나 `PRACTICE_MIN_LEVEL`(기본 15) 미만이면 업그레이드 전에 `403 { error: 'level_locked', minLevel, level }` 로 거절합니다. 어드민 계정 `우선김부터먹어` 는 레벨과 무관하게 통과합니다. (계정 저장소 `AccountStore` 의 레벨 구조는 건드리지 않았고, 서버는 전달받은 값만 검사하는 1차 방어입니다 — 최종 판정은 클라이언트 `LotGate` 가 합니다. 튜토리얼 완료 여부는 서버가 알 수 없어 클라이언트에서만 막습니다.)
+- **하는 일**: `st`(위치·시선·체력·무기·복장) · `sh`(사격) · `hit`(피격) · `dead`(사망) · `rs`(리스폰) · `chat`/`emote` 를 중계합니다. 보낸 사람 `id` 는 서버가 다시 찍고(사칭 불가), 숫자는 `scrubNumbers` 로 정리하며, `hit` 은 `by` 를 서버가 고정합니다.
+- **세션 킬/데스**: `dead` 보고 때 서버가 소켓 attachment 의 `deaths` 와 킬러의 `kills` 를 올려 `roster` 로 알립니다. **저장소(SQLite)에는 아무것도 쓰지 않습니다** — 보상·리더보드·미션·순위표와는 전혀 연결되지 않습니다(전부 0). 방을 나가거나 잠들면 카운터도 사라집니다.
+- **가벼움**: 웨이브·라운드·방장·매치 시작·준비 상태가 없고, WebSocket Hibernation(`ctx.acceptWebSocket`)을 씁니다. 요율 제한은 대기실과 같은 `RATE_WINDOW_MS`/`RATE_MESSAGES_MAX` 입니다.
+- `wrangler.jsonc`: `PRACTICE_ROOM` 바인딩 + `"v5": { "new_sqlite_classes": ["PracticeRoom"] }` 마이그레이션 + `vars.MAX_PRACTICE`·`PRACTICE_MIN_LEVEL`. 이미 배포된 워커는 `main` 푸시로 그대로 자동 배포됩니다.
+- 테스트: `node --test test/practice.test.mjs test/worker.test.mjs` (PracticeRoom 단위 21개 + `/practice/*` 라우팅)

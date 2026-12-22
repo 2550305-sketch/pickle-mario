@@ -41,11 +41,13 @@ test('GET /health 는 ok/service 를 CORS 헤더와 함께 준다', async () => 
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'pickle-fps-server');
-  assert.equal(body.version, '1.7.0');
+  assert.equal(body.version, '1.8.0');
   assert.equal(typeof body.time, 'string');
   assert.equal(body.endpoints.ws, '/ws?room=CODE&nick=NAME');
   assert.equal(body.endpoints.community, '/community?board=qna|guide|free|all');
   assert.equal(body.endpoints.leaderboard, '/leaderboard?board=story|level|kills|train&page=1&limit=20&nick=NAME');
+  assert.equal(body.endpoints.practiceWs, '/practice/ws?room=PUBLIC&nick=NAME');
+  assert.equal(body.endpoints.practiceStatus, '/practice/status');
 });
 
 test('OPTIONS 는 204 + CORS 로 끝난다', async () => {
@@ -344,4 +346,71 @@ test('COMMUNITY 바인딩이 없으면 503 community_unavailable', async () => {
   const res = await worker.fetch(new Request('https://fps.example.workers.dev/community'), { MAX_PLAYERS: '8' }, ctx);
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'community_unavailable');
+});
+
+
+/* ---------------- /practice 라우팅 (v1.8.0 빈 공터 공용 FFA) ---------------- */
+function makePracticeEnv() {
+  const calls = [];
+  const env = {
+    MAX_PLAYERS: '8',
+    MAX_PRACTICE: '24',
+    PRACTICE_ROOM: {
+      idFromName(name) { calls.push({ kind: 'id', name }); return 'do:' + name; },
+      get(id) {
+        return {
+          async fetch(request) {
+            const req = typeof request === 'string' ? new Request(request) : request;
+            calls.push({ kind: 'fetch', id, url: req.url, upgrade: req.headers.get('upgrade') });
+            return new Response(JSON.stringify({ ok: true, routed: true, id }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            });
+          }
+        };
+      }
+    }
+  };
+  return { env, calls };
+}
+
+test('/practice/ws 는 PRACTICE_ROOM Durable Object 로 넘긴다 (LOBBY/ GAME_ROOM 이 아니다)', async () => {
+  const { env, calls } = makePracticeEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/practice/ws?room=PUBLIC&nick=선우', {
+    headers: { Upgrade: 'websocket' }
+  }), env, ctx);
+  assert.equal(res.status, 200);
+  assert.deepEqual(calls.filter((c) => c.kind === 'id').map((c) => c.name), ['PRACTICE:PUBLIC']);
+  const f = calls.find((c) => c.kind === 'fetch');
+  assert.equal(f.id, 'do:PRACTICE:PUBLIC');
+  assert.equal(f.upgrade, 'websocket');
+  assert.match(f.url, /\/practice\/ws\?room=PUBLIC&nick=/);
+});
+
+test('/practice/ws 방 코드는 정리되고 기본값은 PUBLIC', async () => {
+  const { env, calls } = makePracticeEnv();
+  await worker.fetch(new Request('https://fps.example.workers.dev/practice/ws', { headers: { Upgrade: 'websocket' } }), env, ctx);
+  await worker.fetch(new Request('https://fps.example.workers.dev/practice/ws?room=ab-12%23x', { headers: { Upgrade: 'websocket' } }), env, ctx);
+  assert.deepEqual(calls.filter((c) => c.kind === 'id').map((c) => c.name), ['PRACTICE:PUBLIC', 'PRACTICE:AB12X']);
+});
+
+test('/practice/status 와 /practice/rooms/:code 는 /status 로 물어본다', async () => {
+  const { env, calls } = makePracticeEnv();
+  const res = await worker.fetch(new Request('https://fps.example.workers.dev/practice/status'), env, ctx);
+  assert.equal(res.status, 200);
+  assert.equal(calls.filter((c) => c.kind === 'id')[0].name, 'PRACTICE:PUBLIC');
+  assert.match(calls.filter((c) => c.kind === 'fetch')[0].url, /\/status\?room=PUBLIC$/);
+
+  await worker.fetch(new Request('https://fps.example.workers.dev/practice/rooms/lot7'), env, ctx);
+  assert.equal(calls.filter((c) => c.kind === 'id')[1].name, 'PRACTICE:LOT7');
+  assert.match(calls.filter((c) => c.kind === 'fetch')[1].url, /\/status\?room=LOT7$/);
+});
+
+test('/practice 경로에 POST 는 405, PRACTICE_ROOM 바인딩이 없으면 503', async () => {
+  const { env } = makePracticeEnv();
+  const post = await worker.fetch(new Request('https://fps.example.workers.dev/practice/status', { method: 'POST' }), env, ctx);
+  assert.equal(post.status, 405);
+  const missing = await worker.fetch(new Request('https://fps.example.workers.dev/practice/ws', { headers: { Upgrade: 'websocket' } }), { MAX_PLAYERS: '8' }, ctx);
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).error, 'practice_unavailable');
 });

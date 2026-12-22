@@ -186,3 +186,17 @@ NET.role = 'guest'; NET.myId = guest.id; NET.code = guest.room; NET.roster = gue
 - 방장이 나가면 남은 사람 중 **먼저 들어온 사람**이 방장이 되고, `host` 메시지가 갑니다.
 - 친구가 아무도 없을 때 `start` 를 보내면 방장 화면에서만 매치가 시작됩니다(서버는 중계만 하므로 막지 않음).
 - 연결이 잠깐 끊겨도 서버는 그 사람을 바로 빼고 `leave` 를 알립니다. 재접속은 새 참가로 처리합니다.
+
+---
+
+## 8. 공용 빈 공터 FFA — `PracticeRoom` (`/practice/ws`, server 1.8.0)
+
+대기실(`GameRoom`)과 **별도 Durable Object** 입니다. 메시지는 대기실보다 단순합니다.
+
+- 접속: `wss://<worker>/practice/ws?room=PUBLIC&nick=NAME&level=LV` (방 기본값 `PUBLIC`, 정원 `MAX_PRACTICE` 기본 24)
+  - `level` 이 `PRACTICE_MIN_LEVEL`(기본 15) 미만이면 `403 { ok:false, error:'level_locked', minLevel, level }` (어드민 `우선김부터먹어` 는 예외)
+- 서버 → 클라이언트: `welcome { id, code, roster, server, version, max }`(접속 직후·`hello` 에 답), `join/leave/roster { id, name, roster }`, `st`, `sh`, `hit`, `dead`, `rs`, `chat/emote`, `pong`, `bye`, `error`
+  - `roster`: `[{ id, name, kills, deaths, alive }]` — 세션 카운터(저장 안 함)
+- 클라이언트 → 서버: `hello {name}`, `ping {ts}`, `leave`, `st/state { x,y,z,yaw,pitch,hp,alive,w,hat,top,bottom,m,j }`, `sh/shoot { x,y,z,dx,dy,dz,w }`, `hit { target,dmg,head }`, `dead { byId,byName }`, `rs/respawn { x,z }`, `chat/emote { text }`
+  - 서버가 `id`(보낸 사람)·`by`(총 쏜 사람)를 다시 찍습니다. `dead` 는 본인 사망 보고이고, 서버가 `deaths+1` 과 킬러 `kills+1` 을 세어 `{ t:'dead', id, name, byId, byName, deaths, kills, roster }` 로 모두에게 보냅니다. 같은 사망의 중복 보고는 무시합니다. `rs` 를 받으면 그 사람은 다시 `alive:true` 입니다.
+- HTTP: `GET /practice/status` · `GET /practice/rooms/:code` → `{ ok, service, version, kind:'practice', room, count, max, minLevel, players }`
