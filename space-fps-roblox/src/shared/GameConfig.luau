@@ -231,7 +231,7 @@ GameConfig.ZONES = {
         pvp = true,                                 -- 실시간 다인 FFA (index.html:41905)
         -- 입장 조건: LOT_PUBLIC_MIN_LEVEL = 15, 어드민 통과 (index.html:41925 · 41964)
         minLevel = 15,
-        minLevelEnforced = false,                   -- MVP에는 레벨·계정 저장이 없어 입장 제한은 아직 적용하지 않는다(값은 보존)
+        minLevelEnforced = true,                    -- v7.52 전체 이식: 프로필 레벨로 실제 적용 (MapBuilder·ModeService · 어드민 면제)
         rewards = { coins = 0, xp = 0, shards = 0, trophies = 0, leaderboard = 0, story = 0, missions = 0, rangeRecord = 0 },
     },
     PrivateLot = {
@@ -291,6 +291,32 @@ GameConfig.PADS = {
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromLot" },
     { id = "private-lobby", zone = "PrivateLot", x = 140, z = 77, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromLot" },
+
+    -- ══ v7.52 전체 이식 추가분 — 대기실 메인 홀의 플레이 모드 발판 6개 (서쪽 벽 앞 x=-12.0) ══════
+    --    밟으면 ModeService 가 해당 모드의 아레나로 보낸다 (RequestMode 속성 → ModeService)
+    { id = "lobby-range", zone = "Lobby", x = -12.0, z = -5.5, r = 1.42, color = Color3.fromRGB(56, 232, 255),
+      title = "사격장", sub = "60초 · 과녁 10개 · 난이도", panel = nil, mode = "range" },
+    { id = "lobby-battle", zone = "Lobby", x = -12.0, z = -2.4, r = 1.42, color = Color3.fromRGB(255, 90, 61),
+      title = "배틀", sub = "웨이브 생존 · 5웨이브마다 보스", mode = "battle" },
+    { id = "lobby-duel", zone = "Lobby", x = -12.0, z = 0.7, r = 1.42, color = Color3.fromRGB(157, 123, 255),
+      title = "AI 대전", sub = "1대1 / 2대2 · 먼저 10킬", mode = "bot_duel" },
+    { id = "lobby-survival", zone = "Lobby", x = -12.0, z = 3.8, r = 1.42, color = Color3.fromRGB(255, 209, 102),
+      title = "솔로 서바이벌", sub = "무한 웨이브 · 목숨 3", mode = "survival_solo" },
+    { id = "lobby-multi", zone = "Lobby", x = -12.0, z = 6.9, r = 1.42, color = Color3.fromRGB(77, 255, 158),
+      title = "다인 서바이벌", sub = "무한 웨이브 · AI 동료 2명", mode = "survival_multi" },
+    { id = "lobby-story", zone = "Lobby", x = -12.0, z = 10.0, r = 1.42, color = Color3.fromRGB(255, 45, 85),
+      title = "스토리", sub = "4부작 125스테이지 · Lv.10", panel = "story" },
+
+    -- ══ v7.52 전체 이식 추가분 — 대기실 북쪽 벽 앞 부스 발판 4개 (z=-10.5) ══════════════════════
+    --    밟으면 UIController 가 해당 패널을 연다 (RequestPanel 속성 → UIController)
+    { id = "booth-shop", zone = "Lobby", x = -7.2, z = -10.5, r = 1.42, color = Color3.fromRGB(255, 207, 92),
+      title = "무기 상점", sub = "총 26종 구매 · 장착", panel = "shop" },
+    { id = "booth-wardrobe", zone = "Lobby", x = -3.6, z = -10.5, r = 1.42, color = Color3.fromRGB(56, 232, 255),
+      title = "옷장", sub = "의상 73벌 구매 · 장착", panel = "wardrobe" },
+    { id = "booth-missions", zone = "Lobby", x = 0.0, z = -10.5, r = 1.42, color = Color3.fromRGB(77, 255, 158),
+      title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2", panel = "missions" },
+    { id = "booth-leaderboard", zone = "Lobby", x = 3.4, z = -10.5, r = 1.42, color = Color3.fromRGB(255, 138, 61),
+      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "modes" },
 }
 
 -- 발판에 닿은 뒤 다시 밟히지 않도록 잠그는 시간(초) — [MVP 값]
@@ -326,6 +352,9 @@ GameConfig.TAGS = {
     Dummy = "SFP_Dummy",                -- 회색 인형·연습장 더미의 Head/Body 파트
     Target = "SFP_Target",              -- 연습장 깨지는 과녁 플레이트 파트
     ZoneFloor = "SFP_ZoneFloor",
+    Monster = "SFP_Monster",            -- ModeService 몬스터(스카우트·스토커·스피터·디토네이터·거너·드론·브루트·보스)의 Body/Head 파트
+    Bot = "SFP_Bot",                    -- AI 대전 봇의 Body/Head 파트
+    Ally = "SFP_Ally",                  -- 다인 서바이벌 AI 동료의 Body/Head 파트
 }
 GameConfig.ATTRS = {
     Built = "Built",                    -- SFWorld: 맵 생성 완료 표시
@@ -352,6 +381,17 @@ GameConfig.ATTRS = {
     Kills = "Kills",
     Deaths = "Deaths",
     PadCooldownUntil = "PadCooldownUntil",
+    -- v7.52 전체 이식 추가분
+    RequestMode = "RequestMode",        -- 대기실 모드 발판을 밟으면 모드 id (ModeService 가 읽고 지운다)
+    RequestPanel = "RequestPanel",      -- 상점·옷장·미션보드·순위표 부스 발판을 밟으면 패널 id (UIController 가 읽고 지운다)
+    RequestNonce = "RequestNonce",      -- 같은 발판을 다시 밟아도 반응하도록 올라가는 번호
+    InMode = "InMode",                  -- ModeService: 지금 전투 아레나 안에 있는지
+    ModeId = "ModeId",                  -- ModeService: 현재 플레이 모드 id (battle·bot_duel·survival_solo·survival_multi·story·range)
+    ArenaId = "ArenaId",                -- 현재 서 있는 아레나 id (neon… · story_<행성 id>)
+    Coins = "Coins",
+    Level = "Level",
+    Xp = "Xp",
+    XpNeed = "XpNeed",
 }
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -360,5 +400,55 @@ GameConfig.ATTRS = {
 --     (MVP에는 저장 자체가 없지만, 규칙을 값으로 남겨 다음 단계의 DataStore 코드가 이 표를 따른다)
 -- ════════════════════════════════════════════════════════════════════════════
 GameConfig.LOT_NO_REWARDS = true
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  8. 레벨 · 경험치 · 코인 (v7.3 · v7.33 — index.html:8500~8536)
+--     처치 +15 · 웨이브 클리어 +25 · 매치 완주 +30 · 승리 +80
+--     필요 XP = 80 + (레벨-1)*40 · 레벨업 보너스 코인 = coinGain(레벨*50)
+--     게임에서 버는 코인은 모두 50% (COIN_RATE 0.5) — 상점 가격·보유 코인은 그대로
+-- ════════════════════════════════════════════════════════════════════════════
+GameConfig.PROGRESSION = {
+    XP_KILL = 15,
+    XP_WAVE = 25,
+    XP_MATCH = 30,
+    XP_WIN = 80,
+    COIN_RATE = 0.5,
+    START_LEVEL = 1,
+    START_COINS = 0,
+}
+
+function GameConfig.xpNeedFor(level)
+    level = math.max(1, math.floor((level or 1) + 0.5))
+    return 80 + (level - 1) * 40
+end
+
+-- 원본 coinGain (index.html:8504): Math.max(0, Math.round(n * COIN_RATE))
+function GameConfig.coinGain(n)
+    return math.max(0, math.floor((tonumber(n) or 0) * GameConfig.PROGRESSION.COIN_RATE + 0.5))
+end
+
+-- 레벨업 보너스 코인 = coinGain(레벨 * 50) (index.html:8529)
+function GameConfig.levelUpBonus(newLevel)
+    return GameConfig.coinGain(newLevel * 50)
+end
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  9. 인게임 에너지 업그레이드 (index.html:38116~38164)
+--     단가 = 50 + ⌊유저 레벨/25⌋×25  (Lv1~24 50₵ · 25~49 75₵ · 50~74 100₵ …) — 총·체력 공통
+--     총 업그레이드: 피해 ×(1 + 0.18 × gunLv) · 체력 업그레이드: 최대 HP +30, 현재 HP +45(최대까지)
+--     Modes.upgradeCost(level) 와 같은 식이다 (검증 스크립트가 둘이 같은지 확인)
+-- ════════════════════════════════════════════════════════════════════════════
+GameConfig.UPGRADE = {
+    BASE_COST = 50,
+    LV_STEP = 25,
+    STEP_COST = 25,
+    GUN_DMG_PER_LV = 0.18,
+    HP_ADD = 30,
+    HP_HEAL = 45,
+}
+
+function GameConfig.upgradeCost(level)
+    return 50 + math.floor((level or 1) / 25) * 25
+end
 
 return GameConfig

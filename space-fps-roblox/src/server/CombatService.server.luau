@@ -28,7 +28,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local Modes = require(Shared:WaitForChild("Modes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 
 local S = GameConfig.STUD_PER_METER
 local COMBAT = GameConfig.COMBAT
@@ -49,6 +51,10 @@ local evHitConfirm = remoteFolder:WaitForChild(Remotes.HitConfirm)
 local evKillFeed = remoteFolder:WaitForChild(Remotes.KillFeed)
 local evDamageTaken = remoteFolder:WaitForChild(Remotes.DamageTaken)
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
+
+-- ── 다른 서비스 (DataService · EconomyService · ModeService) ──────────────────
+local Data = Kernel.waitFor("Data")
+local Economy = Kernel.waitFor("Economy")
 
 -- ── MapBuilder 가 만든 월드·인형·과녁 등록 ───────────────────────────────────
 local world = Workspace:WaitForChild(GameConfig.FOLDER_NAME, 30)
@@ -74,6 +80,31 @@ end
 
 local function isShootingZone(zoneId)
     return zoneId == "Training" or zoneId == "PublicLot" or zoneId == "PrivateLot"
+end
+
+-- v7.52 전체 이식: 모드 아레나(ModeService 세션) 안에서도 사격 가능 (InMode 속성)
+local function canShoot(player)
+    return isShootingZone(currentZone(player)) or player:GetAttribute(ATTRS.InMode) == true
+end
+
+-- 스토리 4 클리어 비밀 무기 해금 여부 (프로필) — 개발 플래그로도 열 수 있다
+local function storyUnlockedFor(player)
+    if GameConfig.DEV_UNLOCK_STORY_WEAPON then return true end
+    local profile = Data.get(player)
+    if not profile then return false end
+    return (profile.story and profile.story.secretWeapon == true) or (profile.ownedWeapons and profile.ownedWeapons[Weapons.STORY_ID] == true)
+end
+
+-- 이 플레이어가 지금 장착할 수 있는 무기인가 (어드민 전용·스토리 전용·구매한 무기)
+local function canEquipWeapon(player, st, weaponId)
+    local def = Weapons.get(weaponId)
+    if not def then return false, "unknown" end
+    local ok, reason = Weapons.canUse(def, st.isAdmin, storyUnlockedFor(player))
+    if not ok then return false, reason end
+    if def.adminOnly or def.storyOnly then return true, nil end
+    local profile = Data.get(player)
+    if profile and profile.ownedWeapons and profile.ownedWeapons[weaponId] then return true, nil end
+    return false, "not_owned"
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -230,14 +261,37 @@ local function newState(player)
         maxHp = PLAYER_CFG.MAX_HP + (admin and GameConfig.ADMIN.HP_BONUS or 0),
         isAdmin = admin,
         spawnIndex = 0,
+        -- v7.52 전체 이식 추가분
+        armorBonus = admin and GameConfig.ADMIN.HP_BONUS or 0, -- 어드민 갑옷(adm_chest) 장착 시 +120 (OutfitApplier 가 갱신)
+        gunLv = 0,                                              -- 인게임 총 업그레이드 (판마다 0)
+        hpLv = 0,                                               -- 인게임 체력 업그레이드 (판마다 0)
+        wlv = {},                                               -- 총 훈련 레벨 (프로필)
     }
     local def = Weapons.get(st.weaponId)
     st.ammo = def and def.mag or 0
     return st
 end
 
+-- 유효 무기 정의: 총 훈련 레벨(wlv, Weapons.trained) × 인게임 업그레이드 gunLv(피해 +18%/Lv)
+local function effDef(st)
+    local base = Weapons.get(st.weaponId)
+    if not base then return nil end
+    local lv = (st.wlv and st.wlv[st.weaponId]) or 0
+    local d = Weapons.trained(base, lv)
+    if (st.gunLv or 0) > 0 then
+        d = table.clone(d)
+        d.dmg = d.dmg * (1 + GameConfig.UPGRADE.GUN_DMG_PER_LV * st.gunLv)
+    end
+    return d
+end
+
+-- 최대 HP = 120 + 어드민 흉갑 보너스(OutfitApplier→setArmorBonus) + 체력 업그레이드 ×30
+local function computeMaxHp(st)
+    return PLAYER_CFG.MAX_HP + (st.armorBonus or 0) + (st.hpLv or 0) * GameConfig.UPGRADE.HP_ADD
+end
+
 local function pushWeaponAttributes(player, st)
-    local def = Weapons.get(st.weaponId)
+    local def = effDef(st)
     player:SetAttribute(ATTRS.WeaponId, st.weaponId)
     player:SetAttribute(ATTRS.Ammo, st.ammo)
     player:SetAttribute(ATTRS.MagSize, def and def.mag or 0)
@@ -289,8 +343,8 @@ local function onCharacterAdded(player, character)
     local root = character:WaitForChild("HumanoidRootPart", 10)
     if not (humanoid and root) then return end
 
-    -- 체력: 120 + (어드민이면 +120) — 어드민 갑옷 최대 HP 보너스 (index.html:8487)
-    st.maxHp = PLAYER_CFG.MAX_HP + (st.isAdmin and GameConfig.ADMIN.HP_BONUS or 0)
+    -- 체력: 120 + 어드민 흉갑 보너스(+120) + 체력 업그레이드 ×30 (index.html:8487)
+    st.maxHp = computeMaxHp(st)
     humanoid.MaxHealth = st.maxHp
     humanoid.Health = st.maxHp
     player:SetAttribute(ATTRS.Hp, st.maxHp)
@@ -300,11 +354,11 @@ local function onCharacterAdded(player, character)
     applySpeed(player)
 
     -- 무기: 장착한 무기는 유지, 잠긴 무기면 기본 무기로 되돌린다
-    local def = Weapons.get(st.weaponId)
-    if not Weapons.canUse(def, st.isAdmin, GameConfig.DEV_UNLOCK_STORY_WEAPON) then
+    local okEq = canEquipWeapon(player, st, st.weaponId)
+    if not okEq then
         st.weaponId = PLAYER_CFG.DEFAULT_WEAPON
-        def = Weapons.get(st.weaponId)
     end
+    local def = effDef(st)
     st.ammo = def.mag
     st.reloading = false
     st.burstLeft = 0
@@ -323,8 +377,13 @@ local function onCharacterAdded(player, character)
     end)
 
     -- 구역 스폰으로 이동 (처치/리스폰 뒤에도 있던 구역에 그대로)
+    --  단, 모드 아레나(ModeService 세션)에서는 ModeService 가 아레나 스폰으로 옮기므로 건드리지 않는다
+    if player:GetAttribute(ATTRS.InMode) == true then
+        return
+    end
     task.defer(function()
         if player.Character ~= character then return end
+        if player:GetAttribute(ATTRS.InMode) == true then return end
         local sp
         if spawnZone == "PublicLot" then
             st.spawnIndex += 1
@@ -340,6 +399,16 @@ end
 local function setupPlayer(player)
     local st = newState(player)
     states[player] = st
+    -- 프로필의 장착 무기·총 훈련 레벨 (로그인 없음 — UserId 프로필)
+    local profile = Data.get(player)
+    if profile then
+        st.wlv = profile.wlv or {}
+        local wid = profile.weaponId or PLAYER_CFG.DEFAULT_WEAPON
+        if canEquipWeapon(player, st, wid) then
+            st.weaponId = wid
+        end
+        st.ammo = effDef(st) and effDef(st).mag or st.ammo
+    end
     player:SetAttribute(ATTRS.IsAdmin, st.isAdmin)
     player:SetAttribute(ATTRS.Kills, 0)
     player:SetAttribute(ATTRS.Deaths, 0)
@@ -442,6 +511,18 @@ local function applySplash(sender, def, _zone, point, hitKind)
             end
         end
     end
+    -- 모드 엔티티 (몬스터·보스·봇) — ModeService 위치 목록
+    local ModesSvc = Kernel.get("Modes")
+    if ModesSvc and ModesSvc.entityPositions then
+        for _, ep in ipairs(ModesSvc.entityPositions(sender)) do
+            local dx = ep.pos.X - point.X
+            local dz = ep.pos.Z - point.Z
+            local dist = math.sqrt(dx * dx + dz * dz)
+            if dist < radius then
+                ModesSvc.damageEntity(sender, ep.rec, base * (1 - dist / radius) + COMBAT.SPLASH_FLAT, false, def, ep.pos)
+            end
+        end
+    end
     -- 공용 공터 PvP
     for _, victim in ipairs(Players:GetPlayers()) do
         if victim ~= sender and states[victim] and currentZone(victim) == "PublicLot" then
@@ -467,6 +548,11 @@ local function classifyHit(part)
     if rec then return "dummy", rec end
     local tg = targetsByPart[part]
     if tg then return "target", tg end
+    local ModesSvc = Kernel.get("Modes")
+    if ModesSvc then
+        local kind, rec2 = ModesSvc.classify(part)
+        if kind then return kind, rec2 end
+    end
     local model = part:FindFirstAncestorOfClass("Model")
     if model then
         local victim = Players:GetPlayerFromCharacter(model)
@@ -551,6 +637,28 @@ local function firePellet(sender, _st, def, zone, origin, dir)
                 o = hitPos + dir * step
                 left -= result.Distance + step
             end
+        elseif kind == "monster" then
+            -- 모드 엔티티 (몬스터·보스·봇·사격장 과녁) — 피해·보상은 ModeService 가 맡는다
+            local ModesSvc = Kernel.get("Modes")
+            if ModesSvc then
+                local isHead = part.Name == "Head"
+                local killed = ModesSvc.damageEntity(sender, info, def.dmg, isHead, def, hitPos)
+                if def.projectile then
+                    projHitPoint = hitPos
+                    projHitKind = "monster"
+                    break
+                end
+                if info.kind == "target" or info.kind == "bot" then break end
+                hitCount += 1
+                if hitCount >= hitsAllowed then break end
+                table.insert(exclude, info.body)
+                table.insert(exclude, info.head)
+                local step = COMBAT.PIERCE_STEP * S
+                o = hitPos + dir * step
+                left -= result.Distance + step
+            else
+                break
+            end
         elseif kind == "player" then
             local victim = info
             if zone ~= "PublicLot" then
@@ -589,10 +697,10 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 local function beginReload(player, st)
     if st.reloading then return false, "reloading" end
-    local def = Weapons.get(st.weaponId)
+    local def = effDef(st)
     if not def then return false, "no_weapon" end
     if st.ammo >= def.mag then return false, "full" end
-    if not isShootingZone(currentZone(player)) then return false, "zone" end
+    if not canShoot(player) then return false, "zone" end
 
     st.reloading = true
     st.nextShotAt = 0
@@ -623,7 +731,7 @@ local function onFireRequest(player, payload)
     local head = character and character:FindFirstChild("Head")
     if not (character and humanoid and head) or humanoid.Health <= 0 then return end
     local zone = currentZone(player)
-    if not isShootingZone(zone) then
+    if not canShoot(player) then
         evFireResult:FireClient(player, { ok = false, action = "fire", reason = "zone" })
         return
     end
@@ -637,7 +745,7 @@ local function onFireRequest(player, payload)
     if mag < 0.5 or mag > 2 then return end
     dir = dir / mag
 
-    local def = Weapons.get(st.weaponId)
+    local def = effDef(st)
     if not def then return end
     if st.reloading then
         evFireResult:FireClient(player, { ok = false, action = "fire", reason = "reloading" })
@@ -704,26 +812,149 @@ end
 local function onEquipRequest(player, weaponId)
     local st = states[player]
     if not st or type(weaponId) ~= "string" then return end
-    local def = Weapons.get(weaponId)
-    if not def then return end
-    local allowed, reason = Weapons.canUse(def, st.isAdmin, GameConfig.DEV_UNLOCK_STORY_WEAPON)
+    if not Weapons.get(weaponId) then return end
+    local allowed, reason = canEquipWeapon(player, st, weaponId)
     if not allowed then
         evFireResult:FireClient(player, { ok = false, action = "equip", reason = reason, weaponId = weaponId })
         return
     end
     st.weaponId = weaponId
+    local def = effDef(st)
     st.ammo = def.mag
     st.reloading = false
     st.burstLeft = 0
     st.nextShotAt = 0
     player:SetAttribute(ATTRS.Reloading, false)
     pushWeaponAttributes(player, st)
+    if Economy and Economy.setEquippedWeapon then
+        Economy.setEquippedWeapon(player, weaponId) -- 장착 무기 프로필 저장 + ProfileSync
+    end
     evFireResult:FireClient(player, { ok = true, action = "equip", weaponId = weaponId, ammo = st.ammo })
 end
+
+-- 프로필이 바뀌면(훈련 레벨·무기 등) 탄창 크기 등을 다시 반영한다
+Kernel.on("profileChanged", function(player)
+    local st = states[player]
+    if not st then return end
+    local profile = Data.get(player)
+    if not profile then return end
+    st.wlv = profile.wlv or {}
+    local def = effDef(st)
+    if def and st.ammo > def.mag then st.ammo = def.mag end
+    pushWeaponAttributes(player, st)
+end)
 
 evFire.OnServerEvent:Connect(onFireRequest)
 evReload.OnServerEvent:Connect(onReloadRequest)
 evEquip.OnServerEvent:Connect(onEquipRequest)
+
+-- ────────────────────────────────────────────────────────────────────────────
+--  다른 서비스에 공개하는 API (Kernel 이름 "Combat")
+-- ────────────────────────────────────────────────────────────────────────────
+local CombatSvc = {}
+
+-- 어드민 갑옷(adm_chest) 장착 보너스 +120 — OutfitApplier 가 부른다 (index.html:8487)
+function CombatSvc.setArmorBonus(player, bonus)
+    local st = states[player]
+    if not st then return end
+    bonus = math.max(0, math.floor((bonus or 0) + 0.5))
+    if st.armorBonus == bonus then return end
+    local old = st.maxHp
+    st.armorBonus = bonus
+    st.maxHp = computeMaxHp(st)
+    local ch = player.Character
+    local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid.MaxHealth = st.maxHp
+        humanoid.Health = math.clamp(humanoid.Health + (st.maxHp - old), 1, st.maxHp)
+    end
+    player:SetAttribute(ATTRS.MaxHp, st.maxHp)
+end
+
+function CombatSvc.getMaxHp(player)
+    local st = states[player]
+    return st and st.maxHp or PLAYER_CFG.MAX_HP
+end
+
+function CombatSvc.getGunLv(player)
+    local st = states[player]
+    return st and st.gunLv or 0
+end
+
+function CombatSvc.setGunLv(player, lv)
+    local st = states[player]
+    if not st then return end
+    st.gunLv = math.max(0, math.floor(lv or 0))
+    pushWeaponAttributes(player, st)
+end
+
+function CombatSvc.getHpLv(player)
+    local st = states[player]
+    return st and st.hpLv or 0
+end
+
+-- 체력 업그레이드 Lv 설정 → 최대 HP +30×Lv (index.html:38136)
+function CombatSvc.setHpLv(player, lv)
+    local st = states[player]
+    if not st then return end
+    st.hpLv = math.max(0, math.floor(lv or 0))
+    st.maxHp = computeMaxHp(st)
+    local ch = player.Character
+    local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid.MaxHealth = st.maxHp
+    end
+    player:SetAttribute(ATTRS.MaxHp, st.maxHp)
+end
+
+-- 체력 업그레이드 즉시 회복 +45 (index.html:38137)
+function CombatSvc.addMaxHp(player, add, heal)
+    local st = states[player]
+    if not st then return end
+    local ch = player.Character
+    local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid.MaxHealth = st.maxHp
+        humanoid.Health = math.min(st.maxHp, humanoid.Health + (heal or 0))
+    end
+    player:SetAttribute(ATTRS.MaxHp, st.maxHp)
+end
+
+-- 새 판(모드 입장) 시작: 인게임 업그레이드·탄약 초기화 + 체력 회복
+function CombatSvc.resetRun(player)
+    local st = states[player]
+    if not st then return end
+    st.gunLv = 0
+    st.hpLv = 0
+    st.maxHp = computeMaxHp(st)
+    st.reloading = false
+    st.nextShotAt = 0
+    st.burstLeft = 0
+    local def = effDef(st)
+    st.ammo = def and def.mag or st.ammo
+    local ch = player.Character
+    local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid.MaxHealth = st.maxHp
+        humanoid.Health = st.maxHp
+    end
+    player:SetAttribute(ATTRS.Reloading, false)
+    player:SetAttribute(ATTRS.Hp, st.maxHp)
+    player:SetAttribute(ATTRS.MaxHp, st.maxHp)
+    pushWeaponAttributes(player, st)
+end
+
+function CombatSvc.isInvulnerable(player)
+    local st = states[player]
+    return st ~= nil and os.clock() < (st.invulnUntil or 0)
+end
+
+function CombatSvc.setInvulnerable(player, seconds)
+    local st = states[player]
+    if st then st.invulnUntil = os.clock() + (seconds or 0) end
+end
+
+Kernel.provide("Combat", CombatSvc)
 
 -- 서버 시작 로그 (출력 창에서 확인용)
 print(string.format("[CombatService] 준비 완료 — 무기 %d종 · 인형 %d개 · 과녁 %d개 · 어드민 UserId %s 등록됨",

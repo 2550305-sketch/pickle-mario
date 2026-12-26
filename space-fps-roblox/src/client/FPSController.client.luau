@@ -28,6 +28,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local Modes = require(Shared:WaitForChild("Modes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local remotes = Remotes.client()
 
@@ -50,6 +51,8 @@ end
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local isAdmin = player:GetAttribute(ATTRS.IsAdmin) == true
+local profile = nil          -- ProfileSync 사본 (코인·레벨·보유 무기·장착 의상)
+local modeState = nil        -- ModeState (현재 모드 HUD)
 
 -- ── 상태 ────────────────────────────────────────────────────────────────────
 local input = { fire = false }
@@ -889,10 +892,21 @@ local function canUseClient(def)
     if def.adminOnly and not isAdmin then
         return false, "어드민 전용"
     end
-    if def.storyOnly and not GameConfig.DEV_UNLOCK_STORY_WEAPON then
-        return false, "스토리 4 클리어 전용"
+    if def.storyOnly then
+        local unlocked = GameConfig.DEV_UNLOCK_STORY_WEAPON
+            or (profile ~= nil and ((profile.story and profile.story.secretWeapon == true)
+                or (profile.ownedWeapons and profile.ownedWeapons[def.id] == true)))
+        if not unlocked then
+            return false, "스토리 4 클리어 전용"
+        end
+        return true, nil
     end
-    return true, nil
+    if def.id == Weapons.DEFAULT_ID then return true, nil end
+    if profile == nil then return true, nil end -- 프로필 도착 전에는 서버 검증에 맡긴다
+    if profile.ownedWeapons and profile.ownedWeapons[def.id] then
+        return true, nil
+    end
+    return false, "미구매 — 상점에서 구매"
 end
 
 local function availableIds()
@@ -1195,6 +1209,12 @@ end
 local function refreshZoneSub()
     local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
     local Z = ZONES[zoneId]
+    if not Z and modeState and modeState.active then
+        -- 모드 아레나 (네온 아레나 · 스토리 행성 등) — 모드 HUD 가 상세를 보여 준다
+        zoneLabel.Text = "전투 아레나  ·  " .. tostring(modeState.mode or "")
+        zoneSub.Text = "모드 HUD 를 확인하세요 · 결과 화면의 [대기실로] 버튼 또는 메뉴에서 나가기"
+        return
+    end
     zoneLabel.Text = Z and (Z.label .. "  ·  " .. Z.enLabel) or zoneId
     if zoneId == "Lobby" then
         if touchMode then
@@ -1472,3 +1492,240 @@ updateAmmoHud()
 refreshZoneSub()
 player.CameraMode = Enum.CameraMode.LockFirstPerson
 RunService:BindToRenderStep("SF_ViewModel", Enum.RenderPriority.Camera.Value + 1, onRender)
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  v7.52 전체 이식 추가분 — 프로필 칩(코인·레벨·XP) · 모드별 HUD · 배너/결과창
+--  (ProfileSync · ModeState · ModeEvent 를 받아 그린다. 상점·스토리 선택 등은 UIController)
+-- ════════════════════════════════════════════════════════════════════════════
+local profileChip = makeLabel(screenGui, "ProfileChip", "", {
+    size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(430, 22),
+    pos = UDim2.new(1, -446, 0, 12), xAlign = Enum.TextXAlignment.Right, color = Color3.fromRGB(255, 224, 150),
+})
+
+local modeHud = Instance.new("Frame")
+modeHud.Name = "ModeHud"
+modeHud.AnchorPoint = Vector2.new(0.5, 0)
+modeHud.Position = UDim2.new(0.5, 0, 0, 44)
+modeHud.Size = UDim2.fromOffset(420, 74)
+modeHud.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
+modeHud.BackgroundTransparency = 0.35
+modeHud.BorderSizePixel = 0
+modeHud.Visible = false
+modeHud.ZIndex = 4
+modeHud.Parent = screenGui
+local modeHudCorner = Instance.new("UICorner")
+modeHudCorner.CornerRadius = UDim.new(0, 10)
+modeHudCorner.Parent = modeHud
+local modeTitle = makeLabel(modeHud, "ModeTitle", "", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -16, 0, 22), pos = UDim2.fromOffset(10, 4), zindex = 5 })
+local modeSub = makeLabel(modeHud, "ModeSub", "", { size = 14, font = Enum.Font.GothamBold, sz = UDim2.new(1, -16, 0, 20), pos = UDim2.fromOffset(10, 26), color = Color3.fromRGB(170, 215, 240), zindex = 5 })
+local bossBarBg = Instance.new("Frame")
+bossBarBg.Name = "BossBarBg"
+bossBarBg.Position = UDim2.fromOffset(10, 52)
+bossBarBg.Size = UDim2.new(1, -20, 0, 14)
+bossBarBg.BackgroundColor3 = Color3.fromRGB(40, 18, 24)
+bossBarBg.BorderSizePixel = 0
+bossBarBg.ZIndex = 5
+bossBarBg.Parent = modeHud
+local bossBarFill = Instance.new("Frame")
+bossBarFill.Name = "BossBarFill"
+bossBarFill.Size = UDim2.fromScale(1, 1)
+bossBarFill.BackgroundColor3 = Color3.fromRGB(255, 70, 90)
+bossBarFill.BorderSizePixel = 0
+bossBarFill.ZIndex = 6
+bossBarFill.Parent = bossBarBg
+local bossName = makeLabel(modeHud, "BossName", "", { size = 12, sz = UDim2.new(1, -20, 0, 14), pos = UDim2.fromOffset(10, 52), xAlign = Enum.TextXAlignment.Center, color = Color3.fromRGB(255, 240, 225), zindex = 7 })
+bossName.Visible = false
+
+local bannerLabel = makeLabel(screenGui, "ModeBanner", "", {
+    size = 26, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(900, 40), pos = UDim2.new(0.5, 0, 0.16, 0),
+    anchor = Vector2.new(0.5, 0.5), xAlign = Enum.TextXAlignment.Center, zindex = 6, color = Color3.fromRGB(255, 236, 190),
+})
+bannerLabel.TextTransparency = 1
+local bannerUntil = 0
+local bigLabel = makeLabel(screenGui, "ModeBig", "", {
+    size = 34, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(900, 60), pos = UDim2.new(0.5, 0, 0.28, 0),
+    anchor = Vector2.new(0.5, 0.5), xAlign = Enum.TextXAlignment.Center, zindex = 6, color = Color3.fromRGB(120, 235, 255),
+})
+bigLabel.TextTransparency = 1
+local bigUntil = 0
+
+local resultPanel = Instance.new("Frame")
+resultPanel.Name = "ResultPanel"
+resultPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+resultPanel.Position = UDim2.fromScale(0.5, 0.5)
+resultPanel.Size = UDim2.fromOffset(420, 360)
+resultPanel.BackgroundColor3 = Color3.fromRGB(8, 16, 26)
+resultPanel.BackgroundTransparency = 0.08
+resultPanel.BorderSizePixel = 0
+resultPanel.Visible = false
+resultPanel.ZIndex = 20
+resultPanel.Parent = screenGui
+local rpCorner = Instance.new("UICorner")
+rpCorner.CornerRadius = UDim.new(0, 14)
+rpCorner.Parent = resultPanel
+local rpTitle = makeLabel(resultPanel, "RpTitle", "결과", { size = 24, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -30, 0, 34), pos = UDim2.fromOffset(15, 14), xAlign = Enum.TextXAlignment.Center, zindex = 21 })
+local rpBody = makeLabel(resultPanel, "RpBody", "", { size = 17, font = Enum.Font.GothamBold, sz = UDim2.new(1, -30, 0, 190), pos = UDim2.fromOffset(15, 56), xAlign = Enum.TextXAlignment.Left, yAlign = Enum.TextYAlignment.Top, zindex = 21, color = Color3.fromRGB(210, 232, 245) })
+rpBody.TextWrapped = true
+local function makeRpButton(name, text, posX, color)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Text = text
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 17
+    b.TextColor3 = Color3.fromRGB(240, 248, 255)
+    b.BackgroundColor3 = color
+    b.BorderSizePixel = 0
+    b.Position = UDim2.fromOffset(posX, 300)
+    b.Size = UDim2.fromOffset(180, 44)
+    b.ZIndex = 21
+    b.Parent = resultPanel
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 10)
+    c.Parent = b
+    return b
+end
+local rpLeave = makeRpButton("RpLeave", "대기실로", 15, Color3.fromRGB(255, 70, 100))
+local rpAgain = makeRpButton("RpAgain", "다시 하기", 225, Color3.fromRGB(24, 110, 150))
+
+local function updateProfileChip()
+    if not profile then
+        profileChip.Text = ""
+        return
+    end
+    local need = profile.xpNeed or GameConfig.xpNeedFor(profile.level or 1)
+    profileChip.Text = string.format("₵ %d  ·  Lv.%d  ·  XP %d/%d  ·  파편 %d  ·  트로피 %d",
+        profile.coins or 0, profile.level or 1, profile.xp or 0, need, profile.frags or 0, profile.trophies or 0)
+end
+
+local function updateModeHud()
+    local st = modeState
+    if not st or not st.active then
+        modeHud.Visible = false
+        return
+    end
+    modeHud.Visible = true
+    local base = st.base or ""
+    local diffLabel = (Modes and Modes.DIFFS and Modes.DIFFS[st.diff] and Modes.DIFFS[st.diff].label) or tostring(st.diff or "")
+    local title, sub = "", ""
+    if base == "battle" then
+        title = string.format("배틀 · %s · %s", tostring(st.mapId), diffLabel)
+        sub = string.format("웨이브 %d   ·   처치 %d   ·   ◆ %d", math.max(1, st.wave or 1), st.kills or 0, st.gold or 0)
+    elseif base == "survival" then
+        local t = math.floor(st.survT or 0)
+        title = string.format("서바이벌 · 위험도 %d (%s) · %s", st.risk or 1, tostring(st.risk), diffLabel)
+        sub = string.format("%d:%02d   ·   처치 %d   ·   목숨 %d   ·   ◆ %d", math.floor(t / 60), t % 60, st.kills or 0, st.lives or 0, st.gold or 0)
+    elseif base == "bot_duel" then
+        local t = math.floor(st.timeLeft or 0)
+        title = string.format("AI 대전 · %s · %s", tostring(st.duelOpt or "1v1"), diffLabel)
+        sub = string.format("킬 %d / %d   ·   남은 시간 %d:%02d", st.kills or 0, st.target or 10, math.floor(t / 60), t % 60)
+    elseif base == "range" then
+        local t = math.floor(st.timeLeft or 0)
+        title = string.format("사격장 · %s", diffLabel)
+        sub = string.format("%d:%02d   ·   점수 %d   ·   명중 %d", math.floor(t / 60), t % 60, st.score or 0, st.hits or 0)
+    elseif base == "story" then
+        title = string.format("스토리 %s · %d-%d", tostring(st.arena or ""), (st.pIdx or 0) + 1, st.stage or 1)
+        sub = string.format("웨이브 %d/%d   ·   처치 %d   ·   ◆ %d", math.max(1, st.wave or 1), math.max(1, st.waves or 1), st.kills or 0, st.gold or 0)
+    else
+        title = tostring(st.mode or "")
+        sub = string.format("처치 %d · 보상 0", st.kills or 0)
+    end
+    modeTitle.Text = title
+    modeSub.Text = sub
+    if st.boss and st.boss.maxHp and st.boss.maxHp > 0 then
+        bossBarBg.Visible = true
+        bossName.Visible = true
+        bossBarFill.Size = UDim2.fromScale(math.clamp((st.boss.hp or 0) / st.boss.maxHp, 0, 1), 1)
+        bossName.Text = string.format("%s  %d / %d%s", tostring(st.boss.name or "BOSS"), st.boss.hp or 0, st.boss.maxHp, (st.boss.phase or 1) > 1 and "  ·  PHASE 2" or "")
+    else
+        bossBarBg.Visible = false
+        bossName.Visible = false
+    end
+end
+
+local function showBanner(text, dur)
+    bannerLabel.Text = tostring(text or "")
+    bannerLabel.TextTransparency = 0
+    bannerUntil = os.clock() + ((dur or 2000) / 1000)
+end
+local function showBig(text, dur)
+    bigLabel.Text = tostring(text or "")
+    bigLabel.TextTransparency = 0
+    bigUntil = os.clock() + ((dur or 1800) / 1000)
+end
+
+remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
+    if type(snap) ~= "table" then return end
+    profile = snap
+    isAdmin = snap.isAdmin == true
+    adminBadge.Visible = isAdmin
+    updateProfileChip()
+    buildDrawer()
+end)
+
+remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
+    if type(st) ~= "table" then return end
+    if st.active == false then
+        modeState = nil
+        modeHud.Visible = false
+        return
+    end
+    modeState = st
+    updateModeHud()
+end)
+
+remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
+    if type(ev) ~= "table" then return end
+    if ev.kind == "banner" then
+        showBanner(ev.text, ev.duration)
+    elseif ev.kind == "big" then
+        showBig(ev.text, ev.duration)
+    elseif ev.kind == "closed" then
+        resultPanel.Visible = false
+    elseif ev.kind == "result" then
+        rpTitle.Text = tostring(ev.title or "결과")
+        local rows = {}
+        for _, ln in ipairs(ev.lines or {}) do
+            rows[#rows + 1] = string.format("%s:   %s", tostring(ln.label or ""), tostring(ln.value or ""))
+        end
+        rpBody.Text = table.concat(rows, "\n")
+        resultPanel.Visible = true
+        rpAgain.Visible = ev.reason ~= "clear" and ev.mode ~= "public_lot" and ev.mode ~= "private_lot" or ev.reason == "clear"
+    end
+end)
+
+rpLeave.Activated:Connect(function()
+    resultPanel.Visible = false
+    remotes[Remotes.LeaveMode]:FireServer()
+end)
+rpAgain.Activated:Connect(function()
+    if not modeState then return end
+    resultPanel.Visible = false
+    local opts = { mode = modeState.mode, mapId = modeState.mapId, diff = modeState.diff, duelOpt = modeState.duelOpt, pIdx = modeState.pIdx, stage = modeState.stage }
+    if modeState.base == "story" then
+        -- 클리어했으면 다음 스테이지(같은 행성)로 — 아니면 같은 스테이지 재도전
+        opts.stage = (modeState.stage or 1)
+    end
+    remotes[Remotes.EnterMode]:FireServer(opts)
+end)
+
+-- 배너 페이드 (기존 Heartbeat 갱신에 얹는다)
+RunService.Heartbeat:Connect(function(dt)
+    local now = os.clock()
+    if bannerUntil > 0 then
+        local left = bannerUntil - now
+        if left <= 0 then
+            bannerLabel.TextTransparency = math.min(1, bannerLabel.TextTransparency + dt * 3)
+            if bannerLabel.TextTransparency >= 1 then bannerUntil = 0 end
+        end
+    end
+    if bigUntil > 0 then
+        local left = bigUntil - now
+        if left <= 0 then
+            bigLabel.TextTransparency = math.min(1, bigLabel.TextTransparency + dt * 2.5)
+            if bigLabel.TextTransparency >= 1 then bigUntil = 0 end
+        end
+    end
+end)
+
+updateProfileChip()
+

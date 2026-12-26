@@ -23,6 +23,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Modes = require(Shared:WaitForChild("Modes"))
+local StoryData = require(Shared:WaitForChild("StoryData"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+
+local remoteFolder = Remotes.serverFolder()
+local evToast = remoteFolder:WaitForChild(Remotes.Toast)
+local evUiEvent = remoteFolder:WaitForChild(Remotes.UiEvent)
 
 local S = GameConfig.STUD_PER_METER
 local ZONES = GameConfig.ZONES
@@ -31,6 +39,27 @@ local ATTRS = GameConfig.ATTRS
 
 local ZONE_ORDER = { "Lobby", "Training", "PublicLot", "PrivateLot" }
 local SPAWN_ROOT_Y = 3.6 -- 발판 순간이동·리스폰 때 HumanoidRootPart 를 놓는 높이(studs)
+
+-- 16진수 색 → Color3 (Modes·StoryData 팔레트)
+local function hexColor(hex)
+    hex = hex or 0xFFFFFF
+    return Color3.fromRGB(bit32.band(bit32.rshift(hex, 16), 0xFF), bit32.band(bit32.rshift(hex, 8), 0xFF), bit32.band(hex, 0xFF))
+end
+
+-- 전투 아레나 (v7.52 전체 이식 추가분) — ModeService 가 쓴다
+local arenaZones = {}  -- [zoneId] = { x0,x1,z0,z1,h }
+local arenaZoneList = {} -- { id, x0,x1,z0,z1,h }
+local arenas = {}      -- [arenaId] = { id, zone, cx, cz, halfX, halfZ, height, spawn, title, theme }
+
+-- 아레나 배치(미터): 기존 대기실·연습장·공터(z -16~160) 북쪽에 8열 그리드로 떨어뜨린다
+local ARENA_ROW_Z = -120
+local ARENA_COL_X = -280
+local ARENA_SPACING = 80
+local function arenaCenter(index)
+    local col = index % 8
+    local row = math.floor(index / 8)
+    return ARENA_COL_X + col * ARENA_SPACING, ARENA_ROW_Z - row * ARENA_SPACING
+end
 
 -- ────────────────────────────────────────────────────────────────────────────
 --  기본 헬퍼 (좌표는 모두 '미터'로 넣고 내부에서 studs 로 바꾼다)
@@ -637,6 +666,107 @@ local function makePad(parent, cfg)
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
+--  전투 아레나 7개(전투 맵 MAP_DEFS) + 스토리 행성 아레나 25개 (테마 색은 원본 데이터)
+--    · 60×60m(원본 bounds 가 그보다 큰 맵은 60×60 으로 줄임 — 의도한 근사)
+--    · 바닥·벽·네온 스트립·기둥·상자·조명을 Modes.MAPS / StoryData.PLANETS 의 팔레트로 생성
+-- ────────────────────────────────────────────────────────────────────────────
+local function buildArena(world, arenasFolder, index, id, zoneId, title, pal, boundsX, boundsZ)
+    local cx, cz = arenaCenter(index)
+    local halfX = math.min(boundsX or 30, 30)
+    local halfZ = math.min(boundsZ or 30, 30)
+    local height = 12
+    local folder = Instance.new("Folder")
+    folder.Name = id
+    folder.Parent = arenasFolder
+
+    local floorColor = Color3.fromRGB(38, 46, 58)
+    local wallColor = Color3.fromRGB(43, 51, 61)
+    local accent = Color3.fromRGB(56, 232, 255)
+    local accent2 = Color3.fromRGB(255, 45, 85)
+    local crateColor = Color3.fromRGB(57, 66, 77)
+    if pal then
+        if pal.crate then floorColor = hexColor(pal.crate) end
+        if pal.wall then wallColor = hexColor(pal.wall) end
+        if pal.accent then accent = hexColor(pal.accent) end
+        if pal.accent2 then accent2 = hexColor(pal.accent2) end
+        if pal.crate then crateColor = hexColor(pal.crate) end
+    end
+
+    local w, d = halfX * 2 + 4, halfZ * 2 + 4
+    local floor = boxM(folder, "ArenaFloor", { cx, -0.5, cz }, { w, 1.0, d }, floorColor, { material = Enum.Material.Concrete })
+    CollectionService:AddTag(floor, TAGS.ZoneFloor)
+    -- 벽 4면
+    boxM(folder, "WallN", { cx, height / 2, cz - halfZ - 1.5 }, { w, height, 1.0 }, wallColor, { material = Enum.Material.Metal })
+    boxM(folder, "WallS", { cx, height / 2, cz + halfZ + 1.5 }, { w, height, 1.0 }, wallColor, { material = Enum.Material.Metal })
+    boxM(folder, "WallW", { cx - halfX - 1.5, height / 2, cz }, { 1.0, height, d }, wallColor, { material = Enum.Material.Metal })
+    boxM(folder, "WallE", { cx + halfX + 1.5, height / 2, cz }, { 1.0, height, d }, wallColor, { material = Enum.Material.Metal })
+    -- 네온 스트립
+    boxM(folder, "StripN", { cx, height - 1.2, cz - halfZ - 0.85 }, { w - 2, 0.16, 0.12 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    boxM(folder, "StripS", { cx, height - 1.2, cz + halfZ + 0.85 }, { w - 2, 0.16, 0.12 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    -- 기둥·상자 4개 (대칭 배치 — 장애물)
+    local obstacles = {
+        { cx - halfX * 0.45, cz - halfZ * 0.35 }, { cx + halfX * 0.45, cz - halfZ * 0.35 },
+        { cx - halfX * 0.45, cz + halfZ * 0.2 }, { cx + halfX * 0.45, cz + halfZ * 0.2 },
+    }
+    for i, o in ipairs(obstacles) do
+        boxM(folder, "Obstacle" .. i, { o[1], 1.25, o[2] }, { 2.4, 2.5, 2.4 }, crateColor, { material = Enum.Material.SmoothPlastic })
+        boxM(folder, "ObstacleGlow" .. i, { o[1], 2.56, o[2] }, { 1.0, 0.08, 1.0 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    end
+    -- 조명(모서리 4개)
+    for i, sgn in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+        local lamp = boxM(folder, "ArenaLamp" .. i, { cx + sgn[1] * (halfX - 3), height - 2.2, cz + sgn[2] * (halfZ - 3) }, { 0.8, 0.2, 0.8 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+        local light = Instance.new("PointLight")
+        light.Color = accent
+        light.Brightness = 2.0
+        light.Range = 48
+        light.Shadows = false
+        light.Parent = lamp
+    end
+
+    local spawn = { x = cx, z = cz + halfZ - 5, yaw = 0 }
+    local zoneRec = { x0 = cx - halfX - 2, x1 = cx + halfX + 2, z0 = cz - halfZ - 2, z1 = cz + halfZ + 2, h = height }
+    arenaZones[zoneId] = zoneRec
+    arenaZoneList[#arenaZoneList + 1] = { id = zoneId, x0 = zoneRec.x0, x1 = zoneRec.x1, z0 = zoneRec.z0, z1 = zoneRec.z1, h = zoneRec.h }
+    arenas[id] = { id = id, zone = zoneId, cx = cx, cz = cz, halfX = halfX, halfZ = halfZ, height = height, spawn = spawn, title = title,
+        spawnRing = math.min(20, halfX - 6) }
+end
+
+local function buildArenas(world)
+    local arenasFolder = Instance.new("Folder")
+    arenasFolder.Name = "Arenas"
+    arenasFolder.Parent = world
+    local idx = 0
+    for _, mp in ipairs(Modes.MAPS) do
+        buildArena(world, arenasFolder, idx, "arena_" .. mp.id, "arena_" .. mp.id, mp.name, mp.pal, mp.bounds.x, mp.bounds.z)
+        idx += 1
+    end
+    for _, planet in ipairs(StoryData.PLANETS) do
+        buildArena(world, arenasFolder, idx, "story_" .. planet.id, "story_" .. planet.id, planet.nameKo, planet.pal, planet.bounds.x, planet.bounds.z)
+        idx += 1
+    end
+end
+
+-- ────────────────────────────────────────────────────────────────────────────
+--  대기실 부스 (상점 · 옷장 · 미션보드 · 순위표) — KitBlue 판넬 발판 앞 카운터·간판
+-- ────────────────────────────────────────────────────────────────────────────
+local function buildBooths(world)
+    local lobby = world:FindFirstChild("Lobby")
+    if not lobby then return end
+    local folder = Instance.new("Folder")
+    folder.Name = "Booths"
+    folder.Parent = lobby
+    for _, cfg in ipairs(GameConfig.PADS) do
+        if cfg.panel then
+            local x, z = cfg.x, cfg.z
+            boxM(folder, "Counter_" .. cfg.id, { x, 0.55, z - 1.75 }, { 3.0, 1.1, 0.9 }, Color3.fromRGB(28, 40, 54), { material = Enum.Material.Metal })
+            boxM(folder, "CounterTop_" .. cfg.id, { x, 1.12, z - 1.75 }, { 3.2, 0.08, 1.0 }, cfg.color, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+            boxM(folder, "Back_" .. cfg.id, { x, 2.25, z - 2.2 }, { 3.2, 2.2, 0.2 }, Color3.fromRGB(18, 28, 40), { material = Enum.Material.Metal })
+            signAnchor(folder, "BoothTitle_" .. cfg.id, { x, 3.25, z - 2.1 }, cfg.title, cfg.color, { width = 320, height = 76 })
+        end
+    end
+end
+
+-- ────────────────────────────────────────────────────────────────────────────
 --  구역 판정 · 발판 순간이동
 -- ────────────────────────────────────────────────────────────────────────────
 local function pointInZone(zone, pos)
@@ -650,6 +780,11 @@ local function zoneAt(pos)
     for _, id in ipairs(ZONE_ORDER) do
         if pointInZone(ZONES[id], pos) then
             return id
+        end
+    end
+    for _, az in ipairs(arenaZoneList) do
+        if pointInZone(az, pos) then
+            return az.id
         end
     end
     return nil
@@ -675,6 +810,19 @@ local function pivotToSpawn(character, sp)
 end
 
 local function teleportByPad(player, character, cfg)
+    -- 공용 공터 입장 조건: Lv.15+ (LOT_PUBLIC_MIN_LEVEL, index.html:41925) · 어드민 면제
+    if cfg.target == "PublicLot" then
+        if not GameConfig.isAdmin(player) then
+            local Data = Kernel.get("Data")
+            local profile = Data and Data.get(player)
+            local minLv = ZONES.PublicLot.minLevel or 15
+            if profile and profile.level < minLv then
+                evToast:FireClient(player, { text = "공용 공터는 Lv." .. tostring(minLv) .. " 이상만 입장할 수 있습니다 (어드민 면제)", kind = "bad" })
+                player:SetAttribute(ATTRS.PadCooldownUntil, os.clock() + GameConfig.PAD_COOLDOWN)
+                return
+            end
+        end
+    end
     local sp = destinationFor(cfg)
     pivotToSpawn(character, sp)
     player:SetAttribute(ATTRS.Zone, cfg.target)
@@ -720,6 +868,8 @@ local function buildWorld()
     buildTraining(world)
     buildPublicLot(world)
     buildPrivateLot(world)
+    buildBooths(world)
+    buildArenas(world)
 
     local padsFolder = Instance.new("Folder")
     padsFolder.Name = "Pads"
@@ -732,12 +882,34 @@ local function buildWorld()
     return world
 end
 
+local function buildWorldSafe()
+    local ok, res = pcall(buildWorld)
+    if not ok then
+        warn("[MapBuilder] 월드 생성 오류: " .. tostring(res))
+        return Workspace:FindFirstChild(GameConfig.FOLDER_NAME)
+    end
+    return res
+end
+
 -- ────────────────────────────────────────────────────────────────────────────
 --  메인
 -- ────────────────────────────────────────────────────────────────────────────
 setupBaseplate()
 setupLighting()
-buildWorld()
+local builtWorld = buildWorldSafe()
+
+-- World 서비스: ModeService 가 아레나 정보를 읽는다
+local WorldSvc = {}
+function WorldSvc.arena(id)
+    return arenas[id]
+end
+function WorldSvc.arenas()
+    return arenas
+end
+function WorldSvc.zoneAt(pos)
+    return zoneAt(pos)
+end
+Kernel.provide("World", WorldSvc)
 
 -- 플레이어가 처음 들어오면 구역을 한 번 정해 둔다 (CombatService 와 같은 속성 이름 사용)
 local function refreshZone(player, character)
@@ -800,7 +972,20 @@ task.spawn(function()
                             local dz = pos.Z - cfg.z * S
                             local dist = math.sqrt(dx * dx + dz * dz)
                             if dist <= cfg.r * S and math.abs(pos.Y) <= 6 * S then
-                                teleportByPad(player, character, cfg)
+                                if cfg.panel then
+                                    -- 부스 발판: UIController 가 패널을 연다 (UiEvent + RequestPanel 속성)
+                                    player:SetAttribute(ATTRS.RequestNonce, (player:GetAttribute(ATTRS.RequestNonce) or 0) + 1)
+                                    player:SetAttribute(ATTRS.RequestPanel, cfg.panel)
+                                    player:SetAttribute(ATTRS.PadCooldownUntil, now + GameConfig.PAD_COOLDOWN)
+                                    evUiEvent:FireClient(player, { panel = cfg.panel })
+                                elseif cfg.mode then
+                                    -- 모드 발판: ModeService 가 해당 모드 아레나로 보낸다 (RequestMode 속성)
+                                    player:SetAttribute(ATTRS.RequestNonce, (player:GetAttribute(ATTRS.RequestNonce) or 0) + 1)
+                                    player:SetAttribute(ATTRS.RequestMode, cfg.mode)
+                                    player:SetAttribute(ATTRS.PadCooldownUntil, now + GameConfig.PAD_COOLDOWN)
+                                else
+                                    teleportByPad(player, character, cfg)
+                                end
                                 break
                             end
                         end

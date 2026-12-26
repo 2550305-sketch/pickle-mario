@@ -1,9 +1,10 @@
 --!nonstrict
 -- ============================================================================
 --  Space FPS · Roblox 이식 — Remotes (ModuleScript, ReplicatedStorage.Shared)
---  서버(CombatService)와 클라이언트(FPSController)가 쓰는 RemoteEvent 이름을 한 곳에 모은다.
---  CombatService 가 ReplicatedStorage.Remotes 폴더와 RemoteEvent 들을 만들고,
---  FPSController 가 같은 이름으로 기다린다. (검증 스크립트가 세 파일의 이름이 같은지 확인한다)
+--  서버(CombatService · DataService · EconomyService · ModeService · MapBuilder)와
+--  클라이언트(FPSController · UIController)가 쓰는 RemoteEvent 이름을 한 곳에 모은다.
+--  DataService 가 ReplicatedStorage.Remotes 폴더와 RemoteEvent 들을 만들고(Remotes.serverFolder),
+--  나머지 스크립트는 같은 이름으로 기다린다. (검증 스크립트가 서버·클라이언트의 이름이 같은지 확인한다)
 -- ============================================================================
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,33 +13,82 @@ local Remotes = {}
 
 Remotes.FOLDER = "Remotes"
 
--- 이름 · 방향 · payload
---   Fire        client→server  { dx = number, dy = number, dz = number }  조준 방향(월드, 단위벡터)
---   Reload      client→server  (없음)                                     재장전 요청
---   Equip       client→server  weaponId: string                           무기 장착/교체
---   FireResult  server→client  { ok, action = "fire"|"reload"|"equip", reason?, weaponId?, ammo?, reloaded? }
---   HitConfirm  server→client  { kind = "dummy"|"target"|"player", head, amount, killed, dummyId?, targetId?, victimName? }
---   KillFeed    server→client  { killer?, victim, weaponId?, head, kind = "player"|"dummy"|"target" }
---   DamageTaken server→client  { amount, fromName?, hp }
---   Toast       server→client  { text, kind = "good"|"bad"|"info" }
+-- ── 클라이언트 → 서버 ─────────────────────────────────────────────────────────
+--   Fire            { dx, dy, dz }                 사격 (조준 방향 월드 단위벡터)
+--   Reload          (없음)                          재장전
+--   Equip           weaponId: string                보유 무기 장착(교체) — 프로필 equipped 갱신
+--   BuyWeapon       weaponId: string                무기 구매 (서버가 코인 검증·차감)
+--   BuyOutfit       outfitId: string                의상 구매 (서버가 코인 검증·차감)
+--   EquipOutfit     { slot = "hat"|"top"|"bottom", id = string }   의상 장착 (id="" 면 벗기)
+--   TrainWeapon     weaponId: string                총 훈련/강화/한계돌파 (코인 + 파편)
+--   BuyUpgrade      "gun" | "hp"                    인게임 에너지 업그레이드 (50 + ⌊레벨/25⌋×25)
+--   ClaimAttendance (없음)                          7일 출석 수령
+--   ClaimQuest      questId: string                 완료된 일일/주간 미션 보상 수령
+--   EnterMode       { mode, mapId?, diff?, duelOpt?, pIdx?, stage? }  모드 입장 (발판 또는 빠른 버튼)
+--   LeaveMode       (없음)                          모드에서 대기실로
+--   SetSettings     { sens, bgm, sfx, shake, quality, shopSortWeapon, shopSortOutfit }  설정 저장
+--
+-- ── 서버 → 클라이언트 ─────────────────────────────────────────────────────────
+--   FireResult      { ok, action = "fire"|"reload"|"equip", reason?, weaponId?, ammo?, reloaded? }
+--   HitConfirm      { kind = "dummy"|"target"|"player"|"monster"|"boss"|"bot", head, amount, killed, ... }
+--   KillFeed        { killer?, victim, weaponId?, head, kind }
+--   DamageTaken     { amount, fromName?, hp }
+--   Toast           { text, kind = "good"|"bad"|"info" }
+--   ProfileSync     { coins, xp, level, xpNeed, frags, ownedWeapons, ownedOutfits, equipped:{hat,top,bottom},
+--                     weaponId, gunLv, hpLv, wlv, attendance:{streak,last,day}, quests:{daily:{...},weekly:{...}, progress}, story:{cleared,secretWeapon},
+--                     trophies, settings:{...}, isAdmin, armorHpBonus, maxHp, stats:{kills,plays,bestWave,...} }
+--   ActionResult    { ok, action, reason?, ... }    구매·장착·수령 결과 (UI 가 토스트/갱신)
+--   ModeState       { active, mode, mapId, diff, state, wave, waves, timeLeft, kills, target, lives, phase, boss:{name,hp,maxHp,phase}, score, gold, duelOpt, pIdx, stage, ... }
+--   ModeEvent       { kind = "banner"|"big"|"result"|"story"|"info", text?, ... }  일회성 연출 (배너·결과창)
+--   UiEvent         { panel = "shop"|"wardrobe"|"missions"|"story" }  대기실 부스 발판을 밟았을 때 UI 열기
 Remotes.Fire = "Fire"
 Remotes.Reload = "Reload"
 Remotes.Equip = "EquipWeapon"
+Remotes.BuyWeapon = "BuyWeapon"
+Remotes.BuyOutfit = "BuyOutfit"
+Remotes.EquipOutfit = "EquipOutfit"
+Remotes.TrainWeapon = "TrainWeapon"
+Remotes.BuyUpgrade = "BuyUpgrade"
+Remotes.ClaimAttendance = "ClaimAttendance"
+Remotes.ClaimQuest = "ClaimQuest"
+Remotes.EnterMode = "EnterMode"
+Remotes.LeaveMode = "LeaveMode"
+Remotes.SetSettings = "SetSettings"
 Remotes.FireResult = "FireResult"
 Remotes.HitConfirm = "HitConfirm"
 Remotes.KillFeed = "KillFeed"
 Remotes.DamageTaken = "DamageTaken"
 Remotes.Toast = "Toast"
+Remotes.ProfileSync = "ProfileSync"
+Remotes.ActionResult = "ActionResult"
+Remotes.ModeState = "ModeState"
+Remotes.ModeEvent = "ModeEvent"
+Remotes.UiEvent = "UiEvent"
 
 Remotes.List = {
     Remotes.Fire,
     Remotes.Reload,
     Remotes.Equip,
+    Remotes.BuyWeapon,
+    Remotes.BuyOutfit,
+    Remotes.EquipOutfit,
+    Remotes.TrainWeapon,
+    Remotes.BuyUpgrade,
+    Remotes.ClaimAttendance,
+    Remotes.ClaimQuest,
+    Remotes.EnterMode,
+    Remotes.LeaveMode,
+    Remotes.SetSettings,
     Remotes.FireResult,
     Remotes.HitConfirm,
     Remotes.KillFeed,
     Remotes.DamageTaken,
     Remotes.Toast,
+    Remotes.ProfileSync,
+    Remotes.ActionResult,
+    Remotes.ModeState,
+    Remotes.ModeEvent,
+    Remotes.UiEvent,
 }
 
 -- 서버: ReplicatedStorage.Remotes 폴더와 RemoteEvent 를 만든다 (이미 있으면 그대로 반환)
@@ -66,12 +116,6 @@ function Remotes.client()
         events[name] = folder:WaitForChild(name)
     end
     return events
-end
-
--- 이름 → RemoteEvent 표를 (클라이언트/동일 클라이언트) 만든다
-function Remotes.clientIn(remoteName: string)
-    local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER)
-    return folder:WaitForChild(remoteName)
 end
 
 return Remotes

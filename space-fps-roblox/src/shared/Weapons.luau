@@ -319,12 +319,21 @@ end
 
 -- 원본 canUseWeapon(a, w) (index.html:7029) 의 Roblox 판:
 --   adminOnly  → 어드민(UserId 가 ADMIN_USER_IDS 에 있음)만
---   storyOnly  → 스토리 4 클리어 보상(a.story.secretWeapon) 또는 보유. MVP에는 스토리·저장이 없어 잠금(개발용 플래그로만 해제)
-function Weapons.canUse(def, isAdmin, devUnlockStory)
+--   storyOnly  → 스토리 4(캠페인 3) 올클리어 보상 (profile.story.secretWeapon 또는 ownedWeapons[singularity])
+--   storyUnlocked: true 면 스토리 4 클리어로 해금된 것 (EconomyService 가 프로필로 판정해 넘긴다)
+function Weapons.canUse(def, isAdmin, storyUnlocked)
     if not def then return false, "unknown" end
     if def.adminOnly and not isAdmin then return false, "admin_only" end
-    if def.storyOnly and not devUnlockStory then return false, "story_locked" end
+    if def.storyOnly and not storyUnlocked then return false, "story_locked" end
     return true, nil
+end
+
+-- 무기 구매 가능 여부 (상점 25종 · ar 는 기본 지급). 어드민 전용·스토리 전용은 상점에서 못 산다.
+function Weapons.buyable(def)
+    if not def then return false end
+    if def.adminOnly or def.storyOnly then return false end
+    if def.id == Weapons.DEFAULT_ID then return false end
+    return (def.price or 0) > 0
 end
 
 -- 1발 사이 간격(초) = 60 / rpm
@@ -335,6 +344,85 @@ end
 -- 점사 무기의 다음 탄 간격(초)
 function Weapons.burstInterval(def)
     return 60 / (def.burstRpm or 800)
+end
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  v7.43~v7.44 총 훈련(무기 강화) · 한계돌파 (fps/index.html:11050~11107)
+--    · 훈련 Lv.0~10: 비용 50 + lv*40 코인 · 파편 1 + ⌊lv/3⌋ (Lv.0→10 50…410코인)
+--    · Lv.10 뒤 한계돌파 b단계(lv-10): 코인 600 + 250(b-1) + 60(b-1)² · 파편 4 + b
+--    · 배율 wupMul(lv): dmg (1+0.06t)(1+0.025b) · rpm (1+0.02t)(1+0.01b) · mag (1+0.05t)(1+0.02b)
+--                       reload max(0.42, (1-0.025t)(1-0.01b)) · spread max(0.5, (1-0.015t)(1-0.008b))  (t=min(10,lv), b=max(0,lv-10))
+-- ════════════════════════════════════════════════════════════════════════════
+Weapons.WUP_MAX = 10
+Weapons.WUP_HARD_MAX = 99
+Weapons.WUP_TIERS = {
+    { lv = 0, ko = "기본", en = "Standard" },
+    { lv = 3, ko = "숙련", en = "Skilled" },
+    { lv = 6, ko = "정예", en = "Elite" },
+    { lv = 9, ko = "전설", en = "Legendary" },
+    { lv = 11, ko = "돌파 I", en = "Break I" },
+    { lv = 15, ko = "돌파 II", en = "Break II" },
+    { lv = 20, ko = "돌파 III", en = "Break III" },
+    { lv = 30, ko = "돌파 IV", en = "Break IV" },
+    { lv = 50, ko = "한계", en = "Limitless" },
+}
+
+function Weapons.wupTier(lv)
+    lv = lv or 0
+    local t = Weapons.WUP_TIERS[1]
+    for _, x in ipairs(Weapons.WUP_TIERS) do
+        if lv >= x.lv then t = x end
+    end
+    return t
+end
+
+-- 다음 훈련 1회의 코인 비용 (lv = 지금 훈련 레벨)
+function Weapons.wupCostCoins(lv)
+    local k = math.max(0, math.floor((lv or 0) + 0.5))
+    if k < Weapons.WUP_MAX then return 50 + k * 40 end
+    local b = k - Weapons.WUP_MAX + 1
+    return 600 + 250 * (b - 1) + 60 * (b - 1) * (b - 1)
+end
+
+function Weapons.wupCostFrag(lv)
+    local k = math.max(0, math.floor((lv or 0) + 0.5))
+    if k < Weapons.WUP_MAX then return 1 + math.floor(k / 3) end
+    return 4 + (k - Weapons.WUP_MAX + 1)
+end
+
+function Weapons.wupMul(lv)
+    local k = math.clamp(math.floor((lv or 0) + 0.5), 0, Weapons.WUP_HARD_MAX)
+    local t = math.min(Weapons.WUP_MAX, k)
+    local b = math.max(0, k - Weapons.WUP_MAX)
+    return {
+        dmg = (1 + 0.06 * t) * (1 + 0.025 * b),
+        rpm = (1 + 0.02 * t) * (1 + 0.010 * b),
+        mag = (1 + 0.05 * t) * (1 + 0.020 * b),
+        reload = math.max(0.42, (1 - 0.025 * t) * (1 - 0.010 * b)),
+        spread = math.max(0.5, (1 - 0.015 * t) * (1 - 0.008 * b)),
+    }
+end
+
+local function round3(x) return math.floor(x * 1000 + 0.5) / 1000 end
+local function round4(x) return math.floor(x * 10000 + 0.5) / 10000 end
+
+-- trainedWeapon(id) (index.html:11093) 의 Roblox 판 — 훈련 레벨을 반영한 사본. lv=0 이면 원본 그대로.
+function Weapons.trained(def, lv)
+    if not def or not lv or lv <= 0 then return def end
+    local m = Weapons.wupMul(lv)
+    local w = table.clone(def)
+    w.dmg = round3(def.dmg * m.dmg)
+    w.rpm = math.floor(def.rpm * m.rpm + 0.5)
+    w.mag = math.max(1, math.floor(def.mag * m.mag + 0.5))
+    w.reload = math.max(0.35, round3(def.reload * m.reload))
+    w.spread = round4(def.spread * m.spread)
+    w.wlv = lv
+    return w
+end
+
+-- 인게임 에너지 업그레이드 1레벨당 피해 배율 (index.html:27670 · 27697: dmg * (1 + 0.18 * gunLv))
+function Weapons.gunLvDamage(def, gunLv)
+    return def.dmg * (1 + 0.18 * (gunLv or 0))
 end
 
 return Weapons
