@@ -491,8 +491,8 @@ GameConfig.SAFE_ZONES = {
     Lobby = true,      -- 대기실 메인 홀
     Community = true,  -- 커뮤니티 & 명예의 전당 룸
 }
--- 경기 시작 연출: 우주선 강하(초) → 카운트다운(초)
-GameConfig.DROP = { FLIGHT = 3.6, COUNT = 5 }
+-- 경기 시작 연출: 맵 로딩을 기다리는 최대 시간 → 2D 워프 비행 + 강하(초) → 카운트다운(초)
+GameConfig.DROP = { LOAD = 6, FLIGHT = 4.2, FALL = 1.1, COUNT = 5 } -- FALL 은 FLIGHT 의 마지막 부분
 function GameConfig.isSafeZone(zoneId: string?): boolean
     return zoneId ~= nil and GameConfig.SAFE_ZONES[zoneId] == true
 end

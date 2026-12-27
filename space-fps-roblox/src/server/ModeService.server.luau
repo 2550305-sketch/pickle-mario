@@ -1244,7 +1244,7 @@ function ModeService.clearStoryStage(sess)
 end
 
 -- ── 모드 시작·종료 ────────────────────────────────────────────────────────────
--- ── 출격 준비: 우주선 강하 → 5초 카운트다운 (그동안 이동·사격·적 AI·제한 시간이 모두 멈춘다) ──
+-- ── 출격 준비: 맵 로딩 → 2D 우주선 비행 → 5초 카운트다운 (그동안 이동·사격·적 AI·제한 시간이 모두 멈춘다) ──
 local DROP = GameConfig.DROP
 local function endPrep(sess)
     if not sess.prepUntil then return end
@@ -1254,10 +1254,14 @@ local function endPrep(sess)
     sess.player:SetAttribute(ATTRS.PrepUntil, 0)
 end
 local function beginPrep(sess, info)
-    sess.prepUntil = workspace:GetServerTimeNow() + DROP.FLIGHT + DROP.COUNT
+    sess.prepUntil = workspace:GetServerTimeNow() + DROP.LOAD + DROP.FLIGHT + DROP.COUNT -- 화면 준비가 끝나면 LOAD 만큼 줄어든다
     sess.player:SetAttribute(ATTRS.PrepUntil, sess.prepUntil)
     info.kind = "drop"
     info["until"] = sess.prepUntil
+    local arena = sess.arena
+    local sp = arena.spawn or { x = arena.cx, z = arena.cz + arena.halfZ - 5, yaw = 0 }
+    info.yaw = sp.yaw or 0
+    info.spot = Vector3.new(sp.x * S, 0, sp.z * S)
     evModeEvent:FireClient(sess.player, info)
 end
 -- 준비 중이면 true. 끝나는 순간 잠금을 풀고 전투를 시작한다.
@@ -1275,11 +1279,12 @@ local function updatePrep(sess)
     end
     return true
 end
--- [건너뛰기]: 강하 연출만 넘기고 카운트다운 5초는 그대로 둔다
-local function skipFlight(player)
+-- 남은 준비 시간을 줄인다 (늘리지는 못한다)
+--   dropReady: 맵을 다 불러왔다 → 바로 비행 시작 · skipDrop: 비행을 넘긴다 (카운트다운 5초는 그대로)
+local function shortenPrep(player, seconds)
     local sess = sessions[player]
     if not sess or not sess.prepUntil then return end
-    local short = workspace:GetServerTimeNow() + DROP.COUNT
+    local short = workspace:GetServerTimeNow() + seconds
     if short < sess.prepUntil then
         sess.prepUntil = short
         player:SetAttribute(ATTRS.PrepUntil, short)
@@ -1514,6 +1519,7 @@ end
 function ModeService.endRun(sess, reason, extra)
     if not sessionAlive(sess) then return end
     sess.state = "ended"
+    endPrep(sess)
     local player = sess.player
     local profile = Data.get(player)
     local st = profile.stats
@@ -1722,6 +1728,7 @@ local function beginDeadState(sess, fallbackReason)
     end
     -- 부활 대기 상태: 게임 진행을 멈추고 클라이언트에 "9 R$ 즉시 부활" 버튼을 띄운다
     sess.state = "dead"
+    endPrep(sess) -- 카운트다운 중에 쓰러져도 잠금이 남지 않게
     sess.deadReason = fallbackReason or "died"
     sess.deadAt = os.clock()
     player:SetAttribute(ATTRS.PendingRevive, true)
@@ -2438,7 +2445,8 @@ end
 
 evEnterMode.OnServerEvent:Connect(function(player, opts)
     if type(opts) ~= "table" then return end
-    if opts.action == "skipDrop" then return skipFlight(player) end
+    if opts.action == "skipDrop" then return shortenPrep(player, DROP.COUNT) end
+    if opts.action == "dropReady" then return shortenPrep(player, DROP.FLIGHT + DROP.COUNT) end
     ModeService.enter(player, opts)
 end)
 
