@@ -484,7 +484,8 @@ local function booth(f, w, h, color, title, sub, lines)
     end
     at(f, "BoothTop", 0, h + 0.05, -1.4, w + 0.3, 0.16, 0.7, STEEL, M.Metal)
     at(f, "BoothTopGlow", 0, h - 0.05, -1.1, w, 0.05, 0.05, color, M.Neon)
-    neonSign("BoothSign", title, color, f * CFrame.new(0, h - 0.75, -1.36), w * 0.88, { h = 1.15, single = true, range = 15, bright = 1.4 })
+    neonSign("BoothSign", title, color, f * CFrame.new(0, h - 0.75, -1.36), w * 0.88, { h = 1.15, single = true, range = 15, bright = 1.4, sub = not lines and sub or nil })
+    if not lines then return end -- 화면 대신 다른 것을 다는 부스 (커뮤니티 문)
     local scr = at(f, "BoothScreen", 0, h - 2.3, -1.4, w * 0.8, 1.5, 0.05, color:Lerp(Color3.new(0, 0, 0), 0.84), M.SmoothPlastic)
     local g = surface(scr, 1.5)
     text(g, "Sub", sub, color, { 0.04, 0.06 }, { 0.92, 0.24 })
@@ -521,7 +522,30 @@ local function mainBooths()
     mannequin(f, -1.9, -0.75, hex(0x6b4fd0), "wizard", hex(0x43309a))
     mannequin(f, 1.9, -0.75, hex(0x8a97a8), "knight", hex(0xb9c6d6))
     f = frameAt(-12.95, 0, 8.9, 90)
-    booth(f, 4.6, 4.2, VIOLET, "COMMUNITY", "커뮤니티 · 명예의 전당", { "공지 · 자유/피드백 게시판", "발판에 올라서면 이동해요" })
+    booth(f, 4.9, 4.9, VIOLET, "COMMUNITY", "커뮤니티 · 리더보드 방 입구")
+    -- 빛나는 문: 안쪽으로 작아지는 테두리로 깊이를 낸다 (들어가려고 다가서면 앞 발판이 이동시킨다)
+    at(f, "PortalDeep", 0, 1.72, -1.42, 2.5, 3.3, 0.04, hex(0x1b1036), M.SmoothPlastic)
+    for i = 0, 3 do
+        local k, c = 1 - i * 0.2, VIOLET:Lerp(CYAN, i / 3)
+        local dw, dh, th, z = 2.5 * k, 3.3 * k, 0.1 - i * 0.018, -1.3 - i * 0.025
+        for _, sx in ipairs({ -1, 1 }) do
+            at(f, "PortalFrame", sx * dw / 2, 1.72, z, th, dh, th, c, M.Neon, { tr = i * 0.15 })
+            at(f, "PortalFrame", 0, 1.72 + sx * dh / 2, z, dw + th, th, th, c, M.Neon, { tr = i * 0.15 })
+        end
+    end
+    local mist = at(f, "PortalMist", 0, 1.72, -1.34, 2.3, 3.1, 0.05, VIOLET, M.Neon, { tr = 0.8 })
+    local em = Instance.new("ParticleEmitter")
+    em.Color = ColorSequence.new(VIOLET, CYAN)
+    em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+    em.Rate, em.Lifetime, em.Speed = 14, NumberRange.new(0.8, 1.5), NumberRange.new(1, 2.4)
+    em.EmissionDirection, em.SpreadAngle = Enum.NormalId.Back, Vector2.new(20, 20)
+    em.LightEmission, em.LightInfluence = 1, 0
+    em.Parent = mist
+    -- 시작 위치에서 보이는 안내판 (문이 시야 왼쪽 밖에 있어서)
+    local way = frameAt(-5.2, 0, 3.6, 26)
+    cyl(way, "WayPost", 0, 1.1, -0.1, 0.12, 2.2, STEEL, M.Metal, { solid = true })
+    cyl(way, "WayFoot", 0, 0.05, -0.1, 0.8, 0.1, STEEL, M.DiamondPlate)
+    neonSign("SignCommunityWay", "◀ 커뮤니티 · 리더보드", VIOLET, way * CFrame.new(0, 2.5, 0), 3.6, { h = 0.9, single = true, bright = 0.8, range = 9 })
     at(f, "ConsolePost", -2.0, 0.51, -0.7, 0.95, 1.02, 0.6, hex(0x2c384a), M.Metal, { solid = true })
     part("ConsoleKeys", f * CFrame.new(-2.0, 1.08, -0.62) * CFrame.Angles(math.rad(16), 0, 0), Vector3.new(0.82, 0.05, 0.4), CYAN, M.Neon, { tr = 0.35 })
     part("ConsoleScreen", f * CFrame.new(-2.0, 1.42, -0.86) * CFrame.Angles(math.rad(-14), 0, 0), Vector3.new(0.8, 0.5, 0.05), VIOLET, M.Neon, { tr = 0.25 })

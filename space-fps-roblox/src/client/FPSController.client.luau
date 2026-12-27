@@ -949,6 +949,7 @@ local function canUseClient(def)
     if def.adminOnly and not isAdmin then
         return false, "어드민 전용"
     end
+    if def.adminOnly then return true, nil end -- 어드민은 구매 기록 없이 쓴다 (서버 canEquipWeapon 과 같은 규칙)
     if def.storyOnly then
         local unlocked = GameConfig.DEV_UNLOCK_STORY_WEAPON
             or (profile ~= nil and ((profile.story and profile.story.secretWeapon == true)

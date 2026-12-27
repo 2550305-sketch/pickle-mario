@@ -75,7 +75,7 @@ local communityStoreOk = false
 do
     for _, d in ipairs(LB_KEYS) do
         local ok, st = pcall(function()
-            return DataStoreService:GetOrderedDataStore(LB_STORE_NAME)
+            return DataStoreService:GetOrderedDataStore(LB_STORE_NAME, d.key) -- 항목마다 따로 (같이 쓰면 기록이 서로 덮어쓴다)
         end)
         if ok and st then lbStores[d.key] = st end
     end
@@ -328,7 +328,7 @@ Community.scoresOf = scoresOf
 
 function Community.submitPlayer(player)
     local sc = scoresOf(player)
-    if not sc then return end
+    if not sc then return false end
     memServerScores[player] = sc
     for _, d in ipairs(LB_KEYS) do
         local key = d.key
@@ -354,6 +354,22 @@ function Community.submitPlayer(player)
                 end
             end
         end
+    end
+    return true
+end
+
+-- 접속 중인 사람의 기록을 지금 순위에 끼워 넣는다 (저장소를 다시 읽지 않아 요청 한도를 쓰지 않는다)
+local function mergeOnline()
+    for _, d in ipairs(LB_KEYS) do
+        local rows, at = state.leaderboards[d.key], {}
+        for i, e in ipairs(rows) do at[tostring(e.userId)] = i end
+        for _, p in ipairs(Players:GetPlayers()) do
+            local uid = tostring(p.UserId)
+            local val = memLb[d.key][uid]
+            if val then rows[at[uid] or #rows + 1] = { userId = uid, value = val } end
+        end
+        table.sort(rows, function(a, b) return (a.value or 0) > (b.value or 0) end)
+        while #rows > TOP_N do table.remove(rows) end
     end
 end
 
@@ -517,6 +533,9 @@ end)
 
 -- ── 시작 · 주기 갱신 ────────────────────────────────────────────────────────────────
 task.spawn(function()
+    -- 벽 보드가 만들어진 뒤에 첫 갱신을 한다 (먼저 하면 90초 뒤 다음 갱신까지 빈 보드로 남는다)
+    local world = Workspace:WaitForChild(GameConfig.FOLDER_NAME, 60)
+    while world and world:GetAttribute(GameConfig.ATTRS.Built) ~= true do task.wait(0.2) end
     pcall(loadCommunityStore)
     pcall(function()
         for _, p in ipairs(Players:GetPlayers()) do Community.submitPlayer(p) end
@@ -526,9 +545,16 @@ task.spawn(function()
 end)
 
 Players.PlayerAdded:Connect(function(player)
-    task.delay(3, function()
-        if player.Parent then
-            pcall(function() Community.submitPlayer(player) end)
+    task.spawn(function() -- 프로필이 도착하는 대로 순위에 올린다
+        for _ = 1, 30 do
+            task.wait(1)
+            if not player.Parent then return end
+            local ok, done = pcall(Community.submitPlayer, player)
+            if ok and done then
+                mergeOnline()
+                broadcast()
+                return
+            end
         end
     end)
     task.delay(4, function()

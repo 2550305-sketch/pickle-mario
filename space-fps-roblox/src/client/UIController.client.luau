@@ -1190,6 +1190,7 @@ end)
 local function renderShopWeapons()
     local isAdmin = GameConfig.isAdmin(player)
     local ownedweapons = profile and profile.ownedWeapons or {}
+    local function owns(def) return def.adminOnly or ownedweapons[def.id] == true end -- 어드민 무기는 어드민 목록에만 나오고 늘 보유 상태
     local list = {}
     for _, id in ipairs(Weapons.Order) do
         local def = Weapons.ById[id]
@@ -1198,10 +1199,10 @@ local function renderShopWeapons()
         end
     end
     local sortMode = profile and profile.settings and profile.settings.shopSort and profile.settings.shopSort.weapon or "default"
-    local sorted = sortItems(list, sortMode, function(d) return ownedweapons[d.id] == true end, "price")
+    local sorted = sortItems(list, sortMode, owns, "price")
     sortBar("weapon")
     for _, def in ipairs(sorted) do
-        local owned = ownedweapons[def.id] == true
+        local owned = owns(def)
         local equipped = profile and profile.weaponId == def.id
         local rar = rarityOf(def)
         local rarCol = RARITY_COLOR[rar] or Color3.fromRGB(235, 245, 252)

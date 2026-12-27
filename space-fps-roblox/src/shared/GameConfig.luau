@@ -371,7 +371,7 @@ GameConfig.PADS = {
     { id = "booth-missions", zone = "Lobby", x = -8.9, z = -7.0, r = 1.3, color = Color3.fromRGB(255, 209, 102),
       title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2 · 배지 8", panel = "missions", noSign = true },
     { id = "booth-leaderboard", zone = "Lobby", x = 13.2, z = -3.1, r = 1.0, color = Color3.fromRGB(255, 138, 61),
-      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "leaderboard", noSign = true },
+      title = "순위표", sub = "명예의 전당 · 6종 TOP 10", panel = "community", tab = "leaderboards", noSign = true },
 
     -- ══ 목적지에서 대기실로 돌아오는 발판 (사격 연습장은 동쪽 문으로 걸어 들어간다) ═══════════════════════
     { id = "training-lobby", zone = "Training", x = 17.6, z = 6.5, r = 1.42, color = Color3.fromRGB(255, 45, 85),

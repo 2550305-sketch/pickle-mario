@@ -1668,12 +1668,12 @@ local function buildCommunityRoom(world)
     boxM(folder, "TrimW", { Z.x0 + 0.1, h - 0.5, cz }, { 0.1, 0.14, d - 2 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
     -- 기둥 4개 (금색 주두) + 반원 아치 리브 2개
     for i, pz in ipairs({ -6, 2.5, 11 }) do
-        for _, sx in ipairs({ -7.5, 7.5 }) do
+        for _, sx in ipairs(i == 2 and { 7.5 } or { -7.5, 7.5 }) do -- 가운데 서쪽 기둥은 순위표를 가려서 세우지 않는다
             boxM(folder, "HallPillar" .. i .. (sx < 0 and "L" or "R"), { cx + sx, h / 2, pz }, { 0.8, h, 0.8 }, Color3.fromRGB(34, 40, 54), { material = Enum.Material.Marble })
             local cap = boxM(folder, "HallPillarCap" .. i .. (sx < 0 and "L" or "R"), { cx + sx, h - 0.4, pz }, { 1.2, 0.3, 1.2 }, gold, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
             addPointLight(cap, i == 2 and gold or accent2, 2.2, 22)
         end
-        for s = 0, 6 do
+        for s = i == 2 and 2 or 0, 6 do
             local t = (s / 6 - 0.5) * math.pi
             rotBoxM(folder, "HallArch" .. i .. "_" .. s, { cx + math.sin(t) * 7.5, h - 2.4 + math.cos(t) * 1.6, pz }, { 2.4, 0.3, 0.5 }, Color3.fromRGB(34, 40, 54),
                 0, 0, math.deg(-t), { material = Enum.Material.Metal, canCollide = false, canQuery = false })
@@ -1942,7 +1942,7 @@ task.spawn(function()
                                     player:SetAttribute(ATTRS.RequestNonce, (player:GetAttribute(ATTRS.RequestNonce) or 0) + 1)
                                     player:SetAttribute(ATTRS.RequestPanel, cfg.panel)
                                     player:SetAttribute(ATTRS.PadCooldownUntil, now + GameConfig.PAD_COOLDOWN)
-                                    evUiEvent:FireClient(player, { panel = cfg.panel })
+                                    evUiEvent:FireClient(player, { panel = cfg.panel, tab = cfg.tab })
                                 elseif cfg.mode then
                                     -- 모드 발판: ModeService 가 해당 모드 아레나로 보낸다 (RequestMode 속성)
                                     player:SetAttribute(ATTRS.RequestNonce, (player:GetAttribute(ATTRS.RequestNonce) or 0) + 1)
