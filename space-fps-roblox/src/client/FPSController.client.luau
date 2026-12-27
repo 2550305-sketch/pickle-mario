@@ -4,7 +4,7 @@
 --
 --  1인칭 카메라 · 간단한 뷰모델(총 모양 + 반동 + 무기별 재장전 모션 28종) · HUD
 --    · PC     : 마우스 좌클릭 사격(자동 무기는 누르고 있으면 연사) · 우클릭 조준(줌 무기 확대)
---               R 재장전 · 1(이전)/2(다음)/Q(마지막 무기와 교체)/마우스 휠(순환) 무기 교체 · B 무기 목록
+--               R 재장전 · 1(이전)/2(다음)/X(마지막 무기) 교체 · V 1인칭/3인칭 · 마우스 휠은 줌 전용 · B 무기 목록
 --    · 터치   : 화면 오른쪽 버튼(발사 · 재장전 · 점프 · ◀ ▶) + 위 '무기' 버튼. 이동·시선은 로블록스 기본 터치 조작
 --    · HUD    : 조준선 · 히트마커 · 탄약/재장전 막대 · 체력 · 현재 구역 · 킬/데스 · 처치 피드 · ADMIN 배지
 --
@@ -1278,7 +1278,7 @@ local function refreshZoneSub()
         if touchMode then
             zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
         else
-            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/X/휠 무기 · B 무기 목록"
+            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/X 무기 · V 시점 · B 무기 목록"
         end
     elseif zoneId == "Community" then
         zoneSub.Text = "안전 구역(사격 없음) · E 상호작용으로 게시판·공지·명예의 전당 · 복귀 발판으로 대기실"
@@ -1469,9 +1469,27 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 --  입력 — PC (이동 WASD · 점프 Space · 카메라 마우스/휠 줌은 로블록스 기본 조작 그대로)
 -- ────────────────────────────────────────────────────────────────────────────
+-- V: 1인칭 ↔ 3인칭. 줌 한계를 잠깐 좁혀 카메라를 옮긴 뒤 원래 범위(0.5~28)로 되돌린다
+local function toggleView()
+    local head = localCharacter and localCharacter:FindFirstChild("Head")
+    local cam = Workspace.CurrentCamera
+    if not head or not cam then return end
+    local C = GameConfig.CAMERA
+    if (cam.CFrame.Position - head.Position).Magnitude <= C.FIRST_PERSON_DIST then
+        player.CameraMinZoomDistance = 12
+    else
+        player.CameraMaxZoomDistance = C.MIN_ZOOM
+    end
+    task.wait(0.15)
+    player.CameraMinZoomDistance = C.MIN_ZOOM
+    player.CameraMaxZoomDistance = C.MAX_ZOOM
+end
+
 UserInputService.InputBegan:Connect(function(inp, processed)
     if processed then return end
-    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+    if inp.KeyCode == Enum.KeyCode.V then
+        toggleView()
+    elseif inp.UserInputType == Enum.UserInputType.MouseButton1 then
         pressFire()
     elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then
         aiming = true
@@ -1500,12 +1518,6 @@ UserInputService.InputEnded:Connect(function(inp)
     end
 end)
 
-UserInputService.InputChanged:Connect(function(inp, processed)
-    if processed then return end
-    if inp.UserInputType == Enum.UserInputType.MouseWheel then
-        cycleWeapon(inp.Position.Z > 0 and -1 or 1)
-    end
-end)
 
 -- 공통 버튼
 weaponBtn.Activated:Connect(toggleDrawer)

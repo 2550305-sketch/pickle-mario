@@ -159,8 +159,23 @@ local function silhouetteKind(rec)
     return rec.etype or "scout"
 end
 
-local function makeExtraPart(rec, name, shape, sizeM, posM, rotDeg, hexColor, material)
-    local p = Instance.new("Part")
+-- 장식 파츠는 몸(또는 팔다리의 첫 파츠)에 용접한다 → 서버가 매번 옮기고 전송하는 부품은 몸·머리·팔다리 4개뿐
+local function scaledCF(rec, cf)
+    return CFrame.new(cf.Position * rec.scale * S) * cf.Rotation
+end
+local function relinkExtras(rec)
+    for _, ex in ipairs(rec.extras) do
+        if ex.weld then
+            local origin = ex.lead and scaledCF(rec, ex.lead.localCF) or CFrame.new(0, (rec.bodyCY or 0.9) * rec.scale * S, 0)
+            ex.weld.C0 = origin:Inverse() * scaledCF(rec, ex.localCF)
+        end
+    end
+end
+
+-- shape: box · ball · cyl(가로축) · vcyl(세로 원기둥) · ell(타원체) · wedge(쐐기)
+-- lead: nil = 몸에 용접 · false = 따로 움직이는 파츠(팔다리 기준) · extras 항목 = 그 파츠에 용접
+local function makeExtraPart(rec, name, shape, sizeM, posM, rotDeg, hexColor, material, lead)
+    local p = Instance.new(shape == "wedge" and "WedgePart" or "Part")
     p.Name = name
     p.Anchored = true
     p.CanCollide = false
@@ -177,14 +192,31 @@ local function makeExtraPart(rec, name, shape, sizeM, posM, rotDeg, hexColor, ma
         p.Size = Vector3.new(sizeM[1], sizeM[2], sizeM[2]) * sc
     else
         p.Size = Vector3.new(sizeM[1], sizeM[2], sizeM[3]) * sc
+        if shape == "vcyl" then
+            Instance.new("CylinderMesh").Parent = p
+        elseif shape == "ell" then
+            local mesh = Instance.new("SpecialMesh")
+            mesh.MeshType = Enum.MeshType.Sphere
+            mesh.Parent = p
+        end
     end
-    p.Color = C3(hexColor)
+    p.Color = typeof(hexColor) == "Color3" and hexColor or C3(hexColor)
     p.Parent = entitiesFolder
     local rot = rotDeg or {}
     -- 미터 단위 로컬 CFrame — placeEntity 에서 rec.pos · yaw · scale 을 곱해 배치한다
     local localCF = CFrame.new(posM[1], posM[2], posM[3])
         * CFrame.Angles(math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0))
-    rec.extras[#rec.extras + 1] = { part = p, localCF = localCF, color = p.Color, name = name }
+    local ex = { part = p, localCF = localCF, color = p.Color, name = name, lead = lead or nil }
+    if lead ~= false then
+        p.Anchored = false
+        p.Massless = true
+        local weld = Instance.new("Weld")
+        weld.Part0 = lead and lead.part or rec.body
+        weld.Part1 = p
+        weld.Parent = p
+        ex.weld = weld
+    end
+    rec.extras[#rec.extras + 1] = ex
     rec.parts[#rec.parts + 1] = p -- destroyEntity 가 같이 정리
     return p
 end
@@ -200,79 +232,111 @@ local function buildSilhouette(rec)
     local accent = rec.color
     local dark = 0x10141c
 
-    -- Visible torso and limbs. The Body part itself is only the (invisible) hitbox.
+    -- 보이는 몸: 타원체 가슴·골반, 원기둥 허리·팔다리, 구 관절 (Body 부품은 투명한 피격 판정용)
     do
-        local drone = sk == "drone"
-        local legH = drone and 0 or rec.bodyH * 0.42
-        local torsoH = rec.bodyH - legH
-        makeExtraPart(rec, "Torso", "box", { rec.radius * 1.5, torsoH, rec.radius }, { 0, 0.05 + legH + torsoH / 2, 0 }, nil, accent)
-        if not drone then
+        local r, base = rec.radius, C3(accent)
+        local shade, bright = base:Lerp(Color3.new(0, 0, 0), 0.45), base:Lerp(WHITE, 0.25)
+        local metal = Enum.Material.Metal
+        rec.head.Material = Enum.Material.SmoothPlastic
+        if sk == "drone" then
+            local cy = 0.05 + rec.bodyH / 2
+            makeExtraPart(rec, "Hull", "ell", { r * 2.1, rec.bodyH * 0.62, r * 2.1 }, { 0, cy, 0 }, nil, base)
+            makeExtraPart(rec, "HullRing", "vcyl", { r * 2.5, 0.1, r * 2.5 }, { 0, cy, 0 }, nil, shade)
+            makeExtraPart(rec, "HullLens", "ball", { r * 0.8 }, { 0, cy - 0.06, -r * 0.8 }, nil, 0x0b1018)
+            makeExtraPart(rec, "Thruster", "vcyl", { r * 0.7, 0.22, r * 0.7 }, { 0, cy - rec.bodyH * 0.34, 0 }, nil, 0x3a4658)
+            makeExtraPart(rec, "ThrusterGlow", "ell", { r * 0.55, 0.3, r * 0.55 }, { 0, cy - rec.bodyH * 0.46, 0 }, nil, glow, Enum.Material.Neon)
+        else
+            local legH = rec.bodyH * 0.42
+            local torsoH = rec.bodyH - legH
+            local hip, top = 0.05 + legH, 0.05 + rec.bodyH
+            makeExtraPart(rec, "Chest", "ell", { r * 1.75, torsoH * 0.74, r * 1.2 }, { 0, hip + torsoH * 0.64, 0 }, nil, base)
+            makeExtraPart(rec, "Abdomen", "vcyl", { r * 1.02, torsoH * 0.46, r * 0.8 }, { 0, hip + torsoH * 0.24, 0 }, nil, 0x2a3342)
+            makeExtraPart(rec, "Belt", "vcyl", { r * 1.14, 0.09, r * 0.92 }, { 0, hip + torsoH * 0.12, 0 }, nil, bright)
+            makeExtraPart(rec, "Pelvis", "ell", { r * 1.2, torsoH * 0.34, r * 0.95 }, { 0, hip, 0 }, nil, shade)
+            makeExtraPart(rec, "Neck", "vcyl", { hr * 0.85, 0.2, hr * 0.85 }, { 0, top, 0 }, nil, 0x2a3342)
+            local shoulderY = top - torsoH * 0.16
             for _, side in ipairs({ -1, 1 }) do
-                makeExtraPart(rec, "Leg", "box", { rec.radius * 0.5, legH, rec.radius * 0.55 }, { side * rec.radius * 0.42, 0.05 + legH / 2, 0 }, nil, 0x2a3342, Enum.Material.Metal)
-                rec.extras[#rec.extras].swing = side
-                rec.extras[#rec.extras].len = legH
-                makeExtraPart(rec, "Arm", "box", { rec.radius * 0.36, torsoH * 0.95, rec.radius * 0.42 }, { side * rec.radius * 0.95, 0.05 + legH + torsoH * 0.5, 0 }, nil, 0x3a4658, Enum.Material.Metal)
-                rec.extras[#rec.extras].swing = -side
-                rec.extras[#rec.extras].len = torsoH * 0.95
+                local lx = side * r * 0.42
+                makeExtraPart(rec, "Leg", "vcyl", { r * 0.52, legH * 0.52, r * 0.56 }, { lx, 0.05 + legH * 0.74, 0 }, nil, shade, nil, false)
+                local leg = rec.extras[#rec.extras]
+                leg.swing, leg.pivot = side, legH * 0.26
+                makeExtraPart(rec, "Knee", "ball", { r * 0.5 }, { lx, 0.05 + legH * 0.47, -r * 0.05 }, nil, bright, metal, leg)
+                makeExtraPart(rec, "Shin", "vcyl", { r * 0.42, legH * 0.42, r * 0.46 }, { lx, 0.05 + legH * 0.25, 0 }, nil, 0x3a4658, nil, leg)
+                makeExtraPart(rec, "Boot", "ell", { r * 0.56, legH * 0.24, r * 0.95 }, { lx, 0.05 + legH * 0.08, -r * 0.16 }, nil, 0x161c26, nil, leg)
+                local ax = side * r * 1.02
+                makeExtraPart(rec, "Arm", "vcyl", { r * 0.36, torsoH * 0.4, r * 0.38 }, { ax, shoulderY - torsoH * 0.2, 0 }, nil, 0x3a4658, nil, false)
+                local arm = rec.extras[#rec.extras]
+                arm.swing, arm.pivot = -side, torsoH * 0.2
+                makeExtraPart(rec, "ShoulderJoint", "ball", { r * 0.66 }, { ax, shoulderY, 0 }, nil, base, metal, arm)
+                makeExtraPart(rec, "Elbow", "ball", { r * 0.38 }, { ax, shoulderY - torsoH * 0.42, 0 }, nil, bright, metal, arm)
+                makeExtraPart(rec, "Forearm", "vcyl", { r * 0.36, torsoH * 0.36, r * 0.4 }, { ax, shoulderY - torsoH * 0.6, 0 }, nil, shade, nil, arm)
+                makeExtraPart(rec, "Hand", "ball", { r * 0.4 }, { ax, shoulderY - torsoH * 0.82, 0 }, nil, 0x161c26, nil, arm)
             end
+            if sk ~= "boss" then
+                makeExtraPart(rec, "Helmet", "ell", { hr * 2.2, hr * 1.5, hr * 2.2 }, { 0, hh + hr * 0.46, hr * 0.12 }, nil, shade)
+            end
+            makeExtraPart(rec, "Jaw", "ell", { hr * 1.3, hr * 0.8, hr * 1.0 }, { 0, hh - hr * 0.62, -hr * 0.38 }, nil, 0x2a3342)
         end
     end
-
     -- 빛나는 눈 2개 (머리 앞쪽 -Z) + 가슴 코어
     makeExtraPart(rec, "EyeL", "ball", { hr * 0.42 }, { -hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
     makeExtraPart(rec, "EyeR", "ball", { hr * 0.42 }, { hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
-    makeExtraPart(rec, "Core", "box", { rec.radius * 0.7, rec.radius * 0.7, 0.16 }, { 0, rec.hitY * 0.82, -(rec.radius * 0.68) }, nil, glow, Enum.Material.Neon)
+    makeExtraPart(rec, "Core", "ell", { rec.radius * 0.62, rec.radius * 0.62, 0.18 }, { 0, rec.hitY * 0.82, -(rec.radius * 0.68) }, nil, glow, Enum.Material.Neon)
 
     if sk == "brute" or sk == "boss" then
         local sw = rec.radius * (sk == "boss" and 1.25 or 0.85)
-        makeExtraPart(rec, "ShoulderL", "box", { sw, 0.45, 0.6 }, { -(rec.radius * 1.15), rec.hitY * 1.38, 0 }, { 0, 0, 14 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "ShoulderR", "box", { sw, 0.45, 0.6 }, { rec.radius * 1.15, rec.hitY * 1.38, 0 }, { 0, 0, -14 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "GauntletL", "box", { 0.36, 0.5, 0.4 }, { -(rec.radius * 1.15), rec.hitY * 0.72, -0.1 }, nil, accent)
-        makeExtraPart(rec, "GauntletR", "box", { 0.36, 0.5, 0.4 }, { rec.radius * 1.15, rec.hitY * 0.72, -0.1 }, nil, accent)
+        makeExtraPart(rec, "ShoulderL", "ell", { sw, 0.45, 0.6 }, { -(rec.radius * 1.15), rec.hitY * 1.38, 0 }, { 0, 0, 14 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "ShoulderR", "ell", { sw, 0.45, 0.6 }, { rec.radius * 1.15, rec.hitY * 1.38, 0 }, { 0, 0, -14 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "GauntletL", "vcyl", { 0.36, 0.5, 0.4 }, { -(rec.radius * 1.15), rec.hitY * 0.72, -0.1 }, nil, accent)
+        makeExtraPart(rec, "GauntletR", "vcyl", { 0.36, 0.5, 0.4 }, { rec.radius * 1.15, rec.hitY * 0.72, -0.1 }, nil, accent)
     elseif sk == "gunner" then
-        makeExtraPart(rec, "Cannon", "cyl", { 1.1, 0.24 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.25 }, { 0, 0, 90 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "Cannon", "cyl", { 1.1, 0.24 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.25 }, { 0, 90, 0 }, dark, Enum.Material.Metal)
         makeExtraPart(rec, "CannonTip", "box", { 0.22, 0.22, 0.22 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.85 }, nil, glow, Enum.Material.Neon)
         makeExtraPart(rec, "Backpack", "box", { 0.5, 0.7, 0.3 }, { 0, rec.hitY * 0.95, rec.radius * 0.62 }, nil, 0x2a3340, Enum.Material.Metal)
+        for _, side in ipairs({ -1, 1 }) do
+            makeExtraPart(rec, "Tank", "vcyl", { 0.2, 0.62, 0.2 }, { side * 0.16, rec.hitY * 1.0, rec.radius * 0.62 + 0.2 }, nil, accent)
+        end
     elseif sk == "stalker" then
-        makeExtraPart(rec, "BladeL", "box", { 0.08, 0.16, 1.1 }, { -(rec.radius * 1.1), rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "BladeR", "box", { 0.08, 0.16, 1.1 }, { rec.radius * 1.1, rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "Fin", "box", { 0.1, 0.5, 0.6 }, { 0, rec.hitY * 1.35, rec.radius * 0.45 }, { -28, 0, 0 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "BladeL", "wedge", { 0.08, 0.16, 1.1 }, { -(rec.radius * 1.1), rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "BladeR", "wedge", { 0.08, 0.16, 1.1 }, { rec.radius * 1.1, rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "Fin", "wedge", { 0.1, 0.5, 0.6 }, { 0, rec.hitY * 1.35, rec.radius * 0.45 }, { -28, 0, 0 }, dark, Enum.Material.Metal)
     elseif sk == "spitter" then
         makeExtraPart(rec, "Sac", "ball", { 0.62 }, { 0, rec.hitY * 1.05, rec.radius * 0.72 }, nil, glow, Enum.Material.Neon)
         makeExtraPart(rec, "Nozzle", "box", { 0.26, 0.26, 0.42 }, { 0, hh - 0.28, -(hr * 1.15) }, nil, accent)
     elseif sk == "detonator" then
         makeExtraPart(rec, "BombCore", "ball", { 0.56 }, { 0, rec.hitY * 1.1, 0.0 }, nil, 0xffe066, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeTop", "box", { 0.12, 0.34, 0.12 }, { 0, hh + hr * 0.9, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeL", "box", { 0.1, 0.3, 0.1 }, { -rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, 28 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeR", "box", { 0.1, 0.3, 0.1 }, { rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, -28 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeTop", "wedge", { 0.12, 0.34, 0.12 }, { 0, hh + hr * 0.9, 0 }, nil, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeL", "wedge", { 0.1, 0.3, 0.1 }, { -rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, 28 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeR", "wedge", { 0.1, 0.3, 0.1 }, { rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, -28 }, accent, Enum.Material.Neon)
     elseif sk == "drone" then
         makeExtraPart(rec, "WingL", "box", { 0.9, 0.08, 0.42 }, { -(rec.radius * 1.5), rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
         makeExtraPart(rec, "WingR", "box", { 0.9, 0.08, 0.42 }, { rec.radius * 1.5, rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "Rotor", "cyl", { 0.08, 0.8 }, { 0, hh + hr * 0.8, 0 }, nil, glow, Enum.Material.Neon)
+        makeExtraPart(rec, "Rotor", "cyl", { 0.08, 0.8 }, { 0, hh + hr * 0.8, 0 }, { 0, 0, 90 }, glow, Enum.Material.Neon)
     elseif sk == "bot" or sk == "ally" then
-        makeExtraPart(rec, "Visor", "box", { rec.radius * 1.15, 0.16, 0.12 }, { 0, hh, -(hr * 0.92) }, nil, glow, Enum.Material.Neon)
+        makeExtraPart(rec, "Visor", "ell", { rec.radius * 1.15, 0.16, 0.12 }, { 0, hh, -(hr * 0.92) }, nil, glow, Enum.Material.Neon)
         makeExtraPart(rec, "Antenna", "box", { 0.06, 0.55, 0.06 }, { rec.radius * 0.5, hh + hr * 1.3, 0 }, nil, accent, Enum.Material.Neon)
         makeExtraPart(rec, "Vest", "box", { rec.radius * 1.5, 0.42, rec.radius * 1.06 }, { 0, rec.hitY * 1.1, 0 }, nil, 0x1c2836, Enum.Material.Metal)
     elseif sk == "scout" then
-        makeExtraPart(rec, "Hood", "box", { rec.radius * 1.3, 0.24, rec.radius * 1.1 }, { 0, hh + hr * 0.55, 0.02 }, nil, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "Hood", "ell", { rec.radius * 1.3, 0.24, rec.radius * 1.1 }, { 0, hh + hr * 0.55, 0.02 }, nil, dark, Enum.Material.Metal)
     end
 
     if sk == "boss" then
         -- 왕관(머리띠 + 뿔 3개) · 흉갑 · 뿔 · 최종 보스(10-5)는 오버로드 코어와 가시 날개까지
         makeExtraPart(rec, "CrownBand", "cyl", { 0.18, hr * 2.5 }, { 0, hh + hr * 1.05, 0 }, { 0, 0, 90 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownC", "box", { 0.16, 0.6, 0.16 }, { 0, hh + hr * 1.05 + 0.42, 0 }, nil, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownL", "box", { 0.14, 0.46, 0.14 }, { -(hr * 0.95), hh + hr * 1.05 + 0.3, 0 }, { 0, 0, 22 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownR", "box", { 0.14, 0.46, 0.14 }, { hr * 0.95, hh + hr * 1.05 + 0.3, 0 }, { 0, 0, -22 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "ChestPlate", "box", { rec.radius * 1.8, 0.9, 0.3 }, { 0, rec.hitY * 0.95, -(rec.radius * 0.62) }, nil, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "HornL", "box", { 0.18, 0.9, 0.18 }, { -(hr * 1.3), hh + hr * 0.6, 0 }, { 0, 0, 36 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "HornR", "box", { 0.18, 0.9, 0.18 }, { hr * 1.3, hh + hr * 0.6, 0 }, { 0, 0, -36 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "CrownC", "wedge", { 0.16, 0.6, 0.16 }, { 0, hh + hr * 1.05 + 0.42, 0 }, nil, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "CrownL", "wedge", { 0.14, 0.46, 0.14 }, { -(hr * 0.95), hh + hr * 1.05 + 0.3, 0 }, { 0, 0, 22 }, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "CrownR", "wedge", { 0.14, 0.46, 0.14 }, { hr * 0.95, hh + hr * 1.05 + 0.3, 0 }, { 0, 0, -22 }, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "ChestPlate", "ell", { rec.radius * 1.8, 0.9, 0.3 }, { 0, rec.hitY * 0.95, -(rec.radius * 0.62) }, nil, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "HornL", "wedge", { 0.18, 0.9, 0.18 }, { -(hr * 1.3), hh + hr * 0.6, 0 }, { 0, 0, 36 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "HornR", "wedge", { 0.18, 0.9, 0.18 }, { hr * 1.3, hh + hr * 0.6, 0 }, { 0, 0, -36 }, dark, Enum.Material.Metal)
         if rec.final then
             makeExtraPart(rec, "OverlordCore", "ball", { 0.55 }, { 0, rec.hitY * 1.12, -(rec.radius * 0.86) }, nil, 0x38e8ff, Enum.Material.Neon)
-            makeExtraPart(rec, "SpineL", "box", { 0.2, 1.0, 0.2 }, { -(hr * 2.0), hh + hr * 0.9, 0 }, { 0, 0, 58 }, 0xff2d55, Enum.Material.Neon)
-            makeExtraPart(rec, "SpineR", "box", { 0.2, 1.0, 0.2 }, { hr * 2.0, hh + hr * 0.9, 0 }, { 0, 0, -58 }, 0xff2d55, Enum.Material.Neon)
+            makeExtraPart(rec, "SpineL", "wedge", { 0.2, 1.0, 0.2 }, { -(hr * 2.0), hh + hr * 0.9, 0 }, { 0, 0, 58 }, 0xff2d55, Enum.Material.Neon)
+            makeExtraPart(rec, "SpineR", "wedge", { 0.2, 1.0, 0.2 }, { hr * 2.0, hh + hr * 0.9, 0 }, { 0, 0, -58 }, 0xff2d55, Enum.Material.Neon)
         end
     end
     rec.basePartColors = { body = rec.body.Color, head = rec.head.Color }
+    relinkExtras(rec)
 end
 
 -- Small HP bar above the head; hidden until the enemy has taken damage
@@ -410,14 +474,14 @@ function ModeService.placeEntity(rec)
     rec.head.CFrame = base * CFrame.new(0, rec.headHeight * sc, 0)
     for i = 1, #rec.extras do
         local ex = rec.extras[i]
-        local cf = ex.localCF
-        local p = cf.Position * sc
-        local out = base * CFrame.new(p.X, p.Y, p.Z) * (cf - cf.Position)
-        if ex.swing then
-            local half = ex.len * sc / 2
-            out = out * CFrame.new(0, half, 0) * CFrame.Angles(swing * ex.swing, 0, 0) * CFrame.new(0, -half, 0)
+        if not ex.weld then -- 용접한 파츠는 몸·팔다리를 따라간다
+            local out = base * scaledCF(rec, ex.localCF)
+            if ex.swing then
+                local up = ex.pivot * sc
+                out = out * CFrame.new(0, up, 0) * CFrame.Angles(swing * ex.swing, 0, 0) * CFrame.new(0, -up, 0)
+            end
+            ex.part.CFrame = out
         end
-        ex.part.CFrame = out
     end
 end
 
@@ -1098,6 +1162,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.body.Size = rec.body.Size * 1.5
         rec.head.Size = rec.head.Size * 1.5
         for _, ex in ipairs(rec.extras) do ex.part.Size = ex.part.Size * 1.5 end
+            task.defer(relinkExtras, rec) -- 커진 배율로 용접 위치 다시 계산
         rec.yaw = rec.yaw or 0
         ModeService.placeEntity(rec)
         killed = false

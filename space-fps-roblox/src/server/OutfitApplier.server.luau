@@ -63,7 +63,7 @@ local function collectBody(character)
             if n == "Head" then
                 body.head = d
             elseif n == "Torso" or n == "UpperTorso" or n == "LowerTorso" then
-                if n ~= "LowerTorso" then table.insert(body.torsos, d) end
+                if n == "LowerTorso" then body.hip = d else table.insert(body.torsos, d) end
             elseif n == "Left Arm" or n == "Right Arm" or n == "LeftUpperArm" or n == "RightUpperArm" or n == "LeftLowerArm" or n == "RightLowerArm" then
                 table.insert(body.arms, d)
             elseif n == "Left Leg" or n == "Right Leg" or n == "LeftUpperLeg" or n == "RightUpperLeg" or n == "LeftLowerLeg" or n == "RightLowerLeg" then
@@ -158,6 +158,7 @@ function OutfitApplier.apply(player)
         local main = Outfits.mainColor(topDef)
         local accent = Outfits.accentColor(topDef)
         for _, p in ipairs(body.torsos) do p.Color = main end
+        if body.hip then body.hip.Color = main end -- R15 허리: 바지를 입으면 아래에서 바지 색으로 덮는다
         for _, p in ipairs(body.arms) do p.Color = main end
         local torso = body.torsos[1]
         if torso then
@@ -184,6 +185,7 @@ function OutfitApplier.apply(player)
         local main = Outfits.mainColor(bottomDef)
         local accent = Outfits.accentColor(bottomDef)
         for _, p in ipairs(body.legs) do p.Color = main end
+        if body.hip then body.hip.Color = main end
         local leg = body.legs[1]
         if leg then
             local ls = leg.Size

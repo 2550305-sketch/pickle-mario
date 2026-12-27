@@ -1153,7 +1153,7 @@ def check_quality_upgrade():
     check('{ id = "training", label = "🔧 훈련"' in ui and '{ id = "missions", label = "📋 미션 · 배지"' in ui and '{ id = "robux", label = "💎 Robux"' in ui,
           "UIController", "훈련·미션/배지·로벅스 BM 은 상점 탭으로 묶음")
     check("menuBar.Visible = not inMode" in ui and "playBtn.Visible = not inMode" in ui, "UIController", "전투 중 상단 로비 버튼 · PLAY 자동 숨김")
-    check('menuBar.Position = UDim2.fromOffset(12, 62)' in ui, "UIController", "메뉴 바를 Roblox 기본 상단 아이콘 영역 아래로")
+    check('menuBar.Position = UDim2.fromOffset(12, touchMode and 54 or 62)' in ui, "UIController", "메뉴 바를 Roblox 기본 상단 아이콘 영역 아래로")
     check("Enum.FillDirection.Horizontal" in ui and "자동 숨김" in ui, "UIController", "가로 미니멀 아이콘 바")
 
     # ── 8. 남용 방지: 원본 웹 게임 파일은 참조만 (수정 없음은 git 으로 확인) ──
@@ -1183,9 +1183,9 @@ def check_hotfix():
     check("function GameConfig.isSafeZone" in cfg, "safe-zone", "GameConfig.isSafeZone(zoneId) 공용 판정")
     for pat, label in [
         (r"local function isSafeZone\(zoneId\)", "CombatService: isSafeZone 헬퍼"),
-        (r"if isSafeZone\(zone\) then return false end", "CombatService: canShoot — 안전 구역은 InMode 와 무관하게 차단"),
+        (r"local function canShoot\(player\).{0,200}?if isSafeZonePlayer\(player\) then return false end", "CombatService: canShoot — 안전 구역은 InMode 와 무관하게 차단"),
         (r"isShootingZone\(zone\) or player:GetAttribute\(ATTRS\.InMode\) == true", "canShoot: 전투·연습 구역(InMode 포함) 즉시 사격 가능"),
-        (r'if isSafeZone\(zone\) then\s*\n\s*evFireResult:FireClient\(player, \{ ok = false, action = "fire", reason = "zone", safe = true \}\)\s*\n\s*return',
+        (r'if isSafeZonePlayer\(player\) then\s*\n\s*evFireResult:FireClient\(player, \{ ok = false, action = "fire", reason = "zone", safe = true \}\)\s*\n\s*return',
          "onFireRequest: 안전 구역 발사 요청 서버 거부 (탄약·예광탄·탄피·폭발·특수 무기 없음)"),
         (r'if isSafeZone\(currentZone\(player\)\) then return false, "zone" end', "beginReload: 안전 구역 재장전 거부"),
         (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 탄환·예광탄·피해·특수 효과 금지", "firePellet: 안전 구역 탄환·예광탄·피해 차단"),
@@ -1214,7 +1214,7 @@ def check_hotfix():
         (r'if isSafeZoneId\(zoneId\) then\s*\n\s*setToast\(safeZoneNotice\(zoneId\), "info"\)\s*\n\s*return', "requestReload: 안전 구역 재장전 차단"),
         (r"if not alive or not firstPerson or pendingDead or safeZoneNow then", "onRender: 안전 구역에서 뷰모델 숨김"),
         (r"crosshair\.Visible = not safe", "applySafeZoneUi: 크로스헤어 숨김"),
-        (r"touchButtons\.fire\.Visible = not safe", "applySafeZoneUi: 모바일 발사 버튼 숨김"),
+        (r"for _, b in pairs\(touchButtons\) do[^\n]*\n\s*b\.Visible = not safe", "applySafeZoneUi: 모바일 발사 버튼 숨김"),
         (r"and not sliding and not safeZoneNow", "안전 구역에서는 ADS 조준 불가"),
         (r"안전 구역\(사격 없음\)", "HUD 구역 설명: 대기실·커뮤니티 안전 구역 표기"),
     ]:

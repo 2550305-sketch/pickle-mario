@@ -411,7 +411,15 @@ GameConfig.TAGS = {
     Bot = "SFP_Bot",                    -- AI 대전 봇의 Body/Head 파트
     Ally = "SFP_Ally",                  -- 다인 서바이벌 AI 동료의 Body/Head 파트
 }
+-- AFK 모드: 10초 동안 입력이 없으면 켜지고, 누적 25분마다 100코인.
+--   로블록스가 20분 무입력이면 접속을 끊으므로 연속이 아니라 저장되는 누적 시간으로 센다.
+GameConfig.AFK = {
+    IDLE_SEC = 10, GOAL_SEC = 25 * 60, COIN = 100,
+    ZONES = { Lobby = true, Community = true, Training = true, PrivateLot = true }, -- 전투 모드·공용 공터(PvP) 제외
+}
+
 GameConfig.ATTRS = {
+    AfkSeconds = "AfkSeconds",          -- Player 속성: 이번 보상까지 쌓인 AFK 초
     Built = "Built",                    -- SFWorld: 맵 생성 완료 표시
     PadId = "PadId",
     PadTarget = "PadTarget",            -- 목적지 구역 id

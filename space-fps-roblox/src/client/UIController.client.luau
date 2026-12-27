@@ -147,6 +147,11 @@ local function corner(parent, r)
     return c
 end
 
+-- ScreenGui 는 전역 ZIndex 를 쓴다 → 값을 안 주면 부모 배경보다 한 층 위에 그려야 가려지지 않는다
+local function childZ(parent)
+    return parent:IsA("GuiObject") and parent.ZIndex + 1 or 2
+end
+
 local function makeLabel(parent, text, props, namedProps)
     -- (parent, text, props) and (parent, name, text, props) are both used in this file
     local labelName
@@ -168,7 +173,7 @@ local function makeLabel(parent, text, props, namedProps)
     l.Size = props.sz or UDim2.new(1, 0, 0, 24)
     l.Position = props.pos or UDim2.fromOffset(0, 0)
     l.LayoutOrder = props.order or 0
-    l.ZIndex = props.zindex or 2
+    l.ZIndex = props.zindex or childZ(parent)
     l.Parent = parent
     if props.corner then corner(l, props.corner) end
     return l
@@ -241,7 +246,7 @@ local function makeButton(parent, text, props)
     b.AnchorPoint = props.anchor or Vector2.new(0, 0)
     b.BorderSizePixel = 0
     b.LayoutOrder = props.order or 0
-    b.ZIndex = props.zindex or 3
+    b.ZIndex = props.zindex or childZ(parent)
     b.Parent = parent
     corner(b, props.radius or 8)
     addStroke(b, props.stroke or (props.color and props.color:Lerp(Color3.new(1, 1, 1), 0.45) or ACCENT), 1.2, 0.5)
@@ -889,7 +894,7 @@ local function onModeCardPick(def)
     end
     local isAdmin = GameConfig.isAdmin(player)
     if def.id == "public_lot" and not isAdmin and (not profile or (profile.level or 1) < GameConfig.ZONES.PublicLot.minLevel) then
-        panelFooter.Text = "공용 공터는 Lv." .. tostring(GameConfig.ZONES.PublicLot.minLevel) .. " 이상만 입장할 수 있습니다 (어드민 면제)"
+        gsSub.Text = "⚠ 공용 공터는 Lv." .. tostring(GameConfig.ZONES.PublicLot.minLevel) .. " 이상만 입장할 수 있습니다"
         return
     end
     local payload = { mode = def.id, mapId = modeSel.mapId, diff = modeSel.diff, duelOpt = modeSel.duelOpt }
@@ -989,6 +994,17 @@ local function buildModeCard(def)
     addGradient(bottom, Color3.fromRGB(4, 8, 14), Color3.fromRGB(4, 8, 14), 90,
         NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.35), NumberSequenceKeypoint.new(1, 0.15) }))
 
+    -- 위쪽 어두운 띠: 설명 글자가 3D 캐릭터 얼굴과 겹쳐도 읽히게 한다
+    local topShade = Instance.new("Frame")
+    topShade.Name = "CardTop"
+    topShade.Size = UDim2.new(1, 0, 0, 64)
+    topShade.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
+    topShade.BorderSizePixel = 0
+    topShade.ZIndex = 45
+    topShade.Parent = card
+    addGradient(topShade, Color3.fromRGB(4, 8, 14), Color3.fromRGB(4, 8, 14), 90,
+        NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.75, 0.3), NumberSequenceKeypoint.new(1, 1) }))
+
     local nameLabel = makeLabel(card, "CardName", def.title, {
         size = def.large and 26 or 21, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -20, 0, def.large and 34 or 28),
         pos = UDim2.new(0, 12, 1, def.large and -70 or -60), color = Color3.fromRGB(255, 255, 255), zindex = 46,
@@ -1063,11 +1079,11 @@ renderGameSelect = function()
         gsBuilt = true
         table.clear(cardCountLabels)
         table.clear(cardQueueLabels)
-        -- 왼쪽 대형 세로 카드 3장 (230×173 · 간격 14px)
-        local bigX, bigW, bigH, gap = 0, 232, 173, 14
+        -- 같은 폭의 3열 × 3행 (364×173 · 간격 14px) — 왼쪽 열이 핵심 모드 3장
+        local bigX, bigW, bigH, gap = 0, 364, 173, 14
         local bigY = 0
-        -- 오른쪽 보조 카드 2열 × 3행 (각 418×173)
-        local smallX, smallW = 248, 418
+        -- 오른쪽 보조 카드 2열 × 3행
+        local smallX, smallW = bigW + gap, bigW
         local smallIndex = 0
         for _, def in ipairs(GAME_CARDS) do
             local card = buildModeCard(def)
@@ -1278,8 +1294,8 @@ local function renderShopWeapons()
         makeLabel(r, string.format("%s  ·  %s  ·  [%s]", def.name, def.tag, RARITY_KO[rar] or rar), { size = 16, sz = UDim2.new(0.36, 0, 0, 22), pos = UDim2.fromOffset(14, 2), color = rarCol, zindex = 14 })
         local dps = def.dmg * (def.pellets or 1) * (def.rpm / 60)
         makeLabel(r, string.format("피해 %s ×%d · 연사 %d · 탄창 %d · 재장전 %.2f초 · 초당 %s%s", tostring(def.dmg), def.pellets or 1, def.rpm, def.mag, def.reload, shortNum(dps), def.desc and ("  — " .. def.desc) or ""), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(0.36, 0, 0, 18), pos = UDim2.fromOffset(14, 24), zindex = 14,
-        })
+            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -330, 0, 18), pos = UDim2.fromOffset(14, 24), zindex = 14,
+        }).TextTruncate = Enum.TextTruncate.AtEnd
         local priceLabel
         if equipped then
             priceLabel = "장착 중"
@@ -1412,8 +1428,8 @@ local function renderTraining()
         local r = row(nil, 48)
         makeLabel(r, string.format("%s  ·  Lv.%d %s", def.name, lv, tier.ko), { size = 16, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(12, 2), zindex = 14 })
         makeLabel(r, string.format("피해 ×%.3f · 연사 ×%.3f · 탄창 ×%.3f · 재장전 ×%.3f · 확산 ×%.3f", mul.dmg, mul.rpm, mul.mag, mul.reload, mul.spread), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(0.4, 0, 0, 18), pos = UDim2.fromOffset(12, 24), zindex = 14,
-        })
+            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -316, 0, 18), pos = UDim2.fromOffset(12, 24), zindex = 14,
+        }).TextTruncate = Enum.TextTruncate.AtEnd
         makeLabel(r, string.format("다음: ₵ %s · 파편 %d", shortNum(costC), costF), { size = 15, color = GOLD, sz = UDim2.fromOffset(170, 30), pos = UDim2.new(1, -300, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
         local viewBtn = makeButton(r, "보기", { sz = UDim2.fromOffset(50, 32), pos = UDim2.new(1, -190, 0, 7), color = Color3.fromRGB(48, 62, 96), size = 13, zindex = 14 })
         viewBtn.Activated:Connect(function()
@@ -1543,7 +1559,7 @@ local function renderStory()
     if not table.find(planets, storyPlanet) then storyPlanet = planets[1] or 0 end
     local hdr = makeLabel(panelBody, string.format("%s — %s · 진행 %d / %d · Lv.%d 해금 %s · 보상: %s%s", campDef.nameKo, campDef.subKo,
         StoryData.campClearedCount(profile, storyCamp), StoryData.CAMP_STAGES[storyCamp + 1], StoryData.UNLOCK_LEVEL,
-        unlockedLv and "✓" or "✗",
+        unlockedLv and "완료" or "필요",
         campDef.secret and "??? (비밀 무기 singularity)" or (campDef.rewardKo .. " (" .. campDef.rewardSlot .. ")"),
         (profile and profile.story and profile.story.secretWeapon) and " · singularity 해금 ✓" or ""), {
         size = 14, color = GOLD, sz = UDim2.new(1, 0, 0, 44), wrap = true, order = -5,
@@ -2127,10 +2143,19 @@ renderCommunity = function()
 end
 
 -- PLAY / menu buttons would draw on top of an open panel, so hide them while one is open
-panel:GetPropertyChangedSignal("Visible"):Connect(function()
-    local show = not panel.Visible and not (modeState ~= nil and modeState.active == true)
-    menuBar.Visible = show
-    if playBtn then playBtn.Visible = show end
+local GS_HINT = gsSub.Text
+local function refreshLobbyButtons()
+    local inMode = modeState ~= nil and modeState.active == true
+    menuBar.Visible = not inMode and not panel.Visible and not gameSelect.Visible
+    if playBtn then playBtn.Visible = not inMode and not panel.Visible and not gameSelect.Visible end
+end
+panel:GetPropertyChangedSignal("Visible"):Connect(refreshLobbyButtons)
+gameSelect:GetPropertyChangedSignal("Visible"):Connect(function()
+    refreshLobbyButtons()
+    if not gameSelect.Visible then gsSub.Text = GS_HINT end
+    -- 전체 화면 메뉴 뒤로 전투 HUD 글자가 비쳐 겹치지 않게 한다
+    local hud = playerGui:FindFirstChild("SpaceFPS_HUD")
+    if hud then hud.Enabled = not gameSelect.Visible end
 end)
 
 -- ── 메뉴 버튼 생성 ─────────────────────────────────────────────────────────────
@@ -2138,8 +2163,8 @@ local function buildMenu()
     clearChildren(menuBar)
     local inMode = modeState ~= nil and modeState.active == true
     -- 전투 중에는 상단 로비 버튼 자동 숨김 · 대기실에서는 작은 아이콘 3개(상점 · 옷장 · 설정)만
-    menuBar.Visible = not inMode and not panel.Visible
-    if playBtn then playBtn.Visible = not inMode and not panel.Visible end
+    refreshLobbyButtons()
+
     if inMode then return end
     for i, m in ipairs(MENU) do
         local b = makeButton(menuBar, m.label, { sz = touchMode and UDim2.fromOffset(100, 52) or UDim2.fromOffset(72, 40), color = m.color, size = touchMode and 22 or 13, order = i, radius = 10 })

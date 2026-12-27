@@ -75,6 +75,7 @@ local function defaultProfile()
         level = P.START_LEVEL,
         frags = 0,
         trophies = 0,
+        afkSeconds = 0, -- 누적 AFK 시간(초) — 25분마다 100코인을 주고 그만큼 뺀다
         tutorialDone = false, -- v7.53 첫 접속 튜토리얼(온보딩) 완료 여부 — false 면 입장하자마자 자동 표시
         ownedWeapons = { ar = true },
         weaponId = Weapons.DEFAULT_ID,
@@ -135,6 +136,7 @@ local function normalize(profile)
     profile.level = math.max(1, math.floor(toNumber(profile.level, 1) + 0.5))
     profile.frags = math.max(0, math.floor(toNumber(profile.frags, 0) + 0.5))
     profile.trophies = math.max(0, math.floor(toNumber(profile.trophies, 0) + 0.5))
+    profile.afkSeconds = math.clamp(toNumber(profile.afkSeconds, 0), 0, GameConfig.AFK.GOAL_SEC)
     profile.tutorialDone = profile.tutorialDone == true -- tutorialDone 은 boolean 만 인정 (기본 false)
     profile.ownedWeapons = type(profile.ownedWeapons) == "table" and profile.ownedWeapons or {}
     profile.ownedWeapons.ar = true
