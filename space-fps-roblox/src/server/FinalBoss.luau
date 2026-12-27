@@ -1,7 +1,7 @@
 --!nonstrict
 -- ============================================================================
 --  Space FPS · Roblox 이식 — FinalBoss (ModuleScript, ServerScriptService.Server)
---  최종 보스(10-5) 연출의 진행. 연출 중에는 전투를 멈추고 플레이어를 붙잡아 둔다 (그동안 무적).
+--  최종 보스(10-5) 페이즈 2 의 진행. 전투 중에는 제자리에서 전용 공격 7종(BossPhase2)을 쓴다. 연출 중에는 전투를 멈추고 플레이어를 붙잡아 둔다 (그동안 무적).
 --  카메라·효과는 클라이언트(FinalCineFX)가 그린다. api 는 ModeService 가 채운다.
 -- ============================================================================
 local CollectionService = game:GetService("CollectionService")
@@ -11,12 +11,18 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local FC = require(Shared:WaitForChild("FinalCine"))
+local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))
 
 local S = GameConfig.STUD_PER_METER
 local PREP = GameConfig.ATTRS.PrepUntil -- 사격·슬라이드 잠금 (출격 카운트다운과 같은 속성)
 
 local FinalBoss = {}
-FinalBoss.api = {} -- root · send · place · invuln · kill · clear
+FinalBoss.api = {} -- root · send · place · invuln · kill · clear · refill
+
+local TURN = 0.42                                    -- 플레이어를 돌아보는 빠르기 (rad/s)
+local ADDS = { "scout", "stalker", "gunner", "spitter", "detonator", "drone" }
+local ADD_FIRST, ADD_EVERY, ADD_CAP = 5.5, 7.5, 4    -- 일반 몹 합류
+local SUPPLY = { 0.75, 0.5, 0.25 }                   -- 보스 체력이 이 아래로 내려갈 때마다 보급
 
 local function clock()
     return Workspace:GetServerTimeNow()
@@ -66,10 +72,50 @@ function FinalBoss.intro(sess, rec)
     stage(sess, rec, root and math.max(FC.BOSS_Z, root.Position.Z / S - sess.arena.cz - FC.INTRO_GAP) or FC.BOSS_Z)
     rec.invulnUntil = os.clock() + FC.INTRO
     FinalBoss.api.invuln(sess.player, 6.5)
+    rec.p2camp, rec.addT, rec.supply = 3, ADD_FIRST, 1
+    BossPhase2.start(rec, 2.2) -- 변신이 끝나고 2.2초 뒤 첫 공격
     begin(sess, "intro", info(rec))
 end
 
+-- 전투 중 매 프레임: 제자리에서 천천히 돌아보며 전용 공격 · 일반 몹 합류 · 보급 (원본 updateFinal 의 fight)
+function FinalBoss.fight(sess, rec, dt)
+    local root = FinalBoss.api.root(sess.player)
+    if not root then return end
+    local p = root.Position
+    local d = (math.atan2(rec.pos.X - p.X, rec.pos.Z - p.Z) - rec.yaw + math.pi) % (math.pi * 2) - math.pi
+    rec.yaw += math.clamp(d, -TURN * dt, TURN * dt)
+    FinalBoss.api.place(rec)
+
+    BossPhase2.step(sess, rec, dt)
+    if sess.state ~= "active" then return end
+
+    rec.addT -= dt
+    if rec.addT <= 0 then
+        rec.addT = ADD_EVERY
+        local rings, a = {}, sess.arena
+        for _ = 1, 2 do
+            local ang, r = math.random() * math.pi * 2, 24 + math.random() * 24
+            local x = math.clamp(rec.pos.X / S + math.sin(ang) * r, a.cx - a.halfX + 3, a.cx + a.halfX - 3)
+            local z = math.clamp(rec.pos.Z / S + math.cos(ang) * r, a.cz - a.halfZ + 3, a.cz + a.halfZ - 3)
+            if (x - p.X / S) ^ 2 + (z - p.Z / S) ^ 2 > 144 and BossPhase2.api.summon(sess, ADDS[math.random(#ADDS)], x, z, ADD_CAP) then
+                rings[#rings + 1] = Vector3.new(x * S, 0, z * S)
+            end
+        end
+        if #rings > 0 then FinalBoss.api.send(sess, { kind = "p2", rings = rings }) end
+    end
+
+    while SUPPLY[rec.supply] and rec.hp <= rec.maxHp * SUPPLY[rec.supply] do
+        rec.supply += 1
+        for _ = 1, 2 do
+            BossPhase2.dropKit(sess, rec, p.X / S + math.random() * 10 - 5, p.Z / S + math.random() * 10 - 5)
+        end
+        FinalBoss.api.refill(sess.player)
+        FinalBoss.api.send(sess, { kind = "banner", text = "보급 투하 — 탄약 · 메디킷", duration = 2200 })
+    end
+end
+
 function FinalBoss.roar(sess, rec)
+    BossPhase2.clear(sess, rec) -- 남은 장판 · 메디킷 정리
     rec.hp = 1
     rec.invulnUntil = math.huge
     stage(sess, rec, FC.BOSS_Z)

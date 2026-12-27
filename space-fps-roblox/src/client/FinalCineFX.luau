@@ -424,11 +424,11 @@ end
 
 local function press()
     local r = run
-    if not r or r.step ~= "qte" or not r.began or r.n >= FC.NEED then return end
+    if not r or r.step ~= "qte" or not r.began then return end
     local now = os.clock()
     if now - (r.tapAt or 0) < FC.TAP_GAP then return end
     r.tapAt = now
-    r.n += 1
+    r.n = math.min(FC.NEED, r.n + 1) -- 다 채운 뒤에도 계속 보낸다: 서버가 한두 번을 못 셌어도 이어서 누르면 끝난다
     count.Text = r.n .. " / " .. FC.NEED
     r.shake = math.min(1, r.shake + 0.3)
     Sfx.play("hit", 1.3, 0.7 + r.n / FC.NEED * 0.8)

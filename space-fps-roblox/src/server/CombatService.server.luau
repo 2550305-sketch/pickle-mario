@@ -1638,6 +1638,17 @@ function CombatSvc.addMaxHp(player, add, heal)
     player:SetAttribute(ATTRS.MaxHp, st.maxHp)
 end
 
+-- 탄약을 가득 채운다 (최종 보스전 보급)
+function CombatSvc.refill(player)
+    local st = states[player]
+    local def = st and effDef(st)
+    if not def then return end
+    st.reloading = false
+    st.ammo = def.mag
+    player:SetAttribute(ATTRS.Reloading, false)
+    pushWeaponAttributes(player, st)
+end
+
 -- 새 판(모드 입장) 시작: 인게임 업그레이드·탄약 초기화 + 체력 회복
 function CombatSvc.resetRun(player)
     local st = states[player]
@@ -1648,6 +1659,7 @@ function CombatSvc.resetRun(player)
     st.reloading = false
     st.nextShotAt = 0
     st.burstLeft = 0
+    st.invulnUntil = 0 -- 앞 판의 연출 무적(최종 보스 포효 60초)이 넘어오지 않게
     local def = effDef(st)
     st.ammo = def and def.mag or st.ammo
     local ch = player.Character

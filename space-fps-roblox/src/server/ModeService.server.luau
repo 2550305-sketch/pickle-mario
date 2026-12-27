@@ -28,7 +28,7 @@
 --    · 이동·사격은 2D 평면 + 고정 높이(아레나 바닥 y=0 studs) — 원본 3D 지형·경사로·발판은 아레나 장식으로만 존재
 --    · 봇·몬스터 원거리 공격은 즉시 판정(히트스캔, 명중 확률 55%) — 원본의 비행 투사체 궤적은 단순화
 --    · 보스 패턴은 slam·summon·breath·blink·pull·dive·sandstorm·shadow 를 텔레그래프 없이 범위/피해로 재현
---    · 1·2·3부 마지막 보스의 페이즈 2 전용 공격 15종은 BossPhase2 · BossPatterns 가 맡는다
+--    · 1·2·3부 마지막 보스의 페이즈 2 전용 공격 15종과 최종 보스 7종은 BossPhase2 · BossPatterns 가 맡는다
 --    · 최종 보스: 변신·포효·연타 처형 연출은 FinalBoss 모듈. 발판 등반과 전용 패턴 7종은 아직 생략
 -- ============================================================================
 
@@ -588,6 +588,33 @@ do
     local rp = RaycastParams.new()
     rp.FilterType = Enum.RaycastFilterType.Exclude
     rp.RespectCanCollide = true
+    -- 최종 보스가 부르는 맵 보스 (원본 finalSummonBoss). 둘까지. 처치해도 스테이지는 끝나지 않는다
+    local POOL = { "neon", "yard", "core", "castle", "desert", "snow", "rooftop" }
+    BossPhase2.api.summonBoss = function(sess, x, z)
+        local n = 0
+        for _, o in ipairs(allEntities) do
+            if o.owner == sess and o.alive and o.summoned then n += 1 end
+        end
+        if n >= 2 then return nil end
+        local theme, diff = Modes.bossForMap(POOL[math.random(#POOL)]), Modes.diff(sess.diff)
+        local rec = createEntity(sess, "boss", "boss", { x = x, z = z }, {
+            hp = 470 * (1 + ((sess.stage or 1) - 1) * 0.04), dmg = 14 * diff.dmg, speed = 2.2 * diff.speed,
+            radius = 1.62, hitY = 3.0, headHeight = 4.9, headR = 0.6, range = 20, atkCd = 2.6, attackT = 2.6, ranged = true, boss = true,
+            pattern = theme.pattern == "summon" and "slam" or theme.pattern, -- 부하가 부하를 또 부르지 않게
+            theme = theme, scale = 1.25, color = theme.accent, glow = theme.glow, name = theme.ko,
+        })
+        rec.summoned = true
+        rec.specialCd = 6
+        return theme.ko
+    end
+    BossPhase2.api.heal = function(sess) -- 메디킷: 최대 체력의 36% (48까지)
+        local _, hum = playerRoot(sess.player)
+        if not hum or hum.Health <= 0 or hum.Health >= hum.MaxHealth then return false end
+        local n = math.floor(math.min(hum.MaxHealth * 0.36, 48) + 0.5)
+        hum.Health = math.min(hum.MaxHealth, hum.Health + n)
+        toast(sess.player, "메디킷 · HP +" .. n, "good")
+        return true
+    end
     BossPhase2.api.rayParams = function(sess) -- 탄을 막는 것은 맵뿐
         rp.FilterDescendantsInstances = { entitiesFolder, sess.player.Character }
         return rp
@@ -899,7 +926,7 @@ local function bossSpecial(sess, rec)
                 if pullDir.Magnitude > 0.1 then
                     pullDir = pullDir.Unit
                     local target = cur + pullDir * 4 * S
-                    root.CFrame = CFrame.new(target.X, root.Position.Y, target.Z) + root.CFrame.Rotation
+                    root.CFrame = CFrame.new(target.X, root.Position.Y, target.Z) * root.CFrame.Rotation
                 end
             end
             damagePlayerFromMonster(sess, rec.dmg * 0.35, rec.name)
@@ -1199,7 +1226,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         grantKillRewards(sess, rec, { finalBonus = finalBonus })
         destroyEntity(rec)
 
-        if rec.boss then
+        if rec.boss and not rec.summoned then
             if sess.boss == rec then sess.boss = nil end
             if sess.base == "story" then
                 ModeService.clearStoryStage(sess)
@@ -1285,6 +1312,12 @@ FinalBoss.api.send = BossPhase2.api.send
 FinalBoss.api.place = ModeService.placeEntity
 FinalBoss.api.invuln = Combat.setInvulnerable
 FinalBoss.api.clear = ModeService.clearStoryStage
+FinalBoss.api.refill = Combat.refill
+-- 연출 도중에 판이 바뀔 때: 잠금을 풀고, 격퇴한 뒤라면 결과 화면 전이라도 클리어로 친다
+local function endCine(sess)
+    if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end
+    FinalBoss.stop(sess)
+end
 FinalBoss.api.kill = function(sess)
     local rec = sess.boss
     sess.boss = nil
@@ -1374,8 +1407,7 @@ function ModeService.leave(player, silent)
                 toast(player, "스토리 사망 — 코인 " .. tostring(StoryData.DEATH_COIN) .. "₵", "bad")
             end
         end
-        if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end -- 격퇴 뒤 결과 화면 전에 나가도 클리어
-        FinalBoss.stop(sess)
+        endCine(sess)
         clearSessionEntities(sess)
         endPrep(sess)
         sessions[player] = nil
@@ -1424,6 +1456,7 @@ local function startSession(player, playDef, opts)
     end
     -- 기존 세션 정리
     if sessions[player] then
+        endCine(sessions[player])
         clearSessionEntities(sessions[player])
         endPrep(sessions[player])
         sessions[player] = nil
@@ -2059,6 +2092,7 @@ local function updateEntity(sess, rec, dt)
     rec.attackT -= dt
     rec.strafeT -= dt
 
+    if rec.final and rec.phase == 2 then return FinalBoss.fight(sess, rec, dt) end
     if rec.boss then
         -- 보스는 느리게 다가오며 특수 패턴을 쓴다. 페이즈 2 포효 중에는 제자리에서 공격하지 않는다
         local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil
@@ -2078,7 +2112,7 @@ local function updateEntity(sess, rec, dt)
             end
         end
         if rec.attackT <= 0 and dist <= rec.rangeM * S then
-            rec.attackT = rec.atkCd * (rec.final and rec.phase == 2 and 0.65 or 1) -- 원본: 5-5 보스는 페이즈 2 에도 기본 공격 간격이 같다
+            rec.attackT = rec.atkCd
             if dist <= 5 * S then
                 damagePlayerFromMonster(sess, rec.dmg, rec.name)
             elseif math.random() < 0.65 then

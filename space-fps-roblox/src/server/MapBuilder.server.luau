@@ -1284,8 +1284,9 @@ local function buildFinalArena(arenasFolder, planet)
             rotBoxM(folder, "InlayRing" .. i, { cx + math.sin(a) * r, 0.04, cz + math.cos(a) * r }, { 2 * r * math.tan(math.pi / n) * 1.02, 0.05, 0.4 }, i == 1 and accent or accent2, 0, math.deg(a), 0, { material = Enum.Material.Neon, transparency = i == 1 and 0.35 or 0.6, canCollide = false, canQuery = false, castShadow = false })
         end
     end
-    boxM(folder, "InlayCrossX", { cx, 0.04, cz }, { halfX * 2 - 6, 0.05, 0.5 }, accent, { material = Enum.Material.Neon, transparency = 0.75, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "InlayCrossZ", { cx, 0.04, cz }, { 0.5, 0.05, halfZ * 2 - 6 }, accent, { material = Enum.Material.Neon, transparency = 0.75, canCollide = false, canQuery = false, castShadow = false })
+    boxM(folder, "InlayCrossX", { cx, 0.04, cz }, { halfX * 2 - 6, 0.05, 0.5 }, Color3.fromRGB(70, 30, 42), { material = Enum.Material.Slate, transparency = 0.3, -- 어둡게: 최종 보스의 레이저 예고와 헷갈리지 않게
+         canCollide = false, canQuery = false, castShadow = false })
+    boxM(folder, "InlayCrossZ", { cx, 0.04, cz }, { 0.5, 0.05, halfZ * 2 - 6 }, Color3.fromRGB(70, 30, 42), { material = Enum.Material.Slate, transparency = 0.3, canCollide = false, canQuery = false, castShadow = false })
 
     -- 중앙 단상 (3단 원형 · 각 0.15m) + 제단 석판 + 봉인 오벨리스크 4개
     cylYM(folder, "Dais1", { cx, 0.075, cz }, 32, 0.15, Color3.fromRGB(40, 24, 32), { material = Enum.Material.Slate })
@@ -1349,8 +1350,8 @@ local function buildFinalArena(arenasFolder, planet)
     boxM(folder, "EntryLintel", { cx, 18.4, cz + halfZ - 2 }, { 21, 1.6, 2.8 }, Color3.fromRGB(36, 24, 32), { material = Enum.Material.Slate })
     boxM(folder, "EntryLintelGlow", { cx, 17.55, cz + halfZ - 3.4 }, { 16, 0.2, 0.16 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
     task.wait() -- Lazy-load: 관중석·계단 다음에 입구 아치·간판을 이어 만든다
-    signAnchor(folder, "FinalTitle", { cx, 21.4, cz + halfZ - 2 }, "10-5 · 오버로드 코어", accent, { width = 900, height = 110, maxDistance = 700 })
-    signAnchor(folder, "FinalRule", { cx, 5.2, cz + halfZ - 7 }, "최종 보스 OVERLORD PRIME · 페이즈 1 HP 5880 → 페이즈 2 HP 25200", Color3.fromRGB(255, 220, 226), { width = 900, height = 56, maxDistance = 420, font = Enum.Font.GothamBold })
+    signAnchor(folder, "FinalTitle", { cx, 21.4, cz + halfZ - 2 }, "10-5 · 오버로드 코어", accent, { studs = { 64, 8 }, maxDistance = 700 })
+    signAnchor(folder, "FinalRule", { cx, 5.2, cz + halfZ - 7 }, "최종 보스 OVERLORD PRIME · 페이즈 1 HP 5880 → 페이즈 2 HP 25200", Color3.fromRGB(255, 220, 226), { studs = { 60, 3.8 }, maxDistance = 420, font = Enum.Font.GothamBold })
 
     local spawn = { x = cx, z = cz + halfZ - 12, yaw = 0 }
     local zoneRec = { x0 = cx - halfX - 2, x1 = cx + halfX + 2, z0 = cz - halfZ - 2, z1 = cz + halfZ + 2, h = height }
