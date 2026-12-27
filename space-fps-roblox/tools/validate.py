@@ -1162,6 +1162,154 @@ def check_quality_upgrade():
 
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 14. v7.53 핫픽스 — 로비·커뮤니티 안전 구역 사격 차단 · 아레나 Lazy-load ·
+#     ViewportFrame 지연 생성 · 첫 접속 튜토리얼(온보딩)
+# ────────────────────────────────────────────────────────────────────────────
+def check_hotfix():
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    combat = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    mb = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    data = read(os.path.join(ROOT, "src/server/DataService.server.luau"))
+    econ = read(os.path.join(ROOT, "src/server/EconomyService.server.luau"))
+    remotes = read(os.path.join(ROOT, "src/shared/Remotes.luau"))
+
+    # ── 1. 안전 구역 (대기실 Lobby · 커뮤니티 Community) — 서버·클라 이중 차단 ──
+    check(re.search(r"GameConfig\.SAFE_ZONES = \{\s*\n\s*Lobby = true,.*\n\s*Community = true,", cfg) is not None,
+          "safe-zone", "GameConfig.SAFE_ZONES = { Lobby, Community }")
+    check("function GameConfig.isSafeZone" in cfg, "safe-zone", "GameConfig.isSafeZone(zoneId) 공용 판정")
+    for pat, label in [
+        (r"local function isSafeZone\(zoneId\)", "CombatService: isSafeZone 헬퍼"),
+        (r"if isSafeZone\(zone\) then return false end", "CombatService: canShoot — 안전 구역은 InMode 와 무관하게 차단"),
+        (r"isShootingZone\(zone\) or player:GetAttribute\(ATTRS\.InMode\) == true", "canShoot: 전투·연습 구역(InMode 포함) 즉시 사격 가능"),
+        (r'if isSafeZone\(zone\) then\s*\n\s*evFireResult:FireClient\(player, \{ ok = false, action = "fire", reason = "zone", safe = true \}\)\s*\n\s*return',
+         "onFireRequest: 안전 구역 발사 요청 서버 거부 (탄약·예광탄·탄피·폭발·특수 무기 없음)"),
+        (r'if isSafeZone\(currentZone\(player\)\) then return false, "zone" end', "beginReload: 안전 구역 재장전 거부"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 탄환·예광탄·피해·특수 효과 금지", "firePellet: 안전 구역 탄환·예광탄·피해 차단"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 도탄·궤적 VFX 금지", "fireRicochet: 안전 구역 도탄 차단"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 폭발 피해 금지", "applySplash: 안전 구역 폭발 피해 차단"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 산성 장판 생성 금지", "maybeSpawnAcidPool: 안전 구역 산성 장판 차단"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 유도 미사일 발사 금지", "launchHomingMissile: 안전 구역 유도 미사일 차단"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 오브젝트 피해 금지", "damageDummy: 안전 구역 오브젝트 피해 금지"),
+        (r"if isSafeZonePlayer\(sender\) then return end -- 안전 구역: 과녁 피해 금지", "breakTarget: 안전 구역 과녁 피해 금지"),
+        (r"if isSafeZonePlayer\(attacker\) or isSafeZonePlayer\(victim\) then return end", "damagePlayer: 안전 구역 플레이어 피해 금지"),
+        (r"if now >= pool\.expiresAt or pool\.owner\.Parent == nil or isSafeZonePlayer\(pool\.owner\) then", "tickAcidPools: 안전 구역 사수의 산성 장판 제거"),
+        (r"if m\.done or m\.owner\.Parent == nil or isSafeZonePlayer\(m\.owner\) then", "updateHomingMissiles: 안전 구역 사수의 유도 미사일 제거"),
+        (r"if not rec\.alive or isSafeZonePlayer\(burn\.owner\) then", "tickDummyBurns: 안전 구역 사수의 화염 지속 제거"),
+        (r"clearOwnerEffects = function\(player\)", "clearOwnerEffects: 진입 순간 산성 장판·유도 미사일·화상 일괄 정리"),
+        (r"if isSafeZone\(currentZone\(player\)\) and clearOwnerEffects then", "Zone 변경 → 안전 구역 진입 시 clearOwnerEffects 호출"),
+    ]:
+        check(re.search(pat, combat) is not None, "safe-zone(서버)", label)
+
+    for pat, label in [
+        (r"local function isSafeZoneId\(zoneId\)", "FPSController: isSafeZoneId 헬퍼"),
+        (r"if GameConfig\.isSafeZone then return GameConfig\.isSafeZone\(zoneId\) end", "FPSController: GameConfig.isSafeZone 공용 판정 사용"),
+        (r"local function pressFire\(\)\s*\n\s*-- 안전 구역\(대기실·커뮤니티\): 좌클릭/발사 버튼이 총을 쏘지 않는다\s*\n\s*if inSafeZone\(\) then",
+         "pressFire: 좌클릭·모바일 발사 버튼 차단"),
+        (r"local function sendShot\(def\)\s*\n.*?if isSafeZoneId\(zoneId\) then", "sendShot: FireServer·반동·총구 화염·탄피 차단"),
+        (r"local function clientFireLoop\(dt\)\s*\n.*?if inSafeZone\(\) then", "clientFireLoop: 연사·3점사 즉시 중단"),
+        (r'if isSafeZoneId\(zoneId\) then\s*\n\s*setToast\(safeZoneNotice\(zoneId\), "info"\)\s*\n\s*return', "requestReload: 안전 구역 재장전 차단"),
+        (r"if not alive or not firstPerson or pendingDead or safeZoneNow then", "onRender: 안전 구역에서 뷰모델 숨김"),
+        (r"crosshair\.Visible = not safe", "applySafeZoneUi: 크로스헤어 숨김"),
+        (r"touchButtons\.fire\.Visible = not safe", "applySafeZoneUi: 모바일 발사 버튼 숨김"),
+        (r"and not sliding and not safeZoneNow", "안전 구역에서는 ADS 조준 불가"),
+        (r"안전 구역\(사격 없음\)", "HUD 구역 설명: 대기실·커뮤니티 안전 구역 표기"),
+    ]:
+        check(re.search(pat, fps, flags=re.S) is not None, "safe-zone(클라)", label)
+    check('elseif zoneId == "Community" then' in fps and "안전 구역(사격 없음) · E 상호작용" in fps,
+          "safe-zone(클라)", "커뮤니티 구역도 안전 구역으로 표시·차단")
+
+    # ── 2. 아레나 Lazy-load (부팅 최소화 · 온디맨드 생성 + 캐시 + 프레임 양보) ──
+    for pat, label in [
+        (r"local arenaSpecs = \{\}", "MapBuilder: 아레나 카탈로그 arenaSpecs"),
+        (r"local function buildArenas\(\)", "buildArenas: 부팅 때는 목록(스펙)만 등록"),
+        (r"local function ensureArena\(key\)", "ensureArena(key) 온디맨드 생성"),
+        (r"local function ensureStoryArena\(ref\)", "ensureStoryArena(planetId|pIdx) 온디맨드 생성"),
+        (r"if arenas\[id\] then return arenas\[id\] end -- 이미 만든 아레나는 재사용 \(캐시\)", "ensureArena: 생성한 아레나 캐시 재사용"),
+        (r"if buildingArenas\[id\] then", "ensureArena: 동시 생성 잠금 (중복 생성 방지)"),
+        (r"function WorldSvc\.ensureArena\(key\)", "World.ensureArena 공개"),
+        (r"function WorldSvc\.ensureStoryArena\(ref\)", "World.ensureStoryArena 공개"),
+        (r"function WorldSvc\.arenaBuilt\(id\)", "World.arenaBuilt 조회"),
+        (r"-- Lazy-load 생성 중 프레임 양보", "buildArena: task.wait() 프레임 양보"),
+        (r"task\.wait\(\) -- Lazy-load: 버트레스", "buildFinalArena: 구간별 task.wait() 양보"),
+        (r"-- ── 초고속 부팅: 대기실 · 사격장 · 공터 2곳 · 커뮤니티 룸만 즉시 생성", "부팅: 대기실·사격장·공터·커뮤니티만 즉시 생성"),
+        (r"buildArenas\(\) -- 부팅 때는 아레나 '목록\(스펙\)'만 등록", "buildWorld: buildArenas() 목록만 등록 (파트 생성 X)"),
+        (r'task\.wait\(\)\n(\s*.*\n){0,3}\s*arenasRoot = Instance\.new\("Folder"\)', "buildWorld: Arenas 폴더는 빈 껍데기로 생성"),
+    ]:
+        check(re.search(pat, mb) is not None, "lazy-load", label)
+    check(re.search(r"buildLobby\(world\)\s*\n\s*task\.wait\(\)\s*\n\s*buildTraining\(world\)", mb) is not None,
+          "lazy-load", "부팅 단계별 task.wait() 양보 (Lobby→Training→Lots→Community→Pads)")
+    check(re.search(r"buildArenas\(world\)", mb) is None, "lazy-load", "부팅 시 모든 아레나 일괄 생성하던 호출 제거")
+    check("task.wait(0.05)" in mb and "30Hz → 20Hz" in mb, "lazy-load", "대기실 홀로그램 회전 20Hz 로 가볍게")
+    for pat, label in [
+        (r"World\.ensureStoryArena and World\.ensureStoryArena\(planet\.id\)", "ModeService: 스토리 입장 시 ensureStoryArena"),
+        (r"World\.ensureArena and World\.ensureArena\(arenaId\) or World\.arena\(arenaId\)", "ModeService: 전투 아레나 입장 시 ensureArena"),
+    ]:
+        check(re.search(pat, mode) is not None, "lazy-load(ModeService)", label)
+
+    # ── 3. ViewportFrame 3D 카드 지연 생성 + 재사용 ──
+    for pat, label in [
+        (r"local gsBuilt = false", "gsBuilt: 게임 선택 카드 1회 생성 플래그"),
+        (r"local cardViewports = \{\}", "cardViewports: ViewportFrame 캐시"),
+        (r"local function ensureCardScenes\(\)", "ensureCardScenes: ViewportFrame 씬 지연 생성"),
+        (r"cardSceneBuilt\[def\.id\] = true", "카드별 3D 씬 생성 완료 캐시"),
+        (r"task\.wait\(\) -- 카드 1장마다 한 프레임 양보", "카드 1장씩 task.wait() 간격으로 생성"),
+        (r"if not gsBuilt then", "renderGameSelect: 첫 열기에서만 카드 프레임 생성"),
+        (r"refreshOptionCard\(\) -- 두 번째 열기부터는 재사용", "renderGameSelect: 다시 열면 재사용 (재생성 X)"),
+        (r"local function refreshOptionCard\(\)", "옵션 타일은 라벨만 갱신"),
+        (r"ensureCardScenes\(\) -- ViewportFrame 3D 씬은 처음 열 때 1장씩", "renderGameSelect → ensureCardScenes 호출"),
+    ]:
+        check(re.search(pat, ui) is not None, "viewport-lazy", label)
+    check("clearChildren(gsCardsFrame)" not in ui, "viewport-lazy", "게임 선택을 열 때마다 카드를 지우고 다시 만들지 않음")
+
+    # ── 4. 첫 접속 튜토리얼 (서버 저장 + 클라 UI + 설정 다시 보기) ──
+    check("tutorialDone = false" in data, "tutorial(서버)", "DataService defaultProfile: tutorialDone = false")
+    check("profile.tutorialDone = profile.tutorialDone == true" in data, "tutorial(서버)", "DataService normalize: tutorialDone boolean 정규화")
+    check('Remotes.CompleteTutorial = "CompleteTutorial"' in remotes and "    Remotes.CompleteTutorial," in remotes,
+          "tutorial(서버)", "Remotes.CompleteTutorial 정의 + Remotes.List 등록")
+    check("WaitForChild(Remotes.CompleteTutorial)" in econ and "evCompleteTutorial.OnServerEvent" in econ,
+          "tutorial(서버)", "EconomyService: CompleteTutorial 수신")
+    check("function Economy.completeTutorial(player, skipped)" in econ, "tutorial(서버)", "Economy.completeTutorial")
+    check(re.search(r"if profile\.tutorialDone == true then\s*\n\s*return true, nil, \{ already = true, coin = 0 \}", econ) is not None,
+          "tutorial(서버)", "튜토리얼 보상 1회 한정 (이미 완료면 지급 없음)")
+    check("profile.tutorialDone = true" in econ and "profile.coins += reward" in econ, "tutorial(서버)", "tutorialDone = true 저장 + 완료 보상 지급")
+    check("GameConfig.TUTORIAL" in cfg and "COMPLETE_COIN = 100" in cfg, "tutorial(서버)", "GameConfig.TUTORIAL.COMPLETE_COIN = 100")
+    for pat, label in [
+        (r"local TUTORIAL_STEPS = \{", "UIController: TUTORIAL_STEPS 4단계"),
+        (r"① 환영", "① 환영 단계"),
+        (r"② 조작법", "② 조작법 단계"),
+        (r"③ 성장 & 공터", "③ 성장 & 공터 단계"),
+        (r"④ 출발!", "④ 출발! 단계"),
+        (r"\[▶ PLAY\] 버튼", "① 상단 PLAY 버튼 안내"),
+        (r"정면 핵심 발판 3개", "① 정면 핵심 발판 3개 안내"),
+        (r"로블록스 기본 조작 그대로", "② 이동·점프·확대/축소는 로블록스 기본 조작 안내"),
+        (r"재장전: R", "② 재장전 R 안내"),
+        (r"슬라이드: C / Ctrl — 한 번 더 누르면 캔슬", "② 슬라이드 C · 두 번 누르면 캔슬 안내"),
+        (r"총 28종 · 의상 73벌", "③ 상점 (총 28종 · 의상 73벌) 안내"),
+        (r"커뮤니티 & 명예의 전당 룸", "③ 커뮤니티/리더보드 룸 안내"),
+        (r"빈 공터\(보상 없음\)", "③ 빈 공터 보상 없음 안내"),
+        (r"Lv\.15 이상 입장", "③ 공용 공터 Lv.15+ 안내"),
+        (r'local tutPrev = makeButton\(tutorialCard, "← 이전"', "이전 버튼 (모든 단계)"),
+        (r'local tutNext = makeButton\(tutorialCard, "다음 →"', "다음 버튼 (모든 단계)"),
+        (r'local tutSkip = makeButton\(tutorialCard, "건너뛰기"', "건너뛰기 버튼 (모든 단계)"),
+        (r'local tutGoto = makeButton\(tutorialCard, "사격장으로 가기"', "④ 사격장으로 가기 버튼"),
+        (r'"완료 \(\+" \.\. tostring\(GameConfig\.TUTORIAL\.COMPLETE_COIN\) \.\. "₵\)"', "④ 완료 (+100₵) 버튼"),
+        (r"remotes\[Remotes\.CompleteTutorial\]:FireServer\(\{ skipped = skipped == true \}\)", "완료/건너뛰기 → CompleteTutorial 전송"),
+        (r"local function maybeShowTutorial\(\)", "maybeShowTutorial 자동 표시"),
+        (r"if profile\.tutorialDone == true then return end -- 재접속자·완료자는 안 뜸", "완료자·재접속자에게는 안 뜸"),
+        (r"maybeShowTutorial\(\) -- 첫 접속자\(tutorialDone ~= true\)", "ProfileSync → 첫 접속자 자동 표시"),
+        (r'local tutReplayBtn = makeButton\(tutRow, "튜토리얼 다시 보기"', "설정 탭 '튜토리얼 다시 보기' 버튼"),
+        (r"tutorialCard\.Position = UDim2\.new\(0\.5, 0, 0, 108\)", "상단 중앙 (PLAY·왼쪽 메뉴 바 아래) 배치 — 엄지스틱·점프·메뉴 안 가림"),
+    ]:
+        check(re.search(pat, ui) is not None, "tutorial(클라)", label)
+    check('remotes[Remotes.EnterMode]:FireServer({ mode = "training" })' in ui, "tutorial(클라)", "사격장으로 가기 → EnterMode training")
+    check('if opts.mode == "training" then' in mode and 'player:SetAttribute(ATTRS.Zone, "Training")' in mode,
+          "tutorial(서버)", "ModeService: mode='training' → 사격장(Training 구역) 이동")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -1185,6 +1333,7 @@ def main():
     check_services()
     check_client()
     check_quality_upgrade()
+    check_hotfix()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")

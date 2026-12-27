@@ -42,6 +42,27 @@ local ATTRS = GameConfig.ATTRS
 local TAGS = GameConfig.TAGS
 local ZONES = GameConfig.ZONES
 
+-- ── 안전 구역 (v7.53) — 대기실(Lobby) · 커뮤니티 & 명예의 전당(Community) ──────────────
+--   이 구역에서는 총을 쏘지 않는다: 서버 요청 X · 반동/총구 화염/탄피 X · 뷰모델 숨김 ·
+--   크로스헤어 숨김 · 발사 버튼 숨김. 전투/연습 구역(Training·PublicLot·PrivateLot·모든 아레나)에
+--   들어가면 즉시 정상 사격 가능.
+local function isSafeZoneId(zoneId)
+    if GameConfig.isSafeZone then return GameConfig.isSafeZone(zoneId) end
+    return zoneId == "Lobby" or zoneId == "Community"
+end
+local function currentZoneId()
+    return player:GetAttribute(ATTRS.Zone) or "Lobby"
+end
+local function inSafeZone()
+    return isSafeZoneId(currentZoneId())
+end
+local function safeZoneNotice(zoneId)
+    if zoneId == "Community" then
+        return "안전 구역(커뮤니티)에서는 사격·재장전이 안 됩니다 — 발판으로 이동하세요"
+    end
+    return "안전 구역(대기실)에서는 사격·재장전이 안 됩니다 — 발판으로 이동하세요"
+end
+
 -- ── 로블록스 기본 UI 정리 (체력바·백팩 숨김 — 우리 HUD 를 쓴다) ───────────────
 pcall(function()
     StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
@@ -636,8 +657,9 @@ local function onRender(dt)
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     local alive = localHumanoid ~= nil and localHumanoid.Health > 0
     local sliding = player:GetAttribute(ATTRS.Sliding) == true
+    local safeZoneNow = inSafeZone() -- 안전 구역(대기실·커뮤니티): 뷰모델 숨김 · ADS 금지
     local S_CFG = GameConfig.SLIDE
-    local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding
+    local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow
 
     -- 조준(ADS): 1인칭에서만 확대 + 총을 화면 가운데로
     vm.adsT = math.clamp(vm.adsT + (wantAds and 1 or -1) * 10 * dt, 0, 1)
@@ -688,8 +710,8 @@ local function onRender(dt)
     end
 
     if not vm.folder then return end
-    -- 사망 · 3인칭 · 부활 대기 중에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
-    if not alive or not firstPerson or pendingDead then
+    -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
+    if not alive or not firstPerson or pendingDead or safeZoneNow then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
         VFX.updateFlameJet(false, nil, nil, nil, dt)
         return
@@ -984,19 +1006,35 @@ local function onWeaponChanged()
     updateDrawerHighlight()
 end
 
+-- 안전 구역 UI (v7.53): 크로스헤어·모바일 발사 버튼 숨김 · 진행 중인 연사/조준 취소
+local function applySafeZoneUi(zoneId)
+    local safe = isSafeZoneId(zoneId)
+    crosshair.Visible = not safe
+    if touchButtons and touchButtons.fire then
+        touchButtons.fire.Visible = not safe
+        touchButtons.fire.Active = not safe
+    end
+    if safe then
+        input.fire = false
+        VM.burstLeft = 0
+        aiming = false
+    end
+end
+
 local function onZoneChanged(first)
     local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
     local Z = ZONES[zoneId]
     if not first and Z then
         setToast("→ " .. Z.label, "info")
     end
+    applySafeZoneUi(zoneId)
 end
 
 local function requestReload()
     if player:GetAttribute(ATTRS.Reloading) == true then return end
-    local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
-    if zoneId == "Lobby" then
-        setToast("대기실에서는 사격·재장전이 안 됩니다 — 발판으로 이동하세요", "info")
+    local zoneId = currentZoneId()
+    if isSafeZoneId(zoneId) then
+        setToast(safeZoneNotice(zoneId), "info")
         return
     end
     remotes[Remotes.Reload]:FireServer()
@@ -1008,12 +1046,13 @@ end
 local function sendShot(def)
     local ammo = player:GetAttribute(ATTRS.Ammo) or 0
     if ammo <= 0 then return end
-    local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
-    if zoneId == "Lobby" then
-        -- 대기실은 3인칭 대기 공간이라 사격할 수 없다 (서버도 거절한다). 토스트는 1.5초에 한 번만
+    local zoneId = currentZoneId()
+    if isSafeZoneId(zoneId) then
+        -- 안전 구역(대기실·커뮤니티): 총을 쏘지 않는다 — 서버 요청·반동·총구 화염·탄피·카메라 반동 모두 없음
+        -- (서버도 거절한다). 토스트는 1.5초에 한 번만
         if not VM.zoneToastAt or os.clock() - VM.zoneToastAt > 1.5 then
             VM.zoneToastAt = os.clock()
-            setToast("대기실에서는 사격할 수 없습니다 — 발판으로 이동하세요", "bad")
+            setToast(safeZoneNotice(zoneId), "bad")
         end
         return
     end
@@ -1052,6 +1091,17 @@ local function sendShot(def)
 end
 
 local function pressFire()
+    -- 안전 구역(대기실·커뮤니티): 좌클릭/발사 버튼이 총을 쏘지 않는다
+    if inSafeZone() then
+        input.fire = false
+        VM.burstLeft = 0
+        local zoneId = currentZoneId()
+        if not VM.zoneToastAt or os.clock() - VM.zoneToastAt > 1.5 then
+            VM.zoneToastAt = os.clock()
+            setToast(safeZoneNotice(zoneId), "bad")
+        end
+        return
+    end
     input.fire = true
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     if not def then return end
@@ -1081,6 +1131,12 @@ end
 local function clientFireLoop(dt)
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     if not def then return end
+    if inSafeZone() then
+        -- 안전 구역: 연사·3점사 진행 중이어도 즉시 멈춘다
+        if VM.burstLeft > 0 then VM.burstLeft = 0 end
+        input.fire = false
+        return
+    end
     if localHumanoid == nil or localHumanoid.Health <= 0 then return end
     if player:GetAttribute(ATTRS.Reloading) == true then return end
     local now = os.clock()
@@ -1159,6 +1215,7 @@ end
 
 local function refreshZoneSub()
     local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
+    applySafeZoneUi(zoneId)
     local Z = ZONES[zoneId]
     if not Z and modeState and modeState.active then
         -- 모드 아레나 (네온 아레나 · 스토리 행성 등) — 모드 HUD 가 상세를 보여 준다
@@ -1169,10 +1226,12 @@ local function refreshZoneSub()
     zoneLabel.Text = Z and (Z.label .. "  ·  " .. Z.enLabel) or zoneId
     if zoneId == "Lobby" then
         if touchMode then
-            zoneSub.Text = "발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
+            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
         else
-            zoneSub.Text = "발판을 밟으면 이동 · 좌클릭 사격 · R 재장전 · 1/2/Q/휠 무기 · B 무기 목록"
+            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/Q/휠 무기 · B 무기 목록"
         end
+    elseif zoneId == "Community" then
+        zoneSub.Text = "안전 구역(사격 없음) · E 상호작용으로 게시판·공지·명예의 전당 · 복귀 발판으로 대기실"
     elseif zoneId == "Training" then
         local alive, total = countAliveTargets()
         zoneSub.Text = string.format("과녁 %d/%d 생존(한 발에 부서짐 · 4.2초 복구) · 더미 8개(2.6초 복구) · 헤드샷 ×2", alive, total)
@@ -1192,7 +1251,7 @@ remotes[Remotes.FireResult].OnClientEvent:Connect(function(res)
     if type(res) ~= "table" then return end
     if res.ok == false then
         if res.action == "fire" and res.reason == "zone" then
-            setToast("대기실에서는 사격할 수 없습니다 — 발판으로 이동하세요", "bad")
+            setToast(safeZoneNotice(currentZoneId()), "bad")
         elseif res.action == "equip" then
             if res.reason == "admin_only" then
                 setToast("어드민(UserId 등록) 전용 무기입니다", "bad")

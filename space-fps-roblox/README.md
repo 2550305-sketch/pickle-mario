@@ -13,6 +13,28 @@ Space FPS 웹 게임(v7.52, `2550305-sketch/pickle-mario`의 `fps/index.html`)�
 
 ---
 
+## 0-A. v7.53 핫픽스 (대기실 사격 차단 · 로딩 최적화 · 첫 접속 튜토리얼)
+
+### 1) 안전 구역 (대기실 · 커뮤니티 & 명예의 전당) — 사격·피해 완전 차단
+- `GameConfig.SAFE_ZONES = { Lobby, Community }` · `GameConfig.isSafeZone(zone)` (공용 판정)
+- **서버**(`CombatService`): 안전 구역에서는 `InMode` 가 남아 있어도 `canShoot` 불가 → Fire/Reload 거부, 플레이어·인형·과녁 피해와 예광탄·폭발·특수 무기(도탄/유도/산성 장판/화염/아크) 전부 가드. 구역에 들어오는 순간 `clearOwnerEffects` 로 그 사수의 산성 장판·유도 미사일·화상을 정리하고, 틱 루프에서도 안전 구역 사수의 효과는 제거.
+- **클라이언트**(`FPSController`): 좌클릭·모바일 발사 버튼 차단(Fire 요청·반동·총구 화염·탄피 없음) · 뷰모델 숨김 · 크로스헤어 숨김 · 모바일 발사 버튼 숨김 · ADS 금지 · HUD “안전 구역(사격 없음)” 표시
+- 연습장(Training) · 공터(PublicLot/PrivateLot) · 모든 전투 아레나(InMode)에서는 들어가는 즉시 정상 사격
+
+### 2) 로딩 최적화 — 아레나 Lazy-load
+- 서버 부팅 때는 **대기실 · 사격장 · 공터 2곳 · 커뮤니티 룸만** 생성(단계마다 `task.wait()` 로 양보)
+- 전투 아레나 7종 + 스토리 행성 24개 + 10-5 최종 광장 1개(총 32개)는 `World.ensureArena(key)` / `World.ensureStoryArena(planetId|pIdx)` 로 **처음 입장할 때 1번만 생성 후 캐시** (`ModeService.startSession` 이 호출 · `buildingArenas` 중복 생성 방지 · 생성 중 `task.wait()` 양보)
+- 대기실 홀로그램 회전 30Hz → 20Hz, “게임 선택” 카드는 처음 열 때 1번만 만들고 ViewportFrame 3D 씬은 카드 1장씩 지연 생성(`ensureCardScenes`) 후 계속 재사용(다시 열 때 재생성 없음)
+- 커뮤니티 룸 벽면 보드 갱신 수정: 월드 폴더 이름(`SFWorld`)이 코드에서 `SpaceFPSWorld` 로 잘못 적혀 보드가 갱신되지 않던 문제 + 라벨 이름 캐시
+
+### 3) 첫 접속 튜토리얼 (온보딩)
+- 프로필 `tutorialDone`(기본 `false`) · `Remotes.CompleteTutorial` → `Economy.completeTutorial`: **1회 한정** `tutorialDone = true` 저장 + `+100₵` (완료·건너뛰기 모두 첫 1회 지급, 이후 호출은 지급 없음)
+- 클라이언트(`UIController`): `tutorialDone ~= true` 인 첫 접속자에게 ProfileSync 직후 글래스 카드 4단계 자동 표시 — ① 환영(PLAY 버튼·정면 발판 3개) → ② 조작법(로블록스 기본 조작 · 발사 · 재장전 R · 조준 · 슬라이드 C/캔슬) → ③ 성장 & 공터(총 28종·의상 73벌 · 커뮤니티/리더보드 · 빈 공터 보상 없음 · 공용 Lv.15+) → ④ 출발!([사격장으로 가기] / [완료 (+100₵)]). 모든 단계에 [이전] / [다음] / [건너뛰기].
+- 설정 탭 → **튜토리얼 다시 보기** 버튼으로 언제든 다시 열기 가능. 완료자·재접속자는 자동으로 뜨지 않음.
+- [사격장으로 가기] → `EnterMode { mode = "training" }` → `ModeService` 가 연습장(Training 구역) 스폰으로 이동
+
+---
+
 ## 0. v7.52 로블록스 퀄리티 업그레이드 (이번 패치 요약)
 
 ### 1) 조명·대기·후처리 — `LightingService.server.luau`

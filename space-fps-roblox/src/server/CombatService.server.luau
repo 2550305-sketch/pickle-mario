@@ -87,14 +87,32 @@ local function vfx(player, payload)
     evVfx:FireClient(player, payload)
 end
 
+-- ── 안전 구역 (v7.53): 대기실(Lobby) · 커뮤니티 & 명예의 전당(Community) ───────────────
+--   이 구역에서는 사격·재장전·피해·폭발·예광탄·탄피·특수 무기(산성 장판/도탄/유도/화염/아크)를
+--   서버에서 절대 발생시키지 않는다. (GameConfig.SAFE_ZONES 와 같은 목록)
+local SAFE_ZONES = GameConfig.SAFE_ZONES or { Lobby = true, Community = true }
+local function isSafeZone(zoneId)
+    return zoneId ~= nil and SAFE_ZONES[zoneId] == true
+end
+local function isSafeZonePlayer(player)
+    return player ~= nil and isSafeZone(currentZone(player))
+end
+
 local function isShootingZone(zoneId)
     return zoneId == "Training" or zoneId == "PublicLot" or zoneId == "PrivateLot"
 end
 
 -- v7.52 전체 이식: 모드 아레나(ModeService 세션) 안에서도 사격 가능 (InMode 속성)
+-- v7.53: 안전 구역(Lobby·Community)은 InMode 가 남아 있더라도 무조건 차단한다.
+--        반대로 전투/연습 구역(Training·PublicLot·PrivateLot·모든 아레나 InMode)에 들어가면 즉시 사격 가능.
 local function canShoot(player)
-    return isShootingZone(currentZone(player)) or player:GetAttribute(ATTRS.InMode) == true
+    local zone = currentZone(player)
+    if isSafeZone(zone) then return false end
+    return isShootingZone(zone) or player:GetAttribute(ATTRS.InMode) == true
 end
+
+-- forward: 아래에서 정의하는 지속 효과 정리 함수 (산성 장판·유도 미사일·화상) — setupPlayer 가 먼저 참조한다
+local clearOwnerEffects = nil
 
 -- 스토리 4 클리어 비밀 무기 해금 여부 (프로필) — 개발 플래그로도 열 수 있다
 local function storyUnlockedFor(player)
@@ -176,6 +194,7 @@ end
 
 local function damageDummy(sender, rec, rawDmg, isHead, _def, hitPos)
     if not rec or not rec.alive then return end
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 오브젝트 피해 금지
     local dmg = rawDmg * (isHead and rec.headMult or 1)
     local amount = math.max(1, math.floor(dmg + 0.5))
     rec.hp = math.max(0, rec.hp - amount)
@@ -225,6 +244,7 @@ end
 
 local function breakTarget(sender, rec)
     if not rec or not rec.alive then return end
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 과녁 피해 금지
     setTargetAlive(rec, false)
     task.delay(ZONES.Training.targetRespawn, function()
         if not rec.alive then
@@ -491,6 +511,10 @@ local function setupPlayer(player)
     end)
     player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function()
         applySpeed(player)
+        -- 안전 구역(대기실·커뮤니티)으로 들어오는 순간 내 지속 효과(산성 장판·유도 미사일·화상)를 모두 정리
+        if isSafeZone(currentZone(player)) and clearOwnerEffects then
+            clearOwnerEffects(player)
+        end
     end)
     if player.Character then
         onCharacterAdded(player, player.Character)
@@ -513,6 +537,7 @@ local function damagePlayer(attacker, victim, rawDmg, isHead, def)
     local vSt = states[victim]
     if not (aSt and vSt) then return end
     if attacker == victim then return end
+    if isSafeZonePlayer(attacker) or isSafeZonePlayer(victim) then return end -- 안전 구역: 플레이어 피해 금지
     -- 공용 공터(FFA)에서만 플레이어끼리 피해가 간다. 연습장·개인 공터는 PvP 없음.
     if currentZone(attacker) ~= "PublicLot" or currentZone(victim) ~= "PublicLot" then return end
     local vChar = victim.Character
@@ -558,6 +583,7 @@ local function damagePlayer(attacker, victim, rawDmg, isHead, def)
 end
 
 local function applySplash(sender, def, _zone, point, hitKind)
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 폭발 피해 금지
     local splashM = def.splash or 0
     if splashM <= 0 then return end
     local radius = splashM * S
@@ -766,8 +792,8 @@ end
 local function tickDummyBurns()
     local now = os.clock()
     for rec, burn in pairs(dummyBurns) do
-        if not rec.alive then
-            clearDummyBurn(rec)
+        if not rec.alive or isSafeZonePlayer(burn.owner) then
+            clearDummyBurn(rec) -- 안전 구역으로 이동한 사수의 화상은 남기지 않는다
         elseif now >= burn.untilT then
             clearDummyBurn(rec)
         elseif now >= burn.nextTick then
@@ -785,7 +811,7 @@ local function tickAcidPools()
     local ModesSvc = Kernel.get("Modes")
     for i = #acidPools, 1, -1 do
         local pool = acidPools[i]
-        if now >= pool.expiresAt or pool.owner.Parent == nil then
+        if now >= pool.expiresAt or pool.owner.Parent == nil or isSafeZonePlayer(pool.owner) then
             if pool.part then pool.part:Destroy() end
             table.remove(acidPools, i)
         elseif now >= pool.nextTick then
@@ -816,6 +842,7 @@ end
 
 -- 산성 장판 생성 — 사거리 끝/맞은 벽 앞 바닥에 (0.35초에 한 번만)
 local function maybeSpawnAcidPool(sender, st, def, origin, dir)
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 산성 장판 생성 금지
     local now = os.clock()
     if now - (st.lastAcidPoolAt or -100) < COMBAT.ACID_POOL_COOLDOWN then return end
     local range = (def.range or 6) * S
@@ -842,6 +869,7 @@ end
 
 -- 도탄(disc) — 벽 반사 레이(최대 min(bounce,3)회) + 최대 slice 명 베기 + 궤적 VFX
 local function fireRicochet(sender, _st, def, zone, origin, dir, maxDistM)
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 도탄·궤적 VFX 금지
     local bouncesLeft = math.max(1, math.min(def.bounce or 1, 3))
     local slicesLeft = math.max(1, def.slice or 1)
     local left = maxDistM * S
@@ -931,6 +959,7 @@ end
 
 -- 탄환 1발(펠릿 1개)을 레이로 쏜다
 local function firePellet(sender, st, def, zone, origin, dir)
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 탄환·예광탄·피해·특수 효과 금지
     local maxDistM = COMBAT.MAX_AIM_DISTANCE
     if zone == "Training" then
         maxDistM = math.min(maxDistM, ZONES.Training.rayRange) -- 연습장 레이 90m (index.html:22928)
@@ -1121,6 +1150,7 @@ local function nearestHomingTarget(owner, pos, maxRangeStuds, skip)
 end
 
 local function launchHomingMissile(sender, _st, def, zone, origin, dir)
+    if isSafeZonePlayer(sender) then return end -- 안전 구역: 유도 미사일 발사 금지
     if #homingMissiles >= 32 then
         local old = table.remove(homingMissiles, 1)
         if old and old.part then old.part:Destroy() end
@@ -1183,7 +1213,8 @@ local function updateHomingMissiles(dt)
     if #homingMissiles == 0 then return end
     for i = #homingMissiles, 1, -1 do
         local m = homingMissiles[i]
-        if m.done or m.owner.Parent == nil then
+        if m.done or m.owner.Parent == nil or isSafeZonePlayer(m.owner) then
+            -- 안전 구역(대기실·커뮤니티)으로 들어간 사수의 유도 미사일은 폭발 없이 즉시 제거
             if m.part then m.part:Destroy() end
             table.remove(homingMissiles, i)
         else
@@ -1240,6 +1271,29 @@ local function updateHomingMissiles(dt)
     end
 end
 
+-- 안전 구역 진입 시 그 사수의 지속 효과를 한 번에 정리한다 (산성 장판 · 유도 미사일 · 인형 화상)
+clearOwnerEffects = function(player)
+    for i = #acidPools, 1, -1 do
+        local pool = acidPools[i]
+        if pool.owner == player then
+            if pool.part then pool.part:Destroy() end
+            table.remove(acidPools, i)
+        end
+    end
+    for i = #homingMissiles, 1, -1 do
+        local m = homingMissiles[i]
+        if m.owner == player then
+            if m.part then m.part:Destroy() end
+            table.remove(homingMissiles, i)
+        end
+    end
+    for rec, burn in pairs(dummyBurns) do
+        if burn.owner == player then
+            clearDummyBurn(rec)
+        end
+    end
+end
+
 local effectAccum = 0
 RunService.Heartbeat:Connect(function(dt)
     dt = math.min(dt, 0.1)
@@ -1271,6 +1325,7 @@ local function beginReload(player, st)
     local def = effDef(st)
     if not def then return false, "no_weapon" end
     if st.ammo >= def.mag then return false, "full" end
+    if isSafeZone(currentZone(player)) then return false, "zone" end -- 안전 구역: 재장전 요청도 거부
     if not canShoot(player) then return false, "zone" end
 
     st.reloading = true
@@ -1304,6 +1359,12 @@ local function onFireRequest(player, payload)
     local zone = currentZone(player)
     if player:GetAttribute(ATTRS.PendingRevive) == true then
         evFireResult:FireClient(player, { ok = false, action = "fire", reason = "dead" })
+        return
+    end
+    -- ── 안전 구역 (대기실 · 커뮤니티 & 명예의 전당): 발사 요청을 서버에서 무조건 거부 ──
+    --    탄약 감소·연사 타이머·예광탄·탄피·폭발·특수 무기(산성 장판/도탄/유도/화염/아크) 없음
+    if isSafeZone(zone) then
+        evFireResult:FireClient(player, { ok = false, action = "fire", reason = "zone", safe = true })
         return
     end
     if not canShoot(player) then

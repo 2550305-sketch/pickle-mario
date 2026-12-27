@@ -32,6 +32,7 @@ Remotes.FOLDER = "Remotes"
 --   Loadout         { action = "save"|"load", slot = 1..4 }  장비 프리셋 저장/불러오기 (FAST_LOADOUT 패스로 4칸)
 --   Matchmake       { action = "join"|"cancel"|"start", mode, mapId?, diff? }  PLAY 버튼 매칭 큐 (배틀·다인 서바이벌)
 --   Community        { action = "post"|"announce"|"delete_post"|"delete_announce"|"refresh", text?, id? }  커뮤니티 게시판·공지(어드민)·리더보드 새로고침
+--   CompleteTutorial { skipped?: boolean }          첫 접속 튜토리얼 완료/건너뛰기 (서버: 1회 한정 tutorialDone=true · +100₵)
 --   CommunityData    { announcements = {{id, by, text, time, admin}}, posts = {{id, by, text, time}}, leaderboards = {{key, title, unit, entries = {{rank, name, value}}}} }  커뮤니티 & 명예의 전당 스냅샷
 --
 -- ── 서버 → 클라이언트 ──────────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ Remotes.PassSync = "PassSync"
 Remotes.ModeCounts = "ModeCounts"
 Remotes.Community = "Community"
 Remotes.CommunityData = "CommunityData"
+Remotes.CompleteTutorial = "CompleteTutorial"
 
 Remotes.List = {
     Remotes.Fire,
@@ -116,6 +118,7 @@ Remotes.List = {
     Remotes.ModeCounts,
     Remotes.Community,
     Remotes.CommunityData,
+    Remotes.CompleteTutorial,
 }
 
 -- 서버: ReplicatedStorage.Remotes 폴더와 RemoteEvent 를 만든다 (이미 있으면 그대로 반환)

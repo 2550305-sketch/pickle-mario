@@ -219,17 +219,23 @@ local function buildSnapshot()
     }
 end
 
+-- 월드(SFWorld)가 다시 만들어질 수 있으므로 이름 → TextLabel 표를 지연 구축하고
+-- 라벨이 사라졌을 때만 다시 훑는다 (90초마다 보드 갱신 시 매번 전체 순회하지 않게 — v7.53)
+local boardLabelCache = nil
 local function findBoardLabel(name)
-    local world = Workspace:FindFirstChild("SpaceFPSWorld")
-    if not world then return nil end
-    local comm = world:FindFirstChild("Community")
-    if not comm then return nil end
-    local boards = comm:FindFirstChild("Boards")
-    if not boards then return nil end
-    for _, d in ipairs(boards:GetDescendants()) do
-        if d:IsA("TextLabel") and d.Name == name then return d end
+    if boardLabelCache then
+        local cached = boardLabelCache[name]
+        if cached and cached.Parent then return cached end
     end
-    return nil
+    local world = Workspace:FindFirstChild(GameConfig.FOLDER_NAME)
+    local comm = world and world:FindFirstChild("Community")
+    local boards = comm and comm:FindFirstChild("Boards")
+    if not boards then return nil end -- 아직 월드 생성 전 — 캐시를 비워 두고 다음 호출에 다시 시도
+    boardLabelCache = {}
+    for _, d in ipairs(boards:GetDescendants()) do
+        if d:IsA("TextLabel") then boardLabelCache[d.Name] = d end
+    end
+    return boardLabelCache[name]
 end
 Community.findBoardLabel = findBoardLabel
 

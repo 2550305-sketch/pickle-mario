@@ -1216,16 +1216,20 @@ end
 
 local function startSession(player, playDef, opts)
     local arenaId
+    local arena = nil
     if playDef.base == "story" then
         local planet = StoryData.planet(opts.pIdx)
         if not planet then return false, "bad_story" end
         arenaId = "story_" .. planet.id
+        -- Lazy-load: 스토리 행성 아레나(24종 + 10-5 대형 광장)는 이 스테이지에 처음 들어갈 때 딱 1번만 만든다
+        arena = World.ensureStoryArena and World.ensureStoryArena(planet.id) or (World.ensureArena and World.ensureArena(arenaId)) or World.arena(arenaId)
     elseif playDef.lot then
         arenaId = nil -- 공터는 기존 구역 사용
     else
         arenaId = "arena_" .. (opts.mapId or "neon")
+        -- Lazy-load: 전투 아레나 7종은 이 맵에 처음 들어갈 때 딱 1번만 만든다 (이후 캐시 재사용)
+        arena = World.ensureArena and World.ensureArena(arenaId) or World.arena(arenaId)
     end
-    local arena = arenaId and World.arena(arenaId) or nil
     if arenaId and not arena then
         return false, "no_arena"
     end
@@ -2232,6 +2236,23 @@ end)
 -- ── 모드 입장 요청 ────────────────────────────────────────────────────────────
 function ModeService.enter(player, opts)
     if type(opts) ~= "table" then return end
+    -- 튜토리얼 [사격장으로 가기] — 대기실 사격장(연습장, Training 구역)으로 바로 이동 (발판과 같은 목적지)
+    if opts.mode == "training" then
+        if sessions[player] then ModeService.leave(player, true) end
+        local ch = player.Character
+        local sp = GameConfig.ZONES.Training.spawn
+        if ch then
+            ch:PivotTo(CFrame.new(sp.x * S, GameConfig.SPAWN_ROOT_Y, sp.z * S) * CFrame.Angles(0, math.rad(sp.yaw or 0), 0))
+            local root = ch:FindFirstChild("HumanoidRootPart")
+            if root then
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+            end
+        end
+        player:SetAttribute(ATTRS.Zone, "Training")
+        player:SetAttribute(ATTRS.PadCooldownUntil, os.clock() + GameConfig.PAD_COOLDOWN)
+        return
+    end
     local playDef = Modes.playMode(opts.mode)
     if not playDef then return end
     local profile = Data.get(player)

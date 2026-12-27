@@ -670,6 +670,162 @@ closePanels = function()
     if gameSelectBlur then gameSelectBlur.Enabled = false end
 end
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  v7.53 첫 접속 튜토리얼 (온보딩) — 글래스 카드 4단계
+--    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 자동으로 열린다.
+--    · 상단 PLAY 버튼(~y 80) 아래 · 상단 중앙에서 시작해 화면을 가운데에 작게 차지 →
+--      로블록스 기본 엄지스틱(왼쪽 아래) · 점프(오른쪽 아래) · 상단 메뉴 아이콘을 가리지 않는다.
+--    · 모든 단계에 [이전] / [다음] / [건너뛰기] · 4단계에 [사격장으로 가기] / [완료 (+100₵)]
+--    · 완료·건너뛰기 모두 Remotes.CompleteTutorial → 서버 1회 한정 tutorialDone = true · +100₵
+-- ══════════════════════════════════════════════════════════════════════════
+local TUTORIAL_STEPS = {
+    {
+        title = "① 환영 — SPACE FPS 에 오신 걸 환영합니다!",
+        lines = table.concat({
+            "우주 전장을 누비는 1인칭 슈팅 게임입니다. 로그인 없이 바로 시작해요!",
+            "• 화면 위 [▶ PLAY] 버튼 → 배틀 · 서바이벌 · 스토리 · AI 대전 등을 바로 매칭/출발",
+            "• 정면 핵심 발판 3개 — 왼쪽: 사격장(연습장, 자유 사격) · 가운데: 스토리 출격 포털 · 오른쪽: 빈 공터",
+            "• 대기실은 안전 구역 — 총은 발판/게임을 시작하면 쏠 수 있어요",
+        }, "\n"),
+    },
+    {
+        title = "② 조작법 — 로블록스 기본 + FPS 조작",
+        lines = table.concat({
+            "이동(WASD) · 점프(Space) · 카메라 · 확대/축소(휠)는 로블록스 기본 조작 그대로 사용합니다.",
+            "• 발사: 좌클릭 (모바일 [발사] 버튼) · 재장전: R · 조준(ADS): 우클릭 (모바일 [조준])",
+            "• 슬라이드: C / Ctrl — 한 번 더 누르면 캔슬! 점프와 함께 쓰면 슬라이드 점프",
+            "• 무기 교체: 1 / 2 / X / 마우스 휠 · 무기 목록: B",
+        }, "\n"),
+    },
+    {
+        title = "③ 성장 & 공터 — 모으고 키우고 겨루기",
+        lines = table.concat({
+            "• 상점: 총 28종 · 의상 73벌 — 코인으로 구매하고 [훈련]으로 강화 · 한계돌파",
+            "• 커뮤니티 & 명예의 전당 룸: 글로벌 리더보드 6종 · 공지 · 자유 게시판 (대기실 서쪽 포털)",
+            "• 빈 공터(보상 없음): 개인 공터 — 인형 5개 자유 연습 · 공용 공터 — 실시간 FFA, Lv.15 이상 입장",
+            "• 일일/주간 미션 · 7일 출석으로 코인과 XP 를 꾸준히 받을 수 있어요",
+        }, "\n"),
+    },
+    {
+        title = "④ 출발! — 준비 완료",
+        lines = table.concat({
+            "이제 준비가 끝났어요!",
+            "[사격장으로 가기] 를 누르면 바로 연습장에서 이동 · 발사 · 재장전을 해 보며 시작합니다.",
+            "또는 [완료 (+100₵)] 를 눌러 첫 접속 보상 100 코인을 받고 대기실에서 PLAY 로 출발하세요!",
+        }, "\n"),
+    },
+}
+
+local tutorialCard = Instance.new("Frame")
+tutorialCard.Name = "TutorialCard"
+tutorialCard.AnchorPoint = Vector2.new(0.5, 0)
+tutorialCard.Position = UDim2.new(0.5, 0, 0, 108) -- 상단 PLAY 버튼(14~80) · 왼쪽 메뉴 바(62~102) 아래 · 상단 중앙
+local tutorialCard_width = 620
+tutorialCard.Size = UDim2.fromOffset(tutorialCard_width, 292)
+tutorialCard.BackgroundColor3 = Color3.fromRGB(8, 16, 28)
+tutorialCard.BackgroundTransparency = 0.06
+tutorialCard.BorderSizePixel = 0
+tutorialCard.Visible = false
+tutorialCard.ZIndex = 30
+tutorialCard.Parent = root
+corner(tutorialCard, 18)
+addStroke(tutorialCard, ACCENT, 1.6, 0.25)
+addGradient(tutorialCard, Color3.fromRGB(20, 40, 66), Color3.fromRGB(6, 12, 22), 120)
+
+local tutStepLabel = makeLabel(tutorialCard, "TutStep", "1 / 4", {
+    size = 15, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(90, 26), pos = UDim2.new(1, -110, 0, 14),
+    xAlign = Enum.TextXAlignment.Right, color = ACCENT, zindex = 32,
+})
+local tutTitle = makeLabel(tutorialCard, "TutTitle", "", {
+    size = 21, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -150, 0, 34), pos = UDim2.fromOffset(20, 12),
+    color = Color3.fromRGB(255, 255, 255), zindex = 32,
+})
+local tutBar = Instance.new("Frame")
+tutBar.Name = "TutAccentBar"
+tutBar.Size = UDim2.new(1, -40, 0, 2)
+tutBar.Position = UDim2.fromOffset(20, 48)
+tutBar.BackgroundColor3 = ACCENT
+tutBar.BackgroundTransparency = 0.45
+tutBar.BorderSizePixel = 0
+tutBar.ZIndex = 32
+tutBar.Parent = tutorialCard
+local tutBody = makeLabel(tutorialCard, "TutBody", "", {
+    size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -40, 0, 170), pos = UDim2.fromOffset(20, 58),
+    color = Color3.fromRGB(222, 238, 252), zindex = 32, wrap = true, yAlign = Enum.TextYAlignment.Top,
+})
+
+local tutPrev = makeButton(tutorialCard, "← 이전", { sz = UDim2.fromOffset(100, 40), pos = UDim2.fromOffset(20, 236), color = Color3.fromRGB(30, 52, 76), size = 15, zindex = 32 })
+local tutSkip = makeButton(tutorialCard, "건너뛰기", { sz = UDim2.fromOffset(104, 40), pos = UDim2.fromOffset(128, 236), color = Color3.fromRGB(42, 46, 58), size = 15, zindex = 32 })
+local tutGoto = makeButton(tutorialCard, "사격장으로 가기", { sz = UDim2.fromOffset(176, 40), pos = UDim2.fromOffset(240, 236), color = Color3.fromRGB(26, 118, 86), size = 15, zindex = 32 })
+local tutNext = makeButton(tutorialCard, "다음 →", { sz = UDim2.fromOffset(160, 40), pos = UDim2.new(1, -20, 0, 236), anchor = Vector2.new(1, 0), color = Color3.fromRGB(26, 96, 130), size = 15, zindex = 32 })
+
+local tutorialStep = 1
+local tutorialSeenThisSession = false -- 이번 접속에서 이미 열었는지 (자동 표시 1회)
+
+local function refreshTutorial()
+    local st = TUTORIAL_STEPS[tutorialStep] or TUTORIAL_STEPS[1]
+    tutStepLabel.Text = string.format("%d / %d", tutorialStep, #TUTORIAL_STEPS)
+    tutTitle.Text = st.title
+    tutBody.Text = st.lines
+    tutPrev.BackgroundColor3 = tutorialStep > 1 and Color3.fromRGB(30, 52, 76) or Color3.fromRGB(22, 28, 38)
+    tutPrev.TextColor3 = tutorialStep > 1 and Color3.fromRGB(235, 245, 252) or Color3.fromRGB(110, 122, 136)
+    local last = tutorialStep >= #TUTORIAL_STEPS
+    tutNext.Text = last and ("완료 (+" .. tostring(GameConfig.TUTORIAL.COMPLETE_COIN) .. "₵)") or "다음 →"
+    tutGoto.Visible = last
+end
+
+local function openTutorial(step)
+    tutorialStep = math.clamp(step or 1, 1, #TUTORIAL_STEPS)
+    tutorialSeenThisSession = true
+    refreshTutorial()
+    tutorialCard.Visible = true
+end
+
+local function closeTutorial()
+    tutorialCard.Visible = false
+end
+
+local function finishTutorial(skipped, gotoTraining)
+    -- 서버 1회 한정 처리: tutorialDone = true 저장 + 첫 완료 보상 +100₵ (완료·건너뛰기 모두)
+    remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
+    if profile then profile.tutorialDone = true end
+    closeTutorial()
+    if gotoTraining then
+        remotes[Remotes.EnterMode]:FireServer({ mode = "training" }) -- 대기실 사격장(연습장)으로 바로 이동
+    end
+end
+
+local function maybeShowTutorial()
+    if tutorialSeenThisSession then return end
+    if not profile then return end
+    if profile.tutorialDone == true then return end -- 재접속자·완료자는 안 뜸
+    if modeState and modeState.active then return end
+    if currentPanel == "modes" then return end
+    openTutorial(1)
+end
+
+tutPrev.Activated:Connect(function()
+    if tutorialStep > 1 then
+        tutorialStep -= 1
+        refreshTutorial()
+    end
+end)
+tutNext.Activated:Connect(function()
+    if tutorialStep < #TUTORIAL_STEPS then
+        tutorialStep += 1
+        refreshTutorial()
+    else
+        finishTutorial(false, false) -- 완료 (+100₵)
+    end
+end)
+tutSkip.Activated:Connect(function()
+    finishTutorial(true, false) -- 건너뛰기 (완료 처리 · 1회 보상)
+end)
+tutGoto.Activated:Connect(function()
+    finishTutorial(false, true) -- 튜토리얼 완료 + 사격장으로 가기
+end)
+refreshTutorial()
+
 refreshCardCounts = function()
     for _, def in ipairs(GAME_CARDS) do
         local cl = cardCountLabels[def.id]
@@ -717,6 +873,46 @@ local function onModeCardPick(def)
     end
 end
 
+-- ── "게임 선택" 카드 캐시 (v7.53 로딩 최적화) ─────────────────────────────────
+--   처음 열 때 카드 프레임 9장을 1번만 만들고, ViewportFrame 3D 씬은 카드 1장씩 한 프레임 간격으로
+--   지연 생성(ensureCardScenes)한 뒤 계속 재사용한다. 다시 열 때는 다시 그리지 않는다.
+local gsBuilt = false          -- 카드 프레임 생성 완료 여부
+local gsOptionRefs = nil       -- { map = TextLabel, diff = TextLabel } — 옵션 타일 라벨만 갱신
+local cardViewports = {}       -- [modeId] = ViewportFrame
+local cardSceneBuilt = {}      -- [modeId] = true — 3D 씬 생성 완료
+local cardSceneRunning = false -- 지연 생성 루프 실행 중
+
+local function refreshOptionCard()
+    if not gsOptionRefs then return end
+    local mapDef = Modes.mapById(modeSel.mapId)
+    local diffDef = Modes.DIFFS[modeSel.diff] or Modes.DIFFS.normal
+    gsOptionRefs.map.Text = "맵: " .. tostring(mapDef and mapDef.name or modeSel.mapId)
+    gsOptionRefs.diff.Text = "난이도: " .. tostring(diffDef.label or modeSel.diff) .. "  (탭해서 변경)"
+end
+
+-- ViewportFrame 3D 씬 지연 생성 — 처음 '게임 선택'을 열 때 카드당 1장씩 task.wait() 로 나눠 만든다
+local function ensureCardScenes()
+    if cardSceneRunning then return end
+    cardSceneRunning = true
+    task.spawn(function()
+        for _, def in ipairs(GAME_CARDS) do
+            if not cardSceneBuilt[def.id] then
+                local vp = cardViewports[def.id]
+                if vp and vp.Parent then
+                    local okScene = pcall(function() buildCardScene(vp, def) end)
+                    if not okScene then
+                        vp.BackgroundColor3 = (def.accent or ACCENT):Lerp(Color3.fromRGB(10, 14, 24), 0.7)
+                        vp.BackgroundTransparency = 0.1
+                    end
+                    cardSceneBuilt[def.id] = true
+                end
+                task.wait() -- 카드 1장마다 한 프레임 양보 — 한꺼번에 9개를 만들지 않는다
+            end
+        end
+        cardSceneRunning = false
+    end)
+end
+
 local function buildModeCard(def)
     local card = Instance.new("TextButton")
     card.Name = "Card_" .. def.id
@@ -732,19 +928,18 @@ local function buildModeCard(def)
     local grad = addGradient(card, (def.accent or ACCENT):Lerp(Color3.fromRGB(10, 16, 28), 0.72), Color3.fromRGB(8, 12, 20), 135)
 
     -- 3D 캐릭터 액션 씬 (ViewportFrame — 외부 이미지 없이 파츠로 직접 조립)
+    --   v7.53 최적화: 카드 프레임만 먼저 만들고 3D 씬은 '게임 선택'을 처음 열 때 ensureCardScenes 가
+    --   카드 1장씩 task.wait() 간격으로 지연 생성 → 한 번 만든 씬은 계속 재사용한다.
     local vp = Instance.new("ViewportFrame")
     vp.Name = "CardViewport"
     vp.Size = UDim2.fromScale(1, 1)
     vp.BackgroundTransparency = 1
+    vp.BackgroundColor3 = (def.accent or ACCENT):Lerp(Color3.fromRGB(10, 14, 24), 0.85)
     vp.Ambient = Color3.fromRGB(150, 165, 190)
     vp.LightColor = Color3.fromRGB(255, 250, 240)
     vp.ZIndex = 44
     vp.Parent = card
-    local okScene = pcall(function() buildCardScene(vp, def) end)
-    if not okScene then
-        vp.BackgroundColor3 = (def.accent or ACCENT):Lerp(Color3.fromRGB(10, 14, 24), 0.7)
-        vp.BackgroundTransparency = 0.1
-    end
+    cardViewports[def.id] = vp
 
     -- 하단 그라데이션 + 굵은 흰색 모드 이름 + 플레이 인원
     local bottom = Instance.new("Frame")
@@ -827,75 +1022,80 @@ local function buildModeCard(def)
 end
 
 renderGameSelect = function()
-    clearChildren(gsCardsFrame)
-    table.clear(cardCountLabels)
-    table.clear(cardQueueLabels)
-    -- 왼쪽 대형 세로 카드 3장 (230×173 · 간격 14px)
-    local bigX, bigW, bigH, gap = 0, 232, 173, 14
-    local bigY = 0
-    -- 오른쪽 보조 카드 2열 × 3행 (각 418×173)
-    local smallX, smallW = 248, 418
-    local smallIndex = 0
-    for _, def in ipairs(GAME_CARDS) do
-        local card = buildModeCard(def)
-        if def.large then
-            card.Size = UDim2.fromOffset(bigW, bigH)
-            card.Position = UDim2.fromOffset(bigX, bigY)
-            bigY += bigH + gap
-        else
-            local col = smallIndex % 2
-            local rowIdx = math.floor(smallIndex / 2)
-            card.Size = UDim2.fromOffset(smallW, bigH)
-            card.Position = UDim2.fromOffset(smallX + col * (smallW + gap), rowIdx * (bigH + gap))
-            smallIndex += 1
-        end
-    end
-    -- 마지막 칸(2열 3행 = 5번째 자리)에 맵 · 난이도 빠른 옵션 타일
-    local optCard = Instance.new("TextButton")
-    optCard.Name = "Card_Options"
-    optCard.Text = ""
-    optCard.AutoButtonColor = false
-    optCard.BackgroundColor3 = Color3.fromRGB(18, 28, 44)
-    optCard.BorderSizePixel = 0
-    optCard.Size = UDim2.fromOffset(smallW, bigH)
-    optCard.Position = UDim2.fromOffset(smallX + (smallW + gap), 2 * (bigH + gap))
-    optCard.ZIndex = 43
-    optCard.Parent = gsCardsFrame
-    corner(optCard, 12)
-    addStroke(optCard, Color3.fromRGB(120, 160, 200), 1.5, 0.4)
-    local optTitle = makeLabel(optCard, "OptTitle", "⚙  맵 · 난이도 옵션", { size = 20, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -24, 0, 28), pos = UDim2.fromOffset(14, 14), zindex = 46 })
-    optTitle.TextXAlignment = Enum.TextXAlignment.Left
-    local mapDef = Modes.mapById(modeSel.mapId)
-    local diffDef = Modes.DIFFS[modeSel.diff] or Modes.DIFFS.normal
-    local optMap = makeLabel(optCard, "OptMap", "맵: " .. tostring(mapDef and mapDef.name or modeSel.mapId), { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 52), color = Color3.fromRGB(120, 235, 255), zindex = 46 })
-    optMap.TextXAlignment = Enum.TextXAlignment.Left
-    local optDiff = makeLabel(optCard, "OptDiff", "난이도: " .. tostring(diffDef.label or modeSel.diff) .. "  (탭해서 변경)", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 78), color = Color3.fromRGB(255, 214, 120), zindex = 46 })
-    optDiff.TextXAlignment = Enum.TextXAlignment.Left
-    local optHint = makeLabel(optCard, "OptHint", "탭할 때마다 맵 7종 → 난이도 3종이 차례로 바뀝니다\n(배틀 · AI 대전 · 서바이벌 · 사격장에 적용)", { size = 12, font = Enum.Font.Gotham, sz = UDim2.new(1, -24, 0, 36), pos = UDim2.fromOffset(14, 110), color = Color3.fromRGB(170, 196, 220), zindex = 46, wrap = true })
-    optHint.TextXAlignment = Enum.TextXAlignment.Left
-    optCard.Activated:Connect(function()
-        -- 맵 7종 → 난이도 3종 → 다시 맵 … 순환
-        if not optCard:GetAttribute("DiffMode") then
-            local curIdx = 1
-            for i, mp in ipairs(Modes.MAPS) do if mp.id == modeSel.mapId then curIdx = i end end
-            if curIdx >= #Modes.MAPS then
-                optCard:SetAttribute("DiffMode", true)
-                modeSel.diff = "easy"
+    if not gsBuilt then
+        -- 처음 열 때만 카드 프레임을 만든다 — 이후에는 같은 카드를 그대로 재사용 (지우고 다시 만들지 않음)
+        gsBuilt = true
+        table.clear(cardCountLabels)
+        table.clear(cardQueueLabels)
+        -- 왼쪽 대형 세로 카드 3장 (230×173 · 간격 14px)
+        local bigX, bigW, bigH, gap = 0, 232, 173, 14
+        local bigY = 0
+        -- 오른쪽 보조 카드 2열 × 3행 (각 418×173)
+        local smallX, smallW = 248, 418
+        local smallIndex = 0
+        for _, def in ipairs(GAME_CARDS) do
+            local card = buildModeCard(def)
+            if def.large then
+                card.Size = UDim2.fromOffset(bigW, bigH)
+                card.Position = UDim2.fromOffset(bigX, bigY)
+                bigY += bigH + gap
             else
-                modeSel.mapId = Modes.MAPS[curIdx + 1].id
+                local col = smallIndex % 2
+                local rowIdx = math.floor(smallIndex / 2)
+                card.Size = UDim2.fromOffset(smallW, bigH)
+                card.Position = UDim2.fromOffset(smallX + col * (smallW + gap), rowIdx * (bigH + gap))
+                smallIndex += 1
             end
-        else
-            local order = { "easy", "normal", "hard" }
-            local nextIdx = 1
-            for i, d in ipairs(order) do if d == modeSel.diff then nextIdx = i % #order + 1 end end
-            if nextIdx == 1 then
-                optCard:SetAttribute("DiffMode", false)
-                modeSel.mapId = Modes.MAPS[1].id
-            end
-            modeSel.diff = order[nextIdx]
         end
-        renderGameSelect()
-    end)
+        -- 마지막 칸(2열 3행 = 5번째 자리)에 맵 · 난이도 빠른 옵션 타일
+        local optCard = Instance.new("TextButton")
+        optCard.Name = "Card_Options"
+        optCard.Text = ""
+        optCard.AutoButtonColor = false
+        optCard.BackgroundColor3 = Color3.fromRGB(18, 28, 44)
+        optCard.BorderSizePixel = 0
+        optCard.Size = UDim2.fromOffset(smallW, bigH)
+        optCard.Position = UDim2.fromOffset(smallX + (smallW + gap), 2 * (bigH + gap))
+        optCard.ZIndex = 43
+        optCard.Parent = gsCardsFrame
+        corner(optCard, 12)
+        addStroke(optCard, Color3.fromRGB(120, 160, 200), 1.5, 0.4)
+        local optTitle = makeLabel(optCard, "OptTitle", "⚙  맵 · 난이도 옵션", { size = 20, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -24, 0, 28), pos = UDim2.fromOffset(14, 14), zindex = 46 })
+        optTitle.TextXAlignment = Enum.TextXAlignment.Left
+        local optMap = makeLabel(optCard, "OptMap", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 52), color = Color3.fromRGB(120, 235, 255), zindex = 46 })
+        optMap.TextXAlignment = Enum.TextXAlignment.Left
+        local optDiff = makeLabel(optCard, "OptDiff", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 78), color = Color3.fromRGB(255, 214, 120), zindex = 46 })
+        optDiff.TextXAlignment = Enum.TextXAlignment.Left
+        local optHint = makeLabel(optCard, "OptHint", "탭할 때마다 맵 7종 → 난이도 3종이 차례로 바뀝니다\n(배틀 · AI 대전 · 서바이벌 · 사격장에 적용)", { size = 12, font = Enum.Font.Gotham, sz = UDim2.new(1, -24, 0, 36), pos = UDim2.fromOffset(14, 110), color = Color3.fromRGB(170, 196, 220), zindex = 46, wrap = true })
+        optHint.TextXAlignment = Enum.TextXAlignment.Left
+        gsOptionRefs = { map = optMap, diff = optDiff }
+        optCard.Activated:Connect(function()
+            -- 맵 7종 → 난이도 3종 → 다시 맵 … 순환 (카드는 그대로 두고 라벨만 갱신 — 재생성 없음)
+            if not optCard:GetAttribute("DiffMode") then
+                local curIdx = 1
+                for i, mp in ipairs(Modes.MAPS) do if mp.id == modeSel.mapId then curIdx = i end end
+                if curIdx >= #Modes.MAPS then
+                    optCard:SetAttribute("DiffMode", true)
+                    modeSel.diff = "easy"
+                else
+                    modeSel.mapId = Modes.MAPS[curIdx + 1].id
+                end
+            else
+                local order = { "easy", "normal", "hard" }
+                local nextIdx = 1
+                for i, d in ipairs(order) do if d == modeSel.diff then nextIdx = i % #order + 1 end end
+                if nextIdx == 1 then
+                    optCard:SetAttribute("DiffMode", false)
+                    modeSel.mapId = Modes.MAPS[1].id
+                end
+                modeSel.diff = order[nextIdx]
+            end
+            refreshOptionCard()
+        end)
+    else
+        refreshOptionCard() -- 두 번째 열기부터는 재사용 — 카드 라벨만 최신 선택으로 바꿔 준다
+    end
+    ensureCardScenes() -- ViewportFrame 3D 씬은 처음 열 때 1장씩 지연 생성하고, 이후 재사용
     refreshCardCounts()
 end
 
@@ -1614,6 +1814,15 @@ local function renderSettings()
         end)
     end
 
+    -- 첫 접속 튜토리얼 다시 보기 (v7.53)
+    local tutRow = row(nil, 46)
+    makeLabel(tutRow, "첫 접속 튜토리얼 (조작법 · 발판 3개 · 성장 안내)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
+    local tutReplayBtn = makeButton(tutRow, "튜토리얼 다시 보기", { sz = UDim2.fromOffset(170, 32), pos = UDim2.new(1, -182, 0, 7), color = Color3.fromRGB(24, 86, 110), size = 14, zindex = 14 })
+    tutReplayBtn.Activated:Connect(function()
+        closePanels()
+        openTutorial(1)
+    end)
+
     makeLabel(panelBody, "계정 — 로블록스 계정으로 자동 로그인됩니다 (로그인 UI 없음)\n표시 이름: " .. player.DisplayName .. " · @" .. player.Name .. " · UserId " .. tostring(player.UserId)
         .. (GameConfig.isAdmin(player) and "  ·  어드민 (ADMIN 배지 · sovereign · 어드민 갑옷 최대 HP +120 · 공용 제한 면제)" or ""), {
         size = 14, color = GameConfig.isAdmin(player) and GOLD or Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 56), wrap = true,
@@ -1948,6 +2157,7 @@ remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
         refreshHeader()
     end
     refreshUpgradeBar()
+    maybeShowTutorial() -- 첫 접속자(tutorialDone ~= true)는 입장하자마자 튜토리얼 자동 표시
 end)
 
 remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
@@ -1955,6 +2165,9 @@ remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     modeState = st.active == false and nil or st
     buildMenu()
     refreshUpgradeBar()
+    if modeState and modeState.active and tutorialCard.Visible then
+        closeTutorial() -- 게임을 시작하면 튜토리얼 카드는 닫는다 (다음 접속에 tutorialDone 이면 안 뜸)
+    end
 end)
 
 remotes[Remotes.UiEvent].OnClientEvent:Connect(function(ev)
@@ -2090,18 +2303,15 @@ RunService.RenderStepped:Connect(function(dt)
         local extra = cnt < need and string.format("  (2명 모이면 즉시 출발 · %d초 뒤 AI 보충)", math.max(0, math.ceil(6 - elapsed))) or ""
         queueCountLabel.Text = string.format("매칭 중…  %s  ·  대기열 %d명%s", sw, cnt, extra)
     end
-    -- 카드 3D 씬 살아 있는 느낌: 게임 선택이 열려 있으면 카드 뷰포트를 아주 약간 흔든다
+    -- 카드 3D 씬 살아 있는 느낌: 게임 선택이 열려 있으면 '씬이 만들어진 카드'만 뷰포트 카메라를 아주 약간 흔든다
     uiRenderAcc += dt
     if gameSelect.Visible and uiRenderAcc > 0.05 then
         uiRenderAcc = 0
-        for _, ch in ipairs(gsCardsFrame:GetChildren()) do
-            if ch:IsA("TextButton") then
-                local vp = ch:FindFirstChild("CardViewport")
-                if vp and vp.CurrentCamera then
-                    local t = os.clock()
-                    local bob = math.sin(t * 1.4 + (ch.AbsolutePosition.X % 7)) * 0.14
-                    vp.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0.5 + bob, 3.6, 9.2), Vector3.new(0.5, 2.4, -0.6))
-                end
+        local t = os.clock()
+        for modeId, vp in pairs(cardViewports) do
+            if cardSceneBuilt[modeId] and vp.Parent ~= nil and vp.CurrentCamera then
+                local bob = math.sin(t * 1.4 + (#tostring(modeId) % 7)) * 0.14
+                vp.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0.5 + bob, 3.6, 9.2), Vector3.new(0.5, 2.4, -0.6))
             end
         end
     end

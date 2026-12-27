@@ -51,6 +51,16 @@ local arenaZones = {}  -- [zoneId] = { x0,x1,z0,z1,h }
 local arenaZoneList = {} -- { id, x0,x1,z0,z1,h }
 local arenas = {}      -- [arenaId] = { id, zone, cx, cz, halfX, halfZ, height, spawn, title, theme }
 
+-- ── Lazy-load 아레나 카탈로그 · 캐시 ─────────────────────────────────────────
+--   서버 부팅 때는 대기실·사격장·공터·커뮤니티 룸만 만들고, 전투 아레나 7종 + 스토리 행성 25개 +
+--   10-5 최종 보스 광장은 플레이어가 실제로 들어갈 때 ensureArena / ensureStoryArena 가
+--   처음 한 번만 만들고 arenas 캐시에 남긴다 (두 번째부터는 즉시 반환 · task.wait() 로 프레임 양보).
+local arenaSpecs = {}     -- [arenaId] = { id, kind = "map"|"story"|"final", index, mapId?, pIdx?, planet?, title, pal, bounds }
+local arenaOrder = {}     -- { arenaId, ... } — 카탈로그 순서
+local buildingArenas = {} -- [arenaId] = true — 같은 아레나를 동시에 두 번 만들지 않는다
+local arenasRoot = nil    -- Workspace.SFWorld.Arenas 폴더
+local builtWorldFolder = nil -- Workspace.SFWorld (buildWorld 직후 채워진다)
+
 -- 아레나 배치(미터): 기존 대기실·연습장·공터(z -16~160) 북쪽에 8열 그리드로 떨어뜨린다
 local ARENA_ROW_Z = -120
 local ARENA_COL_X = -280
@@ -1298,12 +1308,16 @@ local function buildArena(arenasFolder, index, id, title, pal, boundsX, boundsZ,
     end
     signAnchor(folder, "ArenaTitle", { cx, wallH - 0.5, cz + halfZ + 0.9 }, title or "", accent, { width = 560, height = 72, maxDistance = 320 })
 
+    -- Lazy-load 생성 중 프레임 양보 — 껍데기(바닥·벽·조명) 다음에 데코를 이어 만든다
+    task.wait()
+
     -- 입체 데코: 전투 맵 7종 전용 레이아웃 / 스토리 행성 4가지 순환 레이아웃
     if mapId then
         decorateArena(folder, mapId, cx, cz, halfX, halfZ, height, pal, accent, accent2, crateColor, wallColor)
     elseif planet then
         decorateStoryArena(folder, planet, pIdx or 0, cx, cz, halfX, halfZ, height, accent, accent2, crateColor)
     end
+    task.wait()
 
     local spawn = { x = cx, z = cz + halfZ - 5, yaw = 0 }
     local zoneRec = { x0 = cx - halfX - 2, x1 = cx + halfX + 2, z0 = cz - halfZ - 2, z1 = cz + halfZ + 2, h = wallH }
@@ -1390,6 +1404,8 @@ local function buildFinalArena(arenasFolder, planet)
         end
     end
 
+    task.wait() -- Lazy-load: 버트레스·인레이·단상 다음에 기둥·화로·관중석을 이어 만든다
+
     -- 불꽃 화로 10개 (광장 가장자리)
     local braziers = {
         { -30, -88 }, { 30, -88 }, { -62, -50 }, { 62, -50 }, { -62, 0 }, { 62, 0 },
@@ -1419,6 +1435,7 @@ local function buildFinalArena(arenasFolder, planet)
     end
     boxM(folder, "EntryLintel", { cx, 18.4, cz + halfZ - 2 }, { 21, 1.6, 2.8 }, Color3.fromRGB(36, 24, 32), { material = Enum.Material.Slate })
     boxM(folder, "EntryLintelGlow", { cx, 17.55, cz + halfZ - 3.4 }, { 16, 0.2, 0.16 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    task.wait() -- Lazy-load: 관중석·계단 다음에 입구 아치·간판을 이어 만든다
     signAnchor(folder, "FinalTitle", { cx, 21.4, cz + halfZ - 2 }, "10-5 · 오버로드 코어", accent, { width = 900, height = 110, maxDistance = 700 })
     signAnchor(folder, "FinalRule", { cx, 5.2, cz + halfZ - 7 }, "최종 보스 OVERLORD PRIME · 페이즈 1 HP 5880 → 페이즈 2 HP 25200", Color3.fromRGB(255, 220, 226), { width = 900, height = 56, maxDistance = 420, font = Enum.Font.GothamBold })
 
@@ -1434,24 +1451,88 @@ local function buildFinalArena(arenasFolder, planet)
     return arenas[id]
 end
 
-local function buildArenas(world)
-    local arenasFolder = Instance.new("Folder")
-    arenasFolder.Name = "Arenas"
-    arenasFolder.Parent = world
-    local idx = 0
-    for _, mp in ipairs(Modes.MAPS) do
-        buildArena(arenasFolder, idx, "arena_" .. mp.id, mp.name, mp.pal, mp.bounds.x, mp.bounds.z, mp.id, nil, nil)
-        idx += 1
+-- 아레나 카탈로그 등록 — 서버 부팅 때는 파트를 만들지 않고 '목록(스펙)'만 만든다 (Lazy-load)
+--   전투 맵 7종 + 스토리 행성 24개 + 10-5 최종 보스 광장 1개 = 32개 아레나
+local function buildArenas()
+    table.clear(arenaSpecs)
+    table.clear(arenaOrder)
+    for i, mp in ipairs(Modes.MAPS) do
+        local id = "arena_" .. mp.id
+        arenaSpecs[id] = { id = id, kind = "map", index = i - 1, mapId = mp.id, title = mp.name, pal = mp.pal, bounds = mp.bounds }
+        arenaOrder[#arenaOrder + 1] = id
     end
     for pIdx, planet in ipairs(StoryData.PLANETS) do
-        if StoryData.isFinalPlanet(pIdx) then
-            buildFinalArena(arenasFolder, planet) -- 10-5 최종 보스: 150×210 대형 광장 (오버로드 코어)
-        else
-            buildArena(arenasFolder, idx, "story_" .. planet.id, planet.nameKo, planet.pal, planet.bounds.x, planet.bounds.z, nil, pIdx, planet)
-        end
-        idx += 1
+        local id = "story_" .. planet.id
+        local final = StoryData.isFinalPlanet(pIdx)
+        arenaSpecs[id] = {
+            id = id, kind = final and "final" or "story", index = #Modes.MAPS + pIdx - 1,
+            pIdx = pIdx, planet = planet, title = planet.nameKo, pal = planet.pal, bounds = planet.bounds,
+        }
+        arenaOrder[#arenaOrder + 1] = id
     end
-    return arenasFolder
+    return #arenaOrder
+end
+
+-- ── Lazy-load: 아레나 온디맨드 생성 (처음 입장할 때 딱 1번만 만들고 캐싱) ──────────────
+local function normalizeArenaId(key)
+    if type(key) ~= "string" or key == "" then return nil end
+    if arenaSpecs[key] then return key end
+    if arenaSpecs["arena_" .. key] then return "arena_" .. key end -- 맵 id 만 넘겨도 허용 (neon → arena_neon)
+    if arenaSpecs["story_" .. key] then return "story_" .. key end -- 행성 id 만 넘겨도 허용
+    return nil
+end
+
+local function ensureArena(key)
+    local id = normalizeArenaId(key)
+    if not id then return nil end
+    if arenas[id] then return arenas[id] end -- 이미 만든 아레나는 재사용 (캐시)
+    -- 같은 아레나를 다른 스레드가 먼저 만들고 있으면 끝날 때까지 기다린다
+    if buildingArenas[id] then
+        local waited = 0
+        while buildingArenas[id] and waited < 15 do
+            task.wait(0.05)
+            waited += 0.05
+        end
+        return arenas[id]
+    end
+    local spec = arenaSpecs[id]
+    local root = arenasRoot
+    if not root or not root.Parent then
+        root = builtWorldFolder and builtWorldFolder:FindFirstChild("Arenas")
+        if not root then
+            root = Instance.new("Folder")
+            root.Name = "Arenas"
+            root.Parent = builtWorldFolder or Workspace:FindFirstChild(GameConfig.FOLDER_NAME) or Workspace
+        end
+        arenasRoot = root
+    end
+    buildingArenas[id] = true
+    local ok, err = pcall(function()
+        if spec.kind == "final" then
+            buildFinalArena(root, spec.planet) -- 10-5 최종 보스: 150×210 대형 광장 (오버로드 코어)
+        else
+            buildArena(root, spec.index, id, spec.title, spec.pal, spec.bounds.x, spec.bounds.z, spec.mapId, spec.pIdx, spec.planet)
+        end
+    end)
+    buildingArenas[id] = nil
+    if not ok then
+        warn("[MapBuilder] 아레나 생성 오류 (" .. tostring(id) .. "): " .. tostring(err))
+        local broken = root:FindFirstChild(id)
+        if broken then broken:Destroy() end
+        arenas[id] = nil -- 다음 요청 때 다시 시도
+        return nil
+    end
+    return arenas[id]
+end
+
+-- 스토리 행성 아레나 (행성 id 문자열 또는 pIdx 숫자) — Lazy-load
+local function ensureStoryArena(ref)
+    if type(ref) == "number" then
+        local planet = StoryData.PLANETS[ref]
+        if not planet then return nil end
+        return ensureArena("story_" .. planet.id)
+    end
+    return ensureArena("story_" .. tostring(ref))
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -1785,14 +1866,28 @@ local function buildWorld()
     local world = Instance.new("Folder")
     world.Name = GameConfig.FOLDER_NAME
     world.Parent = Workspace
+    builtWorldFolder = world
 
+    -- ── 초고속 부팅: 대기실 · 사격장 · 공터 2곳 · 커뮤니티 룸만 즉시 생성 ─────────────────
+    --    (전투 아레나 7종 · 스토리 행성 25개 · 10-5 대형 광장은 ensureArena 로 Lazy-load)
+    --    단계마다 task.wait() 로 양보해 서버가 한 프레임에 멈추지 않게 한다.
     buildLobby(world)
+    task.wait()
     buildTraining(world)
+    task.wait()
     buildPublicLot(world)
+    task.wait()
     buildPrivateLot(world)
+    task.wait()
     buildBooths(world)
+    task.wait()
     buildCommunityRoom(world) -- 커뮤니티 & 명예의 전당 룸 (별도 전용 홀 · SurfaceGui 보드 + ProximityPrompt)
-    buildArenas(world)
+    task.wait()
+
+    arenasRoot = Instance.new("Folder")
+    arenasRoot.Name = "Arenas"
+    arenasRoot.Parent = world
+    buildArenas() -- 부팅 때는 아레나 '목록(스펙)'만 등록 — 파트는 처음 입장할 때 ensureArena 가 만든다
 
     local padsFolder = Instance.new("Folder")
     padsFolder.Name = "Pads"
@@ -1828,6 +1923,18 @@ function WorldSvc.arena(id)
 end
 function WorldSvc.arenas()
     return arenas
+end
+function WorldSvc.ensureArena(key)
+    return ensureArena(key) -- Lazy-load: 처음 부를 때만 생성 → 캐시로 재사용
+end
+function WorldSvc.ensureStoryArena(ref)
+    return ensureStoryArena(ref) -- Lazy-load: 스토리 행성 아레나 (planetId 또는 pIdx)
+end
+function WorldSvc.arenaBuilt(id)
+    return arenas[id] ~= nil
+end
+function WorldSvc.arenaSpecs()
+    return arenaSpecs
 end
 function WorldSvc.zoneAt(pos)
     return zoneAt(pos)
@@ -1920,10 +2027,11 @@ task.spawn(function()
 end)
 
 -- 대기실 홀로그램 회전 (출격 포털 링 · 부스 엠블럼 · 발판 할로 · 코어 링) — 가벼운 CFrame 갱신
+--   v7.53 최적화: 30Hz → 20Hz 로 낮춰 프레임 여유를 남긴다 (시각 차이 없음)
 task.spawn(function()
     local t0 = os.clock()
     while true do
-        task.wait(0.033)
+        task.wait(0.05)
         if #holoSpinners > 0 then
             local t = os.clock() - t0
             for i = 1, #holoSpinners do

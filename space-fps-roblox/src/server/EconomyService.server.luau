@@ -52,6 +52,7 @@ local evSetSettings = remoteFolder:WaitForChild(Remotes.SetSettings)
 local evLoadout = remoteFolder:WaitForChild(Remotes.Loadout)
 local evActionResult = remoteFolder:WaitForChild(Remotes.ActionResult)
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
+local evCompleteTutorial = remoteFolder:WaitForChild(Remotes.CompleteTutorial)
 
 local Data = Kernel.waitFor("Data")
 
@@ -526,6 +527,22 @@ evLoadout.OnServerEvent:Connect(function(player, payload)
     end
 end)
 
+-- ── 첫 접속 튜토리얼 완료 (v7.53) ───────────────────────────────────────────
+--   완료·건너뛰기 모두 tutorialDone = true 로 저장하되, 보상(+100₵)은 1회만 지급한다.
+--   이미 완료한 계정이 다시 부르면(설정 → 튜토리얼 다시 보기 등) 아무 것도 바꾸지 않고 already 만 알려 준다.
+function Economy.completeTutorial(player, skipped)
+    local profile = Data.get(player)
+    if not profile then return false, "no_profile" end
+    if profile.tutorialDone == true then
+        return true, nil, { already = true, coin = 0 }
+    end
+    profile.tutorialDone = true
+    local reward = GameConfig.TUTORIAL.COMPLETE_COIN
+    profile.coins += reward
+    changed(player)
+    return true, nil, { already = false, coin = reward, skipped = skipped == true }
+end
+
 -- ── 설정 저장 ─────────────────────────────────────────────────────────────────
 function Economy.setSettings(player, payload)
     local profile = Data.get(player)
@@ -635,6 +652,17 @@ end)
 evSetSettings.OnServerEvent:Connect(function(player, payload)
     handle(player, "setSettings", function()
         return Economy.setSettings(player, payload)
+    end)
+end)
+
+evCompleteTutorial.OnServerEvent:Connect(function(player, payload)
+    local skipped = type(payload) == "table" and payload.skipped == true
+    handle(player, "completeTutorial", function()
+        local ok, reason, info = Economy.completeTutorial(player, skipped)
+        if ok and info and info.already ~= true then
+            toast(player, (skipped and "튜토리얼 건너뜀" or "튜토리얼 완료") .. " · +₵ " .. tostring(info.coin), "good")
+        end
+        return ok, reason, info
     end)
 end)
 

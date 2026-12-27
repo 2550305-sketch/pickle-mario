@@ -6,7 +6,7 @@
 --  DataStoreService 키 = "u_" .. player.UserId  (원본 계정 저장 picklefps.v2.db 의 Roblox 판)
 --
 --  저장 항목 (원본 account 필드 + 이식 추가분)
---    coins(원본 money) · xp · level · frags(강화 파편) · trophies(승리·보스 누적)
+--    coins(원본 money) · xp · level · frags(강화 파편) · trophies(승리·보스 누적) · tutorialDone(첫 접속 튜토리얼 완료)
 --    ownedWeapons[weaponId]=true · weaponId(장착 총)
 --    ownedOutfits[outfitId]=true · equipped={hat,top,bottom}
 --    wlv[weaponId]=총 훈련 레벨 (gunLv/hpLv 는 판마다 0 에서 시작하는 인게임 업그레이드라 저장하지 않는다)
@@ -72,6 +72,7 @@ local function defaultProfile()
         level = P.START_LEVEL,
         frags = 0,
         trophies = 0,
+        tutorialDone = false, -- v7.53 첫 접속 튜토리얼(온보딩) 완료 여부 — false 면 입장하자마자 자동 표시
         ownedWeapons = { ar = true },
         weaponId = Weapons.DEFAULT_ID,
         ownedOutfits = {},
@@ -131,6 +132,7 @@ local function normalize(profile)
     profile.level = math.max(1, math.floor(toNumber(profile.level, 1) + 0.5))
     profile.frags = math.max(0, math.floor(toNumber(profile.frags, 0) + 0.5))
     profile.trophies = math.max(0, math.floor(toNumber(profile.trophies, 0) + 0.5))
+    profile.tutorialDone = profile.tutorialDone == true -- tutorialDone 은 boolean 만 인정 (기본 false)
     profile.ownedWeapons = type(profile.ownedWeapons) == "table" and profile.ownedWeapons or {}
     profile.ownedWeapons.ar = true
     profile.ownedOutfits = type(profile.ownedOutfits) == "table" and profile.ownedOutfits or {}
