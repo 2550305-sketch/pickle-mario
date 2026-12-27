@@ -605,8 +605,10 @@ def check_config():
     check(len(re.findall(r'match = "solo"', pads_block)) == 4 and len(re.findall(r'match = "(?:duel|survival)"', pads_block)) == 4,
           "GameConfig", "대전 홀 매치 발판: 솔로 4 + 다인용 4 (SOLO_PAD_POS · MULTI_PAD_POS)")
     panels = re.findall(r'id = "(booth-[a-z]+)".*?panel = "([a-z]+)"', pads_block, flags=re.S)
-    check(dict(panels) == {"booth-shop": "shop", "booth-wardrobe": "wardrobe", "booth-missions": "missions", "booth-leaderboard": "leaderboard"},
-          "GameConfig", f"부스 발판 4개 → 패널 {dict(panels)}")
+    check(dict(panels) == {"booth-shop": "shop", "booth-wardrobe": "wardrobe", "booth-missions": "missions", "booth-leaderboard": "community"},
+          "GameConfig", f"부스 발판 4개 → 패널 {dict(panels)} (순위표는 community 패널)")
+    check(re.search(r'id = "booth-leaderboard".*?panel = "community", tab = "leaderboards"', pads_block, flags=re.S) is not None,
+          "GameConfig", "순위표 부스(booth-leaderboard) → community 패널의 leaderboards(명예의 전당) 탭 (T20)")
     check(re.search(r'id = "lobby-story".*?panel = "story".*?gate = true', pads_block, flags=re.S) is not None, "GameConfig", "스토리 출격 포털 → panel story + gate")
     check(re.search(r'id = "lobby-lot-public".*?mode = "public_lot"', pads_block, flags=re.S) is not None
           and re.search(r'id = "lobby-lot-private".*?mode = "private_lot"', pads_block, flags=re.S) is not None, "GameConfig", "공용/개인 공터 발판 → 모드 입장")
@@ -665,7 +667,9 @@ def check_remotes():
     missing_s, missing_c, missing_both = [], [], []
     for k, v in defined.items():
         a = f"WaitForChild(Remotes.{k})" in srv_all
-        b = f"[Remotes.{k}]" in cli_all or f"WaitForChild(Remotes.{k}" in cli_all
+        # [Remotes.X] 직접 인덱싱 · WaitForChild(Remotes.X · 또는 remotes[조건 and Remotes.X or ...] 처럼 인덱스 식 안에서 사용
+        b = (f"[Remotes.{k}]" in cli_all or f"WaitForChild(Remotes.{k}" in cli_all
+             or re.search(r"\[[^\[\]\n]*\bRemotes\." + re.escape(k) + r"\b[^\[\]\n]*\]", cli_all) is not None)
         if not a:
             missing_s.append(k)
         if not b:
@@ -755,7 +759,7 @@ def check_services():
         check(re.search(pat, mode) is not None, "ModeService", label)
     check("GameConfig.isAdmin(player)" in mode and "not isAdmin and profile.level <" in mode, "ModeService", "공용 공터 Lv.15+ 어드민 면제")
 
-    outfit = read(os.path.join(s, "OutfitApplier.server.luau")) + read(os.path.join(s, "OutfitBuilder.luau"))
+    outfit = read(os.path.join(s, "OutfitApplier.server.luau")) + read(os.path.join(ROOT, "src/shared/OutfitBuilder.luau"))
     for pat, label in [
         (r"function OutfitApplier\.apply", "OutfitApplier.apply"),
         (r"Outfits\.mainColor", "의상 주 색상 적용"),
@@ -765,6 +769,15 @@ def check_services():
         (r'"SFOutfit"', "캐릭터 외형 파츠 폴더 (재적용 시 교체)"),
     ]:
         check(re.search(pat, outfit) is not None, "OutfitApplier", label)
+    ob_code = re.sub(r"(?m)--.*$", "", read(os.path.join(ROOT, "src/shared/OutfitBuilder.luau")))
+    check(os.path.isfile(os.path.join(ROOT, "src/shared/OutfitBuilder.luau")) and not os.path.exists(os.path.join(s, "OutfitBuilder.luau")),
+          "OutfitApplier", "OutfitBuilder 는 src/shared 로 이동 (서버 폴더에 옛 사본 없음)")
+    check('local OutfitBuilder = require(Shared:WaitForChild("OutfitBuilder"))' in outfit
+          and "OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)" in outfit,
+          "OutfitApplier", "OutfitApplier 는 Shared:WaitForChild(\"OutfitBuilder\") 의 같은 모듈을 require + dress 공용 사용")
+    check('require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Outfits"))' in ob_code
+          and "ServerScriptService" not in ob_code and "isAdmin" not in ob_code and "GameConfig" not in ob_code,
+          "OutfitBuilder", "shared OutfitBuilder 는 Outfits 만 의존 (서버 전용 OutfitApplier·GameConfig·isAdmin 없음)")
 
     combat = read(os.path.join(s, "CombatService.server.luau"))
     for pat, label in [
@@ -988,9 +1001,12 @@ def check_quality_upgrade():
     # ── 5. Sci-Fi UI + 3D 미리보기 + PLAY 게임 선택 ──
     for pat, label in [
         (r"TweenService", "UIController TweenService 애니메이션"), (r"UIStroke", "UIStroke"), (r"UIGradient", "UIGradient"),
-        (r"ViewportFrame", "ViewportFrame 3D 총 미리보기"), (r"showWeaponPreview", "ViewportFrame 미리보기 표시"),
-        (r"WeaponModels\.build\(def, previewModel, \{ preview = true \}\)", "미리보기가 WeaponModels 공용 빌더 사용"),
-        (r"previewModel:PivotTo\(CFrame\.Angles\(0, previewYaw, 0\)\)", "3D 총 회전 미리보기"),
+        (r"ViewportFrame", "ViewportFrame 3D 미리보기"),
+        (r"ItemPreview\.newStage\(", "상점·옷장 왼쪽 큰 3D 그림 — ItemPreview.newStage"),
+        (r"ItemPreview\.thumb\(", "카드 3D 그림 — ItemPreview.thumb"),
+        (r"ItemPreview\.step\(dt, panelBody\)", "매 프레임 보이는 카드 생성 + 큰 그림 회전 (ItemPreview.step)"),
+        (r"ItemPreview\.clear\(\)", "창을 닫을 때 미리보기 전부 정리 (ItemPreview.clear)"),
+        (r"ItemPreview\.release\(\)\s*\n\s*clearChildren\(panelBody\)", "다시 그리기 직전 그림을 떼어 낸 뒤 목록 교체 (ItemPreview.release)"),
         (r"RARITY_COLOR", "등급별 색상"),
         (r"playBtn\.Text = \"▶  PLAY\"|PlayButton", "[PLAY] 버튼 (상단 중앙)"),
         (r"\"게임 선택\"", "'게임 선택' 타이틀"),
@@ -1012,6 +1028,60 @@ def check_quality_upgrade():
         (r"unknown_product", "알 수 없는 상품(ProductId 0) → 지급 없이 안전 반환"),
     ]:
         check(re.search(pat, ui) is not None, "UIController", label)
+
+    # ── T19 상점 3D 미리보기 — client/ItemPreview.luau ──
+    ip_path = os.path.join(ROOT, "src/client/ItemPreview.luau")
+    check(os.path.isfile(ip_path), "ItemPreview", "새 모듈 존재: src/client/ItemPreview.luau")
+    ip = read(ip_path) if os.path.isfile(ip_path) else ""
+    for pat, label in [
+        (r'local OutfitBuilder = require\(Shared:WaitForChild\("OutfitBuilder"\)\)', "shared OutfitBuilder require (서버 OutfitApplier 와 같은 모듈)"),
+        (r'Instance\.new\("ViewportFrame"\)', "ViewportFrame 3D 그림 (카드·큰 그림 공용)"),
+        (r"WeaponModels\.build\(def, model, \{ preview = true \}\)", "총 모델은 WeaponModels 공용 빌더 (preview = true)"),
+        (r"local FOV = 30", "FOV 30 (원본 썸네일과 같음)"),
+        (r"TILT \* V\(3\.0, 2\.05, 3\.9\)", "총 썸네일 카메라 구도 = 원본 buildWeaponThumbs (3.0, 2.05, 3.9)"),
+        (r"local FIT = 5\.33 / 2\.75", "총 썸네일 거리 = 원본 배율 (5.33 / 2.75)"),
+        (r'if p\.Name:match\("Fx\$"\) then p:Destroy\(\) end', "미리보기에서 총구 화염(Fx) 파츠 제외"),
+        (r"OutfitBuilder\.dress\(clothes, body, worn\.hat, worn\.top, worn\.bottom\)", "마네킹이 OutfitBuilder.dress 로 실제 착용"),
+        (r"V\(math\.sin\(a\), 0\.36, math\.cos\(a\)\)\.Unit", "총 큰 그림 — 모델 대신 카메라를 한 바퀴 회전"),
+        (r"local a = math\.sin\(st\.t \* 0\.8\) \* 0\.6", "옷 큰 그림 — 마네킹 좌우 천천히 회전"),
+        (r"Players\.LocalPlayer\.Character", "옷 미리보기 피부색 = 내 아바타 머리 색 (없으면 기본값)"),
+        (r'local key = def\.id \.\. \(isOutfit\(def\) and table\.concat\(\{ equipped\.hat or ""', "같은 물건·같은 착용 상태면 다시 만들지 않음 (show 캐시)"),
+        (r"if st\.key == nil or st\.id ~= def\.id then st\.t = 0 end", "다른 물건을 고르면 회전 처음부터"),
+        (r'if m:IsA\("Model"\) then m:Destroy\(\) end', "큰 그림 교체 시 이전 모델 Destroy"),
+        (r"if not e\.built and e\.vp\.Parent then", "카드 그림은 캐시에 한 번만 만든다"),
+        (r"y < bottom and y \+ e\.vp\.AbsoluteSize\.Y > top", "화면 밖 카드는 만들지 않음 (보이는 카드만)"),
+        (r"local top, bottom, left = scroll\.AbsolutePosition\.Y - 60, scroll\.AbsolutePosition\.Y \+ scroll\.AbsoluteSize\.Y \+ 60, 2", "보이는 범위 = 목록 화면 ± 60 여백"),
+        (r"left -= 1\s*\n\s*if left == 0 then break end", "한 프레임에 카드 그림 최대 2개 (left = 2)"),
+        (r"function ItemPreview\.release\(\)[\s\S]{0,80}?e\.vp\.Parent = nil", "release: 다시 그리기 직전 그림을 떼어 냄 (clearChildren 에 지워지지 않게)"),
+        (r"function ItemPreview\.clear\(\)[\s\S]{0,120}?e\.vp:Destroy\(\)[\s\S]{0,40}?cache = \{\}", "clear: 창 닫을 때 ViewportFrame 전부 Destroy + 캐시 비움"),
+        (r"if st\.key and st\.vp\.Parent\.Visible then", "큰 그림은 보일 때만 회전"),
+    ]:
+        check(re.search(pat, ip, flags=re.S) is not None, "ItemPreview", label)
+    check(re.search(r":Connect\(", ip) is None, "ItemPreview", "ItemPreview 는 연결(:Connect)을 만들지 않음 — 해제할 잔여 연결 없음")
+    check(re.search(r"Weapons\.Order|Weapons\.ById|Outfits\.LIST", ip) is None, "ItemPreview", "목록을 직접 읽지 않음 — UIController 의 adminOnly 필터를 거친 def 만 그린다 (비어드민 sovereign 비노출)")
+    check("(not def.adminOnly or isAdmin)" in ui and "(not o.adminOnly or isAdmin)" in ui, "UIController", "상점 무기·의상 목록 adminOnly 필터 유지 (비어드민 sovereign 비노출)")
+
+    # ── T21 로비 우주 유영 — client/LobbyFloat.client.luau ──
+    lf_path = os.path.join(ROOT, "src/client/LobbyFloat.client.luau")
+    check(os.path.isfile(lf_path), "LobbyFloat", "새 모듈 존재: src/client/LobbyFloat.client.luau")
+    lf = read(lf_path) if os.path.isfile(lf_path) else ""
+    check(re.search(r"GameConfig\.LOBBY_FLOAT = \{ LIFT = 0\.95, BOB = 0\.22, ACCEL = 5\.5, BRAKE = 4\.2, VIEW = 160 \}", cfg) is not None,
+          "LobbyFloat", "GameConfig.LOBBY_FLOAT 수치 (LIFT 0.95 · BOB 0.22 · ACCEL 5.5 · BRAKE 4.2 · VIEW 160)")
+    for pat, label in [
+        (r"GameConfig\.isSafeZone\(plr:GetAttribute\(ATTRS\.Zone\)\) and plr:GetAttribute\(ATTRS\.InMode\) ~= true", "안전 구역(대기실·커뮤니티) + 경기 중 아님일 때만"),
+        (r"plr:GetAttribute\(ATTRS\.Sliding\) ~= true", "슬라이드 중에는 끔"),
+        (r"if not floats\(me, humanoid\) or humanoid\.FloorMaterial == Enum\.Material\.Air then\s*\n\s*drift = dir", "전투·사격장·공중에서는 관성 없이 원래 조작 그대로"),
+        (r"drift = drift:Lerp\(dir, 1 - math\.exp\(-math\.min\(dt, 0\.1\) \* \(pressing and CFG\.ACCEL or CFG\.BRAKE\)\)\)", "관성: 입력을 ACCEL·BRAKE 로 천천히 올리고 내림"),
+        (r"humanoid:Move\(drift\)", "기본 조작 뒤에 humanoid:Move(drift)"),
+        (r"put\(j\.hipL, X\(p\.hipL\)", "정지 제동 자세 — 고관절 앞으로 (hipL/hipR)"),
+        (r"if canBrake and now - st\.brakeAt > 0\.9 then", "제동 감지 (속도가 꺾인 순간 · 0.9초 간격)"),
+        (r"local function release\(st\)[\s\S]{0,220}?joint\.Transform = CFrame\.identity", "release: 구역을 벗어나면 모든 관절 Transform 을 되돌림"),
+        (r"for character in pairs\(states\) do\s*\n\s*if not alive\[character\] then states\[character\] = nil end", "states 정리 — 사라진 캐릭터 상태 제거 (누수 없음)"),
+        (r"if not \(st\.joints and st\.joints\.root:IsDescendantOf\(character\)", "옷 갈아입은 뒤 관절 다시 찾기"),
+    ]:
+        check(re.search(pat, lf, flags=re.S) is not None, "LobbyFloat", label)
+    check(re.search(r"HipHeight|\.C0 =|\.C1 =", lf) is None, "LobbyFloat", "HipHeight · C0/C1 은 건드리지 않음 (Transform 만 덧입힘 → 구역 이탈 시 원복 불필요)")
+    check(len(re.findall(r":Connect\(|BindToRenderStep\(", lf)) == 2, "LobbyFloat", "연결은 모듈당 2개(Stepped·BindToRenderStep)뿐 — 캐릭터별 연결 없음")
     # 해상도/그래픽 품질 설정 제거
     check(re.search(r"profile\.settings\.quality|qBtn|nextQ|quality = nextQ", ui) is None and "settings.quality" not in cfg and "quality = " not in combat,
           "quality", "해상도/그래픽 품질 설정 UI·데이터 제거 (Roblox ESC 메뉴 기본 설정 사용)")
@@ -1092,7 +1162,11 @@ def check_quality_upgrade():
     comm = read(os.path.join(ROOT, "src/server/CommunityService.server.luau")) if os.path.exists(os.path.join(ROOT, "src/server/CommunityService.server.luau")) else ""
     check(comm != "", "Community", "CommunityService.server.luau 신규 모듈")
     for pat, label in [
-        (r'GetOrderedDataStore\(LB_STORE_NAME\)', "OrderedDataStore 사용 (글로벌 리더보드)"),
+        (r'GetOrderedDataStore\(LB_STORE_NAME,\s*d\.key\)', "OrderedDataStore 사용 — 항목별 scope (LB_STORE_NAME, d.key) 로 분리 (T20)"),
+        (r"local store = lbStores\[key\]", "항목별 저장소 lbStores[key] 사용"),
+        (r"store:SetAsync\(uid, math\.floor\(memLb\[key\]\[uid\]\)\)", "항목별 저장소에 기록 (서로 덮어쓰지 않음)"),
+        (r"return store:GetSortedAsync\(false, TOP_N\)", "항목별 저장소에서 상위 10 읽기"),
+        (r"while world and world:GetAttribute\(GameConfig\.ATTRS\.Built\) ~= true and waited < 60 do waited \+= task\.wait\(0\.2\) end", "맵 생성 대기 60초 상한 (T21)"),
         (r'key = "Level"', "리더보드 ① Level (레벨)"), (r'key = "TotalKills"', "리더보드 ② TotalKills (총 킬/전투)"),
         (r'key = "BattleWins"', "리더보드 ③ BattleWins (배틀 승리)"), (r'key = "BestWave"', "리더보드 ④ BestWave (서바이벌 최고 웨이브)"),
         (r'key = "StoryClears"', "리더보드 ⑤ StoryClears (스토리 클리어 수)"), (r'key = "Coins"', "리더보드 ⑥ Coins (보유 코인)"),
@@ -1143,13 +1217,17 @@ def check_quality_upgrade():
     # ── 10. 상단 UI 미니멀 정리 ──────────────────────────────────────────────────────
     menu_m = re.search(r"local MENU = \{(.*?)\n\}", ui, flags=re.S)
     menu_ids = re.findall(r'id = "([a-z]+)"', menu_m.group(1)) if menu_m else []
-    check(menu_ids == ["shop", "wardrobe", "settings"], "UIController", f"상단 메뉴 = 최소 3개(상점·옷장·설정)만 {menu_ids}")
+    check(menu_ids == ["shop", "wardrobe", "missions", "settings"], "UIController", f"로비 버튼 줄 = 상점·옷장·미션·설정 4개 (PLAY 는 가운데 별도) {menu_ids}")
     check('id = "modes"' not in (menu_m.group(1) if menu_m else "") and "리더보드" not in (menu_m.group(1) if menu_m else "") and "커뮤니티" not in (menu_m.group(1) if menu_m else ""),
           "UIController", "상단에서 모드 개별 바로가기·리더보드·커뮤니티 버튼 제거")
     check('{ id = "training", label = "🔧 훈련"' in ui and '{ id = "missions", label = "📋 미션 · 배지"' in ui and '{ id = "robux", label = "💎 Robux"' in ui,
           "UIController", "훈련·미션/배지·로벅스 BM 은 상점 탭으로 묶음")
     check("menuBar.Visible = not inMode" in ui and "playBtn.Visible = not inMode" in ui, "UIController", "전투 중 상단 로비 버튼 · PLAY 자동 숨김")
-    check('menuBar.Position = UDim2.fromOffset(12, touchMode and 54 or 62)' in ui, "UIController", "메뉴 바를 Roblox 기본 상단 아이콘 영역 아래로")
+    check('menuBar.Parent = dock' in ui and 'dock.Parent = gui' in ui
+          and 'dock.AnchorPoint = Vector2.new(0.5, 0)\n            dock.Position = UDim2.new(0.5, 0, 0, small and 52 or 58)' in ui
+          and 'dock.AnchorPoint = Vector2.new(0.5, 1)' in ui
+          and 'dock.Position = UDim2.new(0.5, 0, 1, (vp.X / 2 - 294 * k) < 340 and -146 or -22)' in ui,
+          "UIController", "로비 버튼 줄(Dock): 터치는 위 가운데(상단 아이콘 아래 52/58) · PC 는 아래 가운데(좁으면 체력 판 위 -146)")
     check("Enum.FillDirection.Horizontal" in ui and "자동 숨김" in ui, "UIController", "가로 미니멀 아이콘 바")
 
     # ── 8. 남용 방지: 원본 웹 게임 파일은 참조만 (수정 없음은 git 으로 확인) ──
@@ -1273,35 +1351,57 @@ def check_hotfix():
           "tutorial(서버)", "튜토리얼 보상 1회 한정 (이미 완료면 지급 없음)")
     check("profile.tutorialDone = true" in econ and "profile.coins += reward" in econ, "tutorial(서버)", "tutorialDone = true 저장 + 완료 보상 지급")
     check("GameConfig.TUTORIAL" in cfg and "COMPLETE_COIN = 100" in cfg, "tutorial(서버)", "GameConfig.TUTORIAL.COMPLETE_COIN = 100")
+    # T14: 글 카드(TUTORIAL_STEPS·TutorialCard) → 직접 해 보는 체험형 TutorialGuide.luau
+    tg_path = os.path.join(ROOT, "src/client/TutorialGuide.luau")
+    check(os.path.isfile(tg_path), "tutorial(클라)", "src/client/TutorialGuide.luau 존재")
+    tg = read(tg_path) if os.path.isfile(tg_path) else ""
     for pat, label in [
-        (r"local TUTORIAL_STEPS = \{", "UIController: TUTORIAL_STEPS 4단계"),
-        (r"① 환영", "① 환영 단계"),
-        (r"② 조작법", "② 조작법 단계"),
-        (r"③ 성장 & 공터", "③ 성장 & 공터 단계"),
-        (r"④ 출발!", "④ 출발! 단계"),
-        (r"\[▶ PLAY\] 버튼", "① 상단 PLAY 버튼 안내"),
-        (r"정면 문: 대전 홀", "① 정면 대전 홀 안내"),
-        (r"로블록스 기본 조작 그대로", "② 이동·점프·확대/축소는 로블록스 기본 조작 안내"),
-        (r"재장전: R", "② 재장전 R 안내"),
-        (r"슬라이드: C / Ctrl — 한 번 더 누르면 캔슬", "② 슬라이드 C · 두 번 누르면 캔슬 안내"),
-        (r"총 28종 · 의상 73벌", "③ 상점 (총 28종 · 의상 73벌) 안내"),
-        (r"커뮤니티 & 명예의 전당 룸", "③ 커뮤니티/리더보드 룸 안내"),
-        (r"빈 공터\(보상 없음\)", "③ 빈 공터 보상 없음 안내"),
-        (r"Lv\.15 이상 입장", "③ 공용 공터 Lv.15+ 안내"),
-        (r'local tutPrev = makeButton\(tutorialCard, "← 이전"', "이전 버튼 (모든 단계)"),
-        (r'local tutNext = makeButton\(tutorialCard, "다음 →"', "다음 버튼 (모든 단계)"),
-        (r'local tutSkip = makeButton\(tutorialCard, "건너뛰기"', "건너뛰기 버튼 (모든 단계)"),
-        (r'local tutGoto = makeButton\(tutorialCard, "사격장으로 가기"', "④ 사격장으로 가기 버튼"),
-        (r'"완료 \(\+" \.\. tostring\(GameConfig\.TUTORIAL\.COMPLETE_COIN\) \.\. "₵\)"', "④ 완료 (+100₵) 버튼"),
+        (r"local STEPS = \{", "TutorialGuide: 체험형 4단계 STEPS"),
+        (r"WASD로 걸으면서, 마우스 오른쪽 버튼을 누른 채 둘러보세요", "① 걷기·둘러보기 단계 (PC)"),
+        (r"왼쪽 스틱으로 걷고, 화면을 밀어 둘러보세요", "① 걷기·둘러보기 단계 (터치)"),
+        (r"C 키를 눌러 슬라이드하세요", "② 슬라이드 단계 (PC)"),
+        (r"\[슬라이드\] 버튼을 눌러 보세요", "② 슬라이드 단계 (터치)"),
+        (r"바닥 화살표를 따라 사격장으로 가세요", "③ 사격장으로 가기 단계 (바닥 화살표 안내)"),
+        (r"과녁이나 표적 인형을 왼쪽 클릭으로 맞히세요", "④ 과녁 맞히기 단계 (PC)"),
+        (r"과녁이나 표적 인형을 \[발사\] 버튼으로 맞히세요", "④ 과녁 맞히기 단계 (터치)"),
+        (r"if d < 4 and hum\.MoveDirection\.Magnitude > 0 then r\.walk \+= d end", "① 이동 감지 — 실제 걸은 거리만 (순간이동 제외)"),
+        (r"r\.turn \+= math\.deg\(math\.acos", "① 둘러보기 감지 — 시선 회전 각도 누적"),
+        (r"math\.min\(1, r\.walk / CFG\.WALK\), math\.min\(1, r\.turn / CFG\.TURN\)", "① 판정 기준 CFG.WALK · CFG.TURN 사용"),
+        (r"if a >= 1 and b >= 1 then advance\(r\) end", "① 걷기+둘러보기 완료 시 자동 진행"),
+        (r'if player:GetAttribute\(ATTRS\.Sliding\) == true then advance\(r\) end', "② 슬라이드 감지 (ATTRS.Sliding) → 자동 진행"),
+        (r'elseif zone ~= "Training" then', "③ 사격장(Training) 구역이 아니면 길 안내"),
+        (r"local to = Vector3\.new\(DOOR\.X, root\.Position\.Y, DOOR\.Z\)", "③ 사격장 입구(DOOR)로 길 안내"),
+        (r"findPath\(r, root\.Position, to\)", "③ PathfindingService 로 걸어갈 길 찾기"),
+        (r'mark\(r, root, to \+ Vector3\.new\(0, 4, 0\), "사격장"\)', "③ 화면 표시 '사격장' 마커"),
+        (r"elseif r\.step == 3 then\s*\n\s*advance\(r\)", "③ 사격장 도착 감지 → 자동 진행"),
+        (r'local hit = ReplicatedStorage:WaitForChild\("Remotes"\):WaitForChild\(RemotesDef\.HitConfirm\)', "④ Remotes.HitConfirm 수신"),
+        (r'info\.kind ~= "target" and info\.kind ~= "dummy"', "④ 과녁·표적 인형 명중만 카운트"),
+        (r'player:GetAttribute\(ATTRS\.Zone\) ~= "Training"', "④ 사격장에서 맞힌 것만 카운트"),
+        (r"r\.hits \+= 1", "④ 명중 수 누적"),
+        (r"if r\.hits >= CFG\.HITS then advance\(r\) end", "④ CFG.HITS 번 맞히면 자동 완료"),
+        (r'Text = touch and "건너뛰기" or "건너뛰기 \[K\]"', "모든 단계 '건너뛰기' 버튼 (터치 / [K])"),
+        (r"inp\.KeyCode == Enum\.KeyCode\.K and r\.ui\.card\.Visible", "K 키 건너뛰기 (카드가 보일 때만)"),
+        (r"r\.conns\[2\] = r\.ui\.skip\.Activated:Connect\(function\(\) finish\(r, true\) end\)", "건너뛰기 → finish(true)"),
+        (r"Position = UDim2\.new\(0\.5, 0, 0, touch and 118 or 14\)", "상단 중앙 배치 (터치 118 · PC 14 — PLAY·메뉴 바 아래)"),
+        (r'Name = "Fill", Size = UDim2\.fromScale\(0, 1\)', "진행 막대 (Fill)"),
+        (r'Name = "Goal".*?TextScaled = true', "한 줄 목표(Goal) — 길면 자동 축소"),
+        (r'local ready = player:GetAttribute\(ATTRS\.InMode\) ~= true and \(zone == "Lobby" or zone == "Training"\)', "로비·사격장에서만 표시 (경기 중·다른 구역 숨김)"),
+        (r'local ui = r\.ui\.card\.Parent\s*\n\s*local panel, select = ui:FindFirstChild\("Panel"\), ui\.Parent:FindFirstChild\("GameSelect"\)\s*\n\s*r\.ui\.card\.Visible = ready and not \(panel and panel\.Visible\) and not \(select and select\.Visible\)', "상점·게임 선택 창이 열려 있으면 카드 숨김 — 가려진 건너뛰기 버튼 차단 (T19)"),
+        (r"local function cleanup\(r\)[\s\S]{0,170}?r\.world\.folder:Destroy\(\)\s*\n\s*r\.ui\.card:Destroy\(\)", "정리 — 연결 해제 + 화살표 폴더·카드 Destroy"),
+    ]:
+        check(re.search(pat, tg, flags=re.S) is not None, "tutorial(클라)", label)
+    for pat, label in [
         (r"remotes\[Remotes\.CompleteTutorial\]:FireServer\(\{ skipped = skipped == true \}\)", "완료/건너뛰기 → CompleteTutorial 전송"),
+        (r"local function openTutorial\(\)\s*\n\s*tutorialSeenThisSession = true\s*\n\s*TutorialGuide\.start\(root, touchMode, function\(skipped\)", "UIController → TutorialGuide.start(root, touchMode, onDone)"),
+        (r"if not \(profile and profile\.tutorialDone == true\) then -- 다시 보기는 보상 없음", "다시 보기는 보상 없음 (tutorialDone 이 이미 true)"),
         (r"local function maybeShowTutorial\(\)", "maybeShowTutorial 자동 표시"),
-        (r"if profile\.tutorialDone == true then return end -- 재접속자·완료자는 안 뜸", "완료자·재접속자에게는 안 뜸"),
+        (r"if tutorialSeenThisSession or not profile or profile\.tutorialDone == true then return end", "완료자·재접속자에게는 안 뜸 (1회만 자동 시작)"),
         (r"maybeShowTutorial\(\) -- 첫 접속자\(tutorialDone ~= true\)", "ProfileSync → 첫 접속자 자동 표시"),
         (r'local tutReplayBtn = makeButton\(tutRow, "튜토리얼 다시 보기"', "설정 탭 '튜토리얼 다시 보기' 버튼"),
-        (r"tutorialCard\.Position = UDim2\.new\(0\.5, 0, 0, 108\)", "상단 중앙 (PLAY·왼쪽 메뉴 바 아래) 배치 — 엄지스틱·점프·메뉴 안 가림"),
     ]:
         check(re.search(pat, ui) is not None, "tutorial(클라)", label)
-    check('remotes[Remotes.EnterMode]:FireServer({ mode = "training" })' in ui, "tutorial(클라)", "사격장으로 가기 → EnterMode training")
+    check(re.search(r"GameConfig\.TUTORIAL = \{\s*\n\s*WALK = 24,[^\n]*\n\s*TURN = 120,[^\n]*\n\s*HITS = 3,[^\n]*\n\s*COMPLETE_COIN = 100,", cfg) is not None,
+          "tutorial(클라)", "GameConfig.TUTORIAL: WALK 24 · TURN 120 · HITS 3 · COMPLETE_COIN 100")
     check('if opts.mode == "training" then' in mode and 'player:SetAttribute(ATTRS.Zone, "Training")' in mode,
           "tutorial(서버)", "ModeService: mode='training' → 사격장(Training 구역) 이동")
 
