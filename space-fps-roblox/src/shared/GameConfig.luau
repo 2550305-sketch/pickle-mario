@@ -245,9 +245,9 @@ GameConfig.ZONES = {
         -- 천장 형광등 4×3 (index.html:22026): lx = x0+6+r*12, lz = z0+7+c*16
         -- 깨지는 과녁 10개 (index.html:22079): { x, z, y(중심 높이) } — 거리 10m~40m
         targets = {
-            { x = 29.2, z = -9.2, y = 1.5 }, { x = 31.4, z = 2.4, y = 1.7 }, { x = 33.6, z = 14.4, y = 2.1 },
+            { x = 28.6, z = -9.2, y = 1.5 }, { x = 31.4, z = 2.4, y = 1.7 }, { x = 33.6, z = 14.4, y = 2.1 },
             { x = 37.2, z = -3.4, y = 1.6 }, { x = 39.6, z = 8.4, y = 2.4 }, { x = 43.2, z = 18.2, y = 1.8 },
-            { x = 47.6, z = -9.8, y = 2.2 }, { x = 51.2, z = 3.4, y = 1.7 }, { x = 55.6, z = 14.8, y = 2.5 },
+            { x = 47.6, z = -9.8, y = 2.5 }, { x = 51.2, z = 3.4, y = 1.7 }, { x = 55.6, z = 14.8, y = 2.5 },
             { x = 60.2, z = -2.6, y = 1.9 },
         },
         targetRadius = 0.62,     -- buildBreakTarget: rt = 0.62 (index.html:22185)
@@ -257,7 +257,7 @@ GameConfig.ZONES = {
         dummies = {
             { type = "scout", x = 38.0, z = 3.6 }, { type = "scout", x = 45.0, z = -6.6 },
             { type = "gunner", x = 41.0, z = 11.6 }, { type = "gunner", x = 52.0, z = 16.4 },
-            { type = "brute", x = 44.4, z = 6.2 }, { type = "brute", x = 49.0, z = -2.4 },
+            { type = "brute", x = 44.4, z = 6.2 }, { type = "brute", x = 48.0, z = -2.8 },
             { type = "brute", x = 57.0, z = 8.4 }, { type = "boss", x = 56.6, z = 21.2 },
         },
         -- buildDummy maxHp (index.html:22193): scout 40 · gunner 85 · brute 160 · boss 900
@@ -273,7 +273,7 @@ GameConfig.ZONES = {
         dummyRespawn = 2.6,      -- trainDamageDummy: respawnT = 2.6 (index.html:23076)
         -- 거리 표지 (index.html:22096): x, 문구 — z = z0 + 0.8, 높이 8.4m
         distanceSigns = { { x = 28, text = "10M" }, { x = 40, text = "20M" }, { x = 52, text = "30M" }, { x = 62, text = "40M" } },
-        -- 2층 플랫폼 (index.html:22050): x=55, z=-10.6, w=9.4, d=6.6, top=3.2 — MVP에는 계단(경사로)이 없어 참고값만 둔다
+        -- 2층 플랫폼 (index.html:22050): x=55, z=-10.6, w=9.4, d=6.6, top=3.2
         platform = { x = 55, z = -10.6, w = 9.4, d = 6.6, top = 3.2 },
         rayRange = 90,           -- trainRay 기본 최대 거리 90m (index.html:22928)
     },

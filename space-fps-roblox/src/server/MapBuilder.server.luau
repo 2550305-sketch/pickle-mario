@@ -28,6 +28,7 @@ local StoryData = require(Shared:WaitForChild("StoryData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 local LobbyBuilder = require(script.Parent:WaitForChild("LobbyBuilder"))
+local EnemyModels = require(script.Parent:WaitForChild("EnemyModels"))
 
 local remoteFolder = Remotes.serverFolder()
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
@@ -300,6 +301,39 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 --  사격 연습장  (ROOM.train 48×44×12m · index.html:19519 / buildTrainingRoom 22004)
 -- ────────────────────────────────────────────────────────────────────────────
+-- 머리 위 체력 표지 (CombatService 가 속성 Hp 를 바꾸고, FPSController 가 글자를 갱신한다)
+local function hpLabel(body, text, size, up)
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "HpLabel"
+    gui.Adornee = body
+    gui.Size = size
+    gui.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
+    gui.MaxDistance = 220
+    gui.AlwaysOnTop = false
+    gui.LightInfluence = 0
+    local lbl = Instance.new("TextLabel")
+    lbl.Name = "Text"
+    lbl.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
+    lbl.BackgroundTransparency = 0.25
+    lbl.Size = UDim2.fromScale(1, 1)
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(223, 242, 251)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextScaled = true
+    lbl.Parent = gui
+    local round = Instance.new("UICorner")
+    round.CornerRadius = UDim.new(0.2, 0)
+    round.Parent = lbl
+    gui.Parent = body
+end
+local function dummyAttributes(holder, index, kind, hp)
+    holder:SetAttribute(ATTRS.DummyIndex, index)
+    holder:SetAttribute(ATTRS.DummyKind, kind)
+    holder:SetAttribute(ATTRS.DummyMaxHp, hp)
+    holder:SetAttribute(ATTRS.DummyHp, hp)
+    holder:SetAttribute(ATTRS.DummyAlive, true)
+end
+
 local function buildFigure(parent, params)
     -- 회색 테스트 인형(개인 공터 buildLotDummyModel · index.html:42376) / 연습장 더미가 같이 쓰는 모형
     -- params: name, x, z, color, darkColor, scale, face ("-Z" | "-X"), index, kind, hp, label, ringColor, ringGlow
@@ -370,33 +404,149 @@ local function buildFigure(parent, params)
         pl.Parent = torso
     end
 
-    -- 머리 위 체력 표지 (CombatService 가 속성 Hp 를 바꾸고, FPSController 가 글자를 갱신한다)
-    local gui = Instance.new("BillboardGui")
-    gui.Name = "HpLabel"
-    gui.Adornee = torso
-    gui.Size = UDim2.fromOffset(210, 64)
-    gui.StudsOffsetWorldSpace = Vector3.new(0, (2.75 * scale) * S, 0)
-    gui.MaxDistance = 220
-    gui.AlwaysOnTop = false
-    gui.LightInfluence = 0
-    local lbl = Instance.new("TextLabel")
-    lbl.Name = "Text"
-    lbl.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
-    lbl.BackgroundTransparency = 0.25
-    lbl.Size = UDim2.fromScale(1, 1)
-    lbl.Text = params.label or ""
-    lbl.TextColor3 = Color3.fromRGB(223, 242, 251)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextScaled = true
-    lbl.Parent = gui
-    gui.Parent = torso
-
-    folder:SetAttribute(ATTRS.DummyIndex, params.index)
-    folder:SetAttribute(ATTRS.DummyKind, params.kind)
-    folder:SetAttribute(ATTRS.DummyMaxHp, params.hp)
-    folder:SetAttribute(ATTRS.DummyHp, params.hp)
-    folder:SetAttribute(ATTRS.DummyAlive, true)
+    hpLabel(torso, params.label or "", UDim2.fromOffset(210, 64), 2.75 * scale * S)
+    dummyAttributes(folder, params.index, params.kind, params.hp)
     return folder
+end
+
+-- 벽·바닥에 붙는 글자판 (빌보드와 달리 멀수록 작아져 서로 겹치지 않는다)
+--   yaw: 90 = 서쪽(-X)을 봄, 180 = 남쪽(+Z)을 봄 / floor = true 면 바닥에 눕힌다
+local function wallText(parent, name, posM, sizeM, yaw, str, color, o)
+    o = o or {}
+    local cf = CFrame.new(posM[1] * S, posM[2] * S, posM[3] * S) * CFrame.Angles(0, math.rad(yaw), 0)
+    if o.floor then cf *= CFrame.Angles(math.rad(90), 0, 0) end
+    local p = makePart(parent, name, Vector3.new(sizeM[1] * S, sizeM[2] * S, 0.08), cf, o.plate or Color3.new(1, 1, 1),
+        { transparency = o.plate and 0 or 1, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
+    local g = Instance.new("SurfaceGui")
+    g.Face = Enum.NormalId.Front
+    g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    g.PixelsPerStud = 30
+    g.LightInfluence = 0
+    g.Parent = p
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Size = UDim2.fromScale(1, 1)
+    l.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, o.italic and Enum.FontStyle.Italic or Enum.FontStyle.Normal)
+    l.TextScaled = true
+    l.Text = str
+    l.TextColor3 = color
+    l.TextTransparency = o.tr or 0
+    l.TextXAlignment = o.align or Enum.TextXAlignment.Center
+    l.Parent = g
+    if o.edge then
+        local st = Instance.new("UIStroke")
+        st.Thickness, st.Color, st.ApplyStrokeMode = 8, o.edge, Enum.ApplyStrokeMode.Border
+        st.Parent = l
+    end
+    return p
+end
+
+-- 사격장 바닥 표시 · 벽 줄눈 · 2층 발판 (원본 trainFloorTex · lightWallTex · addPlatform/addRamp)
+local function dressTraining(folder, Z, cx, cz, w, d)
+    local flat = { canCollide = false, canQuery = false, canTouch = false, castShadow = false }
+    local neon = table.clone(flat)
+    neon.material = Enum.Material.Neon
+    local LINE, SOFT = Color3.fromRGB(108, 118, 130), Color3.fromRGB(172, 180, 189)
+    local function mark(name, x, z, sx, sz, color, y)
+        return boxM(folder, name, { x, y or 0.008, z }, { sx, 0.016, sz }, color, flat)
+    end
+    -- 빨강·흰 사격선 + 뒤쪽 안전 빗금
+    mark("FireLine", 28 - 4.4, cz, 0.7, d - 0.8, Color3.fromRGB(226, 59, 46), 0.012)
+    mark("FireLineWhite", 28 - 3.85, cz, 0.24, d - 0.8, Color3.fromRGB(244, 246, 248), 0.012)
+    for i = 0, 23 do
+        mark("Hazard", 19.9, -7.5 + i, 0.5, 1.0, i % 2 == 0 and Color3.fromRGB(240, 194, 42) or Color3.fromRGB(42, 47, 54), 0.01)
+    end
+    -- 레인: 굵은 선 + 사이 점선
+    for _, z in ipairs({ -10.7, -1.9, 6.9, 15.7, 24.5 }) do mark("LaneLine", 44.5, z, 38.4, 0.12, LINE) end
+    for _, z in ipairs({ -6.3, 2.5, 11.3, 20.1 }) do
+        for i = 0, 9 do mark("LaneDash", 27.5 + i * 3.75, z, 2.0, 0.07, SOFT) end
+    end
+    -- 거리선: 벽의 10M~40M 표지와 같은 자리
+    for i, sg in ipairs(Z.distanceSigns) do
+        mark("RangeLine", sg.x, cz, 0.14, d - 0.8, LINE, 0.01)
+        for _, z in ipairs({ -3.9, 13.5 }) do
+            wallText(folder, "RangeText" .. i, { sg.x - 1.0, 0.03, z }, { 3.2, 1.3 }, 90, string.lower(sg.text), Color3.fromRGB(52, 62, 74), { floor = true, tr = 0.2 })
+        end
+        wallText(folder, "DistanceSign" .. i, { sg.x == 62 and 61.4 or sg.x, 8.4, Z.z0 + 0.5 }, { 4.2, 1.7 }, 180, sg.text, Color3.fromRGB(30, 40, 51),
+            { plate = Color3.fromRGB(232, 238, 244), italic = true, edge = Z.accent })
+    end
+    -- 바닥 대형 과녁
+    for i, rg in ipairs({ { 3.0, Z.targetRed }, { 2.46, Z.targetWhite }, { 1.86, Z.targetRed }, { 1.28, Z.targetWhite }, { 0.68, Z.targetRed } }) do
+        cylYM(folder, "FloorTarget", { 34.6, 0.012 + i * 0.004, 6.9 }, rg[1] * 2, 0.02, rg[2], flat)
+    end
+    wallText(folder, "FloorLabel", { 53, 0.03, 23 }, { 14, 1.5 }, 0, "LIVE FIRE RANGE", Color3.fromRGB(70, 80, 92), { floor = true, tr = 0.55 })
+
+    -- 벽: 콘크리트 판 줄눈 + 어두운 걸레받이
+    local SEAM, BASE = Color3.fromRGB(176, 186, 196), Color3.fromRGB(96, 108, 122)
+    for _, side in ipairs({ { Z.z0, 1 }, { Z.z1, -1 } }) do
+        local z = side[1] + side[2] * 0.27
+        for x = Z.x0 + 4, Z.x1 - 4, 4 do boxM(folder, "Seam", { x, Z.h / 2, z }, { 0.06, Z.h, 0.03 }, SEAM, flat) end
+        for y = 3, 9, 3 do boxM(folder, "Seam", { cx, y, z }, { w, 0.06, 0.03 }, SEAM, flat) end
+        boxM(folder, "BaseBoard", { cx, 0.2, z }, { w, 0.4, 0.08 }, BASE, flat)
+    end
+    local wx = Z.x0 + 0.27
+    for z = Z.z0 + 4, Z.z1 - 4, 4 do
+        local y0 = (z >= Z.door.z0 and z <= Z.door.z1) and Z.door.h or 0
+        boxM(folder, "Seam", { wx, (Z.h + y0) / 2, z }, { 0.03, Z.h - y0, 0.06 }, SEAM, flat)
+    end
+    for y = 3, 9, 3 do
+        if y < Z.door.h then
+            boxM(folder, "Seam", { wx, y, (Z.z0 + Z.door.z0) / 2 }, { 0.03, 0.06, Z.door.z0 - Z.z0 - 0.3 }, SEAM, flat)
+            boxM(folder, "Seam", { wx, y, (Z.door.z1 + Z.z1) / 2 }, { 0.03, 0.06, Z.z1 - Z.door.z1 - 0.3 }, SEAM, flat)
+        else
+            boxM(folder, "Seam", { wx, y, cz }, { 0.03, 0.06, d }, SEAM, flat)
+        end
+    end
+
+    -- 뒷벽 아래 회색 띠와 글씨
+    boxM(folder, "BackBand", { Z.x1 - 0.4, 1.45, cz }, { 0.1, 2.9, d - 0.6 }, Color3.fromRGB(196, 204, 212), flat)
+    wallText(folder, "BackTitle", { Z.x1 - 0.55, 9.0, -9.2 }, { 11, 2.0 }, 90, "TRAINING", Color3.fromRGB(30, 36, 44), { italic = true, tr = 0.1 })
+    wallText(folder, "BackSub", { Z.x1 - 0.55, 7.4, -9.2 }, { 10, 1.0 }, 90, "LIVE FIRE RANGE", Color3.fromRGB(30, 36, 44), { tr = 0.3 })
+
+    -- 2층 발판 + 경사로 + 난간
+    local P = Z.platform
+    local METAL, EDGE = Color3.fromRGB(72, 84, 98), Z.coverGlow
+    local x0, x1, z0, z1 = P.x - P.w / 2, P.x + P.w / 2, P.z - P.d / 2, P.z + P.d / 2
+    boxM(folder, "Platform", { P.x, P.top - 0.2, P.z }, { P.w, 0.4, P.d }, METAL, { material = Enum.Material.DiamondPlate })
+    for _, z in ipairs({ z0, z1 }) do boxM(folder, "PlatformEdge", { P.x, P.top - 0.12, z }, { P.w + 0.06, 0.1, 0.06 }, EDGE, neon) end
+    boxM(folder, "PlatformEdge", { x1, P.top - 0.12, P.z }, { 0.06, 0.1, P.d }, EDGE, neon)
+    for _, x in ipairs({ x0 + 0.4, x1 - 0.4 }) do
+        for _, z in ipairs({ z0 + 0.4, z1 - 0.4 }) do
+            boxM(folder, "PlatformLeg", { x, (P.top - 0.4) / 2, z }, { 0.36, P.top - 0.4, 0.36 }, Color3.fromRGB(47, 56, 66), { material = Enum.Material.Metal })
+            boxM(folder, "PlatformFoot", { x, 0.06, z }, { 0.7, 0.12, 0.7 }, Color3.fromRGB(42, 51, 61), flat)
+        end
+    end
+    local function rail(ax, az, bx, bz)
+        local len = math.abs(bx - ax) + math.abs(bz - az)
+        local mx, mz, alongX = (ax + bx) / 2, (az + bz) / 2, az == bz
+        for i = 0, math.ceil(len / 1.6) do
+            local k = i / math.ceil(len / 1.6)
+            cylYM(folder, "RailPost", { ax + (bx - ax) * k, P.top + 0.5, az + (bz - az) * k }, 0.09, 1.0, Color3.fromRGB(150, 162, 176), flat)
+        end
+        for _, h in ipairs({ 0.55, 1.0 }) do
+            boxM(folder, "Rail", { mx, P.top + h, mz }, alongX and { len, 0.07, 0.07 } or { 0.07, 0.07, len }, Color3.fromRGB(196, 206, 216), flat)
+        end
+        -- 눈에 안 보이는 얇은 벽: 사람은 막고 총알은 통과
+        boxM(folder, "RailBlock", { mx, P.top + 0.5, mz }, alongX and { len, 1.0, 0.08 } or { 0.08, 1.0, len }, METAL, { transparency = 1, canQuery = false, castShadow = false })
+    end
+    rail(x0, z0 + 0.1, x1 - 0.1, z0 + 0.1)
+    rail(x0, z1 - 0.1, x1 - 0.1, z1 - 0.1)
+    rail(x1 - 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1)
+    local ramp = Instance.new("WedgePart")
+    ramp.Name, ramp.Anchored, ramp.Color, ramp.Material = "Ramp", true, METAL, Enum.Material.DiamondPlate
+    ramp.Size = Vector3.new(4.8, P.top, 5.2) * S
+    ramp.CFrame = CFrame.new((x0 - 2.6) * S, P.top / 2 * S, P.z * S) * CFrame.Angles(0, math.rad(90), 0)
+    ramp.Parent = folder
+
+    -- 높은 벽 + 창틈 (틈 1.5~2.35m 사이로 뒤의 과녁을 쏜다). 원본 자리(z -8.2)는 2층 발판과 겹쳐 앞으로 옮겼다
+    local WALL = Color3.fromRGB(51, 60, 70)
+    local metal = { material = Enum.Material.Metal }
+    boxM(folder, "SlotWallLow", { 58.6, 0.75, -3.9 }, { 0.5, 1.5, 5.0 }, WALL, metal)
+    boxM(folder, "SlotWallHigh", { 58.6, 3.55, -3.9 }, { 0.5, 2.4, 5.0 }, WALL, metal)
+    for _, z in ipairs({ -6.3, -1.5 }) do boxM(folder, "SlotPost", { 58.6, 1.92, z }, { 0.5, 0.86, 0.2 }, WALL, metal) end
+    for _, y in ipairs({ 1.5, 2.35 }) do boxM(folder, "SlotGlow", { 58.34, y, -3.9 }, { 0.04, 0.06, 5.0 }, EDGE, neon) end
+    boxM(folder, "TallWall", { 58.6, 2.3, 14.6 }, { 0.5, 4.6, 4.8 }, WALL, metal)
+    boxM(folder, "TallWallGlow", { 58.34, 4.4, 14.6 }, { 0.04, 0.08, 4.8 }, EDGE, neon)
 end
 
 local function buildTraining(world)
@@ -456,7 +606,7 @@ local function buildTraining(world)
     -- 사격 카운터 (x=21, z=4, 1.2 × 1.05 × 24m)
     local C = Z.counter
     boxM(folder, "Counter", { C.x, C.h / 2, C.z }, { C.w, C.h, C.d }, Z.counterColor, { material = Enum.Material.Metal })
-    boxM(folder, "CounterTop", { C.x, 1.1, C.z }, { 1.5, 0.1, 24.3 }, Color3.fromRGB(52, 60, 74), { material = Enum.Material.Metal })
+    boxM(folder, "CounterTop", { C.x, 1.1, C.z }, { 1.5, 0.1, 24.3 }, Color3.fromRGB(178, 189, 201), { material = Enum.Material.Metal })
     for _, side in ipairs({ -1, 1 }) do -- 발광은 상판 양쪽 가장자리 선만 (상판 전체가 네온이면 화면 절반을 덮는다)
         boxM(folder, "CounterEdge", { C.x + 0.75 * side, 1.1, C.z }, { 0.05, 0.06, 24.3 }, Z.coverGlow,
             { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
@@ -492,14 +642,7 @@ local function buildTraining(world)
     for i, rg in ipairs(rings) do
         discXM(folder, "BackTarget" .. i, { bx - i * 0.03, 5.6, 0 }, rg[1] * 2, 0.04, rg[2], { material = Enum.Material.SmoothPlastic })
     end
-    signAnchor(folder, "SignLiveFire", { bx - 0.3, 11.2, 0 }, "TRAINING · LIVE FIRE RANGE", Color3.fromRGB(30, 36, 44),
-        { width = 560, height = 60, font = Enum.Font.GothamBlack, stroke = 0.9 })
-
-    -- 거리 표지 10M/20M/30M/40M (z = z0+0.8, 높이 8.4m)
-    for i, sg in ipairs(Z.distanceSigns) do
-        signAnchor(folder, "DistanceSign" .. i, { sg.x, 8.4, Z.z0 + 0.8 }, sg.text, Color3.fromRGB(56, 66, 78),
-            { width = 180, height = 80, font = Enum.Font.GothamBlack, stroke = 0.9 })
-    end
+    dressTraining(folder, Z, cx, cz, w, d)
 
     -- 깨지는 과녁 10개 (buildBreakTarget, index.html:22142~22205)
     local targetsFolder = Instance.new("Folder")
@@ -518,6 +661,10 @@ local function buildTraining(world)
             { rr * 2.00, Z.targetRed }, { rr * 1.55, Z.targetWhite }, { rr * 1.11, Z.targetRed },
             { rr * 0.67, Z.targetWhite }, { rr * 0.25, Z.targetRed },
         }
+        -- 주황 빛 테두리 (원판과 함께 깨졌다 돌아온다)
+        local rim = discXM(tg, "Rim", { t.x + 0.01, t.y, t.z }, (rr + 0.07) * 2, 0.03, Color3.fromRGB(255, 90, 61), { material = Enum.Material.Neon, canCollide = false })
+        rim:SetAttribute(ATTRS.TargetIndex, idx)
+        CollectionService:AddTag(rim, TAGS.Target)
         for k, ly in ipairs(layers) do
             -- 안쪽 원(작은 반지름)일수록 사수 쪽(-X)으로 조금씩 앞에 둔다 → 큰 원이 작은 원을 가리지 않는다
             local plate = discXM(tg, "Plate" .. k, { t.x - k * 0.02, t.y, t.z }, ly[1], 0.04, ly[2],
@@ -536,21 +683,25 @@ local function buildTraining(world)
     for i, dd in ipairs(Z.dummies) do
         local idx = i - 1
         local hp = Z.dummyHp[dd.type] or 40
-        buildFigure(dummiesFolder, {
-            name = "TrainingDummy_" .. i,
-            x = dd.x, z = dd.z,
-            color = Z.dummyColors[dd.type] or Z.dummyColors.scout,
-            darkColor = Color3.fromRGB(57, 66, 77),
-            scale = Z.dummyScale[dd.type] or 1.0,
-            face = "-X",
-            index = idx,
-            kind = "Training",
-            hp = hp,
-            ringColor = Color3.fromRGB(255, 255, 255),
-            ringGlow = Z.dummyColors[dd.type] or Z.dummyColors.scout,
-            label = string.upper(dd.type) .. " " .. hp .. " / " .. hp,
+        -- 진짜 적과 같은 모습의 표적 (사수 쪽 -X 를 본다)
+        local holder = Instance.new("Folder")
+        holder.Name = "TrainingDummy_" .. i
+        local boss = dd.type == "boss"
+        local stats = boss and { radius = 1.62, hitY = 3.0, headHeight = 4.9, headR = 0.6, color = 0xff5a3d } or Modes.enemy(dd.type)
+        local rec = EnemyModels.statue(holder, dd.type, {
+            stats = stats, base = CFrame.new(dd.x * S, 0, dd.z * S) * CFrame.Angles(0, math.rad(90), 0),
+            theme = boss and { accent = 0xff5a3d, glow = 0xffa050, plate = 0x5a3428, suit = 0x2a1a16, style = "forge" } or nil,
         })
-    end
+        for _, p in ipairs({ rec.body, rec.head }) do
+            p:SetAttribute(ATTRS.DummyIndex, idx)
+            p:SetAttribute(ATTRS.DummyKind, "Training")
+            CollectionService:AddTag(p, TAGS.Dummy)
+        end
+        hpLabel(rec.body, string.upper(dd.type) .. " " .. hp .. " / " .. hp,
+            boss and UDim2.fromScale(7, 2.2) or UDim2.fromScale(3.6, 1.15), (stats.headHeight - rec.bodyCY + (boss and 2.0 or 0.75)) * S)
+        cylYM(holder, "Stand", { dd.x, 0.03, dd.z }, stats.radius * 3.2, 0.06, Color3.fromRGB(57, 66, 77), { material = Enum.Material.Metal, canCollide = false, canQuery = false })
+        dummyAttributes(holder, idx, "Training", hp)
+        holder.Parent = dummiesFolder    end
 end
 
 -- ────────────────────────────────────────────────────────────────────────────

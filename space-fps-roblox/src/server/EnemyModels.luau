@@ -860,4 +860,49 @@ function EnemyModels.build(rec, kind, make)
     fn(rec, K)
 end
 
+-- 사격장 표적: 같은 겉모습을 고정된 채로 세운다 (움직이지 않으므로 용접·갱신이 없다)
+--   o = { stats = Modes 적 수치, scale, base = CFrame(발밑, 앞 -Z), theme } → rec (rec.body · rec.head 가 판정)
+function EnemyModels.statue(parent, kind, o)
+    local st = o.stats
+    local rec = {
+        parts = {}, extras = {}, scale = o.scale or 1, theme = o.theme, color = st.color, glow = st.glow,
+        radius = st.radius, hitY = st.hitY, headHeight = st.headHeight, headR = st.headR,
+    }
+    local sc = rec.scale * 3
+    rec.bodyH = math.max(0.6, rec.headHeight - rec.headR * 0.9 - 0.05)
+    rec.bodyCY = 0.05 + rec.bodyH / 2
+    local function part(class, name, size, cf, color)
+        local p = Instance.new(class)
+        p.Name, p.Size, p.CFrame, p.Color = name, size, o.base * cf, color
+        p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+        p.Material = Enum.Material.SmoothPlastic
+        p.Parent = parent
+        return p
+    end
+    rec.body = part("Part", "Body", V(rec.radius * 1.9, rec.bodyH, rec.radius * 1.3) * sc, CFrame.new(0, rec.bodyCY * sc, 0), hex(rec.color))
+    rec.body.Transparency, rec.body.CanCollide, rec.body.CanQuery = 1, true, true
+    rec.head = part("Part", "Head", Vector3.one * rec.headR * 2 * sc, CFrame.new(0, rec.headHeight * sc, 0), hex(rec.color))
+    rec.head.Shape, rec.head.CanQuery = Enum.PartType.Ball, true
+    EnemyModels.build(rec, kind, function(_, name, shape, size, pos, rot, color, material)
+        rot = rot or {}
+        local dim = shape == "ball" and Vector3.one * size[1] or (shape == "cyl" and V(size[1], size[2], size[2]) or V(size[1], size[2], size[3]))
+        local p = part(shape == "wedge" and "WedgePart" or "Part", name, dim * sc,
+            CFrame.new(V(pos[1], pos[2], pos[3]) * sc) * A(rad(rot[1] or 0), rad(rot[2] or 0), rad(rot[3] or 0)), hex(color))
+        if material then p.Material = material end
+        if shape == "ball" then
+            p.Shape = Enum.PartType.Ball
+        elseif shape == "cyl" then
+            p.Shape = Enum.PartType.Cylinder
+        elseif shape == "vcyl" then
+            Instance.new("CylinderMesh").Parent = p
+        elseif shape == "ell" then
+            local mesh = Instance.new("SpecialMesh")
+            mesh.MeshType = Enum.MeshType.Sphere
+            mesh.Parent = p
+        end
+        rec.extras[#rec.extras + 1] = { part = p }
+        return p
+    end)
+    return rec
+end
 return EnemyModels

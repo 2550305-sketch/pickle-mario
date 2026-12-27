@@ -164,7 +164,7 @@ PRESETS.lobby = preset({
 -- 사격 연습장 — 밝고 깨끗한 실내
 PRESETS.training = preset({
     brightness = 2.8, clockTime = 13.0,
-    ambient = Color3.fromRGB(138, 142, 150), outdoorAmbient = Color3.fromRGB(188, 192, 198),
+    ambient = Color3.fromRGB(196, 200, 207), outdoorAmbient = Color3.fromRGB(204, 208, 214), -- 원본처럼 흰 실내
     exposure = 0.05, diffuse = 0.45, specular = 0.25,
     fogColor = Color3.fromRGB(200, 212, 224), fogStart = 300, fogEnd = 900,
     atm = { density = 0.06, haze = 0.8, color = Color3.fromRGB(210, 224, 236), decay = Color3.fromRGB(170, 186, 200), glare = 0.05 },

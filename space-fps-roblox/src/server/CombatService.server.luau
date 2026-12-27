@@ -169,6 +169,8 @@ local function registerDummy(model)
         pos = Vector3.zero,
         parts = {},
         baseCollide = {},
+        baseTr = {}, -- 투명한 판정 상자·유리 파츠가 부활 때 불투명해지지 않게
+        fx = {},
         respawnDelay = kind == "Training" and ZONES.Training.dummyRespawn or ZONES.PrivateLot.dummyRespawnTime,
         headMult = kind == "Training" and COMBAT.HEADSHOT_MULT_TRAIN or COMBAT.HEADSHOT_MULT_DUMMY,
     }
@@ -176,9 +178,12 @@ local function registerDummy(model)
         if d:IsA("BasePart") then
             rec.parts[#rec.parts + 1] = d
             rec.baseCollide[d] = d.CanCollide
+            rec.baseTr[d] = d.Transparency
             if CollectionService:HasTag(d, TAGS.Dummy) then
                 dummiesByPart[d] = rec
             end
+        elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
+            rec.fx[#rec.fx + 1] = d
         end
     end
     local body = model:FindFirstChild("Body")
@@ -190,12 +195,13 @@ end
 
 local function setDummyVisible(rec, visible)
     for _, part in ipairs(rec.parts) do
-        part.Transparency = visible and 0 or 1
+        part.Transparency = visible and rec.baseTr[part] or 1
         part.CanCollide = visible and (rec.baseCollide[part] == true) or false
         if CollectionService:HasTag(part, TAGS.Dummy) then
             part.CanQuery = visible
         end
     end
+    for _, e in ipairs(rec.fx) do e.Enabled = visible end
 end
 
 local function respawnDummy(rec)
