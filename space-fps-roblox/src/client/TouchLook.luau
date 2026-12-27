@@ -1,21 +1,19 @@
 --!strict
--- TouchLook — 빈 화면을 끌어 시점을 돌리는 보조 장치
+-- TouchLook — 휴대폰에서 빈 화면을 끌어 시점을 돌리는 보조 장치 (PC 는 로블록스 기본인 마우스 오른쪽 끌기만 쓴다)
 --   평소에는 로블록스 기본 카메라가 돌린다. 손가락을 끌었는데도 기본 카메라가 돌지 않을 때만 대신 돌려서
---   두 배로 돌아가는 일이 없다. 안전 구역(대기실·커뮤니티) 3인칭에서는 마우스 왼쪽 끌기로도 돌릴 수 있다.
+--   두 배로 돌아가는 일이 없다.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local TouchLook = {}
 
 local SPEED_TOUCH = math.rad(0.45) -- rad/px
-local SPEED_MOUSE = math.rad(0.4)
 local DECIDE_PX = 10 -- 이만큼 옆으로 끈 뒤에 기본 카메라가 반응했는지 판단한다
 local STICK_FRAMES = { "DynamicThumbstickFrame", "ThumbstickFrame", "JumpButton" }
 
-type Drag = { mouse: boolean, last: Vector3, dx: number, dy: number, px: number, turned: number }
+type Drag = { last: Vector3, dx: number, dy: number, px: number, turned: number }
 
 local drags: { [InputObject]: Drag } = {}
-local mouseDrag: Drag? = nil
 local helping = false -- 기본 카메라가 반응하지 않는 것으로 판단됨 (다시 반응하면 풀린다)
 local lastYaw: number? = nil
 
@@ -41,21 +39,18 @@ local function onControl(pos: Vector3): boolean
     return false
 end
 
-local function newDrag(pos: Vector3, mouse: boolean): Drag
-    return { mouse = mouse, last = pos, dx = 0, dy = 0, px = 0, turned = 0 }
+local function newDrag(pos: Vector3): Drag
+    return { last = pos, dx = 0, dy = 0, px = 0, turned = 0 }
 end
 
-UserInputService.InputBegan:Connect(function(inp, processed)
-    if inp.UserInputType == Enum.UserInputType.Touch then
-        if not onControl(inp.Position) then drags[inp] = newDrag(inp.Position, false) end
-    elseif inp.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
-        mouseDrag = newDrag(inp.Position, true)
+UserInputService.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.Touch and not onControl(inp.Position) then
+        drags[inp] = newDrag(inp.Position)
     end
 end)
 
 UserInputService.InputChanged:Connect(function(inp)
     local d = drags[inp]
-    if not d and inp.UserInputType == Enum.UserInputType.MouseMovement then d = mouseDrag :: Drag end
     if not d then return end
     d.dx += inp.Position.X - d.last.X
     d.dy += inp.Position.Y - d.last.Y
@@ -64,14 +59,9 @@ end)
 
 UserInputService.InputEnded:Connect(function(inp)
     drags[inp] = nil
-    if inp.UserInputType == Enum.UserInputType.MouseButton1 then mouseDrag = nil end
 end)
 
-local function clear()
-    table.clear(drags)
-    mouseDrag = nil
-end
-UserInputService.WindowFocusReleased:Connect(clear)
+UserInputService.WindowFocusReleased:Connect(function() table.clear(drags) end)
 
 local function yawOf(cam: Camera): number
     local _, y = cam.CFrame:ToOrientation()
@@ -79,18 +69,9 @@ local function yawOf(cam: Camera): number
 end
 
 -- 기본 카메라가 이번 프레임의 자세를 정한 직후에 부른다 → 더 돌려야 할 (좌우, 상하) 라디안
-function TouchLook.step(cam: Camera, freeMouse: boolean): (number, number)
+function TouchLook.step(cam: Camera): (number, number)
     local yaw = yawOf(cam)
     local turned = lastYaw and math.atan2(math.sin(yaw - lastYaw), math.cos(yaw - lastYaw)) or 0
-
-    local m = mouseDrag
-    if m then
-        local dx, dy = m.dx, m.dy
-        m.dx, m.dy = 0, 0
-        if freeMouse and UserInputService.MouseBehavior == Enum.MouseBehavior.Default then
-            return -dx * SPEED_MOUSE, -dy * SPEED_MOUSE * 0.75
-        end
-    end
 
     local d: Drag? = nil
     local count = 0

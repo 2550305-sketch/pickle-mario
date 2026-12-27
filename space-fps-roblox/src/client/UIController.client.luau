@@ -1676,7 +1676,7 @@ local function renderSettings()
         .. (GameConfig.isAdmin(player) and "  ·  어드민 (ADMIN 배지 · sovereign · 어드민 갑옷 최대 HP +120 · 공용 제한 면제)" or ""), {
         size = 14, color = GameConfig.isAdmin(player) and GOLD or Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 56), wrap = true,
     })
-    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 고정 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼\n음량 설정은 화면에 표시만 되고, 사운드 파일은 Roblox 에 직접 업로드해 연결해야 들립니다 (README 참고)", {
+    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 · V 로 3인칭 전환 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼\n음량 설정은 화면에 표시만 되고, 사운드 파일은 Roblox 에 직접 업로드해 연결해야 들립니다 (README 참고)", {
         size = 13, color = Color3.fromRGB(200, 222, 238), sz = UDim2.new(1, 0, 0, 92), wrap = true,
     })
 end
