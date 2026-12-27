@@ -102,11 +102,7 @@ local function busy()
     if player:GetAttribute(ATTRS.InMode) == true or not CFG.ZONES[player:GetAttribute(ATTRS.Zone) or "Lobby"] then return true end
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 or humanoid.MoveDirection.Magnitude > 0 then return true end
-    -- 튜토리얼을 읽는 중에는 덮지 않는다
-    local ui = playerGui:FindFirstChild("SpaceFPS_UI")
-    local card = ui and ui:FindFirstChild("TutorialCard", true)
-    return card ~= nil and card.Visible
+    return not humanoid or humanoid.Health <= 0 or humanoid.MoveDirection.Magnitude > 0
 end
 
 while true do

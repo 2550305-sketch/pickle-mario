@@ -4,7 +4,7 @@
 --  원본 웹의 워프 컷신 warpDraw (index.html:36257) 를 화면 그림(2D)으로 옮긴 것
 --    깊은 우주 + 성운 → 터널 고리 → 별빛 속도선 → 뒤에서 본 전투기(쌍발 엔진) → 스치는 속도선
 --    좌표와 색은 원본 그대로 쓰고, 다각형은 가는 가로 띠를 쌓아 만든다.
---    WarpArt.show(accent) → WarpArt.step(t, k, dt) 를 매 프레임 → WarpArt.hide()
+--    WarpArt.show() → WarpArt.step(t, k, dt) 를 매 프레임 → WarpArt.hide()
 -- ============================================================================
 local Players = game:GetService("Players")
 

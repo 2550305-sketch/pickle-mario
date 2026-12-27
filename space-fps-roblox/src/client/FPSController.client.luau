@@ -4,7 +4,7 @@
 --
 --  1인칭 카메라 · 간단한 뷰모델(총 모양 + 반동 + 무기별 재장전 모션 28종) · HUD
 --    · PC     : 마우스 좌클릭 사격(자동 무기는 누르고 있으면 연사) · 우클릭 조준(줌 무기 확대)
---               R 재장전 · 1(이전)/2(다음)/X(마지막 무기) 교체 · V 1인칭/3인칭 · 마우스 휠은 줌 전용 · B 무기 목록
+--               R 재장전 · 1(이전)/2(다음)/X(마지막 무기) 교체 · 마우스 휠은 줌 전용 · B 무기 목록
 --    · 터치   : 화면 오른쪽 버튼(발사 · 재장전 · 점프 · ◀ ▶) + 위 '무기' 버튼. 이동·시선은 로블록스 기본 터치 조작
 --    · HUD    : 조준선 · 히트마커 · 탄약/재장전 막대 · 체력 · 현재 구역 · 킬/데스 · 처치 피드 · ADMIN 배지
 --
@@ -1120,11 +1120,10 @@ local function applySafeZoneUi(zoneId)
 end
 
 -- 시점: 전투·연습 구역은 1인칭 고정, 대기실·커뮤니티는 3인칭(휠로 자유롭게).
---   전투 중 V 를 누르면 3인칭으로 바꿀 수 있고(camState.third), 구역이 바뀌면 다시 1인칭으로 시작한다.
 local function applyView()
     local C = GameConfig.CAMERA
     player.CameraMode = Enum.CameraMode.Classic
-    if inSafeZone() or camState.third then
+    if inSafeZone() then
         player.CameraMaxZoomDistance = C.MAX_ZOOM
         if camState.viewLocked then
             camState.viewLocked = false
@@ -1147,7 +1146,6 @@ local function onZoneChanged(first)
         setToast("→ " .. Z.label, "info")
     end
     applySafeZoneUi(zoneId)
-    camState.third = false
     task.spawn(applyView)
 end
 
@@ -1352,7 +1350,7 @@ local function refreshZoneSub()
         if touchMode then
             zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
         else
-            zoneSub.Text = "안전 구역 · PLAY 로 게임 선택 · V 시점 · B 무기 목록"
+            zoneSub.Text = "안전 구역 · PLAY 로 게임 선택 · B 무기 목록"
         end
     elseif zoneId == "Community" then
         zoneSub.Text = "안전 구역(사격 없음) · E 상호작용으로 게시판·공지·명예의 전당 · 복귀 발판으로 대기실"
@@ -1545,29 +1543,9 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 --  입력 — PC (이동 WASD · 점프 Space · 카메라 마우스/휠 줌은 로블록스 기본 조작 그대로)
 -- ────────────────────────────────────────────────────────────────────────────
--- V: 1인칭 ↔ 3인칭
-local function toggleView()
-    if inSafeZone() then
-        local head = localCharacter and localCharacter:FindFirstChild("Head")
-        local cam = Workspace.CurrentCamera
-        if not head or not cam then return end
-        if (cam.CFrame.Position - head.Position).Magnitude > GameConfig.CAMERA.FIRST_PERSON_DIST then
-            player.CameraMaxZoomDistance = GameConfig.CAMERA.MIN_ZOOM
-            task.wait(0.15)
-        else
-            camState.viewLocked = true
-        end
-    else
-        camState.third = not camState.third
-    end
-    applyView()
-end
-
 UserInputService.InputBegan:Connect(function(inp, processed)
     if processed then return end
-    if inp.KeyCode == Enum.KeyCode.V then
-        toggleView()
-    elseif inp.UserInputType == Enum.UserInputType.MouseButton1 then
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
         pressFire()
     elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then
         aiming = true
@@ -2258,7 +2236,7 @@ do
     free.Parent = holder
     local ui = player.PlayerGui:WaitForChild("SpaceFPS_UI")
     local root = ui:WaitForChild("Root")
-    local windows = { drawer, revivePanel, resultPanel, root:WaitForChild("Panel"), root:WaitForChild("TutorialCard"), ui:WaitForChild("GameSelect") }
+    local windows = { drawer, revivePanel, resultPanel, root:WaitForChild("Panel"), ui:WaitForChild("GameSelect") }
     RunService.Heartbeat:Connect(function()
         local open = false
         for i = 1, #windows do open = open or windows[i].Visible end

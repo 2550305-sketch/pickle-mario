@@ -41,6 +41,7 @@ local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
 local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
+local TutorialGuide = require(script.Parent:WaitForChild("TutorialGuide"))
 local remotes = Remotes.client()
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -708,175 +709,26 @@ closePanels = function()
 end
 
 -- ════════════════════════════════════════════════════════════════════════════
---  v7.53 첫 접속 튜토리얼 (온보딩) — 글래스 카드 4단계
---    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 자동으로 열린다.
---    · 상단 PLAY 버튼(~y 80) 아래 · 상단 중앙에서 시작해 화면을 가운데에 작게 차지 →
---      로블록스 기본 엄지스틱(왼쪽 아래) · 점프(오른쪽 아래) · 상단 메뉴 아이콘을 가리지 않는다.
---    · 모든 단계에 [이전] / [다음] / [건너뛰기] · 4단계에 [사격장으로 가기] / [완료 (+100₵)]
+--  첫 접속 튜토리얼 — 직접 해 보는 4단계 (화면·판정은 TutorialGuide)
+--    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 자동으로 시작한다.
 --    · 완료·건너뛰기 모두 Remotes.CompleteTutorial → 서버 1회 한정 tutorialDone = true · +100₵
--- ══════════════════════════════════════════════════════════════════════════
-local TUTORIAL_STEPS = {
-    {
-        title = "① 환영 — SPACE FPS 에 오신 걸 환영합니다!",
-        lines = table.concat({
-            "우주 전장을 누비는 1인칭 슈팅 게임입니다. 로그인 없이 바로 시작해요!",
-            "• 화면 위 [▶ PLAY] 버튼 → 배틀 · 서바이벌 · 스토리 · AI 대전 등을 바로 매칭/출발",
-            "• 정면 문: 대전 홀(매치 발판 · 스토리 포털) · 왼쪽 문: 무기 상점 · 오른쪽 문: 사격 연습장",
-            "• 대기실은 안전 구역 — 총은 발판/게임을 시작하면 쏠 수 있어요",
-        }, "\n"),
-    },
-    {
-        title = "② 조작법 — 로블록스 기본 + FPS 조작",
-        lines = table.concat({
-            "이동(WASD) · 점프(Space) · 카메라 · 확대/축소(휠)는 로블록스 기본 조작 그대로 사용합니다.",
-            "• 발사: 좌클릭 (모바일 [발사] 버튼) · 재장전: R · 조준(ADS): 우클릭 (모바일 [조준])",
-            "• 슬라이드: C / Ctrl — 한 번 더 누르면 캔슬! 점프와 함께 쓰면 슬라이드 점프",
-            "• 무기 교체: 1 / 2 / X / V 시점 전환 · 무기 목록: B",
-        }, "\n"),
-    },
-    {
-        title = "③ 성장 & 공터 — 모으고 키우고 겨루기",
-        lines = table.concat({
-            "• 상점: 총 28종 · 의상 73벌 — 코인으로 구매하고 [훈련]으로 강화 · 한계돌파",
-            "• 커뮤니티 & 명예의 전당 룸: 글로벌 리더보드 6종 · 공지 · 자유 게시판 (대기실 왼쪽 COMMUNITY 부스)",
-            "• 빈 공터(보상 없음): 개인 공터 — 인형 5개 자유 연습 · 공용 공터 — 실시간 FFA, Lv.15 이상 입장",
-            "• 일일/주간 미션 · 7일 출석으로 코인과 XP 를 꾸준히 받을 수 있어요",
-        }, "\n"),
-    },
-    {
-        title = "④ 출발! — 준비 완료",
-        lines = table.concat({
-            "이제 준비가 끝났어요!",
-            "[사격장으로 가기] 를 누르면 바로 연습장에서 이동 · 발사 · 재장전을 해 보며 시작합니다.",
-            "또는 [완료 (+100₵)] 를 눌러 첫 접속 보상 100 코인을 받고 대기실에서 PLAY 로 출발하세요!",
-        }, "\n"),
-    },
-}
-
-local tutorialCard = Instance.new("Frame")
-tutorialCard.Name = "TutorialCard"
-tutorialCard.AnchorPoint = Vector2.new(0.5, 0)
-tutorialCard.Position = UDim2.new(0.5, 0, 0, 108) -- 상단 PLAY 버튼(14~80) · 왼쪽 메뉴 바(62~102) 아래 · 상단 중앙
-local tutorialCard_width = 620
-tutorialCard.Size = UDim2.fromOffset(tutorialCard_width, 292)
-tutorialCard.BackgroundColor3 = Color3.fromRGB(8, 16, 28)
-tutorialCard.BackgroundTransparency = 0.06
-tutorialCard.BorderSizePixel = 0
-tutorialCard.Visible = false
-tutorialCard.ZIndex = 30
-tutorialCard.Parent = root
-do -- phones: the shared UI scale makes the card tiny, so enlarge it there
-    local cardScale = Instance.new("UIScale")
-    cardScale.Parent = tutorialCard
-    local cam = Workspace.CurrentCamera
-    local function fit()
-        local vp = cam.ViewportSize
-        cardScale.Scale = (touchMode and math.min(vp.X, vp.Y) <= 500) and 1.4 or 1
-    end
-    fit()
-    cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-end
-corner(tutorialCard, 18)
-addStroke(tutorialCard, ACCENT, 1.6, 0.25)
-addGradient(tutorialCard, Color3.fromRGB(20, 40, 66), Color3.fromRGB(6, 12, 22), 120)
-
-local tutStepLabel = makeLabel(tutorialCard, "TutStep", "1 / 4", {
-    size = 15, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(90, 26), pos = UDim2.new(1, -110, 0, 14),
-    xAlign = Enum.TextXAlignment.Right, color = ACCENT, zindex = 32,
-})
-local tutTitle = makeLabel(tutorialCard, "TutTitle", "", {
-    size = 21, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -150, 0, 34), pos = UDim2.fromOffset(20, 12),
-    color = Color3.fromRGB(255, 255, 255), zindex = 32,
-})
-local tutBar = Instance.new("Frame")
-tutBar.Name = "TutAccentBar"
-tutBar.Size = UDim2.new(1, -40, 0, 2)
-tutBar.Position = UDim2.fromOffset(20, 48)
-tutBar.BackgroundColor3 = ACCENT
-tutBar.BackgroundTransparency = 0.45
-tutBar.BorderSizePixel = 0
-tutBar.ZIndex = 32
-tutBar.Parent = tutorialCard
-local tutBody = makeLabel(tutorialCard, "TutBody", "", {
-    size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -40, 0, 170), pos = UDim2.fromOffset(20, 58),
-    color = Color3.fromRGB(222, 238, 252), zindex = 32, wrap = true, yAlign = Enum.TextYAlignment.Top,
-})
-
-local tutPrev = makeButton(tutorialCard, "← 이전", { sz = UDim2.fromOffset(100, 40), pos = UDim2.fromOffset(20, 236), color = Color3.fromRGB(30, 52, 76), size = 15, zindex = 32 })
-local tutSkip = makeButton(tutorialCard, "건너뛰기", { sz = UDim2.fromOffset(104, 40), pos = UDim2.fromOffset(128, 236), color = Color3.fromRGB(42, 46, 58), size = 15, zindex = 32 })
-local tutGoto = makeButton(tutorialCard, "사격장으로 가기", { sz = UDim2.fromOffset(176, 40), pos = UDim2.fromOffset(240, 236), color = Color3.fromRGB(26, 118, 86), size = 15, zindex = 32 })
-local tutNext = makeButton(tutorialCard, "다음 →", { sz = UDim2.fromOffset(160, 40), pos = UDim2.new(1, -20, 0, 236), anchor = Vector2.new(1, 0), color = Color3.fromRGB(26, 96, 130), size = 15, zindex = 32 })
-
-local tutorialStep = 1
-local tutorialSeenThisSession = false -- 이번 접속에서 이미 열었는지 (자동 표시 1회)
-
-local function refreshTutorial()
-    local st = TUTORIAL_STEPS[tutorialStep] or TUTORIAL_STEPS[1]
-    tutStepLabel.Text = string.format("%d / %d", tutorialStep, #TUTORIAL_STEPS)
-    tutTitle.Text = st.title
-    tutBody.Text = st.lines
-    tutPrev.BackgroundColor3 = tutorialStep > 1 and Color3.fromRGB(30, 52, 76) or Color3.fromRGB(22, 28, 38)
-    tutPrev.TextColor3 = tutorialStep > 1 and Color3.fromRGB(235, 245, 252) or Color3.fromRGB(110, 122, 136)
-    local last = tutorialStep >= #TUTORIAL_STEPS
-    local rewarded = profile ~= nil and profile.tutorialDone == true -- replay from settings: no second reward
-    tutNext.Text = last and (rewarded and "닫기" or ("완료 (+" .. tostring(GameConfig.TUTORIAL.COMPLETE_COIN) .. "₵)")) or "다음 →"
-    tutGoto.Visible = last
-end
-
-local function openTutorial(step)
-    tutorialStep = math.clamp(step or 1, 1, #TUTORIAL_STEPS)
+-- ════════════════════════════════════════════════════════════════════════════
+local tutorialSeenThisSession = false -- 이번 접속에서 이미 시작했는지 (자동 시작 1회)
+local function openTutorial()
     tutorialSeenThisSession = true
-    refreshTutorial()
-    tutorialCard.Visible = true
-end
-
-local function closeTutorial()
-    tutorialCard.Visible = false
-end
-
-local function finishTutorial(skipped, gotoTraining)
-    -- 서버 1회 한정 처리: tutorialDone = true 저장 + 첫 완료 보상 +100₵ (완료·건너뛰기 모두)
-    if not (profile and profile.tutorialDone == true) then
-        remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
-    end
-    if profile then profile.tutorialDone = true end
-    closeTutorial()
-    if gotoTraining then
-        remotes[Remotes.EnterMode]:FireServer({ mode = "training" }) -- 대기실 사격장(연습장)으로 바로 이동
-    end
+    TutorialGuide.start(root, touchMode, function(skipped)
+        if not (profile and profile.tutorialDone == true) then -- 다시 보기는 보상 없음
+            remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
+        end
+        if profile then profile.tutorialDone = true end
+    end)
 end
 
 local function maybeShowTutorial()
-    if tutorialSeenThisSession then return end
-    if not profile then return end
-    if profile.tutorialDone == true then return end -- 재접속자·완료자는 안 뜸
+    if tutorialSeenThisSession or not profile or profile.tutorialDone == true then return end
     if modeState and modeState.active then return end
-    if currentPanel == "modes" then return end
-    openTutorial(1)
+    openTutorial()
 end
-
-tutPrev.Activated:Connect(function()
-    if tutorialStep > 1 then
-        tutorialStep -= 1
-        refreshTutorial()
-    end
-end)
-tutNext.Activated:Connect(function()
-    if tutorialStep < #TUTORIAL_STEPS then
-        tutorialStep += 1
-        refreshTutorial()
-    else
-        finishTutorial(false, false) -- 완료 (+100₵)
-    end
-end)
-tutSkip.Activated:Connect(function()
-    finishTutorial(true, false) -- 건너뛰기 (완료 처리 · 1회 보상)
-end)
-tutGoto.Activated:Connect(function()
-    finishTutorial(false, true) -- 튜토리얼 완료 + 사격장으로 가기
-end)
-refreshTutorial()
-
 refreshCardCounts = function()
     for _, def in ipairs(GAME_CARDS) do
         local cl = cardCountLabels[def.id]
@@ -1813,18 +1665,18 @@ local function renderSettings()
 
     -- 첫 접속 튜토리얼 다시 보기 (v7.53)
     local tutRow = row(nil, 46)
-    makeLabel(tutRow, "첫 접속 튜토리얼 (조작법 · 대기실 안내 · 성장)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
+    makeLabel(tutRow, "첫 접속 튜토리얼 (이동 · 슬라이드 · 사격)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
     local tutReplayBtn = makeButton(tutRow, "튜토리얼 다시 보기", { sz = UDim2.fromOffset(170, 32), pos = UDim2.new(1, -182, 0, 7), color = Color3.fromRGB(24, 86, 110), size = 14, zindex = 14 })
     tutReplayBtn.Activated:Connect(function()
         closePanels()
-        openTutorial(1)
+        openTutorial()
     end)
 
     makeLabel(panelBody, "계정 — 로블록스 계정으로 자동 로그인됩니다 (로그인 UI 없음)\n표시 이름: " .. player.DisplayName .. " · @" .. player.Name .. " · UserId " .. tostring(player.UserId)
         .. (GameConfig.isAdmin(player) and "  ·  어드민 (ADMIN 배지 · sovereign · 어드민 갑옷 최대 HP +120 · 공용 제한 면제)" or ""), {
         size = 14, color = GameConfig.isAdmin(player) and GOLD or Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 56), wrap = true,
     })
-    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2/휠 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (1인칭: 휠로 최대한 당기기 · 3인칭: 휠로 밀기, 0.5~28 studs)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼\n음량 설정은 화면에 표시만 되고, 사운드 파일은 Roblox 에 직접 업로드해 연결해야 들립니다 (README 참고)", {
+    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 고정 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼\n음량 설정은 화면에 표시만 되고, 사운드 파일은 Roblox 에 직접 업로드해 연결해야 들립니다 (README 참고)", {
         size = 13, color = Color3.fromRGB(200, 222, 238), sz = UDim2.new(1, 0, 0, 92), wrap = true,
     })
 end
@@ -2179,9 +2031,6 @@ remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     modeState = st.active == false and nil or st
     buildMenu()
     refreshUpgradeBar()
-    if modeState and modeState.active and tutorialCard.Visible then
-        closeTutorial() -- 게임을 시작하면 튜토리얼 카드는 닫는다 (다음 접속에 tutorialDone 이면 안 뜸)
-    end
 end)
 
 remotes[Remotes.UiEvent].OnClientEvent:Connect(function(ev)

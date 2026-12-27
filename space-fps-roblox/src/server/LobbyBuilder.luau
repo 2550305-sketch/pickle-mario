@@ -555,7 +555,7 @@ local function mainDecor()
     waterCooler(-14.1, 12.2, 90)
     crates(12.4, -12.0, 3, 0.95); crates(-13.8, -9.4, 2, 0.8)
     poster(-14.5, 2.9, 5.5, 90, CYAN, "RULES", "대기실에서는 사격 금지")
-    poster(14.5, 2.9, 5.5, -90, hex(0xffcf5c), "TIPS", "C 로 슬라이드 · V 로 시점 전환")
+    poster(14.5, 2.9, 5.5, -90, hex(0xffcf5c), "TIPS", "C 로 슬라이드 · R 로 재장전")
     neonSign("SignSeason", "SEASON 07", CYAN, frameAt(-14.4, 6.2, -9.0, 90), 3.8, { single = true })
     neonSign("SignRanked", "RANKED", RED, frameAt(14.4, 6.2, -9.0, -90), 3.4, { single = true })
 end
