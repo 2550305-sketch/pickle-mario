@@ -416,10 +416,10 @@ function WeaponModels.build(def, parent, opts)
         local shapeType = part.shape or "box"
         local baseSize
         if shapeType == "cyl" then
-            p.Shape = Enum.Shape.Cylinder
+            p.Shape = Enum.PartType.Cylinder
             baseSize = Vector3.new(part.size[1], part.size[2], part.size[2])
         elseif shapeType == "ball" then
-            p.Shape = Enum.Shape.Ball
+            p.Shape = Enum.PartType.Ball
             baseSize = Vector3.new(part.size[1], part.size[1], part.size[1])
         else
             baseSize = Vector3.new(part.size[1], part.size[2], part.size[3])

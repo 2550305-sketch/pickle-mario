@@ -29,9 +29,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Modes = require(Shared:WaitForChild("Modes"))
+local StoryData = require(Shared:WaitForChild("StoryData"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local VFX = require(script.Parent:WaitForChild("VFXController"))
+local Sfx = require(script.Parent:WaitForChild("SoundController"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local remotes = Remotes.client()
 
@@ -69,6 +71,16 @@ pcall(function()
     StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 end)
 
+-- Default chat sits on top of the zone label and menu buttons; move it to the middle of the left edge
+task.spawn(function()
+    local cfg = game:GetService("TextChatService"):WaitForChild("ChatWindowConfiguration", 10)
+    if cfg and not UserInputService.TouchEnabled then -- on touch the left edge belongs to the thumbstick
+        cfg.VerticalAlignment = Enum.VerticalAlignment.Center
+        cfg.HeightScale = 0.7
+        cfg.WidthScale = 0.8
+    end
+end)
+
 -- 서버가 속성을 채울 때까지 잠깐 기다린다
 local waitStarted = os.clock()
 while player:GetAttribute(ATTRS.WeaponId) == nil and os.clock() - waitStarted < 10 do
@@ -76,6 +88,10 @@ while player:GetAttribute(ATTRS.WeaponId) == nil and os.clock() - waitStarted < 
 end
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local function isSmallTouch() -- same 500 px limit Roblox uses to pick its small jump button
+    local vp = Workspace.CurrentCamera.ViewportSize
+    return touchMode and math.min(vp.X, vp.Y) <= 500
+end
 local isAdmin = player:GetAttribute(ATTRS.IsAdmin) == true
 local profile = nil          -- ProfileSync 사본 (코인·레벨·보유 무기·장착 의상)
 local modeState = nil        -- ModeState (현재 모드 HUD)
@@ -172,10 +188,16 @@ makeLabel(deathOverlay, "DeathText", "쓰러졌습니다\n곧 이 구역에 리�
 -- 왼쪽 위: 현재 구역
 local zoneLabel = makeLabel(screenGui, "ZoneLabel", "대기실 · 메인 홀", { size = 20, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(460, 28), pos = UDim2.fromOffset(18, 12) })
 local zoneSub = makeLabel(screenGui, "ZoneSub", "", { size = 14, sz = UDim2.fromOffset(520, 40), pos = UDim2.fromOffset(18, 40), color = Color3.fromRGB(170, 205, 230) })
+do -- keep clear of the Roblox menu/chat icons in the top bar
+    local ok, inset = pcall(function() return game:GetService("GuiService").TopbarInset end)
+    if ok and inset then zoneLabel.Position = UDim2.fromOffset(math.max(18, inset.Min.X + 8), touchMode and 18 or 12) end
+    if touchMode then zoneLabel.TextSize = 15 end
+    zoneSub.Visible = not touchMode -- keyboard hints; no room for them on phones
+end
 local adminBadge = Instance.new("Frame")
 adminBadge.Name = "AdminBadge"
 adminBadge.Size = UDim2.fromOffset(76, 24)
-adminBadge.Position = UDim2.fromOffset(18, 84)
+adminBadge.Position = UDim2.fromOffset(18, touchMode and 62 or 84)
 adminBadge.BackgroundColor3 = GameConfig.ADMIN.BADGE_COLOR
 adminBadge.BackgroundTransparency = 0.05
 adminBadge.BorderSizePixel = 0
@@ -192,7 +214,7 @@ makeLabel(adminBadge, "AdminText", "ADMIN", {
 
 -- 위 가운데: 알림(toast)
 local toastLabel = makeLabel(screenGui, "Toast", "", {
-    size = 18, sz = UDim2.fromOffset(680, 30), pos = UDim2.new(0.5, 0, 0, 116), anchor = Vector2.new(0.5, 0),
+    size = 18, sz = UDim2.fromOffset(680, 30), pos = UDim2.new(0.5, 0, 0, isSmallTouch() and 98 or 190), anchor = Vector2.new(0.5, 0),
     xAlign = Enum.TextXAlignment.Center, color = Color3.fromRGB(220, 238, 250), stroke = 0.4,
 })
 toastLabel.TextTransparency = 1
@@ -315,14 +337,14 @@ local reloadText = makeLabel(ammoFrame, "ReloadText", "", { size = 13, sz = UDim
 
 -- 오른쪽 위: 무기 목록 버튼 + 처치 피드
 local weaponBtn = makeButton(screenGui, "WeaponBtn", touchMode and "무기" or "무기 [B]", {
-    sz = UDim2.fromOffset(100, 36), pos = UDim2.new(1, -16, 0, 14), anchor = Vector2.new(1, 0),
+    sz = UDim2.fromOffset(100, 36), pos = UDim2.new(1, -16, 0, 62), anchor = Vector2.new(1, 0),
     color = Color3.fromRGB(16, 30, 46), size = 15,
 })
 
 local feedFrame = Instance.new("Frame")
 feedFrame.Name = "KillFeed"
 feedFrame.Size = UDim2.fromOffset(320, 120)
-feedFrame.Position = UDim2.new(1, -16, 0, 58)
+feedFrame.Position = UDim2.new(1, -16, 0, 104)
 feedFrame.AnchorPoint = Vector2.new(1, 0)
 feedFrame.BackgroundTransparency = 1
 feedFrame.ZIndex = 2
@@ -340,11 +362,12 @@ local function addKillFeed(text: string, color: Color3)
     local lbl = makeLabel(feedFrame, "Feed" .. feedCount, text, {
         size = 15, sz = UDim2.fromOffset(320, 20), xAlign = Enum.TextXAlignment.Right, color = color, stroke = 0.45,
     })
+    lbl.LayoutOrder = feedCount
     local kids = {}
     for _, ch in ipairs(feedFrame:GetChildren()) do
         if ch:IsA("TextLabel") then kids[#kids + 1] = ch end
     end
-    if #kids > 5 then
+    if #kids > (isSmallTouch() and 3 or 5) then
         table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
         kids[1]:Destroy()
     end
@@ -356,8 +379,8 @@ end
 -- 무기 목록 서랍 (B / '무기' 버튼)
 local drawer = Instance.new("Frame")
 drawer.Name = "WeaponDrawer"
-drawer.Size = UDim2.new(0, 316, 1, -150)
-drawer.Position = UDim2.new(1, -16, 0, 58)
+drawer.Size = UDim2.new(0, 316, 1, -(104 + (touchMode and 16 or 146)))
+drawer.Position = UDim2.new(1, -16, 0, 104)
 drawer.AnchorPoint = Vector2.new(1, 0)
 drawer.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
 drawer.BackgroundTransparency = 0.08
@@ -392,26 +415,48 @@ local drawerRows = {} -- [weaponId] = { button = TextButton, locked = bool }
 --   배치: 오른쪽 아래 기본 점프 버튼 영역(아래쪽 ~290px)보다 위에, 왼쪽 아래 엄지스틱 영역(왼쪽 ~260px)과 반대편에 깔끔하게
 local touchButtons = {}
 if touchMode then
-    local fireBtn = makeButton(screenGui, "TouchFire", "발사", {
-        sz = UDim2.fromOffset(96, 96), pos = UDim2.new(1, -20, 1, -300), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(255, 60, 60), bgTr = 0.32, size = 21, radius = 48,
-    })
-    local slideBtn = makeButton(screenGui, "TouchSlide", "슬라이드", {
-        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -130, 1, -300), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(40, 110, 140), bgTr = 0.28, size = 15, radius = 40,
-    })
-    local adsBtn = makeButton(screenGui, "TouchADS", "조준", {
-        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -20, 1, -396), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(70, 80, 130), bgTr = 0.28, size = 16, radius = 40,
-    })
-    local reloadBtn = makeButton(screenGui, "TouchReload", "재장전", {
-        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -130, 1, -396), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(120, 90, 30), bgTr = 0.3, size = 15, radius = 40,
-    })
-    local swapBtn = makeButton(screenGui, "TouchSwap", "무기 교체", {
-        sz = UDim2.fromOffset(190, 44), pos = UDim2.new(1, -20, 1, -492), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 15, radius = 12,
-    })
+    local fireBtn = makeButton(screenGui, "TouchFire", "발사", { color = Color3.fromRGB(255, 60, 60), bgTr = 0.32, size = 21, radius = 48 })
+    local slideBtn = makeButton(screenGui, "TouchSlide", "슬라이드", { color = Color3.fromRGB(40, 110, 140), bgTr = 0.28, size = 13, radius = 40 })
+    local adsBtn = makeButton(screenGui, "TouchADS", "조준", { color = Color3.fromRGB(70, 80, 130), bgTr = 0.28, size = 15, radius = 40 })
+    local reloadBtn = makeButton(screenGui, "TouchReload", "재장전", { color = Color3.fromRGB(120, 90, 30), bgTr = 0.3, size = 14, radius = 40 })
+    local swapBtn = makeButton(screenGui, "TouchSwap", "무기 교체", { color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 15, radius = 12 })
+    -- Offsets are measured from the bottom-right corner, around the Roblox jump button:
+    --   small screens: 70 px button covering right 25..95,  bottom 20..90
+    --   large screens: 120 px button covering right 50..170, bottom 90..210
+    pcall(function() playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor end)
+    local hpScale, ammoScale = Instance.new("UIScale"), Instance.new("UIScale")
+    hpScale.Parent = hpFrame
+    ammoScale.Parent = ammoFrame
+    hpFrame.AnchorPoint = Vector2.new(0.5, 1)
+    ammoFrame.AnchorPoint = Vector2.new(0.5, 1)
+    local function layoutTouch()
+        local small = isSmallTouch()
+        local function place(b, w, h, right, bottom)
+            b.AnchorPoint = Vector2.new(1, 1)
+            b.Size = UDim2.fromOffset(w, h)
+            b.Position = UDim2.new(1, -right, 1, -bottom)
+        end
+        if small then
+            place(fireBtn, 76, 76, 110, 20)
+            place(adsBtn, 56, 56, 25, 104)
+            place(reloadBtn, 56, 56, 88, 104)
+            place(slideBtn, 56, 56, 151, 104)
+            place(swapBtn, 182, 34, 25, 170)
+        else
+            place(fireBtn, 96, 96, 186, 90)
+            place(adsBtn, 72, 72, 50, 222)
+            place(reloadBtn, 72, 72, 130, 222)
+            place(slideBtn, 72, 72, 210, 222)
+            place(swapBtn, 232, 42, 50, 304)
+        end
+        -- HP and ammo move to the bottom centre: the corners belong to the thumbstick and the jump button
+        hpScale.Scale = small and 0.7 or 1
+        ammoScale.Scale = small and 0.6 or 0.8
+        hpFrame.Position = UDim2.new(0.5, 0, 1, small and -44 or -100)
+        ammoFrame.Position = UDim2.new(0.5, 0, 1, small and -82 or -154)
+    end
+    layoutTouch()
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layoutTouch)
     touchButtons = { fire = fireBtn, slide = slideBtn, ads = adsBtn, reload = reloadBtn, swap = swapBtn }
 end
 
@@ -471,6 +516,7 @@ local pendingDead = false
 local comboCount = 0
 local comboUntil = 0
 local comboPop = 0
+local hitFlashOverlay, comboBadge, comboLabel, slideHud
 local hitFlash = 0
 
 local function buildViewModel(def)
@@ -825,6 +871,7 @@ end
 --  HUD 갱신 함수
 -- ────────────────────────────────────────────────────────────────────────────
 local toastUntil = 0
+local ENEMY_KO = { scout = "스카우트", brute = "브루트", gunner = "거너", stalker = "스토커", spitter = "스피터", detonator = "디토네이터", drone = "드론" }
 local function setToast(text: string, kind: string?)
     toastLabel.Text = text
     if kind == "good" then
@@ -1010,9 +1057,10 @@ end
 local function applySafeZoneUi(zoneId)
     local safe = isSafeZoneId(zoneId)
     crosshair.Visible = not safe
-    if touchButtons and touchButtons.fire then
-        touchButtons.fire.Visible = not safe
-        touchButtons.fire.Active = not safe
+    ammoFrame.Visible = not safe -- no weapon name / ammo count where shooting is disabled
+    for _, b in pairs(touchButtons) do -- all five are combat controls
+        b.Visible = not safe
+        b.Active = not safe
     end
     if safe then
         input.fire = false
@@ -1061,6 +1109,7 @@ local function sendShot(def)
     local dir = cameraNow.CFrame.LookVector
     remotes[Remotes.Fire]:FireServer({ dx = dir.X, dy = dir.Y, dz = dir.Z })
     VM.lastShotAt = os.clock()
+    Sfx.shot(def)
 
     local isFlame = Weapons.hasBurn(def) or Weapons.hasAcidPool(def)
     if not isFlame then
@@ -1107,6 +1156,7 @@ local function pressFire()
     if not def then return end
     if localHumanoid == nil or localHumanoid.Health <= 0 then return end
     if player:GetAttribute(ATTRS.Reloading) == true then return end
+    if (player:GetAttribute(ATTRS.Ammo) or 0) <= 0 then Sfx.play("dry") end
     local now = os.clock()
     if def.mode == "burst" then
         if VM.burstLeft <= 0 and now >= VM.nextShotAt and (player:GetAttribute(ATTRS.Ammo) or 0) > 0 then
@@ -1219,16 +1269,16 @@ local function refreshZoneSub()
     local Z = ZONES[zoneId]
     if not Z and modeState and modeState.active then
         -- 모드 아레나 (네온 아레나 · 스토리 행성 등) — 모드 HUD 가 상세를 보여 준다
-        zoneLabel.Text = "전투 아레나  ·  " .. tostring(modeState.mode or "")
-        zoneSub.Text = "모드 HUD 를 확인하세요 · 결과 화면의 [대기실로] 버튼 또는 메뉴에서 나가기"
+        zoneLabel.Text = (Modes.playMode(modeState.mode) or { label = "전투" }).label
+        zoneSub.Text = ""
         return
     end
-    zoneLabel.Text = Z and (Z.label .. "  ·  " .. Z.enLabel) or zoneId
+    zoneLabel.Text = Z and (touchMode and Z.label or (Z.label .. "  ·  " .. Z.enLabel)) or zoneId
     if zoneId == "Lobby" then
         if touchMode then
             zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
         else
-            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/Q/휠 무기 · B 무기 목록"
+            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/X/휠 무기 · B 무기 목록"
         end
     elseif zoneId == "Community" then
         zoneSub.Text = "안전 구역(사격 없음) · E 상호작용으로 게시판·공지·명예의 전당 · 복귀 발판으로 대기실"
@@ -1266,6 +1316,7 @@ remotes[Remotes.HitConfirm].OnClientEvent:Connect(function(info)
     if type(info) ~= "table" then return end
     local now = os.clock()
     hitmarkUntil = now + (info.killed and 0.36 or 0.2)
+    Sfx.play(info.killed and "kill" or (info.head and "head" or "hit"), 1, info.killed and (1 + math.min(comboCount, 6) * 0.06) or 1)
     if info.kind == "target" then
         hitmarkColor = Color3.fromRGB(120, 235, 255)
     elseif info.killed then
@@ -1289,7 +1340,7 @@ remotes[Remotes.HitConfirm].OnClientEvent:Connect(function(info)
         comboUntil = now + 3.0
         comboPop = 1
         if comboCount >= 2 then
-            addKillFeed(string.format("처치 · %s  (×%d 콤보)", tostring(info.name or info.victimName or "TARGET"), comboCount),
+            addKillFeed(string.format("처치 · %s  (×%d 콤보)", ENEMY_KO[info.name] or tostring(info.name or info.victimName or "TARGET"), comboCount),
                 comboCount >= 5 and Color3.fromRGB(255, 207, 92) or Color3.fromRGB(255, 222, 200))
         end
     end
@@ -1308,8 +1359,9 @@ local damageFlash = 0
 remotes[Remotes.DamageTaken].OnClientEvent:Connect(function(info)
     if type(info) ~= "table" then return end
     damageFlash = math.clamp(damageFlash + 0.55, 0, 1)
+    Sfx.play("hurt")
     if info.fromName then
-        setToast(string.format("%s 에게 피격 — -%d", tostring(info.fromName), info.amount or 0), "bad")
+        setToast(string.format("%s 공격  -%d", ENEMY_KO[info.fromName] or tostring(info.fromName), info.amount or 0), "bad")
     end
 end)
 
@@ -1330,6 +1382,9 @@ player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function() onZoneChanged(fa
 player:GetAttributeChangedSignal(ATTRS.Reloading):Connect(function()
     if player:GetAttribute(ATTRS.Reloading) == true then
         VM.burstLeft = 0 -- 재장전이 시작되면 남은 점사 예약은 버린다
+        if not inSafeZone() then Sfx.play("reloadOut") end
+    elseif not inSafeZone() then
+        Sfx.play("reloadIn")
     end
 end)
 player:GetAttributeChangedSignal(ATTRS.Kills):Connect(refreshZoneSub)
@@ -1407,6 +1462,7 @@ local function requestSlide()
             VFX.slideDust(localCharacter, Color3.fromRGB(120, 220, 255), GameConfig.SLIDE.DURATION + 0.15)
         end
     end
+    Sfx.play("slide")
     remotes[Remotes.Slide]:FireServer()
 end
 
@@ -1512,7 +1568,10 @@ RunService.Heartbeat:Connect(function(dt)
 
     -- 피격 붉은 화면
     damageFlash = math.max(0, damageFlash - dt * 1.8)
-    damageOverlay.BackgroundTransparency = 1 - math.clamp(damageFlash, 0, 1) * 0.45
+    -- low-HP warning: slow red pulse under 30%
+    local hpRatio = (player:GetAttribute(ATTRS.Hp) or 1) / math.max(1, player:GetAttribute(ATTRS.MaxHp) or 1)
+    local lowHp = (hpRatio > 0 and hpRatio < 0.3) and (0.1 + 0.06 * math.sin(nowT * 5)) or 0
+    damageOverlay.BackgroundTransparency = 1 - math.max(math.clamp(damageFlash, 0, 1) * 0.45, lowHp)
 
     -- 조준선 벌어짐 (반동 + 재장전 중)
     local gap = camState.crossGap
@@ -1543,6 +1602,9 @@ RunService.Heartbeat:Connect(function(dt)
         hudAcc = 0
         refreshZoneSub()
         refreshDummyLabels()
+        local st = modeState
+        local inFight = st and st.active and st.base ~= "practice"
+        Sfx.music(inFight and ((st.boss and (st.boss.hp or 0) > 0) and "boss" or (st.base == "story" and "story" or "battle")) or "lobby")
     end
 
     -- ── 무빙 손맛 보조 (v7.52): 공중 방향 제어 · 착지 충격 스프링 · 다이나믹 크로스헤어 · VFX 정리 ──
@@ -1658,14 +1720,14 @@ RunService:BindToRenderStep("SF_ViewModel", Enum.RenderPriority.Camera.Value + 1
 -- ════════════════════════════════════════════════════════════════════════════
 local profileChip = makeLabel(screenGui, "ProfileChip", "", {
     size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(430, 22),
-    pos = UDim2.new(1, -446, 0, 12), xAlign = Enum.TextXAlignment.Right, color = Color3.fromRGB(255, 224, 150),
+    pos = UDim2.new(1, -446, 0, 21), xAlign = Enum.TextXAlignment.Right, color = Color3.fromRGB(255, 224, 150),
 })
 
 local modeHud = Instance.new("Frame")
 modeHud.Name = "ModeHud"
 modeHud.AnchorPoint = Vector2.new(0.5, 0)
 modeHud.Position = UDim2.new(0.5, 0, 0, 44)
-modeHud.Size = UDim2.fromOffset(420, 74)
+modeHud.Size = UDim2.fromOffset(380, 52)
 modeHud.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
 modeHud.BackgroundTransparency = 0.35
 modeHud.BorderSizePixel = 0
@@ -1675,8 +1737,8 @@ modeHud.Parent = screenGui
 local modeHudCorner = Instance.new("UICorner")
 modeHudCorner.CornerRadius = UDim.new(0, 10)
 modeHudCorner.Parent = modeHud
-local modeTitle = makeLabel(modeHud, "ModeTitle", "", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -16, 0, 22), pos = UDim2.fromOffset(10, 4), zindex = 5 })
-local modeSub = makeLabel(modeHud, "ModeSub", "", { size = 14, font = Enum.Font.GothamBold, sz = UDim2.new(1, -16, 0, 20), pos = UDim2.fromOffset(10, 26), color = Color3.fromRGB(170, 215, 240), zindex = 5 })
+local modeTitle = makeLabel(modeHud, "ModeTitle", "", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -16, 0, 22), pos = UDim2.fromOffset(8, 4), xAlign = Enum.TextXAlignment.Center, zindex = 5 })
+local modeSub = makeLabel(modeHud, "ModeSub", "", { size = 14, font = Enum.Font.GothamBold, sz = UDim2.new(1, -16, 0, 20), pos = UDim2.fromOffset(8, 26), xAlign = Enum.TextXAlignment.Center, color = Color3.fromRGB(170, 215, 240), zindex = 5 })
 local bossBarBg = Instance.new("Frame")
 bossBarBg.Name = "BossBarBg"
 bossBarBg.Position = UDim2.fromOffset(10, 52)
@@ -1747,7 +1809,7 @@ local rpLeave = makeRpButton("RpLeave", "대기실로", 15, Color3.fromRGB(255, 
 local rpAgain = makeRpButton("RpAgain", "다시 하기", 225, Color3.fromRGB(24, 110, 150))
 
 -- ── v7.52 퀄리티 업그레이드 HUD: 히트 플래시 · 콤보 배지 · 슬라이드 쿨다운 · VIP 태그 · PvE 9 R$ 부활 창 ──
-local hitFlashOverlay = Instance.new("Frame")
+hitFlashOverlay = Instance.new("Frame")
 hitFlashOverlay.Name = "HitFlashOverlay"
 hitFlashOverlay.Size = UDim2.fromScale(1, 1)
 hitFlashOverlay.BackgroundColor3 = Color3.fromRGB(255, 240, 220)
@@ -1756,7 +1818,7 @@ hitFlashOverlay.BorderSizePixel = 0
 hitFlashOverlay.ZIndex = 1
 hitFlashOverlay.Parent = screenGui
 
-local comboBadge = Instance.new("Frame")
+comboBadge = Instance.new("Frame")
 comboBadge.Name = "ComboBadge"
 comboBadge.AnchorPoint = Vector2.new(0.5, 0)
 comboBadge.Position = UDim2.new(0.5, 0, 0, 128)
@@ -1774,20 +1836,21 @@ local comboStroke = Instance.new("UIStroke")
 comboStroke.Color = Color3.fromRGB(255, 207, 92)
 comboStroke.Thickness = 2
 comboStroke.Parent = comboBadge
-local comboLabel = makeLabel(comboBadge, "ComboText", "", {
+comboLabel = makeLabel(comboBadge, "ComboText", "", {
     size = 26, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center,
     sz = UDim2.fromScale(1, 1), color = Color3.fromRGB(255, 224, 140), zindex = 8,
 })
 
-local slideHud = makeLabel(screenGui, "SlideHud", "", {
+slideHud = makeLabel(screenGui, "SlideHud", "", {
     size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(360, 22), pos = UDim2.new(0, 18, 1, -94),
     color = Color3.fromRGB(170, 200, 220),
 })
+slideHud.Visible = not touchMode -- the slide button shows the same state
 
 local vipBadge = Instance.new("Frame")
 vipBadge.Name = "VipBadge"
 vipBadge.Size = UDim2.fromOffset(58, 24)
-vipBadge.Position = UDim2.fromOffset(100, 84)
+vipBadge.Position = UDim2.fromOffset(100, touchMode and 62 or 84)
 vipBadge.BackgroundColor3 = Color3.fromRGB(255, 194, 61)
 vipBadge.BorderSizePixel = 0
 vipBadge.Visible = false
@@ -1895,6 +1958,13 @@ remotes[Remotes.VFX].OnClientEvent:Connect(function(ev)
         camState.fovKick = 6
     end
     VFX.handle(ev)
+    if ev.kind == "explosion" then
+        Sfx.playAt("explosion", ev.pos)
+    elseif ev.kind == "death" and (ev.scale or 1) > 1 then
+        Sfx.playAt("explosion", ev.pos, 1.2, 0.8)
+    elseif ev.kind == "revive" then
+        Sfx.play("levelUp")
+    end
 end)
 
 remotes[Remotes.PassSync].OnClientEvent:Connect(function(info)
@@ -1924,11 +1994,11 @@ local function updateModeHud()
     local diffLabel = (Modes and Modes.DIFFS and Modes.DIFFS[st.diff] and Modes.DIFFS[st.diff].label) or tostring(st.diff or "")
     local title, sub = "", ""
     if base == "battle" then
-        title = string.format("배틀 · %s · %s", tostring(st.mapId), diffLabel)
+        title = string.format("배틀 · %s · %s", Modes.mapById(st.mapId).name, diffLabel)
         sub = string.format("웨이브 %d   ·   처치 %d   ·   ◆ %d", math.max(1, st.wave or 1), st.kills or 0, st.gold or 0)
     elseif base == "survival" then
         local t = math.floor(st.survT or 0)
-        title = string.format("서바이벌 · 위험도 %d (%s) · %s", st.risk or 1, tostring(st.risk), diffLabel)
+        title = string.format("서바이벌 · 위험도 %d · %s", st.risk or 1, diffLabel)
         sub = string.format("%d:%02d   ·   처치 %d   ·   목숨 %d   ·   ◆ %d", math.floor(t / 60), t % 60, st.kills or 0, st.lives or 0, st.gold or 0)
     elseif base == "bot_duel" then
         local t = math.floor(st.timeLeft or 0)
@@ -1939,7 +2009,7 @@ local function updateModeHud()
         title = string.format("사격장 · %s", diffLabel)
         sub = string.format("%d:%02d   ·   점수 %d   ·   명중 %d", math.floor(t / 60), t % 60, st.score or 0, st.hits or 0)
     elseif base == "story" then
-        title = string.format("스토리 %s · %d-%d", tostring(st.arena or ""), (st.pIdx or 0) + 1, st.stage or 1)
+        title = string.format("%s · %d-%d", (StoryData.planet(st.pIdx or 0) or { nameKo = "스토리" }).nameKo, (st.pIdx or 0) + 1, st.stage or 1)
         sub = string.format("웨이브 %d/%d   ·   처치 %d   ·   ◆ %d", math.max(1, st.wave or 1), math.max(1, st.waves or 1), st.kills or 0, st.gold or 0)
     else
         title = tostring(st.mode or "")
@@ -1948,11 +2018,13 @@ local function updateModeHud()
     modeTitle.Text = title
     modeSub.Text = sub
     if st.boss and st.boss.maxHp and st.boss.maxHp > 0 then
+        modeHud.Size = UDim2.fromOffset(380, 74)
         bossBarBg.Visible = true
         bossName.Visible = true
         bossBarFill.Size = UDim2.fromScale(math.clamp((st.boss.hp or 0) / st.boss.maxHp, 0, 1), 1)
         bossName.Text = string.format("%s  %d / %d%s", tostring(st.boss.name or "BOSS"), st.boss.hp or 0, st.boss.maxHp, (st.boss.phase or 1) > 1 and "  ·  PHASE 2" or "")
     else
+        modeHud.Size = UDim2.fromOffset(380, 52)
         bossBarBg.Visible = false
         bossName.Visible = false
     end
@@ -1971,6 +2043,11 @@ end
 
 remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
     if type(snap) ~= "table" then return end
+    if profile and (snap.level or 1) > (profile.level or 1) then
+        Sfx.play("levelUp")
+        setToast("레벨 업!  Lv." .. tostring(snap.level), "good")
+    end
+    if snap.settings then Sfx.setVolumes(snap.settings.bgm, snap.settings.sfx) end
     profile = snap
     isAdmin = snap.isAdmin == true
     settingsShake = (snap.settings and tonumber(snap.settings.shake)) or 1
@@ -2024,6 +2101,7 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
         revivePanel.Visible = false
         pendingDead = false
         deathOverlay.Visible = false
+        Sfx.play("result")
         rpTitle.Text = tostring(ev.title or "결과")
         local rows = {}
         for _, ln in ipairs(ev.lines or {}) do

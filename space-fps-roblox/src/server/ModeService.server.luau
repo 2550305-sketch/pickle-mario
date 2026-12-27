@@ -122,6 +122,21 @@ end
 local onPlayerDied -- forward (아래에서 정의)
 local bigMsg       -- forward (아래에서 정의)
 
+-- One Died connection per humanoid. Connecting on every mode start piled up closures that kept old sessions alive.
+local diedHooks = {} -- [Player] = { hum = Humanoid, conn = RBXScriptConnection }
+local function hookDied(player, humanoid)
+    local cur = diedHooks[player]
+    if cur and cur.hum == humanoid then return end
+    if cur then cur.conn:Disconnect() end
+    diedHooks[player] = {
+        hum = humanoid,
+        conn = humanoid.Died:Connect(function()
+            local sess = sessions[player]
+            if sess then onPlayerDied(sess) end
+        end),
+    }
+end
+
 -- ── 엔티티 생성 ───────────────────────────────────────────────────────────────
 local function tagOf(kind)
     if kind == "bot" then return TAGS.Bot end
@@ -185,6 +200,24 @@ local function buildSilhouette(rec)
     local accent = rec.color
     local dark = 0x10141c
 
+    -- Visible torso and limbs. The Body part itself is only the (invisible) hitbox.
+    do
+        local drone = sk == "drone"
+        local legH = drone and 0 or rec.bodyH * 0.42
+        local torsoH = rec.bodyH - legH
+        makeExtraPart(rec, "Torso", "box", { rec.radius * 1.5, torsoH, rec.radius }, { 0, 0.05 + legH + torsoH / 2, 0 }, nil, accent)
+        if not drone then
+            for _, side in ipairs({ -1, 1 }) do
+                makeExtraPart(rec, "Leg", "box", { rec.radius * 0.5, legH, rec.radius * 0.55 }, { side * rec.radius * 0.42, 0.05 + legH / 2, 0 }, nil, 0x2a3342, Enum.Material.Metal)
+                rec.extras[#rec.extras].swing = side
+                rec.extras[#rec.extras].len = legH
+                makeExtraPart(rec, "Arm", "box", { rec.radius * 0.36, torsoH * 0.95, rec.radius * 0.42 }, { side * rec.radius * 0.95, 0.05 + legH + torsoH * 0.5, 0 }, nil, 0x3a4658, Enum.Material.Metal)
+                rec.extras[#rec.extras].swing = -side
+                rec.extras[#rec.extras].len = torsoH * 0.95
+            end
+        end
+    end
+
     -- 빛나는 눈 2개 (머리 앞쪽 -Z) + 가슴 코어
     makeExtraPart(rec, "EyeL", "ball", { hr * 0.42 }, { -hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
     makeExtraPart(rec, "EyeR", "ball", { hr * 0.42 }, { hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
@@ -242,9 +275,41 @@ local function buildSilhouette(rec)
     rec.basePartColors = { body = rec.body.Color, head = rec.head.Color }
 end
 
+-- Small HP bar above the head; hidden until the enemy has taken damage
+local function buildHpBar(rec)
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "HpBar"
+    gui.Size = UDim2.fromScale(rec.boss and 9 or 3.4, rec.boss and 0.7 or 0.34)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, rec.headR * rec.scale * S + 1.1, 0)
+    gui.MaxDistance = 160
+    gui.LightInfluence = 0
+    gui.Enabled = false
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromScale(1, 1)
+    bg.BackgroundColor3 = Color3.fromRGB(12, 16, 24)
+    bg.BackgroundTransparency = 0.25
+    bg.BorderSizePixel = 0
+    bg.Parent = gui
+    local fill = Instance.new("Frame")
+    fill.Name = "Fill"
+    fill.Size = UDim2.fromScale(1, 1)
+    fill.BackgroundColor3 = rec.kind == "ally" and Color3.fromRGB(77, 255, 158) or Color3.fromRGB(255, 82, 96)
+    fill.BorderSizePixel = 0
+    fill.Parent = bg
+    gui.Parent = rec.head
+    rec.hpGui, rec.hpFill = gui, fill
+end
+local function updateHpBar(rec)
+    if not rec.hpGui then return end
+    local k = math.clamp(rec.hp / math.max(1, rec.maxHp), 0, 1)
+    rec.hpFill.Size = UDim2.fromScale(k, 1)
+    rec.hpGui.Enabled = k > 0 and k < 1
+end
+
 -- 피격 시 흰색 플래시 (0.07초) — 파츠 색을 잠시 흰색으로
 local function flashEntity(rec)
     if rec.kind == "target" then return end
+    updateHpBar(rec)
     rec.flashToken = (rec.flashToken or 0) + 1
     local token = rec.flashToken
     local function apply(on)
@@ -295,6 +360,15 @@ local function createEntity(sess, kind, etype, posM, opts)
     rec.body.Material = Enum.Material.SmoothPlastic
     rec.body.Color = C3(rec.color)
     rec.body.Size = Vector3.new(rec.radius * 1.9 * rec.scale * S, math.max(1.2, rec.hitY * 1.5) * rec.scale * S, rec.radius * 1.3 * rec.scale * S)
+    if kind ~= "target" then
+        -- Hitbox stops just below the head; it used to cover the head, so headshots rarely registered
+        rec.bodyH = math.max(0.6, rec.headHeight - rec.headR * 0.9 - 0.05)
+        rec.bodyCY = 0.05 + rec.bodyH / 2
+        rec.bodyT = 1
+        rec.body.Size = Vector3.new(rec.radius * 1.9, rec.bodyH, rec.radius * 1.3) * rec.scale * S
+        rec.body.Transparency = 1
+        rec.body.CastShadow = false
+    end
     rec.body.Parent = entitiesFolder
     rec.head = Instance.new("Part")
     rec.head.Name = "Head"
@@ -313,6 +387,7 @@ local function createEntity(sess, kind, etype, posM, opts)
         entityByPart[part] = rec
         rec.parts[#rec.parts + 1] = part
     end
+    if kind ~= "target" then buildHpBar(rec) end
     buildSilhouette(rec) -- 입체 실루엣 파츠 (눈·코어·어깨·왕관 …)
 
     allEntities[#allEntities + 1] = rec
@@ -325,13 +400,24 @@ end
 function ModeService.placeEntity(rec)
     local base = CFrame.new(rec.pos.X, rec.pos.Y, rec.pos.Z) * CFrame.Angles(0, rec.yaw, 0)
     local sc = rec.scale * S
-    rec.body.CFrame = base * CFrame.new(0, 0.9 * sc, 0)
+    rec.body.CFrame = base * CFrame.new(0, (rec.bodyCY or 0.9) * sc, 0)
+    -- walk cycle: phase advances with distance travelled, amplitude eases in and out
+    local moved = rec.lastPos and (Vector3.new(rec.pos.X, 0, rec.pos.Z) - rec.lastPos).Magnitude or 0
+    rec.lastPos = Vector3.new(rec.pos.X, 0, rec.pos.Z)
+    rec.gait = (rec.gait or 0) + ((moved > 0.005 and 1 or 0) - (rec.gait or 0)) * 0.2
+    rec.walk = (rec.walk or 0) + moved / (0.45 * sc)
+    local swing = math.sin(rec.walk) * 0.65 * rec.gait
     rec.head.CFrame = base * CFrame.new(0, rec.headHeight * sc, 0)
     for i = 1, #rec.extras do
         local ex = rec.extras[i]
         local cf = ex.localCF
         local p = cf.Position * sc
-        ex.part.CFrame = base * CFrame.new(p.X, p.Y, p.Z) * (cf - cf.Position)
+        local out = base * CFrame.new(p.X, p.Y, p.Z) * (cf - cf.Position)
+        if ex.swing then
+            local half = ex.len * sc / 2
+            out = out * CFrame.new(0, half, 0) * CFrame.Angles(swing * ex.swing, 0, 0) * CFrame.new(0, -half, 0)
+        end
+        ex.part.CFrame = out
     end
 end
 
@@ -392,9 +478,6 @@ local function spawnMonster(sess, etype)
         ranged = t.ranged == true, flying = t.flying == true, hover = t.hover or 1.9, explode = t.explode,
         color = t.color, glow = t.glow, name = etype,
     })
-    -- 가시성: 몸 크기 보정
-    rec.body.Size = Vector3.new(rec.radius * 1.9 * S, math.max(1.2, rec.hitY * 1.5) * S, rec.radius * 1.3 * S)
-    ModeService.placeEntity(rec)
     return rec
 end
 
@@ -447,6 +530,7 @@ end
 local function damagePlayerFromMonster(sess, amount, fromName)
     if not sessionAlive(sess) then return end
     local player = sess.player
+    if Combat.isSafe and Combat.isSafe(player) then return end -- safe zones: no monster damage either
     if sess.respawnDelay and sess.respawnDelay > 0 then return end -- 다운(관전 부활 대기) 중 무적
     local root, humanoid = playerRoot(player)
     if not humanoid or humanoid.Health <= 0 then return end
@@ -545,7 +629,7 @@ local function grantKillRewards(sess, rec, opts)
         end
         sess.score += (isBoss and 1200 or 100) + wave * 10
     end
-    evHitConfirm:FireClient(player, { kind = isBoss and "boss" or "monster", head = false, amount = 0, killed = true, name = rec.name })
+    -- damageEntity already sent the kill confirmation; a second one doubled the combo counter
     Data.touch(player)
 end
 
@@ -1013,6 +1097,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.scale = rec.scale * 1.5
         rec.body.Size = rec.body.Size * 1.5
         rec.head.Size = rec.head.Size * 1.5
+        for _, ex in ipairs(rec.extras) do ex.part.Size = ex.part.Size * 1.5 end
         rec.yaw = rec.yaw or 0
         ModeService.placeEntity(rec)
         killed = false
@@ -1043,6 +1128,9 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         head = isHead, amount = amount, killed = killed, name = rec.name,
         pos = hitPos or (rec.pos + Vector3.new(0, (rec.headHeight or 1.5) * (rec.scale or 1) * S, 0)),
     })
+    if killed then
+        evVfx:FireClient(sender, { kind = "death", pos = rec.pos + Vector3.new(0, (rec.bodyCY or 0.9) * rec.scale * S, 0), color = C3(rec.glow or rec.color), scale = rec.boss and 3 or 1 })
+    end
 
     if killed then
         if rec.kind == "bot" or rec.kind == "ally" then
@@ -1192,6 +1280,8 @@ function ModeService.leave(player, silent)
         end
         clearSessionEntities(sess)
         sessions[player] = nil
+        -- the revive prompt grants 999 s of invulnerability; do not carry it into the next mode
+        if sess.state == "dead" and Combat.setInvulnerable then Combat.setInvulnerable(player, 0) end
     end
     player:SetAttribute(ATTRS.PendingRevive, false)
     local LightingSvc = Kernel.get("Lighting")
@@ -1260,9 +1350,7 @@ local function startSession(player, playDef, opts)
         local ch = player.Character
         local hum = ch and ch:FindFirstChildOfClass("Humanoid")
         if hum then
-            hum.Died:Connect(function()
-                if sessions[player] == sess then onPlayerDied(sess) end
-            end)
+            hookDied(player, hum)
         end
     end
 
@@ -1777,7 +1865,7 @@ local function updateEntity(sess, rec, dt)
                 rec.pos = Vector3.new(sp.x * S, 0, sp.z * S)
                 rec.hp = rec.maxHp
                 rec.alive = true
-                rec.body.Transparency = 0
+                rec.body.Transparency = rec.bodyT or 0
                 rec.head.Transparency = 0
                 for _, ex in ipairs(rec.extras) do ex.part.Transparency = 0 end
                 rec.body.CanQuery = true
@@ -1907,6 +1995,7 @@ local function updateEntity(sess, rec, dt)
                 damagePlayerFromMonster(sess, rec.dmg, rec.name)
             end
             rec.hp = 0
+            evVfx:FireClient(sess.player, { kind = "death", pos = rec.pos + Vector3.new(0, 3, 0), color = C3(rec.color), scale = 2 })
             grantKillRewards(sess, rec, {})
             destroyEntity(rec)
             return
@@ -2327,10 +2416,8 @@ local function hookPlayer(player)
     player.CharacterAdded:Connect(function(character)
         local humanoid = character:WaitForChild("Humanoid", 10)
         local sess = sessions[player]
+        if humanoid and player.Parent then hookDied(player, humanoid) end
         if humanoid and sess and sess.state == "active" then
-            humanoid.Died:Connect(function()
-                onPlayerDied(sess)
-            end)
             task.defer(function()
                 task.wait(0.08)
                 if sessions[player] == sess and sess.state == "active" and sess.arena then
@@ -2339,9 +2426,6 @@ local function hookPlayer(player)
             end)
         elseif humanoid and sess and sess.state == "dead" then
             -- PvE 부활 대기 중 자동 리스폰된 캐릭터 → 아레나 스폰으로 옮겨 대기 (오버레이 뒤 · 대기 중 무적)
-            humanoid.Died:Connect(function()
-                -- 대기 중 다시 호출되면 무시
-            end)
             task.defer(function()
                 task.wait(0.08)
                 if sessions[player] == sess and sess.state == "dead" and sess.arena then
@@ -2367,6 +2451,10 @@ end
 Players.PlayerAdded:Connect(hookPlayer)
 for _, p in ipairs(Players:GetPlayers()) do hookPlayer(p) end
 Players.PlayerRemoving:Connect(function(player)
+    if diedHooks[player] then
+        diedHooks[player].conn:Disconnect()
+        diedHooks[player] = nil
+    end
     queueRemove(player)
     local sess = sessions[player]
     if sess then

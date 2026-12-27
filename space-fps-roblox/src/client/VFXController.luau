@@ -148,7 +148,7 @@ function VFX.tracer(fromPos, toPos, color, width)
     beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.75) })
     beam.Parent = host
     TweenService:Create(beam, TweenInfo.new(0.1, Enum.EasingStyle.Linear), {
-        Width0 = 0, Width1 = 0, Transparency = NumberSequence.new(1),
+        Width0 = 0, Width1 = 0, -- NumberSequence properties cannot be tweened
     }):Play()
     Debris:AddItem(host, 0.16)
     Debris:AddItem(endPart, 0.16)
@@ -439,6 +439,35 @@ function VFX.damageNumber(pos, amount, crit, killed, kind)
     end)
 end
 
+-- Enemy breaks apart: glowing shards that fall and fade, plus a spark burst
+function VFX.deathBurst(pos, color, scale)
+    local p = Vector3.new(pos.X, pos.Y, pos.Z)
+    local sc = scale or 1
+    color = color or Color3.fromRGB(255, 120, 120)
+    for i = 1, sc > 1 and 18 or 9 do
+        local shard = Instance.new("Part")
+        shard.Name = "SF_Shard"
+        shard.Size = Vector3.new(0.25 + math.random() * 0.5, 0.25 + math.random() * 0.5, 0.25 + math.random() * 0.5) * sc
+        shard.Color = i % 3 == 0 and Color3.fromRGB(42, 51, 66) or color
+        shard.Material = i % 3 == 0 and Enum.Material.Metal or Enum.Material.Neon
+        shard.CanCollide = false
+        shard.CanQuery = false
+        shard.CanTouch = false
+        shard.CastShadow = false
+        shard.CFrame = CFrame.new(p + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * sc)
+        shard.Parent = folder()
+        shard.AssemblyLinearVelocity = Vector3.new(math.random(-20, 20), math.random(14, 34), math.random(-20, 20)) * math.sqrt(sc)
+        shard.AssemblyAngularVelocity = Vector3.new(math.random(-18, 18), math.random(-18, 18), math.random(-18, 18))
+        TweenService:Create(shard, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1, Size = Vector3.new(0.05, 0.05, 0.05) }):Play()
+        Debris:AddItem(shard, 0.6)
+    end
+    oneShotEmitter(p, {
+        lifetime = NumberRange.new(0.25, 0.55), speed = NumberRange.new(10 * sc, 22 * sc), spread = Vector2.new(180, 180),
+        size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 * sc), NumberSequenceKeypoint.new(1, 0) }),
+        color = ColorSequence.new(Color3.new(1, 1, 1), color), acceleration = Vector3.new(0, -20, 0),
+    }, 22, 0.8)
+end
+
 -- 서버 VFX 이벤트(Remotes.VFX) 처리
 function VFX.handle(ev)
     if type(ev) ~= "table" then return end
@@ -451,6 +480,8 @@ function VFX.handle(ev)
         VFX.impact(ev.pos, ev.normal, ev.color, ev.crit == true, ev.ricochet == true)
     elseif kind == "explosion" then
         VFX.explosion(ev.pos, ev.radius, ev.color, ev.glow)
+    elseif kind == "death" then
+        VFX.deathBurst(ev.pos, ev.color, ev.scale)
     elseif kind == "revive" then
         VFX.revive(ev.pos, ev.color)
     elseif kind == "slidejump" then

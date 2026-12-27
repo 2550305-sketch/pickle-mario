@@ -94,8 +94,14 @@ local SAFE_ZONES = GameConfig.SAFE_ZONES or { Lobby = true, Community = true }
 local function isSafeZone(zoneId)
     return zoneId ~= nil and SAFE_ZONES[zoneId] == true
 end
+-- The Zone attribute is refreshed on a short interval, so the live position is checked too:
+-- otherwise a player walking in from the training room could still fire for a moment.
 local function isSafeZonePlayer(player)
-    return player ~= nil and isSafeZone(currentZone(player))
+    if player == nil then return false end
+    if isSafeZone(currentZone(player)) then return true end
+    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local World = Kernel.get("World")
+    return root ~= nil and World ~= nil and isSafeZone(World.zoneAt(root.Position))
 end
 
 local function isShootingZone(zoneId)
@@ -107,7 +113,7 @@ end
 --        반대로 전투/연습 구역(Training·PublicLot·PrivateLot·모든 아레나 InMode)에 들어가면 즉시 사격 가능.
 local function canShoot(player)
     local zone = currentZone(player)
-    if isSafeZone(zone) then return false end
+    if isSafeZonePlayer(player) then return false end
     return isShootingZone(zone) or player:GetAttribute(ATTRS.InMode) == true
 end
 
@@ -686,7 +692,7 @@ local function spawnAcidPool(sender, def, center)
     part.CanQuery = false
     part.CanTouch = false
     part.CastShadow = false
-    part.Shape = Enum.Shape.Cylinder
+    part.Shape = Enum.PartType.Cylinder
     part.Material = Enum.Material.Neon
     part.Color = color
     part.Transparency = 0.35
@@ -1363,7 +1369,7 @@ local function onFireRequest(player, payload)
     end
     -- ── 안전 구역 (대기실 · 커뮤니티 & 명예의 전당): 발사 요청을 서버에서 무조건 거부 ──
     --    탄약 감소·연사 타이머·예광탄·탄피·폭발·특수 무기(산성 장판/도탄/유도/화염/아크) 없음
-    if isSafeZone(zone) then
+    if isSafeZonePlayer(player) then
         evFireResult:FireClient(player, { ok = false, action = "fire", reason = "zone", safe = true })
         return
     end
@@ -1644,6 +1650,10 @@ end
 function CombatSvc.isInvulnerable(player)
     local st = states[player]
     return st ~= nil and os.clock() < (st.invulnUntil or 0)
+end
+
+function CombatSvc.isSafe(player)
+    return isSafeZonePlayer(player)
 end
 
 function CombatSvc.setInvulnerable(player, seconds)

@@ -49,6 +49,9 @@ local STORE_NAME = "SpaceFPS_Roblox_v1"
 local KEY_PREFIX = "u_"
 
 -- ── DataStore 준비 (실패해도 계속) ────────────────────────────────────────────
+-- An unpublished place in Studio never has DataStores: that is expected there, a real problem on a live server
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+local notice = IS_STUDIO and print or warn
 local store = nil
 local storeMode = "memory" -- "datastore" | "memory"
 do
@@ -59,7 +62,7 @@ do
         store = res
         storeMode = "datastore"
     else
-        warn("[DataService] DataStore 를 열지 못했습니다 — 메모리 폴백으로 동작합니다: " .. tostring(res))
+        notice("[DataService] DataStore 를 열지 못했습니다 — 메모리 폴백으로 동작합니다: " .. tostring(res))
     end
 end
 
@@ -220,39 +223,52 @@ local function keyFor(player)
     return KEY_PREFIX .. tostring(player.UserId)
 end
 
+local saveBlocked = {} -- [Player] = true: the saved profile could not be read, so it must never be overwritten
+local beginLoad        -- forward
+
+-- returns profile, failed
 local function loadProfile(player)
     local profile = defaultProfile()
-    if store and storeMode == "datastore" then
-        local ok, data = pcall(function()
-            return store:GetAsync(keyFor(player))
-        end)
-        if not ok then
-            -- DataStore 접근 불가(Studio API Services 꺼짐 등) → 메모리 폴백
-            if currentStoreMode ~= "memory" then
-                currentStoreMode = "memory"
-                warn("[DataService] 불러오기 실패 — 메모리 폴백으로 전환합니다 (" .. tostring(player.Name) .. "): " .. tostring(data))
-            end
-        elseif type(data) == "table" then
-            mergeInto(profile, data)
+    local failed = false
+    if store and currentStoreMode == "datastore" then
+        local ok, data
+        for attempt = 1, 3 do
+            ok, data = pcall(function()
+                return store:GetAsync(keyFor(player))
+            end)
+            if ok or IS_STUDIO then break end
+            task.wait(attempt)
+        end
+        if ok then
+            if type(data) == "table" then mergeInto(profile, data) end
+        elseif IS_STUDIO then
+            currentStoreMode = "memory" -- Studio without API access
+            print("[DataService] Studio 에서 DataStore 를 쓸 수 없습니다 — 메모리 폴백: " .. tostring(data))
+        else
+            failed = true
+            warn("[DataService] 불러오기 실패 — 이 플레이어는 이번 접속 동안 저장하지 않습니다: " .. tostring(data))
         end
     end
     normalize(profile)
-    return profile
+    if failed then profile.tutorialDone = true end -- unknown history: no tutorial, no first-time reward
+    return profile, failed
 end
 
 local function saveNow(player)
     local profile = profiles[player]
-    if not profile then return false end
+    -- not ready = still the blank placeholder; saving it would wipe the real data
+    if not profile or not ready[player] or saveBlocked[player] then return false end
     dirty[player] = nil
     if currentStoreMode ~= "datastore" or not store then
         return false -- 메모리 폴백: 저장한 것처럼 표시(메모리에는 이미 있음)
     end
+    local copy = deepCopy(profile)
     local ok, err = pcall(function()
-        store:SetAsync(keyFor(player), deepCopy(profile))
+        store:SetAsync(keyFor(player), copy)
     end)
     if not ok then
-        warn("[DataService] 저장 실패 (메모리 폴백으로 계속): " .. tostring(err))
-        currentStoreMode = "memory"
+        notice("[DataService] 저장 실패 — 다음 주기에 다시 시도합니다: " .. tostring(err))
+        if profiles[player] then dirty[player] = true end
         return false
     end
     return true
@@ -278,22 +294,21 @@ end
 
 local Data = {}
 
+-- Waits for the saved profile. Returns nil when the player has left.
 function Data.get(player)
-    if profiles[player] then
-        if not ready[player] then
-            local waited = 0
-            while not ready[player] and waited < 15 do
-                task.wait(0.05)
-                waited += 0.05
-            end
-        end
-        return profiles[player]
+    if not profiles[player] then
+        if not player.Parent then return nil end
+        beginLoad(player)
     end
-    -- PlayerAdded 보다 먼저 호출된 경우: 여기서 로드한다
-    profiles[player] = defaultProfile()
-    ready[player] = true
-    profiles[player] = loadProfile(player)
+    while profiles[player] and not ready[player] do
+        task.wait(0.05)
+    end
     return profiles[player]
+end
+
+-- false when purchases must not be granted because they could not be saved
+function Data.canSave(player)
+    return not saveBlocked[player]
 end
 
 function Data.isReady(player)
@@ -339,25 +354,18 @@ function Data.getStoreMode()
 end
 
 -- ── 플레이어 접속/종료 ─────────────────────────────────────────────────────────
-local function onPlayerAdded(player)
-    if profiles[player] then
-        -- 다른 서비스가 먼저 Data.get 으로 프로필을 만든 경우 → 동기화·안내만 한다
-        if ready[player] then
-            Data.sync(player)
-            Kernel.emit("profileReady", player)
-        end
-        return
-    end
+-- Single load path: whichever service asks first starts it, everyone else waits for the same result
+beginLoad = function(player)
+    if profiles[player] then return end
     profiles[player] = defaultProfile()
     ready[player] = false
     task.spawn(function()
-        local profile = loadProfile(player)
+        local profile, failed = loadProfile(player)
         if not player.Parent then
             profiles[player] = nil
+            ready[player] = nil
             return
         end
-        profiles[player] = profile
-        ready[player] = true
         -- 어드민(UserId 등록): 어드민 갑옷 3종 자동 보유 + 아무것도 안 입었으면 어드민 갑옷으로 시작 (최대 HP +120)
         if GameConfig.isAdmin(player) then
             for _, id in ipairs(Outfits.ADMIN_ARMOR_SET) do
@@ -369,22 +377,30 @@ local function onPlayerAdded(player)
                 profile.equipped.bottom = "adm_greaves"
             end
         end
+        saveBlocked[player] = failed or nil
+        profiles[player] = profile
+        ready[player] = true
         Data.sync(player)
         Kernel.emit("profileReady", player)
+        -- Events queued before the client connects go to its first listener only; repeat once for the others
+        task.delay(5, function() Data.sync(player) end)
         local modeText = currentStoreMode == "datastore" and "DataStore" or "메모리 폴백"
         print(string.format("[DataService] %s (UserId %d) 입장 — %s · 코인 %d · Lv.%d",
             player.Name, player.UserId, modeText, profile.coins, profile.level))
     end)
 end
 
+local function onPlayerAdded(player)
+    beginLoad(player)
+end
+
 local function onPlayerRemoving(player)
-    if profiles[player] then
-        saveNow(player)
-    end
+    saveNow(player)
     profiles[player] = nil
     ready[player] = nil
     dirty[player] = nil
     saveScheduled[player] = nil
+    saveBlocked[player] = nil
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -397,8 +413,8 @@ end
 task.spawn(function()
     while true do
         task.wait(30)
-        for player in pairs(dirty) do
-            if profiles[player] and player.Parent then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if dirty[player] then
                 saveNow(player)
             end
         end

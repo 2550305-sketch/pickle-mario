@@ -67,6 +67,7 @@ Community.TOP_N = TOP_N
 Community.REFRESH_INTERVAL = REFRESH_INTERVAL
 
 -- ── 저장소 (OrderedDataStore · DataStore · 실패 시 메모리 폴백) ────────────────────────
+local notice = game:GetService("RunService"):IsStudio() and print or warn
 local lbStores = {}
 local lbAvailable = false
 local communityStore = nil
@@ -89,8 +90,14 @@ Community.storeAvailable = function() return communityStoreOk end
 
 -- 메모리 폴백 (API Services 꺼짐/오류 시)
 local memLb = {}          -- [key] = { [userId] = value }
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+    task.delay(5, function() Community._forget(player) end)
+end)
 local memServerScores = {} -- [player] = { Level=..., ... } (현재 서버 기준 폴백)
 for _, d in ipairs(LB_KEYS) do memLb[d.key] = {} end
+function Community._forget(player)
+    memServerScores[player] = nil
+end
 
 local state = {
     announcements = {},
@@ -126,7 +133,7 @@ local function loadCommunityStore()
                 state.nextAnnId = tonumber(data.nextAnnId) or (#state.announcements + 1)
             end
         else
-            if not ok then warn("[CommunityService] 커뮤니티 DataStore 읽기 실패 — 메모리 폴백 사용: " .. tostring(raw)) end
+            if not ok then notice("[CommunityService] 커뮤니티 DataStore 읽기 실패 — 메모리 폴백 사용: " .. tostring(raw)) end
             communityStoreOk = false
         end
     end
@@ -150,7 +157,7 @@ local function saveCommunityStore()
     })
     if not payload then return end
     local ok, err = pcall(function() communityStore:SetAsync("boards_v1", payload) end)
-    if not ok then warn("[CommunityService] 커뮤니티 저장 실패: " .. tostring(err)) end
+    if not ok then notice("[CommunityService] 커뮤니티 저장 실패: " .. tostring(err)) end
 end
 
 -- ── Roblox 필수 안전 규정: 모든 유저 텍스트는 TextService:FilterStringAsync (pcall 가드) ──
@@ -343,7 +350,7 @@ function Community.submitPlayer(player)
                 -- 한 번 실패해도 조용히 계속 (폴백 유지) — warn 은 과도하지 않게 한 번만
                 if not Community._warnedLb then
                     Community._warnedLb = true
-                    warn("[CommunityService] OrderedDataStore 쓰기 실패 — 현재 서버 플레이어 폴백으로 동작: " .. tostring(err))
+                    notice("[CommunityService] OrderedDataStore 쓰기 실패 — 현재 서버 플레이어 폴백으로 동작: " .. tostring(err))
                 end
             end
         end

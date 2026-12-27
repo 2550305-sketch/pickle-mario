@@ -113,12 +113,17 @@ uiScale.Parent = root
 local function updateScale()
     local cam = Workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-    local s = math.min(vp.X / 1000, vp.Y / 740)
-    uiScale.Scale = math.clamp(s, 0.45, 1)
+    -- lay everything out below the Roblox top bar, which takes clicks
+    local top = 50
+    local availH = vp.Y - top
+    uiScale.Scale = math.clamp(math.min(vp.X / 1000, availH / 690), 0.45, 1)
+    root.Position = UDim2.new(0.5, 0, 0, top + availH / 2)
     -- "게임 선택" 전체 화면(1160×660)도 화면 크기에 맞춰 반응형 축소 (모바일에서도 안 잘림)
     if gsScale then
         local gs = math.min(vp.X / 1200, vp.Y / 700)
         gsScale.Scale = math.clamp(gs, 0.42, 1.12)
+        -- UIScale also shrinks the backdrop, so size it inversely to keep it full-screen and centred
+        gameSelect.Size = UDim2.fromScale(1 / gsScale.Scale, 1 / gsScale.Scale)
     end
 end
 task.spawn(function()
@@ -142,10 +147,15 @@ local function corner(parent, r)
     return c
 end
 
-local function makeLabel(parent, text, props)
+local function makeLabel(parent, text, props, namedProps)
+    -- (parent, text, props) and (parent, name, text, props) are both used in this file
+    local labelName
+    if type(props) == "string" then
+        labelName, text, props = text, props, namedProps
+    end
     props = props or {}
     local l = Instance.new("TextLabel")
-    l.Name = props.name or "Label"
+    l.Name = labelName or props.name or "Label"
     l.BackgroundTransparency = props.bgTransparency or 1
     l.BackgroundColor3 = props.bg or PANEL_BG
     l.Font = props.font or Enum.Font.GothamBold
@@ -190,13 +200,13 @@ local function tweenTo(inst, props, time, style, dir)
     return t
 end
 
-local hoverUIScale = {}
+local Sfx = require(script.Parent:WaitForChild("SoundController"))
 local function addHoverFeedback(b, baseColor, hoverColor)
     local hs = Instance.new("UIScale")
     hs.Scale = 1
     hs.Parent = b
-    hoverUIScale[b] = hs
     b.MouseEnter:Connect(function()
+        Sfx.play("hover")
         tweenTo(hs, { Scale = 1.045 }, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         if hoverColor then tweenTo(b, { BackgroundColor3 = hoverColor }, 0.12) end
     end)
@@ -205,6 +215,7 @@ local function addHoverFeedback(b, baseColor, hoverColor)
         if hoverColor and baseColor then tweenTo(b, { BackgroundColor3 = baseColor }, 0.14) end
     end)
     b.Activated:Connect(function()
+        Sfx.play("click")
         -- 버튼 누름 피드백 (살짝 눌렀다 튀어오름)
         tweenTo(hs, { Scale = 0.94 }, 0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         task.delay(0.06, function()
@@ -248,10 +259,11 @@ end
 menuBar = Instance.new("Frame")
 menuBar.Name = "MenuBar"
 menuBar.BackgroundTransparency = 1
-menuBar.Position = UDim2.fromOffset(12, 62) -- Roblox 기본 상단 좌측 메뉴/채팅 아이콘 영역(~56px) 아래 · 가로로 작게
-menuBar.Size = UDim2.fromOffset(240, 48)
+menuBar.Position = UDim2.fromOffset(12, touchMode and 54 or 62) -- Roblox 기본 상단 좌측 메뉴/채팅 아이콘 영역(~56px) 아래 · 가로로 작게
+menuBar.Size = UDim2.fromOffset(312, 52)
 menuBar.Parent = root
 local menuLayout = Instance.new("UIListLayout")
+menuLayout.FillDirection = Enum.FillDirection.Horizontal
 menuLayout.Padding = UDim.new(0, 6)
 menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
 menuLayout.Parent = menuBar
@@ -269,7 +281,7 @@ local MENU = {
 panel = Instance.new("Frame")
 panel.Name = "Panel"
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
-panel.Position = UDim2.fromOffset(0, 0)
+panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.Size = UDim2.fromOffset(780, 600)
 panel.BackgroundColor3 = Color3.fromRGB(10, 20, 34)
 panel.BackgroundTransparency = 0.08
@@ -283,7 +295,7 @@ addGradient(panel, Color3.fromRGB(16, 32, 54), Color3.fromRGB(6, 12, 22), 120)
 
 local panelTitle = makeLabel(panel, "", { size = 24, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -120, 0, 36), pos = UDim2.fromOffset(20, 12), zindex = 12 })
 local panelCoins = makeLabel(panel, "", { size = 16, sz = UDim2.fromOffset(240, 30), pos = UDim2.new(1, -340, 0, 16), xAlign = Enum.TextXAlignment.Right, color = GOLD, zindex = 12 })
-local panelClose = makeButton(panel, "✕", { sz = UDim2.fromOffset(40, 40), pos = UDim2.new(1, -52, 0, 10), color = Color3.fromRGB(90, 24, 34), size = 20, zindex = 12 })
+local panelClose = makeButton(panel, "X", { sz = UDim2.fromOffset(40, 40), pos = UDim2.new(1, -52, 0, 10), color = Color3.fromRGB(90, 24, 34), size = 20, zindex = 12 })
 local panelTabs = Instance.new("Frame")
 panelTabs.Name = "Tabs"
 panelTabs.BackgroundTransparency = 1
@@ -515,7 +527,7 @@ previewCam.Parent = previewViewport
 previewViewport.CurrentCamera = previewCam
 local previewTitle = makeLabel(previewCard, "PreviewTitle", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -16, 0, 22), pos = UDim2.fromOffset(8, 136), zindex = 27 })
 local previewSub = makeLabel(previewCard, "PreviewSub", "", { size = 12, color = Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, -16, 0, 44), pos = UDim2.fromOffset(8, 158), wrap = true, zindex = 27 })
-local previewClose = makeButton(previewCard, "✕", { sz = UDim2.fromOffset(24, 24), pos = UDim2.new(1, -30, 0, 6), color = Color3.fromRGB(90, 24, 34), size = 13, radius = 6, zindex = 28 })
+local previewClose = makeButton(previewCard, "X", { sz = UDim2.fromOffset(24, 24), pos = UDim2.new(1, -30, 0, 6), color = Color3.fromRGB(90, 24, 34), size = 13, radius = 6, zindex = 28 })
 previewClose.Activated:Connect(function()
     previewWeaponId = nil
     previewCard.Visible = false
@@ -531,7 +543,7 @@ local RARITY_COLOR = {
 }
 local function rarityOf(def)
     local ok, r = pcall(function() return WeaponModels.rarity(def) end)
-    return ok and r or "common"
+    return ok and r and r.id or "common" -- WeaponModels.rarity returns a table
 end
 
 local function showWeaponPreview(def)
@@ -648,6 +660,13 @@ playBtn.ZIndex = 16
 playBtn.Parent = root
 corner(playBtn, 20)
 addStroke(playBtn, Color3.fromRGB(190, 240, 255), 2, 0.1)
+-- UIGradient also tints the button's own text, so the caption is a separate child label
+local playCaption = makeLabel(playBtn, playBtn.Text, {
+    name = "Caption", size = 30, font = Enum.Font.GothamBlack, color = Color3.fromRGB(255, 255, 255),
+    sz = UDim2.fromScale(1, 1), xAlign = Enum.TextXAlignment.Center, zindex = 17,
+})
+playCaption.Active = false
+playBtn.Text = ""
 local playGrad = Instance.new("UIGradient")
 playGrad.Color = ColorSequence.new(Color3.fromRGB(46, 180, 255), Color3.fromRGB(190, 80, 255))
 playGrad.Rotation = 25
@@ -657,7 +676,9 @@ playScale.Scale = 1
 playScale.Parent = playBtn
 playBtn.MouseEnter:Connect(function() tweenTo(playScale, { Scale = 1.06 }, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
 playBtn.MouseLeave:Connect(function() tweenTo(playScale, { Scale = 1 }, 0.14) end)
+local openPanel
 playBtn.Activated:Connect(function()
+    Sfx.play("click")
     tweenTo(playScale, { Scale = 0.94 }, 0.05)
     task.delay(0.06, function() tweenTo(playScale, { Scale = 1 }, 0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end)
     openPanel("modes")
@@ -728,6 +749,17 @@ tutorialCard.BorderSizePixel = 0
 tutorialCard.Visible = false
 tutorialCard.ZIndex = 30
 tutorialCard.Parent = root
+do -- phones: the shared UI scale makes the card tiny, so enlarge it there
+    local cardScale = Instance.new("UIScale")
+    cardScale.Parent = tutorialCard
+    local cam = Workspace.CurrentCamera
+    local function fit()
+        local vp = cam.ViewportSize
+        cardScale.Scale = (touchMode and math.min(vp.X, vp.Y) <= 500) and 1.4 or 1
+    end
+    fit()
+    cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
 corner(tutorialCard, 18)
 addStroke(tutorialCard, ACCENT, 1.6, 0.25)
 addGradient(tutorialCard, Color3.fromRGB(20, 40, 66), Color3.fromRGB(6, 12, 22), 120)
@@ -770,7 +802,8 @@ local function refreshTutorial()
     tutPrev.BackgroundColor3 = tutorialStep > 1 and Color3.fromRGB(30, 52, 76) or Color3.fromRGB(22, 28, 38)
     tutPrev.TextColor3 = tutorialStep > 1 and Color3.fromRGB(235, 245, 252) or Color3.fromRGB(110, 122, 136)
     local last = tutorialStep >= #TUTORIAL_STEPS
-    tutNext.Text = last and ("완료 (+" .. tostring(GameConfig.TUTORIAL.COMPLETE_COIN) .. "₵)") or "다음 →"
+    local rewarded = profile ~= nil and profile.tutorialDone == true -- replay from settings: no second reward
+    tutNext.Text = last and (rewarded and "닫기" or ("완료 (+" .. tostring(GameConfig.TUTORIAL.COMPLETE_COIN) .. "₵)")) or "다음 →"
     tutGoto.Visible = last
 end
 
@@ -787,7 +820,9 @@ end
 
 local function finishTutorial(skipped, gotoTraining)
     -- 서버 1회 한정 처리: tutorialDone = true 저장 + 첫 완료 보상 +100₵ (완료·건너뛰기 모두)
-    remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
+    if not (profile and profile.tutorialDone == true) then
+        remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
+    end
     if profile then profile.tutorialDone = true end
     closeTutorial()
     if gotoTraining then
@@ -1016,6 +1051,7 @@ local function buildModeCard(def)
     card.Activated:Connect(function()
         hoverOn()
         task.delay(0.12, hoverOff)
+        Sfx.play("click")
         onModeCardPick(def)
     end)
     return card
@@ -1069,6 +1105,7 @@ renderGameSelect = function()
         local optHint = makeLabel(optCard, "OptHint", "탭할 때마다 맵 7종 → 난이도 3종이 차례로 바뀝니다\n(배틀 · AI 대전 · 서바이벌 · 사격장에 적용)", { size = 12, font = Enum.Font.Gotham, sz = UDim2.new(1, -24, 0, 36), pos = UDim2.fromOffset(14, 110), color = Color3.fromRGB(170, 196, 220), zindex = 46, wrap = true })
         optHint.TextXAlignment = Enum.TextXAlignment.Left
         gsOptionRefs = { map = optMap, diff = optDiff }
+        refreshOptionCard()
         optCard.Activated:Connect(function()
             -- 맵 7종 → 난이도 3종 → 다시 맵 … 순환 (카드는 그대로 두고 라벨만 갱신 — 재생성 없음)
             if not optCard:GetAttribute("DiffMode") then
@@ -1176,7 +1213,7 @@ local function sortBar(kind)
 end
 
 -- ── 패널 렌더러 ───────────────────────────────────────────────────────────────
-local function openPanel(id)
+openPanel = function(id)
     if id == nil or currentPanel == id then
         closePanels()
         return
@@ -2089,16 +2126,23 @@ renderCommunity = function()
     panelFooter.Text = "자유 · 피드백 게시판 — 모든 글이 Roblox TextService:FilterStringAsync 안전 필터를 통과한 뒤 저장·표시됩니다 · 120자 제한 · 도배 방지 30초 쿨타임 · 방 남쪽 벽면 보드에도 최신 6개가 표시됩니다"
 end
 
+-- PLAY / menu buttons would draw on top of an open panel, so hide them while one is open
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+    local show = not panel.Visible and not (modeState ~= nil and modeState.active == true)
+    menuBar.Visible = show
+    if playBtn then playBtn.Visible = show end
+end)
+
 -- ── 메뉴 버튼 생성 ─────────────────────────────────────────────────────────────
 local function buildMenu()
     clearChildren(menuBar)
     local inMode = modeState ~= nil and modeState.active == true
     -- 전투 중에는 상단 로비 버튼 자동 숨김 · 대기실에서는 작은 아이콘 3개(상점 · 옷장 · 설정)만
-    menuBar.Visible = not inMode
-    if playBtn then playBtn.Visible = not inMode end
+    menuBar.Visible = not inMode and not panel.Visible
+    if playBtn then playBtn.Visible = not inMode and not panel.Visible end
     if inMode then return end
     for i, m in ipairs(MENU) do
-        local b = makeButton(menuBar, m.label, { sz = UDim2.fromOffset(72, 40), color = m.color, size = 13, order = i, radius = 10 })
+        local b = makeButton(menuBar, m.label, { sz = touchMode and UDim2.fromOffset(100, 52) or UDim2.fromOffset(72, 40), color = m.color, size = touchMode and 22 or 13, order = i, radius = 10 })
         b.Activated:Connect(function()
             openPanel(m.id)
         end)

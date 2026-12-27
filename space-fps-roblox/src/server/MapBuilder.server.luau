@@ -106,7 +106,7 @@ end
 local function cylYM(parent, name, centerM, diameterM, heightM, color, opts)
     local cf = CFrame.new(centerM[1] * S, centerM[2] * S, centerM[3] * S) * CFrame.Angles(0, 0, math.rad(90))
     local o = table.clone(opts or {})
-    o.shape = Enum.Shape.Cylinder
+    o.shape = Enum.PartType.Cylinder
     return makePart(parent, name, Vector3.new(heightM * S, diameterM * S, diameterM * S), cf, color, o)
 end
 
@@ -114,7 +114,7 @@ end
 local function discXM(parent, name, centerM, diameterM, thicknessM, color, opts)
     local cf = CFrame.new(centerM[1] * S, centerM[2] * S, centerM[3] * S)
     local o = table.clone(opts or {})
-    o.shape = Enum.Shape.Cylinder
+    o.shape = Enum.PartType.Cylinder
     return makePart(parent, name, Vector3.new(thicknessM * S, diameterM * S, diameterM * S), cf, color, o)
 end
 
@@ -375,7 +375,7 @@ local function decorateLobby(folder, Z)
     signAnchor(folder, "GateSub", { gx, 8.25, gz }, "4부작 25행성 125스테이지", Color3.fromRGB(255, 226, 234), { width = 420, height = 44, maxDistance = 200, font = Enum.Font.GothamBold })
     local portalRing = makePart(folder, "GatePortalRing", Vector3.new(0.14 * S, 5.4 * S, 5.4 * S),
         CFrame.new(gx * S, 0.45 * S, gz * S) * CFrame.Angles(0, 0, math.rad(90)), accent2,
-        { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.Shape.Cylinder })
+        { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.PartType.Cylinder })
     addHolo(portalRing, 0.6, 0.3)
     local portalLight = Instance.new("PointLight")
     portalLight.Color = accent2
@@ -403,7 +403,7 @@ local function decorateLobby(folder, Z)
             boxM(folder, "SideCounter_" .. cfg.id, { x + sx * 1.25, 0.55, z }, { 0.9, 1.1, 3.0 }, Color3.fromRGB(28, 40, 54), { material = Enum.Material.Metal })
             boxM(folder, "SideCounterTop_" .. cfg.id, { x + sx * 1.25, 1.12, z }, { 1.0, 0.08, 3.2 }, cfg.color, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
             boxM(folder, "SideBack_" .. cfg.id, { x + sx * 2.05, 2.25, z }, { 0.2, 2.2, 3.2 }, Color3.fromRGB(18, 28, 40), { material = Enum.Material.Metal })
-            signAnchor(folder, "SideTitle_" .. cfg.id, { x + sx * 1.9, 3.35, z }, cfg.title, cfg.color, { width = 320, height = 72, maxDistance = 200 })
+            signAnchor(folder, "SideTitle_" .. cfg.id, { x + sx * 1.9, 3.35, z }, cfg.title, cfg.color, { width = 320, height = 72, maxDistance = 45 })
             buildHoloEmblem(folder, cfg, x + sx * 0.25, z)
             local ring = cylYM(folder, "BoothRing_" .. cfg.id, { x, 0.035, z }, 3.4, 0.05, cfg.color, { material = Enum.Material.Neon, transparency = 0.55, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
             addPointLight(ring, cfg.color, 1.8, 14)
@@ -515,10 +515,10 @@ local function buildLobby(world)
 
     -- 중앙 홀로그램 지구본 (buildHoloGlobe(0, 4.1, 2.2, 1.78), index.html:20293)
     local globe = makePart(folder, "HoloGlobe", Vector3.new(3.56 * S, 3.56 * S, 3.56 * S),
-        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.Shape.Ball, material = Enum.Material.Glass,
+        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.PartType.Ball, material = Enum.Material.Glass,
         transparency = 0.35, canCollide = false, canQuery = false, castShadow = false })
     makePart(folder, "HoloGlobeCore", Vector3.new(1.5 * S, 1.5 * S, 1.5 * S),
-        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.Shape.Ball, material = Enum.Material.Neon,
+        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.PartType.Ball, material = Enum.Material.Neon,
         transparency = 0.25, canCollide = false, canQuery = false, castShadow = false })
     local glow = Instance.new("PointLight")
     glow.Color = Z.accent
@@ -613,7 +613,7 @@ local function buildFigure(parent, params)
 
     local head = makePart(folder, "Head", Vector3.new(0.46 * scale * S, 0.46 * scale * S, 0.46 * scale * S),
         CFrame.new(x * S, 2.20 * scale * S, z * S), bodyColor,
-        { shape = Enum.Shape.Ball, material = Enum.Material.SmoothPlastic, canCollide = false })
+        { shape = Enum.PartType.Ball, material = Enum.Material.SmoothPlastic, canCollide = false })
     head:SetAttribute(ATTRS.DummyIndex, params.index)
     head:SetAttribute(ATTRS.DummyKind, params.kind)
     CollectionService:AddTag(head, TAGS.Dummy)
@@ -627,7 +627,7 @@ local function buildFigure(parent, params)
     else
         local cf = CFrame.new(x * S, 1.52 * scale * S, (z - 0.322 * scale) * S) * CFrame.Angles(0, math.rad(90), 0)
         makePart(folder, "TargetRing", Vector3.new(0.05, 0.40 * scale * S, 0.40 * scale * S), cf, ringColor,
-            { shape = Enum.Shape.Cylinder, material = Enum.Material.Neon, canCollide = false, canQuery = false })
+            { shape = Enum.PartType.Cylinder, material = Enum.Material.Neon, canCollide = false, canQuery = false })
     end
     local ring = folder:FindFirstChild("TargetRing")
     if ring then
@@ -1060,7 +1060,7 @@ local function decorateArena(folder, mapId, cx, cz, halfX, halfZ, height, pal, a
         for i, r in ipairs({ 4.6, 3.8 }) do
             local ringPart = makePart(folder, "CoreRing" .. i, Vector3.new(0.16 * S, r * S, r * S),
                 CFrame.new(cx * S, (3.5 + i * 1.6) * S, (cz - 4) * S) * CFrame.Angles(0, 0, math.rad(90)), i == 1 and accent2 or accent,
-                { material = glowMat, transparency = 0.35, canCollide = false, canQuery = false, castShadow = false, shape = Enum.Shape.Cylinder })
+                { material = glowMat, transparency = 0.35, canCollide = false, canQuery = false, castShadow = false, shape = Enum.PartType.Cylinder })
             addHolo(ringPart, i == 1 and 0.7 or -0.5, i)
         end
         plat(0, -17, 10, 5, 3.2, Color3.fromRGB(34, 56, 66))
@@ -1166,7 +1166,7 @@ local function decorateArena(folder, mapId, cx, cz, halfX, halfZ, height, pal, a
         for i, r in ipairs({ { -8, 6, 2.6 }, { 8, 6, 3.0 }, { 0, 10, 2.2 }, { -18, 10, 2.4 }, { 18, 10, 2.8 } }) do
             local px, pz = R(r[1], r[2])
             makePart(folder, "IceRock" .. i, Vector3.new(r[3] * S, r[3] * 0.85 * S, r[3] * S), CFrame.new(px * S, r[3] * 0.42 * S, pz * S), Color3.fromRGB(168, 206, 232),
-                { shape = Enum.Shape.Ball, material = Enum.Material.Ice })
+                { shape = Enum.PartType.Ball, material = Enum.Material.Ice })
         end
     elseif mapId == "rooftop" then
         -- 중앙 헬리패드(계단) + 물탱크 전망대(경사로) + 냉각기·덕트 엄폐 + 고가 통로 + 네온 광고판
@@ -1288,6 +1288,7 @@ local function buildArena(arenasFolder, index, id, title, pal, boundsX, boundsZ,
         if pal.metal then crateColor = hexColor(pal.metal) end
     end
 
+    floorColor = floorColor:Lerp(Color3.fromRGB(150, 165, 190), 0.4) -- the palette colours alone render as black
     local w, d = halfX * 2 + 4, halfZ * 2 + 4
     local floor = boxM(folder, "ArenaFloor", { cx, -0.5, cz }, { w, 1.0, d }, floorColor, { material = Enum.Material.Concrete })
     CollectionService:AddTag(floor, TAGS.ZoneFloor)
@@ -1482,9 +1483,43 @@ local function normalizeArenaId(key)
     return nil
 end
 
+-- Built arenas used to stay forever. Keep the ones in use plus the most recent idle ones, and destroy the rest.
+local MAX_IDLE_ARENAS = 2
+local arenaLastUsed = {} -- [id] = os.clock()
+local function trimArenas(currentId)
+    local inUse = { [currentId] = true }
+    for _, player in ipairs(Players:GetPlayers()) do
+        for _, attr in ipairs({ ATTRS.ArenaId, ATTRS.Zone }) do
+            local id = player:GetAttribute(attr)
+            if id then inUse[id] = true end
+        end
+    end
+    local idle = {}
+    for id in pairs(arenas) do
+        if not inUse[id] and not buildingArenas[id] then idle[#idle + 1] = id end
+    end
+    table.sort(idle, function(a, b) return (arenaLastUsed[a] or 0) > (arenaLastUsed[b] or 0) end)
+    for i = MAX_IDLE_ARENAS + 1, #idle do
+        local id = idle[i]
+        local folder = arenasRoot and arenasRoot:FindFirstChild(id)
+        if folder then folder:Destroy() end
+        arenas[id] = nil
+        arenaZones[id] = nil
+        arenaLastUsed[id] = nil
+        for k = #arenaZoneList, 1, -1 do
+            if arenaZoneList[k].id == id then table.remove(arenaZoneList, k) end
+        end
+    end
+    for k = #holoSpinners, 1, -1 do
+        local part = holoSpinners[k].part
+        if not part or not part:IsDescendantOf(Workspace) then table.remove(holoSpinners, k) end
+    end
+end
+
 local function ensureArena(key)
     local id = normalizeArenaId(key)
     if not id then return nil end
+    arenaLastUsed[id] = os.clock()
     if arenas[id] then return arenas[id] end -- 이미 만든 아레나는 재사용 (캐시)
     -- 같은 아레나를 다른 스레드가 먼저 만들고 있으면 끝날 때까지 기다린다
     if buildingArenas[id] then
@@ -1522,6 +1557,7 @@ local function ensureArena(key)
         arenas[id] = nil -- 다음 요청 때 다시 시도
         return nil
     end
+    trimArenas(id)
     return arenas[id]
 end
 
@@ -1769,7 +1805,7 @@ local function buildCommunityRoom(world)
     signAnchor(folder, "PortalTitle", { Z.x1 - 1.5, 7.1, pz }, "커뮤니티 & 명예의 전당", gold, { width = 620, height = 84, maxDistance = 220 })
     local portalRing = makePart(folder, "PortalRing", Vector3.new(0.14 * S, 5.0 * S, 5.0 * S),
         CFrame.new((Z.x1 - 1.1) * S, 0.5 * S, pz * S) * CFrame.Angles(0, 0, math.rad(90)), accent2,
-        { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.Shape.Cylinder })
+        { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.PartType.Cylinder })
     addHolo(portalRing, 0.5, 0.6)
     addPointLight(portalRing, accent2, 2.8, 24)
 
@@ -1787,7 +1823,7 @@ local function buildCommunityRoom(world)
     end
     addPointLight(cup, gold, 3.4, 26)
     local halo = makePart(folder, "HoloTrophyRing", Vector3.new(0.12 * S, 4.4 * S, 4.4 * S), CFrame.new(pivot) * CFrame.Angles(0, 0, math.rad(90)), gold,
-        { material = Enum.Material.Neon, transparency = 0.45, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.Shape.Cylinder })
+        { material = Enum.Material.Neon, transparency = 0.45, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.PartType.Cylinder })
     addHolo(halo, -0.4, 1.0)
     signAnchor(folder, "TrophyTitle", { tx, 4.9, tz }, "HALL OF FAME", gold, { width = 360, height = 54, maxDistance = 200 })
 

@@ -202,6 +202,7 @@ local function grantProduct(player, receiptInfo)
     if type(receiptInfo) ~= "table" then return "bad_receipt" end
     local profile = Data.get(player)
     if not profile then return "no_profile" end
+    if Data.canSave and not Data.canSave(player) then return "profile_not_saveable" end -- Roblox retries the receipt later
     local purchases = profile.purchases
     -- 중복 지급 방지: PurchaseId(영수증 ID) 를 프로필에 기록해 두고, 이미 있으면 다시 지급하지 않는다
     local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "")

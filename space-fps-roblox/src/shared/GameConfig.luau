@@ -198,7 +198,7 @@ GameConfig.ZONES = {
             east = { z0 = 0, z1 = 4, h = 5.2 },
             north = { x0 = -3, x1 = 3, h = 5.6 },
         },
-        spawn = { x = 0, z = 15.4, yaw = 0 },                    -- lobbyPlayer.pos 초기값 (index.html:19409) — -Z(홀 안쪽)
+        spawn = { x = 0, z = 11.5, yaw = 0 },                    -- lobbyPlayer.pos 초기값 (index.html:19409) — -Z(홀 안쪽)
         entryFromTraining = { x = 13.6, z = 3.0, yaw = 90 },     -- leaveTrainingRoomToHall (index.html:22819) — -X(홀 안쪽)
         entryFromCommunity = { x = -11.8, z = 2.5, yaw = -90 },      -- 커뮤니티 포털에서 돌아오는 지점
         entryFromLot = { x = 0, z = 10.5, yaw = 0 },
