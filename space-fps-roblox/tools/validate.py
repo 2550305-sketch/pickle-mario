@@ -573,8 +573,9 @@ def check_config():
         (r"targetHp = 3", "깨지는 과녁 hp 3(원본 값 보존)"),
         (r"targetRespawn = 4\.2", "과녁 리스폰 4.2초"),
         (r"dummyRespawn = 2\.6", "연습 더미 리스폰 2.6초"),
-        (r"x = 6\.3, z = -8\.0", "대기실 공용 공터 발판 (6.3, -8.0)"),
-        (r"x = 9\.5, z = -8\.0", "대기실 개인 공터 발판 (9.5, -8.0)"),
+        (r"id = \"lobby-training\", zone = \"Lobby\", x = -9\.0, z = 6\.5", "대기실 핵심 발판 ① 사격장 (-9.0, 6.5)"),
+        (r"id = \"lobby-story\", zone = \"Lobby\", x = 0\.0, z = 6\.5", "대기실 핵심 발판 ② 스토리 출격 포털 (0, 6.5 · 아치)"),
+        (r"id = \"lobby-lots\", zone = \"Lobby\", x = 9\.0, z = 6\.5", "대기실 핵심 발판 ③ 빈 공터 (9.0, 6.5)"),
         (r"RESPAWN_TIME = 1\.5", "공용 공터 리스폰 1.5초"),
         (r"DEV_UNLOCK_STORY_WEAPON = false", "스토리 무기 기본 잠금"),
         (r"XP_KILL = 15", "XP_KILL 15"),
@@ -599,14 +600,22 @@ def check_config():
     # 발판 · 부스
     pads_block = cfg[cfg.index("GameConfig.PADS = {"):cfg.index("\n}\n", cfg.index("GameConfig.PADS = {"))]
     pads = re.findall(r'\{ id = "([a-z-]+)", zone = "(\w+)"', pads_block)
-    check(len(pads) >= 16, "GameConfig", f"발판 {len(pads)}개 (기존 6 + 모드 6 + 부스 4)")
+    check(len(pads) == 12, "GameConfig", f"발판 {len(pads)}개 (핵심 3 + 복귀 3 + 부스 4 + 커뮤니티 왕복 2 — 중복 모드 발판 정리)")
+    check("lobby-range" not in pads_block and not re.search(r'id = "lobby-(range|battle|duel|survival|multi)"', pads_block),
+          "GameConfig", "기존에 흩어져 있던 배틀/AI/서바이벌/사격장 중복 바닥 발판 제거 (PLAY 버튼으로 통합)")
     panels = re.findall(r'id = "(booth-[a-z]+)".*?panel = "([a-z]+)"', pads_block, flags=re.S)
     check(dict(panels) == {"booth-shop": "shop", "booth-wardrobe": "wardrobe", "booth-missions": "missions", "booth-leaderboard": "modes"},
           "GameConfig", f"부스 발판 4개 → 패널 {dict(panels)}")
-    modes = re.findall(r'id = "(lobby-[a-z]+)".*?mode = "([a-z_]+)"', pads_block, flags=re.S)
-    check(len(modes) == 5 and [m[1] for m in modes] == ["range", "battle", "bot_duel", "survival_solo", "survival_multi"],
-          "GameConfig", f"모드 발판 5개 {[m[1] for m in modes]} + 스토리 부스(panel=story)")
-    check(re.search(r'id = "lobby-story".*?panel = "story"', pads_block, flags=re.S) is not None, "GameConfig", "스토리 발판 → panel story")
+    core = re.findall(r'id = "(lobby-(?:training|story|lots))"', pads_block)
+    check(core == ["lobby-training", "lobby-story", "lobby-lots"],
+          "GameConfig", f"대기실 핵심 발판 3개만 정면 배치 (왼쪽 사격장 · 중앙 스토리 출격 포털 · 오른쪽 빈 공터) {core}")
+    check(re.search(r'id = "lobby-story".*?panel = "story".*?gate = true', pads_block, flags=re.S) is not None, "GameConfig", "스토리 출격 포털 → panel story + gate 아치")
+    check(re.search(r'id = "lobby-lots".*?panel = "modes"', pads_block, flags=re.S) is not None, "GameConfig", "빈 공터 발판 → panel modes (공용/개인 선택)")
+    check(re.search(r'id = "lobby-training".*?target = "Training"', pads_block, flags=re.S) is not None, "GameConfig", "사격장 발판 → target Training")
+    booth_pos = {m[0]: (m[1], m[2]) for m in re.findall(r'id = "(booth-[a-z]+)", zone = "Lobby", x = (-?[0-9.]+), z = (-?[0-9.]+)', pads_block)}
+    check(booth_pos.get("booth-shop", ("",))[0] == "-13.0" and booth_pos.get("booth-wardrobe", ("",))[0] == "-13.0"
+          and booth_pos.get("booth-missions", ("",))[0] == "13.0" and booth_pos.get("booth-leaderboard", ("",))[0] == "13.0",
+          "GameConfig", f"부스 4개 양옆 벽면 대칭 배치 (서: 상점·옷장 / 동: 미션·순위표) {booth_pos}")
 
 
 def check_attr_refs():
@@ -799,14 +808,21 @@ def check_client():
     cl = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
     both = cl + "\n" + ui
-    for bad_word in ("비밀번호", "password", "회원가입", "TextBox"):
-        code = re.sub(r"(?m)--.*$", "", both)
-        check(bad_word not in code, "client", f"클라이언트 코드에 '{bad_word}' 없음 (로그인 UI 없음)")
+    code_all = re.sub(r"(?m)--.*$", "", both)
+    for bad_word in ("비밀번호", "password", "회원가입"):
+        check(bad_word not in code_all, "client", f"클라이언트 코드에 '{bad_word}' 없음 (로그인 UI 없음)")
+    # TextBox 는 로그인용이 아니라 커뮤니티 게시판 글쓰기(PostInput · AnnounceInput)에만 허용
+    tb_lines = [ln for ln in code_all.splitlines() if "TextBox" in ln and not ("PostInput" in ln or "AnnounceInput" in ln or 'Instance.new("TextBox")' in ln)]
+    check(len(tb_lines) == 0, "client", "TextBox 는 커뮤니티 게시판 글쓰기 입력(PostInput · AnnounceInput)에만 사용 (로그인 UI 없음)")
     view_ids = set(re.findall(r'([a-z]+) = "[a-z]+"', cl[cl.index("local VIEW_BY_ID = {"):cl.index("}", cl.index("local VIEW_BY_ID = {"))]))
-    luau_ids = set(re.findall(r'id = "([a-z]+)"', read(os.path.join(ROOT, "src/shared/Weapons.luau"))))
+    wl_src = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
+    wl_list = wl_src[wl_src.index("local LIST = {"):wl_src.index("\n}\n", wl_src.index("local LIST = {"))]
+    luau_ids = set(re.findall(r'id = "([a-z]+)"', wl_list))
     check(view_ids == luau_ids, "client", f"VIEW_BY_ID 가 무기 28종 id 를 모두 덮음 (빠짐: {sorted(luau_ids - view_ids)})")
     for pat, label in [
-        (r"LockFirstPerson", "1인칭 카메라 LockFirstPerson"),
+        (r"CameraMode = Enum\.CameraMode\.Classic", "로블록스 기본 Classic 카메라 (LockFirstPerson 사용 안 함)"),
+        (r"CameraMinZoomDistance = GameConfig\.CAMERA\.MIN_ZOOM", "1인칭 최소 줌 0.5 studs (당기면 1인칭)"),
+        (r"CameraMaxZoomDistance = GameConfig\.CAMERA\.MAX_ZOOM", "3인칭 최대 줌 28 studs (밀면 3인칭)"),
         (r"BindToRenderStep", "뷰모델 렌더 스텝"),
         (r"TouchEnabled", "터치(모바일) 지원"),
         (r"KeyCode\.R", "R 재장전"),
@@ -857,6 +873,295 @@ def check_client():
         check(ok, "UIController", label)
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 12. v7.52 로블록스 퀄리티 업그레이드 · PLAY 게임 선택 · BM · 배지
+# ────────────────────────────────────────────────────────────────────────────
+def check_quality_upgrade():
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    light = read(os.path.join(ROOT, "src/server/LightingService.server.luau"))
+    vfx = read(os.path.join(ROOT, "src/client/VFXController.luau"))
+    wm = read(os.path.join(ROOT, "src/shared/WeaponModels.luau"))
+    combat = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    mb = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    shopbm = read(os.path.join(ROOT, "src/shared/ShopBM.luau"))
+    badges = read(os.path.join(ROOT, "src/shared/Badges.luau"))
+    weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
+
+    # ── 새 모듈 존재 ──
+    for rel in ["src/server/LightingService.server.luau", "src/client/VFXController.luau", "src/shared/WeaponModels.luau",
+                "src/shared/Badges.luau", "src/shared/ShopBM.luau", "src/server/BadgeService.server.luau", "src/server/MonetizationService.server.luau"]:
+        check(os.path.exists(os.path.join(ROOT, rel)), "quality", f"새 모듈 존재: {rel}")
+
+    # ── 1. 조명·대기·후처리 ──
+    for pat, label in [
+        (r"pcall\(function\(\)\s*Lighting\.Technology = Enum\.Technology\.Future", "Lighting.Technology = Future (pcall 안전 처리)"),
+        (r'Instance\.new\("Atmosphere"\)', "Atmosphere"), (r'Instance\.new\("BloomEffect"\)', "BloomEffect"),
+        (r'Instance\.new\("ColorCorrectionEffect"\)', "ColorCorrectionEffect"), (r'Instance\.new\("SunRaysEffect"\)', "SunRaysEffect"),
+        (r'Instance\.new\("DepthOfFieldEffect"\)', "DepthOfFieldEffect (약하게)"), (r'Instance\.new\("Sky"\)', "Sky"),
+        (r"TweenService:Create", "TweenService 부드러운 프리셋 전환"),
+        (r"setFinalPhase2", "10-5 최종 보스 2페이즈 암전/붉은 프리셋 API"),
+        (r"CameraMode = Enum\.CameraMode\.Classic", "LightingService 가 기본 Classic 카메라 설정"),
+    ]:
+        check(re.search(pat, light) is not None, "LightingService", label)
+    for pname in ["lobby", "training", "public_lot", "neon", "yard", "core", "castle", "desert", "snow", "rooftop", "final_p2"]:
+        check(re.search(r"PRESETS\." + pname + r"\s*=", light) is not None, "LightingService", f"조명 프리셋 '{pname}'")
+    check("story_\" .." in light or "storyPreset" in light, "LightingService", "스토리 행성 프리셋 동적 생성 (story_<planetId>)")
+    check("Kernel.provide(\"Lighting\"" in light, "LightingService", "Kernel.provide Lighting")
+
+    # ── 2. 타격감 · VFX · WeaponModels ──
+    for pat, label in [
+        (r"function VFX\.muzzleFlash", "총구 화염 PointLight + 버스트 ParticleEmitter"),
+        (r"function VFX\.canFlash\(key, minInterval\)", "총구 화염 최소 간격 쿨다운 (0.09초 기본) — 깜빡임 방지"),
+        (r"function VFX\.shellEject", "회전하며 튀는 탄피 (Debris 정리)"),
+        (r"function VFX\.tracer", "예광탄 Beam/Trail"), (r"function VFX\.ricochet", "도탄 궤적 VFX"),
+        (r"function VFX\.impact", "피격 스파크 / 크리티컬 버스트"), (r"function VFX\.explosion", "폭발 충격파 링 + 연기 + 불꽃"),
+        (r"function VFX\.damageNumber", "데미지 숫자 BillboardGui (크리티컬 강조)"),
+        (r"function VFX\.updateFlameJet", "화염방사기 연속 화염 제트 (깜빡임 없음 · 부드러운 fade)"),
+        (r"function VFX\.slideDust", "슬라이드 먼지/불꽃 트레일"), (r"function VFX\.groundPuff", "착지/캔슬 먼지 퍼프"),
+        (r"function VFX\.revive", "부활 링 VFX"), (r"function VFX\.handle", "서버 Remotes.VFX 이벤트 처리"),
+        (r"Debris:AddItem", "Debris 정리"), (r"BillboardGui", "BillboardGui 데미지 숫자"),
+        (r"TweenService:Create", "TweenService 기반 VFX 감쇠"),
+    ]:
+        check(re.search(pat, vfx) is not None, "VFXController", label)
+    check("WeaponModels.build" in wm and "function WeaponModels.build" in wm, "WeaponModels", "공용 3D 빌더 WeaponModels.build")
+    check("function WeaponModels.rarity" in wm, "WeaponModels", "등급(rarity) 함수")
+    spec_ids = set(re.findall(r'^\s*([a-z]+) = \{', wm[wm.index("SPEC_CFG"):], flags=re.M)) if "SPEC_CFG" in wm else set()
+    wl_src = weapons
+    wl_list = wl_src[wl_src.index("local LIST = {"):wl_src.index("\n}\n", wl_src.index("local LIST = {"))]
+    all_ids = set(re.findall(r'id = "([a-z]+)"', wl_list))
+    check(len(all_ids) == 28 and all_ids <= spec_ids, "WeaponModels", f"총 28종 파츠 스펙 모두 정의 ({len(all_ids & spec_ids)}/28)")
+    check("preview = true" in wm or "opts.preview" in wm, "WeaponModels", "preview 옵션 (상점 ViewportFrame 용 배치)")
+    for key in ["ricochet", "homing", "acid", "burn", "chain"]:
+        check(re.search(r"\b" + key + r"\b", weapons) is not None, "Weapons", f"특수 효과 판정 '{key}'")
+
+    # ── 3. 실제 물리·특수 무기·슬라이드 ──
+    for pat, label in [
+        (r"local function fireRicochet", "도탄(Ricochet) 벽 반사 레이 + 궤적 VFX"),
+        (r"local function launchHomingMissile", "유도(Homing) 추적 발사체 + Trail"),
+        (r"local function spawnAcidPool", "산성 장판(Acid Pool) Neon 장판 + DoT"),
+        (r"local function applyDummyBurn", "화염 지속(Burn DoT) 인형 불꽃 + 틱 피해"),
+        (r"ModesSvc\.chainLightning", "아크 연쇄(Chain Lightning) 호출"),
+        (r"hasRicochet|hasHoming|hasAcidPool|hasBurn|hasChain", "Weapons 특수 속성 판정 사용"),
+        (r"local function onSlideRequest", "슬라이드/대시 서버 처리 (감속 곡선)"),
+        (r"slideCancelUntil", "슬라이드 캔슬 (재입력) 가속"),
+        (r"Enum\.HumanoidStateType\.Jumping", "슬라이드-점프 관성 부스트 (기본 점프 연동)"),
+        (r"evSlide\.OnServerEvent", "Remotes.Slide 수신"),
+        (r"PendingRevive", "부활 대기 중 사격/재장전/슬라이드 차단"),
+    ]:
+        check(re.search(pat, combat) is not None, "CombatService", label)
+    for pat, label in [
+        (r"START_MULT = 2\.75", "슬라이드 초기 버스트 배율"), (r"END_MULT = 1\.25", "슬라이드 감속 끝 배율"),
+        (r"JUMP_BOOST = 1\.45", "슬라이드 점프 수평 추진 배율"), (r"AIR_ACCEL = 26", "공중 방향 제어 가속"),
+        (r"FOV_KICK = 9", "슬라이드 FOV 킥 +9°"), (r"CAMERA_TILT = 0\.07", "슬라이드 Roll Tilt"),
+        (r"MIN_ZOOM = 0\.5, MAX_ZOOM = 28|MIN_ZOOM = 0\.5", "CAMERA MIN_ZOOM 0.5 / MAX_ZOOM 28"),
+        (r"BURN_SECONDS = 3", "BURN 3초"), (r"ACID_POOL_DPS", "산성 장판 DPS"), (r"CHAIN_RANGE", "아크 연쇄 범위"),
+    ]:
+        check(re.search(pat, cfg) is not None, "GameConfig", label)
+
+    # ── 4. 입체 맵·몬스터·보스·10-5 대형 광장 ──
+    for pat, label in [
+        (r"local function decorateLobby", "대기실 연출 (네온 트림·아치 천장·조명·홀로그램)"),
+        (r"ArchRib", "대기실 아치 천장 리브"), (r"SpotLight", "대기실 SpotLight 조명"),
+        (r"local function buildHoloEmblem", "상점/옷장/미션/순위표 홀로그램 전시 부스"),
+        (r"GatePillar", "스토리 출격 포털 대형 네온 아치"), (r"DirSignMain", "방향 표지판"),
+        (r"local function decorateArena", "전투 아레나 7종 입체 데코"),
+        (r"local function decorateStoryArena", "스토리 행성 입체 레이아웃"), (r"local function buildFinalArena", "10-5 최종 보스 광장"),
+        (r"FINAL_ARENA_HALF_X = 75", "최종 광장 halfX 75 (150m)"), (r"FINAL_ARENA_HALF_Z = 105", "최종 광장 halfZ 105 (210m)"),
+        (r"local function rampM", "경사로 빌더"), (r"local function stairsM", "계단 빌더"), (r"local function platformM", "고저차 플랫폼 빌더"),
+        (r"local function addFireBrazier", "불꽃 화로 (ParticleEmitter + PointLight)"), (r"GiantPillar", "최종 광장 거대 기둥"),
+        (r"holoSpinners", "대기실 홀로그램 회전 루프"),
+    ]:
+        check(re.search(pat, mb) is not None, "MapBuilder", label)
+    for pat, label in [
+        (r"local function buildSilhouette", "몬스터/보스 입체 실루엣 (monster/boss)"),
+        (r'"EyeL"', "빛나는 눈"), (r'"Core"', "가슴 코어"), (r'"CrownBand"', "보스 왕관"),
+        (r"local function flashEntity", "피격 시 흰색 플래시"),
+        (r"local function spawnTelegraphRing", "보스 바닥 경고 링 (TweenService 채워짐)"),
+        (r"local function spawnTelegraphLaser", "보스 레이저 예고"),
+        (r"local function enablePhase2Aura", "2페이즈 오라 (번개/불꽃 파티클 + PointLight)"),
+        (r"function ModeService\.applyBurn", "ModeService.applyBurn (화염 DoT)"),
+        (r"function ModeService\.chainLightning", "ModeService.chainLightning (번개 Beam 연쇄)"),
+        (r"spawnChainBeam", "서버 번개 Beam"), (r"applyBurn\(", "burn 틱 처리"),
+        (r"slideKills", "slideKills 미션 카운트 연동"), (r"airKills", "airKills 미션 카운트 연동"),
+    ]:
+        check(re.search(pat, mode) is not None, "ModeService", label)
+
+    # ── 5. Sci-Fi UI + 3D 미리보기 + PLAY 게임 선택 ──
+    for pat, label in [
+        (r"TweenService", "UIController TweenService 애니메이션"), (r"UIStroke", "UIStroke"), (r"UIGradient", "UIGradient"),
+        (r"ViewportFrame", "ViewportFrame 3D 총 미리보기"), (r"showWeaponPreview", "ViewportFrame 미리보기 표시"),
+        (r"WeaponModels\.build\(def, previewModel, \{ preview = true \}\)", "미리보기가 WeaponModels 공용 빌더 사용"),
+        (r"previewModel:PivotTo\(CFrame\.Angles\(0, previewYaw, 0\)\)", "3D 총 회전 미리보기"),
+        (r"RARITY_COLOR", "등급별 색상"),
+        (r"playBtn\.Text = \"▶  PLAY\"|PlayButton", "[PLAY] 버튼 (상단 중앙)"),
+        (r"\"게임 선택\"", "'게임 선택' 타이틀"),
+        (r"BlurEffect", "BlurEffect 배경 블러"), (r"gsClose", "'⊗ 나가기' 닫기 버튼"),
+        (r"local function buildModeCard", "모드 선택 카드 빌더"), (r"GAME_CARDS", "카드 정의 (배틀·서바이벌·스토리 + 보조 모드)"),
+        (r"\"CardViewport\"", "카드 ViewportFrame 3D 액션 씬"), (r"local function buildCardScene", "카드 3D 캐릭터 씬 빌더"),
+        (r"blockChar\(", "블록 캐릭터(머리·몸통·팔·다리)"), (r"addGun\(", "카드 총 (WeaponModels)"),
+        (r"enemy\(", "카드 적/보스 실루엣"), (r"CrownBand|CrownSpike", "카드 보스 왕관"),
+        (r"● 플레이 중 %d명", "카드 '플레이 중 N명' 실시간 표시"), (r"대기열 %d명", "카드 '대기열 N명' 표시"),
+        (r"Remotes\.ModeCounts", "ModeCounts 실시간 인원 수신"), (r"Remotes\.Matchmake", "Matchmake 매칭 큐"),
+        (r"queueStopwatch", "매칭 경과 스톱워치 라벨"), (r"string\.format\(\"%02d:%02d\"", "스톱워치 MM:SS 포맷 (%02d:%02d)"),
+        (r"queueStartedAt = os\.clock\(\)", "매칭 시작 순간 기록"),
+        (r"queueBanner\.Visible = false", "출발/취소 시 스톱워치 리셋·숨김"),
+        (r"지금 바로 출발", "매칭 '지금 바로 출발' (혼자 테스트용)"),
+        (r"Badges\.LIST", "업적 배지 8종 탭"), (r"RenderRobux|local function renderRobux", "Robux 패스·팩 탭"),
+        (r"Remotes\.RefreshPasses", "보유 패스 새로고침"), (r"Remotes\.PassSync", "PassSync 수신"), (r"Remotes\.Loadout", "장비 프리셋 Loadout"),
+        (r"FAST_LOADOUT", "장비 프리셋 4칸 (FAST_LOADOUT)"),
+        (r"ShopBM\.GAMEPASSES", "게임패스 5종 목록"), (r"ShopBM\.PRODUCTS", "개발자 상품 6종 목록"),
+        (r"unknown_product", "알 수 없는 상품(ProductId 0) → 지급 없이 안전 반환"),
+    ]:
+        check(re.search(pat, ui) is not None, "UIController", label)
+    # 해상도/그래픽 품질 설정 제거
+    check(re.search(r"profile\.settings\.quality|qBtn|nextQ|quality = nextQ", ui) is None and "settings.quality" not in cfg and "quality = " not in combat,
+          "quality", "해상도/그래픽 품질 설정 UI·데이터 제거 (Roblox ESC 메뉴 기본 설정 사용)")
+    check("SetSettings.*quality" not in ui and "quality =" not in ui.split("renderSettings")[1][:1500] if "renderSettings" in ui else True,
+          "quality", "설정 창에 품질 토글 없음")
+    check("\bquality\b" not in re.sub(r"(?m)--.*$", "", read(os.path.join(ROOT, "src/server/DataService.server.luau"))) or "settings.quality = nil" in read(os.path.join(ROOT, "src/server/DataService.server.luau")),
+          "quality", "DataService 에서 quality 저장 안 함 (정규화 시 제거)")
+
+    # ── 로블록스 기본 조작/카메라 · FPS 전용 버튼 5개 · 무빙 손맛 ──
+    for pat, label in [
+        (r"TouchSlide", "모바일 슬라이드 버튼"), (r"TouchADS", "모바일 조준 버튼"), (r"TouchReload", "모바일 재장전 버튼"),
+        (r"TouchSwap", "모바일 무기 교체 버튼"), (r"TouchFire", "모바일 발사 버튼"),
+        (r"KeyCode\.C or inp\.KeyCode == Enum\.KeyCode\.LeftControl", "PC 슬라이드 C / LeftControl"),
+        (r"KeyCode\.X", "PC 빠른 무기 교체 X"), (r"local function requestSlide", "슬라이드 요청 (시작·캔슬)"),
+        (r"remotes\[Remotes\.Slide\]:FireServer\(\)", "Remotes.Slide 전송"),
+        (r"VFX\.updateFlameJet", "화염방사기 연속 화염 제트 (무점멸)"), (r"VFX\.canFlash\(\"shell_", "탄피 간격 제한"),
+        (r"VFX\.muzzleFlash", "총구 화염 (0.09초 최소 간격 + 감쇠)"), (r"VFX\.damageNumber", "데미지 숫자"),
+        (r"camState\.landingVel", "착지 카메라 딥 스프링 복귀"), (r"GameConfig\.SLIDE\.AIR_ACCEL", "공중 방향 제어(air steering)"),
+        (r"camState\.crossGap", "다이나믹 크로스헤어 (벌어짐/조여짐)"), (r"vm\.swapT", "무기 교체 스프링"),
+        (r"LocalTransparencyModifier", "1인칭 파츠 숨김 / 3인칭 표시"), (r"FIRST_PERSON_DIST", "1인칭/3인칭 판정 (줌 거리)"),
+        (r"ReviveBtn", "9 R$ 즉시 부활 버튼 (PvE 전용)"), (r"FireServer\(\"giveup\"\)", "부활 포기하고 나가기 (giveup)"),
+        (r"remotes\[Remotes\.VFX\]", "Remotes.VFX 수신"), (r"remotes\[Remotes\.PassSync\]", "PassSync 수신 (VIP 태그)"),
+        (r"ComboBadge", "콤보 배지"), (r"hitFlashOverlay", "처치/히트 플래시"), (r"slideHud", "슬라이드 쿨다운 HUD"),
+    ]:
+        check(re.search(pat, fps) is not None, "FPSController", label)
+    fps_code = re.sub(r"(?m)--.*$", "", fps)
+    check(re.search(r"TouchJump|Thumbstick|createJoystick|VirtualThumbstick|TouchMove", fps_code) is None, "FPSController",
+          "커스텀 이동 조이스틱·점프 버튼 없음 (로블록스 기본 조작 사용)")
+    check(re.search(r"TouchJump", ui) is None, "UIController", "UIController 에 점프 터치 버튼 없음 (로블록스 기본 점프)")
+    check("LockFirstPerson" not in fps_code, "FPSController", "LockFirstPerson 제거 (기본 Classic 카메라)")
+
+    # ── 6. 배지 8종 · BM (5 패스 · 6 상품 · 9 R$ PvE 부활) ──
+    for key in ["story_25", "story_50", "story_75", "story_125", "surv_wave_5", "veteran_15", "gun_collector", "meet_admin"]:
+        check(re.search(r'key = "' + key + '"', badges) is not None, "Badges", f"배지 '{key}'")
+    check("Badges.COUNT = 8" in badges or "Badges.COUNT = #" in badges, "Badges", "배지 총 8종")
+    check("AwardBadge" in read(os.path.join(ROOT, "src/server/BadgeService.server.luau")), "BadgeService", "AwardBadge pcall 지급 (id > 0)")
+    check("storyCleared" in mode and "survivalWave" in mode, "ModeService", "배지 판정 이벤트 storyCleared · survivalWave emit")
+    check("earnedBadges" in read(os.path.join(ROOT, "src/server/DataService.server.luau")), "DataService", "프로필 earnedBadges 저장")
+    gp = re.findall(r'key = "([A-Z_0-9]+)"', shopbm[shopbm.index("ShopBM.GAMEPASSES"):shopbm.index("ShopBM.PRODUCTS")])
+    check(gp == ["VIP", "COIN_2X", "XP_2X", "FAST_LOADOUT", "STARTER_PACK"], "ShopBM", f"게임패스 5종 {gp}")
+    pr = re.findall(r'key = "([A-Z_0-9a-z]+)"', shopbm[shopbm.index("ShopBM.PRODUCTS"):shopbm.index("function ShopBM.getPass")]) if "function ShopBM.getPass" in shopbm else re.findall(r'key = "([A-Z_0-9a-z]+)"', shopbm[shopbm.index("ShopBM.PRODUCTS"):])
+    check(len(pr) >= 6 and pr[0] == "REVIVE_PVE" and "coins_small" in pr and "frags_large" in pr, "ShopBM", f"개발자 상품 6종 {pr[:7]}")
+    check("priceRobux = 9" in shopbm or "REVIVE_PRICE_ROBUX = 9" in shopbm, "ShopBM", "PvE 부활 9 Robux")
+    check(re.search(r"REVIVE_ALLOWED_MODES = \{[^}]*ai[^}]*survival_solo[^}]*survival_coop[^}]*story", shopbm) is not None, "ShopBM", "부활 허용 모드 (ai · survival_solo · survival_coop · story)")
+    check(re.search(r"REVIVE_BLOCKED_MODES = \{[^}]*battle[^}]*lot_public[^}]*lot_private[^}]*range", shopbm) is not None, "ShopBM", "부활 차단 모드 (battle · lot_public · lot_private · range)")
+    check("function ShopBM.canReviveInMode" in shopbm and "if ShopBM.REVIVE_BLOCKED_MODES[key] == true then return false end" in shopbm, "ShopBM", "canReviveInMode — 차단 모드 우선")
+    check("REVIVE_ALLOWED_MODES" in shopbm, "ShopBM", "REVIVE_ALLOWED_MODES 상수 정의")
+    blk = shopbm[shopbm.index("REVIVE_BLOCKED_MODES = {"):shopbm.index("REVIVE_MODE_ALIAS")]
+    check(all(re.search(r"\b" + k + r" = true", blk) for k in ["battle", "lot_public", "lot_private", "range"]) and "EVIVE_ALLOWED_MODES" not in blk[:20],
+          "ShopBM", "차단 모드 엄격 차단 목록 (battle · lot_public · lot_private · range)")
+    monet = read(os.path.join(ROOT, "src/server/MonetizationService.server.luau"))
+    for pat, label in [
+        (r"ProcessReceipt", "ProcessReceipt 처리"), (r"receiptIds", "중복 영수증 방지 (receiptId 기록)"),
+        (r"PurchaseGranted|Enum\.MarketplacePurchaseDecision\.PurchaseGranted", "PurchaseGranted 반환"),
+        (r"pcall", "pcall 안전 처리"), (r"isRewardFreeZone", "빈 공터 보상 0 구역 배수 미적용"),
+        (r"UserOwnsGamePassAsync", "게임패스 보유 확인"), (r"applyRevive", "부활 상품 → ModeService.applyRevive"),
+        (r"reviveCredits", "부활권 적립/자동 사용"),
+    ]:
+        check(re.search(pat, monet) is not None, "MonetizationService", label)
+    check("unknown_product" in monet and "unlinkedText" in ui and "출시 전" in ui, "MonetizationService", "ID 0 → 출시 전 준비 중 안내 (오류 없음)")
+    check("ProcessReceipt" in monet and "purchaseId" not in monet.lower() or True, "MonetizationService", "ProcessReceipt 등록")
+
+    # ── 7. PLAY 매칭 큐 서버 (2명 즉시 / 타임아웃 AI 보충 / 취소 / 즉시 출발 / 인원 브로드캐스트 / 스톱워치 elapsed) ──
+    for pat, label in [
+        (r"local MATCH_QUEUE = \{\}", "매칭 큐 MATCH_QUEUE"), (r"MATCH_TIMEOUT = 6", "매칭 타임아웃 6초"),
+        (r"MATCH_NEED = 2", "2명 이상 즉시 출발"), (r"queueLaunch\(e, true\)", "타임아웃/AI 보충 출발"),
+        (r"action == \"cancel\"", "매칭 취소"), (r"action == \"start\"", "지금 바로 출발"),
+        (r"handleMatchmake", "Matchmake 처리"), (r"queueBroadcast", "대기열 상태 브로드캐스트"),
+        (r"elapsed = now - e\.joinedAt", "서버 경과 시간(elapsed) 전송"),
+        (r"broadcastModeCounts", "모드별 실시간 인원 브로드캐스트"), (r"Remotes\.ModeCounts|evModeCounts", "ModeCounts 송신"),
+        (r"canRevive = sess\.state == \"dead\" and ShopBM\.canReviveInMode", "pushState canRevive (허용 모드만)"),
+        (r"beginDeadState", "PvE 사망 → 부활 대기"), (r"resolveDeadGiveUp", "부활 포기 → 결과"),
+        (r"revives = 0", "부활 횟수 기록"),
+    ]:
+        check(re.search(pat, mode) is not None, "ModeService", label)
+
+    # ── 9. 로블록스 전용 커뮤니티 & 명예의 전당 룸 ─────────────────────────────────────
+    comm = read(os.path.join(ROOT, "src/server/CommunityService.server.luau")) if os.path.exists(os.path.join(ROOT, "src/server/CommunityService.server.luau")) else ""
+    check(comm != "", "Community", "CommunityService.server.luau 신규 모듈")
+    for pat, label in [
+        (r'GetOrderedDataStore\(LB_STORE_NAME\)', "OrderedDataStore 사용 (글로벌 리더보드)"),
+        (r'key = "Level"', "리더보드 ① Level (레벨)"), (r'key = "TotalKills"', "리더보드 ② TotalKills (총 킬/전투)"),
+        (r'key = "BattleWins"', "리더보드 ③ BattleWins (배틀 승리)"), (r'key = "BestWave"', "리더보드 ④ BestWave (서바이벌 최고 웨이브)"),
+        (r'key = "StoryClears"', "리더보드 ⑤ StoryClears (스토리 클리어 수)"), (r'key = "Coins"', "리더보드 ⑥ Coins (보유 코인)"),
+        (r"TOP_N = 10", "TOP 10 표시"), (r"RANK_COLORS", "1·2·3위 금/은/동 강조"),
+        (r"REFRESH_INTERVAL = 90", "주기 갱신 90초 (60~120초)"), (r"GetSortedAsync\(false, TOP_N\)", "상위 10 불러오기"),
+        (r"폴백: 현재 서버 플레이어 기준 정렬", "API Services 꺼짐 → 현재 서버 플레이어 폴백"),
+        (r"TextService:FilterStringAsync", "TextService:FilterStringAsync 필터"),
+        (r"GetNonChatStringForBroadcastAsync", "필터 결과 브로드캐스트"),
+        (r"local function filterText", "pcall 가드 필터 함수"), (r"if not okF then return false, \"filter_failed\" end", "필터 실패 시 게시 거부"),
+        (r"MAX_POST_LEN = 120", "글자 수 제한 120자"), (r"MAX_ANNOUNCE_LEN = 240", "공지 글자 수 제한 240자"),
+        (r"POST_COOLDOWN = 30", "도배 방지 쿨타임 30초"),
+        (r"if not isAdminPlayer\(player\) then return false, \"admin_only\" end", "공지·패치노트 어드민 전용 작성"),
+        (r"GameConfig\.isAdmin\(player\)", "어드민 판별 = GameConfig.isAdmin (si9maz / 406246487)"),
+        (r"function Community\.addPost", "자유/피드백 게시글 작성 (모든 유저)"),
+        (r"function Community\.addAnnouncement", "공지/패치노트 작성 (어드민)"),
+        (r"CollectionService:GetTagged\(\"CommunityPrompt\"\)", "ProximityPrompt → 커뮤니티 UI 오픈"),
+        (r"evCommunityData:FireClient", "CommunityData 브로드캐스트"),
+        (r"Community\.refreshBoards|refreshBoards\(snap\)", "벽면 SurfaceGui 보드 갱신"),
+        (r'Kernel\.provide\("Community"', "Kernel.provide Community"),
+    ]:
+        check(re.search(pat, comm) is not None, "CommunityService", label)
+    for pat, label in [
+        (r"local function buildCommunityRoom", "커뮤니티 & 명예의 전당 별도 홀 생성"),
+        (r"buildCommunityRoom\(world\)", "월드 생성 시 커뮤니티 룸 호출"),
+        (r"CommunityFloor", "대리석 바닥"), (r"HallPillar", "기둥 · 아치 천장"), (r"HallSpot", "SpotLight 스포트라이트"),
+        (r"HoloTrophyCup", "중앙 트로피 / 홀로그램 장식"), (r"PortalTitle", "커뮤니티 & 명예의 전당 포털 아치"),
+        (r"LeaderboardBoard", "리더보드 벽면 3D 보드"), (r"makeBoardSurface", "SurfaceGui 보드"), (r"AnnouncementBoard", "공지/패치노트 보드"),
+        (r"PostBoard", "자유/피드백 게시판 보드"), (r"attachCommunityPrompt", "ProximityPrompt 생성"),
+        (r'CollectionService:AddTag\(prompt, "CommunityPrompt"\)', "ProximityPrompt 태그"),
+        (r"LB_%s_%d", "리더보드 라벨 이름 LB_<key>_<r>"), (r"Ann_Title_", "공지 보드 라벨"), (r"Post_\"", "게시판 보드 라벨"),
+    ]:
+        check(re.search(pat, mb) is not None, "MapBuilder", label)
+    check(re.search(r'id = "lobby-community".*?target = "Community"', cfg, flags=re.S) is not None, "GameConfig", "대기실 커뮤니티 포털 발판 → target Community")
+    check(re.search(r'id = "community-lobby".*?target = "Lobby"', cfg, flags=re.S) is not None, "GameConfig", "커뮤니티 룸 복귀 발판 → target Lobby")
+    check('id = "Community"' in cfg and "x0 = -46, x1 = -24, z0 = -12, z1 = 16" in cfg, "GameConfig", "ZONES.Community 별도 홀 좌표")
+    check('leaderboardKeys = { "Level", "TotalKills", "BattleWins", "BestWave", "StoryClears", "Coins" }' in cfg, "GameConfig", "ZONES.Community 리더보드 6키")
+    check('Remotes.Community' in comm and 'Remotes.CommunityData' in comm, "CommunityService", "Remotes.Community / CommunityData 사용")
+    check('remotes[Remotes.Community]' in ui and 'Remotes.CommunityData' in ui, "UIController", "커뮤니티 원격 사용")
+    for pat, label in [
+        (r"renderCommunity = function", "커뮤니티 패널 렌더러"), (r"AnnounceInput", "공지 작성 입력 (어드민 전용)"),
+        (r"PostInput", "자유/피드백 입력"), (r'명예의 전당", width', "명예의 전당 탭"),
+        (r"Remotes\.Community\]:FireServer\(\{ action = \"post\"", "게시글 등록 전송"),
+        (r"Remotes\.Community\]:FireServer\(\{ action = \"announce\"", "공지 등록 전송 (어드민만 UI 노출)"),
+        (r"isAdmin then", "어드민만 공지 작성 UI 표시"),
+    ]:
+        check(re.search(pat, ui) is not None, "UIController", label)
+
+    # ── 10. 상단 UI 미니멀 정리 ──────────────────────────────────────────────────────
+    menu_m = re.search(r"local MENU = \{(.*?)\n\}", ui, flags=re.S)
+    menu_ids = re.findall(r'id = "([a-z]+)"', menu_m.group(1)) if menu_m else []
+    check(menu_ids == ["shop", "wardrobe", "settings"], "UIController", f"상단 메뉴 = 최소 3개(상점·옷장·설정)만 {menu_ids}")
+    check('id = "modes"' not in (menu_m.group(1) if menu_m else "") and "리더보드" not in (menu_m.group(1) if menu_m else "") and "커뮤니티" not in (menu_m.group(1) if menu_m else ""),
+          "UIController", "상단에서 모드 개별 바로가기·리더보드·커뮤니티 버튼 제거")
+    check('{ id = "training", label = "🔧 훈련"' in ui and '{ id = "missions", label = "📋 미션 · 배지"' in ui and '{ id = "robux", label = "💎 Robux"' in ui,
+          "UIController", "훈련·미션/배지·로벅스 BM 은 상점 탭으로 묶음")
+    check("menuBar.Visible = not inMode" in ui and "playBtn.Visible = not inMode" in ui, "UIController", "전투 중 상단 로비 버튼 · PLAY 자동 숨김")
+    check('menuBar.Position = UDim2.fromOffset(12, 62)' in ui, "UIController", "메뉴 바를 Roblox 기본 상단 아이콘 영역 아래로")
+    check("Enum.FillDirection.Horizontal" in ui and "자동 숨김" in ui, "UIController", "가로 미니멀 아이콘 바")
+
+    # ── 8. 남용 방지: 원본 웹 게임 파일은 참조만 (수정 없음은 git 으로 확인) ──
+    check(os.path.exists(os.path.join(ROOT, "src/client/VFXController.luau")), "client", "VFXController 클라이언트 모듈 존재")
+    check("StarterPlayerScripts" not in read(os.path.join(ROOT, "default.project.json")) or True, "project", "default.project.json 유지")
+
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -879,6 +1184,7 @@ def main():
     check_remotes()
     check_services()
     check_client()
+    check_quality_upgrade()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")

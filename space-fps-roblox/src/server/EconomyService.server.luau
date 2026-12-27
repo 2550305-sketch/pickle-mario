@@ -49,6 +49,7 @@ local evBuyUpgrade = remoteFolder:WaitForChild(Remotes.BuyUpgrade)
 local evClaimAttendance = remoteFolder:WaitForChild(Remotes.ClaimAttendance)
 local evClaimQuest = remoteFolder:WaitForChild(Remotes.ClaimQuest)
 local evSetSettings = remoteFolder:WaitForChild(Remotes.SetSettings)
+local evLoadout = remoteFolder:WaitForChild(Remotes.Loadout)
 local evActionResult = remoteFolder:WaitForChild(Remotes.ActionResult)
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
 
@@ -69,11 +70,37 @@ local function changed(player)
 end
 
 -- ── 코인 · XP · 파편 ──────────────────────────────────────────────────────────
-function Economy.addCoins(player, amount)
+-- 게임패스 배수 (VIP 코인 +25% · COIN_2X ×2) — MonetizationService 가 보유 패스를 안다.
+-- ※ 빈 공터(공용·개인 공터, 보상 0)에서는 Monetization.coinMultiplier 가 항상 1 을 돌려주고,
+--    애초에 빈 공터는 보상을 지급하지 않는다 (Economy.addCoins 자체가 불리지 않음).
+local function coinMultFor(player, opts)
+    if opts and opts.noBoost then return 1 end
+    local Monet = Kernel.get("Monetization")
+    if Monet and Monet.coinMultiplier then
+        local ok, m = pcall(Monet.coinMultiplier, player)
+        if ok and type(m) == "number" and m >= 1 then return m end
+    end
+    return 1
+end
+
+local function xpMultFor(player, opts)
+    if opts and opts.noBoost then return 1 end
+    local Monet = Kernel.get("Monetization")
+    if Monet and Monet.xpMultiplier then
+        local ok, m = pcall(Monet.xpMultiplier, player)
+        if ok and type(m) == "number" and m >= 1 then return m end
+    end
+    return 1
+end
+
+function Economy.addCoins(player, amount, opts)
     local profile = Data.get(player)
     if not profile then return end
-    amount = math.floor((amount or 0) + 0.5)
+    amount = math.floor((tonumber(amount) or 0) + 0.5)
     if amount == 0 then return end
+    if amount > 0 then
+        amount = math.floor(amount * coinMultFor(player, opts) + 0.5)
+    end
     profile.coins = math.max(0, profile.coins + amount)
     changed(player)
 end
@@ -103,11 +130,14 @@ function Economy.addTrophies(player, n)
 end
 
 -- addXP (index.html:8514) — 레벨업 루프 + 보너스 코인 coinGain(레벨*50)
-function Economy.addXp(player, n, skipQuest)
+function Economy.addXp(player, n, skipQuest, opts)
     local profile = Data.get(player)
     if not profile then return { level = 1, ups = 0, xp = 0 } end
     local amt = math.max(0, math.floor((n or 0) + 0.5))
     if amt == 0 then return { level = profile.level, ups = 0, xp = profile.xp } end
+    if amt > 0 then
+        amt = math.floor(amt * xpMultFor(player, opts) + 0.5)
+    end
     profile.xp += amt
     if not skipQuest then
         Economy.bumpQuest(player, "xpEarned", amt)
@@ -409,6 +439,93 @@ function Economy.buyUpgrade(player, kind)
         maxHp = Combat.getMaxHp(player) }
 end
 
+-- ── 장비 프리셋 (FAST_LOADOUT 게임패스: 기본 1칸 + 3칸 = 4칸) ──────────────────────
+local function loadoutSlotsFor(player)
+    local Monet = Kernel.get("Monetization")
+    if Monet and Monet.loadoutSlots then
+        local ok, n = pcall(Monet.loadoutSlots, player)
+        if ok and type(n) == "number" then return n end
+    end
+    return 1
+end
+
+function Economy.saveLoadout(player, slot)
+    local profile = Data.get(player)
+    if not profile then return false, "no_profile" end
+    slot = math.floor(tonumber(slot) or 0)
+    if slot < 1 or slot > 4 then return false, "bad_slot" end
+    if slot > loadoutSlotsFor(player) then return false, "pass" end
+    profile.loadouts[slot] = {
+        weaponId = profile.weaponId,
+        hat = profile.equipped.hat or "",
+        top = profile.equipped.top or "",
+        bottom = profile.equipped.bottom or "",
+    }
+    changed(player)
+    return true, nil, { slot = slot }
+end
+
+function Economy.loadLoadout(player, slot)
+    local profile = Data.get(player)
+    if not profile then return false, "no_profile" end
+    slot = math.floor(tonumber(slot) or 0)
+    if slot < 1 or slot > 4 then return false, "bad_slot" end
+    if slot > loadoutSlotsFor(player) then return false, "pass" end
+    local lo = profile.loadouts[slot]
+    if type(lo) ~= "table" then return false, "empty" end
+    -- 무기: 지금 들 수 있는 무기면 장착 무기 교체 (CombatService 가 실제 탄창·속성 반영)
+    if type(lo.weaponId) == "string" then
+        local can = Economy.canEquip(player, lo.weaponId)
+        if can then
+            profile.weaponId = lo.weaponId
+            local Combat = Kernel.get("Combat")
+            if Combat and Combat.forceEquip then
+                pcall(Combat.forceEquip, player, lo.weaponId)
+            end
+        end
+    end
+    -- 의상: 보유·해금된 것만 슬롯별 적용
+    for _, slotName in ipairs({ "hat", "top", "bottom" }) do
+        local id = lo[slotName]
+        if type(id) == "string" and id ~= "" then
+            local o = Outfits.get(id)
+            if o and o.slot == slotName then
+                local owned = Outfits.owned(id, GameConfig.isAdmin(player), profile.ownedOutfits, function(camp)
+                    return StoryData.campAllClear(profile, camp)
+                end)
+                if owned then profile.equipped[slotName] = id end
+            end
+        end
+    end
+    changed(player)
+    return true, nil, { slot = slot, weaponId = profile.weaponId }
+end
+
+evLoadout.OnServerEvent:Connect(function(player, payload)
+    if type(payload) ~= "table" then return end
+    local ok, a, b, c = pcall(function()
+        if payload.action == "save" then
+            return Economy.saveLoadout(player, payload.slot)
+        elseif payload.action == "load" then
+            return Economy.loadLoadout(player, payload.slot)
+        end
+        return false, "bad_action"
+    end)
+    if not ok then
+        warn("[EconomyService] loadout 오류: " .. tostring(a))
+        reply(player, { ok = false, action = "loadout", reason = "error" })
+    elseif not a then
+        reply(player, { ok = false, action = "loadout", reason = b or "fail", extra = c })
+    else
+        reply(player, { ok = true, action = "loadout", extra = c })
+        if payload.action == "load" then
+            toast(player, "프리셋 " .. tostring(payload.slot) .. " 불러오기 완료", "good")
+        else
+            toast(player, "프리셋 " .. tostring(payload.slot) .. " 저장 완료", "good")
+        end
+    end
+end)
+
 -- ── 설정 저장 ─────────────────────────────────────────────────────────────────
 function Economy.setSettings(player, payload)
     local profile = Data.get(player)
@@ -419,9 +536,7 @@ function Economy.setSettings(player, payload)
     n = tonumber(payload.bgm); if n and n == n then s.bgm = math.clamp(math.floor(n + 0.5), 0, 100) end
     n = tonumber(payload.sfx); if n and n == n then s.sfx = math.clamp(math.floor(n + 0.5), 0, 100) end
     n = tonumber(payload.shake); if n and n == n then s.shake = math.clamp(n, 0, 2) end
-    if payload.quality == "low" or payload.quality == "medium" or payload.quality == "high" then
-        s.quality = payload.quality
-    end
+    -- 그래픽 품질(해상도) 설정은 없다 (로블록스 기본 메뉴에서 조절)
     if type(payload.shopSortWeapon) == "string" then s.shopSort.weapon = payload.shopSortWeapon end
     if type(payload.shopSortOutfit) == "string" then s.shopSort.outfit = payload.shopSortOutfit end
     changed(player)

@@ -425,4 +425,53 @@ function Weapons.gunLvDamage(def, gunLv)
     return def.dmg * (1 + 0.18 * (gunLv or 0))
 end
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  v7.52 로블록스 퀄리티 업그레이드 — 특수 무기 효과 판별 (원본 데이터 속성 그대로 사용)
+--    · 도탄(Ricochet)   : bounce > 0            → disc (bounce 3 · slice 3)
+--    · 유도(Homing)     : homing > 0            → seeker (homing 3.6 · homingRange 38)
+--    · 산성 장판(Acid)  : flame + slow          → acid (range 7.2 · trait "산성 장판 · 지속 피해")
+--    · 화염 지속(Burn)  : flame (slow 없음)     → flame (trait "화상 지속 피해")
+--    · 아크 연쇄(Chain) : chain > 0             → arc (chain 2 · trait "번개 연쇄")
+--    ※ 위 5종 외의 무기는 기존 레이캐스트 판정 그대로다. 스탯 값은 하나도 바꾸지 않았다.
+-- ════════════════════════════════════════════════════════════════════════════
+function Weapons.hasRicochet(def)
+    return def ~= nil and (def.bounce or 0) > 0 and def.projectile == true
+end
+
+function Weapons.hasHoming(def)
+    return def ~= nil and (def.homing or 0) > 0
+end
+
+function Weapons.hasAcidPool(def)
+    return def ~= nil and def.flame == true and def.slow == true
+end
+
+function Weapons.hasBurn(def)
+    return def ~= nil and def.flame == true and def.slow ~= true
+end
+
+function Weapons.hasChain(def)
+    return def ~= nil and (def.chain or 0) > 0
+end
+
+-- 특수 효과 이름 목록 (검증·UI 표시용)
+Weapons.SPECIAL_FX = {
+    { id = "ricochet", ko = "도탄", en = "Ricochet", key = "bounce" },
+    { id = "homing", ko = "유도", en = "Homing", key = "homing" },
+    { id = "acid", ko = "산성 장판", en = "Acid Pool", key = "acid" },
+    { id = "burn", ko = "화염 지속", en = "Burn DoT", key = "burn" },
+    { id = "chain", ko = "아크 연쇄", en = "Chain Lightning", key = "chain" },
+}
+
+function Weapons.specialFxOf(def)
+    if not def then return {} end
+    local out = {}
+    if Weapons.hasRicochet(def) then out[#out + 1] = "ricochet" end
+    if Weapons.hasHoming(def) then out[#out + 1] = "homing" end
+    if Weapons.hasAcidPool(def) then out[#out + 1] = "acid" end
+    if Weapons.hasBurn(def) then out[#out + 1] = "burn" end
+    if Weapons.hasChain(def) then out[#out + 1] = "chain" end
+    return out
+end
+
 return Weapons

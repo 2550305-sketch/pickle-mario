@@ -23,6 +23,8 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -46,6 +48,8 @@ local remoteFolder = Remotes.serverFolder()
 local evFire = remoteFolder:WaitForChild(Remotes.Fire)
 local evReload = remoteFolder:WaitForChild(Remotes.Reload)
 local evEquip = remoteFolder:WaitForChild(Remotes.Equip)
+local evSlide = remoteFolder:WaitForChild(Remotes.Slide)
+local evVfx = remoteFolder:WaitForChild(Remotes.VFX)
 local evFireResult = remoteFolder:WaitForChild(Remotes.FireResult)
 local evHitConfirm = remoteFolder:WaitForChild(Remotes.HitConfirm)
 local evKillFeed = remoteFolder:WaitForChild(Remotes.KillFeed)
@@ -76,6 +80,11 @@ local targetsByPart = {}         -- [BasePart] = target record
 
 local function currentZone(player)
     return player:GetAttribute(ATTRS.Zone)
+end
+
+-- 타격·폭발·궤적 연출 지시 (사수 클라이언트에만)
+local function vfx(player, payload)
+    evVfx:FireClient(player, payload)
 end
 
 local function isShootingZone(zoneId)
@@ -165,7 +174,7 @@ local function respawnDummy(rec)
     setDummyVisible(rec, true)
 end
 
-local function damageDummy(sender, rec, rawDmg, isHead, _def)
+local function damageDummy(sender, rec, rawDmg, isHead, _def, hitPos)
     if not rec or not rec.alive then return end
     local dmg = rawDmg * (isHead and rec.headMult or 1)
     local amount = math.max(1, math.floor(dmg + 0.5))
@@ -183,7 +192,10 @@ local function damageDummy(sender, rec, rawDmg, isHead, _def)
             respawnDummy(rec)
         end)
     end
-    evHitConfirm:FireClient(sender, { kind = "dummy", head = isHead, amount = amount, killed = killed, dummyId = rec.key })
+    evHitConfirm:FireClient(sender, {
+        kind = "dummy", head = isHead, amount = amount, killed = killed, dummyId = rec.key,
+        pos = hitPos or (rec.pos + Vector3.new(0, 1.25 * S, 0)),
+    })
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -261,6 +273,12 @@ local function newState(player)
         maxHp = PLAYER_CFG.MAX_HP + (admin and GameConfig.ADMIN.HP_BONUS or 0),
         isAdmin = admin,
         spawnIndex = 0,
+        slideUntil = 0,                                          -- v7.52 퀄리티 업그레이드: 슬라이드/대시 종료 시각 (os.clock)
+        slideReadyAt = 0,                                        -- 슬라이드 재사용 가능 시각
+        slideStartAt = 0,                                        -- 슬라이드 시작 시각 (가속 감쇠 곡선용)
+        slideCancelUntil = 0,                                    -- 슬라이드 캔슬 직후 방향 전환 가속 종료 시각
+        slideActive = false,                                     -- 지금 슬라이드 중인지 (WalkSpeed 곡선 갱신용)
+        slideJumped = false,                                     -- 이번 슬라이드를 점프로 마무리했는지
         -- v7.52 전체 이식 추가분
         armorBonus = admin and GameConfig.ADMIN.HP_BONUS or 0, -- 어드민 갑옷(adm_chest) 장착 시 +120 (OutfitApplier 가 갱신)
         gunLv = 0,                                              -- 인게임 총 업그레이드 (판마다 0)
@@ -309,8 +327,18 @@ local function applySpeed(player)
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if not (st and humanoid) or humanoid.Health <= 0 then return end
+    local now = os.clock()
     local speed = baseSpeedFor(player)
-    if st.slowUntil > os.clock() then
+    local S_CFG = GameConfig.SLIDE
+    if st.slideActive and st.slideUntil > now then
+        -- 시원한 슬라이드 가속 곡선: 시작은 확 튀어나가고(START_MULT) 끝으로 갈수록 부드럽게 감속(END_MULT)
+        local k = math.clamp((now - st.slideStartAt) / S_CFG.DURATION, 0, 1)
+        local ease = (1 - k) ^ 1.7
+        speed *= S_CFG.END_MULT + (S_CFG.START_MULT - S_CFG.END_MULT) * ease
+    elseif st.slideCancelUntil > now then
+        speed *= S_CFG.CANCEL_MULT -- 슬라이드 캔슬 직후 원하는 방향으로 꺾어 가속
+    end
+    if st.slowUntil > now then
         speed *= COMBAT.SLOW_SPEED_MULT
     end
     humanoid.WalkSpeed = speed * S
@@ -352,6 +380,39 @@ local function onCharacterAdded(player, character)
     humanoid.UseJumpPower = true
     humanoid.JumpPower = PLAYER_CFG.JUMP_POWER
     applySpeed(player)
+
+    -- 슬라이드-점프 관성 부스트: 슬라이드 중 로블록스 기본 점프(Humanoid.Jumping 상태)를 하면
+    -- 수평 추진력을 그대로 살리고 살짝 더 얹어 앞으로 확 뻗어 나가는 포물선 점프
+    humanoid.StateChanged:Connect(function(_, newState)
+        local currentSt = states[player]
+        if not currentSt or character ~= player.Character then return end
+        if newState == Enum.HumanoidStateType.Jumping then
+            local nowT = os.clock()
+            if currentSt.slideActive and currentSt.slideUntil > nowT and not currentSt.slideJumped then
+                currentSt.slideJumped = true
+                local S_CFG = GameConfig.SLIDE
+                local root2 = character:FindFirstChild("HumanoidRootPart")
+                if root2 then
+                    local dir = humanoid.MoveDirection
+                    if dir.Magnitude < 0.1 then dir = root2.CFrame.LookVector end
+                    dir = Vector3.new(dir.X, 0, dir.Z)
+                    if dir.Magnitude > 0.05 then dir = dir.Unit else dir = Vector3.new(root2.CFrame.LookVector.X, 0, root2.CFrame.LookVector.Z).Unit end
+                    local v = root2.AssemblyLinearVelocity
+                    local horiz = Vector3.new(v.X, 0, v.Z)
+                    local baseSpd = math.max(horiz.Magnitude, PLAYER_CFG.WALK_SPEED * S * S_CFG.START_MULT * 0.72)
+                    local outSpeed = math.min(baseSpd * S_CFG.JUMP_BOOST + 18, S_CFG.JUMP_MAX_SPEED)
+                    local up = math.max(v.Y, PLAYER_CFG.JUMP_POWER * S_CFG.JUMP_UP_BOOST)
+                    root2.AssemblyLinearVelocity = dir * outSpeed + Vector3.new(0, up, 0)
+                end
+                -- 슬라이드는 점프와 함께 끝난다 (공중에서는 공중 자세)
+                currentSt.slideActive = false
+                currentSt.slideUntil = 0
+                player:SetAttribute(ATTRS.Sliding, false)
+                applySpeed(player)
+                vfx(player, { kind = "slidejump", pos = root2 and root2.Position or Vector3.zero, color = Color3.fromRGB(120, 235, 255) })
+            end
+        end
+    end)
 
     -- 무기: 장착한 무기는 유지, 잠긴 무기면 기본 무기로 되돌린다
     local okEq = canEquipWeapon(player, st, st.weaponId)
@@ -478,7 +539,9 @@ local function damagePlayer(attacker, victim, rawDmg, isHead, def)
 
     evDamageTaken:FireClient(victim, { amount = amount, fromName = attacker.DisplayName, hp = newHp })
     local killed = newHp <= 0
-    evHitConfirm:FireClient(attacker, { kind = "player", head = isHead, amount = amount, killed = killed, victimName = victim.DisplayName })
+    local vRoot = vChar and vChar:FindFirstChild("HumanoidRootPart")
+    evHitConfirm:FireClient(attacker, { kind = "player", head = isHead, amount = amount, killed = killed, victimName = victim.DisplayName,
+        pos = (vChar and vChar:FindFirstChild("Head") and vChar.Head.Position) or (vRoot and vRoot.Position) or Vector3.zero })
     if killed then
         aSt.kills += 1
         attacker:SetAttribute(ATTRS.Kills, aSt.kills)
@@ -572,8 +635,302 @@ local function applySpread(dir, spread)
     return (dir + right * (math.cos(ang) * rad) + up2 * (math.sin(ang) * rad)).Unit
 end
 
+-- ── 탄환 · 특수 효과 (v7.52 퀄리티 업그레이드) ─────────────────────────────────────
+--   도탄(disc) · 유도(seeker) · 산성 장판(acid) · 화염 지속(flame) · 아크 연쇄(arc) 를
+--   Weapons.luau 의 실제 속성(bounce · homing · flame+slow · flame · chain)으로 판정한다.
+
+local function raycastDir(origin, dir, distStuds, exclude)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = exclude
+    params.IgnoreWater = true
+    return Workspace:Raycast(origin, dir * distStuds, params)
+end
+
+-- 산성 장판(acid) — 바닥에 Neon 장판을 만들고 초당 DoT
+local acidPools = {}
+
+local function spawnAcidPool(sender, def, center)
+    local radius = COMBAT.ACID_POOL_RADIUS * S
+    local color = def.glow or def.color or Color3.fromRGB(157, 255, 92)
+    local part = Instance.new("Part")
+    part.Name = "SF_AcidPool"
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+    part.Shape = Enum.Shape.Cylinder
+    part.Material = Enum.Material.Neon
+    part.Color = color
+    part.Transparency = 0.35
+    part.Size = Vector3.new(0.25, radius * 2, radius * 2)
+    part.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
+    part.Parent = world
+
+    local light = Instance.new("PointLight")
+    light.Color = color
+    light.Brightness = 1.6
+    light.Range = radius * 1.5
+    light.Shadows = false
+    light.Parent = part
+
+    local emitter = Instance.new("ParticleEmitter")
+    emitter.Name = "AcidBubbles"
+    emitter.Rate = 16
+    emitter.Lifetime = NumberRange.new(0.5, 1.0)
+    emitter.Speed = NumberRange.new(0.7, 1.8)
+    emitter.SpreadAngle = Vector2.new(180, 180)
+    emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0) })
+    emitter.Color = ColorSequence.new(color)
+    emitter.LightEmission = 0.7
+    emitter.LightInfluence = 0
+    emitter.Acceleration = Vector3.new(0, 2.5, 0)
+    emitter.Parent = part
+
+    local now = os.clock()
+    acidPools[#acidPools + 1] = {
+        owner = sender, def = def, center = center, radius = radius,
+        expiresAt = now + COMBAT.ACID_POOL_SECONDS, nextTick = now + COMBAT.ACID_POOL_TICK,
+        part = part, light = light, emitter = emitter,
+    }
+    -- 끝나기 0.6초 전에 부드럽게 흐려진다
+    task.delay(math.max(0, COMBAT.ACID_POOL_SECONDS - 0.6), function()
+        if part.Parent then
+            local ok = pcall(function()
+                TweenService:Create(part, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+                    Transparency = 0.92, Size = Vector3.new(0.25, radius * 1.5, radius * 1.5),
+                }):Play()
+            end)
+            if not ok then part.Transparency = 0.92 end
+            if light then light.Brightness = 0.3 end
+            if emitter then emitter.Rate = 0 end
+        end
+    end)
+end
+
+-- 화상 DoT (flame) — 인형에도 불꽃 파티클 + 지속 피해
+local dummyBurns = {}
+
+local function findDummyBody(rec)
+    local body = rec.model and rec.model:FindFirstChild("Body")
+    if body and body:IsA("BasePart") then return body end
+    return rec.parts and rec.parts[1] or nil
+end
+
+local function applyDummyBurn(sender, rec, def)
+    if not rec or not rec.alive then return end
+    local existing = dummyBurns[rec]
+    if existing then
+        existing.untilT = os.clock() + COMBAT.BURN_SECONDS
+        return
+    end
+    local host = findDummyBody(rec)
+    local emitter, light = nil, nil
+    if host then
+        emitter = Instance.new("ParticleEmitter")
+        emitter.Name = "BurnFlame"
+        emitter.Rate = 26
+        emitter.Lifetime = NumberRange.new(0.35, 0.7)
+        emitter.Speed = NumberRange.new(1.8, 3.2)
+        emitter.SpreadAngle = Vector2.new(18, 18)
+        emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+        emitter.Color = ColorSequence.new(Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 70, 30))
+        emitter.LightEmission = 0.85
+        emitter.LightInfluence = 0
+        emitter.Acceleration = Vector3.new(0, 5, 0)
+        emitter.Parent = host
+        light = Instance.new("PointLight")
+        light.Color = Color3.fromRGB(255, 140, 60)
+        light.Brightness = 1.4
+        light.Range = 10
+        light.Shadows = false
+        light.Parent = host
+    end
+    local now = os.clock()
+    dummyBurns[rec] = {
+        owner = sender, def = def, dps = COMBAT.BURN_DPS,
+        untilT = now + COMBAT.BURN_SECONDS, nextTick = now + COMBAT.BURN_TICK,
+        emitter = emitter, light = light, host = host,
+    }
+end
+
+local function clearDummyBurn(rec)
+    local burn = dummyBurns[rec]
+    if not burn then return end
+    if burn.emitter then burn.emitter:Destroy() end
+    if burn.light then burn.light:Destroy() end
+    dummyBurns[rec] = nil
+end
+
+local function tickDummyBurns()
+    local now = os.clock()
+    for rec, burn in pairs(dummyBurns) do
+        if not rec.alive then
+            clearDummyBurn(rec)
+        elseif now >= burn.untilT then
+            clearDummyBurn(rec)
+        elseif now >= burn.nextTick then
+            burn.nextTick = now + COMBAT.BURN_TICK
+            if burn.owner.Parent then
+                damageDummy(burn.owner, rec, burn.dps * COMBAT.BURN_TICK, false, burn.def, rec.pos + Vector3.new(0, 1.3 * S, 0))
+            end
+        end
+    end
+end
+
+local function tickAcidPools()
+    if #acidPools == 0 then return end
+    local now = os.clock()
+    local ModesSvc = Kernel.get("Modes")
+    for i = #acidPools, 1, -1 do
+        local pool = acidPools[i]
+        if now >= pool.expiresAt or pool.owner.Parent == nil then
+            if pool.part then pool.part:Destroy() end
+            table.remove(acidPools, i)
+        elseif now >= pool.nextTick then
+            pool.nextTick = now + COMBAT.ACID_POOL_TICK
+            local dmg = COMBAT.ACID_POOL_DPS * COMBAT.ACID_POOL_TICK
+            local r2 = pool.radius * pool.radius
+            for _, rec in ipairs(dummies) do
+                if rec.alive then
+                    local dx = rec.pos.X - pool.center.X
+                    local dz = rec.pos.Z - pool.center.Z
+                    if dx * dx + dz * dz <= r2 then
+                        damageDummy(pool.owner, rec, dmg, false, pool.def, rec.pos + Vector3.new(0, 1.2 * S, 0))
+                    end
+                end
+            end
+            if ModesSvc and ModesSvc.entityPositions then
+                for _, ep in ipairs(ModesSvc.entityPositions(pool.owner)) do
+                    local dx = ep.pos.X - pool.center.X
+                    local dz = ep.pos.Z - pool.center.Z
+                    if dx * dx + dz * dz <= r2 then
+                        ModesSvc.damageEntity(pool.owner, ep.rec, dmg, false, pool.def, ep.pos)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- 산성 장판 생성 — 사거리 끝/맞은 벽 앞 바닥에 (0.35초에 한 번만)
+local function maybeSpawnAcidPool(sender, st, def, origin, dir)
+    local now = os.clock()
+    if now - (st.lastAcidPoolAt or -100) < COMBAT.ACID_POOL_COOLDOWN then return end
+    local range = (def.range or 6) * S
+    local exclude = {}
+    if sender.Character then exclude[1] = sender.Character end
+    local wall = raycastDir(origin, dir, range, exclude)
+    local probe
+    if wall then
+        probe = wall.Position + dir * 1.1
+    else
+        probe = origin + dir * range * 0.85
+    end
+    local ground = raycastDir(probe + Vector3.new(0, 3, 0), Vector3.new(0, -1, 0), 24, exclude)
+    local center
+    if ground then
+        center = ground.Position + Vector3.new(0, 0.12, 0)
+    else
+        -- 바닥이 없는 곳(예: 높은 플랫폼 위에서 아래로)이면 월드 바닥(y=0)에
+        center = Vector3.new(probe.X, 0.12, probe.Z)
+    end
+    st.lastAcidPoolAt = now
+    spawnAcidPool(sender, def, center)
+end
+
+-- 도탄(disc) — 벽 반사 레이(최대 min(bounce,3)회) + 최대 slice 명 베기 + 궤적 VFX
+local function fireRicochet(sender, _st, def, zone, origin, dir, maxDistM)
+    local bouncesLeft = math.max(1, math.min(def.bounce or 1, 3))
+    local slicesLeft = math.max(1, def.slice or 1)
+    local left = maxDistM * S
+    local o = origin
+    local dirNow = dir
+    local exclude = {}
+    if sender.Character then exclude[1] = sender.Character end
+    local sliced = {}
+    local points = { origin }
+    local guard = 0
+    local color = def.glow or def.color
+
+    while left > 0.5 and guard < 16 do
+        guard += 1
+        local result = raycastDir(o, dirNow, left, exclude)
+        if not result then
+            points[#points + 1] = o + dirNow * left
+            break
+        end
+        local hitPos = result.Position
+        local part = result.Instance
+        local kind, info = classifyHit(part)
+        points[#points + 1] = hitPos
+
+        if kind == "wall" then
+            if bouncesLeft <= 0 then break end
+            bouncesLeft -= 1
+            local n = result.Normal
+            local dot = dirNow:Dot(n)
+            if math.abs(dot) < 1e-4 then break end
+            dirNow = (dirNow - 2 * dot * n).Unit -- 벽 반사
+            o = hitPos + n * 0.06
+            left -= result.Distance + 0.06
+            vfx(sender, { kind = "impact", pos = hitPos, normal = n, color = color, ricochet = true })
+        elseif kind == "monster" then
+            if not sliced[info] then
+                sliced[info] = true
+                local hitDef = table.clone(def)
+                hitDef.bounce = 0; hitDef.slice = 0; hitDef.chain = 0
+                local ModesSvc = Kernel.get("Modes")
+                if ModesSvc then
+                    ModesSvc.damageEntity(sender, info, def.dmg, part.Name == "Head", hitDef, hitPos)
+                end
+                slicesLeft -= 1
+                vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = color })
+                if info.body then table.insert(exclude, info.body) end
+                if info.head then table.insert(exclude, info.head) end
+            end
+            if slicesLeft <= 0 then break end
+            local step = COMBAT.PIERCE_STEP * S
+            o = hitPos + dirNow * step
+            left -= result.Distance + step
+        elseif kind == "dummy" then
+            if not sliced[info] then
+                sliced[info] = true
+                damageDummy(sender, info, def.dmg, part.Name == "Head", def, hitPos)
+                slicesLeft -= 1
+                vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = color })
+                table.insert(exclude, info.model)
+            end
+            if slicesLeft <= 0 then break end
+            local step = COMBAT.PIERCE_STEP * S
+            o = hitPos + dirNow * step
+            left -= result.Distance + step
+        elseif kind == "target" then
+            breakTarget(sender, info)
+            break
+        elseif kind == "player" then
+            local victim = info
+            if zone ~= "PublicLot" then
+                if victim.Character then table.insert(exclude, victim.Character) end
+            elseif not sliced[victim] then
+                sliced[victim] = true
+                damagePlayer(sender, victim, def.dmg, false, def, hitPos)
+                slicesLeft -= 1
+                vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = color })
+                if victim.Character then table.insert(exclude, victim.Character) end
+            end
+            if slicesLeft <= 0 then break end
+            local step = COMBAT.PIERCE_STEP * S
+            o = hitPos + dirNow * step
+            left -= result.Distance + step
+        end
+    end
+    vfx(sender, { kind = "ricochet", points = points, color = color })
+end
+
 -- 탄환 1발(펠릿 1개)을 레이로 쏜다
-local function firePellet(sender, _st, def, zone, origin, dir)
+local function firePellet(sender, st, def, zone, origin, dir)
     local maxDistM = COMBAT.MAX_AIM_DISTANCE
     if zone == "Training" then
         maxDistM = math.min(maxDistM, ZONES.Training.rayRange) -- 연습장 레이 90m (index.html:22928)
@@ -581,6 +938,11 @@ local function firePellet(sender, _st, def, zone, origin, dir)
     if def.range then
         maxDistM = math.min(maxDistM, def.range + 1.2) -- w.range 면 무기: range + 1.2m 밖은 피해 없음 (index.html:22928)
     end
+    if Weapons.hasRicochet(def) then
+        fireRicochet(sender, st, def, zone, origin, dir, maxDistM)
+        return
+    end
+
     local left = maxDistM * S
     local exclude = {}
     if sender.Character then
@@ -594,20 +956,22 @@ local function firePellet(sender, _st, def, zone, origin, dir)
     local projHitPoint = nil
     local projHitKind = nil
     local guard = 0
+    local endPoint = origin + dir * left
+    local isFlame = def.flame == true -- 화염·산성: 초고연사라 예광탄/스파크를 매 발 보내지 않는다 (깜빡임 방지)
 
     while hitCount < hitsAllowed and left > 0.5 and guard < 12 do
         guard += 1
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = exclude
-        params.IgnoreWater = true
-        local result = Workspace:Raycast(o, dir * left, params)
+        local result = raycastDir(o, dir, left, exclude)
         if not result then break end
         local part = result.Instance
         local hitPos = result.Position
         local kind, info = classifyHit(part)
+        endPoint = hitPos
 
         if kind == "wall" then
+            if not isFlame then
+                vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = def.glow or def.color })
+            end
             if def.projectile then
                 projHitPoint = hitPos
                 projHitKind = "wall"
@@ -615,6 +979,7 @@ local function firePellet(sender, _st, def, zone, origin, dir)
             break
         elseif kind == "target" then
             breakTarget(sender, info)
+            vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = def.glow or def.color, crit = true })
             if def.projectile then
                 projHitPoint = hitPos
                 projHitKind = "target"
@@ -625,11 +990,16 @@ local function firePellet(sender, _st, def, zone, origin, dir)
                 -- 발사체 직격: 헤드샷 배율 없음 (index.html:28897)
                 projHitPoint = hitPos
                 projHitKind = "dummy"
-                damageDummy(sender, info, def.dmg, false, def)
+                damageDummy(sender, info, def.dmg, false, def, hitPos)
+                vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = def.glow or def.color })
                 break
             else
                 local isHead = part.Name == "Head"
-                damageDummy(sender, info, def.dmg, isHead, def)
+                damageDummy(sender, info, def.dmg, isHead, def, hitPos)
+                if Weapons.hasBurn(def) then applyDummyBurn(sender, info, def) end
+                if not isFlame then
+                    vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = def.glow or def.color, crit = isHead })
+                end
                 hitCount += 1
                 if hitCount >= hitsAllowed then break end
                 table.insert(exclude, info.model)
@@ -642,7 +1012,18 @@ local function firePellet(sender, _st, def, zone, origin, dir)
             local ModesSvc = Kernel.get("Modes")
             if ModesSvc then
                 local isHead = part.Name == "Head"
-                local killed = ModesSvc.damageEntity(sender, info, def.dmg, isHead, def, hitPos)
+                ModesSvc.damageEntity(sender, info, def.dmg, isHead, def, hitPos)
+                if not isFlame then
+                    vfx(sender, { kind = "impact", pos = hitPos, normal = result.Normal, color = def.glow or def.color, crit = isHead })
+                end
+                -- 화염 지속(Burn DoT) — flame
+                if Weapons.hasBurn(def) and info.alive then
+                    ModesSvc.applyBurn(sender, info, COMBAT.BURN_DPS, COMBAT.BURN_SECONDS)
+                end
+                -- 아크 연쇄(Chain Lightning) — arc: 주변 적에게 번개 Beam 연쇄 피해
+                if Weapons.hasChain(def) and info.kind ~= "target" and info.kind ~= "bot" and info.kind ~= "ally" then
+                    ModesSvc.chainLightning(sender, info, def, hitPos)
+                end
                 if def.projectile then
                     projHitPoint = hitPos
                     projHitKind = "monster"
@@ -651,8 +1032,8 @@ local function firePellet(sender, _st, def, zone, origin, dir)
                 if info.kind == "target" or info.kind == "bot" then break end
                 hitCount += 1
                 if hitCount >= hitsAllowed then break end
-                table.insert(exclude, info.body)
-                table.insert(exclude, info.head)
+                if info.body then table.insert(exclude, info.body) end
+                if info.head then table.insert(exclude, info.head) end
                 local step = COMBAT.PIERCE_STEP * S
                 o = hitPos + dir * step
                 left -= result.Distance + step
@@ -669,11 +1050,11 @@ local function firePellet(sender, _st, def, zone, origin, dir)
             elseif def.projectile then
                 projHitPoint = hitPos
                 projHitKind = "player"
-                damagePlayer(sender, victim, def.dmg, false, def) -- 발사체 직격은 헤드샷 배율 없음
+                damagePlayer(sender, victim, def.dmg, false, def, hitPos) -- 발사체 직격은 헤드샷 배율 없음
                 break
             else
                 local isHead = part.Name == "Head"
-                damagePlayer(sender, victim, def.dmg, isHead, def)
+                damagePlayer(sender, victim, def.dmg, isHead, def, hitPos)
                 hitCount += 1
                 if hitCount >= hitsAllowed then break end
                 if victim.Character then
@@ -686,17 +1067,207 @@ local function firePellet(sender, _st, def, zone, origin, dir)
         end
     end
 
+    -- 예광탄 (일반 무기만 — 화염·산성은 연속 화염 제트로 대신함)
+    if not isFlame then
+        vfx(sender, { kind = "tracer", from = origin, to = endPoint, color = def.glow or def.color })
+    end
+
     -- 폭발 무기: 맞은 자리에서 폭발 피해 (index.html:28852 · 28908 · 28932)
     if def.projectile and projHitPoint then
         applySplash(sender, def, zone, projHitPoint, projHitKind)
+        if (def.splash or 0) > 0 then
+            vfx(sender, { kind = "explosion", pos = projHitPoint, radius = (def.splash or 0) * S, color = def.color, glow = def.glow or def.color })
+        end
     end
 end
+
+-- ── 유도 미사일 (seeker) — 실제 추적 발사체 + Trail + 폭발 ─────────────────────────
+local homingMissiles = {}
+
+local function nearestHomingTarget(owner, pos, maxRangeStuds, skip)
+    local ModesSvc = Kernel.get("Modes")
+    local bestD, bestPos, bestKind, bestRec = maxRangeStuds, nil, nil, nil
+    if ModesSvc and ModesSvc.entityPositions then
+        for _, ep in ipairs(ModesSvc.entityPositions(owner)) do
+            if not skip[ep.rec] then
+                local p = ep.pos + Vector3.new(0, (ep.rec.hitY or 1.1) * (ep.rec.scale or 1) * S, 0)
+                local d = (p - pos).Magnitude
+                if d < bestD then bestD, bestPos, bestKind, bestRec = d, p, "monster", ep.rec end
+            end
+        end
+    end
+    local zone = currentZone(owner)
+    if zone == "Training" or zone == "PrivateLot" then
+        for _, rec in ipairs(dummies) do
+            if rec.alive then
+                local p = rec.pos + Vector3.new(0, 1.3 * S, 0)
+                local d = (p - pos).Magnitude
+                if d < bestD then bestD, bestPos, bestKind, bestRec = d, p, "dummy", rec end
+            end
+        end
+    elseif zone == "PublicLot" then
+        for _, victim in ipairs(Players:GetPlayers()) do
+            if victim ~= owner and states[victim] and currentZone(victim) == "PublicLot" then
+                local root = victim.Character and victim.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local p = root.Position
+                    local d = (p - pos).Magnitude
+                    if d < bestD then bestD, bestPos, bestKind, bestRec = d, p, "player", victim end
+                end
+            end
+        end
+    end
+    return bestKind, bestRec, bestPos
+end
+
+local function launchHomingMissile(sender, _st, def, zone, origin, dir)
+    if #homingMissiles >= 32 then
+        local old = table.remove(homingMissiles, 1)
+        if old and old.part then old.part:Destroy() end
+    end
+    local startPos = origin + dir * 1.2
+    local part = Instance.new("Part")
+    part.Name = "SF_HomingMissile"
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+    part.Material = Enum.Material.Neon
+    part.Color = def.color or Color3.fromRGB(255, 93, 127)
+    part.Size = Vector3.new(0.42, 0.42, 1.1)
+    part.CFrame = CFrame.lookAt(startPos, startPos + dir)
+    part.Parent = Workspace
+
+    local light = Instance.new("PointLight")
+    light.Color = def.glow or def.color
+    light.Brightness = 2.2
+    light.Range = 14
+    light.Shadows = false
+    light.Parent = part
+
+    local a0 = Instance.new("Attachment"); a0.Position = Vector3.new(0, 0, 0.45); a0.Parent = part
+    local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(0, 0, -0.45); a1.Parent = part
+    local trail = Instance.new("Trail")
+    trail.Attachment0 = a0
+    trail.Attachment1 = a1
+    trail.Color = ColorSequence.new(def.glow or def.color, def.color or Color3.fromRGB(255, 93, 127))
+    trail.Transparency = NumberSequence.new(0.15, 1)
+    trail.Lifetime = 0.35
+    trail.MinLength = 0.2
+    trail.LightEmission = 0.9
+    trail.Parent = part
+
+    local emitter = Instance.new("ParticleEmitter")
+    emitter.Rate = 30
+    emitter.Lifetime = NumberRange.new(0.2, 0.45)
+    emitter.Speed = NumberRange.new(0.5, 1.5)
+    emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+    emitter.Color = ColorSequence.new(def.glow or def.color)
+    emitter.LightEmission = 0.8
+    emitter.LightInfluence = 0
+    emitter.Parent = part
+
+    homingMissiles[#homingMissiles + 1] = {
+        owner = sender, def = def, zone = zone,
+        pos = startPos, dir = dir,
+        speed = (def.speed or 26) * S,
+        homingRange = (def.homingRange or COMBAT.HOMING_RANGE_FALLBACK) * S,
+        remaining = (def.homingRange or COMBAT.HOMING_RANGE_FALLBACK) * S,
+        turn = def.homing or 3.6, -- rad/s
+        part = part, done = false, skip = {},
+    }
+end
+
+local function updateHomingMissiles(dt)
+    if #homingMissiles == 0 then return end
+    for i = #homingMissiles, 1, -1 do
+        local m = homingMissiles[i]
+        if m.done or m.owner.Parent == nil then
+            if m.part then m.part:Destroy() end
+            table.remove(homingMissiles, i)
+        else
+            -- 가까운 적을 찾아 homing(rad/s) 속도로 방향을 꺾는다
+            local _, _, targetPos = nearestHomingTarget(m.owner, m.pos, m.homingRange, m.skip)
+            if targetPos then
+                local desired = targetPos - m.pos
+                if desired.Magnitude > 0.5 then
+                    desired = desired.Unit
+                    local ang = math.acos(math.clamp(m.dir:Dot(desired), -1, 1))
+                    if ang > 1e-3 then
+                        local step = math.min(1, (m.turn * dt) / ang)
+                        m.dir = m.dir:Lerp(desired, step).Unit
+                    end
+                end
+            end
+            local travel = math.min(m.speed * dt, m.remaining)
+            local exclude = { m.part }
+            if m.owner.Character then exclude[2] = m.owner.Character end
+            local result = raycastDir(m.pos, m.dir, travel + 0.6, exclude)
+            local hitPos = nil
+            if result then
+                local hitKind, hitInfo = classifyHit(result.Instance)
+                if hitKind == "wall" then
+                    if result.Distance <= travel + 0.05 then hitPos = result.Position end
+                else
+                    hitPos = result.Position
+                    if hitKind == "monster" then
+                        local ModesSvc = Kernel.get("Modes")
+                        if ModesSvc then ModesSvc.damageEntity(m.owner, hitInfo, m.def.dmg, false, m.def, hitPos) end
+                    elseif hitKind == "dummy" then
+                        damageDummy(m.owner, hitInfo, m.def.dmg, false, m.def, hitPos)
+                    elseif hitKind == "player" then
+                        damagePlayer(m.owner, hitInfo, m.def.dmg, false, m.def, hitPos)
+                    elseif hitKind == "target" then
+                        breakTarget(m.owner, hitInfo)
+                    end
+                end
+            end
+            if not hitPos and travel >= m.remaining - 0.01 then
+                hitPos = m.pos + m.dir * travel -- 사거리 끝에서 폭발
+            end
+            if hitPos then
+                applySplash(m.owner, m.def, m.zone, hitPos, "hit")
+                vfx(m.owner, { kind = "explosion", pos = hitPos, radius = (m.def.splash or 8) * S, color = m.def.color, glow = m.def.glow or m.def.color })
+                if m.part then m.part:Destroy() end
+                table.remove(homingMissiles, i)
+            else
+                m.pos += m.dir * travel
+                m.remaining -= travel
+                m.part.CFrame = CFrame.lookAt(m.pos, m.pos + m.dir)
+            end
+        end
+    end
+end
+
+local effectAccum = 0
+RunService.Heartbeat:Connect(function(dt)
+    dt = math.min(dt, 0.1)
+    effectAccum += dt
+    if effectAccum < 0.05 then return end
+    effectAccum = 0
+    local ok, err = pcall(function()
+        -- 슬라이드 감속 곡선: 슬라이드 중에는 0.05초마다 WalkSpeed 를 곡선대로 갱신
+        for player, st in pairs(states) do
+            if st.slideActive and st.slideUntil > os.clock() then
+                applySpeed(player)
+            end
+        end
+        tickAcidPools()
+        tickDummyBurns()
+        updateHomingMissiles(dt)
+    end)
+    if not ok then
+        warn("[CombatService] 지속 효과 오류: " .. tostring(err))
+    end
+end)
 
 -- ────────────────────────────────────────────────────────────────────────────
 --  재장전 · 발사 요청 · 무기 교체
 -- ────────────────────────────────────────────────────────────────────────────
 local function beginReload(player, st)
     if st.reloading then return false, "reloading" end
+    if player:GetAttribute(ATTRS.PendingRevive) == true then return false, "dead" end
     local def = effDef(st)
     if not def then return false, "no_weapon" end
     if st.ammo >= def.mag then return false, "full" end
@@ -731,6 +1302,10 @@ local function onFireRequest(player, payload)
     local head = character and character:FindFirstChild("Head")
     if not (character and humanoid and head) or humanoid.Health <= 0 then return end
     local zone = currentZone(player)
+    if player:GetAttribute(ATTRS.PendingRevive) == true then
+        evFireResult:FireClient(player, { ok = false, action = "fire", reason = "dead" })
+        return
+    end
     if not canShoot(player) then
         evFireResult:FireClient(player, { ok = false, action = "fire", reason = "zone" })
         return
@@ -791,7 +1366,14 @@ local function onFireRequest(player, payload)
     local pellets = def.pellets or 1
     for _ = 1, pellets do
         local pelletDir = applySpread(dir, def.spread) -- 탄마다 spread 콘 안의 균일 난수
-        firePellet(player, st, def, zone, origin, pelletDir)
+        if Weapons.hasHoming(def) then
+            launchHomingMissile(player, st, def, zone, origin, pelletDir) -- 유도 미사일 (seeker) — 실제 추적 발사체
+        else
+            firePellet(player, st, def, zone, origin, pelletDir)
+        end
+    end
+    if Weapons.hasAcidPool(def) then
+        maybeSpawnAcidPool(player, st, def, origin, dir) -- 산성 장판 (acid)
     end
     evFireResult:FireClient(player, { ok = true, action = "fire", weaponId = def.id, ammo = st.ammo })
 
@@ -807,6 +1389,57 @@ local function onReloadRequest(player)
     if not ok and reason ~= "reloading" then
         evFireResult:FireClient(player, { ok = false, action = "reload", reason = reason })
     end
+end
+
+-- 슬라이드/대시 요청 (C / LeftControl / 모바일 슬라이드 버튼 → Remotes.Slide)
+--   · 슬라이드 중 한 번 더 누르면(재입력) 즉시 끊고 일어서며 원하는 방향으로 꺾어 가속 (슬라이드 캔슬)
+--   · 서버가 쿨다운·감속 곡선·미션 카운트(slideKills)를 담당하고, 속성 Sliding / SlideReady / SlideCooldown 로 HUD 에 알린다.
+local function endSlide(player, st)
+    st.slideActive = false
+    st.slideUntil = 0
+    player:SetAttribute(ATTRS.Sliding, false)
+    applySpeed(player)
+end
+
+local function onSlideRequest(player)
+    local st = states[player]
+    if not st then return end
+    if player:GetAttribute(ATTRS.PendingRevive) == true then return end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return end
+    local now = os.clock()
+    local S_CFG = GameConfig.SLIDE
+    -- 슬라이드 중 재입력 → 슬라이드 캔슬: 즉시 멈춰 일어서고 짧게 방향 전환 가속
+    if st.slideActive and st.slideUntil > now then
+        endSlide(player, st)
+        st.slideCancelUntil = now + S_CFG.CANCEL_BOOST_TIME
+        st.slideReadyAt = math.min(st.slideReadyAt, now + S_CFG.CANCEL_COOLDOWN)
+        player:SetAttribute(ATTRS.SlideReady, Workspace:GetServerTimeNow() + (st.slideReadyAt - now))
+        applySpeed(player)
+        task.delay(S_CFG.CANCEL_BOOST_TIME, function()
+            if states[player] == st then applySpeed(player) end
+        end)
+        vfx(player, { kind = "slidecancel", pos = character:FindFirstChild("HumanoidRootPart") and character.HumanoidRootPart.Position or Vector3.zero, color = Color3.fromRGB(160, 235, 255) })
+        return
+    end
+    if now < st.slideReadyAt then return end
+    st.slideStartAt = now
+    st.slideUntil = now + S_CFG.DURATION
+    st.slideReadyAt = now + S_CFG.COOLDOWN
+    st.slideActive = true
+    st.slideJumped = false
+    st.slideCancelUntil = 0
+    player:SetAttribute(ATTRS.Sliding, true)
+    player:SetAttribute(ATTRS.SlideCooldown, S_CFG.COOLDOWN)
+    player:SetAttribute(ATTRS.SlideReady, Workspace:GetServerTimeNow() + S_CFG.COOLDOWN)
+    applySpeed(player)
+    task.delay(S_CFG.DURATION, function()
+        if states[player] ~= st then return end
+        if st.slideActive and st.slideUntil <= os.clock() + 0.01 then
+            endSlide(player, st)
+        end
+    end)
 end
 
 local function onEquipRequest(player, weaponId)
@@ -847,6 +1480,9 @@ end)
 evFire.OnServerEvent:Connect(onFireRequest)
 evReload.OnServerEvent:Connect(onReloadRequest)
 evEquip.OnServerEvent:Connect(onEquipRequest)
+evSlide.OnServerEvent:Connect(function(player)
+    onSlideRequest(player)
+end)
 
 -- ────────────────────────────────────────────────────────────────────────────
 --  다른 서비스에 공개하는 API (Kernel 이름 "Combat")
@@ -952,6 +1588,39 @@ end
 function CombatSvc.setInvulnerable(player, seconds)
     local st = states[player]
     if st then st.invulnUntil = os.clock() + (seconds or 0) end
+end
+
+-- v7.52 퀄리티 업그레이드 — 슬라이드/공중 판정 (ModeService 의 slideKills · airKills 미션 카운트에 쓰임)
+function CombatSvc.isSliding(player)
+    local st = states[player]
+    return st ~= nil and os.clock() < (st.slideUntil or 0)
+end
+
+function CombatSvc.isAirborne(player)
+    local ch = player.Character
+    local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return false end
+    if humanoid.FloorMaterial == Enum.Material.Air then return true end
+    local state = humanoid:GetState()
+    return state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+end
+
+-- 프리셋 불러오기 등으로 프로필 장착 무기가 바뀌었을 때 실제 상태(탄창·속성·연출)에 반영
+function CombatSvc.forceEquip(player, weaponId)
+    local st = states[player]
+    if not st or not Weapons.get(weaponId) then return false end
+    local allowed = canEquipWeapon(player, st, weaponId)
+    if not allowed then return false end
+    st.weaponId = weaponId
+    local def = effDef(st)
+    st.ammo = def and def.mag or st.ammo
+    st.reloading = false
+    st.burstLeft = 0
+    st.nextShotAt = 0
+    player:SetAttribute(ATTRS.Reloading, false)
+    pushWeaponAttributes(player, st)
+    evFireResult:FireClient(player, { ok = true, action = "equip", weaponId = weaponId, ammo = st.ammo })
+    return true
 end
 
 Kernel.provide("Combat", CombatSvc)

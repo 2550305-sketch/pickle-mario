@@ -29,8 +29,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Modes = require(Shared:WaitForChild("Modes"))
+local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
+local ShopBM = require(Shared:WaitForChild("ShopBM"))
+local VFX = require(script.Parent:WaitForChild("VFXController"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local remotes = Remotes.client()
+
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local S = GameConfig.STUD_PER_METER
 local ATTRS = GameConfig.ATTRS
@@ -361,166 +366,39 @@ drawerLayout.SortOrder = Enum.SortOrder.LayoutOrder
 drawerLayout.Parent = drawerScroll
 local drawerRows = {} -- [weaponId] = { button = TextButton, locked = bool }
 
--- 터치 버튼 (모바일)
+-- 터치 버튼 (모바일) — 로블록스 기본 엄지스틱(왼쪽 아래) · 기본 점프 버튼(오른쪽 아래)과 절대 겹치지 않게
+--   FPS 전용 버튼 5개만: 발사 · 재장전 · 조준(ADS) · 슬라이드/대시 · 무기 교체 (이동·점프·핀치 줌은 로블록스 기본 조작 그대로)
+--   배치: 오른쪽 아래 기본 점프 버튼 영역(아래쪽 ~290px)보다 위에, 왼쪽 아래 엄지스틱 영역(왼쪽 ~260px)과 반대편에 깔끔하게
 local touchButtons = {}
 if touchMode then
     local fireBtn = makeButton(screenGui, "TouchFire", "발사", {
-        sz = UDim2.fromOffset(92, 92), pos = UDim2.new(1, -22, 1, -140), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(255, 60, 60), bgTr = 0.32, size = 21, radius = 46,
+        sz = UDim2.fromOffset(96, 96), pos = UDim2.new(1, -20, 1, -300), anchor = Vector2.new(1, 1),
+        color = Color3.fromRGB(255, 60, 60), bgTr = 0.32, size = 21, radius = 48,
     })
-    local jumpBtn = makeButton(screenGui, "TouchJump", "점프", {
-        sz = UDim2.fromOffset(66, 66), pos = UDim2.new(1, -126, 1, -140), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(40, 80, 120), bgTr = 0.3, size = 16, radius = 33,
+    local slideBtn = makeButton(screenGui, "TouchSlide", "슬라이드", {
+        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -130, 1, -300), anchor = Vector2.new(1, 1),
+        color = Color3.fromRGB(40, 110, 140), bgTr = 0.28, size = 15, radius = 40,
+    })
+    local adsBtn = makeButton(screenGui, "TouchADS", "조준", {
+        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -20, 1, -396), anchor = Vector2.new(1, 1),
+        color = Color3.fromRGB(70, 80, 130), bgTr = 0.28, size = 16, radius = 40,
     })
     local reloadBtn = makeButton(screenGui, "TouchReload", "재장전", {
-        sz = UDim2.fromOffset(66, 66), pos = UDim2.new(1, -22, 1, -244), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(120, 90, 30), bgTr = 0.3, size = 15, radius = 33,
+        sz = UDim2.fromOffset(80, 80), pos = UDim2.new(1, -130, 1, -396), anchor = Vector2.new(1, 1),
+        color = Color3.fromRGB(120, 90, 30), bgTr = 0.3, size = 15, radius = 40,
     })
-    local prevBtn = makeButton(screenGui, "TouchPrev", "◀ 이전", {
-        sz = UDim2.fromOffset(68, 40), pos = UDim2.new(1, -126, 1, -220), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 13,
+    local swapBtn = makeButton(screenGui, "TouchSwap", "무기 교체", {
+        sz = UDim2.fromOffset(190, 44), pos = UDim2.new(1, -20, 1, -492), anchor = Vector2.new(1, 1),
+        color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 15, radius = 12,
     })
-    local nextBtn = makeButton(screenGui, "TouchNext", "다음 ▶", {
-        sz = UDim2.fromOffset(68, 40), pos = UDim2.new(1, -200, 1, -140), anchor = Vector2.new(1, 1),
-        color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 13,
-    })
-    touchButtons = { fire = fireBtn, jump = jumpBtn, reload = reloadBtn, prev = prevBtn, next = nextBtn }
+    touchButtons = { fire = fireBtn, slide = slideBtn, ads = adsBtn, reload = reloadBtn, swap = swapBtn }
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
 --  뷰모델 (1인칭 총 모양) — 카메라에 붙는 파트 묶음
 --  좌표: 총은 -Z(카메라 정면)를 본다. 크기는 studs.
 -- ────────────────────────────────────────────────────────────────────────────
-local VIEW_SHAPES = {
-    rifle = {
-        body = { size = { 0.26, 0.36, 2.2 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 1.35, 0.14 }, pos = { 0, 0.06, -1.75 }, role = "dark", ryDeg = 90 },
-            { n = "Stock", size = { 0.22, 0.3, 0.95 }, pos = { 0, -0.05, 1.5 }, role = "body" },
-            { n = "Grip", size = { 0.17, 0.44, 0.24 }, pos = { 0, -0.38, 0.55 }, role = "dark", rxDeg = 17 },
-            { n = "Sight", size = { 0.1, 0.14, 0.55 }, pos = { 0, 0.25, -0.25 }, role = "dark" },
-            { n = "Strip", size = { 0.1, 0.06, 1.5 }, pos = { 0, 0.15, -0.3 }, role = "accent" },
-            { n = "Mag", size = { 0.17, 0.58, 0.32 }, pos = { 0, -0.44, -0.18 }, role = "glowDim", special = "mag", rxDeg = -7 },
-            { n = "Bolt", size = { 0.3, 0.1, 0.18 }, pos = { 0.2, 0.12, 0.38 }, role = "dark", special = "bolt" },
-            { n = "Muzzle", size = { 0.16, 0.16, 0.16 }, pos = { 0, 0.06, -2.45 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.5 }, pos = { 0, 0.06, -2.52 }, role = "glow", special = "fx" },
-        },
-    },
-    smg = {
-        body = { size = { 0.24, 0.32, 1.5 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 0.85, 0.12 }, pos = { 0, 0.05, -1.22 }, role = "dark", ryDeg = 90 },
-            { n = "Stock", size = { 0.18, 0.24, 0.5 }, pos = { 0, -0.03, 0.95 }, role = "body" },
-            { n = "Grip", size = { 0.16, 0.4, 0.22 }, pos = { 0, -0.34, 0.35 }, role = "dark", rxDeg = 15 },
-            { n = "Sight", size = { 0.09, 0.12, 0.4 }, pos = { 0, 0.22, -0.1 }, role = "dark" },
-            { n = "Strip", size = { 0.09, 0.05, 1.0 }, pos = { 0, 0.13, -0.2 }, role = "accent" },
-            { n = "Mag", size = { 0.15, 0.62, 0.26 }, pos = { 0, -0.45, 0.05 }, role = "glowDim", special = "mag" },
-            { n = "Bolt", size = { 0.26, 0.09, 0.16 }, pos = { 0.17, 0.1, 0.3 }, role = "dark", special = "bolt" },
-            { n = "Muzzle", size = { 0.14, 0.14, 0.14 }, pos = { 0, 0.05, -1.72 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.42 }, pos = { 0, 0.05, -1.78 }, role = "glow", special = "fx" },
-        },
-    },
-    shotgun = {
-        body = { size = { 0.26, 0.34, 2.0 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 1.55, 0.16 }, pos = { 0, 0.07, -1.85 }, role = "dark", ryDeg = 90 },
-            { n = "Stock", size = { 0.22, 0.28, 0.95 }, pos = { 0, -0.05, 1.4 }, role = "body" },
-            { n = "Grip", size = { 0.17, 0.4, 0.24 }, pos = { 0, -0.36, 0.5 }, role = "dark", rxDeg = 17 },
-            { n = "Strip", size = { 0.1, 0.05, 1.4 }, pos = { 0, 0.15, -0.2 }, role = "accent" },
-            { n = "Pump", size = { 0.22, 0.22, 0.62 }, pos = { 0, -0.14, -1.25 }, role = "glowDim", special = "mag" },
-            { n = "Muzzle", size = { 0.2, 0.2, 0.2 }, pos = { 0, 0.07, -2.72 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.62 }, pos = { 0, 0.07, -2.68 }, role = "glow", special = "fx" },
-        },
-    },
-    sniper = {
-        body = { size = { 0.24, 0.32, 2.2 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 2.0, 0.12 }, pos = { 0, 0.06, -2.15 }, role = "dark", ryDeg = 90 },
-            { n = "Scope", shape = "cyl", size = { 0.95, 0.24 }, pos = { 0, 0.32, -0.3 }, role = "dark", ryDeg = 90 },
-            { n = "ScopeMount", size = { 0.12, 0.14, 0.3 }, pos = { 0, 0.2, -0.3 }, role = "dark" },
-            { n = "Stock", size = { 0.22, 0.32, 1.1 }, pos = { 0, -0.06, 1.55 }, role = "body" },
-            { n = "Grip", size = { 0.17, 0.42, 0.24 }, pos = { 0, -0.4, 0.5 }, role = "dark", rxDeg = 17 },
-            { n = "Strip", size = { 0.09, 0.05, 1.6 }, pos = { 0, 0.14, -0.5 }, role = "accent" },
-            { n = "Mag", size = { 0.16, 0.42, 0.32 }, pos = { 0, -0.38, -0.05 }, role = "glowDim", special = "mag" },
-            { n = "Bolt", size = { 0.36, 0.1, 0.16 }, pos = { 0.2, 0.13, 0.2 }, role = "dark", special = "bolt" },
-            { n = "Muzzle", size = { 0.16, 0.16, 0.16 }, pos = { 0, 0.06, -3.22 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.5 }, pos = { 0, 0.06, -3.18 }, role = "glow", special = "fx" },
-        },
-    },
-    pistol = {
-        body = { size = { 0.22, 0.32, 0.8 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 0.55, 0.12 }, pos = { 0, 0.06, -0.62 }, role = "dark", ryDeg = 90 },
-            { n = "Grip", size = { 0.2, 0.56, 0.26 }, pos = { 0, -0.42, 0.28 }, role = "body", rxDeg = 16 },
-            { n = "Strip", size = { 0.08, 0.04, 0.5 }, pos = { 0, 0.16, -0.1 }, role = "accent" },
-            { n = "Cylinder", shape = "cyl", size = { 0.32, 0.3 }, pos = { 0, -0.03, -0.05 }, role = "glowDim", special = "mag", ryDeg = 90 },
-            { n = "Muzzle", size = { 0.14, 0.14, 0.14 }, pos = { 0, 0.06, -0.95 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.42 }, pos = { 0, 0.06, -1.0 }, role = "glow", special = "fx" },
-        },
-    },
-    energy = {
-        body = { size = { 0.3, 0.38, 1.9 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 1.25, 0.22 }, pos = { 0, 0.04, -1.55 }, role = "dark", ryDeg = 90 },
-            { n = "Stock", size = { 0.24, 0.32, 0.9 }, pos = { 0, -0.04, 1.35 }, role = "body" },
-            { n = "Grip", size = { 0.18, 0.42, 0.24 }, pos = { 0, -0.38, 0.5 }, role = "dark", rxDeg = 17 },
-            { n = "Strip", size = { 0.1, 0.06, 1.2 }, pos = { 0, 0.17, -0.4 }, role = "accent" },
-            { n = "Tank", shape = "cyl", size = { 1.0, 0.3 }, pos = { 0, 0.34, 0.35 }, role = "glowDim", special = "mag" },
-            { n = "Core", shape = "ball", size = { 0.26 }, pos = { 0, 0.05, -0.95 }, role = "glow", special = "core" },
-            { n = "Muzzle", size = { 0.18, 0.18, 0.18 }, pos = { 0, 0.04, -2.25 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.55 }, pos = { 0, 0.04, -2.32 }, role = "glow", special = "fx" },
-        },
-    },
-    launcher = {
-        body = { size = { 0.36, 0.42, 2.2 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 1.2, 0.42 }, pos = { 0, 0.03, -1.7 }, role = "dark", ryDeg = 90 },
-            { n = "Stock", size = { 0.26, 0.34, 0.8 }, pos = { 0, -0.03, 1.45 }, role = "body" },
-            { n = "Grip", size = { 0.2, 0.46, 0.26 }, pos = { 0, -0.4, 0.45 }, role = "dark", rxDeg = 17 },
-            { n = "Strip", size = { 0.12, 0.06, 1.5 }, pos = { 0, 0.21, -0.3 }, role = "accent" },
-            { n = "Breech", size = { 0.34, 0.18, 0.34 }, pos = { 0.05, 0.02, 0.15 }, role = "glowDim", special = "bolt" },
-            { n = "Muzzle", size = { 0.3, 0.3, 0.3 }, pos = { 0, 0.03, -2.36 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.72 }, pos = { 0, 0.03, -2.44 }, role = "glow", special = "fx" },
-        },
-    },
-    minigun = {
-        body = { size = { 0.42, 0.44, 1.8 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrels", shape = "cyl", size = { 1.7, 0.4 }, pos = { 0, 0, -1.75 }, role = "dark", ryDeg = 90, special = "spin" },
-            { n = "Stock", size = { 0.28, 0.36, 0.9 }, pos = { 0, -0.02, 1.35 }, role = "body" },
-            { n = "Grip", size = { 0.2, 0.44, 0.26 }, pos = { 0, -0.38, 0.55 }, role = "dark", rxDeg = 14 },
-            { n = "Strip", size = { 0.14, 0.06, 1.2 }, pos = { 0, 0.22, -0.3 }, role = "accent" },
-            { n = "Drum", shape = "cyl", size = { 0.6, 0.64 }, pos = { 0, -0.48, 0.2 }, role = "glowDim", special = "mag", ryDeg = 90 },
-            { n = "Muzzle", size = { 0.24, 0.24, 0.24 }, pos = { 0, 0, -2.66 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.8 }, pos = { 0, 0, -2.74 }, role = "glow", special = "fx" },
-        },
-    },
-    bow = {
-        body = { size = { 0.18, 0.26, 1.8 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Limbs", size = { 0.12, 1.5, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" },
-            { n = "String", size = { 0.03, 1.3, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" },
-            { n = "Stock", size = { 0.18, 0.26, 1.0 }, pos = { 0, -0.03, 1.35 }, role = "body" },
-            { n = "Strip", size = { 0.09, 0.05, 1.3 }, pos = { 0, 0.14, -0.6 }, role = "accent" },
-            { n = "Bolt", size = { 0.08, 0.08, 1.3 }, pos = { 0, 0.16, -1.45 }, role = "glowDim", special = "mag" },
-            { n = "Muzzle", size = { 0.14, 0.14, 0.14 }, pos = { 0, 0.16, -2.2 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.4 }, pos = { 0, 0.16, -2.25 }, role = "glow", special = "fx" },
-        },
-    },
-    dual = {
-        dual = true,
-        body = { size = { 0.22, 0.32, 0.8 }, pos = { 0, 0, 0 } },
-        parts = {
-            { n = "Barrel", shape = "cyl", size = { 0.55, 0.12 }, pos = { 0, 0.06, -0.62 }, role = "dark", ryDeg = 90 },
-            { n = "Grip", size = { 0.2, 0.56, 0.26 }, pos = { 0, -0.42, 0.28 }, role = "body", rxDeg = 16 },
-            { n = "Strip", size = { 0.08, 0.04, 0.5 }, pos = { 0, 0.16, -0.1 }, role = "accent" },
-            { n = "Mag", size = { 0.15, 0.52, 0.24 }, pos = { 0, -0.5, 0.22 }, role = "glowDim", special = "mag" },
-            { n = "Muzzle", size = { 0.14, 0.14, 0.14 }, pos = { 0, 0.06, -0.95 }, role = "glow", special = "muzzle" },
-            { n = "Fx", shape = "ball", size = { 0.42 }, pos = { 0, 0.06, -1.0 }, role = "glow", special = "fx" },
-        },
-    },
-}
-
+-- 총 28종의 3D 파츠 모델은 Shared.WeaponModels 공용 빌더가 만든다 (상점 ViewportFrame 미리보기와 같은 모델)
 local VIEW_BY_ID = {
     ar = "rifle", carbine = "rifle", burst = "rifle", dmr = "rifle", sonic = "rifle",
     smg = "smg", arc = "smg",
@@ -550,7 +428,29 @@ local VM = {
     nextShotAt = 0,
     burstLeft = 0,
     burstNextAt = 0,
+    swapT = 0,
+    muzzles = {},
+    lastShotAt = -10,
 }
+
+-- v7.52 무빙 쾌감 · 카메라 연출 상태 (반동 · 펀치 · 착지 스프링 · 슬라이드 낮춤/기울임 · 스웨이)
+local camState = {
+    recoilPitch = 0, recoilYaw = 0, recoilRoll = 0,
+    punch = 0, fovKick = 0,
+    landingDip = 0, landingVel = 0,
+    slideT = 0, slideSide = 1,
+    sprintT = 0, swayX = 0, swayY = 0,
+    prevLook = nil, wasAirborne = false, lastVelY = 0,
+    crossGap = 7,
+    baseFov = GameConfig.CAMERA.BASE_FOV,
+}
+local settingsShake = 1
+local passes = {}
+local pendingDead = false
+local comboCount = 0
+local comboUntil = 0
+local comboPop = 0
+local hitFlash = 0
 
 local function buildViewModel(def)
     local cameraNow = Workspace.CurrentCamera
@@ -560,82 +460,23 @@ local function buildViewModel(def)
     VM.folder = Instance.new("Folder")
     VM.folder.Name = "SFViewModel"
     VM.folder.Parent = cameraNow
-    VM.list = {}
     VM.specials = {}
     VM.weaponId = def.id
     VM.motion = def.reloadMotion
     VM.burstLeft = 0
-
-    local bodyCol = Color3.new(def.color.R * 0.22 + 0.04, def.color.G * 0.22 + 0.05, def.color.B * 0.22 + 0.06)
-    local darkCol = Color3.fromRGB(24, 28, 36)
-    local shapeName = VIEW_BY_ID[def.id] or "rifle"
-    local shape = VIEW_SHAPES[shapeName]
-
-    local function styleFor(role)
-        if role == "body" then return bodyCol, Enum.Material.SmoothPlastic end
-        if role == "dark" then return darkCol, Enum.Material.Metal end
-        if role == "accent" then return def.color, Enum.Material.Neon end
-        if role == "glowDim" then return def.color:Lerp(Color3.new(0.08, 0.09, 0.11), 0.45), Enum.Material.SmoothPlastic end
-        return def.glow, Enum.Material.Neon
-    end
-
-    local function addPart(spec, group, xOff)
-        local p = Instance.new("Part")
-        p.Name = group and (group .. "_" .. spec.n) or spec.n
-        p.Anchored = true
-        p.CanCollide = false
-        p.CanQuery = false
-        p.CanTouch = false
-        p.CastShadow = false
-        p.Massless = true
-        local sz = spec.size
-        local shapeType = spec.shape or "box"
-        local baseSize
-        if shapeType == "cyl" then
-            p.Shape = Enum.Shape.Cylinder
-            baseSize = Vector3.new(sz[1], sz[2], sz[2])
-        elseif shapeType == "ball" then
-            p.Shape = Enum.Shape.Ball
-            baseSize = Vector3.new(sz[1], sz[1], sz[1])
-        else
-            baseSize = Vector3.new(sz[1], sz[2], sz[3])
-        end
-        p.Size = baseSize
-        local col, mat = styleFor(spec.role or "body")
-        p.Color = col
-        p.Material = mat
-        local pos = spec.pos
-        local base = CFrame.new(pos[1] + (xOff or 0), pos[2], pos[3])
-            * CFrame.Angles(math.rad(spec.rxDeg or 0), math.rad(spec.ryDeg or 0), math.rad(spec.rzDeg or 0))
-        p.CFrame = base
-        p.Parent = VM.folder
-        local entry = { part = p, name = spec.n, group = group, special = spec.special, base = base, baseSize = baseSize }
-        VM.list[#VM.list + 1] = entry
-        if spec.special then
-            if not VM.specials[spec.special] then
-                VM.specials[spec.special] = {}
-            end
-            local list = VM.specials[spec.special]
-            list[#list + 1] = entry
+    VM.muzzles = {}
+    -- 공용 빌더(WeaponModels)로 28종 모델을 조립 — 상점 미리보기와 완전히 같은 파츠
+    VM.list = WeaponModels.build(def, VM.folder, { preview = false })
+    for i = 1, #VM.list do
+        local e = VM.list[i]
+        if e.special then
+            if not VM.specials[e.special] then VM.specials[e.special] = {} end
+            local list = VM.specials[e.special]
+            list[#list + 1] = e
+            if e.special == "muzzle" then VM.muzzles[#VM.muzzles + 1] = e end
         end
     end
-
-    if shape.dual then
-        -- 쌍권총(트윈 탤론): 왼손(L)·오른손(R) 두 벌
-        addPart({ n = "Body", size = shape.body.size, pos = shape.body.pos, role = "body" }, "R", 0.36)
-        for _, spec in ipairs(shape.parts) do
-            addPart(spec, "R", 0.36)
-        end
-        addPart({ n = "Body", size = shape.body.size, pos = shape.body.pos, role = "body" }, "L", -0.36)
-        for _, spec in ipairs(shape.parts) do
-            addPart(spec, "L", -0.36)
-        end
-    else
-        addPart({ n = "Body", size = shape.body.size, pos = shape.body.pos, role = "body" })
-        for _, spec in ipairs(shape.parts) do
-            addPart(spec)
-        end
-    end
+    VM.swapT = 1 -- 무기 교체 스프링 (아래에서 가볍게 올라오는 스왑 손맛)
 end
 
 -- 재장전 모션 타임라인 계산 (원본 kf 보간 · rbDef 키프레임에서 뽑은 최대 진폭 사용)
@@ -770,11 +611,20 @@ local function onRender(dt)
     local cameraNow = Workspace.CurrentCamera
     if not cameraNow then return end
 
-    -- 1인칭: 내 캐릭터 파트·액세서리를 화면에서 숨긴다 (뷰모델이 몸에 파묻히지 않게)
+    local character = localCharacter
+    local head = character and character:FindFirstChild("Head")
+    local headPos = head and head.Position or cameraNow.CFrame.Position
+
+    -- 1인칭 / 3인칭 판정 — 로블록스 기본 Classic 카메라의 줌 거리(0.5 ~ 28 studs)로 결정한다.
+    --   · 가까이 당기면(<= FIRST_PERSON_DIST): 1인칭 → 캐릭터 파츠 숨김 + 뷰모델 표시
+    --   · 밀면: 3인칭 → 뷰모델 숨김 + 캐릭터(의상 73벌) 표시
+    local zoomDist = (cameraNow.CFrame.Position - headPos).Magnitude
+    local firstPerson = zoomDist <= GameConfig.CAMERA.FIRST_PERSON_DIST
+    local targetTr = firstPerson and 1 or 0
     for i = 1, #localParts do
         local p = localParts[i]
         if p:IsA("BasePart") then
-            p.LocalTransparencyModifier = 1
+            p.LocalTransparencyModifier = targetTr
         end
     end
 
@@ -782,33 +632,97 @@ local function onRender(dt)
     if vm.folder and vm.folder.Parent ~= cameraNow then
         vm.folder.Parent = cameraNow
     end
-    if not vm.folder then
-        return
-    end
 
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     local alive = localHumanoid ~= nil and localHumanoid.Health > 0
-    local wantAds = aiming and alive and def ~= nil
+    local sliding = player:GetAttribute(ATTRS.Sliding) == true
+    local S_CFG = GameConfig.SLIDE
+    local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding
 
-    -- 조준(우클릭): 확대 + 총을 화면 가운데로
-    vm.adsT = math.clamp(vm.adsT + (wantAds and 1 or -1) * 9 * dt, 0, 1)
+    -- 조준(ADS): 1인칭에서만 확대 + 총을 화면 가운데로
+    vm.adsT = math.clamp(vm.adsT + (wantAds and 1 or -1) * 10 * dt, 0, 1)
     local zoomFov = (def and def.zoom) and 42 or 58
-    cameraNow.FieldOfView = 70 + ((wantAds and zoomFov or 70) - 70) * vm.adsT
 
-    if not alive then
-        for _, e in ipairs(vm.list) do
-            e.part.Transparency = 1
-        end
+    -- 슬라이드 진행도(0~1) — 카메라 낮춤 + 측면 기울기(Roll Tilt) + 동적 FOV 킥(+9°)
+    if sliding then
+        camState.slideT = math.min(1, camState.slideT + dt * 10)
+    else
+        camState.slideT = math.max(0, camState.slideT - dt * 5.5)
+    end
+    local slideK = camState.slideT
+    local slideRoll = S_CFG.CAMERA_TILT * slideK * (camState.slideSide or 1) * 2.2
+
+    -- 달리기 판정: 1인칭 · 이동 중 · ADS 아님 · 지면 · 슬라이드 아님 → FOV +3.5 · 총 기울임
+    local moving = localHumanoid and math.clamp(localHumanoid.MoveDirection.Magnitude, 0, 1) or 0
+    local grounded = (localHumanoid == nil) or (localHumanoid.FloorMaterial ~= Enum.Material.Air)
+    local sprinting = moving > 0.4 and not wantAds and firstPerson and grounded and not sliding
+    camState.sprintT = math.clamp(camState.sprintT + (sprinting and 1 or -1) * dt * 6, 0, 1)
+
+    -- 카메라 반동 감쇠 · FOV 킥 감쇠 · 히트스톱 펀치 감쇠 · 착지 스프링 복귀
+    local nowT = os.clock()
+    camState.recoilPitch += (0 - camState.recoilPitch) * math.min(1, dt * 9)
+    camState.recoilYaw += (0 - camState.recoilYaw) * math.min(1, dt * 9)
+    camState.recoilRoll += (0 - camState.recoilRoll) * math.min(1, dt * 9)
+    camState.fovKick += (0 - camState.fovKick) * math.min(1, dt * 7.5)
+    camState.punch = math.max(0, camState.punch - dt * 7.5)
+    camState.landingVel += (-camState.landingDip * 95 - camState.landingVel * 13) * dt
+    camState.landingDip += camState.landingVel * dt
+    if math.abs(camState.landingDip) < 0.001 and math.abs(camState.landingVel) < 0.01 then
+        camState.landingDip = 0
+        camState.landingVel = 0
+    end
+
+    -- 시야각: 기본 70 + ADS 줌 + 달리기 3.5° + 슬라이드 킥 9° + 사격/처치 FOV 킥
+    local adsFov = (wantAds and zoomFov or camState.baseFov)
+    local fov = camState.baseFov + (adsFov - camState.baseFov) * vm.adsT
+    fov += camState.sprintT * 3.5 + slideK * S_CFG.FOV_KICK + camState.fovKick
+    cameraNow.FieldOfView = fov
+
+    if alive then
+        -- 기본 카메라 CFrame 뒤에 델타를 곱한다 (반동 · 히트스톱 펀치 · 슬라이드 낮춤/기울임 · 착지 스프링)
+        local punchK = camState.punch
+        local camDip = -S_CFG.CAMERA_DIP * slideK + camState.landingDip
+        cameraNow.CFrame = cameraNow.CFrame
+            * CFrame.new((math.random() - 0.5) * punchK * 0.05, camDip + (math.random() - 0.5) * punchK * 0.04, -punchK * 0.18)
+            * CFrame.Angles(camState.recoilPitch + punchK * 0.028, camState.recoilYaw, camState.recoilRoll + slideRoll + punchK * 0.03 * (math.random() - 0.5))
+    end
+
+    if not vm.folder then return end
+    -- 사망 · 3인칭 · 부활 대기 중에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
+    if not alive or not firstPerson or pendingDead then
+        for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
+        VFX.updateFlameJet(false, nil, nil, nil, dt)
         return
     end
 
-    local nowT = os.clock()
+    -- ── 뷰모델: 스프링 스웨이 · 걷기 밥빙 · ADS · 달리기 기울기 · 스왑 스프링 · 반동 ─────────
     vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8))
     vm.kickSide = vm.kickSide * math.max(0, 1 - dt * 12)
-    local moving = localHumanoid and math.clamp(localHumanoid.MoveDirection.Magnitude, 0, 1) or 0
-    vm.bobT += dt * (3 + moving * 9)
-    local bobX = math.sin(vm.bobT) * 0.04 * moving
-    local bobY = math.abs(math.cos(vm.bobT)) * 0.03 * moving
+    vm.bobT += dt * (3 + moving * 9 + camState.sprintT * 4)
+    local adsDamp = 1 - vm.adsT * 0.7
+    local bobX = math.sin(vm.bobT) * 0.04 * moving * adsDamp
+    local bobY = math.abs(math.cos(vm.bobT)) * 0.03 * moving * adsDamp
+
+    -- 카메라 회전 속도 → 총이 살짝 뒤처지는 스프링 스웨이
+    local lookNow = cameraNow.CFrame.LookVector
+    local swayTX, swayTY = 0, 0
+    if camState.prevLook then
+        local dYaw = math.atan2(camState.prevLook:Cross(lookNow).Y, camState.prevLook:Dot(lookNow))
+        local dPitch = lookNow.Y - camState.prevLook.Y
+        swayTX = math.clamp(-dYaw * 7, -0.09, 0.09)
+        swayTY = math.clamp(dPitch * 5, -0.06, 0.06)
+    end
+    camState.prevLook = lookNow
+    local swayLerp = math.min(1, dt * 12)
+    camState.swayX += (swayTX - camState.swayX) * swayLerp
+    camState.swayY += (swayTY - camState.swayY) * swayLerp
+
+    -- 무기 교체 스프링 — 새 총이 아래에서 가볍게 올라온다
+    vm.swapT = math.max(0, (vm.swapT or 0) - dt * 5.5)
+    local swapK = vm.swapT or 0
+    local swapDrop = swapK * swapK * 0.95
+    local swapPitch = swapK * 0.6
+
     local kick = vm.kick
     local recoilZ = math.min(0.8, kick * 0.35)
     local recoilPitch = -kick * 0.10
@@ -826,9 +740,12 @@ local function onRender(dt)
     end
 
     local rigBase = vm.baseOffset:Lerp(vm.adsOffset, vm.adsT)
+        * CFrame.new(-camState.swayX * 0.9, -camState.swayY * 0.7 - swapDrop, 0)
+    local sprintTilt = camState.sprintT * -0.16 * (1 - vm.adsT)
     local gunCF = cameraNow.CFrame * rigBase
-        * CFrame.new(bobX + r.px, -bobY + r.py, recoilZ + r.pz)
-        * CFrame.Angles(recoilPitch + r.rx, r.ry, recoilRoll + r.rz)
+        * CFrame.new(bobX + r.px + camState.swayX * 0.3, -bobY + r.py, recoilZ + r.pz + swapK * 0.45)
+        * CFrame.Angles(recoilPitch + r.rx + swapPitch - camState.swayY * 1.2, r.ry + camState.swayX * 1.6,
+            recoilRoll + r.rz + sprintTilt + slideK * 0.05)
 
     local flashOn = nowT < vm.flashUntil
     local fxOp = r.fxOp or 0
@@ -868,6 +785,17 @@ local function onRender(dt)
         end
         e.part.CFrame = gunCF * e.base * extra
         e.part.Transparency = tr
+    end
+
+    -- 화염방사기(flame · acid): 연속 화염 제트 — 발사 중이면 은은한 주황 광원 + 연속 화염,
+    -- 멈추면 부드럽게 fade out. 매 발사마다 깜빡이는 화면 플래시·총구 점멸 없음.
+    local isFlameWeapon = def ~= nil and (Weapons.hasBurn(def) or Weapons.hasAcidPool(def))
+    if isFlameWeapon and vm.muzzles and #vm.muzzles > 0 then
+        local mz = vm.muzzles[1].part
+        local firing = input.fire and alive and (player:GetAttribute(ATTRS.Reloading) ~= true) and (nowT - (VM.lastShotAt or -10) < 0.28)
+        VFX.updateFlameJet(firing, mz.Position, cameraNow.CFrame.LookVector, def.glow or def.color, dt, def.id == "flame" and 1.0 or 0.85)
+    else
+        VFX.updateFlameJet(false, nil, nil, nil, dt)
     end
 end
 
@@ -1051,7 +979,7 @@ local function onWeaponChanged()
     VM.nextShotAt = 0
     VM.burstLeft = 0
     VM.kick = 0
-    buildViewModel(def)
+    buildViewModel(def) -- 내부에서 VM.swapT = 1 (교체 스프링)
     updateAmmoHud()
     updateDrawerHighlight()
 end
@@ -1093,11 +1021,34 @@ local function sendShot(def)
     if not cameraNow then return end
     local dir = cameraNow.CFrame.LookVector
     remotes[Remotes.Fire]:FireServer({ dx = dir.X, dy = dir.Y, dz = dir.Z })
-    -- 로컬 연출: 반동 · 총구 화염 · 조준선 벌어짐 (서버 응답을 기다리지 않는다)
-    VM.kick = math.min(1.6, VM.kick + (def.recoil or 0.01) * 26 + 0.12)
-    VM.kickSide = (math.random() - 0.5) * 2
-    VM.flashUntil = os.clock() + 0.055
-    VM.flashScale = def.id == "shotgun" and 1.7 or (def.id == "sniper" and 1.3 or 1.0)
+    VM.lastShotAt = os.clock()
+
+    local isFlame = Weapons.hasBurn(def) or Weapons.hasAcidPool(def)
+    if not isFlame then
+        -- 일반 무기: 로컬 반동 · 총구 화염(최소 간격 0.09초 쿨다운 + 부드러운 감쇠) · 탄피 · 카메라 반동
+        local rec = (def.recoil or 0.01)
+        VM.kick = math.min(1.6, VM.kick + rec * 26 + 0.12)
+        VM.kickSide = (math.random() - 0.5) * 2
+        VM.flashUntil = os.clock() + 0.05
+        VM.flashScale = def.id == "shotgun" and 1.7 or (def.id == "sniper" and 1.3 or 1.0)
+        local shake = settingsShake
+        camState.recoilPitch = math.clamp(camState.recoilPitch - rec * 1.35 * shake, -0.06, 0.02)
+        camState.recoilYaw = math.clamp(camState.recoilYaw + (math.random() - 0.5) * rec * 0.9 * shake, -0.035, 0.035)
+        camState.recoilRoll = math.clamp(camState.recoilRoll + (math.random() - 0.5) * rec * 0.5 * shake, -0.02, 0.02)
+        camState.fovKick = math.min(5, camState.fovKick + rec * 22)
+        local mz = (VM.muzzles and #VM.muzzles > 0) and VM.muzzles[#VM.muzzles].part or nil
+        if mz then
+            -- 초고연사 무기(미니건·소버린 등)도 0.09초 최소 간격 + 감쇠광 → 눈이 아픈 깜빡임 없음
+            VFX.muzzleFlash(mz.Position, def.color, def.glow, def.id == "shotgun" and 1.5 or 1.0, "mz_" .. def.id, 0.09)
+        end
+        if VFX.canFlash("shell_" .. def.id, 0.085) then
+            VFX.shellEject(cameraNow.CFrame, def.color)
+        end
+    else
+        -- 화염방사기 · 애시드 스프레이어: 화면 플래시 없음 · 아주 약한 반동 (연속 화염 제트는 onRender 가 처리)
+        VM.kick = math.min(0.5, VM.kick + 0.035)
+        camState.recoilPitch = math.clamp(camState.recoilPitch - 0.0012, -0.03, 0.01)
+    end
 end
 
 local function pressFire()
@@ -1265,6 +1216,24 @@ remotes[Remotes.HitConfirm].OnClientEvent:Connect(function(info)
     else
         hitmarkColor = Color3.fromRGB(255, 255, 255)
     end
+    -- 떠오르는 데미지 숫자 (서버가 준 위치 · 크리티컬/처치 강조)
+    if info.pos then
+        VFX.damageNumber(info.pos, info.amount, info.head == true, info.killed == true and info.kind ~= "target", info.kind)
+    end
+    -- 히트스톱 느낌의 찰나 카메라 펀치 + FOV 킥 + 화면 플래시
+    camState.punch = math.clamp(camState.punch + (info.killed and 0.9 or (info.head and 0.5 or 0.22)), 0, 1.4)
+    camState.fovKick = math.min(8, camState.fovKick + (info.killed and 2.2 or 0.6))
+    hitFlash = math.clamp(hitFlash + (info.killed and 0.85 or (info.head and 0.35 or 0.12)), 0, 1)
+    -- 콤보 배지 (3초 안 처치 누적)
+    if info.killed then
+        if now < comboUntil then comboCount += 1 else comboCount = 1 end
+        comboUntil = now + 3.0
+        comboPop = 1
+        if comboCount >= 2 then
+            addKillFeed(string.format("처치 · %s  (×%d 콤보)", tostring(info.name or info.victimName or "TARGET"), comboCount),
+                comboCount >= 5 and Color3.fromRGB(255, 207, 92) or Color3.fromRGB(255, 222, 200))
+        end
+    end
     if info.kind == "player" and info.killed then
         setToast("처치! " .. tostring(info.victimName or ""), "good")
     end
@@ -1331,8 +1300,11 @@ local function onLocalCharacter(character)
             input.fire = false
         end)
     end
-    deathOverlay.Visible = false
-    player.CameraMode = Enum.CameraMode.LockFirstPerson
+    deathOverlay.Visible = pendingDead
+    -- 로블록스 기본 Classic 카메라 + 줌 0.5~28 studs (당기면 1인칭 · 밀면 3인칭)
+    player.CameraMode = Enum.CameraMode.Classic
+    player.CameraMinZoomDistance = GameConfig.CAMERA.MIN_ZOOM
+    player.CameraMaxZoomDistance = GameConfig.CAMERA.MAX_ZOOM
 end
 
 player.CharacterAdded:Connect(onLocalCharacter)
@@ -1341,7 +1313,46 @@ if player.Character then
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
---  입력 — PC
+--  슬라이드 / 대시 — C · LeftControl · 모바일 '슬라이드' 버튼
+--   · 시작: 시작 순간 확 튀어나가는 버스트 + 감속 곡선 (서버가 WalkSpeed 곡선 담당) + FOV 킥 + 카메라 낮춤/기울임 + 먼지 트레일
+--   · 슬라이드 중 재입력(더블 탭): 즉시 끊고 일어서며 원하는 방향으로 꺾어 가속 (슬라이드 캔슬)
+--   · 슬라이드 중 로블록스 기본 점프: 수평 추진력을 살려 앞으로 확 뻗는 슬라이드 점프 (서버 Humanoid.Jumping 감지)
+-- ────────────────────────────────────────────────────────────────────────────
+local function requestSlide()
+    if localHumanoid == nil or localHumanoid.Health <= 0 or pendingDead then return end
+    local sliding = player:GetAttribute(ATTRS.Sliding) == true
+    local readyAt = player:GetAttribute(ATTRS.SlideReady)
+    local nowSrv = Workspace:GetServerTimeNow()
+    if not sliding and readyAt and nowSrv < readyAt - 0.08 then
+        setToast(string.format("슬라이드 재사용까지 %.1f초", math.max(0, readyAt - nowSrv)), "info")
+        return
+    end
+    local root = localCharacter and localCharacter:FindFirstChild("HumanoidRootPart")
+    local rpos = root and root.Position or Vector3.zero
+    if sliding then
+        -- 슬라이드 캔슬: 즉시 끊고 일어서며 꺾어 가속
+        camState.slideT = 0
+        camState.fovKick = math.min(14, camState.fovKick + 3.5)
+        camState.punch = math.clamp(camState.punch + 0.25, 0, 1.2)
+        camState.landingVel -= 2.4 -- 살짝 튀어 오르는 반동
+        VFX.groundPuff(rpos - Vector3.new(0, 2.8, 0), Color3.fromRGB(150, 225, 255), 1.1)
+    else
+        -- 시작: 좌우 스트레이프 방향에 맞춘 카메라 Roll Tilt + FOV 킥 + 먼지/불꽃 트레일
+        local cameraNow = Workspace.CurrentCamera
+        local mv = localHumanoid.MoveDirection
+        local right = cameraNow and cameraNow.CFrame.RightVector or Vector3.new(1, 0, 0)
+        camState.slideSide = (mv:Dot(right) >= 0) and 1 or -1
+        camState.fovKick = math.min(15, camState.fovKick + GameConfig.SLIDE.FOV_KICK)
+        camState.punch = math.clamp(camState.punch + 0.3, 0, 1.2)
+        if localCharacter then
+            VFX.slideDust(localCharacter, Color3.fromRGB(120, 220, 255), GameConfig.SLIDE.DURATION + 0.15)
+        end
+    end
+    remotes[Remotes.Slide]:FireServer()
+end
+
+-- ────────────────────────────────────────────────────────────────────────────
+--  입력 — PC (이동 WASD · 점프 Space · 카메라 마우스/휠 줌은 로블록스 기본 조작 그대로)
 -- ────────────────────────────────────────────────────────────────────────────
 UserInputService.InputBegan:Connect(function(inp, processed)
     if processed then return end
@@ -1351,8 +1362,10 @@ UserInputService.InputBegan:Connect(function(inp, processed)
         aiming = true
     elseif inp.KeyCode == Enum.KeyCode.R then
         requestReload()
-    elseif inp.KeyCode == Enum.KeyCode.Q then
-        quickSwap()
+    elseif inp.KeyCode == Enum.KeyCode.C or inp.KeyCode == Enum.KeyCode.LeftControl then
+        requestSlide() -- 슬라이드 / 대시 (재입력 = 슬라이드 캔슬)
+    elseif inp.KeyCode == Enum.KeyCode.X then
+        quickSwap() -- 마지막 무기와 빠른 교체 (Q/E 는 로블록스 기본 카메라 회전에 양보)
     elseif inp.KeyCode == Enum.KeyCode.One then
         cycleWeapon(-1)
     elseif inp.KeyCode == Enum.KeyCode.Two then
@@ -1382,7 +1395,7 @@ end)
 -- 공통 버튼
 weaponBtn.Activated:Connect(toggleDrawer)
 
--- 터치 버튼
+-- 터치 버튼 (FPS 전용 5개 — 이동/점프 UI 없음 · 로블록스 기본 조이스틱/점프/핀치 줌 그대로)
 if touchMode then
     local fb = touchButtons.fire
     fb.InputBegan:Connect(function(inp)
@@ -1395,14 +1408,21 @@ if touchMode then
             releaseFire()
         end
     end)
-    touchButtons.jump.Activated:Connect(function()
-        if localHumanoid and localHumanoid.Health > 0 then
-            localHumanoid:Jump()
+    -- 조준(ADS): 누르고 있는 동안 확대
+    local ab = touchButtons.ads
+    ab.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            aiming = true
         end
     end)
+    ab.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            aiming = false
+        end
+    end)
+    touchButtons.slide.Activated:Connect(requestSlide)
     touchButtons.reload.Activated:Connect(requestReload)
-    touchButtons.prev.Activated:Connect(function() cycleWeapon(-1) end)
-    touchButtons.next.Activated:Connect(function() cycleWeapon(1) end)
+    touchButtons.swap.Activated:Connect(function() cycleWeapon(1) end)
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -1436,7 +1456,7 @@ RunService.Heartbeat:Connect(function(dt)
     damageOverlay.BackgroundTransparency = 1 - math.clamp(damageFlash, 0, 1) * 0.45
 
     -- 조준선 벌어짐 (반동 + 재장전 중)
-    local gap = 7 + VM.kick * 12 + (player:GetAttribute(ATTRS.Reloading) == true and 12 or 0) - VM.adsT * 4
+    local gap = camState.crossGap
     for i = 1, #crossBars do
         local b = crossBars[i]
         b.frame.Position = UDim2.new(0.5, b.dir.X * gap, 0.5, b.dir.Y * gap)
@@ -1466,6 +1486,83 @@ RunService.Heartbeat:Connect(function(dt)
         refreshDummyLabels()
     end
 
+    -- ── 무빙 손맛 보조 (v7.52): 공중 방향 제어 · 착지 충격 스프링 · 다이나믹 크로스헤어 · VFX 정리 ──
+    if localCharacter and localHumanoid and localHumanoid.Health > 0 then
+        local root = localCharacter:FindFirstChild("HumanoidRootPart")
+        if root then
+            local vel = root.AssemblyLinearVelocity
+            local airborne = localHumanoid.FloorMaterial == Enum.Material.Air
+            if airborne then
+                -- 공중에서 약간의 방향 제어(air steering) — 답답하지 않게
+                local md = localHumanoid.MoveDirection
+                if md.Magnitude > 0.05 then
+                    local hvel = Vector3.new(vel.X, 0, vel.Z)
+                    local acc = Vector3.new(md.X, 0, md.Z).Unit * GameConfig.SLIDE.AIR_ACCEL * dt
+                    local maxSpd = GameConfig.PLAYER.WALK_SPEED * S * GameConfig.SLIDE.AIR_MAX_FACTOR
+                    local nv = hvel + acc
+                    if nv.Magnitude > maxSpd then nv = nv.Unit * maxSpd end
+                    root.AssemblyLinearVelocity = Vector3.new(nv.X, vel.Y, nv.Z)
+                end
+            elseif camState.wasAirborne then
+                -- 착지 순간: 낙하 속도에 비례한 짧은 카메라 딥(탄성 스프링 복귀) + 발밑 먼지 퍼프
+                local fall = math.clamp(-(camState.lastVelY or 0) / (60 * S), 0.15, 2.0)
+                camState.landingVel -= 5.4 * fall
+                camState.fovKick = math.min(12, camState.fovKick + 1.4 * fall)
+                VFX.groundPuff(root.Position - Vector3.new(0, 2.8, 0), Color3.fromRGB(160, 200, 230), 0.8 + fall * 0.5)
+            end
+            camState.wasAirborne = airborne
+            camState.lastVelY = vel.Y
+        end
+    end
+
+    -- 다이나믹 크로스헤어: 사격·슬라이드·점프 시 벌어지고 멈추면 쫀득하게 조여든다
+    local crossTarget = 6 + VM.kick * 15 + camState.sprintT * 4 + camState.slideT * 4
+        + (player:GetAttribute(ATTRS.Reloading) == true and 12 or 0) + ((camState.wasAirborne and 6) or 0) - VM.adsT * 4
+    camState.crossGap += (crossTarget - camState.crossGap) * math.min(1, dt * 15)
+
+    -- 화면 플래시 · 콤보 배지 감쇠
+    hitFlash = math.max(0, hitFlash - dt * 5.5)
+    if hitFlash > 0.01 then
+        hitFlashOverlay.BackgroundTransparency = 1 - hitFlash * 0.22
+    else
+        hitFlashOverlay.BackgroundTransparency = 1
+    end
+    if comboCount > 0 and nowT > comboUntil then
+        comboCount = 0
+        comboBadge.Visible = false
+    end
+    if comboPop > 0 then
+        comboPop = math.max(0, comboPop - dt * 4.5)
+        local sc = 1 + comboPop * 0.35
+        comboBadge.Size = UDim2.fromOffset(math.floor(210 * sc), math.floor(52 * sc))
+    end
+    if comboCount >= 2 then
+        comboBadge.Visible = true
+        comboLabel.Text = string.format("×%d  콤보", comboCount)
+    end
+
+    -- 슬라이드 쿨다운 HUD
+    if slideHud then
+        local readyAt = player:GetAttribute(ATTRS.SlideReady)
+        local nowS = Workspace:GetServerTimeNow()
+        if player:GetAttribute(ATTRS.Sliding) == true then
+            slideHud.Text = "슬라이드 중!  (재입력 = 캔슬 · 점프 = 슬라이드 점프)"
+            slideHud.TextColor3 = Color3.fromRGB(120, 235, 255)
+        elseif readyAt and nowS < readyAt then
+            slideHud.Text = string.format("슬라이드 재사용 %.1f초", math.max(0, readyAt - nowS))
+            slideHud.TextColor3 = Color3.fromRGB(170, 195, 215)
+        else
+            slideHud.Text = touchMode and "슬라이드 준비 완료" or "슬라이드 [C / Ctrl] 준비 완료"
+            slideHud.TextColor3 = Color3.fromRGB(120, 255, 170)
+        end
+        if touchButtons.slide then
+            touchButtons.slide.BackgroundColor3 = (player:GetAttribute(ATTRS.Sliding) == true) and Color3.fromRGB(30, 160, 200)
+                or ((readyAt and nowS < readyAt) and Color3.fromRGB(50, 58, 70) or Color3.fromRGB(40, 110, 140))
+        end
+    end
+
+    VFX.update(dt)
+
     -- 연사 처리
     clientFireLoop(dt)
 end)
@@ -1490,7 +1587,10 @@ onZoneChanged(true)
 updateHpHud()
 updateAmmoHud()
 refreshZoneSub()
-player.CameraMode = Enum.CameraMode.LockFirstPerson
+-- 로블록스 기본 Classic 카메라 · 줌 0.5(1인칭)~28(3인칭) studs — 이동/점프/핀치 줌은 기본 조작 그대로
+player.CameraMode = Enum.CameraMode.Classic
+player.CameraMinZoomDistance = GameConfig.CAMERA.MIN_ZOOM
+player.CameraMaxZoomDistance = GameConfig.CAMERA.MAX_ZOOM
 RunService:BindToRenderStep("SF_ViewModel", Enum.RenderPriority.Camera.Value + 1, onRender)
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -1587,6 +1687,163 @@ end
 local rpLeave = makeRpButton("RpLeave", "대기실로", 15, Color3.fromRGB(255, 70, 100))
 local rpAgain = makeRpButton("RpAgain", "다시 하기", 225, Color3.fromRGB(24, 110, 150))
 
+-- ── v7.52 퀄리티 업그레이드 HUD: 히트 플래시 · 콤보 배지 · 슬라이드 쿨다운 · VIP 태그 · PvE 9 R$ 부활 창 ──
+local hitFlashOverlay = Instance.new("Frame")
+hitFlashOverlay.Name = "HitFlashOverlay"
+hitFlashOverlay.Size = UDim2.fromScale(1, 1)
+hitFlashOverlay.BackgroundColor3 = Color3.fromRGB(255, 240, 220)
+hitFlashOverlay.BackgroundTransparency = 1
+hitFlashOverlay.BorderSizePixel = 0
+hitFlashOverlay.ZIndex = 1
+hitFlashOverlay.Parent = screenGui
+
+local comboBadge = Instance.new("Frame")
+comboBadge.Name = "ComboBadge"
+comboBadge.AnchorPoint = Vector2.new(0.5, 0)
+comboBadge.Position = UDim2.new(0.5, 0, 0, 128)
+comboBadge.Size = UDim2.fromOffset(210, 52)
+comboBadge.BackgroundColor3 = Color3.fromRGB(18, 26, 40)
+comboBadge.BackgroundTransparency = 0.18
+comboBadge.BorderSizePixel = 0
+comboBadge.Visible = false
+comboBadge.ZIndex = 7
+comboBadge.Parent = screenGui
+local comboCorner = Instance.new("UICorner")
+comboCorner.CornerRadius = UDim.new(1, 0)
+comboCorner.Parent = comboBadge
+local comboStroke = Instance.new("UIStroke")
+comboStroke.Color = Color3.fromRGB(255, 207, 92)
+comboStroke.Thickness = 2
+comboStroke.Parent = comboBadge
+local comboLabel = makeLabel(comboBadge, "ComboText", "", {
+    size = 26, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center,
+    sz = UDim2.fromScale(1, 1), color = Color3.fromRGB(255, 224, 140), zindex = 8,
+})
+
+local slideHud = makeLabel(screenGui, "SlideHud", "", {
+    size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(360, 22), pos = UDim2.new(0, 18, 1, -94),
+    color = Color3.fromRGB(170, 200, 220),
+})
+
+local vipBadge = Instance.new("Frame")
+vipBadge.Name = "VipBadge"
+vipBadge.Size = UDim2.fromOffset(58, 24)
+vipBadge.Position = UDim2.fromOffset(100, 84)
+vipBadge.BackgroundColor3 = Color3.fromRGB(255, 194, 61)
+vipBadge.BorderSizePixel = 0
+vipBadge.Visible = false
+vipBadge.ZIndex = 3
+vipBadge.Parent = screenGui
+local vipCorner = Instance.new("UICorner")
+vipCorner.CornerRadius = UDim.new(0, 6)
+vipCorner.Parent = vipBadge
+local vipGrad = Instance.new("UIGradient")
+vipGrad.Color = ColorSequence.new(Color3.fromRGB(255, 214, 92), Color3.fromRGB(56, 232, 255))
+vipGrad.Parent = vipBadge
+makeLabel(vipBadge, "VipText", "VIP", {
+    size = 14, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center,
+    sz = UDim2.fromScale(1, 1), color = Color3.fromRGB(20, 18, 6), stroke = 1, zindex = 4,
+})
+
+-- PvE 전용 9 R$ 즉시 부활 창 (서버 ModeState.dead + canRevive 일 때만 표시 — 배틀·공터·사격장에서는 절대 안 뜬다)
+local revivePanel = Instance.new("Frame")
+revivePanel.Name = "RevivePanel"
+revivePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+revivePanel.Position = UDim2.fromScale(0.5, 0.56)
+revivePanel.Size = UDim2.fromOffset(460, 210)
+revivePanel.BackgroundColor3 = Color3.fromRGB(10, 18, 28)
+revivePanel.BackgroundTransparency = 0.06
+revivePanel.BorderSizePixel = 0
+revivePanel.Visible = false
+revivePanel.ZIndex = 30
+revivePanel.Parent = screenGui
+local rvCorner = Instance.new("UICorner")
+rvCorner.CornerRadius = UDim.new(0, 16)
+rvCorner.Parent = revivePanel
+local rvStroke = Instance.new("UIStroke")
+rvStroke.Color = Color3.fromRGB(255, 90, 110)
+rvStroke.Thickness = 2
+rvStroke.Parent = revivePanel
+makeLabel(revivePanel, "ReviveTitle", "쓰러졌습니다", {
+    size = 24, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, sz = UDim2.new(1, -20, 0, 34), pos = UDim2.fromOffset(10, 14), color = Color3.fromRGB(255, 226, 226), zindex = 31,
+})
+local reviveSub = makeLabel(revivePanel, "ReviveSub", "", {
+    size = 13, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center, wrap = true,
+    sz = UDim2.new(1, -40, 0, 36), pos = UDim2.fromOffset(20, 50), color = Color3.fromRGB(180, 208, 228), zindex = 31,
+})
+local reviveBtn = Instance.new("TextButton")
+reviveBtn.Name = "ReviveBtn"
+reviveBtn.Text = "9 R$ 즉시 부활 (체력 100% + 무적)"
+reviveBtn.Font = Enum.Font.GothamBlack
+reviveBtn.TextSize = 18
+reviveBtn.TextColor3 = Color3.fromRGB(255, 245, 235)
+reviveBtn.BackgroundColor3 = Color3.fromRGB(36, 150, 90)
+reviveBtn.BorderSizePixel = 0
+reviveBtn.Size = UDim2.fromOffset(420, 50)
+reviveBtn.Position = UDim2.fromOffset(20, 96)
+reviveBtn.ZIndex = 31
+reviveBtn.Parent = revivePanel
+local rvBtnCorner = Instance.new("UICorner")
+rvBtnCorner.CornerRadius = UDim.new(0, 12)
+rvBtnCorner.Parent = reviveBtn
+local revivePriceLabel = makeLabel(revivePanel, "RevivePrice", "제안가 9 Robux · PvE 전용 (AI 대전 · 서바이벌 · 스토리)", {
+    size = 12, sz = UDim2.new(1, -20, 0, 18), pos = UDim2.fromOffset(10, 148), xAlign = Enum.TextXAlignment.Center, color = Color3.fromRGB(255, 214, 130), zindex = 31,
+})
+local giveUpBtn = Instance.new("TextButton")
+giveUpBtn.Name = "GiveUpBtn"
+giveUpBtn.Text = "포기하고 나가기"
+giveUpBtn.Font = Enum.Font.GothamBold
+giveUpBtn.TextSize = 14
+giveUpBtn.TextColor3 = Color3.fromRGB(230, 200, 205)
+giveUpBtn.BackgroundColor3 = Color3.fromRGB(70, 34, 44)
+giveUpBtn.BorderSizePixel = 0
+giveUpBtn.Size = UDim2.fromOffset(200, 32)
+giveUpBtn.Position = UDim2.new(0.5, -100, 0, 170)
+giveUpBtn.ZIndex = 31
+giveUpBtn.Parent = revivePanel
+local rvGiveCorner = Instance.new("UICorner")
+rvGiveCorner.CornerRadius = UDim.new(0, 8)
+rvGiveCorner.Parent = giveUpBtn
+
+reviveBtn.Activated:Connect(function()
+    if not modeState or modeState.dead ~= true then return end
+    local pid = tonumber(modeState.reviveProductId) or 0
+    if pid <= 0 then
+        -- 출시 전: MarketplaceService 를 부르지 않고 안내만 (오류 없음)
+        setToast(ShopBM.unlinkedText(ShopBM.getProduct(ShopBM.REVIVE_KEY)), "bad")
+        return
+    end
+    local ok = pcall(function()
+        MarketplaceService:PromptProductPurchase(player, pid)
+    end)
+    if not ok then setToast("구매 창을 열지 못했습니다", "bad") end
+end)
+giveUpBtn.Activated:Connect(function()
+    revivePanel.Visible = false
+    remotes[Remotes.LeaveMode]:FireServer("giveup")
+end)
+
+remotes[Remotes.VFX].OnClientEvent:Connect(function(ev)
+    if type(ev) ~= "table" then return end
+    if ev.kind == "slidejump" then
+        camState.fovKick = math.min(16, camState.fovKick + 7)
+        camState.punch = math.clamp(camState.punch + 0.55, 0, 1.4)
+        camState.landingVel += 1.5
+    elseif ev.kind == "slidecancel" then
+        camState.fovKick = math.min(14, camState.fovKick + 3)
+    elseif ev.kind == "revive" then
+        camState.punch = 0.8
+        camState.fovKick = 6
+    end
+    VFX.handle(ev)
+end)
+
+remotes[Remotes.PassSync].OnClientEvent:Connect(function(info)
+    if type(info) ~= "table" then return end
+    passes = type(info.passes) == "table" and info.passes or {}
+    vipBadge.Visible = passes.VIP == true -- 금/시안 VIP 태그
+end)
+
 local function updateProfileChip()
     if not profile then
         profileChip.Text = ""
@@ -1657,6 +1914,7 @@ remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
     if type(snap) ~= "table" then return end
     profile = snap
     isAdmin = snap.isAdmin == true
+    settingsShake = (snap.settings and tonumber(snap.settings.shake)) or 1
     adminBadge.Visible = isAdmin
     updateProfileChip()
     buildDrawer()
@@ -1667,9 +1925,31 @@ remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     if st.active == false then
         modeState = nil
         modeHud.Visible = false
+        pendingDead = false
+        deathOverlay.Visible = false
+        revivePanel.Visible = false
+        comboCount = 0
+        comboBadge.Visible = false
         return
     end
     modeState = st
+    pendingDead = st.dead == true
+    if pendingDead then
+        deathOverlay.Visible = true
+        if st.canRevive == true then
+            revivePanel.Visible = true
+            local price = tonumber(st.revivePrice) or ShopBM.REVIVE_PRICE_ROBUX
+            reviveBtn.Text = string.format("%d R$ 즉시 부활 (체력 100%% + 무적)", price)
+            reviveSub.Text = "PvE 전용 부활 — AI 대전 · 솔로/다인 서바이벌 · 스토리에서만 사용 가능\n(배틀 · 공용/개인 공터 · 사격장에서는 차단)"
+        else
+            revivePanel.Visible = false
+        end
+    else
+        revivePanel.Visible = false
+        if localHumanoid and localHumanoid.Health > 0 then
+            deathOverlay.Visible = false
+        end
+    end
     updateModeHud()
 end)
 
@@ -1682,6 +1962,9 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
     elseif ev.kind == "closed" then
         resultPanel.Visible = false
     elseif ev.kind == "result" then
+        revivePanel.Visible = false
+        pendingDead = false
+        deathOverlay.Visible = false
         rpTitle.Text = tostring(ev.title or "결과")
         local rows = {}
         for _, ln in ipairs(ev.lines or {}) do

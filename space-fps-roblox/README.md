@@ -13,13 +13,84 @@ Space FPS 웹 게임(v7.52, `2550305-sketch/pickle-mario`의 `fps/index.html`)�
 
 ---
 
+## 0. v7.52 로블록스 퀄리티 업그레이드 (이번 패치 요약)
+
+### 1) 조명·대기·후처리 — `LightingService.server.luau`
+- `Lighting.Technology = Enum.Technology.Future` (pcall 안전), `Atmosphere` · `BloomEffect` · `ColorCorrectionEffect` · `SunRaysEffect` · `DepthOfFieldEffect`(약하게) · `Sky`(밤/우주 프리셋만).
+- 프리셋 12종: `lobby` · `training` · `public_lot`(=`private_lot`) · `neon` · `yard` · `core` · `castle` · `desert` · `snow` · `rooftop` · `final_p2` · 스토리 행성 `story_<planetId>`(StoryData 팔레트 기반 동적 생성).
+- 맵/모드 전환 시 `TweenService`(Sine 2초)로 부드럽게 전환. **10-5 최종 보스 2페이즈**는 `setFinalPhase2(player, true)` → `final_p2`(암전 + 붉은 분위기).
+- 여러 명이 서로 다른 곳에 있으면 우선순위: `final_p2` > 스토리 행성 > 전투 아레나 > 연습장/공터 > 대기실 (같으면 최근 변경 우선).
+
+### 2) 타격감·VFX — `VFXController.luau` + `WeaponModels.luau`
+- `WeaponModels.build(def, parent, {preview})` — 총 28종의 블록/네온 파츠 3D 모델을 **뷰모델과 상점 `ViewportFrame` 미리보기가 함께 사용**. `WeaponModels.rarity(def)` = 신화/전설/영웅/희귀/일반.
+- 총구 화염(`PointLight` + 버스트 `ParticleEmitter`, **최소 간격 0.09초 쿨다운 + Tween 감쇠**), 회전하며 튀는 탄피(`Debris` 정리), 예광탄 `Beam`, 도탄 궤적, 피격 스파크/크리티컬 버스트, 폭발 충격파 확장 링 + 연기 + 불꽃.
+- 떠오르는 데미지 숫자(`BillboardGui`, 크리티컬/처치 색·크기 강조), 콤보 배지, 히트 플래시, 킬피드.
+- 카메라 반동 · 달리기/슬라이드 FOV 킥 · 히트스톱 느낌의 찰나 카메라 펀치 · 뷰모델 스프링 스웨이/걷기 밥빙/ADS 줌/달리기 기울기/무기 교체 스프링.
+- **화염방사기·애시드 스프레이어는 무점멸**: 화면 플래시·총구 스트로브 없이 연속 화염 제트 + 은은한 주황 `PointLight`(발사 중에만 켜지고 멈추면 부드럽게 fade). 초고연사 무기도 0.09초 간격으로 제한.
+- 보스 공격 **바닥 경고(텔레그래프)**: `TweenService` 로 채워지는 경고 링/레이저 예고 후 피해 판정. 2페이즈 오라(번개·불꽃 파티클 + 붉은 `PointLight`).
+
+### 3) 실제 물리·특수 무기 5종 + 슬라이드 — `CombatService` · `ModeService` · `FPSController`
+- **도탄(Ricochet)** `disc` — 벽 반사 레이 1~3회 + 최대 3명 베기 + 궤적 VFX
+- **유도(Homing)** `seeker` — 추적 발사체(Neon 파츠 + `Trail` + `PointLight`), 가까운 적 방향으로 rad/s 턴, 폭발
+- **산성 장판(Acid Pool)** `acid` — 일정 시간 바닥 `Neon` 장판 + 0.5초 틱 DoT (0.35초 쿨다운)
+- **화염 지속(Burn DoT)** `flame` — 적 불꽃 파티클 + 0.5초 틱 피해 (3초)
+- **아크 연쇄(Chain Lightning)** `arc` — 9m 내 가까운 적 2명에게 서버 `Beam` 번개 연쇄 피해(×0.55)
+- **슬라이드/대시**: PC `C`/`LeftControl`, 모바일 `슬라이드` 버튼. 시작 순간 버스트(×2.75) → 부드러운 감속(×1.25) 곡선, 카메라 낮춤 + Roll Tilt + FOV 킥(+9°), 먼지/불꽃 트레일, 쿨다운 HUD.
+  - **슬라이드 캔슬**: 슬라이드 중 재입력 → 즉시 끊고 일어서며 짧은 방향 전환 가속(×1.35, 0.22초).
+  - **슬라이드-점프**: 슬라이드 중 **로블록스 기본 점프**(`Humanoid.Jumping` 상태) → 수평 추진력 ×1.45 + 18 (상한 110 studs/s) 포물선 점프.
+  - **곤중 방향 제어**(air steering, 가속 26 studs/s²·최대 걷기×1.18) + **착지 스프링 카메라 딥**(낙하 속도 비례) + 발밑 먼지 퍼프.
+  - **다이나믹 크로스헤어**(사격·슬라이드·점프 시 벌어졌다 조여듦).
+- `slideKills` / `airKills` 미션 카운트가 실제 슬라이드/공중 상태와 정확히 연동됩니다.
+
+### 4) 입체 3D 맵·몬스터·보스 — `MapBuilder` · `ModeService`
+- **대기실**: 네온 트림 · 반원 아치 천장 리브 4개 · `SpotLight`/`PointLight` · 상점/옷장/미션/순위표 **홀로그램 전시 부스**(양옆 벽면 대칭, 엠블럼 회전) · 방향 표지판 · **스토리 출격 포털 대형 네온 아치**.
+- **핵심 발판 3개만 정면에 크게 대칭 배치**: 왼쪽 사격장(연습장) · 중앙 스토리/메인 출격 포털 · 오른쪽 빈 공터(공용 Lv.15+ / 개인). 기존 배틀/AI/서바이벌/사격장 중복 바닥 발판은 제거하고 **[PLAY] 버튼 → 게임 선택**으로 통합.
+- **전투 아레나 7종**: 플랫폼·경사로·계단·엄폐물·발광 랜드마크·테마 소품(네온 링/컨테이너·크레인/에너지 코어/성탑·횃불/피라미드·오벨리스크/벙커·전망대·얼음 결정/헬리패드·물탱크·광고판). 스토리 행성 아레나는 4가지 레이아웃 순환.
+- **10-5 최종 보스 광장**: `150m × 210m` 대형 광장(`story_overlord`, 그리드 밖 z=-560) — 거대 기둥 8개(높이 25m), 불꽃 화로 10개, 중앙 3단 단상, 봉인 오벨리스크 4개, 계단식 관중석.
+- 몬스터/보스: 빛나는 눈 2개 · 가슴 코어 · 유형별 파츠(어깨/장갑·포탑·블레이드·독주머니·폭탄 코어·날개·바이저·후드) · 보스 왕관/흉갑/뿔/최종보스 오버로드 코어 + 피격 시 0.07초 흰색 플래시.
+
+### 5) Sci-Fi UI + 3D 총 미리보기 + PLAY 게임 선택 — `UIController`
+- `TweenService` 패널 열기/호버/누름 피드백, `UIStroke` + `UIGradient` 글래스 네온 다크 테마, 등급별 색상.
+- 상점·훈련 탭 **`[보기]` → `ViewportFrame` 3D 회전 총 미리보기**(`WeaponModels` 공용 빌더로 실제 28종).
+- **상단 UI 미니멀**: 코인/레벨 칩 + **PLAY**(대기실) + 작은 아이콘 3개(🛒 상점 · 👕 옷장 · ⚙ 설정). 훈련·미션/배지·출석·Robux BM 은 **상점 탭 안**에 묶음. **전투 중에는 상단 로비 버튼·PLAY 자동 숨김**.
+- **`[PLAY]` → "게임 선택" 전체 화면** (배드워즈 레퍼런스): 어두운 블러(`BlurEffect`) + 스크림, 좌상단 큰 `게임 선택` 타이틀, 하단 중앙 `⊗ 나가기`.
+  - 왼쪽 대형 세로 카드 3장: **배틀**(권장) · **서바이벌**(협동·HOT) · **스토리**(125 스테이지)
+  - 오른쪽 2열 보조 카드: AI 대전 · 솔로 서바이벌 · 공용 공터(Lv.15+) · 개인 공터 · 사격장 연습 · ⚙ 맵/난이도 옵션 타일
+  - 카드마다 **`ViewportFrame` 3D 액션 씬**(블록 캐릭터 + `WeaponModels` 총 + 테마 바닥·엄폐물 + 적/보스 실루엣, 외부 이미지 0장) · 좌상단 배지 · 하단 그라데이션 + **`● 플레이 중 N명` · `대기열 N명`**(서버가 1초마다 브로드캐스트) · 호버/터치 시 확대 + 테두리 발광.
+- **매칭 큐 (배틀 · 다인 서바이벌)**: 2명 이상 모이면 즉시 출발, 6초 동안 혼자면 **AI 보충 출발**(혼자 테스트해도 막히지 않음) + `지금 바로 출발` · `취소` 버튼.
+  - **매칭 경과 스톱워치(`MM:SS`, 예: `00:00` → `00:12` → `01:05`)**: 매칭 시작 순간부터 멈추지 않고 계속 올라가며 `매칭 중… 00:08 · 대기열 N명` 으로 표시. 출발/취소 시에만 리셋·숨김.
+- **업적 배지 8종 탭** (미션 탭 안): story_25 · story_50 · story_75 · story_125 · surv_wave_5 · veteran_15 · gun_collector · meet_admin.
+- **Robux 탭** (상점 안): 게임패스 5종(VIP·코인 2배·XP 2배·FAST_LOADOUT·스타터 팩) · 개발자 상품 6종(9 R$ PvE 부활 · 코인 1,000/3,500/10,000 · 파편 15/50). 모든 ID 는 `0` 플레이스홀더 → "출시 전 준비 중 (ID 미연결)". `ProcessReceipt` 중복 방지(receiptId 기록) · 빈 공터에서는 배수 미적용.
+- **9 R$ 즉시 부활 (PvE 전용)**: 허용 `ai`(AI 대전) · `survival_solo` · `survival_coop`(다인 서바이벌) · `story` / **엄격 차단** `battle` · `lot_public` · `lot_private` · `range` (서버·클라이언트 모두). 부활 대기 중 사격·재장전·슬라이드 차단, "포기하고 나가기"(`giveup`) → 스토리는 기존처럼 코인 -100 후 종료. (AI 대전은 이제 사망 시 부활 제안 또는 포기=패배 — 기존 자동 리스폰과 달라진 점.)
+- **장비 프리셋 4칸** (설정 탭 · FAST_LOADOUT 패스) — 현재 무기·의상 저장/불러오기.
+- **해상도·그래픽 품질 설정은 없습니다** — Roblox ESC 메뉴의 기본 그래픽 설정을 사용합니다.
+
+### 6) 로블록스 기본 조작·카메라
+- 이동 WASD / 모바일 엄지스틱, 점프 Space / 모바일 점프, 카메라 마우스, 줌 휠/핀치 — **모두 로블록스 기본 조작** (커스텀 조이스틱·점프 버튼·핀치 코드 없음).
+- `CameraMode = Classic`, `CameraMinZoomDistance = 0.5`(최대로 당기면 1인칭 → 캐릭터 파츠 숨김 + 뷰모델 표시), `CameraMaxZoomDistance = 28`(밀면 3인칭 → 뷰모델 숨김 + 캐릭터 옷 73벌 표시).
+- FPS 전용 버튼 5개만(모바일 오른쪽, 기본 점프 버튼·엄지스틱과 겹치지 않는 위치): 발사 · 슬라이드 · 조준(ADS) · 재장전 · 무기 교체.
+- PC: 좌클릭 사격 · 우클릭 ADS · R 재장전 · C/LeftCtrl 슬라이드 · X 빠른 스왑 · 1/2/휠 교체 · B 무기 목록 · M 게임 선택 · Esc 닫기.
+
+### 7) 로블록스 전용 별도 공간 — 커뮤니티 & 명예의 전당 룸 (`CommunityService.server.luau`)
+- 대기실 서쪽 벽면 **`커뮤니티 & 랭킹` 포털**(x=-13.2, z=2.5) → 대리석 바닥·기둥·아치·스포트라이트·중앙 회전 트로피가 있는 전용 홀.
+- **글로벌 리더보드 6종** (`OrderedDataStore "SpaceFPS_Leaderboard_v1"`): ① Level ② TotalKills ③ BattleWins ④ BestWave ⑤ StoryClears ⑥ Coins — TOP 10, 1·2·3위 금/은/동 강조, 서버 시작 + 90초마다 갱신. API Services 꺼짐/실패 시 **현재 서버 플레이어 기준 폴백**.
+- **공지 / 패치노트 보드**: 어드민 `si9maz`(406246487)만 작성·수정·삭제, 일반 유저는 열람.
+- **자유 / 피드백 게시판**: 모든 유저 작성·열람. **모든 텍스트는 `TextService:FilterStringAsync`(pcall 가드) 필터 통과 후에만 저장·표시**(실패 시 게시 거부) · 120자 제한 · 30초 도배 방지 쿨타임.
+- 보드 근처 `ProximityPrompt`(E / 게임패드 X) → 커뮤니티 패널(공지 / 자유·피드백 / 명예의 전당 탭)로 글쓰기·크게 보기.
+
+### 8) 검증 (이 환경에서 실제로 확인한 것 / 아직 못 한 것)
+- **확인함**: `python3 tools/validate.py` → **638개 검사 전부 통과(실패 0)** · 전 `.luau` 22개 파일 `luau-compile`(0.751) 통과.
+- **아직 못 함 (Studio 필요 — 아래 7절)**: 실제 Roblox Studio 실행·Play 테스트, 조명/후처리·파티클·`SurfaceGui`/`ViewportFrame` 실제 렌더링, 실기기 프레임·터치 버튼 위치·카메라 감각, `OrderedDataStore`/DataStore 왕복(API Services), 게임패스·상품·배지 ID 발급, 오디오 업로드, Publish.
+
+---
+
 ## 1. 이 폴더 안에 뭐가 있나
 
 ```
 space-fps-roblox/
 ├── default.project.json
 ├── README.md
-├── tools/validate.py                정적 검증 (336개 검사 · python3)
+├── tools/validate.py                정적 검증 (638개 검사 · python3)
 └── src/
     ├── shared/                      → ReplicatedStorage.Shared (ModuleScript)
     │   ├── Weapons.luau             무기 28종 + 재장전 모션 28종 + 총 훈련/한계돌파 비용·배율 (Weapons.trained·wupCost·wupMul)
@@ -28,16 +99,26 @@ space-fps-roblox/
     │   ├── StoryData.luau           4부작 25행성 + 125스테이지(웨이브 구성) + 캠페인/보상/해금/보스 하향/singularity
     │   ├── Modes.luau               전투 맵 7개 + 빈 공터 + 난이도 3 + 플레이 모드 8 + 몬스터 7+보스 + 맵 보스 7 + AI 대전/서바이벌 상수
     │   ├── GameConfig.luau          이동·전투·어드민·구역·발판 16개·레벨/XP·업그레이드·ATTRS/TAGS
-    │   └── Remotes.luau             RemoteEvent 23개 (목록·방향·payload 주석)
+    │   ├── Remotes.luau             RemoteEvent 27개 (목록·방향·payload 주석 · Slide·VFX·RefreshPasses·Loadout·PassSync·ModeCounts·Matchmake·Community·CommunityData 포함)
+    │   ├── Badges.luau              업적 배지 8종 (+ 진행도 판정)
+    │   ├── ShopBM.luau              BM 정의: 게임패스 5종 · 개발자 상품 6종(9 R$ PvE 부활 포함) · 부활 허용/차단 모드
+    │   └── WeaponModels.luau        총 28종 3D 파츠 조립 공용 빌더 (뷰모델 + 상점 ViewportFrame 미리보기 공용) + 등급(rarity)
     ├── server/                      → ServerScriptService.Server
     │   ├── ServerKernel.luau        (ModuleScript) 서버 서비스 등록/조회 + 간단 이벤트
     │   ├── DataService.server.luau  DataStore(UserId 키) 저장/불러오기 — pcall, API Services 꺼져 있으면 메모리 폴백
     │   ├── EconomyService.server.luau 구매/장착 · 총 훈련/한계돌파 · 인게임 업그레이드 · 출석 · 미션 · 설정
     │   ├── OutfitApplier.server.luau 장착 의상 73벌을 R15/R6 캐릭터 외형에 적용 + 어드민 흉갑 HP +120
     │   ├── ModeService.server.luau  사격장 · 배틀 · AI 대전 · 솔로/다인 서바이벌 · 스토리 125 · 빈 공터(보상 0)
-    │   ├── CombatService.server.luau 서버 검증 사격/피해/재장전 — 프로필 무기·총 훈련·gunLv·몬스터/봇/과녁 히트 판정
-    │   └── MapBuilder.server.luau   대기실(부스 4 + 모드 발판 5 + 스토리 발판) · 연습장 · 공터 2 · 전투 아레나 32개 자동 생성
+    │   ├── CombatService.server.luau 서버 검증 사격/피해/재장전 + 특수 무기 5종(도탄·유도·산성·화염·아크) + 슬라이드/슬라이드 점프
+    │   ├── LightingService.server.luau 조명·대기·후처리 프리셋(Lighting.Technology=Future · Atmosphere·Bloom·ColorCorrection·SunRays·DepthOfField·Sky) · Classic 카메라(줌 0.5~28)
+    │   ├── BadgeService.server.luau  업적 배지 8종 판정·지급 (AwardBadge 는 badgeId > 0 일 때만)
+    │   ├── MonetizationService.server.luau 게임패스 5종 · 개발자 상품 6종 · ProcessReceipt 중복 방지 · 9 R$ PvE 부활(허용/차단 모드)
+    │   ├── CommunityService.server.luau 커뮤니티 & 명예의 전당 — OrderedDataStore 리더보드 6종(TOP 10) · 공지(어드민)·게시판(TextService 필터)
+    │   └── MapBuilder.server.luau   대기실(핵심 발판 3 + 부스 4 + 커뮤니티 포털) · 연습장 · 공터 2 · 입체 아레나 32개(10-5 최종 광장 150×210 포함) · 커뮤니티 룸
     └── client/                      → StarterPlayer.StarterPlayerScripts.Client
+        ├── FPSController.client.luau  로블록스 기본 조작/카메라(Classic 0.5~28) + FPS 버튼 5개 + 슬라이드/점프 손맛 + 9 R$ 부활 UI
+        ├── UIController.client.luau   Sci-Fi UI(트윈·글래스) · PLAY 게임 선택 · 매칭 스톱워치 · ViewportFrame 3D 미리보기 · 커뮤니티/배지/Robux 탭
+        └── VFXController.luau         타격감 VFX (총구 화염·탄피·예광탄·폭발·데미지 숫자·슬라이드 먼지·화염 제트)
         ├── FPSController.client.luau 1인칭·뷰모델·재장전 28종·PC/터치 입력 · 모드별 HUD(웨이브/라운드/보스 바/시간/점수/생명) · 배너/결과창
         └── UIController.client.luau  상점(총 26+의상 73+정렬) · 옷장 · 훈련 · 출석/미션 · 스토리 125 선택기 · 모드/맵/난이도 · 설정 (반응형 UIScale)
 ```
@@ -217,6 +298,8 @@ python3 tools/validate.py            # 336개 검사 — 통과 336 · 실패 0
 ---
 
 ## 7. 직접 해 줘야 할 것 (사람만 할 수 있는 일)
+
+0. **v7.52 새 항목 (Studio 에서 직접)** — ① **API Services 켜기**: `SpaceFPS_Leaderboard_v1`(OrderedDataStore 6키) · `SpaceFPS_Community_v1` · `SpaceFPS_Roblox_v1` 쓰기 위해 Creator Dashboard → Game Settings → Security → Enable Studio Access to API Services. 꺼져 있으면 리더보드는 현재 서버 플레이어 기준으로만 표시됩니다. ② **게임패스 5종·개발자 상품 6종 생성** 후 `ShopBM.luau` 의 `gamePassId`/`productId` 0 을 실제 ID 로 교체 (9 R$ 부활 상품 포함). ③ **배지 8종 생성** 후 `Badges.luau` 의 `id = 0` 을 badgeId 로 교체. ④ **Play 테스트**: PLAY 게임 선택 · 매칭 스톱워치 · 슬라이드/슬라이드 점프/착지 감각 · 1인칭↔3인칭 줌(0.5~28) · 조명 전환 · 커뮤니티 룸 보드/입력 · 실기기 터치 버튼 위치 · 화염방사기 무점멸 · 프레임. ⑤ **TextService 필터**는 실서버(Play)에서만 동작합니다 — Studio 로컬 테스트에서 글쓰기 거부가 나면 정상 동작 여부를 실서버로 확인하세요. ⑥ **Publish**.
 
 1. **오디오 업로드** — 원본 `fps/audio/*.mp3`(총성·재장전·보스 BGM 등)를 Studio **Asset Manager → Audio 업로드**(또는 Creator Dashboard → Audio)로 올려 `rbxassetid://번호` 를 받은 뒤, `CombatService`(발사/피격) · `ModeService`(보스 등장) · `FPSController`(UI)에 `Sound` 를 붙이고 `settings.bgm/sfx`(0~100) 와 연결하세요. 지금은 설정 값만 저장됩니다.
 2. **Studio 에서 한 번 Play 해 보고 미세 조정** — 카메라 시선 높이/뷰모델 위치(`VM.baseOffset`·`VM.adsOffset`), HUD·메뉴 글자 크기와 겹침, 터치 버튼과 모드 업그레이드 버튼(화면 아래 가운데) 간격.

@@ -35,6 +35,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -42,6 +43,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Modes = require(Shared:WaitForChild("Modes"))
 local StoryData = require(Shared:WaitForChild("StoryData"))
+local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 
@@ -58,6 +60,8 @@ local evModeEvent = remoteFolder:WaitForChild(Remotes.ModeEvent)
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
 local evHitConfirm = remoteFolder:WaitForChild(Remotes.HitConfirm)
 local evDamageTaken = remoteFolder:WaitForChild(Remotes.DamageTaken)
+local evVfx = remoteFolder:WaitForChild(Remotes.VFX)
+local evModeCounts = remoteFolder:WaitForChild(Remotes.ModeCounts)
 
 local Data = Kernel.waitFor("Data")
 local Economy = Kernel.waitFor("Economy")
@@ -125,12 +129,149 @@ local function tagOf(kind)
     return TAGS.Monster
 end
 
+-- ── 엔티티 3D 실루엣 (v7.52 퀄리티 업그레이드) ──────────────────────────────────
+--  몸통(body) · 머리(head) + 빛나는 눈 2개 · 가슴 코어 · 유형별 파츠
+--  (브루트=어깨·장갑, 거너=포탑·가방, 스토커=블레이드, 스피터=독주머니, 디토네이터=폭탄 코어·가시,
+--   드론=날개·로터, 봇/동료=바이저·안테나, 스카우트=후드, 보스=왕관·흉갑·뿔·최종보스 오버로드 코어)
+--  ※ 피격 판정은 기존처럼 Body/Head 부품만 (`entityByPart`). 나머지 장식 파츠는 CanQuery=false (총알이 통과).
+local WHITE = Color3.new(1, 1, 1)
+local CROWN_COLOR = 0xffd166
+
+local function silhouetteKind(rec)
+    if rec.boss then return "boss" end
+    if rec.kind == "bot" then return "bot" end
+    if rec.kind == "ally" then return "ally" end
+    return rec.etype or "scout"
+end
+
+local function makeExtraPart(rec, name, shape, sizeM, posM, rotDeg, hexColor, material)
+    local p = Instance.new("Part")
+    p.Name = name
+    p.Anchored = true
+    p.CanCollide = false
+    p.CanTouch = false
+    p.CanQuery = false
+    p.CastShadow = false
+    p.Material = material or Enum.Material.SmoothPlastic
+    local sc = rec.scale * S
+    if shape == "ball" then
+        p.Shape = Enum.PartType.Ball
+        p.Size = Vector3.new(sizeM[1], sizeM[1], sizeM[1]) * sc
+    elseif shape == "cyl" then
+        p.Shape = Enum.PartType.Cylinder
+        p.Size = Vector3.new(sizeM[1], sizeM[2], sizeM[2]) * sc
+    else
+        p.Size = Vector3.new(sizeM[1], sizeM[2], sizeM[3]) * sc
+    end
+    p.Color = C3(hexColor)
+    p.Parent = entitiesFolder
+    local rot = rotDeg or {}
+    -- 미터 단위 로컬 CFrame — placeEntity 에서 rec.pos · yaw · scale 을 곱해 배치한다
+    local localCF = CFrame.new(posM[1], posM[2], posM[3])
+        * CFrame.Angles(math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0))
+    rec.extras[#rec.extras + 1] = { part = p, localCF = localCF, color = p.Color, name = name }
+    rec.parts[#rec.parts + 1] = p -- destroyEntity 가 같이 정리
+    return p
+end
+
+-- 유형별 실루엣 파츠 조립
+local function buildSilhouette(rec)
+    if rec.kind == "target" then return end -- 사격장 과녁은 기존 원판/구체 그대로
+    local sk = silhouetteKind(rec)
+    local hh = rec.headHeight
+    local sc = rec.scale
+    local hr = rec.headR
+    local glow = rec.glow or rec.color
+    local accent = rec.color
+    local dark = 0x10141c
+
+    -- 빛나는 눈 2개 (머리 앞쪽 -Z) + 가슴 코어
+    makeExtraPart(rec, "EyeL", "ball", { hr * 0.42 }, { -hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
+    makeExtraPart(rec, "EyeR", "ball", { hr * 0.42 }, { hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
+    makeExtraPart(rec, "Core", "box", { rec.radius * 0.7, rec.radius * 0.7, 0.16 }, { 0, rec.hitY * 0.82, -(rec.radius * 0.68) }, nil, glow, Enum.Material.Neon)
+
+    if sk == "brute" or sk == "boss" then
+        local sw = rec.radius * (sk == "boss" and 1.25 or 0.85)
+        makeExtraPart(rec, "ShoulderL", "box", { sw, 0.45, 0.6 }, { -(rec.radius * 1.15), rec.hitY * 1.38, 0 }, { 0, 0, 14 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "ShoulderR", "box", { sw, 0.45, 0.6 }, { rec.radius * 1.15, rec.hitY * 1.38, 0 }, { 0, 0, -14 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "GauntletL", "box", { 0.36, 0.5, 0.4 }, { -(rec.radius * 1.15), rec.hitY * 0.72, -0.1 }, nil, accent)
+        makeExtraPart(rec, "GauntletR", "box", { 0.36, 0.5, 0.4 }, { rec.radius * 1.15, rec.hitY * 0.72, -0.1 }, nil, accent)
+    elseif sk == "gunner" then
+        makeExtraPart(rec, "Cannon", "cyl", { 1.1, 0.24 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.25 }, { 0, 0, 90 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "CannonTip", "box", { 0.22, 0.22, 0.22 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.85 }, nil, glow, Enum.Material.Neon)
+        makeExtraPart(rec, "Backpack", "box", { 0.5, 0.7, 0.3 }, { 0, rec.hitY * 0.95, rec.radius * 0.62 }, nil, 0x2a3340, Enum.Material.Metal)
+    elseif sk == "stalker" then
+        makeExtraPart(rec, "BladeL", "box", { 0.08, 0.16, 1.1 }, { -(rec.radius * 1.1), rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "BladeR", "box", { 0.08, 0.16, 1.1 }, { rec.radius * 1.1, rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "Fin", "box", { 0.1, 0.5, 0.6 }, { 0, rec.hitY * 1.35, rec.radius * 0.45 }, { -28, 0, 0 }, dark, Enum.Material.Metal)
+    elseif sk == "spitter" then
+        makeExtraPart(rec, "Sac", "ball", { 0.62 }, { 0, rec.hitY * 1.05, rec.radius * 0.72 }, nil, glow, Enum.Material.Neon)
+        makeExtraPart(rec, "Nozzle", "box", { 0.26, 0.26, 0.42 }, { 0, hh - 0.28, -(hr * 1.15) }, nil, accent)
+    elseif sk == "detonator" then
+        makeExtraPart(rec, "BombCore", "ball", { 0.56 }, { 0, rec.hitY * 1.1, 0.0 }, nil, 0xffe066, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeTop", "box", { 0.12, 0.34, 0.12 }, { 0, hh + hr * 0.9, 0 }, nil, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeL", "box", { 0.1, 0.3, 0.1 }, { -rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, 28 }, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "SpikeR", "box", { 0.1, 0.3, 0.1 }, { rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, -28 }, accent, Enum.Material.Neon)
+    elseif sk == "drone" then
+        makeExtraPart(rec, "WingL", "box", { 0.9, 0.08, 0.42 }, { -(rec.radius * 1.5), rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "WingR", "box", { 0.9, 0.08, 0.42 }, { rec.radius * 1.5, rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "Rotor", "cyl", { 0.08, 0.8 }, { 0, hh + hr * 0.8, 0 }, nil, glow, Enum.Material.Neon)
+    elseif sk == "bot" or sk == "ally" then
+        makeExtraPart(rec, "Visor", "box", { rec.radius * 1.15, 0.16, 0.12 }, { 0, hh, -(hr * 0.92) }, nil, glow, Enum.Material.Neon)
+        makeExtraPart(rec, "Antenna", "box", { 0.06, 0.55, 0.06 }, { rec.radius * 0.5, hh + hr * 1.3, 0 }, nil, accent, Enum.Material.Neon)
+        makeExtraPart(rec, "Vest", "box", { rec.radius * 1.5, 0.42, rec.radius * 1.06 }, { 0, rec.hitY * 1.1, 0 }, nil, 0x1c2836, Enum.Material.Metal)
+    elseif sk == "scout" then
+        makeExtraPart(rec, "Hood", "box", { rec.radius * 1.3, 0.24, rec.radius * 1.1 }, { 0, hh + hr * 0.55, 0.02 }, nil, dark, Enum.Material.Metal)
+    end
+
+    if sk == "boss" then
+        -- 왕관(머리띠 + 뿔 3개) · 흉갑 · 뿔 · 최종 보스(10-5)는 오버로드 코어와 가시 날개까지
+        makeExtraPart(rec, "CrownBand", "cyl", { 0.18, hr * 2.5 }, { 0, hh + hr * 1.05, 0 }, { 0, 0, 90 }, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "CrownC", "box", { 0.16, 0.6, 0.16 }, { 0, hh + hr * 1.05 + 0.42, 0 }, nil, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "CrownL", "box", { 0.14, 0.46, 0.14 }, { -(hr * 0.95), hh + hr * 1.05 + 0.3, 0 }, { 0, 0, 22 }, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "CrownR", "box", { 0.14, 0.46, 0.14 }, { hr * 0.95, hh + hr * 1.05 + 0.3, 0 }, { 0, 0, -22 }, CROWN_COLOR, Enum.Material.Neon)
+        makeExtraPart(rec, "ChestPlate", "box", { rec.radius * 1.8, 0.9, 0.3 }, { 0, rec.hitY * 0.95, -(rec.radius * 0.62) }, nil, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "HornL", "box", { 0.18, 0.9, 0.18 }, { -(hr * 1.3), hh + hr * 0.6, 0 }, { 0, 0, 36 }, dark, Enum.Material.Metal)
+        makeExtraPart(rec, "HornR", "box", { 0.18, 0.9, 0.18 }, { hr * 1.3, hh + hr * 0.6, 0 }, { 0, 0, -36 }, dark, Enum.Material.Metal)
+        if rec.final then
+            makeExtraPart(rec, "OverlordCore", "ball", { 0.55 }, { 0, rec.hitY * 1.12, -(rec.radius * 0.86) }, nil, 0x38e8ff, Enum.Material.Neon)
+            makeExtraPart(rec, "SpineL", "box", { 0.2, 1.0, 0.2 }, { -(hr * 2.0), hh + hr * 0.9, 0 }, { 0, 0, 58 }, 0xff2d55, Enum.Material.Neon)
+            makeExtraPart(rec, "SpineR", "box", { 0.2, 1.0, 0.2 }, { hr * 2.0, hh + hr * 0.9, 0 }, { 0, 0, -58 }, 0xff2d55, Enum.Material.Neon)
+        end
+    end
+    rec.basePartColors = { body = rec.body.Color, head = rec.head.Color }
+end
+
+-- 피격 시 흰색 플래시 (0.07초) — 파츠 색을 잠시 흰색으로
+local function flashEntity(rec)
+    if rec.kind == "target" then return end
+    rec.flashToken = (rec.flashToken or 0) + 1
+    local token = rec.flashToken
+    local function apply(on)
+        rec.body.Color = on and WHITE or ((rec.basePartColors and rec.basePartColors.body) or C3(rec.color))
+        rec.head.Color = on and WHITE or ((rec.basePartColors and rec.basePartColors.head) or C3(rec.glow or rec.color))
+        for i = 1, #rec.extras do
+            local ex = rec.extras[i]
+            ex.part.Color = on and WHITE or ex.color
+        end
+    end
+    rec.flashing = true
+    apply(true)
+    task.delay(0.07, function()
+        if rec.destroyed then return end
+        if rec.flashToken == token then
+            rec.flashing = false
+            apply(false)
+        end
+    end)
+end
+
 local function createEntity(sess, kind, etype, posM, opts)
     opts = opts or {}
     nextEntityId += 1
     local rec = {
         id = nextEntityId, kind = kind, etype = etype, owner = sess,
-        alive = true, parts = {}, pos = Vector3.new(posM.x * S, 0, posM.z * S),
+        alive = true, parts = {}, extras = {}, pos = Vector3.new(posM.x * S, 0, posM.z * S),
         scale = opts.scale or 1, hp = opts.hp or 1, maxHp = opts.maxHp or opts.hp or 1,
         dmg = opts.dmg or 5, speed = opts.speed or 3, radius = opts.radius or 0.5,
         headHeight = opts.headHeight or 1.5, headR = opts.headR or 0.26, hitY = opts.hitY or 1.1,
@@ -143,6 +284,7 @@ local function createEntity(sess, kind, etype, posM, opts)
         specialCd = 5.5, p2 = opts.p2 == true, phase = 1, respawnT = 0,
         homeX = posM.x, homeZ = posM.z, homeY = opts.homeY or 1.5, amp = opts.amp or 0, phaseT = math.random() * 6.28,
         speedMul = opts.speedMul or 1, bullR = 0.2, aliveT = 0,
+        burnUntil = 0, burnDps = 0, burnNextTick = 0, burnOwner = nil, burnFx = nil,
     }
     rec.body = Instance.new("Part")
     rec.body.Name = "Body"
@@ -171,6 +313,8 @@ local function createEntity(sess, kind, etype, posM, opts)
         entityByPart[part] = rec
         rec.parts[#rec.parts + 1] = part
     end
+    buildSilhouette(rec) -- 입체 실루엣 파츠 (눈·코어·어깨·왕관 …)
+
     allEntities[#allEntities + 1] = rec
     entities[rec] = true
 
@@ -179,8 +323,16 @@ local function createEntity(sess, kind, etype, posM, opts)
 end
 
 function ModeService.placeEntity(rec)
-    rec.body.CFrame = CFrame.new(rec.pos + Vector3.new(0, 0.9 * rec.scale * S, 0)) * CFrame.Angles(0, rec.yaw, 0)
-    rec.head.CFrame = CFrame.new(rec.pos + Vector3.new(0, rec.headHeight * rec.scale * S, 0))
+    local base = CFrame.new(rec.pos.X, rec.pos.Y, rec.pos.Z) * CFrame.Angles(0, rec.yaw, 0)
+    local sc = rec.scale * S
+    rec.body.CFrame = base * CFrame.new(0, 0.9 * sc, 0)
+    rec.head.CFrame = base * CFrame.new(0, rec.headHeight * sc, 0)
+    for i = 1, #rec.extras do
+        local ex = rec.extras[i]
+        local cf = ex.localCF
+        local p = cf.Position * sc
+        ex.part.CFrame = base * CFrame.new(p.X, p.Y, p.Z) * (cf - cf.Position)
+    end
 end
 
 local function destroyEntity(rec)
@@ -379,6 +531,13 @@ local function grantKillRewards(sess, rec, opts)
             sess.waveKills15 = true
             Economy.bumpQuest(player, "waveKills15", 1)
         end
+        -- v7.52 퀄리티 업그레이드: 슬라이드/공중 처치 미션 카운트를 실제 상태와 정확히 연동
+        if Combat.isSliding and Combat.isSliding(player) then
+            Economy.bumpQuest(player, "slideKills", 1)
+        end
+        if Combat.isAirborne and Combat.isAirborne(player) then
+            Economy.bumpQuest(player, "airKills", 1)
+        end
         local st = Data.get(player).stats
         if st then
             st.kills = (st.kills or 0) + 1
@@ -406,6 +565,12 @@ local function pushState(sess)
             phase = sess.boss.phase or 1,
         } or nil,
         arena = sess.arena and sess.arena.zone or nil,
+        -- v7.52: PvE 부활 대기 상태 (허용 모드: ai · survival_solo · survival_coop · story / 차단: battle · lot_public · lot_private · range)
+        dead = sess.state == "dead",
+        canRevive = sess.state == "dead" and ShopBM.canReviveInMode(sess.modeId) == true,
+        revivePrice = ShopBM.REVIVE_PRICE_ROBUX,
+        reviveProductId = (ShopBM.getProduct(ShopBM.REVIVE_KEY) or {}).productId or 0,
+        revives = sess.revives or 0,
     }
     evModeState:FireClient(player, payload)
 end
@@ -430,6 +595,119 @@ local function spawnStoryWave(sess, waveIndex)
     bigMsg(sess, st.key:upper() .. (waveIndex > 1 and (" · 웨이브 " .. tostring(waveIndex)) or ""))
 end
 
+-- ── 보스 공격 텔레그래프 (바닥 경고 링 · 레이저 예고) — TweenService 로 채워진다 ─────────
+local function spawnTelegraphRing(centerPos, radiusStuds, duration, color)
+    local fill = Instance.new("Part")
+    fill.Name = "SF_TelegraphRing"
+    fill.Anchored = true
+    fill.CanCollide = false
+    fill.CanQuery = false
+    fill.CanTouch = false
+    fill.CastShadow = false
+    fill.Shape = Enum.PartType.Cylinder
+    fill.Material = Enum.Material.Neon
+    fill.Color = color
+    fill.Transparency = 0.4
+    fill.Size = Vector3.new(0.16, 1.5, 1.5)
+    fill.CFrame = CFrame.new(centerPos.X, 0.16, centerPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+    fill.Parent = entitiesFolder
+
+    local rim = Instance.new("Part")
+    rim.Name = "SF_TelegraphRim"
+    rim.Anchored = true
+    rim.CanCollide = false
+    rim.CanQuery = false
+    rim.CanTouch = false
+    rim.CastShadow = false
+    rim.Shape = Enum.PartType.Cylinder
+    rim.Material = Enum.Material.Neon
+    rim.Color = color
+    rim.Transparency = 0.15
+    rim.Size = Vector3.new(0.2, radiusStuds * 2 + 0.7, radiusStuds * 2 + 0.7)
+    rim.CFrame = CFrame.new(centerPos.X, 0.11, centerPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+    rim.Parent = entitiesFolder
+
+    -- 채워지는 경고 판 (TweenService: 작은 점 → 공격 범위 전체로 점점 차오름)
+    local info = TweenInfo.new(math.max(0.1, duration), Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+    local tween = TweenService:Create(fill, info, { Size = Vector3.new(0.16, radiusStuds * 2, radiusStuds * 2) })
+    tween:Play()
+    task.delay(duration + 0.14, function()
+        if fill.Parent then fill:Destroy() end
+        if rim.Parent then rim:Destroy() end
+    end)
+end
+
+local function spawnTelegraphLaser(originPos, dir, lengthStuds, widthStuds, duration, color)
+    local flat = Vector3.new(dir.X, 0, dir.Z)
+    if flat.Magnitude < 0.01 then flat = Vector3.new(0, 0, -1) end
+    flat = flat.Unit
+    local startPos = Vector3.new(originPos.X, 0.18, originPos.Z) + flat * 1.0
+    local center = Vector3.new(originPos.X, 0.18, originPos.Z) + flat * (lengthStuds * 0.5)
+    local rot = CFrame.lookAt(center, center + flat).Rotation
+    local beam = Instance.new("Part")
+    beam.Name = "SF_TelegraphLaser"
+    beam.Anchored = true
+    beam.CanCollide = false
+    beam.CanQuery = false
+    beam.CanTouch = false
+    beam.CastShadow = false
+    beam.Material = Enum.Material.Neon
+    beam.Color = color
+    beam.Transparency = 0.35
+    beam.Size = Vector3.new(widthStuds, 0.14, 2)
+    beam.CFrame = CFrame.new(startPos) * rot
+    beam.Parent = entitiesFolder
+    -- 레이저 길이가 점점 뻗어 나가며 예고 (TweenService)
+    local info = TweenInfo.new(math.max(0.1, duration), Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+    local tween = TweenService:Create(beam, info, {
+        Size = Vector3.new(widthStuds, 0.14, lengthStuds),
+        CFrame = CFrame.new(center) * rot,
+    })
+    tween:Play()
+    task.delay(duration + 0.14, function()
+        if beam.Parent then beam:Destroy() end
+    end)
+end
+
+-- 2페이즈 오라 — 번개·불꽃 파티클 + 붉은 PointLight (최종 보스 2페이즈에서 강화)
+local function enablePhase2Aura(rec)
+    if rec.aura or not rec.body or not rec.head then return end
+    rec.aura = true
+    local glowHex = rec.final and 0xff3d2e or 0xff2d55
+    local em = Instance.new("ParticleEmitter")
+    em.Name = "Phase2Aura"
+    em.Rate = 44
+    em.Lifetime = NumberRange.new(0.45, 0.95)
+    em.Speed = NumberRange.new(2.2, 4.6)
+    em.SpreadAngle = Vector2.new(180, 180)
+    em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8 * rec.scale), NumberSequenceKeypoint.new(1, 0) })
+    em.Color = ColorSequence.new(C3(glowHex), C3(0x38e8ff))
+    em.LightEmission = 0.9
+    em.LightInfluence = 0
+    em.Acceleration = Vector3.new(0, 4, 0)
+    em.Parent = rec.body
+    local sparks = Instance.new("ParticleEmitter")
+    sparks.Name = "Phase2Sparks"
+    sparks.Rate = 20
+    sparks.Lifetime = NumberRange.new(0.2, 0.45)
+    sparks.Speed = NumberRange.new(5, 9)
+    sparks.SpreadAngle = Vector2.new(180, 180)
+    sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+    sparks.Color = ColorSequence.new(C3(0xfff2b0))
+    sparks.LightEmission = 1
+    sparks.LightInfluence = 0
+    sparks.Parent = rec.head
+    local light = Instance.new("PointLight")
+    light.Name = "Phase2Light"
+    light.Color = C3(glowHex)
+    light.Brightness = 3.2
+    light.Range = 26 * rec.scale
+    light.Shadows = false
+    light.Parent = rec.body
+    rec.auraFx = { em, sparks, light }
+end
+
+-- 보스 특수 패턴 — 모든 범위 공격은 바닥 경고(텔레그래프) 뒤에 피해가 들어온다 (피할 수 있다)
 local function bossSpecial(sess, rec)
     local player = sess.player
     local ppos = playerPos(player)
@@ -437,9 +715,21 @@ local function bossSpecial(sess, rec)
     local bpos = rec.pos
     local d = flatDist(ppos, bpos) / S
     local pat = rec.pattern
+    local warnColor = C3(0xff3344)
+    local COM = GameConfig.COMBAT
+
     if pat == "slam" or pat == "shadow" then
-        if d <= 7 then damagePlayerFromMonster(sess, rec.dmg * 0.9, rec.name) end
+        local center = Vector3.new(ppos.X, 0, ppos.Z)
+        local radiusM = 7
+        spawnTelegraphRing(center, radiusM * S, 0.85, warnColor)
         rec.specialCd = 7
+        task.delay(0.85, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if cur and flatDist(cur, center) <= radiusM * S then
+                damagePlayerFromMonster(sess, rec.dmg * 0.9, rec.name)
+            end
+        end)
     elseif pat == "summon" then
         local planet = sess.base == "story" and StoryData.planet(sess.pIdx)
         local mix = planet and planet.mix or { "scout", "stalker" }
@@ -457,46 +747,223 @@ local function bossSpecial(sess, rec)
         end
         rec.specialCd = 9
     elseif pat == "breath" then
-        if d <= 12 then damagePlayerFromMonster(sess, rec.dmg * 0.85, rec.name) end
+        local dir = Vector3.new(ppos.X - bpos.X, 0, ppos.Z - bpos.Z)
+        if dir.Magnitude < 0.01 then dir = Vector3.new(0, 0, -1) end
+        dir = dir.Unit
+        local lenM, widthM = 13, 5.4
+        spawnTelegraphLaser(bpos, dir, lenM * S, widthM * S, 0.95, warnColor)
         rec.specialCd = 8
+        task.delay(0.95, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if not cur then return end
+            local rel = Vector3.new(cur.X - bpos.X, 0, cur.Z - bpos.Z)
+            local along = rel:Dot(dir)
+            local lateral = math.abs(rel:Cross(dir).Y)
+            if along >= -0.5 * S and along <= lenM * S and lateral <= (widthM * 0.5) * S then
+                damagePlayerFromMonster(sess, rec.dmg * 0.85, rec.name)
+            end
+        end)
     elseif pat == "blink" then
         local a = math.random() * math.pi * 2
         rec.pos = Vector3.new(ppos.X + math.cos(a) * 9 * S, 0, ppos.Z + math.sin(a) * 9 * S)
         ModeService.placeEntity(rec)
-        damagePlayerFromMonster(sess, rec.dmg * 0.5, rec.name)
+        spawnTelegraphRing(rec.pos, 4.5 * S, 0.55, warnColor)
         rec.specialCd = 7
+        task.delay(0.55, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if cur and flatDist(cur, rec.pos) <= 4.5 * S then
+                damagePlayerFromMonster(sess, rec.dmg * 0.5, rec.name)
+            end
+        end)
     elseif pat == "pull" then
-        if d <= 18 then
+        local center = Vector3.new(bpos.X, 0, bpos.Z)
+        local radiusM = 18
+        spawnTelegraphRing(center, radiusM * S, 0.8, warnColor)
+        rec.specialCd = 8
+        task.delay(0.8, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if not cur or flatDist(cur, center) > radiusM * S then return end
             local root = playerRoot(player)
             if root then
-                local dir = (bpos - ppos)
-                dir = Vector3.new(dir.X, 0, dir.Z)
-                if dir.Magnitude > 0.1 then
-                    dir = dir.Unit
-                    local target = ppos + dir * 4 * S
+                local pullDir = center - cur
+                pullDir = Vector3.new(pullDir.X, 0, pullDir.Z)
+                if pullDir.Magnitude > 0.1 then
+                    pullDir = pullDir.Unit
+                    local target = cur + pullDir * 4 * S
                     root.CFrame = CFrame.new(target.X, root.Position.Y, target.Z) + root.CFrame.Rotation
                 end
             end
             damagePlayerFromMonster(sess, rec.dmg * 0.35, rec.name)
-        end
-        rec.specialCd = 8
+        end)
     elseif pat == "dive" then
-        if d <= 20 then
-            local dir = Vector3.new(ppos.X - bpos.X, 0, ppos.Z - bpos.Z)
-            if dir.Magnitude > 0.1 then
-                dir = dir.Unit
-                rec.pos = bpos + dir * math.min(d * S * 0.9, 14 * S)
-                ModeService.placeEntity(rec)
+        local dir = Vector3.new(ppos.X - bpos.X, 0, ppos.Z - bpos.Z)
+        if dir.Magnitude < 0.01 then dir = Vector3.new(0, 0, -1) end
+        dir = dir.Unit
+        local landPos = bpos + dir * math.min(d * S * 0.9, 14 * S)
+        landPos = Vector3.new(landPos.X, 0, landPos.Z)
+        spawnTelegraphRing(landPos, 6 * S, 0.75, warnColor)
+        rec.specialCd = 7.5
+        task.delay(0.75, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            rec.pos = landPos -- 착지
+            ModeService.placeEntity(rec)
+            local cur = playerPos(player)
+            if cur and flatDist(cur, landPos) <= 6 * S then
+                damagePlayerFromMonster(sess, rec.dmg * 1.1, rec.name)
+            end
+        end)
+    elseif pat == "sandstorm" then
+        local center = Vector3.new(ppos.X, 0, ppos.Z)
+        local radiusM = 9
+        spawnTelegraphRing(center, radiusM * S, 0.9, warnColor)
+        rec.specialCd = 8
+        task.delay(0.9, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if cur and flatDist(cur, center) <= radiusM * S then
+                damagePlayerFromMonster(sess, rec.dmg * 0.8, rec.name)
+            end
+        end)
+    else
+        local center = Vector3.new(ppos.X, 0, ppos.Z)
+        spawnTelegraphRing(center, 5.5 * S, 0.7, warnColor)
+        rec.specialCd = 7
+        task.delay(0.7, function()
+            if not sessionAlive(sess) or not rec.alive then return end
+            local cur = playerPos(player)
+            if cur and flatDist(cur, center) <= 5.5 * S then
+                damagePlayerFromMonster(sess, rec.dmg * 0.8, rec.name)
+            end
+        end)
+    end
+    -- 최종 보스 2페이즈: 공격 템포 상승분 반영은 specialCd 에 이미 포함
+    if COM == nil then return end
+end
+
+-- ── 화염 지속(Burn DoT) · 아크 연쇄(Chain Lightning) — CombatService 가 호출 ─────────
+local function attachBurnFx(rec)
+    if rec.burnFx or not rec.body or not rec.head then return end
+    local em = Instance.new("ParticleEmitter")
+    em.Name = "BurnFx"
+    em.Rate = 28
+    em.Lifetime = NumberRange.new(0.35, 0.7)
+    em.Speed = NumberRange.new(1.8, 3.4)
+    em.SpreadAngle = Vector2.new(20, 20)
+    em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 * rec.scale), NumberSequenceKeypoint.new(1, 0) })
+    em.Color = ColorSequence.new(Color3.fromRGB(255, 180, 70), Color3.fromRGB(255, 70, 30))
+    em.LightEmission = 0.85
+    em.LightInfluence = 0
+    em.Acceleration = Vector3.new(0, 5, 0)
+    em.Parent = rec.body
+    local light = Instance.new("PointLight")
+    light.Name = "BurnLight"
+    light.Color = Color3.fromRGB(255, 140, 60)
+    light.Brightness = 1.5
+    light.Range = 12 * rec.scale
+    light.Shadows = false
+    light.Parent = rec.head
+    rec.burnFx = { em, light }
+end
+
+local function detachBurnFx(rec)
+    if not rec.burnFx then return end
+    for _, inst in ipairs(rec.burnFx) do
+        if inst.Parent then inst:Destroy() end
+    end
+    rec.burnFx = nil
+end
+
+-- 화염 지속 피해 — 적 머리/몸에 불꽃 파티클 + 0.5초마다 ticks (updateEntity 에서 처리)
+function ModeService.applyBurn(sender, rec, dps, seconds)
+    if not rec or not rec.alive then return end
+    if rec.kind ~= "monster" and rec.kind ~= "boss" then return end
+    local sess = rec.owner
+    if not sess or sess.player ~= sender then return end
+    rec.burnUntil = math.max(rec.burnUntil or 0, os.clock() + (seconds or GameConfig.COMBAT.BURN_SECONDS))
+    rec.burnDps = math.max(rec.burnDps or 0, dps or GameConfig.COMBAT.BURN_DPS)
+    rec.burnOwner = sender
+    attachBurnFx(rec)
+end
+
+-- 번개 Beam 한 줄 (서버 파츠 + Beam — 모든 클라이언트에 보인다)
+local function spawnChainBeam(fromPos, toPos, color, life)
+    life = life or 0.2
+    local a = Instance.new("Part")
+    a.Name = "SF_ChainA"
+    a.Anchored = true
+    a.CanCollide = false
+    a.CanQuery = false
+    a.CanTouch = false
+    a.CastShadow = false
+    a.Transparency = 1
+    a.Size = Vector3.new(0.2, 0.2, 0.2)
+    a.CFrame = CFrame.new(fromPos)
+    a.Parent = entitiesFolder
+    local b = Instance.new("Part")
+    b.Name = "SF_ChainB"
+    b.Anchored = true
+    b.CanCollide = false
+    b.CanQuery = false
+    b.CanTouch = false
+    b.CastShadow = false
+    b.Transparency = 1
+    b.Size = Vector3.new(0.2, 0.2, 0.2)
+    b.CFrame = CFrame.new(toPos)
+    b.Parent = entitiesFolder
+    local a0 = Instance.new("Attachment")
+    a0.Parent = a
+    local a1 = Instance.new("Attachment")
+    a1.Parent = b
+    local beam = Instance.new("Beam")
+    beam.Name = "ChainBeam"
+    beam.Attachment0 = a0
+    beam.Attachment1 = a1
+    beam.Color = ColorSequence.new(color)
+    beam.LightEmission = 1
+    beam.LightInfluence = 0
+    beam.Width0 = 0.55
+    beam.Width1 = 0.55
+    beam.Segments = 8
+    beam.CurveSize0 = math.random(-5, 5)
+    beam.CurveSize1 = math.random(-5, 5)
+    beam.FaceCamera = true
+    beam.Transparency = NumberSequence.new(0)
+    beam.Parent = a
+    task.delay(life, function()
+        if a.Parent then a:Destroy() end
+        if b.Parent then b:Destroy() end
+    end)
+end
+
+-- 아크 연쇄(arc) — 맞은 적 주변 CHAIN_RANGE(9m) 안의 가장 가까운 적 chain(2)명에게 번개 Beam 연쇄 피해 ×0.55
+function ModeService.chainLightning(sender, originRec, def, originPos)
+    local count = math.max(0, (def and def.chain) or 0)
+    if count <= 0 or not originRec then return end
+    local sess = originRec.owner
+    if not sess or sess.player ~= sender then return end
+    local hit = { [originRec] = true }
+    local chainDef = table.clone(def)
+    chainDef.chain = 0
+    local fromPos = originPos or (originRec.pos + Vector3.new(0, originRec.hitY * originRec.scale * S, 0))
+    local rangeStuds = GameConfig.COMBAT.CHAIN_RANGE * S
+    local color = C3(def.glow or def.color or 0x7df9ff)
+    for _ = 1, count do
+        local best, bestD = nil, rangeStuds
+        for _, rec in ipairs(allEntities) do
+            if rec.alive and rec.owner == sess and not hit[rec] and (rec.kind == "monster" or rec.kind == "boss") then
+                local dist = flatDist(rec.pos, fromPos)
+                if dist <= bestD then best, bestD = rec, dist end
             end
         end
-        if d <= 6 then damagePlayerFromMonster(sess, rec.dmg * 1.1, rec.name) end
-        rec.specialCd = 7.5
-    elseif pat == "sandstorm" then
-        if d <= 9 then damagePlayerFromMonster(sess, rec.dmg * 0.8, rec.name) end
-        rec.specialCd = 8
-    else
-        if d <= 5 then damagePlayerFromMonster(sess, rec.dmg * 0.8, rec.name) end
-        rec.specialCd = 7
+        if not best then break end
+        hit[best] = true
+        local toPos = best.pos + Vector3.new(0, best.hitY * best.scale * S, 0)
+        spawnChainBeam(fromPos, toPos, color, 0.2)
+        ModeService.damageEntity(sender, best, def.dmg * GameConfig.COMBAT.CHAIN_MULT, false, chainDef, toPos)
+        fromPos = toPos
     end
 end
 
@@ -521,7 +988,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.head.Transparency = 1
         rec.body.CanQuery = false
         rec.head.CanQuery = false
-        evHitConfirm:FireClient(sender, { kind = "target", head = bull, amount = pts, killed = true })
+        evHitConfirm:FireClient(sender, { kind = "target", head = bull, amount = pts, killed = true, pos = hitPos or rec.pos })
         return true
     end
 
@@ -534,10 +1001,11 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
     rec.lastHitWeapon = def and def.id or nil
     local ppos = playerPos(sender)
     if ppos then rec.lastHitDist = flatDist(ppos, rec.pos) / S end
+    flashEntity(rec) -- 피격 플래시 (파츠가 잠깐 흰색으로)
 
     local killed = rec.hp <= 0
 
-    -- 최종 보스 10-5: 페이즈 1 → 2 (HP 25200 · 거대화)
+    -- 최종 보스 10-5: 페이즈 1 → 2 (HP 25200 · 거대화 · 2페이즈 오라 + 암전/붉은 조명 프리셋)
     if killed and rec.final and rec.phase == 1 then
         rec.phase = 2
         rec.maxHp = StoryData.FINAL_HP
@@ -545,26 +1013,35 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.scale = rec.scale * 1.5
         rec.body.Size = rec.body.Size * 1.5
         rec.head.Size = rec.head.Size * 1.5
+        rec.yaw = rec.yaw or 0
         ModeService.placeEntity(rec)
         killed = false
+        enablePhase2Aura(rec) -- 2페이즈 오라: 번개·불꽃 파티클 + 붉은 PointLight
+        local LightingSvc = Kernel.get("Lighting")
+        if LightingSvc and LightingSvc.setFinalPhase2 then
+            LightingSvc.setFinalPhase2(sender, true) -- 10-5 2페이즈: 암전 · 붉은 분위기 프리셋
+        end
+        sess.finalP2 = true
         evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — 오버로드 프라임 각성" })
         bigMsg(sess, "최종 보스 · 페이즈 2!")
-        evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false })
+        evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false, pos = hitPos or rec.pos })
         return false
     end
 
-    -- 스토리 1·2·3부 마지막 행성(5-5) 보스: HP 50% 이하에서 페이즈 2 (체력 절반 회복 + 강화)
+    -- 스토리 1·2·3부 마지막 행성(5-5) 보스: HP 50% 이하에서 페이즈 2 (체력 절반 회복 + 강화 + 오라)
     if rec.p2 and rec.phase == 1 and rec.hp <= rec.maxHp * 0.5 then
         rec.phase = 2
         rec.hp = rec.maxHp
         rec.dmg *= 1.15
         rec.speed = rec.speed * 1.1
+        enablePhase2Aura(rec)
         evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — " .. tostring(rec.name) })
     end
 
     evHitConfirm:FireClient(sender, {
         kind = rec.boss and "boss" or (rec.kind == "bot" and "bot" or "monster"),
         head = isHead, amount = amount, killed = killed, name = rec.name,
+        pos = hitPos or (rec.pos + Vector3.new(0, (rec.headHeight or 1.5) * (rec.scale or 1) * S, 0)),
     })
 
     if killed then
@@ -576,6 +1053,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
             rec.head.Transparency = 1
             rec.body.CanQuery = false
             rec.head.CanQuery = false
+            for _, ex in ipairs(rec.extras) do ex.part.Transparency = 1 end
             if sess.base == "bot_duel" then
                 sess.duelKills = (sess.duelKills or 0) + 1
                 sess.kills += 1
@@ -587,6 +1065,8 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
                 Economy.addXp(sender, P.XP_KILL)
                 Economy.bumpQuest(sender, "kills", 1)
                 Economy.bumpQuest(sender, "coinsEarned", money)
+                if Combat.isSliding and Combat.isSliding(sender) then Economy.bumpQuest(sender, "slideKills", 1) end
+                if Combat.isAirborne and Combat.isAirborne(sender) then Economy.bumpQuest(sender, "airKills", 1) end
                 if sess.duelKills >= sess.target then
                     ModeService.endRun(sess, "win")
                 end
@@ -666,6 +1146,13 @@ function ModeService.clearStoryStage(sess)
     end
     Data.touch(player)
     Kernel.emit("profileChanged", player)
+    -- 업적 배지 8종 (스토리 25/50/75/125 — 중복 없는 클리어 스테이지 수) 판정용 이벤트
+    Kernel.emit("storyCleared", player, {
+        key = key, pIdx = pIdx, stage = stage, camp = p.camp,
+        campCleared = StoryData.campAllClear(profile, p.camp),
+        clearedCount = StoryData.clearedCount(profile),
+        final = rw and rw.final or false, secret = profile.story.secretWeapon == true,
+    })
     ModeService.endRun(sess, "clear", {
         storyKey = key, coins = rw and rw.coins or 0, frags = rw and rw.frags or 0, xp = rw and rw.xp or 0,
         first = rw and rw.first or false, granted = added, campCleared = (not campBefore) and StoryData.campAllClear(profile, p.camp),
@@ -694,8 +1181,22 @@ end
 function ModeService.leave(player, silent)
     local sess = sessions[player]
     if sess then
+        -- PvE 부활 대기 중에 나가기(포기) → 스토리는 사망 페널티(-100₵) 적용
+        if sess.state == "dead" and sess.base == "story" then
+            local profile = Data.get(player)
+            if profile then
+                profile.coins = math.max(0, profile.coins + StoryData.DEATH_COIN)
+                Kernel.emit("profileChanged", player)
+                toast(player, "스토리 사망 — 코인 " .. tostring(StoryData.DEATH_COIN) .. "₵", "bad")
+            end
+        end
         clearSessionEntities(sess)
         sessions[player] = nil
+    end
+    player:SetAttribute(ATTRS.PendingRevive, false)
+    local LightingSvc = Kernel.get("Lighting")
+    if LightingSvc and LightingSvc.setFinalPhase2 then
+        LightingSvc.setFinalPhase2(player, false)
     end
     player:SetAttribute(ATTRS.InMode, false)
     player:SetAttribute(ATTRS.ModeId, "")
@@ -742,10 +1243,13 @@ local function startSession(player, playDef, opts)
         timeLeft = 0, survT = 0, risk = 1, lives = 0, livesSpent = 0, spawnCd = 0.6,
         target = 0, duelKills = 0, combo = 0, comboT = 0, boss = nil, respawnT = 0,
         lastKillAt = 0, waveKills15 = false, startedAt = os.clock(),
+        revives = 0, finalP2 = false, deadReason = nil, deadAt = 0,
     }
     sessions[player] = sess
     player:SetAttribute(ATTRS.InMode, true)
+    player:SetAttribute(ATTRS.PendingRevive, false)
     player:SetAttribute(ATTRS.ModeId, playDef.id)
+    Kernel.emit("matchStart", player, playDef)
     if Combat.resetRun then Combat.resetRun(player) end
     -- 지금 캐릭터의 Humanoid.Died 에도 연결 (세션 시작 전에 스폰된 캐릭터)
     do
@@ -928,6 +1432,7 @@ function ModeService.endRun(sess, reason, extra)
         if sess.mapId == "rooftop" then Economy.bumpQuest(player, "map_rooftop", 1) end
         if st then
             st.survBest = math.max(st.survBest or 0, math.floor(sess.survT))
+            st.bestSurvWave = math.max(st.bestSurvWave or 0, math.max(1, sess.wave or 1)) -- 서바이벌 배지(5웨이브) 진행도
             st.plays = (st.plays or 0) + 1
         end
         xpGain = P.XP_MATCH
@@ -987,6 +1492,11 @@ function ModeService.endRun(sess, reason, extra)
     -- 엔티티 정리
     clearSessionEntities(sess)
     sess.boss = nil
+    player:SetAttribute(ATTRS.PendingRevive, false)
+    local LightingSvc = Kernel.get("Lighting")
+    if LightingSvc and LightingSvc.setFinalPhase2 then
+        LightingSvc.setFinalPhase2(player, false)
+    end
 
     evModeEvent:FireClient(player, {
         kind = "result", mode = sess.modeId, title = title, victory = victory, reason = reason,
@@ -1024,8 +1534,8 @@ function ModeService.inMode(player)
 end
 
 -- ── 사망 처리 ─────────────────────────────────────────────────────────────────
-local function respawnPlayerInArena(sess)
-    if not sessionAlive(sess) then return end
+local function respawnPlayerInArena(sess, force)
+    if not force and not sessionAlive(sess) then return end
     local player = sess.player
     local ch = player.Character
     if ch then
@@ -1040,27 +1550,138 @@ local function respawnPlayerInArena(sess)
     if Combat.setInvulnerable then Combat.setInvulnerable(player, 1.5) end
 end
 
+-- ── PvE 부활 대기 (PvE 전용 9 Robux 부활 상품 REVIVE_PVE) ──────────────────────
+--  허용: ai(bot_duel) · survival_solo · survival_coop(survival_multi) · story
+--  차단: battle(PvP) · lot_public · lot_private · range  →  ShopBM.canReviveInMode 가 엄격 차단
+local function beginDeadState(sess, fallbackReason)
+    local player = sess.player
+    if not ShopBM.canReviveInMode(sess.modeId) then
+        -- 차단 모드: 부활 제안 없이 원래 규칙대로 종료/리스폰
+        if sess.base == "battle" then
+            ModeService.endRun(sess, "died")
+        elseif sess.base == "bot_duel" then
+            sess.respawnT = 1.5
+        elseif sess.base == "survival" then
+            sess.lives = 0
+            ModeService.endRun(sess, "died")
+        end
+        return false
+    end
+    -- 보유 부활권(이전 결제분)이 있으면 자동 사용 (허용 PvE 모드 사망에서만)
+    local Monet = Kernel.get("Monetization")
+    if Monet and Monet.consumeReviveCredit and Monet.consumeReviveCredit(player) then
+        sess.revives = (sess.revives or 0) + 1
+        task.delay(1.2, function()
+            if sessionAlive(sess) then
+                respawnPlayerInArena(sess)
+                if Combat.setInvulnerable then Combat.setInvulnerable(player, 2.5) end
+                bigMsg(sess, "보유 부활권으로 즉시 부활!")
+                if sess.arena then
+                    local root = playerRoot(player)
+                    evVfx:FireClient(player, { kind = "revive", pos = root and root.Position or Vector3.zero, color = Color3.fromRGB(120, 255, 200) })
+                end
+                pushState(sess)
+            end
+        end)
+        return true
+    end
+    -- 부활 대기 상태: 게임 진행을 멈추고 클라이언트에 "9 R$ 즉시 부활" 버튼을 띄운다
+    sess.state = "dead"
+    sess.deadReason = fallbackReason or "died"
+    sess.deadAt = os.clock()
+    player:SetAttribute(ATTRS.PendingRevive, true)
+    if Combat.setInvulnerable then Combat.setInvulnerable(player, 999) end -- 대기 중 추가 피해 방지
+    evModeEvent:FireClient(player, {
+        kind = "dead", canRevive = true, price = ShopBM.REVIVE_PRICE_ROBUX,
+        productId = (ShopBM.getProduct(ShopBM.REVIVE_KEY) or {}).productId or 0, mode = sess.modeId,
+    })
+    pushState(sess)
+    return true
+end
+
 onPlayerDied = function(sess)
     if not sessionAlive(sess) then return end
     local player = sess.player
     if sess.base == "battle" then
+        -- 차단 모드 (사람 대 사람 PvP 로 분류) — 부활 제안 없음
         ModeService.endRun(sess, "died")
     elseif sess.base == "bot_duel" then
-        -- AI 대전: 1.5초 뒤 자동 리스폰(Players.RespawnTime) → CharacterAdded 에서 아레나로 복귀
-        sess.respawnT = 1.5
+        -- AI 대전 (허용): 부활 대기 → 9 R$ 부활 또는 포기(패배)
+        beginDeadState(sess, "lose")
     elseif sess.base == "survival" then
-        -- 여기까지 왔다면 목숨이 0 (또는 즉사) → 런 종료
+        -- 서바이벌 (허용): 여기까지 왔다면 목숨이 0 → 부활 대기
         sess.lives = 0
-        ModeService.endRun(sess, "died")
+        beginDeadState(sess, "died")
     elseif sess.base == "story" then
+        -- 스토리 (허용): 부활 대기 — 포기하면 기존처럼 코인 -100 후 종료
+        beginDeadState(sess, "died")
+    end
+end
+
+-- 9 R$ 부활 상품(REVIVE_PVE) 영수증이 처리되면 MonetizationService 가 호출한다.
+--   부활 대기 중이고 허용 모드일 때만 실제로 부활시킨다 (차단 모드·대기 아님 → false, 호출부가 보유 부활권으로 적립).
+function ModeService.applyRevive(player)
+    local sess = sessions[player]
+    if not sess then return false end
+    if not ShopBM.canReviveInMode(sess.modeId) then return false end -- 차단 모드: 엄격 차단
+    if sess.state ~= "dead" then return false end
+    local ch = player.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local needReload = not (hum and hum.Health > 0)
+
+    -- 부활 확정: 대기 상태 해제 → 체력 100% · 아레나 스폰 · 짧은 무적 · 부활 VFX
+    sess.state = "active"
+    sess.revives = (sess.revives or 0) + 1
+    player:SetAttribute(ATTRS.PendingRevive, false)
+
+    local function doRevive()
+        if sessions[player] ~= sess or sess.state ~= "active" then return end
+        respawnPlayerInArena(sess, true)
+        if Combat.setInvulnerable then Combat.setInvulnerable(player, 2.5) end
+        local root = playerRoot(player)
+        local revivePos = root and root.Position or (sess.arena and Vector3.new(sess.arena.cx * S, 0, sess.arena.cz * S)) or Vector3.zero
+        evVfx:FireClient(player, { kind = "revive", pos = revivePos, color = Color3.fromRGB(120, 255, 200) })
+        evModeEvent:FireClient(player, { kind = "banner", text = "✦ 즉시 부활! — 체력 100% · 잠시 무적", duration = 2200 })
+        toast(player, "9 R$ 부활 완료 — 체력 100% · 잠시 무적", "good")
+        pushState(sess)
+    end
+
+    if needReload then
+        -- 자동 리스폰 전이면 캐릭터를 새로 불러온다 (CharacterAdded 훅이 아레나로 옮긴다)
+        pcall(function() player:LoadCharacter() end)
+        task.delay(0.35, doRevive)
+    else
+        doRevive()
+    end
+    return true
+end
+
+-- 부활 대기 중 "포기하고 나가기" → 결과 화면(종료)으로 (클라이언트가 LeaveMode 에 "giveup" 을 보낸다)
+function ModeService.resolveDeadGiveUp(player)
+    local sess = sessions[player]
+    if not sess or sess.state ~= "dead" then return false end
+    player:SetAttribute(ATTRS.PendingRevive, false)
+    if sess.base == "story" then
         local profile = Data.get(player)
         local penalty = StoryData.DEATH_COIN -- -100
         if profile then
             profile.coins = math.max(0, profile.coins + penalty)
             Kernel.emit("profileChanged", player)
         end
+        sess.state = "active" -- endRun 이 sessionAlive 를 요구한다
         ModeService.endRun(sess, "died", { penalty = penalty })
+    elseif sess.base == "bot_duel" then
+        sess.state = "active"
+        ModeService.endRun(sess, "lose")
+    elseif sess.base == "survival" then
+        sess.lives = 0
+        sess.state = "active"
+        ModeService.endRun(sess, "died")
+    else
+        sess.state = "active"
+        ModeService.endRun(sess, "died")
     end
+    return true
 end
 
 -- ── 엔티티 AI (매 프레임) ────────────────────────────────────────────────────
@@ -1103,6 +1724,23 @@ local function updateEntity(sess, rec, dt)
     local ppos = playerPos(player)
     if not ppos then return end
 
+    -- 화염 지속 피해 (Burn DoT — flame): 적 머리·몸 불꽃 파티클 + 0.5초마다 틱 피해
+    if rec.alive and rec.kind ~= "target" then
+        local nowB = os.clock()
+        if rec.burnUntil and rec.burnUntil > nowB then
+            if nowB >= (rec.burnNextTick or 0) then
+                rec.burnNextTick = nowB + GameConfig.COMBAT.BURN_TICK
+                if rec.burnOwner and rec.burnOwner.Parent then
+                    ModeService.damageEntity(rec.burnOwner, rec, (rec.burnDps or 0) * GameConfig.COMBAT.BURN_TICK, false, { id = "flame" }, rec.pos + Vector3.new(0, rec.hitY * rec.scale * S, 0))
+                    if rec.destroyed or not rec.alive then return end
+                end
+            end
+        elseif rec.burnFx then
+            detachBurnFx(rec)
+            rec.burnUntil = 0
+        end
+    end
+
     if rec.kind == "target" then
         rec.phaseT += dt * (rec.moveSpeed or 0.65)
         rec.aliveT += dt
@@ -1137,6 +1775,7 @@ local function updateEntity(sess, rec, dt)
                 rec.alive = true
                 rec.body.Transparency = 0
                 rec.head.Transparency = 0
+                for _, ex in ipairs(rec.extras) do ex.part.Transparency = 0 end
                 rec.body.CanQuery = true
                 rec.head.CanQuery = true
                 ModeService.placeEntity(rec)
@@ -1358,6 +1997,8 @@ local function updateSession(sess, dt)
             sess.risk = wave
             bigMsg(sess, "위험도 " .. tostring(wave) .. " · " .. Modes.survivalRiskLabel(wave))
             sess.gold += 8 + wave * 3
+            -- 업적 배지: 서바이벌 생존자 (5웨이브 돌파)
+            if wave >= 5 then Kernel.emit("survivalWave", player, wave) end
             if wave % 5 == 0 then spawnBoss(sess) end
         end
         -- 보스는 최대 2마리
@@ -1432,8 +2073,129 @@ local function updateSession(sess, dt)
     end
 end
 
+-- ── PLAY 버튼 매칭 큐 (배틀 · 다인 서바이벌) — 배드워즈식 대기실 매칭 ──────────────
+local MATCH_QUEUE = {}        -- { { player = Player, opts = table, joinedAt = clock } }
+local MATCH_TIMEOUT = 6       -- 6초 안에 2명이 모이지 않으면 혼자서도 출발 (AI 동료·몬스터로 막히지 않음)
+local MATCH_NEED = 2
+
+local function queueEntryOf(player)
+    for i, e in ipairs(MATCH_QUEUE) do
+        if e.player == player then return e, i end
+    end
+    return nil, nil
+end
+
+local function queueRemove(player)
+    local _, i = queueEntryOf(player)
+    if i then table.remove(MATCH_QUEUE, i) end
+end
+
+local function queueBroadcast()
+    local now = os.clock()
+    for _, e in ipairs(MATCH_QUEUE) do
+        if e.player.Parent then
+            evModeEvent:FireClient(e.player, {
+                kind = "queue", active = true, mode = e.opts.mode, count = #MATCH_QUEUE, need = MATCH_NEED,
+                timeLeft = math.max(0, MATCH_TIMEOUT - (now - e.joinedAt)),
+                elapsed = now - e.joinedAt,
+            })
+        end
+    end
+end
+
+-- 게임 선택 카드의 실시간 인원수 — 모드별 플레이 중 인원과 매칭 대기열 인원을 1초마다 전체에 브로드캐스트
+local function broadcastModeCounts()
+    local counts = {}
+    local queueCounts = {}
+    for _, sess in pairs(sessions) do
+        if (sess.state == "active" or sess.state == "dead") and sess.player.Parent ~= nil then
+            local id = sess.modeId
+            counts[id] = (counts[id] or 0) + 1
+        end
+    end
+    for _, e in ipairs(MATCH_QUEUE) do
+        if e.player.Parent ~= nil then
+            local id = e.opts.mode
+            queueCounts[id] = (queueCounts[id] or 0) + 1
+        end
+    end
+    for _, p in ipairs(Players:GetPlayers()) do
+        evModeCounts:FireClient(p, { counts = counts, queue = queueCounts })
+    end
+end
+ModeService.broadcastCounts = broadcastModeCounts
+
+local function queueLaunch(entry, botFill)
+    local player = entry.player
+    queueRemove(player)
+    if not player.Parent then return end
+    evModeEvent:FireClient(player, { kind = "queue", active = false, started = true, mode = entry.opts.mode, botFill = botFill == true })
+    local opts = table.clone(entry.opts)
+    opts.action = nil
+    opts.botFill = botFill == true
+    ModeService.enter(player, opts)
+end
+
+local function processMatchQueue()
+    if #MATCH_QUEUE == 0 then return end
+    local now = os.clock()
+    -- 나간 플레이어·이미 모드에 들어간 플레이어 정리
+    for i = #MATCH_QUEUE, 1, -1 do
+        local e = MATCH_QUEUE[i]
+        if e.player.Parent == nil or e.player:GetAttribute(ATTRS.InMode) == true then
+            table.remove(MATCH_QUEUE, i)
+        end
+    end
+    if #MATCH_QUEUE == 0 then return end
+    -- 2명 이상 모이면 즉시 출발 (각자 자기 아레나로), 아니면 타임아웃 후 AI 보충 출발
+    if #MATCH_QUEUE >= MATCH_NEED then
+        local ready = {}
+        for _, e in ipairs(MATCH_QUEUE) do ready[#ready + 1] = e end
+        for _, e in ipairs(ready) do
+            queueLaunch(e, false)
+        end
+        return
+    end
+    local e = MATCH_QUEUE[1]
+    if now - e.joinedAt >= MATCH_TIMEOUT then
+        queueLaunch(e, true)
+    else
+        queueBroadcast()
+    end
+end
+
+local function handleMatchmake(player, payload)
+    if type(payload) ~= "table" then return end
+    local action = payload.action
+    if action == "cancel" then
+        queueRemove(player)
+        evModeEvent:FireClient(player, { kind = "queue", active = false, cancelled = true })
+        return
+    end
+    if action == "start" then
+        local e = queueEntryOf(player)
+        if e then queueLaunch(e, true) end
+        return
+    end
+    if action ~= "join" then return end
+    local playDef = Modes.playMode(payload.mode)
+    if not playDef then return end
+    if sessions[player] and sessions[player].state == "active" then return end
+    if queueEntryOf(player) then return end
+    -- 기존 대기열이 비었으면 바로, 아니면 뒤에 붙는다
+    MATCH_QUEUE[#MATCH_QUEUE + 1] = {
+        player = player,
+        opts = { mode = playDef.id, mapId = payload.mapId, diff = payload.diff, duelOpt = payload.duelOpt },
+        joinedAt = os.clock(),
+    }
+    queueBroadcast()
+end
+ModeService.queueSize = function() return #MATCH_QUEUE end
+ModeService.MATCH_TIMEOUT = MATCH_TIMEOUT
+
 -- ── 메인 루프 ─────────────────────────────────────────────────────────────────
 local accumHud = 0
+local accumCounts = 0
 RunService.Heartbeat:Connect(function(dt)
     dt = math.min(dt, 0.1)
     for _, sess in pairs(sessions) do
@@ -1442,16 +2204,29 @@ RunService.Heartbeat:Connect(function(dt)
             warn("[ModeService] 세션 업데이트 오류: " .. tostring(err))
         end
     end
+    local qok, qerr = pcall(processMatchQueue)
+    if not qok then warn("[ModeService] 매칭 큐 오류: " .. tostring(qerr)) end
+    accumCounts += dt
+    if accumCounts >= 1.0 then
+        accumCounts = 0
+        local cok, cerr = pcall(broadcastModeCounts)
+        if not cok then warn("[ModeService] 인원 브로드캐스트 오류: " .. tostring(cerr)) end
+    end
     accumHud += dt
     if accumHud >= 0.2 then
         accumHud = 0
         for _, sess in pairs(sessions) do
-            if sess.state == "active" then
+            if sess.state == "active" or sess.state == "dead" then
                 local ok, err = pcall(pushState, sess)
                 if not ok then warn("[ModeService] 상태 전송 오류: " .. tostring(err)) end
             end
         end
     end
+end)
+
+local evMatchmake = remoteFolder:WaitForChild(Remotes.Matchmake)
+evMatchmake.OnServerEvent:Connect(function(player, payload)
+    handleMatchmake(player, payload)
 end)
 
 -- ── 모드 입장 요청 ────────────────────────────────────────────────────────────
@@ -1505,7 +2280,13 @@ evEnterMode.OnServerEvent:Connect(function(player, opts)
     ModeService.enter(player, opts)
 end)
 
-evLeaveMode.OnServerEvent:Connect(function(player)
+evLeaveMode.OnServerEvent:Connect(function(player, payload)
+    -- 부활 대기 중 "포기하고 나가기" (LeaveMode "giveup") → 결과 화면/종료로
+    if payload == "giveup" and sessions[player] and sessions[player].state == "dead" then
+        ModeService.resolveDeadGiveUp(player)
+        return
+    end
+    queueRemove(player)
     ModeService.leave(player)
 end)
 
@@ -1535,6 +2316,18 @@ local function hookPlayer(player)
                     respawnPlayerInArena(sess)
                 end
             end)
+        elseif humanoid and sess and sess.state == "dead" then
+            -- PvE 부활 대기 중 자동 리스폰된 캐릭터 → 아레나 스폰으로 옮겨 대기 (오버레이 뒤 · 대기 중 무적)
+            humanoid.Died:Connect(function()
+                -- 대기 중 다시 호출되면 무시
+            end)
+            task.defer(function()
+                task.wait(0.08)
+                if sessions[player] == sess and sess.state == "dead" and sess.arena then
+                    respawnPlayerInArena(sess, true)
+                    if Combat.setInvulnerable then Combat.setInvulnerable(player, 999) end
+                end
+            end)
         elseif humanoid then
             -- 세션이 끝난 뒤(결과 화면) 자동 리스폰된 캐릭터 → 대기실로 정리
             if sess then
@@ -1553,6 +2346,7 @@ end
 Players.PlayerAdded:Connect(hookPlayer)
 for _, p in ipairs(Players:GetPlayers()) do hookPlayer(p) end
 Players.PlayerRemoving:Connect(function(player)
+    queueRemove(player)
     local sess = sessions[player]
     if sess then
         clearSessionEntities(sess)

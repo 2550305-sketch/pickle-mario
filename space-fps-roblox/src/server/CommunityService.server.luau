@@ -1,0 +1,549 @@
+--!nonstrict
+-- ============================================================================
+--  Space FPS · Roblox 이식 — CommunityService (Script, ServerScriptService.Server)
+--  v7.52 로블록스 전용 별도 공간: 커뮤니티 & 명예의 전당 룸
+--
+--   · 항목별 글로벌 리더보드 6종 (OrderedDataStore "SpaceFPS_Leaderboard_v1", 키 = 아래 LB_KEYS)
+--       ① Level(레벨) ② TotalKills(총 킬/전투) ③ BattleWins(배틀 승리) ④ BestWave(서바이벌 최고 웨이브) ⑤ StoryClears(스토리 클리어 수) ⑥ Coins(보유 코인)
+--       각 보드 TOP 10 · 1·2·3위 금/은/동 강조 · 서버 시작 + 90초마다 갱신
+--       API Services 꺼짐(Studio) 시 → 현재 서버 플레이어 기준 폴백 (메모리 저장)
+--   · 커뮤니티 보드
+--       - 공지 / 패치노트: 어드민 si9maz (UserId 406246487 · GameConfig.isAdmin) 만 작성·수정·삭제, 일반 유저는 열람
+--       - 자유 / 피드백 게시판: 모든 유저 작성·열람 (피드백·아이디어·버그 제보)
+--       - 유저가 쓴 모든 텍스트는 TextService:FilterStringAsync (pcall 가드) 로 필터링한 뒤 저장·표시
+--       - 글자 수 제한 120자 (공지 240자) · 도배 방지 쿨타임 30초
+--   · 벽면 대형 3D SurfaceGui 보드 + ProximityPrompt (커뮤니티 게시판 · 공지 · 리더보드 크게 보기 → UIController 패널)
+--   · 데이터: DataStore "SpaceFPS_Community_v1" (pcall · 실패 시 메모리 폴백)
+-- ============================================================================
+
+local CollectionService = game:GetService("CollectionService")
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+
+local remoteFolder = Remotes.serverFolder()
+local evCommunity = remoteFolder:WaitForChild(Remotes.Community)         -- client → server { action, text?, id? }
+local evCommunityData = remoteFolder:WaitForChild(Remotes.CommunityData) -- server → client 스냅샷
+local evUiEvent = remoteFolder:WaitForChild(Remotes.UiEvent)             -- ProximityPrompt → 패널 열기
+local evToast = remoteFolder:WaitForChild(Remotes.Toast)
+
+local LB_STORE_NAME = "SpaceFPS_Leaderboard_v1"
+local COMMUNITY_STORE_NAME = "SpaceFPS_Community_v1"
+local MAX_POST_LEN = 120          -- 자유/피드백 글자 수 제한
+local MAX_ANNOUNCE_LEN = 240      -- 공지 글자 수 제한
+local POST_COOLDOWN = 30          -- 도배 방지 쿨타임(초)
+local TOP_N = 10
+local REFRESH_INTERVAL = 90       -- 리더보드 갱신 주기(초 · 60~120초)
+local SUBMIT_INTERVAL = 60        -- 내 기록 제출 주기(초)
+local MAX_POSTS = 40
+local MAX_ANNOUNCEMENTS = 12
+
+-- 항목별 리더보드 6종 (GameConfig.ZONES.Community.leaderboardKeys 와 동일 순서)
+local LB_KEYS = {
+    { key = "Level", title = "레벨", en = "LEVEL", unit = "", color = Color3.fromRGB(56, 232, 255) },
+    { key = "TotalKills", title = "총 킬 · 전투", en = "TOTAL KILLS", unit = "", color = Color3.fromRGB(255, 96, 120) },
+    { key = "BattleWins", title = "배틀 승리", en = "BATTLE WINS", unit = "승", color = Color3.fromRGB(255, 207, 92) },
+    { key = "BestWave", title = "서바이벌 최고 웨이브", en = "BEST WAVE", unit = "웨이브", color = Color3.fromRGB(255, 150, 60) },
+    { key = "StoryClears", title = "스토리 클리어", en = "STORY CLEARS", unit = "스테이지", color = Color3.fromRGB(157, 123, 255) },
+    { key = "Coins", title = "보유 코인", en = "COINS", unit = "₵", color = Color3.fromRGB(120, 255, 170) },
+}
+local LB_BY_KEY = {}
+for _, d in ipairs(LB_KEYS) do LB_BY_KEY[d.key] = d end
+
+local Community = {}
+Community.LB_KEYS = LB_KEYS
+Community.MAX_POST_LEN = MAX_POST_LEN
+Community.MAX_ANNOUNCE_LEN = MAX_ANNOUNCE_LEN
+Community.POST_COOLDOWN = POST_COOLDOWN
+Community.TOP_N = TOP_N
+Community.REFRESH_INTERVAL = REFRESH_INTERVAL
+
+-- ── 저장소 (OrderedDataStore · DataStore · 실패 시 메모리 폴백) ────────────────────────
+local lbStores = {}
+local lbAvailable = false
+local communityStore = nil
+local communityStoreOk = false
+do
+    for _, d in ipairs(LB_KEYS) do
+        local ok, st = pcall(function()
+            return DataStoreService:GetOrderedDataStore(LB_STORE_NAME)
+        end)
+        if ok and st then lbStores[d.key] = st end
+    end
+    lbAvailable = next(lbStores) ~= nil
+    local ok2, st2 = pcall(function()
+        return DataStoreService:GetDataStore(COMMUNITY_STORE_NAME)
+    end)
+    if ok2 and st2 then communityStore = st2; communityStoreOk = true end
+end
+Community.lbAvailable = function() return lbAvailable end
+Community.storeAvailable = function() return communityStoreOk end
+
+-- 메모리 폴백 (API Services 꺼짐/오류 시)
+local memLb = {}          -- [key] = { [userId] = value }
+local memServerScores = {} -- [player] = { Level=..., ... } (현재 서버 기준 폴백)
+for _, d in ipairs(LB_KEYS) do memLb[d.key] = {} end
+
+local state = {
+    announcements = {},
+    posts = {},
+    leaderboards = {}, -- [key] = { {rank, userId, name, value} }
+    nextPostId = 1,
+    nextAnnId = 1,
+}
+for _, d in ipairs(LB_KEYS) do state.leaderboards[d.key] = {} end
+
+local function jsonDecode(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+    local ok, res = pcall(function() return HttpService:JSONDecode(raw) end)
+    if ok then return res end
+    return nil
+end
+local function jsonEncode(tbl)
+    local ok, res = pcall(function() return HttpService:JSONEncode(tbl) end)
+    if ok then return res end
+    return nil
+end
+
+-- ── 시작 시 커뮤니티 데이터(공지·게시글) 불러오기 ────────────────────────────────────────
+local function loadCommunityStore()
+    if communityStoreOk then
+        local ok, raw = pcall(function() return communityStore:GetAsync("boards_v1") end)
+        if ok and raw then
+            local data = jsonDecode(raw)
+            if type(data) == "table" then
+                state.announcements = type(data.announcements) == "table" and data.announcements or {}
+                state.posts = type(data.posts) == "table" and data.posts or {}
+                state.nextPostId = tonumber(data.nextPostId) or (#state.posts + 1)
+                state.nextAnnId = tonumber(data.nextAnnId) or (#state.announcements + 1)
+            end
+        else
+            if not ok then warn("[CommunityService] 커뮤니티 DataStore 읽기 실패 — 메모리 폴백 사용: " .. tostring(raw)) end
+            communityStoreOk = false
+        end
+    end
+    if #state.announcements == 0 then
+        -- 기본 공지 (v7.52 패치노트)
+        state.announcements = {
+            {
+                id = 1, by = "si9maz (운영자)", admin = true, time = os.time(),
+                text = "[v7.52 패치노트] 로블록스 퀄리티 업그레이드 — 조명·후처리, 타격감 VFX, 특수 무기 5종(도탄·유도·산성·화염·아크), 슬라이드/슬라이드 점프, 7종 입체 아레나 + 10-5 150×210 최종 광장, PLAY 게임 선택 · 매칭, 커뮤니티 & 명예의 전당 룸 오픈!",
+            },
+        }
+        state.nextAnnId = 2
+    end
+end
+
+local function saveCommunityStore()
+    if not communityStoreOk then return end
+    local payload = jsonEncode({
+        announcements = state.announcements, posts = state.posts,
+        nextPostId = state.nextPostId, nextAnnId = state.nextAnnId,
+    })
+    if not payload then return end
+    local ok, err = pcall(function() communityStore:SetAsync("boards_v1", payload) end)
+    if not ok then warn("[CommunityService] 커뮤니티 저장 실패: " .. tostring(err)) end
+end
+
+-- ── Roblox 필수 안전 규정: 모든 유저 텍스트는 TextService:FilterStringAsync (pcall 가드) ──
+--    (서버에서 필터링한 결과만 저장·표시한다. 실패하면 게시를 거부한다)
+local function filterText(text, fromUserId)
+    local ok, result = pcall(function()
+        local filtered = TextService:FilterStringAsync(text, fromUserId, Enum.TextFilterContext.PublicChat)
+        return filtered:GetNonChatStringForBroadcastAsync()
+    end)
+    if ok and type(result) == "string" then
+        return true, result
+    end
+    -- 두 번째 시도 (구버전/다른 컨텍스트)
+    local ok2, result2 = pcall(function()
+        return TextService:FilterStringAsync(text, fromUserId)
+    end)
+    if ok2 and typeof(result2) == "Instance" then
+        local ok3, str = pcall(function() return result2:GetNonChatStringForBroadcastAsync() end)
+        if ok3 and type(str) == "string" then return true, str end
+    end
+    return false, nil
+end
+Community.filterText = filterText
+
+local function cleanText(raw, maxLen)
+    if type(raw) ~= "string" then return nil, "bad_text" end
+    -- 앞뒤 공백 제거 · 연속 공백/줄바꿈 정리
+    local t = raw:gsub("[\r\n\t]+", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    if #t == 0 then return nil, "empty" end
+    if #t > maxLen then return nil, "too_long" end
+    return t, nil
+end
+
+local lastPostAt = {} -- [userId] = os.clock()
+local lastAnnounceAt = {}
+
+local function displayNameOf(userId)
+    local p = Players:GetPlayerByUserId(tonumber(userId) or 0)
+    if p then return p.DisplayName .. " (@" .. p.Name .. ")" end
+    local ok, name = pcall(function() return Players:GetNameFromUserIdAsync(tonumber(userId) or 0) end)
+    if ok and name then return "@" .. name end
+    return "User#" .. tostring(userId)
+end
+
+-- ── 스냅샷 → 전체 브로드캐스트 + 벽면 3D SurfaceGui 보드 갱신 ──────────────────────────
+local function buildSnapshot()
+    local lb = {}
+    for _, d in ipairs(LB_KEYS) do
+        local rows = {}
+        for i, e in ipairs(state.leaderboards[d.key] or {}) do
+            rows[i] = { rank = i, name = displayNameOf(e.userId), value = e.value }
+        end
+        lb[d.key] = rows
+    end
+    return {
+        announcements = state.announcements,
+        posts = state.posts,
+        leaderboards = lb,
+        lbMeta = (function()
+            local m = {}
+            for _, d in ipairs(LB_KEYS) do m[d.key] = { title = d.title, en = d.en, unit = d.unit } end
+            return m
+        end)(),
+        fallback = not lbAvailable,
+        maxPostLen = MAX_POST_LEN, maxAnnounceLen = MAX_ANNOUNCE_LEN, cooldown = POST_COOLDOWN,
+    }
+end
+
+local function findBoardLabel(name)
+    local world = Workspace:FindFirstChild("SpaceFPSWorld")
+    if not world then return nil end
+    local comm = world:FindFirstChild("Community")
+    if not comm then return nil end
+    local boards = comm:FindFirstChild("Boards")
+    if not boards then return nil end
+    for _, d in ipairs(boards:GetDescendants()) do
+        if d:IsA("TextLabel") and d.Name == name then return d end
+    end
+    return nil
+end
+Community.findBoardLabel = findBoardLabel
+
+local RANK_COLORS = { Color3.fromRGB(255, 207, 92), Color3.fromRGB(206, 216, 228), Color3.fromRGB(214, 144, 92) }
+local function refreshBoards(snapshot)
+    -- 리더보드 6열 × TOP 10
+    for _, d in ipairs(LB_KEYS) do
+        local t = findBoardLabel("LB_Title_" .. d.key)
+        if t then t.Text = d.title .. "  ·  " .. d.en end
+        local rows = snapshot.leaderboards[d.key] or {}
+        for r = 1, TOP_N do
+            local lbl = findBoardLabel(string.format("LB_%s_%d", d.key, r))
+            if lbl then
+                local e = rows[r]
+                if e then
+                    lbl.Text = string.format("#%d  %s  —  %s%s", r, e.name, tostring(e.value), d.unit ~= "" and (" " .. d.unit) or "")
+                    lbl.TextColor3 = RANK_COLORS[r] or Color3.fromRGB(220, 232, 244)
+                else
+                    lbl.Text = string.format("#%d  —", r)
+                    lbl.TextColor3 = Color3.fromRGB(110, 124, 140)
+                end
+            end
+        end
+    end
+    -- 공지 보드 (최신 5개)
+    for i = 1, 5 do
+        local ann = snapshot.announcements[#snapshot.announcements - i + 1]
+        local title = findBoardLabel("Ann_Title_" .. i)
+        local body = findBoardLabel("Ann_Body_" .. i)
+        if title then
+            title.Text = ann and ("📢 " .. tostring(ann.by or "운영자")) or ""
+        end
+        if body then
+            local txt = ann and tostring(ann.text or "") or ""
+            if #txt > 96 then txt = string.sub(txt, 1, 96) .. "…" end
+            body.Text = ann and txt or (i == 1 and "아직 공지가 없습니다" or "")
+        end
+    end
+    -- 자유/피드백 게시판 (최신 6개)
+    for i = 1, 6 do
+        local post = snapshot.posts[#snapshot.posts - i + 1]
+        local lbl = findBoardLabel("Post_" .. i)
+        if lbl then
+            if post then
+                local txt = tostring(post.text or "")
+                if #txt > 44 then txt = string.sub(txt, 1, 44) .. "…" end
+                lbl.Text = string.format("💬 %s : %s", tostring(post.by or "익명"), txt)
+            else
+                lbl.Text = i == 1 and "아직 글이 없습니다 — 첫 글을 남겨 보세요!" or ""
+            end
+        end
+    end
+end
+Community.refreshBoards = refreshBoards
+
+local function broadcast()
+    local snap = buildSnapshot()
+    for _, p in ipairs(Players:GetPlayers()) do
+        evCommunityData:FireClient(p, snap)
+    end
+    local ok, err = pcall(refreshBoards, snap)
+    if not ok then warn("[CommunityService] 보드 갱신 오류: " .. tostring(err)) end
+    return snap
+end
+Community.broadcast = broadcast
+
+-- ── 리더보드: 내 기록 계산 · 제출 · 상위 10 불러오기 ────────────────────────────────────
+local function scoresOf(player)
+    local Data = Kernel.get("Data")
+    local profile = Data and Data.get(player)
+    if not profile then return nil end
+    local st = profile.stats or {}
+    return {
+        Level = math.floor(tonumber(profile.level) or 1),
+        TotalKills = math.floor(tonumber(st.kills) or 0) + math.floor(tonumber(st.bossKills) or 0),
+        BattleWins = math.floor(tonumber(st.battleWins) or tonumber(st.wins) or 0),
+        BestWave = math.floor(tonumber(st.bestSurvWave) or 0),
+        StoryClears = math.floor(tonumber(st.storyCleared) or 0),
+        Coins = math.floor(tonumber(profile.coins) or 0),
+    }
+end
+Community.scoresOf = scoresOf
+
+function Community.submitPlayer(player)
+    local sc = scoresOf(player)
+    if not sc then return end
+    memServerScores[player] = sc
+    for _, d in ipairs(LB_KEYS) do
+        local key = d.key
+        local val = sc[key] or 0
+        -- 순위표 성격에 따라 최고 기록 유지 (Level·TotalKills·BattleWins·BestWave·StoryClears 는 최댓값, Coins 는 현재 보유)
+        local uid = tostring(player.UserId)
+        local prev = memLb[key][uid]
+        if key == "Coins" then
+            memLb[key][uid] = val
+        else
+            memLb[key][uid] = math.max(prev or 0, val)
+        end
+        local store = lbStores[key]
+        if store then
+            local ok, err = pcall(function()
+                store:SetAsync(uid, math.floor(memLb[key][uid]))
+            end)
+            if not ok then
+                -- 한 번 실패해도 조용히 계속 (폴백 유지) — warn 은 과도하지 않게 한 번만
+                if not Community._warnedLb then
+                    Community._warnedLb = true
+                    warn("[CommunityService] OrderedDataStore 쓰기 실패 — 현재 서버 플레이어 폴백으로 동작: " .. tostring(err))
+                end
+            end
+        end
+    end
+end
+
+function Community.refreshLeaderboards()
+    local snapLb = {}
+    for _, d in ipairs(LB_KEYS) do
+        local key = d.key
+        local entries = nil
+        local store = lbStores[key]
+        if store then
+            local ok, pages = pcall(function()
+                return store:GetSortedAsync(false, TOP_N)
+            end)
+            if ok and pages then
+                local ok2, page = pcall(function() return pages:GetCurrentPage() end)
+                if ok2 and type(page) == "table" then
+                    entries = {}
+                    for i, item in ipairs(page) do
+                        entries[i] = { userId = item.key, value = item.value }
+                    end
+                end
+            end
+        end
+        if not entries then
+            -- 폴백: 현재 서버 플레이어 기준 정렬 (API Services 꺼짐 / 저장소 실패)
+            entries = {}
+            for uid, val in pairs(memLb[key]) do
+                entries[#entries + 1] = { userId = uid, value = val }
+            end
+            table.sort(entries, function(a, b) return (a.value or 0) > (b.value or 0) end)
+            while #entries > TOP_N do table.remove(entries) end
+        end
+        snapLb[key] = entries
+    end
+    state.leaderboards = snapLb
+end
+
+-- ── 게시글 / 공지 작성 ──────────────────────────────────────────────────────────────
+local function isAdminPlayer(player)
+    return GameConfig.isAdmin(player) == true
+end
+
+function Community.addPost(player, rawText)
+    local text, err = cleanText(rawText, MAX_POST_LEN)
+    if not text then return false, err end
+    local now = os.clock()
+    if now - (lastPostAt[player.UserId] or -999) < POST_COOLDOWN then
+        return false, "cooldown"
+    end
+    -- Roblox 필수 안전 규정: 유저가 쓴 모든 텍스트는 TextService:FilterStringAsync 로 필터링 (pcall 가드)
+    local okF, filtered = filterText(text, player.UserId)
+    if not okF then return false, "filter_failed" end
+    lastPostAt[player.UserId] = now
+    state.nextPostId += 1
+    state.posts[#state.posts + 1] = {
+        id = state.nextPostId, by = player.DisplayName, userId = player.UserId,
+        text = filtered, time = os.time(),
+    }
+    while #state.posts > MAX_POSTS do table.remove(state.posts, 1) end
+    saveCommunityStore()
+    broadcast()
+    return true, "posted"
+end
+
+function Community.addAnnouncement(player, rawText)
+    if not isAdminPlayer(player) then return false, "admin_only" end -- 공지·패치노트는 어드민 si9maz 만 작성/수정
+    local text, err = cleanText(rawText, MAX_ANNOUNCE_LEN)
+    if not text then return false, err end
+    local now = os.clock()
+    if now - (lastAnnounceAt[player.UserId] or -999) < 3 then return false, "cooldown" end
+    local okF, filtered = filterText(text, player.UserId)
+    if not okF then return false, "filter_failed" end
+    lastAnnounceAt[player.UserId] = now
+    state.nextAnnId += 1
+    state.announcements[#state.announcements + 1] = {
+        id = state.nextAnnId, by = player.DisplayName .. " (운영자)", userId = player.UserId,
+        admin = true, text = filtered, time = os.time(),
+    }
+    while #state.announcements > MAX_ANNOUNCEMENTS do table.remove(state.announcements, 1) end
+    saveCommunityStore()
+    broadcast()
+    return true, "announced"
+end
+
+function Community.deletePost(player, id)
+    id = tonumber(id)
+    for i, post in ipairs(state.posts) do
+        if post.id == id then
+            if not (isAdminPlayer(player) or post.userId == player.UserId) then return false, "not_owner" end
+            table.remove(state.posts, i)
+            saveCommunityStore()
+            broadcast()
+            return true, "deleted"
+        end
+    end
+    return false, "not_found"
+end
+
+function Community.deleteAnnouncement(player, id)
+    if not isAdminPlayer(player) then return false, "admin_only" end
+    id = tonumber(id)
+    for i, ann in ipairs(state.announcements) do
+        if ann.id == id then
+            table.remove(state.announcements, i)
+            saveCommunityStore()
+            broadcast()
+            return true, "deleted"
+        end
+    end
+    return false, "not_found"
+end
+
+-- ── Remotes.Community 처리 (client → server) ────────────────────────────────────────
+local REASON_TEXT = {
+    empty = "내용을 입력하세요", too_long = "글자 수 제한을 넘었습니다", cooldown = "도배 방지 쿨타임(30초) — 잠시 뒤에 다시",
+    filter_failed = "안전 필터를 통과하지 못했습니다 — 다른 표현으로 다시 시도해 주세요", admin_only = "공지·패치노트는 어드민(si9maz)만 작성할 수 있습니다",
+    bad_text = "잘못된 입력입니다", not_owner = "본인 글 또는 어드민만 삭제할 수 있습니다", not_found = "글을 찾을 수 없습니다",
+    bad_action = "잘못된 요청입니다",
+}
+local OK_TEXT = { posted = "게시판에 등록했습니다 (Roblox 안전 필터 통과)", announced = "공지를 등록했습니다", deleted = "삭제했습니다" }
+
+evCommunity.OnServerEvent:Connect(function(player, payload)
+    if type(payload) ~= "table" then return end
+    local action = payload.action
+    local ok, code
+    if action == "post" then
+        ok, code = Community.addPost(player, payload.text)
+    elseif action == "announce" then
+        ok, code = Community.addAnnouncement(player, payload.text)
+    elseif action == "delete_post" then
+        ok, code = Community.deletePost(player, payload.id)
+    elseif action == "delete_announce" then
+        ok, code = Community.deleteAnnouncement(player, payload.id)
+    elseif action == "refresh" then
+        local okR = pcall(function()
+            if player.Parent then Community.submitPlayer(player) end
+            Community.refreshLeaderboards()
+            broadcast()
+        end)
+        ok, code = okR, okR and "refreshed" or "error"
+    else
+        ok, code = false, "bad_action"
+    end
+    evToast:FireClient(player, { text = ok and (OK_TEXT[code] or "완료") or (REASON_TEXT[code] or tostring(code)), kind = ok and "good" or "bad" })
+    if player.Parent then evCommunityData:FireClient(player, buildSnapshot()) end
+end)
+
+-- ── ProximityPrompt: 보드 가까이 가면 게시판 / 공지 / 리더보드 UI 열기 ──────────────────
+local function hookPrompt(prompt)
+    prompt.Triggered:Connect(function(player)
+        local tab = prompt:GetAttribute("CommunityTab") or "posts"
+        evUiEvent:FireClient(player, { panel = "community", tab = tab })
+    end)
+end
+for _, inst in ipairs(CollectionService:GetTagged("CommunityPrompt")) do
+    if inst:IsA("ProximityPrompt") then hookPrompt(inst) end
+end
+CollectionService:GetInstanceAddedSignal("CommunityPrompt"):Connect(function(inst)
+    if inst:IsA("ProximityPrompt") then hookPrompt(inst) end
+end)
+
+-- ── 시작 · 주기 갱신 ────────────────────────────────────────────────────────────────
+task.spawn(function()
+    pcall(loadCommunityStore)
+    pcall(function()
+        for _, p in ipairs(Players:GetPlayers()) do Community.submitPlayer(p) end
+        Community.refreshLeaderboards()
+    end)
+    pcall(broadcast)
+end)
+
+Players.PlayerAdded:Connect(function(player)
+    task.delay(3, function()
+        if player.Parent then
+            pcall(function() Community.submitPlayer(player) end)
+        end
+    end)
+    task.delay(4, function()
+        if player.Parent then evCommunityData:FireClient(player, buildSnapshot()) end
+    end)
+end)
+
+-- 60초마다: 접속 중 플레이어 기록 제출
+task.spawn(function()
+    while true do
+        task.wait(SUBMIT_INTERVAL)
+        for _, p in ipairs(Players:GetPlayers()) do
+            pcall(function() Community.submitPlayer(p) end)
+        end
+    end
+end)
+
+-- 90초마다: 글로벌 리더보드 TOP 10 다시 불러와 브로드캐스트 + 벽면 보드 갱신
+task.spawn(function()
+    while true do
+        task.wait(REFRESH_INTERVAL)
+        local ok, err = pcall(function()
+            Community.refreshLeaderboards()
+            broadcast()
+        end)
+        if not ok then warn("[CommunityService] 주기 갱신 오류: " .. tostring(err)) end
+    end
+end)
+
+Kernel.provide("Community", Community)
+print("[CommunityService] 준비 완료 — 리더보드 6종(" .. (lbAvailable and "OrderedDataStore" or "현재 서버 폴백") .. ") · 게시판 필터링(TextService) · 공지 어드민 전용")

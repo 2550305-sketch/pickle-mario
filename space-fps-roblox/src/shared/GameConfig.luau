@@ -109,6 +109,50 @@ GameConfig.COMBAT = {
     PIERCE_STEP = 0.25,         -- 관통 시 다음 판정 시작점 앞으로 0.25m (index.html:27673)
     FIRE_RATE_TOLERANCE = 0.85, -- [MVP 서버 값] 연사 간격의 85%까지 허용(네트워크 지터 여유) — 원본엔 서버 검증이 없다
     MAX_SPREAD_RANDOM = 1,      -- [MVP] spread 는 radians, 탄마다 콘 안의 균일 난수
+    -- ── v7.52 로블록스 퀄리티 업그레이드: 특수 무기 지속 효과 / 슬라이드 ──────────────
+    BURN_SECONDS = 3.0,         -- 화염방사기(flame) 화상 지속 시간(초)
+    BURN_DPS = 7.5,             -- 화상 초당 피해 (0.5초마다 틱)
+    BURN_TICK = 0.5,            -- 화상 틱 간격(초)
+    ACID_POOL_RADIUS = 2.4,     -- 애시드 스프레이어(acid) 산성 장판 반지름(m)
+    ACID_POOL_SECONDS = 4.0,    -- 산성 장판 유지 시간(초)
+    ACID_POOL_DPS = 14,         -- 산성 장판 초당 피해
+    ACID_POOL_TICK = 0.5,       -- 산성 장판 틱 간격(초)
+    ACID_POOL_COOLDOWN = 0.35,  -- 같은 발로 장판을 연달아 만들지 않는 최소 간격(초)
+    HOMING_RANGE_FALLBACK = 38, -- seeker.homingRange 미지정 시(m)
+}
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  v7.52 로블록스 퀄리티 업그레이드 — 슬라이드/대시 · 카메라(로블록스 기본 Classic)
+-- ════════════════════════════════════════════════════════════════════════════
+--  ※ 이동(WASD/모바일 엄지스틱)·점프(Space/모바일 기본 점프 버튼)·카메라 확대·축소(휠/핀치)는
+--    로블록스 기본 조작을 그대로 쓴다. 이 게임이 따로 만든 이동/점프 UI 는 없다.
+--    CameraMinZoomDistance 0.5 까지 당기면 1인칭(뷰모델 표시 · 캐릭터 파츠 숨김),
+--    CameraMaxZoomDistance 28 까지 밀면 3인칭(뷰모델 숨김 · 캐릭터 의상 73벌 표시).
+GameConfig.CAMERA = {
+    MODE = "Classic",           -- Enum.CameraMode.Classic
+    MIN_ZOOM = 0.5,             -- studs — 최대로 당기면 1인칭
+    MAX_ZOOM = 28,              -- studs — 최대로 밀면 3인칭
+    FIRST_PERSON_DIST = 2.6,    -- studs — 카메라↔머리 거리가 이보다 가까우면 1인칭으로 판정
+    BASE_FOV = 70,              -- 기본 시야각
+}
+
+GameConfig.SLIDE = {
+    DURATION = 0.55,            -- 슬라이드 지속 시간(초) — 시작 버스트 + 감쇠 곡선
+    COOLDOWN = 1.8,             -- 재사용 대기(초)
+    CANCEL_COOLDOWN = 1.0,      -- 슬라이드 캔슬(재입력으로 끊기) 뒤 재사용 대기(초)
+    SPEED_MULT = 1.85,          -- (기존) 평균 배율 — 곡선의 기준값
+    START_MULT = 2.75,          -- 시작 순간 버스트 배율 (확 나가는 느낌)
+    END_MULT = 1.25,            -- 끝날 때 배율 (부드러운 감속)
+    CANCEL_MULT = 1.35,         -- 슬라이드 캔슬 직후 잠깐의 방향 전환 가속 배율
+    CANCEL_BOOST_TIME = 0.22,   -- 캔슬 가속 유지(초)
+    JUMP_BOOST = 1.45,          -- 슬라이드 점프 수평 추진 배율
+    JUMP_UP_BOOST = 1.06,       -- 슬라이드 점프 수직 배율
+    JUMP_MAX_SPEED = 110,       -- 슬라이드 점프 수평 속도 상한(studs/s)
+    AIR_ACCEL = 26,             -- 공중 방향 제어 가속(studs/s² — 클라이언트 FPSController)
+    AIR_MAX_FACTOR = 1.18,      -- 공중 최대 수평 속도 (걷기 속도 ×)
+    CAMERA_DIP = 1.15,          -- 슬라이드 중 카메라가 살짝 낮아지는 높이(studs)
+    CAMERA_TILT = 0.07,         -- 슬라이드 중 카메라 기울임(rad — Roll Tilt)
+    FOV_KICK = 9,               -- 슬라이드 순간 FOV 킥(도)
 }
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -117,6 +161,22 @@ GameConfig.COMBAT = {
 --     빈 공터 2곳은 대기실에서 남쪽·동쪽으로 떨어진 별도 평지. 이동은 텔레포트 발판으로 한다.
 -- ════════════════════════════════════════════════════════════════════════════
 GameConfig.ZONES = {
+    -- ══ v7.52 로블록스 전용 별도 공간 — 커뮤니티 & 명예의 전당 룸 (대기실 서쪽 포털 → 텔레포트) ══
+    --    공지/패치노트 보드(어드민 si9maz 전용 작성) · 자유/피드백 게시판(모든 유저 · 필터링) · 항목별 글로벌 리더보드 6종
+    Community = {
+        id = "Community",
+        label = "커뮤니티 & 명예의 전당",
+        enLabel = "Community & Hall of Fame",
+        x0 = -46, x1 = -24, z0 = -12, z1 = 16, h = 8.6,
+        floorColor = Color3.fromRGB(30, 34, 44),
+        wallColor = Color3.fromRGB(24, 28, 38),
+        ceilColor = Color3.fromRGB(10, 12, 18),
+        accent = Color3.fromRGB(255, 207, 92),
+        accent2 = Color3.fromRGB(157, 123, 255),
+        spawn = { x = -28.5, z = 2.5, yaw = 90 },
+        entryFromCommunity = { x = -11.8, z = 2.5, yaw = -90 },
+        leaderboardKeys = { "Level", "TotalKills", "BattleWins", "BestWave", "StoryClears", "Coins" },
+    },
     Lobby = {
         id = "Lobby",
         label = "대기실 · 메인 홀",
@@ -140,6 +200,7 @@ GameConfig.ZONES = {
         },
         spawn = { x = 0, z = 15.4, yaw = 0 },                    -- lobbyPlayer.pos 초기값 (index.html:19409) — -Z(홀 안쪽)
         entryFromTraining = { x = 13.6, z = 3.0, yaw = 90 },     -- leaveTrainingRoomToHall (index.html:22819) — -X(홀 안쪽)
+        entryFromCommunity = { x = -11.8, z = 2.5, yaw = -90 },      -- 커뮤니티 포털에서 돌아오는 지점
         entryFromLot = { x = 0, z = 10.5, yaw = 0 },
     },
     Training = {
@@ -277,13 +338,15 @@ GameConfig.ZONES = {
 --     다른 좌표에 있으므로, 발판을 밟으면 해당 구역 스폰으로 순간이동시킨다.
 -- ════════════════════════════════════════════════════════════════════════════
 GameConfig.PADS = {
-    -- 대기실(메인 홀) 발판
-    { id = "lobby-training", zone = "Lobby", x = 12.5, z = 6.5, r = 1.42, color = Color3.fromRGB(56, 232, 255),
-      title = "사격 연습장", sub = "거리별 과녁 10개 · 더미 8개", target = "Training" },
-    { id = "lobby-public", zone = "Lobby", x = 6.3, z = -8.0, r = 1.42, color = Color3.fromRGB(56, 232, 255),
-      title = "공용 공터", sub = "실시간 다인 FFA · 보상 없음", target = "PublicLot" },  -- index.html:42042
-    { id = "lobby-private", zone = "Lobby", x = 9.5, z = -8.0, r = 1.42, color = Color3.fromRGB(255, 207, 92),
-      title = "개인 공터", sub = "회색 인형 5개 · 보상 없음", target = "PrivateLot" },   -- index.html:42042
+    -- ══ v7.52 퀄리티 업그레이드 — 대기실 "핵심 발판 3개" (스폰 정면 시야 · 좌우 대칭 · 크게) ══════════
+    --    왼쪽: 사격장(연습장) · 중앙: 스토리/메인 출격 포털(배드워즈식 대형 네온 아치) · 오른쪽: 빈 공터(공용/개인)
+    --    배틀 · AI 대전 · 솔로/다인 서바이벌은 화면의 [PLAY] 버튼 → 모드 카드 → 매칭/출발로 통합 (중복 바닥 발판 제거)
+    { id = "lobby-training", zone = "Lobby", x = -9.0, z = 6.5, r = 1.9, color = Color3.fromRGB(56, 232, 255),
+      title = "사격장 (연습장)", sub = "과녁 10개 · 더미 8개 · 60초 사격장", target = "Training" },
+    { id = "lobby-story", zone = "Lobby", x = 0.0, z = 6.5, r = 2.4, color = Color3.fromRGB(255, 45, 85),
+      title = "스토리 출격 포털", sub = "4부작 125스테이지 · Lv.10 해금", panel = "story", gate = true },
+    { id = "lobby-lots", zone = "Lobby", x = 9.0, z = 6.5, r = 1.9, color = Color3.fromRGB(255, 207, 92),
+      title = "빈 공터", sub = "공용(Lv.15+) · 개인 인형 5개", panel = "modes", focus = "lot" },
     -- 목적지에서 대기실로 돌아오는 발판
     { id = "training-lobby", zone = "Training", x = 17.6, z = 6.5, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromTraining" },
@@ -292,31 +355,23 @@ GameConfig.PADS = {
     { id = "private-lobby", zone = "PrivateLot", x = 140, z = 77, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromLot" },
 
-    -- ══ v7.52 전체 이식 추가분 — 대기실 메인 홀의 플레이 모드 발판 6개 (서쪽 벽 앞 x=-12.0) ══════
-    --    밟으면 ModeService 가 해당 모드의 아레나로 보낸다 (RequestMode 속성 → ModeService)
-    { id = "lobby-range", zone = "Lobby", x = -12.0, z = -5.5, r = 1.42, color = Color3.fromRGB(56, 232, 255),
-      title = "사격장", sub = "60초 · 과녁 10개 · 난이도", panel = nil, mode = "range" },
-    { id = "lobby-battle", zone = "Lobby", x = -12.0, z = -2.4, r = 1.42, color = Color3.fromRGB(255, 90, 61),
-      title = "배틀", sub = "웨이브 생존 · 5웨이브마다 보스", mode = "battle" },
-    { id = "lobby-duel", zone = "Lobby", x = -12.0, z = 0.7, r = 1.42, color = Color3.fromRGB(157, 123, 255),
-      title = "AI 대전", sub = "1대1 / 2대2 · 먼저 10킬", mode = "bot_duel" },
-    { id = "lobby-survival", zone = "Lobby", x = -12.0, z = 3.8, r = 1.42, color = Color3.fromRGB(255, 209, 102),
-      title = "솔로 서바이벌", sub = "무한 웨이브 · 목숨 3", mode = "survival_solo" },
-    { id = "lobby-multi", zone = "Lobby", x = -12.0, z = 6.9, r = 1.42, color = Color3.fromRGB(77, 255, 158),
-      title = "다인 서바이벌", sub = "무한 웨이브 · AI 동료 2명", mode = "survival_multi" },
-    { id = "lobby-story", zone = "Lobby", x = -12.0, z = 10.0, r = 1.42, color = Color3.fromRGB(255, 45, 85),
-      title = "스토리", sub = "4부작 125스테이지 · Lv.10", panel = "story" },
+    -- 서쪽 벽면 포털: 커뮤니티 & 명예의 전당 룸으로 (별도 홀 · 공지/게시판/리더보드 6종)
+    { id = "lobby-community", zone = "Lobby", x = -13.2, z = 2.5, r = 1.42, color = Color3.fromRGB(157, 123, 255),
+      title = "커뮤니티 & 랭킹", sub = "공지 · 자유/피드백 게시판 · 명예의 전당", target = "Community", portal = true },
+    { id = "community-lobby", zone = "Community", x = -25.4, z = 6.8, r = 1.42, color = Color3.fromRGB(255, 45, 85),
+      title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromCommunity" },
 
-    -- ══ v7.52 전체 이식 추가분 — 대기실 북쪽 벽 앞 부스 발판 4개 (z=-10.5) ══════════════════════
-    --    밟으면 UIController 가 해당 패널을 연다 (RequestPanel 속성 → UIController)
-    { id = "booth-shop", zone = "Lobby", x = -7.2, z = -10.5, r = 1.42, color = Color3.fromRGB(255, 207, 92),
-      title = "무기 상점", sub = "총 26종 구매 · 장착", panel = "shop" },
-    { id = "booth-wardrobe", zone = "Lobby", x = -3.6, z = -10.5, r = 1.42, color = Color3.fromRGB(56, 232, 255),
-      title = "옷장", sub = "의상 73벌 구매 · 장착", panel = "wardrobe" },
-    { id = "booth-missions", zone = "Lobby", x = 0.0, z = -10.5, r = 1.42, color = Color3.fromRGB(77, 255, 158),
-      title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2", panel = "missions" },
-    { id = "booth-leaderboard", zone = "Lobby", x = 3.4, z = -10.5, r = 1.42, color = Color3.fromRGB(255, 138, 61),
-      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "modes" },
+    -- ══ 상점 · 옷장 · 미션 · 순위표 부스 — 양옆 벽면에 대칭 배치 (z=-7.5 / z=-4.0) ══════════════════
+    --    왼쪽 벽(서): 상점(-7.5) · 옷장(-4.0)   /   오른쪽 벽(동): 미션 보드(-4.0) · 순위표(-7.5)
+    --    밟으면 UIController 가 해당 패널을 연다 (RequestPanel · UiEvent) — 왼쪽 메뉴 버튼으로도 똑같이 열린다.
+    { id = "booth-shop", zone = "Lobby", x = -13.0, z = -7.5, r = 1.42, color = Color3.fromRGB(255, 207, 92),
+      title = "무기 상점", sub = "총 26종 구매 · 장착", panel = "shop", side = "west" },
+    { id = "booth-wardrobe", zone = "Lobby", x = -13.0, z = -4.0, r = 1.42, color = Color3.fromRGB(56, 232, 255),
+      title = "옷장", sub = "의상 73벌 구매 · 장착", panel = "wardrobe", side = "west" },
+    { id = "booth-missions", zone = "Lobby", x = 13.0, z = -4.0, r = 1.42, color = Color3.fromRGB(77, 255, 158),
+      title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2 · 배지 8", panel = "missions", side = "east" },
+    { id = "booth-leaderboard", zone = "Lobby", x = 13.0, z = -7.5, r = 1.42, color = Color3.fromRGB(255, 138, 61),
+      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "modes", side = "east" },
 }
 
 -- 발판에 닿은 뒤 다시 밟히지 않도록 잠그는 시간(초) — [MVP 값]
@@ -392,6 +447,11 @@ GameConfig.ATTRS = {
     Level = "Level",
     Xp = "Xp",
     XpNeed = "XpNeed",
+    -- v7.52 로블록스 퀄리티 업그레이드
+    Sliding = "Sliding",              -- 슬라이드/대시 중인지 (서버 권한)
+    SlideReady = "SlideReady",        -- 슬라이드 재사용 가능 시각 (workspace:GetServerTimeNow() 기준)
+    SlideCooldown = "SlideCooldown",  -- 슬라이드 쿨다운 길이(초)
+    PendingRevive = "PendingRevive",  -- PvE 부활 대기 중 (서버 권한 — 그동안 사격·슬라이드·재장전 차단)
 }
 
 -- ════════════════════════════════════════════════════════════════════════════

@@ -35,6 +35,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Outfits = require(Shared:WaitForChild("Outfits"))
 local Missions = require(Shared:WaitForChild("Missions"))
+local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 
@@ -76,17 +77,20 @@ local function defaultProfile()
         ownedOutfits = {},
         equipped = { hat = "", top = "", bottom = "" },
         wlv = {},
+        earnedBadges = {},
+        purchases = { starterPackClaimed = false, reviveCredits = 0, receiptIds = {}, reviveUses = 0 },
+        loadouts = {},
         attendance = { streak = 0, last = 0 },
         quests = { day = "", week = "", daily = {}, weekly = {}, progress = {}, claimed = {} },
         story = { cleared = {}, last = "", secretWeapon = false },
         settings = {
-            sens = 1, bgm = 70, sfx = 85, shake = 1, quality = "high",
+            sens = 1, bgm = 70, sfx = 85, shake = 1,
             shopSort = { weapon = "default", outfit = "default" },
         },
         stats = {
             kills = 0, plays = 0, bossKills = 0, duelWins = 0, storyCleared = 0,
             bestWave = { easy = 0, normal = 0, hard = 0 },
-            bestRange = 0, survBest = 0,
+            bestRange = 0, survBest = 0, bestSurvWave = 0,
         },
     }
 end
@@ -151,6 +155,24 @@ local function normalize(profile)
     profile.attendance = type(profile.attendance) == "table" and profile.attendance or { streak = 0, last = 0 }
     profile.story = type(profile.story) == "table" and profile.story or { cleared = {} }
     profile.story.cleared = type(profile.story.cleared) == "table" and profile.story.cleared or {}
+    -- v7.52 퀄리티 업그레이드: 업적 배지 8종 · 수익화 BM 구매 기록 · 장비 프리셋
+    profile.earnedBadges = type(profile.earnedBadges) == "table" and profile.earnedBadges or {}
+    for k, v in pairs(profile.earnedBadges) do
+        if type(k) ~= "string" or v ~= true then profile.earnedBadges[k] = nil end
+    end
+    profile.purchases = type(profile.purchases) == "table" and profile.purchases or {}
+    profile.purchases.starterPackClaimed = profile.purchases.starterPackClaimed == true
+    profile.purchases.reviveCredits = math.max(0, math.floor(toNumber(profile.purchases.reviveCredits, 0) + 0.5))
+    profile.purchases.reviveUses = math.max(0, math.floor(toNumber(profile.purchases.reviveUses, 0) + 0.5))
+    profile.purchases.receiptIds = type(profile.purchases.receiptIds) == "table" and profile.purchases.receiptIds or {}
+    profile.loadouts = type(profile.loadouts) == "table" and profile.loadouts or {}
+    for slot = 1, ShopBM.LOADOUT_PASS_SLOTS do
+        local lo = profile.loadouts[slot]
+        if type(lo) ~= "table" then profile.loadouts[slot] = nil end
+    end
+    for slot in pairs(profile.loadouts) do
+        if type(slot) ~= "number" or slot < 1 or slot > ShopBM.LOADOUT_PASS_SLOTS then profile.loadouts[slot] = nil end
+    end
     profile.quests = type(profile.quests) == "table" and profile.quests or {}
     local q = profile.quests
     q.day = type(q.day) == "string" and q.day or ""
@@ -164,15 +186,15 @@ local function normalize(profile)
     settings.bgm = math.clamp(math.floor(toNumber(settings.bgm, 70) + 0.5), 0, 100)
     settings.sfx = math.clamp(math.floor(toNumber(settings.sfx, 85) + 0.5), 0, 100)
     settings.shake = math.clamp(toNumber(settings.shake, 1), 0, 2)
-    if settings.quality ~= "low" and settings.quality ~= "medium" and settings.quality ~= "high" then
-        settings.quality = "high"
-    end
+    -- ※ 그래픽 품질(해상도) 설정은 두지 않는다 — 로블록스 기본 메뉴(ESC → 설정 → 그래픽 품질)에서 조절한다.
+    settings.quality = nil
     settings.shopSort = type(settings.shopSort) == "table" and settings.shopSort or {}
     if type(settings.shopSort.weapon) ~= "string" then settings.shopSort.weapon = "default" end
     if type(settings.shopSort.outfit) ~= "string" then settings.shopSort.outfit = "default" end
     profile.settings = settings
     profile.stats = type(profile.stats) == "table" and profile.stats or {}
     profile.stats.bestWave = type(profile.stats.bestWave) == "table" and profile.stats.bestWave or {}
+    profile.stats.bestSurvWave = math.max(0, math.floor(toNumber(profile.stats.bestSurvWave, 0) + 0.5))
     return profile
 end
 

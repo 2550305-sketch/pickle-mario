@@ -27,8 +27,14 @@ Remotes.FOLDER = "Remotes"
 --   EnterMode       { mode, mapId?, diff?, duelOpt?, pIdx?, stage? }  모드 입장 (발판 또는 빠른 버튼)
 --   LeaveMode       (없음)                          모드에서 대기실로
 --   SetSettings     { sens, bgm, sfx, shake, quality, shopSortWeapon, shopSortOutfit }  설정 저장
+--   Slide           (없음)                          슬라이드/대시 요청 (서버가 쿨다운·가속·미션 카운트 담당)
+--   RefreshPasses   (없음)                          게임패스 구매 창이 끝난 뒤 보유 패스 다시 확인
+--   Loadout         { action = "save"|"load", slot = 1..4 }  장비 프리셋 저장/불러오기 (FAST_LOADOUT 패스로 4칸)
+--   Matchmake       { action = "join"|"cancel"|"start", mode, mapId?, diff? }  PLAY 버튼 매칭 큐 (배틀·다인 서바이벌)
+--   Community        { action = "post"|"announce"|"delete_post"|"delete_announce"|"refresh", text?, id? }  커뮤니티 게시판·공지(어드민)·리더보드 새로고침
+--   CommunityData    { announcements = {{id, by, text, time, admin}}, posts = {{id, by, text, time}}, leaderboards = {{key, title, unit, entries = {{rank, name, value}}}} }  커뮤니티 & 명예의 전당 스냅샷
 --
--- ── 서버 → 클라이언트 ─────────────────────────────────────────────────────────
+-- ── 서버 → 클라이언트 ──────────────────────────────────────────────────────────
 --   FireResult      { ok, action = "fire"|"reload"|"equip", reason?, weaponId?, ammo?, reloaded? }
 --   HitConfirm      { kind = "dummy"|"target"|"player"|"monster"|"boss"|"bot", head, amount, killed, ... }
 --   KillFeed        { killer?, victim, weaponId?, head, kind }
@@ -41,6 +47,9 @@ Remotes.FOLDER = "Remotes"
 --   ModeState       { active, mode, mapId, diff, state, wave, waves, timeLeft, kills, target, lives, phase, boss:{name,hp,maxHp,phase}, score, gold, duelOpt, pIdx, stage, ... }
 --   ModeEvent       { kind = "banner"|"big"|"result"|"story"|"info", text?, ... }  일회성 연출 (배너·결과창)
 --   UiEvent         { panel = "shop"|"wardrobe"|"missions"|"story" }  대기실 부스 발판을 밟았을 때 UI 열기
+--   VFX             { kind = "tracer"|"ricochet"|"impact"|"explosion"|"revive"|..., ... }  서버가 지시하는 타격·폭발·부활 연출
+--   PassSync        { passes:{VIP,COIN_2X,XP_2X,FAST_LOADOUT,STARTER_PACK}, coinMult, xpMult, loadoutSlots, starterClaimed, reviveCredits }  보유 게임패스·배수
+--   ModeCounts      { counts:{[modeId]=n}, queue:{[modeId]=n} }  1초마다 전체 브로드캐스트 — 게임 선택 카드의 '플레이 중 N명 · 대기열 N명'
 Remotes.Fire = "Fire"
 Remotes.Reload = "Reload"
 Remotes.Equip = "EquipWeapon"
@@ -54,6 +63,10 @@ Remotes.ClaimQuest = "ClaimQuest"
 Remotes.EnterMode = "EnterMode"
 Remotes.LeaveMode = "LeaveMode"
 Remotes.SetSettings = "SetSettings"
+Remotes.Slide = "Slide"
+Remotes.RefreshPasses = "RefreshPasses"
+Remotes.Loadout = "Loadout"
+Remotes.Matchmake = "Matchmake"
 Remotes.FireResult = "FireResult"
 Remotes.HitConfirm = "HitConfirm"
 Remotes.KillFeed = "KillFeed"
@@ -64,6 +77,11 @@ Remotes.ActionResult = "ActionResult"
 Remotes.ModeState = "ModeState"
 Remotes.ModeEvent = "ModeEvent"
 Remotes.UiEvent = "UiEvent"
+Remotes.VFX = "VFX"
+Remotes.PassSync = "PassSync"
+Remotes.ModeCounts = "ModeCounts"
+Remotes.Community = "Community"
+Remotes.CommunityData = "CommunityData"
 
 Remotes.List = {
     Remotes.Fire,
@@ -79,6 +97,10 @@ Remotes.List = {
     Remotes.EnterMode,
     Remotes.LeaveMode,
     Remotes.SetSettings,
+    Remotes.Slide,
+    Remotes.RefreshPasses,
+    Remotes.Loadout,
+    Remotes.Matchmake,
     Remotes.FireResult,
     Remotes.HitConfirm,
     Remotes.KillFeed,
@@ -89,6 +111,11 @@ Remotes.List = {
     Remotes.ModeState,
     Remotes.ModeEvent,
     Remotes.UiEvent,
+    Remotes.VFX,
+    Remotes.PassSync,
+    Remotes.ModeCounts,
+    Remotes.Community,
+    Remotes.CommunityData,
 }
 
 -- 서버: ReplicatedStorage.Remotes 폴더와 RemoteEvent 를 만든다 (이미 있으면 그대로 반환)
