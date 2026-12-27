@@ -42,6 +42,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
 local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
 local TutorialGuide = require(script.Parent:WaitForChild("TutorialGuide"))
+local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local remotes = Remotes.client()
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -206,7 +207,7 @@ local function tweenTo(inst, props, time, style, dir)
 end
 
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
-local function addHoverFeedback(b, baseColor, hoverColor)
+local function addHoverFeedback(b, baseColor, hoverColor, edge)
     local hs = Instance.new("UIScale")
     hs.Scale = 1
     hs.Parent = b
@@ -214,10 +215,12 @@ local function addHoverFeedback(b, baseColor, hoverColor)
         Sfx.play("hover")
         tweenTo(hs, { Scale = 1.045 }, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         if hoverColor then tweenTo(b, { BackgroundColor3 = hoverColor }, 0.12) end
+        if edge then tweenTo(edge, { Transparency = 0.05, Thickness = 2 }, 0.12) end
     end)
     b.MouseLeave:Connect(function()
         tweenTo(hs, { Scale = 1 }, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         if hoverColor and baseColor then tweenTo(b, { BackgroundColor3 = baseColor }, 0.14) end
+        if edge then tweenTo(edge, { Transparency = 0.5, Thickness = 1.2 }, 0.14) end
     end)
     b.Activated:Connect(function()
         Sfx.play("click")
@@ -248,9 +251,9 @@ local function makeButton(parent, text, props)
     b.LayoutOrder = props.order or 0
     b.ZIndex = props.zindex or childZ(parent)
     b.Parent = parent
-    corner(b, props.radius or 8)
-    addStroke(b, props.stroke or (props.color and props.color:Lerp(Color3.new(1, 1, 1), 0.45) or ACCENT), 1.2, 0.5)
-    addHoverFeedback(b, b.BackgroundColor3, b.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.14))
+    corner(b, props.radius or 10)
+    local edge = addStroke(b, props.stroke or (props.color and props.color:Lerp(Color3.new(1, 1, 1), 0.45) or ACCENT), 1.2, 0.5)
+    addHoverFeedback(b, b.BackgroundColor3, b.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.14), edge)
     return b
 end
 
@@ -260,28 +263,46 @@ local function clearChildren(parent)
     end
 end
 
--- ── 왼쪽 메뉴 버튼 ─────────────────────────────────────────────────────────────
+-- ── 로비 버튼 줄: 상점 · 옷장 · [PLAY] · 미션 · 설정 ──────────────────────────
+--   PC 는 화면 아래 가운데(로비가 잘 보이게), 터치는 위 가운데(엄지스틱·점프 버튼과 떨어지게)
+local dock = Instance.new("Frame")
+dock.Name = "Dock"
+dock.BackgroundTransparency = 1
+dock.Size = UDim2.fromOffset(588, 78)
+dock.Parent = gui
+do
+    local dockScale = Instance.new("UIScale")
+    dockScale.Parent = dock
+    local function place()
+        local vp = Workspace.CurrentCamera.ViewportSize
+        if touchMode then
+            local small = math.min(vp.X, vp.Y) <= 500
+            dockScale.Scale = math.clamp(math.min(small and 0.68 or 0.9, (vp.X - 250) / 588), 0.45, 0.9)
+            dock.AnchorPoint = Vector2.new(0.5, 0)
+            dock.Position = UDim2.new(0.5, 0, 0, small and 52 or 58)
+        else
+            local k = math.clamp(math.min(vp.X / 1000, vp.Y / 720), 0.7, 1)
+            dockScale.Scale = k
+            dock.AnchorPoint = Vector2.new(0.5, 1)
+            -- 창이 좁으면 왼쪽 아래 체력 판 위로 올린다
+            dock.Position = UDim2.new(0.5, 0, 1, (vp.X / 2 - 294 * k) < 340 and -146 or -22)
+        end
+    end
+    place()
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+end
 menuBar = Instance.new("Frame")
 menuBar.Name = "MenuBar"
 menuBar.BackgroundTransparency = 1
-menuBar.Position = UDim2.fromOffset(12, touchMode and 54 or 62) -- Roblox 기본 상단 좌측 메뉴/채팅 아이콘 영역(~56px) 아래 · 가로로 작게
-menuBar.Size = UDim2.fromOffset(312, 52)
-menuBar.Parent = root
-local menuLayout = Instance.new("UIListLayout")
-menuLayout.FillDirection = Enum.FillDirection.Horizontal
-menuLayout.Padding = UDim.new(0, 6)
-menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
-menuLayout.Parent = menuBar
+menuBar.Size = UDim2.fromScale(1, 1)
+menuBar.Parent = dock
 
--- v7.52 상단 UI 미니멀 정리: 상단에는 꼭 필요한 최소 요소만
---   코인/레벨 칩 + PLAY(대기실) + 작은 아이콘 3개(상점 · 옷장 · 설정)
---   훈련·미션·배지·출석·로벅스 BM = 상점/메뉴 안 탭으로 묶음 · 리더보드·커뮤니티 = 별도 방(커뮤니티 & 명예의 전당) · 모드 출발 = PLAY 하나로 통합
 local MENU = {
-    { id = "shop", label = "🛒 상점", color = Color3.fromRGB(60, 42, 18) },
-    { id = "wardrobe", label = "👕 옷장", color = Color3.fromRGB(18, 44, 58) },
-    { id = "settings", label = "⚙ 설정", color = Color3.fromRGB(30, 34, 44) },
+    { id = "shop", label = "상점", x = 0, color = Color3.fromRGB(255, 196, 84) },
+    { id = "wardrobe", label = "옷장", x = 88, color = Color3.fromRGB(86, 214, 255) },
+    { id = "missions", label = "미션", x = 422, color = Color3.fromRGB(120, 255, 170) },
+    { id = "settings", label = "설정", x = 510, color = Color3.fromRGB(186, 160, 255) },
 }
-
 -- ── 패널 프레임 (하나만 열린다) ────────────────────────────────────────────────
 panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -629,7 +650,7 @@ end)
 queueBanner = Instance.new("Frame")
 queueBanner.Name = "QueueBanner"
 queueBanner.AnchorPoint = Vector2.new(0.5, 0)
-queueBanner.Position = UDim2.new(0.5, 0, 0, 92)
+queueBanner.Position = UDim2.new(0.5, 0, 0, touchMode and 118 or 14)
 queueBanner.Size = UDim2.fromOffset(470, 96)
 queueBanner.BackgroundColor3 = Color3.fromRGB(8, 18, 30)
 queueBanner.BackgroundTransparency = 0.08
@@ -659,7 +680,7 @@ queueCancelBtn.Activated:Connect(function()
     queueBanner.Visible = false
 end)
 
--- 대기실 화면 상단 중앙 [PLAY] 버튼 (모바일 엄지스틱·점프 버튼과 절대 안 겹치는 위치)
+-- 로비 버튼 줄 가운데의 [PLAY]
 playBtn = Instance.new("TextButton")
 playBtn.Name = "PlayButton"
 playBtn.Text = "▶  PLAY"
@@ -667,15 +688,16 @@ playBtn.Font = Enum.Font.GothamBlack
 playBtn.TextSize = 30
 playBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 playBtn.AutoButtonColor = false
-playBtn.AnchorPoint = Vector2.new(0.5, 0)
-playBtn.Position = UDim2.new(0.5, 0, 0, 14)
-playBtn.Size = UDim2.fromOffset(236, 66)
+playBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+playBtn.Position = UDim2.fromScale(0.5, 0.5)
+playBtn.Size = UDim2.fromOffset(236, 78)
 playBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 playBtn.BorderSizePixel = 0
 playBtn.ZIndex = 16
-playBtn.Parent = root
+playBtn.Parent = dock
 corner(playBtn, 20)
-addStroke(playBtn, Color3.fromRGB(190, 240, 255), 2, 0.1)
+TweenService:Create(addStroke(playBtn, Color3.fromRGB(190, 240, 255), 2, 0),
+    TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 4.5, Transparency = 0.45 }):Play() -- 은은하게 숨 쉬는 테두리
 -- UIGradient also tints the button's own text, so the caption is a separate child label
 local playCaption = makeLabel(playBtn, playBtn.Text, {
     name = "Caption", size = 30, font = Enum.Font.GothamBlack, color = Color3.fromRGB(255, 255, 255),
@@ -1958,13 +1980,22 @@ end)
 local function buildMenu()
     clearChildren(menuBar)
     local inMode = modeState ~= nil and modeState.active == true
-    -- 전투 중에는 상단 로비 버튼 자동 숨김 · 대기실에서는 작은 아이콘 3개(상점 · 옷장 · 설정)만
+    -- 전투 중에는 상단 로비 버튼 자동 숨김 · 대기실에서는 아이콘 4개(상점 · 옷장 · 미션 · 설정)와 PLAY
     refreshLobbyButtons()
 
     if inMode then return end
-    for i, m in ipairs(MENU) do
-        local b = makeButton(menuBar, m.label, { sz = touchMode and UDim2.fromOffset(100, 52) or UDim2.fromOffset(72, 40), color = m.color, size = touchMode and 22 or 13, order = i, radius = 10 })
+    for _, m in ipairs(MENU) do
+        local b = Instance.new("TextButton")
+        b.Name = "Menu_" .. m.id
+        b.Position = UDim2.fromOffset(m.x, 0)
+        b.Size = UDim2.fromOffset(78, 78)
+        b.BorderSizePixel = 0
+        b.ZIndex = 4
+        b.Parent = menuBar
+        ButtonStyle.glass(b, m.color, UDim.new(0, 20))
+        ButtonStyle.face(b, m.id, m.label, 34, touchMode and 17 or 14)
         b.Activated:Connect(function()
+            Sfx.play("click")
             openPanel(m.id)
         end)
     end
@@ -1981,6 +2012,19 @@ upgradeBar.Size = UDim2.fromOffset(340, 44)
 upgradeBar.Visible = false
 upgradeBar.ZIndex = 8
 upgradeBar.Parent = root
+if touchMode then -- 휴대폰: 체력과 탄약 사이, 태블릿: 체력 아래 (공용 축소를 받지 않아 손가락으로 누를 만한 크기)
+    upgradeBar.Parent = gui
+    local barScale = Instance.new("UIScale")
+    barScale.Parent = upgradeBar
+    local function place()
+        local vp = Workspace.CurrentCamera.ViewportSize
+        local small = math.min(vp.X, vp.Y) <= 500
+        barScale.Scale = small and 0.62 or 1
+        upgradeBar.Position = UDim2.new(0.5, small and -35 or -70, 1, small and -51 or -48)
+    end
+    place()
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+end
 local ubLayout = Instance.new("UIListLayout")
 ubLayout.FillDirection = Enum.FillDirection.Horizontal
 ubLayout.Padding = UDim.new(0, 8)

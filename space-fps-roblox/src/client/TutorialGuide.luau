@@ -48,7 +48,7 @@ end
 
 local function buildCard(parent, touch)
     local card = make("Frame", {
-        Name = "TutorialGuide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108),
+        Name = "TutorialGuide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, touch and 118 or 14),
         Size = UDim2.fromOffset(560, 88), BackgroundColor3 = Color3.fromRGB(8, 16, 28), BackgroundTransparency = 0.2,
         BorderSizePixel = 0, ZIndex = 4, Visible = false, -- 다른 창(ZIndex 10~)이 열리면 그 아래로 깔린다
     }, parent)

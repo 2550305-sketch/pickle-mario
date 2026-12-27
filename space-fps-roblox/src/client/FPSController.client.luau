@@ -237,7 +237,7 @@ makeLabel(adminBadge, "AdminText", "ADMIN", {
 
 -- 위 가운데: 알림(toast)
 local toastLabel = makeLabel(screenGui, "Toast", "", {
-    size = 18, sz = UDim2.fromOffset(680, 30), pos = UDim2.new(0.5, 0, 0, isSmallTouch() and 98 or 190), anchor = Vector2.new(0.5, 0),
+    size = 18, sz = UDim2.fromOffset(680, 30), pos = UDim2.new(0.5, 0, 0, isSmallTouch() and 112 or 190), anchor = Vector2.new(0.5, 0),
     xAlign = Enum.TextXAlignment.Center, color = Color3.fromRGB(220, 238, 250), stroke = 0.4,
 })
 toastLabel.TextTransparency = 1
@@ -365,6 +365,8 @@ local weaponBtn = makeButton(screenGui, "WeaponBtn", touchMode and "무기" or "
     color = Color3.fromRGB(16, 30, 46), size = 15,
 })
 
+require(script.Parent:WaitForChild("ButtonStyle")).glass(weaponBtn, Color3.fromRGB(86, 214, 255), UDim.new(0, 12))
+
 local feedFrame = Instance.new("Frame")
 feedFrame.Name = "KillFeed"
 feedFrame.Size = UDim2.fromOffset(320, 120)
@@ -439,11 +441,18 @@ local drawerRows = {} -- [weaponId] = { button = TextButton, locked = bool }
 --   배치: 오른쪽 아래 기본 점프 버튼 영역(아래쪽 ~290px)보다 위에, 왼쪽 아래 엄지스틱 영역(왼쪽 ~260px)과 반대편에 깔끔하게
 local touchButtons = {}
 if touchMode then
-    local fireBtn = makeButton(screenGui, "TouchFire", "발사", { color = Color3.fromRGB(255, 60, 60), bgTr = 0.32, size = 21, radius = 48 })
-    local slideBtn = makeButton(screenGui, "TouchSlide", "슬라이드", { color = Color3.fromRGB(40, 110, 140), bgTr = 0.28, size = 13, radius = 40 })
-    local adsBtn = makeButton(screenGui, "TouchADS", "조준", { color = Color3.fromRGB(70, 80, 130), bgTr = 0.28, size = 15, radius = 40 })
-    local reloadBtn = makeButton(screenGui, "TouchReload", "재장전", { color = Color3.fromRGB(120, 90, 30), bgTr = 0.3, size = 14, radius = 40 })
-    local swapBtn = makeButton(screenGui, "TouchSwap", "무기 교체", { color = Color3.fromRGB(30, 50, 70), bgTr = 0.25, size = 15, radius = 12 })
+    local Style = require(script.Parent:WaitForChild("ButtonStyle"))
+    local function touchButton(name, kind, label, accent, iconPx)
+        local b = makeButton(screenGui, name, "", {})
+        Style.glass(b, accent, UDim.new(1, 0))
+        Style.face(b, kind, label, iconPx, 10)
+        return b
+    end
+    local fireBtn = touchButton("TouchFire", "fire", nil, Color3.fromRGB(255, 82, 96), 38)
+    local slideBtn = touchButton("TouchSlide", "slide", "슬라이드", Color3.fromRGB(86, 214, 255), 24)
+    local adsBtn = touchButton("TouchADS", "ads", "조준", Color3.fromRGB(150, 160, 255), 26)
+    local reloadBtn = touchButton("TouchReload", "reload", "재장전", Color3.fromRGB(255, 200, 92), 22)
+    local swapBtn = touchButton("TouchSwap", "swap", "교체", Color3.fromRGB(120, 255, 170), 24)
     -- Offsets are measured from the bottom-right corner, around the Roblox jump button:
     --   small screens: 70 px button covering right 25..95,  bottom 20..90
     --   large screens: 120 px button covering right 50..170, bottom 90..210
@@ -461,23 +470,24 @@ if touchMode then
             b.Position = UDim2.new(1, -right, 1, -bottom)
         end
         if small then
-            place(fireBtn, 76, 76, 110, 20)
-            place(adsBtn, 56, 56, 25, 104)
-            place(reloadBtn, 56, 56, 88, 104)
-            place(slideBtn, 56, 56, 151, 104)
-            place(swapBtn, 182, 34, 25, 170)
+            -- 큰 발사 버튼을 점프 버튼 옆에 두고, 나머지를 엄지가 닿는 부채꼴로 두른다
+            place(fireBtn, 84, 84, 108, 28)
+            place(slideBtn, 56, 56, 204, 20)
+            place(reloadBtn, 52, 52, 196, 98)
+            place(adsBtn, 56, 56, 122, 122)
+            place(swapBtn, 52, 52, 46, 109)
         else
-            place(fireBtn, 96, 96, 186, 90)
-            place(adsBtn, 72, 72, 50, 222)
-            place(reloadBtn, 72, 72, 130, 222)
-            place(slideBtn, 72, 72, 210, 222)
-            place(swapBtn, 232, 42, 50, 304)
+            place(fireBtn, 112, 112, 194, 94)
+            place(slideBtn, 76, 76, 324, 90)
+            place(reloadBtn, 72, 72, 318, 180)
+            place(adsBtn, 76, 76, 212, 216)
+            place(swapBtn, 72, 72, 84, 226)
         end
         -- HP and ammo move to the bottom centre: the corners belong to the thumbstick and the jump button
         hpScale.Scale = small and 0.7 or 1
         ammoScale.Scale = small and 0.6 or 0.8
-        hpFrame.Position = UDim2.new(0.5, 0, 1, small and -44 or -100)
-        ammoFrame.Position = UDim2.new(0.5, 0, 1, small and -82 or -154)
+        hpFrame.Position = UDim2.new(0.5, small and -35 or -70, 1, small and -14 or -100) -- 오른쪽 버튼 부채꼴을 피해 조금 왼쪽
+        ammoFrame.Position = UDim2.new(0.5, small and -35 or -70, 1, small and -84 or -154)
     end
     layoutTouch()
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layoutTouch)
@@ -1774,8 +1784,8 @@ RunService.Heartbeat:Connect(function(dt)
             slideHud.TextColor3 = Color3.fromRGB(120, 255, 170)
         end
         if touchButtons.slide then
-            touchButtons.slide.BackgroundColor3 = (player:GetAttribute(ATTRS.Sliding) == true) and Color3.fromRGB(30, 160, 200)
-                or ((readyAt and nowS < readyAt) and Color3.fromRGB(50, 58, 70) or Color3.fromRGB(40, 110, 140))
+            touchButtons.slide.BackgroundColor3 = (player:GetAttribute(ATTRS.Sliding) == true) and Color3.fromRGB(24, 110, 140)
+                or ((readyAt and nowS < readyAt) and Color3.fromRGB(44, 48, 58) or Color3.fromRGB(12, 20, 36))
         end
     end
 
