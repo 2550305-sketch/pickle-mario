@@ -1422,6 +1422,244 @@ def check_hotfix():
           "tutorial(서버)", "ModeService: mode='training' → 사격장(Training 구역) 이동")
 
 
+def _flat(s):
+    return " ".join(s.split())
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 15. T15 후속 — 스토리 1·2·3부 페이즈 2 전용 보스 공격 15종 (55cc823)
+#     BossPatterns(공용 수치·판정) · BossPhase2(서버 판정) · BossPhase2FX(클라 그림)
+# ────────────────────────────────────────────────────────────────────────────
+def check_boss_phase2():
+    bp_path = os.path.join(ROOT, "src/shared/BossPatterns.luau")
+    b2_path = os.path.join(ROOT, "src/server/BossPhase2.luau")
+    fx_path = os.path.join(ROOT, "src/client/BossPhase2FX.luau")
+    check(os.path.isfile(bp_path), "BossPatterns", "새 모듈 존재: src/shared/BossPatterns.luau")
+    check(os.path.isfile(b2_path), "BossPhase2", "새 모듈 존재: src/server/BossPhase2.luau")
+    check(os.path.isfile(fx_path), "BossPhase2FX", "새 모듈 존재: src/client/BossPhase2FX.luau")
+    bp = read(bp_path) if os.path.isfile(bp_path) else ""
+    b2 = read(b2_path) if os.path.isfile(b2_path) else ""
+    fx = read(fx_path) if os.path.isfile(fx_path) else ""
+    bpf, b2f, fxf = _flat(bp), _flat(b2), _flat(fx)
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    modef = _flat(mode)
+    comm = read(os.path.join(ROOT, "src/server/CommunityService.server.luau"))
+    commf = _flat(comm)
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    fpsf = _flat(fps)
+    sc = read(os.path.join(ROOT, "src/client/SoundController.luau"))
+
+    # ── BossPatterns.luau — 원본 BOSS_P2_NAME · BOSS_P2_GAP · p2StepHazards 와 1:1 ──
+    expect_camps = {
+        0: ["starfall", "singularity", "novaring", "cometline", "starcall"],
+        1: ["legion", "blacksun", "execution", "thronefall", "eclipse"],
+        2: ["tide", "pressure", "whirlpool", "thunder", "bubble"],
+    }
+    all15 = [n for v in expect_camps.values() for n in v]
+    camps = {}
+    if "BP.CAMPS = {" in bp and "BP.NAME = {" in bp:
+        cb = bp[bp.index("BP.CAMPS = {"):bp.index("BP.NAME = {")]
+        for ln in cb.splitlines():
+            s = ln.strip()
+            if s.startswith("[") and "] = {" in s:
+                camps[int(s[1:s.index("]")])] = re.findall(r'"([a-z]+)"', s)
+    check(camps == expect_camps, "BossPatterns", "부별 페이즈 2 공격 15종 (1부 말고르 · 2부 녹스 · 3부 소버린, 각 5종)")
+    nm_keys = []
+    if "BP.NAME = {" in bp and "-- 이 공격을 쓴 뒤" in bp:
+        nm_block = bp[bp.index("BP.NAME = {") + len("BP.NAME = {"):bp.index("-- 이 공격을 쓴 뒤")]
+        nm_keys = re.findall(r"([a-z]+) = ", nm_block)
+    check(sorted(nm_keys) == sorted(all15), "BossPatterns", f"BP.NAME 공격 이름 15개 ({len(nm_keys)})")
+    gaps = {}
+    if "BP.GAP = {" in bp and "BP.DROP_FROM" in bp:
+        gp = bp[bp.index("BP.GAP = {"):bp.index("BP.DROP_FROM")]
+        gaps = dict(re.findall(r"([a-z]+) = ([0-9.]+)", gp))
+    expect_gaps = {
+        "starfall": "6.6", "singularity": "7.6", "novaring": "7.0", "cometline": "7.0", "starcall": "8.4",
+        "legion": "8.6", "blacksun": "7.2", "execution": "7.2", "thronefall": "7.2", "eclipse": "7.8",
+        "tide": "7.2", "pressure": "7.0", "whirlpool": "7.8", "thunder": "6.8", "bubble": "8.2",
+    }
+    check(gaps == expect_gaps, "BossPatterns", f"BP.GAP 15종 공격 간격 = 원본 BOSS_P2_GAP 1:1 ({len(gaps)}개)")
+    for lit, label in [
+        ("BP.DROP_FROM = 26", "낙하 시작 26m"),
+        ("BP.DROP_SPEED = 62", "낙하 속도 62m/s"),
+        ("BP.DROP_SEC = (26 - 0.9) / 62", "낙하 시간 = (26 - 0.9) / 62 (원본과 같은 식)"),
+        ("BP.ZONE_LIVE = 0.5", "원 장판 지속 0.5초"),
+        ("BP.LINE_LIVE = 0.95", "선 빔 지속 0.95초"),
+        ("BP.PULL_FADE = 0.6", "중력장 폭발 뒤 0.6초"),
+        ("BP.SHOT_LIFE = 5", "투사체 수명 5초"),
+        ("BP.WAVE_R0 = 1.2", "고리 시작 반지름 1.2m"),
+        ("BP.WAVE_CLEAR = 0.33", "고리 회피 높이 0.33m (원본 0.95m → Roblox 중력 보정)"),
+        ('if k == "zone" then return h.warn + BP.ZONE_LIVE end', "duration: zone = warn + ZONE_LIVE"),
+        ('if k == "line" then return h.warn + BP.LINE_LIVE end', "duration: line = warn + LINE_LIVE"),
+        ('if k == "wave" then return h.delay + (h.maxR - BP.WAVE_R0) / h.speed end', "duration: wave = delay + (maxR - R0) / speed"),
+        ('if k == "drop" then return h.warn + BP.DROP_SEC end', "duration: drop = warn + DROP_SEC"),
+        ('if k == "pull" then return h.dur + BP.PULL_FADE end', "duration: pull = dur + PULL_FADE"),
+        ('if k == "sweep" then return h.warn + h.live end', "duration: sweep = warn + live"),
+        ("return BP.SHOT_LIFE", "duration: shot = SHOT_LIFE"),
+        ("return BP.WAVE_R0 + h.speed * (t - h.delay)", "waveRadius = R0 + speed × (t - delay)"),
+        ("if h.fired or t < h.warn then return false end h.fired = true return flat(h, px, pz) < h.r and py < h.H * 0.75", "zone: 예고 뒤 한 번만 폭발 (h.fired) · 반지름 안 + 높이 H×0.75 아래"),
+        ("if h.fired or t < h.warn + BP.DROP_SEC then return false end h.fired = true return flat(h, px, pz) < h.r", "drop: warn + DROP_SEC 폭발 · 반지름 안"),
+        ("if h.fired or t < h.dur then return false end h.fired = true return flat(h, px, pz) < h.r and py < 1.8", "pull: dur 폭발 · 반지름 안 + 높이 1.8m 아래"),
+        ("h.cleared = h.cleared or py >= BP.WAVE_CLEAR", "wave: 고리가 지나가는 동안 한 번이라도 떠 있으면 넘은 것"),
+        ("elseif h.inside then h.fired = true return not h.cleared end", "wave: 고리가 지나갔는데 넘지 못했으면 피해"),
+        ("if math.abs(along) <= h.len * 0.5 and side <= h.w * 0.5 + 0.1 and py < 2.6 then h.nextHit = t + 0.45 return true end", "line: 빔 폭/2 + 0.1m · 높이 2.6m 아래 · 0.45초마다 피해"),
+        ("local along, side = onBeam(h, h.spin * t, px, pz)", "sweep: spin × t 회전 빔"),
+        ("if along > 0.6 and along < h.len and side <= h.w * 0.5 + 0.1 and py < 1.5 then h.nextHit = t + 0.42 return true end", "sweep: 빔 폭/2 + 0.1m · 높이 1.5m 아래 · 0.42초마다 피해"),
+        ("local STEP = 1 / 60", "stepShot: 1/60초씩 이동"),
+        ("local reach = 0.45 + h.r", "stepShot: 판정 거리 = 0.45 + 투사체 반지름"),
+        ('if dx * dx + dy * dy + dz * dz < reach * reach then return "hit" end', "stepShot: 플레이어 몸통 닿으면 hit"),
+        ('if blocked and blocked(ox, oy, oz, h.x, h.y, h.z) then return "wall" end', "stepShot: 벽에 막히면 wall"),
+        ("if h.homing then", "homing 투사체 추적"),
+        ("/ (d * sp) > -0.1 then", "homing: 정면 쪽에 있을 때만 따라간다 (지나친 뒤 되돌아오지 않음)"),
+    ]:
+        check(lit in bpf, "BossPatterns", label)
+    check(":Connect(" not in bp and "Instance.new(" not in bp, "BossPatterns", "공용 순수 모듈 — 연결·인스턴스 없음 (서버·클라 같은 식)")
+
+    # ── BossPhase2.luau — 서버 판정·공격 구성 ──
+    run_parts = b2.split("function RUN.")[1:]
+    run_defs = [p.split("(")[0] for p in run_parts]
+    check(len(run_defs) == 15 and sorted(run_defs) == sorted(all15), "BossPhase2", f"공격 구현 15종 ({len(run_defs)}): {sorted(run_defs)}")
+    blocks = {}
+    for p in run_parts:
+        nm2 = p.split("(")[0]
+        cut = p.find("-- 발 위치")
+        blocks[nm2] = _flat(p[:cut] if cut >= 0 else p)
+    dmg_expect = {
+        "starfall": ["dmg = 17", "r = 2.7", "warn = 1.0 + i * 0.17"],
+        "singularity": ["dmg = 18", "dmg = 13", "dur = 1.6", "str = 4.2", "r = 2.9", "delay = 2.3", "speed = 16", "maxR = 26"],
+        "novaring": ["dmg = 15", "(i - 1) * 0.7", "15 + (i - 1) * 3.5", "maxR = 42", "thick = 1.25"],
+        "cometline": ["dmg = 16", "len = 36", "w = 2.6", "1.15 + (i + 1) * 0.12"],
+        "starcall": ['{ "scout", "gunner", "spitter" }', "volley(c, 10, 13, 0.45,", "dmgMul = 0.5", "homing = 1.8"],
+        "legion": ['{ "scout", "gunner", "brute", "stalker" }', "* 12"],
+        "blacksun": ["dmg = 16", "dmg = 13", "r = 3.5", "warn = 1.35", "i % 2 == 1 and 19 or 11.5", "delay = 1.4", "speed = 15", "maxR = 34"],
+        "execution": ["dmg = 17", "len = 30", "w = 2.4", "0.9 + i * 0.5", "* 0.85"],
+        "thronefall": ["dmg = 15", "dmg = 14", "r = 3.6", "warn = 1.3", "* 8.5", "delay = 1.35", "speed = 14", "maxR = 32", "thick = 1.35"],
+        "eclipse": ["dmg = 16", "dmg = 18", "r = 3", "warn = 0.95 + i * 0.55", "r = 5.4", "warn = 2", "H = 13"],
+        "tide": ["dmg = 15", "delay = (i - 1) * 0.8", "13 + (i - 1) * 4.5", "maxR = 46", "thick = 1.35"],
+        "pressure": ["dmg = 17", "r = 2.9", "1.25 + i * 0.05", "H = 12"],
+        "whirlpool": ["dmg = 16", "dmg = 13", "dur = 1.5", "str = 4.6", "r = 2.8", "len = 18", "w = 1.4", "warn = 1.1", "live = 2.8", "spin = 0.9"],
+        "thunder": ["dmg = 16", "dmg = 14", "r = 1.9", "0.85 + i * 0.28", "H = 16", "len = 28", "w = 1.7", "warn = 1.6"],
+        "bubble": ['{ "spitter", "detonator" }', "volley(c, 9, 9, 0.4,", "dmgMul = 0.45", "homing = 1.3", "r = 0.6"],
+    }
+    bad = [n for n, lits in dmg_expect.items() if not all(l in blocks.get(n, "") for l in lits)]
+    check(not bad, "BossPhase2", f"원본 p2Malgor·p2Nox·p2Sovereign 수치 1:1 (피해·반지름·예고·속도) — 불일치: {bad}")
+    for lit, label in [
+        ("local LEAD = 0.1", "장판 시작 0.1초 앞당김 (클라가 처음부터 그리게)"),
+        ("local SEEN_LATE = 0.2", "서버가 캐릭터를 늦게 보는 만큼 0.2초 늦춰 판정"),
+        ("local MAX_MINIONS = 8", "부하 상한 8마리"),
+        ('function BossPhase2.start(rec) rec.p2s = { hazards = {}, bag = {}, last = "", patT = 1.4 } end', "start: 장판·가방 초기화 (첫 공격 1.4초 뒤)"),
+        ('st.hazards = {} st.patT = 2 api.send(sess, { kind = "p2", clear = true })', "clear: 장판 비우고 클라에 clear 전송"),
+        ("if bag[1] == st.last then bag[1], bag[2] = bag[2], bag[1] end", "같은 공격이 연달아 나오지 않게 섞기"),
+        ("return table.remove(st.bag, 1)", "가방에서 하나씩 뽑아 5종을 한 번씩"),
+        ("local at = Workspace:GetServerTimeNow() + LEAD", "장판 시각 = 서버 시계 + LEAD"),
+        ('api.send(sess, { kind = "p2", id = id, name = BP.NAME[id], at = at, boss = rec.pos, hazards = ctx.list, rings = ctx.rings })', "클라에 p2 이벤트 (id·이름·at·보스 위치·장판·소환 자리) 전송"),
+        ("for _, h in ipairs(ctx.list) do h.at = at st.hazards[#st.hazards + 1] = h end", "보낸 표와 판정용 표를 분리해 보관"),
+        ("local now = Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3)", "지연 보정 = 0.2초 + 핑 (0~0.3초 상한)"),
+        ("local over, hit = t >= BP.duration(h), false", "수명이 다하면 제거 (over)"),
+        ('if h.k == "shot" then local r = BP.stepShot(h, math.min(t, BP.SHOT_LIFE), feet.X, feet.Y, feet.Z, st.blocked)', "투사체는 서버가 stepShot 으로 판정 (막히면 wall)"),
+        ("elseif t > 0 then hit = BP.hits(h, t, feet.X, feet.Y, feet.Z) end", "그 밖의 장판은 BP.hits — 클라와 같은 식·같은 표"),
+        ("if over then table.remove(list, i) end", "다 쓴 장판 제거 (목록 누수 없음)"),
+        ("if st.hazards ~= list then return end", "피해로 쓰러지면 clear 가 바꾼 목록을 보고 즉시 중단"),
+        ("if not st or not feet then return end", "rec.p2s·캐릭터 없으면 조용히 반환 (nil 안전)"),
+        ("local root, hum = api.root(player) if not root or not hum then return nil end", "playerRoot 없으면 nil (nil 안전)"),
+        ("hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight", "발 높이 = 루트 중심 - 루트 높이/2 - HipHeight (R6 2)"),
+        ("math.clamp(x, a.cx - a.halfX + 3, a.cx + a.halfX - 3)", "장판·소환 위치는 아레나 안(±3m)으로 제한"),
+        ("if api.summon(ctx.sess, etype, x, z, MAX_MINIONS) then", "소환 성공한 자리만 rings 로 클라에 보냄"),
+        ("if not st then return end", "clear: rec.p2s 없으면 반환 (nil 안전)"),
+    ]:
+        check(lit in b2f, "BossPhase2", label)
+    check(":Connect(" not in b2 and "Instance.new(" not in b2 and "task." not in b2, "BossPhase2", "서버 모듈 — 연결·인스턴스·task 없음 (매 프레임 step 호출로만 동작)")
+
+    # ── ModeService — 페이즈 2 진입·종료·판정 호출 ──
+    for lit, label in [
+        ('local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))', "BossPhase2 모듈 require"),
+        ("if rec.p2 and rec.phase == 1 and rec.hp <= rec.maxHp * 0.5 then", "1·2·3부 5-5 보스: HP 50% 이하에서 페이즈 2"),
+        ("if p2 then rec.p2camp = StoryData.planet(sess.pIdx).camp end", "p2camp = 이야기 부 번호 (0~2)"),
+        ("enablePhase2Aura(rec) BossPhase2.start(rec) if Combat.setInvulnerable then Combat.setInvulnerable(sender, 2.4) end", "페이즈 2 시작: BossPhase2.start + 변신 2.4초 무적"),
+        ("if rec.p2s then BossPhase2.clear(rec.owner, rec) end", "destroyEntity(보스 처치·판 종료): 남은 장판 clear"),
+        ('sess.state = "dead" if sess.boss and sess.boss.p2s then BossPhase2.clear(sess, sess.boss) end', "쓰러지면 sess.boss 장판 clear"),
+        ("local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil", "포효(1.9초 무적) 중인지 판정"),
+        ("if not roaring and dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) end", "포효 중 이동 정지"),
+        ("ModeService.placeEntity(rec) if roaring then return end if rec.p2s then BossPhase2.step(sess, rec, dt)", "포효가 끝나면 BossPhase2.step — 기본 특수 패턴 대신 전용 5종"),
+        ('if sess.state ~= "active" then return end', "판정 피해로 상태가 바뀌면 즉시 반환"),
+        ("else rec.specialCd -= dt * (rec.cdK or 1) if rec.specialCd <= 0 then bossSpecial(sess, rec) end", "p2s 없는 보스(최종 보스 포함)는 기존 bossSpecial 유지"),
+        ("rec.attackT = rec.atkCd * (rec.final and rec.phase == 2 and 0.65 or 1)", "기본 공격 간격 ×0.65 는 최종 보스(final) 페이즈 2 전용 — 5-5 보스는 원본과 같이 그대로"),
+        ("BossPhase2.api.root = playerRoot", "api.root 연결"),
+        ("BossPhase2.api.hurt = function(sess, dmg, rec) damagePlayerFromMonster(sess, dmg, rec.name) end", "api.hurt → damagePlayerFromMonster (무적·안전 구역 규칙 그대로)"),
+        ("BossPhase2.api.summon = function(sess, etype, x, z, limit)", "api.summon 연결 (상한 8마리)"),
+        ("if n >= limit then return false end", "부하 상한(8) 넘으면 소환하지 않음 (ModeService api.summon)"),
+        ("local function spawnMonster(sess, etype, at)", "spawnMonster: 자리(at) 지정 가능 (기존 소환은 그대로)"),
+        ("local sp = at or arenaSpawnPoint(sess, 12, sess.arena.spawnRing)", "at 없으면 기존 arenaSpawnPoint"),
+        ("rp.FilterDescendantsInstances = { entitiesFolder, sess.player.Character }", "투사체 막힘 판정은 맵만 (엔티티·플레이어 제외)"),
+        ("BossPhase2.api.send = function(sess, ev) if sess.player.Parent then evModeEvent:FireClient(sess.player, ev) end end", "api.send: 플레이어가 있을 때만 ModeEvent 전송"),
+    ]:
+        check(lit in modef, "ModeService", label)
+    check("rec.atkCd * (rec.phase == 2 and 0.65 or 1)" not in modef, "ModeService", "옛 공용 ×0.65 (모든 보스 페이즈 2) 제거 — 최종 보스 전용으로 정정 (Claude 요청 항목)")
+
+    # ── BossPhase2FX.luau — 클라 그림·정리 ──
+    mk_parts = fx.split("function MAKE.")[1:]
+    mk_names = sorted(p.split("(")[0] for p in mk_parts)
+    check(mk_names == sorted(["zone", "line", "wave", "drop", "pull", "sweep", "shot"]), "BossPhase2FX", f"장판 그림 7종 {mk_names}")
+    for lit, label in [
+        ('local BP = require(Shared:WaitForChild("BossPatterns"))', "서버와 같은 BossPatterns 공유"),
+        ("if ev.clear then return FX.clear() end", "clear 이벤트 → 그린 장판 전부 정리"),
+        ("function FX.clear() for i = #live, 1, -1 do finish(i) end stop() end", "FX.clear: live 전부 finish + 연결 해제"),
+        ("local function finish(i, natural) local e = live[i] table.remove(live, i) if natural and e.ending then pcall(e.ending) end for _, p in ipairs(e.parts) do p:Destroy() end end", "finish: live 에서 빼고 파츠 전부 Destroy (ending 은 자연 종료 때만)"),
+        ("local function stop() if conns then for _, c in ipairs(conns) do c:Disconnect() end conns = nil end end", "stop: 연결 2개 Disconnect + conns = nil"),
+        ("conns = { RunService.RenderStepped:Connect(render), RunService.PreSimulation:Connect(pull) }", "연결은 RenderStepped(그리기)·PreSimulation(끌어당김) 2개뿐"),
+        ("if #live > 0 and not conns then", "장판이 있을 때만 연결 (두 번 연결 안 됨)"),
+        ("local now = Workspace:GetServerTimeNow()", "서버 시계 기준으로 그림 (판정과 같은 시계)"),
+        ("local t = now - e.h.at", "t = 서버 시계 - 장판 시각"),
+        ("if t >= e.len then finish(i, true)", "수명이 다하면 자연 종료 (ending 실행)"),
+        ("local ok, over = pcall(e.step, t, dt)", "그림 갱신은 pcall 안전"),
+        ('warn("[BossPhase2FX] " .. tostring(e.h.k) .. ": " .. tostring(over)) finish(i)', "그림 오류가 나도 그 장판만 정리하고 계속"),
+        ("if #live == 0 then stop() end", "장판이 모두 사라지면 연결 해제"),
+        ("h.at = ev.at", "받은 장판에 서버 시각 붙임"),
+        ("local parts, step, ending = MAKE[h.k](h) live[#live + 1] = { h = h, parts = parts, step = step, ending = ending, len = BP.duration(h) }", "장판마다 파츠·갱신·종료 함수·수명 등록"),
+        ('if ev.id == "eclipse" and typeof(ev.boss) == "Vector3" then eclipse(ev.boss) end', "일식: 화면 어두워짐 + 검은 해"),
+        ('Instance.new("ColorCorrectionEffect")', "일식 ColorCorrectionEffect (Lighting)"),
+        ("corona.host:Destroy() task.wait(0.8) cc:Destroy() sun:Destroy()", "일식 3.4초 뒤 원래 밝기로 되돌리고 cc·sun·corona Destroy"),
+        ("local function pull(dt) local r = myRoot() if not r or r.Anchored then return end", "끌어당김: 살아 있고 고정 안 된 내 캐릭터만"),
+        ("if not mapRay(r.Position, dir * (stepLen + 1.6)) and not mapRay(r.Position - Vector3.new(0, 1.8, 0), dir * (stepLen + 1.6)) then r.CFrame += dir * stepLen end", "벽에 막히면 끌려가지 않음"),
+        ('ray.FilterDescendantsInstances = { sf and sf:FindFirstChild("ModeEntities") or root(), player.Character or root(), root() }', "mapRay: 엔티티·플레이어·장판 파츠 제외 (맵만)"),
+        ("Debris:AddItem(host, 1.2)", "파티클 폭발 파츠 Debris 정리 (1.2초)"),
+        ("Debris:AddItem(host, 0.2)", "번개 파츠 Debris 정리 (0.2초)"),
+        ("Debris:AddItem(beamUp, 0.75)", "소환 기둥 Debris 정리 (0.75초)"),
+        ("for i = 1, 24 do c.set(2 + i * 0.4, i / 24) RunService.RenderStepped:Wait() end c.host:Destroy()", "소환 고리: 24프레임 뒤 스스로 Destroy"),
+        ("local r = BP.stepShot(h, math.min(t, BP.SHOT_LIFE), p.X, p.Y, p.Z, blocked)", "투사체 그림도 서버와 같은 stepShot 사용"),
+        ("Sfx.playAt(name, pos, vol, pitch)", "소리는 SoundController.playAt"),
+    ]:
+        check(lit in fxf, "BossPhase2FX", label)
+    check(fx.count(":Connect(") == 2, "BossPhase2FX", f"연결(:Connect)은 정확히 2개뿐 ({fx.count(':Connect(')}) — 매 공격마다 새 연결 없음")
+    for nm3 in ["zap", "explosion", "laserLow", "laser", "slide", "launch"]:
+        check(('"' + nm3 + '"') in fx, "BossPhase2FX", f"소리 이름 '{nm3}' 사용")
+    sdefs = sc[sc.index("local DEFS = {"):sc.index("local MUSIC = {")] if "local DEFS = {" in sc and "local MUSIC = {" in sc else ""
+    skeys = set(part.split("=")[0].strip() for part in sdefs.splitlines() if "=" in part)
+    check(all(k in skeys for k in ["zap", "explosion", "laserLow", "laser", "slide", "launch"]), "BossPhase2FX",
+          f"쓰는 소리 6종이 SoundController DEFS 에 있음 (없음: {[k for k in ['zap', 'explosion', 'laserLow', 'laser', 'slide', 'launch'] if k not in skeys]})")
+
+    # ── FPSController — ModeEvent kind "p2" ──
+    for lit, label in [
+        ('elseif ev.kind == "p2" then', "ModeEvent kind 'p2' 분기"),
+        ('if ev.name then showBanner("⚠ " .. tostring(ev.name), 2200) end', "공격 이름 배너 (clear 이벤트엔 없음)"),
+        ('require(script.Parent:WaitForChild("BossPhase2FX")).play(ev, function(k)', "BossPhase2FX.play 호출"),
+        ("camState.punch = math.clamp(camState.punch + k * settingsShake, 0, 1.4)", "카메라 흔들림은 기존 camState.punch 상한(0~1.4) 안에서"),
+    ]:
+        check(lit in fpsf, "FPSController", label)
+
+    # ── CommunityService ⓐ — 기본 공지 시드는 서버 시작 때 저장소가 비었을 때 한 번만 ──
+    for lit, label in [
+        ("local noticeSeeded = false", "noticeSeeded 플래그"),
+        ("local function loadCommunityStore() local stored = false", "loadCommunityStore: stored = 저장소에 내용이 있었는지"),
+        ("stored = true", "저장소에 내용이 있을 때만 stored = true"),
+        ("local first = not noticeSeeded noticeSeeded = true if first and not stored and #state.announcements == 0 then", "첫 로드 + 저장소 비었음 + 공지 0일 때만 기본 공지 시드"),
+        ("[v7.52 패치노트]", "기본 공지 내용 유지"),
+    ]:
+        check(lit in commf, "CommunityService", label)
+    check("if #state.announcements == 0 then" not in commf, "CommunityService", "옛 검사(매 로드마다 공지 0이면 시드) 제거 — 지운 공지가 90초 뒤 되살아나지 않음 (ⓐ)")
+    check(commf.index("stored = true") < commf.index("if first and not stored"), "CommunityService", "stored 는 시드 판단보다 먼저 정해짐")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -1446,6 +1684,7 @@ def main():
     check_client()
     check_quality_upgrade()
     check_hotfix()
+    check_boss_phase2()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
