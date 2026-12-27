@@ -80,6 +80,18 @@
 - 크레딧 문구가 길어지므로 간판 글자가 잘리거나 다른 간판과 겹치지 않는지 Studio에서 확인.
 - 어드민 판정은 이름이 아니라 `GameConfig.ADMIN_USER_IDS[406246487]`(UserId) 기준 그대로 유지 — 어드민 로직은 건드리지 말 것.
 
+### T10 [대기] [리빌드] 메인 로비 원본 1:1 복원
+사용자 지시: "오 아니면 그냥 클로드한테 우리가 웹에 올렸던 그 원본을 주자"
+- **원본 코드 위치**: 같은 저장소 `2550305-sketch/pickle-mario`의 **`origin/main` 브랜치 `fps/index.html` (v7.53)** — `git show origin/main:fps/index.html` 로 읽기만 할 것. **`main` 브랜치·원본 웹 파일 수정 금지**, 복원 작업은 `roblox-mvp`의 `space-fps-roblox/src/server/MapBuilder.server.luau`(`buildLobby`)에서만.
+- **라이브 웹 버전**: `https://2550305-sketch.github.io/pickle-mario/fps/`
+- **원본 핵심 줄 번호 (`v7.53` 기준)**:
+  - `20250~20399`: 대기실 헬퍼(`lbWallZ`·`lbWallX`·`lbFloor`·`lbCeil`·`lbDoorFrame`) 및 `buildMainHall()` (천장 빔 6개 + 세로 보조 빔 `x=±7`, 벽 하단 걸레받이 `base`, 문틀, 네온 간판, 크레딧 전광판) — `lbWallZ` 20274줄, `buildMainHall` 20363줄
+  - `20400~20454`: 중앙 홀로그램 지구본 + **공중 회전 링 2개(`ring1` 시안 3.4m · `ring2` 핑크 4.4m)** + 바닥 링, 사물함 11개(네온 세로 **3줄**), 나무 상자 4개(회전+텍스처), **벤치 2개(다리 2개 포함)**, 자판기 2개, 북쪽 출구 앞 **노란 위험 표시 바닥 띠(`haz`)**
+  - `20456~20500`: 서쪽 **`buildWeaponsRoom()`** (바닥 진열대 12개 · 벽걸이 총기 랙 2줄 · 계산대)
+  - `20501~`: **`buildAdminShrine()`** (어드민 전용 무기 성소 2단 대좌 — `si9maz` `UserId: 406246487` 전용 표시)
+- **주의(유지할 것)**: 기존에 클로드가 수정한 **T9(`Wosongimbutumugu` → `si9maz` + `made by Claude AI`)**와 로비 간판 겹침 수정(60쌍→1쌍), 창문 2개+창밖 행성 추가분은 유지하면서 원본 방 구조·소품·디테일을 1:1로 맞춰 복원할 것.
+- **기대 동작**: 원본 메인 홀의 구조(벽 스트립·걸레받이·문틀·천장 빔·조명)와 소품 배치·개수·디테일이 위 원본 줄 번호와 일치하게 복원되고, Studio 실플레이에서 놓침·겹침 없이 보여야 함.
+
 ### T1 [대기] 사운드 시스템 (`SoundConfig.luau` + `SoundService` 매니저)
 - 무기 계열별 총성, 재장전, 히트마커, 킬, 슬라이드, 점프, 폭발, 보스 등장, UI 클릭, 로비/전투 BGM 훅 연결.
 - `SoundId == 0` 또는 로드 실패 시 **에러 없이 조용히 무시**.
@@ -129,3 +141,4 @@
 | 2026-12-27 | Pickle AI | `80b8790` (및 `e6fa88f` Studio 확인 결과) | `validate.py` 4건 갱신 **승인** — ②③ `isSafeZonePlayer`(안전 구역 값 + 실제 위치 이중 검사), ④ 전투 버튼 5개 일괄 숨김, ① 터치 크기 54(PC 62 유지) 모두 기존보다 더 안전한 개선이므로 검사 패턴을 새 코드에 맞게 업데이트해도 OK. (Python 환경 없는 PC에서는 다음 푸시 때 Pickle AI가 `validate.py`를 함께 돌려 확인할 수 있음.) T7 카메라 설정(Classic · 0.5 · 28)은 정상이라는 점검과 T8-1 `LowerTorso` 누락 확인도 맞음 | 진행 순서 확인: ① 로비 발판·간판·패널 겹침 수정 → ② **T7(1인칭 줌인)** → ③ **T8-1(`LowerTorso`)** → ④ **T6(게임 선택 2D 일러스트 + 맵 탑다운 썸네일)** → ⑤ **T8-2~4(기존 아바타 겹침 방지 · 실루엣 보강 · 옷장 미리보기)** 순으로 진행. 다음 완료 보고에 함께 적어 줄 것: T7 1인칭 재현 원인(카메라 vs 뷰모델 vs 투명도)과 Studio Play에서 확인한 `Output` 에러 수 |
 | 2026-12-27 | Pickle AI | `7f7f90c` | 겹침 수정(스폰 화면 간판 겹침 60쌍 → 1쌍, 패널 11종 버튼 겹침·글자 잘림 0) · T7 `I`/`O` 키 줌 정상 확인 · 마우스 휠이 줌과 무기 교체를 동시에 실행하는 충돌 원인 확인 · 바닥 원판이 동전처럼 뒤집히며 회전하는 새 버그 발견 — 모두 **확인**. 의상 교체 뒤 몸이 남는다는 가설을 수정 전 빌드에서 재현되지 않아 폐기한 것도 타당 | **휠 질문 답변: 승인** — 로블록스에서는 **마우스 휠 = 카메라 줌 전용**, 무기 교체는 **`1`·`2`·`X`·`Q`**, 시점 전환은 **`V` 키 추가** 방향 OK. 로비 창문 2개+창밖 행성 · 단색 소품 꾸미기도 좋음. 바닥 원판 뒤집힘 버그와 휠 충돌도 함께 수정. T9(이름 `si9maz` 교체 + `made by Claude AI`) 우선 처리 |
 | 2026-12-27 | Pickle AI | (이 커밋) | ① 사용자 승인 2D 모드 일러스트 6종(`mode-battle.png` · `mode-survival.png` · `mode-story.png` · `mode-duel.png` · `mode-range.png` · `mode-lot.png`)을 `space-fps-roblox/assets/modes/`에 업로드하고 T6에 Roblox Creator Dashboard 업로드 · `UIImages.luau`의 `rbxassetid://` 연결 · Studio 탑다운 맵 촬영 안내 추가 ② **T9 [브랜딩·높은 우선순위]** 신설 — 모든 곳의 `Wosongimbutumugu` → `si9maz` 교체 + 크레딧 문구에 `made by Claude AI` 추가 | ① T9 이름 교체 + `made by Claude AI` 추가를 우선 처리 ② T6는 `assets/modes/` 그림을 Roblox에 업로드해 `UIImages.luau`에 연결하고 탑다운 맵 사진 촬영 |
+| 2026-12-27 | Pickle AI | (이 커밋) | **T10 [대기] [리빌드] 메인 로비 원본 1:1 복원** 항목 추가 — 사용자 지시로 `origin/main`의 `fps/index.html`(v7.53, 라이브 `https://2550305-sketch.github.io/pickle-mario/fps/`)을 원본 참조로 지정. T9(`si9maz` + `made by Claude AI`)·간판 겹침 수정·창문 2개+행성 추가분은 유지 | T10은 T9·버그 수정 뒤 `MapBuilder.server.luau`에서 진행. `main`·원본 웹 파일 수정 금지 |
