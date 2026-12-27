@@ -125,6 +125,52 @@ local function hideUnder(character, worn)
         end
     end
 end
+
+-- ── 체형: 인게임 옷을 입은 부위만 네모난 블록 몸, 안 입은 부위는 그 사람의 원래 아바타 그대로 ──
+--    얼굴 · 피부색 · 액세서리는 언제나 원래 것을 쓴다.
+local TOP_PARTS, BOTTOM_PARTS = { "Torso", "LeftArm", "RightArm" }, { "LeftLeg", "RightLeg" }
+local BLOCK_SCALES = { BodyTypeScale = 0, ProportionScale = 0, HeightScale = 1, WidthScale = 1, DepthScale = 1, HeadScale = 1 }
+local bodies = setmetatable({}, { __mode = "k" }) -- [character] = { original = HumanoidDescription, shape = 지금 체형, busy, again }
+
+-- 외형을 다 불러온 직후 한 번: 원래 아바타를 기억한다
+local function rememberBody(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or bodies[character] then return end
+    showAll(character) -- 먼저 입힌 의상이 숨긴 옷까지 원래대로 기억한다
+    restoreOriginals(character)
+    local ok, desc = pcall(function() return humanoid:GetAppliedDescription() end)
+    if ok and desc then bodies[character] = { original = desc, shape = "" } end
+end
+
+-- 옷차림에 맞는 체형으로 바꾼다. 다른 호출이 바꾸는 중이면 false (그 호출이 마지막 옷차림까지 처리한다)
+local function shapeBody(character, humanoid, top, bottom)
+    local st = bodies[character]
+    if not st then return true end -- 아직 외형을 불러오는 중 → CharacterAppearanceLoaded 에서 다시 온다
+    if st.busy then
+        st.again = true
+        return false
+    end
+    local shape = (top and "T" or "") .. (bottom and "B" or "")
+    if st.shape == shape or not character:IsDescendantOf(workspace) then return true end
+    st.shape = shape
+    st.busy = true
+    showAll(character) -- 숨겨 둔 옷이 숨겨진 채로 남지 않게
+    restoreOriginals(character)
+    local ok, err = pcall(function()
+        local desc = st.original:Clone()
+        for _, name in ipairs(top and TOP_PARTS or {}) do desc[name] = 0 end
+        for _, name in ipairs(bottom and BOTTOM_PARTS or {}) do desc[name] = 0 end
+        if top or bottom then
+            for name, value in pairs(BLOCK_SCALES) do desc[name] = value end
+        end
+        humanoid:ApplyDescription(desc)
+    end)
+    st.busy = false
+    originalColors[character] = nil -- 몸 부품이 바뀌었으므로 원래 색도 다시 기억한다
+    if not ok then warn("[OutfitApplier] 체형 적용 실패: " .. tostring(err)) end
+    return true
+end
+
 -- 메인 적용 함수
 function OutfitApplier.apply(player)
     local character = player.Character
@@ -133,6 +179,18 @@ function OutfitApplier.apply(player)
     if not profile then return end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
+
+    local isAdmin = GameConfig.isAdmin(player)
+    local function wearing(slot)
+        local def = Outfits.get((profile.equipped or {})[slot])
+        return def and (not def.adminOnly or isAdmin) and def or nil
+    end
+    local st = bodies[character]
+    repeat -- 체형을 바꾸는 사이에 옷을 또 갈아입었으면 마지막 옷차림에 맞춘다
+        if st and not st.busy then st.again = false end
+        if not shapeBody(character, humanoid, wearing("top") ~= nil, wearing("bottom") ~= nil) then return end
+    until not st or not st.again
+    if player.Character ~= character then return end
 
     rememberOriginals(character)
     restoreOriginals(character)
@@ -143,17 +201,12 @@ function OutfitApplier.apply(player)
     local body = collectBody(character)
     if not body.head then return end
 
-    local isAdmin = GameConfig.isAdmin(player)
     local equipped = profile.equipped or {}
     local folder = Instance.new("Model")
     folder.Name = "SFOutfit"
     folder.Parent = character
 
-    local function wearing(id)
-        local def = Outfits.get(id)
-        return def and (not def.adminOnly or isAdmin) and def or nil
-    end
-    local hatDef, topDef, bottomDef = wearing(equipped.hat), wearing(equipped.top), wearing(equipped.bottom)
+    local hatDef, topDef, bottomDef = wearing("hat"), wearing("top"), wearing("bottom")
     showAll(character)
     hideUnder(character, { hat = hatDef ~= nil, cover = hatDef ~= nil and hatDef.cover, top = topDef ~= nil, bottom = bottomDef ~= nil })
 
@@ -176,29 +229,6 @@ function OutfitApplier.apply(player)
     if Combat and Combat.setArmorBonus then
         Combat.setArmorBonus(player, bonus)
     end
-end
-
--- ── 체형 통일: 모든 플레이어를 네모난 기본 블록 몸으로 (얼굴·피부색·액세서리·옷은 그대로) ──
-local BLOCK_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
-local BLOCK_SCALES = { BodyTypeScale = 0, ProportionScale = 0, HeightScale = 1, WidthScale = 1, DepthScale = 1, HeadScale = 1 }
-local function makeBlocky(character)
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or not character:IsDescendantOf(workspace) then return end
-    local ok, err = pcall(function()
-        local desc = humanoid:GetAppliedDescription()
-        local changed = false
-        for _, name in ipairs(BLOCK_PARTS) do
-            if desc[name] ~= 0 then desc[name] = 0 changed = true end
-        end
-        for name, value in pairs(BLOCK_SCALES) do
-            if math.abs(desc[name] - value) > 0.001 then desc[name] = value changed = true end
-        end
-        if not changed then return end
-        showAll(character) -- 숨겨 둔 옷이 숨겨진 채로 저장되지 않게
-        humanoid:ApplyDescription(desc)
-        originalColors[character] = nil -- 몸 부품이 새로 생겼으므로 원래 색도 다시 기억한다
-    end)
-    if not ok then warn("[OutfitApplier] 체형 통일 실패: " .. tostring(err)) end
 end
 
 -- ── 연결 ──────────────────────────────────────────────────────────────────────
@@ -224,7 +254,7 @@ local function hookPlayer(player)
         hookCharacter(player, character)
     end)
     player.CharacterAppearanceLoaded:Connect(function(character)
-        makeBlocky(character)
+        rememberBody(character)
         if player.Character == character then OutfitApplier.apply(player) end -- 늦게 도착한 액세서리도 정리
     end)
     if player.Character then
@@ -232,7 +262,7 @@ local function hookPlayer(player)
         if player:HasAppearanceLoaded() then
             local character = player.Character
             task.spawn(function()
-                makeBlocky(character)
+                rememberBody(character)
                 OutfitApplier.apply(player)
             end)
         end

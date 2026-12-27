@@ -373,11 +373,13 @@ beginLoad = function(player)
             for _, id in ipairs(Outfits.ADMIN_ARMOR_SET) do
                 profile.ownedOutfits[id] = true
             end
-            if profile.equipped.hat == "" and profile.equipped.top == "" and profile.equipped.bottom == "" then
+            -- 처음 한 번만 입힌다: 스스로 모두 벗었으면 다음 접속에도 원래 아바타로 둔다
+            if not profile.adminDressed and profile.equipped.hat == "" and profile.equipped.top == "" and profile.equipped.bottom == "" then
                 profile.equipped.hat = "adm_helm"
                 profile.equipped.top = Outfits.ADMIN_ARMOR_CHEST
                 profile.equipped.bottom = "adm_greaves"
             end
+            profile.adminDressed = true
         end
         saveBlocked[player] = failed or nil
         profiles[player] = profile
