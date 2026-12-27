@@ -1244,6 +1244,48 @@ function ModeService.clearStoryStage(sess)
 end
 
 -- ── 모드 시작·종료 ────────────────────────────────────────────────────────────
+-- ── 출격 준비: 우주선 강하 → 5초 카운트다운 (그동안 이동·사격·적 AI·제한 시간이 모두 멈춘다) ──
+local DROP = GameConfig.DROP
+local function endPrep(sess)
+    if not sess.prepUntil then return end
+    sess.prepUntil = nil
+    if sess.prepRoot and sess.prepRoot.Parent then sess.prepRoot.Anchored = false end
+    sess.prepRoot = nil
+    sess.player:SetAttribute(ATTRS.PrepUntil, 0)
+end
+local function beginPrep(sess, info)
+    sess.prepUntil = workspace:GetServerTimeNow() + DROP.FLIGHT + DROP.COUNT
+    sess.player:SetAttribute(ATTRS.PrepUntil, sess.prepUntil)
+    info.kind = "drop"
+    info["until"] = sess.prepUntil
+    evModeEvent:FireClient(sess.player, info)
+end
+-- 준비 중이면 true. 끝나는 순간 잠금을 풀고 전투를 시작한다.
+local function updatePrep(sess)
+    if not sess.prepUntil then return false end
+    if workspace:GetServerTimeNow() >= sess.prepUntil then
+        endPrep(sess)
+        sess.startedAt = os.clock()
+        return false
+    end
+    local root = playerRoot(sess.player)
+    if root and not root.Anchored then
+        root.Anchored = true
+        sess.prepRoot = root
+    end
+    return true
+end
+-- [건너뛰기]: 강하 연출만 넘기고 카운트다운 5초는 그대로 둔다
+local function skipFlight(player)
+    local sess = sessions[player]
+    if not sess or not sess.prepUntil then return end
+    local short = workspace:GetServerTimeNow() + DROP.COUNT
+    if short < sess.prepUntil then
+        sess.prepUntil = short
+        player:SetAttribute(ATTRS.PrepUntil, short)
+    end
+end
+
 local function teleportToArena(sess)
     local player = sess.player
     local ch = player.Character
@@ -1274,6 +1316,7 @@ function ModeService.leave(player, silent)
             end
         end
         clearSessionEntities(sess)
+        endPrep(sess)
         sessions[player] = nil
         -- the revive prompt grants 999 s of invulnerability; do not carry it into the next mode
         if sess.state == "dead" and Combat.setInvulnerable then Combat.setInvulnerable(player, 0) end
@@ -1321,6 +1364,7 @@ local function startSession(player, playDef, opts)
     -- 기존 세션 정리
     if sessions[player] then
         clearSessionEntities(sessions[player])
+        endPrep(sessions[player])
         sessions[player] = nil
     end
 
@@ -1390,11 +1434,11 @@ local function startSession(player, playDef, opts)
             rec.moveSpeed = 0.65 * rd.speed
             ModeService.placeTarget(rec)
         end
-        bigMsg(sess, "사격장 · " .. tostring((Modes.DIFFS[sess.diff] or Modes.DIFFS.normal).label) .. " — 60초!")
+        beginPrep(sess, { kick = "사격장 · " .. tostring((Modes.DIFFS[sess.diff] or Modes.DIFFS.normal).label), title = "60초 사격 도전", line = "과녁을 최대한 많이 맞히세요" })
     elseif playDef.base == "battle" then
         sess.waveState = "break"
         sess.waveTimer = 1.2
-        bigMsg(sess, Modes.mapById(sess.mapId).name)
+        beginPrep(sess, { kick = playDef.label, title = Modes.mapById(sess.mapId).name, line = "강하 지점 확보 — 전투 준비!" })
     elseif playDef.base == "survival" then
         sess.lives = Modes.SURVIVAL.LIVES
         sess.survT = 0
@@ -1411,7 +1455,7 @@ local function startSession(player, playDef, opts)
                 })
             end
         end
-        bigMsg(sess, "서바이벌 시작 — 최대한 오래 버텨라!")
+        beginPrep(sess, { kick = playDef.label, title = Modes.mapById(sess.mapId).name, line = "최대한 오래 버텨라!" })
     elseif playDef.base == "bot_duel" then
         local opt = Modes.DUEL.OPTS[sess.duelOpt] and sess.duelOpt or "1v1"
         sess.duelOpt = opt
@@ -1438,7 +1482,7 @@ local function startSession(player, playDef, opts)
             rec.homeX = sp.x
             rec.homeZ = sp.z
         end
-        bigMsg(sess, "AI 대전 · " .. cfg.label .. " — 먼저 " .. tostring(Modes.DUEL.TARGET_KILLS) .. "킬!")
+        beginPrep(sess, { kick = "AI 대전 · " .. cfg.label, title = Modes.mapById(sess.mapId).name, line = "먼저 " .. tostring(Modes.DUEL.TARGET_KILLS) .. "킬을 하면 승리!" })
     elseif playDef.base == "story" then
         sess.waves = #StoryData.stage(sess.pIdx, sess.stage).waves
         sess.storyWave = 0
@@ -1447,9 +1491,9 @@ local function startSession(player, playDef, opts)
         local radio = planet.radio
         local brief = radio and radio.briefKo and radio.briefKo[1]
         local label = StoryData.stage(sess.pIdx, sess.stage).isBoss and "보스전" or "스테이지"
-        evModeEvent:FireClient(sess.player, {
-            kind = "cine", kick = string.format("%s %d-%d", label, planet.planet, sess.stage), title = planet.nameKo,
-            line = brief or "", color = planet.accent, duration = 3.4,
+        beginPrep(sess, {
+            kick = string.format("%s %d-%d", label, planet.planet, sess.stage), title = planet.nameKo,
+            line = brief or "", color = planet.accent,
         })
     end
     pushState(sess)
@@ -2021,6 +2065,7 @@ local function updateSession(sess, dt)
     local player = sess.player
     if not player.Parent then return end
     if sess.state ~= "active" then return end
+    if updatePrep(sess) then return end
     local _, humanoid, head = playerRoot(player)
     if not humanoid or humanoid.Health <= 0 then return end
 
@@ -2393,6 +2438,7 @@ end
 
 evEnterMode.OnServerEvent:Connect(function(player, opts)
     if type(opts) ~= "table" then return end
+    if opts.action == "skipDrop" then return skipFlight(player) end
     ModeService.enter(player, opts)
 end)
 

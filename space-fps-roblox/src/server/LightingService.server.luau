@@ -332,17 +332,19 @@ local function storyPreset(arenaId)
         })
     elseif planet.camp == 0 then
         -- 1부 우주 방위대 — 밝고 선명한 행성 전선
+        --   소행성·궤도 정거장·네뷸라는 우주 공간이므로 별이 뜬 밤하늘, 화성·빙결 위성은 낮
+        local space = planet.id == "asteroid" or planet.id == "orbit" or planet.id == "nebula"
         P = preset({
-            brightness = 2.4, clockTime = 13.5,
+            brightness = 2.4, clockTime = space and 0.3 or 13.5,
             ambient = Color3.fromRGB(110, 118, 134), outdoorAmbient = Color3.fromRGB(176, 184, 200),
-            exposure = 0.04, diffuse = 0.45, specular = 0.3,
+            exposure = space and 0.22 or 0.04, diffuse = 0.45, specular = 0.3,
             fogColor = C(fogHex), fogStart = fogNear * S, fogEnd = fogFar * S,
             atm = { density = 0.2, offset = 0.1, color = C(accent), decay = C(wall), glare = 0.18, haze = 1.6 },
             bloom = { intensity = 0.48, size = 0.6, threshold = 0.95 },
             cc = { brightness = 0.01, contrast = 0.07, saturation = 0.1, tint = Color3.fromRGB(244, 250, 255) },
             sunRays = { intensity = 0.14, spread = 0.7 },
             dof = { far = 0.08, focus = 62, radius = 54, near = 0.02 },
-            sky = { enabled = planet.id == "asteroid" or planet.id == "orbit", starCount = 3200, celestial = false },
+            sky = { enabled = space, starCount = 3200, celestial = false },
         })
     elseif planet.camp == 1 then
         -- 2부 암흑 제국 — 어두운 재·강철·보랏빛
@@ -527,7 +529,7 @@ local function hookPlayer(player)
     playerPreset[player] = { preset = "lobby", priority = 0, at = os.clock() }
     for _, attr in ipairs(TRACKED_ATTRS) do
         player:GetAttributeChangedSignal(attr):Connect(function()
-            updatePlayer(player, 2.0)
+            updatePlayer(player, player:GetAttribute(ATTRS.InMode) == true and 0.6 or 2.0) -- 출격 연출 첫 장면 전에 바뀌게
         end)
     end
     task.defer(function()

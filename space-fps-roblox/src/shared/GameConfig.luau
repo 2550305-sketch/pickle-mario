@@ -477,6 +477,7 @@ GameConfig.ATTRS = {
     Sliding = "Sliding",              -- 슬라이드/대시 중인지 (서버 권한)
     SlideReady = "SlideReady",        -- 슬라이드 재사용 가능 시각 (workspace:GetServerTimeNow() 기준)
     SlideCooldown = "SlideCooldown",  -- 슬라이드 쿨다운 길이(초)
+    PrepUntil = "PrepUntil",          -- 출격 연출·카운트다운이 끝나는 서버 시각 (0 = 전투 중) — 그동안 이동·사격 잠금
     PendingRevive = "PendingRevive",  -- PvE 부활 대기 중 (서버 권한 — 그동안 사격·슬라이드·재장전 차단)
 }
 
@@ -490,6 +491,8 @@ GameConfig.SAFE_ZONES = {
     Lobby = true,      -- 대기실 메인 홀
     Community = true,  -- 커뮤니티 & 명예의 전당 룸
 }
+-- 경기 시작 연출: 우주선 강하(초) → 카운트다운(초)
+GameConfig.DROP = { FLIGHT = 3.6, COUNT = 5 }
 function GameConfig.isSafeZone(zoneId: string?): boolean
     return zoneId ~= nil and GameConfig.SAFE_ZONES[zoneId] == true
 end

@@ -122,6 +122,7 @@ end
 local function canShoot(player)
     local zone = currentZone(player)
     if isSafeZonePlayer(player) then return false end
+    if (player:GetAttribute(ATTRS.PrepUntil) or 0) > 0 then return false end -- 출격 카운트다운 중
     return isShootingZone(zone) or player:GetAttribute(ATTRS.InMode) == true
 end
 
@@ -1555,6 +1556,7 @@ evFire.OnServerEvent:Connect(onFireRequest)
 evReload.OnServerEvent:Connect(onReloadRequest)
 evEquip.OnServerEvent:Connect(onEquipRequest)
 evSlide.OnServerEvent:Connect(function(player)
+    if (player:GetAttribute(ATTRS.PrepUntil) or 0) > 0 then return end -- 출격 카운트다운 중
     onSlideRequest(player)
 end)
 

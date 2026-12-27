@@ -1165,6 +1165,7 @@ end
 --  사격 요청 (로컬 페이스 → 서버 검증)
 -- ────────────────────────────────────────────────────────────────────────────
 local function sendShot(def)
+    if (player:GetAttribute(ATTRS.PrepUntil) or 0) > 0 then return end -- 출격 카운트다운 중
     local ammo = player:GetAttribute(ATTRS.Ammo) or 0
     if ammo <= 0 then return end
     local zoneId = currentZoneId()
@@ -1508,6 +1509,7 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 local function requestSlide()
     if localHumanoid == nil or localHumanoid.Health <= 0 or pendingDead then return end
+    if (player:GetAttribute(ATTRS.PrepUntil) or 0) > 0 then return end
     local sliding = player:GetAttribute(ATTRS.Sliding) == true
     local readyAt = player:GetAttribute(ATTRS.SlideReady)
     local nowSrv = Workspace:GetServerTimeNow()
@@ -2198,9 +2200,13 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
     if type(ev) ~= "table" then return end
     if ev.kind == "banner" then
         showBanner(ev.text, ev.duration)
-    elseif ev.kind == "cine" then
+    elseif ev.kind == "cine" or ev.kind == "drop" then
         ev.color = type(ev.color) == "number" and Color3.fromRGB(bit32.extract(ev.color, 16, 8), bit32.extract(ev.color, 8, 8), bit32.extract(ev.color, 0, 8)) or nil
-        require(script.Parent:WaitForChild("Cinematic")).play(ev)
+        if ev.kind == "drop" then
+            require(script.Parent:WaitForChild("DropIntro")).play(ev)
+        else
+            require(script.Parent:WaitForChild("Cinematic")).play(ev)
+        end
     elseif ev.kind == "big" then
         showBig(ev.text, ev.duration)
     elseif ev.kind == "closed" then
