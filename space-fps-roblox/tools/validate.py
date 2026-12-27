@@ -1454,8 +1454,9 @@ def check_boss_phase2():
         0: ["starfall", "singularity", "novaring", "cometline", "starcall"],
         1: ["legion", "blacksun", "execution", "thronefall", "eclipse"],
         2: ["tide", "pressure", "whirlpool", "thunder", "bubble"],
+        3: ["shadow", "tornado", "summon", "lava", "meteor", "laser", "ring"],
     }
-    all15 = [n for v in expect_camps.values() for n in v]
+    all_pat = [n for v in expect_camps.values() for n in v]
     camps = {}
     if "BP.CAMPS = {" in bp and "BP.NAME = {" in bp:
         cb = bp[bp.index("BP.CAMPS = {"):bp.index("BP.NAME = {")]
@@ -1463,12 +1464,13 @@ def check_boss_phase2():
             s = ln.strip()
             if s.startswith("[") and "] = {" in s:
                 camps[int(s[1:s.index("]")])] = re.findall(r'"([a-z]+)"', s)
-    check(camps == expect_camps, "BossPatterns", "부별 페이즈 2 공격 15종 (1부 말고르 · 2부 녹스 · 3부 소버린, 각 5종)")
+    check(camps == expect_camps, "BossPatterns", "부별 페이즈 2 공격 22종 (1·2·3부 말고르·녹스·소버린 각 5종 + 최종 보스 7종)")
+    check(camps.get(3) == ["shadow", "tornado", "summon", "lava", "meteor", "laser", "ring"], "BossPatterns", "최종 보스 7종 = 원본 FINAL_PATTERNS 순서 (shadow·tornado·summon·lava·meteor·laser·ring)")
     nm_keys = []
     if "BP.NAME = {" in bp and "-- 이 공격을 쓴 뒤" in bp:
         nm_block = bp[bp.index("BP.NAME = {") + len("BP.NAME = {"):bp.index("-- 이 공격을 쓴 뒤")]
         nm_keys = re.findall(r"([a-z]+) = ", nm_block)
-    check(sorted(nm_keys) == sorted(all15), "BossPatterns", f"BP.NAME 공격 이름 15개 ({len(nm_keys)})")
+    check(sorted(nm_keys) == sorted(all_pat), "BossPatterns", f"BP.NAME 공격 이름 22개 ({len(nm_keys)})")
     gaps = {}
     if "BP.GAP = {" in bp and "BP.DROP_FROM" in bp:
         gp = bp[bp.index("BP.GAP = {"):bp.index("BP.DROP_FROM")]
@@ -1477,8 +1479,9 @@ def check_boss_phase2():
         "starfall": "6.6", "singularity": "7.6", "novaring": "7.0", "cometline": "7.0", "starcall": "8.4",
         "legion": "8.6", "blacksun": "7.2", "execution": "7.2", "thronefall": "7.2", "eclipse": "7.8",
         "tide": "7.2", "pressure": "7.0", "whirlpool": "7.8", "thunder": "6.8", "bubble": "8.2",
+        "shadow": "6.4", "tornado": "7.0", "summon": "7.8", "lava": "9.6", "meteor": "6.8", "laser": "7.6", "ring": "6.6",
     }
-    check(gaps == expect_gaps, "BossPatterns", f"BP.GAP 15종 공격 간격 = 원본 BOSS_P2_GAP 1:1 ({len(gaps)}개)")
+    check(gaps == expect_gaps, "BossPatterns", f"BP.GAP 22종 공격 간격 = 원본 BOSS_P2_GAP·FINAL_PATTERN_GAP 1:1 ({len(gaps)}개)")
     for lit, label in [
         ("BP.DROP_FROM = 26", "낙하 시작 26m"),
         ("BP.DROP_SPEED = 62", "낙하 속도 62m/s"),
@@ -1500,10 +1503,10 @@ def check_boss_phase2():
         ("if h.fired or t < h.warn then return false end h.fired = true return flat(h, px, pz) < h.r and py < h.H * 0.75", "zone: 예고 뒤 한 번만 폭발 (h.fired) · 반지름 안 + 높이 H×0.75 아래"),
         ("if h.fired or t < h.warn + BP.DROP_SEC then return false end h.fired = true return flat(h, px, pz) < h.r", "drop: warn + DROP_SEC 폭발 · 반지름 안"),
         ("if h.fired or t < h.dur then return false end h.fired = true return flat(h, px, pz) < h.r and py < 1.8", "pull: dur 폭발 · 반지름 안 + 높이 1.8m 아래"),
-        ("h.cleared = h.cleared or py >= BP.WAVE_CLEAR", "wave: 고리가 지나가는 동안 한 번이라도 떠 있으면 넘은 것"),
+        ("h.cleared = h.cleared or up >= BP.WAVE_CLEAR", "wave: 고리가 지나가는 동안 한 번이라도 떠 있으면 넘은 것 (딛고 선 바닥 기준 up)"),
         ("elseif h.inside then h.fired = true return not h.cleared end", "wave: 고리가 지나갔는데 넘지 못했으면 피해"),
         ("if math.abs(along) <= h.len * 0.5 and side <= h.w * 0.5 + 0.1 and py < 2.6 then h.nextHit = t + 0.45 return true end", "line: 빔 폭/2 + 0.1m · 높이 2.6m 아래 · 0.45초마다 피해"),
-        ("local along, side = onBeam(h, h.spin * t, px, pz)", "sweep: spin × t 회전 빔"),
+        ("local along, side = onBeam(h, BP.sweepAngle(h, t), px, pz)", "sweep: BP.sweepAngle 회전 빔 (hold 레이저는 예고 동안 제자리)"),
         ("if along > 0.6 and along < h.len and side <= h.w * 0.5 + 0.1 and py < 1.5 then h.nextHit = t + 0.42 return true end", "sweep: 빔 폭/2 + 0.1m · 높이 1.5m 아래 · 0.42초마다 피해"),
         ("local STEP = 1 / 60", "stepShot: 1/60초씩 이동"),
         ("local reach = 0.45 + h.r", "stepShot: 판정 거리 = 0.45 + 투사체 반지름"),
@@ -1511,6 +1514,24 @@ def check_boss_phase2():
         ('if blocked and blocked(ox, oy, oz, h.x, h.y, h.z) then return "wall" end', "stepShot: 벽에 막히면 wall"),
         ("if h.homing then", "homing 투사체 추적"),
         ("/ (d * sp) > -0.1 then", "homing: 정면 쪽에 있을 때만 따라간다 (지나친 뒤 되돌아오지 않음)"),
+        # 최종 보스 7종 (cd1ee0f)
+        ("BP.LAVA = { RISE = 2.6, HOLD = 4.6, FALL = 1.4, TOWER_UP = 1.1, TOWER_TOP = 0.92, TOWER_R = 1.6 }", "BP.LAVA: 상승 2.6 · 유지 4.6 · 하강 1.4초 · 탑 높이 0.92m · 반지름 1.6m"),
+        ("BP.TORNADO = { RISE = 0.6, SINK = 1.4, SPEED = 6.2 }", "BP.TORNADO: 솟음 0.6 · 잠김 1.4초 · 속도 6.2m/s"),
+        ('if k == "lava" then return h.warn + BP.LAVA.RISE + BP.LAVA.HOLD + BP.LAVA.FALL end', "duration: lava = warn + RISE + HOLD + FALL"),
+        ('if k == "tornado" or k == "kit" then return h.life end', "duration: tornado·kit = life (토네이도 30초 · 메디킷 45초)"),
+        ("function BP.sweepAngle(h, t) return (h.ang or 0) + h.spin * (h.hold and math.max(0, t - h.warn) or t) end", "sweepAngle: hold(레이저)는 예고 뒤부터 돈다"),
+        ("function BP.lavaLevel(h, t)", "lavaLevel: 용암 높이 (부드러운 상승 · 유지 · 하강)"),
+        ("function BP.tornadoAt(h, t)", "tornadoAt: 정해진 길 위 위치 (서버·클라 같은 식)"),
+        ("function BP.tornadoRadius(h, k)", "tornadoRadius: 높이 비율에 따른 깔때기 반지름"),
+        ("local function laserHits(h, t, px, py, pz)", "laserHits: 회전 레이저 전용 판정"),
+        ("if py >= BP.WAVE_CLEAR then h.airAt = t end", "레이저: 0.33m 이상 떠 있던 시각 기록"),
+        ("local cleared = h.airAt ~= nil and h.airAt >= h.cross - 0.1", "레이저: 빔이 지나갈 때 앞뒤 0.1초 안에 떠 있었으면 넘은 것"),
+        ("function BP.hits(h, t, px, py, pz, up)", "hits 에 up(딛고 선 바닥 기준 높이) 추가"),
+        ('elseif k == "tornado" then if t < BP.TORNADO.RISE or t > h.life - BP.TORNADO.SINK or t < (h.nextHit or 0) or py > h.H then return false end', "tornado 판정: 솟기 전·잠긴 뒤·재타격 전·높이 위 제외"),
+        ("if (px - x) ^ 2 + (pz - z) ^ 2 < BP.tornadoRadius(h, py / h.H) ^ 2 then h.nextHit = t + 0.55 return true end", "tornado: 발높이 단면 반지름 안이면 피해 (0.55초마다)"),
+        ('elseif k == "lava" then local lv = BP.lavaLevel(h, t) if lv > 0.12 and py + 0.14 < lv and t >= (h.nextHit or 0) then h.nextHit = t + 0.55 return true end', "lava: 용암보다 0.14m 넘게 낮으면 피해 (탑 위는 안전)"),
+        ('elseif k == "kit" then return flat(h, px, pz) < 1.4 and py < 1.8', "kit: 1.4m 안에 들어오면 줍기 (서버가 heal)"),
+        ("elseif h.hold then return laserHits(h, t, px, up, pz)", "sweep+hold 는 laserHits 로 판정 (바닥 기준 up)"),
     ]:
         check(lit in bpf, "BossPatterns", label)
     check(":Connect(" not in bp and "Instance.new(" not in bp, "BossPatterns", "공용 순수 모듈 — 연결·인스턴스 없음 (서버·클라 같은 식)")
@@ -1518,7 +1539,7 @@ def check_boss_phase2():
     # ── BossPhase2.luau — 서버 판정·공격 구성 ──
     run_parts = b2.split("function RUN.")[1:]
     run_defs = [p.split("(")[0] for p in run_parts]
-    check(len(run_defs) == 15 and sorted(run_defs) == sorted(all15), "BossPhase2", f"공격 구현 15종 ({len(run_defs)}): {sorted(run_defs)}")
+    check(len(run_defs) == 22 and sorted(run_defs) == sorted(all_pat), "BossPhase2", f"공격 구현 22종 ({len(run_defs)}): {sorted(run_defs)}")
     blocks = {}
     for p in run_parts:
         nm2 = p.split("(")[0]
@@ -1540,24 +1561,32 @@ def check_boss_phase2():
         "whirlpool": ["dmg = 16", "dmg = 13", "dur = 1.5", "str = 4.6", "r = 2.8", "len = 18", "w = 1.4", "warn = 1.1", "live = 2.8", "spin = 0.9"],
         "thunder": ["dmg = 16", "dmg = 14", "r = 1.9", "0.85 + i * 0.28", "H = 16", "len = 28", "w = 1.7", "warn = 1.6"],
         "bubble": ['{ "spitter", "detonator" }', "volley(c, 9, 9, 0.4,", "dmgMul = 0.45", "homing = 1.3", "r = 0.6"],
+        # 최종 보스 7종 (cd1ee0f) — 원본 FINAL_PATTERN_GAP·updateFinalHazards 기준
+        "shadow": ["dmg = 26", "r = 3.1", "H = 14", "warn = 1.5 + i * 0.12", 'style = "shadow"', "disc = 0x0a0006"],
+        "tornado": ["local a, life = c.arena, 30", "dmg = 13", "math.max(24, c.height * 2)", "rB = math.clamp(H * 0.072, 3, 9)", "rT = math.max(8.5, H * 0.3)", "route = route", 'add(c, "tornado", route[1].x, route[1].z'],
+        "summon": ["api.summonBoss(c.sess, x, z)", 'c.name = "보스 소환 — " .. name', "c.rings[1] = Vector3.new(x * S, 0, z * S)"],
+        "lava": ["warn = 0.8", "peak = 0.8", "dmg = 13", "hx = a.halfX + 1, hz = a.halfZ + 1", "towers = towers"],
+        "meteor": ["r = 3", "warn = 1.9 + i * 0.16", "dmg = 20", 'style = "rock"', "from = c.e + Vector3.new(0, c.height * 0.9, 0)"],
+        "laser": ["hold = true", "len = 96", "w = 2.4", "warn = 1.3", "live = 3.8", "spin = 1.75", "dmg = 15", "y = 0.45"],
+        "ring": ["delay = i * 0.85", "speed = 16", "thick = 1.2", "dmg = 16", "y = 0.45", "maxR = reach"],
     }
     bad = [n for n, lits in dmg_expect.items() if not all(l in blocks.get(n, "") for l in lits)]
-    check(not bad, "BossPhase2", f"원본 p2Malgor·p2Nox·p2Sovereign 수치 1:1 (피해·반지름·예고·속도) — 불일치: {bad}")
+    check(not bad, "BossPhase2", f"원본 p2Malgor·p2Nox·p2Sovereign·updateFinalHazards 수치 1:1 (피해·반지름·예고·속도) — 불일치: {bad}")
     for lit, label in [
         ("local LEAD = 0.1", "장판 시작 0.1초 앞당김 (클라가 처음부터 그리게)"),
         ("local SEEN_LATE = 0.2", "서버가 캐릭터를 늦게 보는 만큼 0.2초 늦춰 판정"),
         ("local MAX_MINIONS = 8", "부하 상한 8마리"),
-        ('function BossPhase2.start(rec) rec.p2s = { hazards = {}, bag = {}, last = "", patT = 1.4 } end', "start: 장판·가방 초기화 (첫 공격 1.4초 뒤)"),
+        ('function BossPhase2.start(rec, wait) rec.p2s = { hazards = {}, bag = {}, last = "", patT = wait or 1.4, kitId = 0 } end', "start: 장판·가방·kitId 초기화 (기본 첫 공격 1.4초 뒤 · 최종 보스는 wait=2.2)"),
         ('st.hazards = {} st.patT = 2 api.send(sess, { kind = "p2", clear = true })', "clear: 장판 비우고 클라에 clear 전송"),
         ("if bag[1] == st.last then bag[1], bag[2] = bag[2], bag[1] end", "같은 공격이 연달아 나오지 않게 섞기"),
         ("return table.remove(st.bag, 1)", "가방에서 하나씩 뽑아 5종을 한 번씩"),
         ("local at = Workspace:GetServerTimeNow() + LEAD", "장판 시각 = 서버 시계 + LEAD"),
-        ('api.send(sess, { kind = "p2", id = id, name = BP.NAME[id], at = at, boss = rec.pos, hazards = ctx.list, rings = ctx.rings })', "클라에 p2 이벤트 (id·이름·at·보스 위치·장판·소환 자리) 전송"),
+        ('api.send(sess, { kind = "p2", id = id, name = ctx.name or BP.NAME[id], at = at, boss = rec.pos, hazards = ctx.list, rings = ctx.rings })', "클라에 p2 이벤트 (id·이름(ctx.name 우선 — 보스 소환 이름)·at·보스 위치·장판·소환 자리) 전송"),
         ("for _, h in ipairs(ctx.list) do h.at = at st.hazards[#st.hazards + 1] = h end", "보낸 표와 판정용 표를 분리해 보관"),
         ("local now = Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3)", "지연 보정 = 0.2초 + 핑 (0~0.3초 상한)"),
         ("local over, hit = t >= BP.duration(h), false", "수명이 다하면 제거 (over)"),
         ('if h.k == "shot" then local r = BP.stepShot(h, math.min(t, BP.SHOT_LIFE), feet.X, feet.Y, feet.Z, st.blocked)', "투사체는 서버가 stepShot 으로 판정 (막히면 wall)"),
-        ("elseif t > 0 then hit = BP.hits(h, t, feet.X, feet.Y, feet.Z) end", "그 밖의 장판은 BP.hits — 클라와 같은 식·같은 표"),
+        ("elseif t > 0 then hit = BP.hits(h, t, feet.X, feet.Y, feet.Z, up) end", "그 밖의 장판은 BP.hits — 클라와 같은 식·같은 표 (딛고 선 바닥 기준 up 전달)"),
         ("if over then table.remove(list, i) end", "다 쓴 장판 제거 (목록 누수 없음)"),
         ("if st.hazards ~= list then return end", "피해로 쓰러지면 clear 가 바꾼 목록을 보고 즉시 중단"),
         ("if not st or not feet then return end", "rec.p2s·캐릭터 없으면 조용히 반환 (nil 안전)"),
@@ -1566,6 +1595,33 @@ def check_boss_phase2():
         ("math.clamp(x, a.cx - a.halfX + 3, a.cx + a.halfX - 3)", "장판·소환 위치는 아레나 안(±3m)으로 제한"),
         ("if api.summon(ctx.sess, etype, x, z, MAX_MINIONS) then", "소환 성공한 자리만 rings 로 클라에 보냄"),
         ("if not st then return end", "clear: rec.p2s 없으면 반환 (nil 안전)"),
+        # 최종 보스 7종 · 메디킷 보급 (cd1ee0f)
+        ("local MAX_KITS = 3", "바닥에 놓인 메디킷 상한 3개"),
+        ("local LOW_STEP = 0.6", "0.6m 이하 단은 바닥으로 봄 (최종 광장 0.45m 단)"),
+        ("local function floorAt(sess, x, z)", "floorAt: 서 있을 수 있는 바닥인지 (높은 기둥·제단 위 제외)"),
+        ("function BossPhase2.dropKit(sess, rec, x, z)", "dropKit: 메디킷 떨어뜨리기"),
+        ('for _, h in ipairs(st.hazards) do if h.k == "kit" then n += 1 end end if n >= MAX_KITS then return end', "메디킷은 3개까지만"),
+        ("st.kitId += 1", "메디킷마다 고유 id (클라 take 와 맞춤)"),
+        ('add(ctx, "kit", x, z, { id = st.kitId, life = 45 })', "메디킷 수명 45초"),
+        ('api.send(sess, { kind = "p2", at = at, hazards = ctx.list })', "메디킷도 클라에 장판으로 전송 (id·at·수명)"),
+        ("local ctx = { sess = sess, arena = sess.arena, e = rec.pos / S, p = feet, dmg = rec.dmg, list = {}, rings = {}, height = rec.headHeight * rec.scale }", "공격 ctx 에 보스 키(height = headHeight × scale) 전달 (토네이도 크기)"),
+        ("if RUN[id](ctx) == false then -- 지금은 쓸 수 없는 공격 (소환한 보스가 이미 둘) st.last = id st.patT = 0.2 return end", "소환 보스가 이미 둘이면 summon 은 건너뛰고 0.2초 뒤 다시 뽑기 (보내지 않음)"),
+        ("local up = feet.Y if rec.final then", "최종 보스전: 딛고 선 바닥 높이를 빼고 뛴 높이 up 계산"),
+        ("if ground <= LOW_STEP then up -= math.max(0, ground) end", "0.45m 단 위에 서 있어도 up=0 (뛴 것으로 안 봄)"),
+        ('if h.k == "kit" and hit then hit = false if api.heal(sess) then over = true api.send(sess, { kind = "p2", take = h.id }) end end', "메디킷: 회복되면 장판 제거 + take 전송 (가득 차면 그대로 둠)"),
+        ('local name = api.summonBoss(c.sess, x, z) if not name then return false end c.name = "보스 소환 — " .. name c.rings[1] = Vector3.new(x * S, 0, z * S)', "summon: 맵 보스 소환 (상한 초과면 false) + 이름·출현 자리"),
+        ("if (x - c.p.X) ^ 2 + (z - c.p.Z) ^ 2 > 81 and floorAt(c.sess, x, z) then break end", "summon: 플레이어 9m 밖 · 바닥 자리"),
+        ("if floorAt(c.sess, x, z) and (x - c.e.X) ^ 2 + (z - c.e.Z) ^ 2 > 64 then break end", "lava: 탑은 바닥 자리 · 보스 8m 밖"),
+        ("{ hx = a.halfX + 1, hz = a.halfZ + 1, warn = 0.8, peak = 0.8, towers = towers, dmg = 13 }", "lava: 광장 전체 + 0.8초 예고 · 0.8m 상승 · 탑 4개 · 피해 13"),
+        ("local H = math.max(24, c.height * 2)", "tornado: 높이 = 보스 키 × 2 (최소 24m)"),
+        ("local rB = math.clamp(H * 0.072, 3, 9)", "tornado: 밑동 반지름 (3~9m)"),
+        ("{ route = route, H = H, rB = rB, rT = math.max(8.5, H * 0.3), life = life, dmg = 13 }", "tornado: 미리 짠 길(route)·30초·피해 13"),
+        ("for _ = 1, 12 do -- 플레이어 바로 옆에서는 생기지 않는다", "tornado: 시작 자리는 플레이어 18m 밖 (12번 다시 뽑음)"),
+        ('{ r = 3.1, H = 14, warn = 1.5 + i * 0.12, dmg = 26, color = 0xff5a1e, rim = 0xff3d2d, disc = 0x0a0006, style = "shadow" }', "shadow: 불기둥 3개 · 반지름 3.1m · 1.5초 예고 · 피해 26"),
+        ('{ r = 3, warn = 1.9 + i * 0.16, dmg = 20, color = 0xff5a1e, rim = 0xffb066, disc = 0x200502, style = "rock", from = c.e + Vector3.new(0, c.height * 0.9, 0) }', "meteor: 바위 5개 · 1.9초 예고 · 피해 20 · 보스 머리에서 던짐"),
+        ('{ hold = true, ang = math.atan2(c.p.X - c.e.X, c.p.Z - c.e.Z), len = 96, w = 2.4, warn = 1.3, live = 3.8, spin = 1.75, dmg = 15, color = 0xff1f45, y = 0.45 }', "laser: hold 회전 빔 96m · 폭 2.4m · 1.3초 예고 · 3.8초 회전 · 피해 15"),
+        ('add(c, "wave", c.e.X, c.e.Z, { delay = i * 0.85, speed = 16, maxR = reach, thick = 1.2, dmg = 16, color = i % 2 == 1 and 0xff8a3d or 0xff2d55, y = 0.45 })', "ring: 고리 3개 (0.85초 간격) · 피해 16 · 바닥 0.45m"),
+        ("local reach = math.max(62, math.sqrt((c.p.X - c.e.X) ^ 2 + (c.p.Z - c.e.Z) ^ 2) + 12)", "ring: 반지름 = 플레이어 거리 + 12m (최소 62m)"),
     ]:
         check(lit in b2f, "BossPhase2", label)
     check(":Connect(" not in b2 and "Instance.new(" not in b2 and "task." not in b2, "BossPhase2", "서버 모듈 — 연결·인스턴스·task 없음 (매 프레임 step 호출로만 동작)")
@@ -1583,7 +1639,8 @@ def check_boss_phase2():
         ("ModeService.placeEntity(rec) if roaring then return end if rec.p2s then BossPhase2.step(sess, rec, dt)", "포효가 끝나면 BossPhase2.step — 기본 특수 패턴 대신 전용 5종"),
         ('if sess.state ~= "active" then return end', "판정 피해로 상태가 바뀌면 즉시 반환"),
         ("else rec.specialCd -= dt * (rec.cdK or 1) if rec.specialCd <= 0 then bossSpecial(sess, rec) end", "p2s 없는 보스(최종 보스 포함)는 기존 bossSpecial 유지"),
-        ("rec.attackT = rec.atkCd * (rec.final and rec.phase == 2 and 0.65 or 1)", "기본 공격 간격 ×0.65 는 최종 보스(final) 페이즈 2 전용 — 5-5 보스는 원본과 같이 그대로"),
+        ("if rec.final and rec.phase == 2 then return FinalBoss.fight(sess, rec, dt) end", "최종 보스 페이즈 2: updateEntity 가 FinalBoss.fight 만 실행 (제자리 전용 7종 · 일반 공격 없음)"),
+        ("rec.attackT = rec.atkCd", "기본 공격 간격 가속(×0.65) 제거 — 원본처럼 그대로"),
         ("BossPhase2.api.root = playerRoot", "api.root 연결"),
         ("BossPhase2.api.hurt = function(sess, dmg, rec) damagePlayerFromMonster(sess, dmg, rec.name) end", "api.hurt → damagePlayerFromMonster (무적·안전 구역 규칙 그대로)"),
         ("BossPhase2.api.summon = function(sess, etype, x, z, limit)", "api.summon 연결 (상한 8마리)"),
@@ -1594,12 +1651,42 @@ def check_boss_phase2():
         ("BossPhase2.api.send = function(sess, ev) if sess.player.Parent then evModeEvent:FireClient(sess.player, ev) end end", "api.send: 플레이어가 있을 때만 ModeEvent 전송"),
     ]:
         check(lit in modef, "ModeService", label)
-    check("rec.atkCd * (rec.phase == 2 and 0.65 or 1)" not in modef, "ModeService", "옛 공용 ×0.65 (모든 보스 페이즈 2) 제거 — 최종 보스 전용으로 정정 (Claude 요청 항목)")
+    check("rec.atkCd * (rec.phase == 2 and 0.65 or 1)" not in modef and "rec.final and rec.phase == 2 and 0.65" not in modef, "ModeService", "옛 ×0.65 (페이즈 2 기본 공격 가속) 유적 제거 — 최종 보스는 FinalBoss.fight 전용")
+    # 최종 보스 7종 소환 · 메디킷 · 보급 · pull 수정 (cd1ee0f)
+    for lit, label in [
+        ('local POOL = { "neon", "yard", "core", "castle", "desert", "snow", "rooftop" }', "summonBoss: 맵 보스 7종 풀 (neon·yard·core·castle·desert·snow·rooftop)"),
+        ("BossPhase2.api.summonBoss = function(sess, x, z)", "api.summonBoss 연결 (최종 보스 소환)"),
+        ("if o.owner == sess and o.alive and o.summoned then n += 1 end", "소환 보스는 세션당 센다"),
+        ("if n >= 2 then return nil end", "소환 보스 상한 2마리"),
+        ("rec.summoned = true", "소환 보스 표시 (처치해도 스테이지 안 끝남 · 판 종료 때 정리 대상)"),
+        ('pattern = theme.pattern == "summon" and "slam" or theme.pattern, -- 부하가 부하를 또 부르지 않게', "소환 보스의 summon 패턴은 slam 으로 (부하가 부하를 부르지 않게)"),
+        ("BossPhase2.api.heal = function(sess)", "api.heal 연결 (메디킷)"),
+        ("if not hum or hum.Health <= 0 or hum.Health >= hum.MaxHealth then return false end", "가득 찬 체력이면 메디킷 소비 안 함"),
+        ("local n = math.floor(math.min(hum.MaxHealth * 0.36, 48) + 0.5)", "메디킷 회복 = 최대 체력 36% (최대 48)"),
+        ("if rec.boss and not rec.summoned then", "소환된 보스 처치로는 스테이지가 끝나지 않음 (진짜 보스만)"),
+        ("FinalBoss.api.refill = Combat.refill", "FinalBoss.api.refill → Combat.refill (보급 탄약)"),
+        ("root.CFrame = CFrame.new(target.X, root.Position.Y, target.Z) * root.CFrame.Rotation", "pull 특수 공격: CFrame 곱으로 수정 (옛 CFrame + CFrame 오류 제거)"),
+    ]:
+        check(lit in modef, "ModeService", label)
+    check("+ root.CFrame.Rotation" not in modef, "ModeService", "pull: CFrame + CFrame 덧셈 없음")
+    # ① Combat.resetRun 무적 초기화 · refill (cd1ee0f)
+    combat = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    combatf = _flat(combat)
+    if "function CombatSvc.resetRun(player)" in combatf and "function CombatSvc.isInvulnerable(player)" in combatf:
+        rr = combatf[combatf.index("function CombatSvc.resetRun(player)"):combatf.index("function CombatSvc.isInvulnerable(player)")]
+    else:
+        rr = ""
+    check("st.invulnUntil = 0" in rr, "CombatService", "① resetRun 에서 invulnUntil = 0 — 앞 판 연출 무적(최종 보스 포효 60초)이 다음 판으로 안 넘어감")
+    if "function CombatSvc.refill(player)" in combatf and "function CombatSvc.resetRun(player)" in combatf:
+        rf = combatf[combatf.index("function CombatSvc.refill(player)"):combatf.index("function CombatSvc.resetRun(player)")]
+    else:
+        rf = ""
+    check("st.ammo = def.mag" in rf and "st.reloading = false" in rf and "pushWeaponAttributes(player, st)" in rf, "CombatService", "refill: 탄약 가득 (reloading=false · ammo=mag · 속성 갱신)")
 
     # ── BossPhase2FX.luau — 클라 그림·정리 ──
     mk_parts = fx.split("function MAKE.")[1:]
     mk_names = sorted(p.split("(")[0] for p in mk_parts)
-    check(mk_names == sorted(["zone", "line", "wave", "drop", "pull", "sweep", "shot"]), "BossPhase2FX", f"장판 그림 7종 {mk_names}")
+    check(mk_names == sorted(["zone", "line", "wave", "drop", "pull", "sweep", "shot", "tornado", "lava", "kit"]), "BossPhase2FX", f"장판 그림 10종 (기본 7 + 최종 보스 tornado·lava·kit) {mk_names}")
     for lit, label in [
         ('local BP = require(Shared:WaitForChild("BossPatterns"))', "서버와 같은 BossPatterns 공유"),
         ("if ev.clear then return FX.clear() end", "clear 이벤트 → 그린 장판 전부 정리"),
@@ -1632,6 +1719,30 @@ def check_boss_phase2():
         ("for i = 1, 24 do c.set(2 + i * 0.4, i / 24) RunService.RenderStepped:Wait() end c.host:Destroy()", "소환 고리: 24프레임 뒤 스스로 Destroy"),
         ("local r = BP.stepShot(h, math.min(t, BP.SHOT_LIFE), p.X, p.Y, p.Z, blocked)", "투사체 그림도 서버와 같은 stepShot 사용"),
         ("Sfx.playAt(name, pos, vol, pitch)", "소리는 SoundController.playAt"),
+        # 최종 보스 7종 · 메디킷 그림 (cd1ee0f)
+        ("local function laser(h)", "최종 보스 레이저 그림 (굵은 빔 · 바닥 폭 표시 · 내 쪽 불꽃)"),
+        ("if h.hold then return laser(h) end", "MAKE.sweep hold → laser"),
+        ("local dir = pivot * CFrame.Angles(0, BP.sweepAngle(h, t), 0)", "레이저 각도도 BP.sweepAngle (서버와 같은 식)"),
+        ("local along = math.clamp(dir:PointToObjectSpace(f).Z, 3, len)", "레이저 불꽃을 내 자리와 가장 가까운 빔 위에"),
+        ("function MAKE.tornado(h)", "tornado 그림 (층별 판 몸통 · 불길 나선 · 바위)"),
+        ('local function stick(p, cf) local w = Instance.new("Weld") w.Part0, w.Part1, w.C0 = axis, p, cf w.Parent = p p.Anchored = false p.Massless = true parts[#parts + 1] = p end', "tornado: 파츠를 축 파츠에 Weld 로 붙이고 parts 에 등록 (누수 없음)"),
+        ("local fade = math.clamp(math.min(t / BP.TORNADO.RISE, (h.life - t) / BP.TORNADO.SINK), 0, 1)", "tornado: 솟고 잠기는 페이드 (BP.TORNADO)"),
+        ("axis.CFrame = base * CFrame.Angles(0, -t * 3.4, 0)", "tornado: 매 프레임 BP.tornadoAt 위치 + 회전"),
+        ("function MAKE.lava(h)", "lava 그림 (광장 용암 판 · 안전 탑 4개)"),
+        ("p.CanCollide, p.CanQuery = true, true", "용암 탑은 딛고 설 수 있는 진짜 발판 (CanCollide) — 내 화면에만"),
+        ("local up = math.clamp(math.min(t / L.TOWER_UP, (whole - t) / 0.4), 0, 1)", "탑은 1.1초 동안 솟고 끝나기 0.4초 전에 내려감"),
+        ("local lv = BP.lavaLevel(h, t) * S", "용암 높이도 BP.lavaLevel (서버와 같은 식)"),
+        ("function MAKE.kit(h)", "kit 그림 (초록 메디킷 상자 · 안내 빛기둥)"),
+        ("local pos = Vector3.new(h.x * S, groundAt(h.x * S, h.z * S) + 2.6, h.z * S)", "메디킷은 바닥 위에 뜬 상자"),
+        ("guide.Transparency = t > h.life - 5 and (t % 0.4 < 0.2 and 1 or 0.6) or 0.6", "메디킷: 사라지기 5초 전부터 깜빡임"),
+        ("if ev.take then -- 메디킷을 주웠다", "take 이벤트 → 그 id 메디킷만 finish + 효과음·반짝임"),
+        ('if h.k == "kit" and h.id == ev.take then finish(i)', "id 맞는 메디킷만 제거"),
+        ("local shaft = h.style == \"shadow\" and cylinder(pos + Vector3.new(0, H, 0), r * 0.94, H * 2, hex(h.rim), 0.97)", "shadow: 하늘에서 드리우는 붉은 예고 빛"),
+        ("if h.style == \"shadow\" then VFX.explosion(pos + Vector3.new(0, 2, 0), r, color, hex(0xffd166))", "shadow: 폭발 + 맞으면 위로 튀어 오름"),
+        ("local rock = h.style == \"rock\"", "meteor: rock 스타일 그림"),
+        ("star.Material, star.Transparency, core.Transparency = Enum.Material.CrackedLava, 0, 0.45", "meteor: CrackedLava 바위 덩어리"),
+        ("local at = (h.from * S):Lerp(top, k) + Vector3.new(0, math.sin(k * math.pi) * 34, 0)", "meteor: 보스 머리에서 하늘로 1.1초 포물선"),
+        ("if rock then burst(pos + Vector3.new(0, 1, 0), color, LOW and 14 or 34, 46, 2, true) end", "meteor: 착지 때 바위 파편 (휴대폰은 적게)"),
     ]:
         check(lit in fxf, "BossPhase2FX", label)
     check(fx.count(":Connect(") == 2, "BossPhase2FX", f"연결(:Connect)은 정확히 2개뿐 ({fx.count(':Connect(')}) — 매 공격마다 새 연결 없음")
@@ -1724,7 +1835,7 @@ def check_final_cine():
         ("local function stage(sess, rec, z) rec.pos = spot(sess.arena, z, 0) rec.yaw = math.pi rec.gait = 0 FinalBoss.api.place(rec)", "stage: 보스를 아레나 안 정해진 자리에 세움"),
         ('p:SetAttribute("Owner", sess.player.UserId) CollectionService:AddTag(p, FC.TAG)', "연출 파츠에 Owner·SF_FinalBoss 태그 (본인 보스만 화면에서 움직임)"),
         ("rec.invulnUntil = os.clock() + FC.INTRO FinalBoss.api.invuln(sess.player, 6.5)", "변신 중 보스 무적 3.4초 · 플레이어 무적 6.5초"),
-        ("function FinalBoss.roar(sess, rec) rec.hp = 1 rec.invulnUntil = math.huge", "HP 1 포효: 보스 HP 1 고정 + 영구 무적 (총으로 안 끝난다)"),
+        ("function FinalBoss.roar(sess, rec) BossPhase2.clear(sess, rec) -- 남은 장판 · 메디킷 정리 rec.hp = 1 rec.invulnUntil = math.huge", "HP 1 포효: 남은 장판·메디킷 clear + 보스 HP 1 고정 + 영구 무적 (총으로 안 끝난다)"),
         ("FinalBoss.api.invuln(sess.player, 60)", "포효~처형 동안 플레이어 무적 60초"),
         ("ev.from = root and root.Position or rec.pos", "날아가기 시작점 = 지금 내 위치"),
         ("ev.to = spot(sess.arena, FC.LAND_Z, GameConfig.SPAWN_ROOT_Y)", "착지점 = 광장 끝 LAND_Z (아레나 안으로 clamp)"),
@@ -1746,6 +1857,25 @@ def check_final_cine():
         check(lit in fbf, "FinalBoss", label)
     check(fbf.index("function FinalBoss.stop") < fbf.index("function FinalBoss.update") < fbf.index("return FinalBoss"),
           "FinalBoss", "stop 정의 뒤 update 정의")
+    # 최종 보스 페이즈 2 전투: 제자리 전용 7종 · 일반 몹 합류 · 보급 (cd1ee0f)
+    for lit, label in [
+        ('local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))', "FinalBoss 가 BossPhase2 모듈 사용"),
+        ("local TURN = 0.42", "fight: 플레이어를 향해 0.42 rad/s 로 천천히 돈다"),
+        ('local ADDS = { "scout", "stalker", "gunner", "spitter", "detonator", "drone" }', "fight: 합류 일반 몹 6종 (보스 없음)"),
+        ("local ADD_FIRST, ADD_EVERY, ADD_CAP = 5.5, 7.5, 4", "합류: 5.5초 뒤 시작 · 7.5초마다 2마리 · 최대 4마리"),
+        ("local SUPPLY = { 0.75, 0.5, 0.25 }", "보급: 보스 HP 75·50·25% 마다"),
+        ("function FinalBoss.fight(sess, rec, dt)", "FinalBoss.fight: 최종 보스 페이즈 2 전투 (매 프레임)"),
+        ('BossPhase2.step(sess, rec, dt) if sess.state ~= "active" then return end', "fight: BossPhase2.step 으로 전용 7종 판정 (쓰러지면 중단)"),
+        ("FinalBoss.api.place(rec)", "fight: 제자리에서 yaw 회전만 반영 (추격 없음)"),
+        ("if (x - p.X / S) ^ 2 + (z - p.Z / S) ^ 2 > 144 and BossPhase2.api.summon(sess, ADDS[math.random(#ADDS)], x, z, ADD_CAP) then", "합류 몹은 플레이어 12m 밖 · 상한 4마리"),
+        ("while SUPPLY[rec.supply] and rec.hp <= rec.maxHp * SUPPLY[rec.supply] do", "보급은 남은 단계가 있고 HP 가 기준 아래일 때만"),
+        ("BossPhase2.dropKit(sess, rec, p.X / S + math.random() * 10 - 5, p.Z / S + math.random() * 10 - 5)", "보급: 내 주변 5m 에 메디킷 2개 (dropKit)"),
+        ("FinalBoss.api.refill(sess.player)", "보급: 탄약도 가득 채움 (Combat.refill)"),
+        ('FinalBoss.api.send(sess, { kind = "banner", text = "보급 투하 — 탄약 · 메디킷", duration = 2200 })', "보급 배너 전송"),
+        ("rec.p2camp, rec.addT, rec.supply = 3, ADD_FIRST, 1", "intro: p2camp=3 (최종 보스 7종) · addT=5.5 · supply=1"),
+        ("BossPhase2.start(rec, 2.2) -- 변신이 끝나고 2.2초 뒤 첫 공격", "intro: 변신 끝나고 2.2초 뒤 첫 공격 (BossPhase2.start wait=2.2)"),
+    ]:
+        check(lit in fbf, "FinalBoss", label)
 
     # ── ModeService — 연결·정리 경로 ──
     for lit, label in [
@@ -1754,8 +1884,9 @@ def check_final_cine():
         ("if killed and rec.final then FinalBoss.roar(sess, rec)", "최종 보스 페이즈 2는 HP 0 이어도 총으로 끝나지 않고 FinalBoss.roar"),
         ("FinalBoss.api.root = playerRoot FinalBoss.api.send = BossPhase2.api.send FinalBoss.api.place = ModeService.placeEntity FinalBoss.api.invuln = Combat.setInvulnerable FinalBoss.api.clear = ModeService.clearStoryStage", "FinalBoss.api 연결 (root·send·place·invuln·clear)"),
         ('FinalBoss.api.kill = function(sess) local rec = sess.boss sess.boss = nil if rec and rec.alive then rec.alive = false grantKillRewards(sess, rec, { finalBonus = true }) end sess.pendingSpawns = {} clearSessionEntities(sess) -- 남은 부하도 함께 사라진다 pushState(sess) end', "api.kill: 최종 보너스 보상 1회 · 부하 정리 · sess.boss=nil"),
-        ('if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end -- 격퇴 뒤 결과 화면 전에 나가도 클리어', "격퇴 뒤 5초(win) 안에 나가도 클리어 처리"),
-        ("FinalBoss.stop(sess) clearSessionEntities(sess) endPrep(sess) sessions[player] = nil", "leave: FinalBoss.stop → 정리 (잠금 해제)"),
+        ('local function endCine(sess) if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end FinalBoss.stop(sess) end', "② endCine: 격퇴 뒤 5초(win) 안에 판이 바뀌면 클리어 처리 + FinalBoss.stop (한 곳)"),
+        ("endCine(sess) clearSessionEntities(sess) endPrep(sess) sessions[player] = nil", "② leave: endCine → 정리 (win 클리어 처리 + 잠금 해제)"),
+        ("endCine(sessions[player]) clearSessionEntities(sessions[player]) endPrep(sessions[player]) sessions[player] = nil", "② startSession 기존 세션 정리: endCine → FinalBoss.stop (연출 중 모드 변경에도 고정 안 남음)"),
         ("FinalBoss.stop(sess) clearSessionEntities(sess) sess.boss = nil", "endRun: FinalBoss.stop → 엔티티 정리"),
         ("onPlayerDied = function(sess) if not sessionAlive(sess) then return end FinalBoss.stop(sess)", "onPlayerDied: FinalBoss.stop (사망 시 연출 중단·잠금 해제)"),
         ("if FinalBoss.update(sess) then return end -- 최종 보스 연출 중에는 전투가 멈춘다 -- 엔티티 AI", "updateSession: FinalBoss.update 가 true 인 동안 전투·AI 정지"),
@@ -1784,7 +1915,7 @@ def check_final_cine():
         ('function FX.clear() clearCracks() local r = run if r then pcall(pose, r) release(r) end end', "FX.clear: 균열 정리 + 보스 자세 원래대로 + release"),
         ("if ev.pos then -- 새 연출 (intro · roar). qte · finish 는 앞 장면의 보스와 카메라를 이어받는다 if r then release(r) end r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, shake = 0 } run = r setHud(false)", "새 연출(intro·roar)은 이전 연출을 먼저 release"),
         ('RunService:BindToRenderStep("SF_FinalCine", Enum.RenderPriority.Camera.Value + 3, frame)', "카메라 우선순위+3 에서 매 프레임 갱신 (한 번만 bind)"),
-        ('''local function press() local r = run if not r or r.step ~= "qte" or not r.began or r.n >= FC.NEED then return end local now = os.clock() if now - (r.tapAt or 0) < FC.TAP_GAP then return end r.tapAt = now r.n += 1''', "연타 입력: qte 일 때만 · TAP_GAP 0.055초 간격 · NEED 이상은 무시 (클라)"),
+        ('''local function press() local r = run if not r or r.step ~= "qte" or not r.began then return end local now = os.clock() if now - (r.tapAt or 0) < FC.TAP_GAP then return end r.tapAt = now r.n = math.min(FC.NEED, r.n + 1) -- 다 채운 뒤에도 계속 보낸다: 서버가 한두 번을 못 셌어도 이어서 누르면 끝난다''', "③ 연타 입력: qte 일 때만 · TAP_GAP 0.055초 간격 · 18을 채운 뒤에도 계속 전송 (표시는 18 고정 — 서버가 놓친 탭을 이어서 채움)"),
         ("inp.KeyCode == Enum.KeyCode.Space or inp.KeyCode == Enum.KeyCode.ButtonA or inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch", "연타 입력: Space·게임패드 A·마우스·터치"),
         ('FireServer({ action = "finalTap" })', "연타를 서버로 전송 (서버가 시간 한도로 재검증)"),
         ("qte.Visible = true", "연타 UI 표시"),
