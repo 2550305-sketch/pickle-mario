@@ -1603,7 +1603,7 @@ def check_boss_phase2():
     for lit, label in [
         ('local BP = require(Shared:WaitForChild("BossPatterns"))', "서버와 같은 BossPatterns 공유"),
         ("if ev.clear then return FX.clear() end", "clear 이벤트 → 그린 장판 전부 정리"),
-        ("function FX.clear() for i = #live, 1, -1 do finish(i) end stop() end", "FX.clear: live 전부 finish + 연결 해제"),
+        ("function FX.clear() for i = #live, 1, -1 do finish(i) end if endEclipse then endEclipse() end stop() end", "FX.clear: live 전부 finish + 일식 원복 + 연결 해제"),
         ("local function finish(i, natural) local e = live[i] table.remove(live, i) if natural and e.ending then pcall(e.ending) end for _, p in ipairs(e.parts) do p:Destroy() end end", "finish: live 에서 빼고 파츠 전부 Destroy (ending 은 자연 종료 때만)"),
         ("local function stop() if conns then for _, c in ipairs(conns) do c:Disconnect() end conns = nil end end", "stop: 연결 2개 Disconnect + conns = nil"),
         ("conns = { RunService.RenderStepped:Connect(render), RunService.PreSimulation:Connect(pull) }", "연결은 RenderStepped(그리기)·PreSimulation(끌어당김) 2개뿐"),
@@ -1618,7 +1618,11 @@ def check_boss_phase2():
         ("local parts, step, ending = MAKE[h.k](h) live[#live + 1] = { h = h, parts = parts, step = step, ending = ending, len = BP.duration(h) }", "장판마다 파츠·갱신·종료 함수·수명 등록"),
         ('if ev.id == "eclipse" and typeof(ev.boss) == "Vector3" then eclipse(ev.boss) end', "일식: 화면 어두워짐 + 검은 해"),
         ('Instance.new("ColorCorrectionEffect")', "일식 ColorCorrectionEffect (Lighting)"),
-        ("corona.host:Destroy() task.wait(0.8) cc:Destroy() sun:Destroy()", "일식 3.4초 뒤 원래 밝기로 되돌리고 cc·sun·corona Destroy"),
+        ("local endEclipse = nil", "일식 원복 함수 보관 (판이 먼저 끝나면 바로 부른다)"),
+        ("local function restore() if endEclipse ~= restore then return end endEclipse = nil", "일식 복원은 한 번만 (중복 호출·재진입 방지)"),
+        ("corona.host:Destroy() Debris:AddItem(cc, 0.8) Debris:AddItem(sun, 0.8)", "일식 3.4초 뒤 원래 밝기로 되돌리고 cc·sun·corona Destroy"),
+        ("local function eclipse(bossPos) if endEclipse then endEclipse() end", "새 일식이 오면 이전 일식 화면을 먼저 원복"),
+        ("endEclipse = restore task.delay(3.4, restore)", "일식 시작 때 3.4초 뒤 복원 예약"),
         ("local function pull(dt) local r = myRoot() if not r or r.Anchored then return end", "끌어당김: 살아 있고 고정 안 된 내 캐릭터만"),
         ("if not mapRay(r.Position, dir * (stepLen + 1.6)) and not mapRay(r.Position - Vector3.new(0, 1.8, 0), dir * (stepLen + 1.6)) then r.CFrame += dir * stepLen end", "벽에 막히면 끌려가지 않음"),
         ('ray.FilterDescendantsInstances = { sf and sf:FindFirstChild("ModeEntities") or root(), player.Character or root(), root() }', "mapRay: 엔티티·플레이어·장판 파츠 제외 (맵만)"),
@@ -1660,6 +1664,185 @@ def check_boss_phase2():
     check(commf.index("stored = true") < commf.index("if first and not stored"), "CommunityService", "stored 는 시드 판단보다 먼저 정해짐")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 16. T15 10-5 최종 보스 시네마틱 (2b5f016 / 65bee84)
+#     FinalCine(공용 시간표) · FinalBoss(서버 진행·잠금·무적) · FinalCineFX(클라 카메라·연타)
+#     + 최종 광장 번호(pIdx - 1) · 일식 원복 · Cinematic hold
+# ────────────────────────────────────────────────────────────────────────────
+def check_final_cine():
+    fc_path = os.path.join(ROOT, "src/shared/FinalCine.luau")
+    fb_path = os.path.join(ROOT, "src/server/FinalBoss.luau")
+    fx_path = os.path.join(ROOT, "src/client/FinalCineFX.luau")
+    check(os.path.isfile(fc_path), "FinalCine", "새 모듈 존재: src/shared/FinalCine.luau")
+    check(os.path.isfile(fb_path), "FinalBoss", "새 모듈 존재: src/server/FinalBoss.luau")
+    check(os.path.isfile(fx_path), "FinalCineFX", "새 모듈 존재: src/client/FinalCineFX.luau")
+    fc = read(fc_path) if os.path.isfile(fc_path) else ""
+    fb = read(fb_path) if os.path.isfile(fb_path) else ""
+    fx = read(fx_path) if os.path.isfile(fx_path) else ""
+    fcf, fbf, fxf = _flat(fc), _flat(fb), _flat(fx)
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    modef = _flat(mode)
+    mp = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
+    mapf = _flat(mp)
+    em = read(os.path.join(ROOT, "src/server/EnemyModels.luau"))
+    emf = _flat(em)
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    fpsf = _flat(fps)
+    bp2 = read(os.path.join(ROOT, "src/client/BossPhase2FX.luau"))
+    bp2f = _flat(bp2)
+    cin = read(os.path.join(ROOT, "src/client/Cinematic.luau"))
+    cinf = _flat(cin)
+    sc = read(os.path.join(ROOT, "src/client/SoundController.luau"))
+
+    # ── FinalCine.luau — 서버·화면 공용 시간표 ──
+    for lit, label in [
+        ('TAG = "SF_FinalBoss",', "보스 연출 파츠 태그 SF_FinalBoss"),
+        ("BOSS_Z = -52,", "보스가 서는 자리 BOSS_Z -52m"),
+        ("INTRO_GAP = 36,", "변신은 플레이어 앞 36m"),
+        ("LAND_Z = 70,", "포효에 날아가 떨어지는 곳 LAND_Z 70m"),
+        ("INTRO = 3.4,", "변신 연출 3.4초"),
+        ("ROAR = 1.55,", "포효가 날려 보내는 순간 1.55초"),
+        ("FLY = 1.8,", "날아가는 시간 1.8초"),
+        ("LAND = 0.9,", "착지 뒤 연타까지 0.9초"),
+        ("NEED = 18,", "연타 목표 18회"),
+        ("TAP_GAP = 0.055,", "연타 최소 간격 0.055초"),
+        ("QTE_MAX = 25,", "연타 시간 제한 25초 (못 해도 끝난다)"),
+        ("FINISH = 2.0,", "처형 연쇄 폭발 2.0초"),
+        ("WIN = 5.0,", "격퇴 뒤 결과 화면까지 5.0초"),
+    ]:
+        check(lit in fcf, "FinalCine", label)
+    check(fcf.index("INTRO = 3.4") < fcf.index("ROAR = 1.55") < fcf.index("FLY = 1.8") < fcf.index("LAND = 0.9") < fcf.index("QTE_MAX = 25") < fcf.index("FINISH = 2.0") < fcf.index("WIN = 5.0"),
+          "FinalCine", "흐름 순서: intro → roar → fly → land → qte(최대 25초) → finish → win")
+
+    # ── FinalBoss.luau — 진행·잠금·무적 (서버) ──
+    for lit, label in [
+        ('local FC = require(Shared:WaitForChild("FinalCine"))', "화면과 같은 FinalCine 시간표 공유"),
+        ("local PREP = GameConfig.ATTRS.PrepUntil -- 사격·슬라이드 잠금 (출격 카운트다운과 같은 속성)", "잠금은 출격 카운트다운과 같은 PrepUntil 속성"),
+        ("local function clock() return Workspace:GetServerTimeNow() end", "서버 시계 기준 (화면과 같은 시계)"),
+        ("local function unlock(sess, c) if c.root and c.root.Parent then c.root.Anchored = false end c.root = nil sess.player:SetAttribute(PREP, 0) end", "해제: 뿌리 Anchored=false · c.root=nil · PrepUntil=0"),
+        ('ev.kind, ev.step, ev.at = "final", step, c.at FinalBoss.api.send(sess, ev)', "단계마다 ModeEvent kind 'final' (step·at) 전송"),
+        ("local function stage(sess, rec, z) rec.pos = spot(sess.arena, z, 0) rec.yaw = math.pi rec.gait = 0 FinalBoss.api.place(rec)", "stage: 보스를 아레나 안 정해진 자리에 세움"),
+        ('p:SetAttribute("Owner", sess.player.UserId) CollectionService:AddTag(p, FC.TAG)', "연출 파츠에 Owner·SF_FinalBoss 태그 (본인 보스만 화면에서 움직임)"),
+        ("rec.invulnUntil = os.clock() + FC.INTRO FinalBoss.api.invuln(sess.player, 6.5)", "변신 중 보스 무적 3.4초 · 플레이어 무적 6.5초"),
+        ("function FinalBoss.roar(sess, rec) rec.hp = 1 rec.invulnUntil = math.huge", "HP 1 포효: 보스 HP 1 고정 + 영구 무적 (총으로 안 끝난다)"),
+        ("FinalBoss.api.invuln(sess.player, 60)", "포효~처형 동안 플레이어 무적 60초"),
+        ("ev.from = root and root.Position or rec.pos", "날아가기 시작점 = 지금 내 위치"),
+        ("ev.to = spot(sess.arena, FC.LAND_Z, GameConfig.SPAWN_ROOT_Y)", "착지점 = 광장 끝 LAND_Z (아레나 안으로 clamp)"),
+        ('begin(sess, "roar", ev).to = ev.to', "roar 이벤트에 착지점 to 전달"),
+        ('''function FinalBoss.press(sess) local c = sess and sess.cine if not c or c.step ~= "qte" then return end if c.n < math.floor((clock() - c.at) / (FC.TAP_GAP * 0.9)) + 1 then c.n += 1 end end''', "연타 서버 한도: 경과 시간 / (TAP_GAP×0.9) + 1 을 넘는 요청은 무시 (매크로·스팸 방어)"),
+        ("function FinalBoss.stop(sess) local c = sess.cine if not c then return end sess.cine = nil unlock(sess, c)", "stop: cine=nil · unlock (중복 호출 안전)"),
+        ("if rec and rec.final then rec.invulnUntil = 0 end", "중단 시 보스 무적 해제 (HP 1 이면 다시 맞으면 포효부터)"),
+        ('if sess.state ~= "dead" then FinalBoss.api.invuln(sess.player, 2.5) end', "중단 시 (사망이 아니면) 2.5초 무적"),
+        ('FinalBoss.api.send(sess, { kind = "final", step = "stop" })', "stop 이벤트 → 화면 원복"),
+        ('''if c.step == "win" then if t >= FC.WIN then sess.cine = nil FinalBoss.api.clear(sess) end return true end''', "win: 5초 뒤 clearStoryStage (격퇴 보상·클리어)"),
+        ("local root = FinalBoss.api.root(sess.player) if root and not root.Anchored then root.Anchored = true c.root = root end", "연출 중 매 프레임 HumanoidRootPart 고정 (이동 잠금)"),
+        ("if (sess.player:GetAttribute(PREP) or 0) < clock() + 1 then sess.player:SetAttribute(PREP, clock() + 30) end", "연출 중 PrepUntil = 지금+30 유지 (사격·슬라이드 잠금)"),
+        ("if t >= FC.INTRO then sess.cine = nil unlock(sess, c) end", "intro 끝 → 잠금 해제 (전투 재개)"),
+        ("if t >= FC.ROAR and not c.moved then c.moved = true if root then root.CFrame = CFrame.new(c.to) end", "ROAR 순간 플레이어를 광장 끝으로 날려 보냄"),
+        ('''if t >= FC.ROAR + FC.FLY + FC.LAND then c.n = 0 begin(sess, "qte") end''', "비행·착지 뒤 qte 시작 (n=0)"),
+        ('''elseif c.step == "qte" then if c.n >= FC.NEED or t >= FC.QTE_MAX then begin(sess, "finish") end''', "qte: 18회 또는 25초에 finish"),
+        ('''elseif c.step == "finish" and t >= FC.FINISH then FinalBoss.api.kill(sess) unlock(sess, c) begin(sess, "win")''', "finish 끝 → kill(보상) · unlock · win"),
+    ]:
+        check(lit in fbf, "FinalBoss", label)
+    check(fbf.index("function FinalBoss.stop") < fbf.index("function FinalBoss.update") < fbf.index("return FinalBoss"),
+          "FinalBoss", "stop 정의 뒤 update 정의")
+
+    # ── ModeService — 연결·정리 경로 ──
+    for lit, label in [
+        ('local FinalBoss = require(script.Parent:WaitForChild("FinalBoss"))', "ModeService 가 FinalBoss 모듈 사용"),
+        ("FinalBoss.intro(sess, rec)", "페이즈 1 → 2 변신 때 FinalBoss.intro"),
+        ("if killed and rec.final then FinalBoss.roar(sess, rec)", "최종 보스 페이즈 2는 HP 0 이어도 총으로 끝나지 않고 FinalBoss.roar"),
+        ("FinalBoss.api.root = playerRoot FinalBoss.api.send = BossPhase2.api.send FinalBoss.api.place = ModeService.placeEntity FinalBoss.api.invuln = Combat.setInvulnerable FinalBoss.api.clear = ModeService.clearStoryStage", "FinalBoss.api 연결 (root·send·place·invuln·clear)"),
+        ('FinalBoss.api.kill = function(sess) local rec = sess.boss sess.boss = nil if rec and rec.alive then rec.alive = false grantKillRewards(sess, rec, { finalBonus = true }) end sess.pendingSpawns = {} clearSessionEntities(sess) -- 남은 부하도 함께 사라진다 pushState(sess) end', "api.kill: 최종 보너스 보상 1회 · 부하 정리 · sess.boss=nil"),
+        ('if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end -- 격퇴 뒤 결과 화면 전에 나가도 클리어', "격퇴 뒤 5초(win) 안에 나가도 클리어 처리"),
+        ("FinalBoss.stop(sess) clearSessionEntities(sess) endPrep(sess) sessions[player] = nil", "leave: FinalBoss.stop → 정리 (잠금 해제)"),
+        ("FinalBoss.stop(sess) clearSessionEntities(sess) sess.boss = nil", "endRun: FinalBoss.stop → 엔티티 정리"),
+        ("onPlayerDied = function(sess) if not sessionAlive(sess) then return end FinalBoss.stop(sess)", "onPlayerDied: FinalBoss.stop (사망 시 연출 중단·잠금 해제)"),
+        ("if FinalBoss.update(sess) then return end -- 최종 보스 연출 중에는 전투가 멈춘다 -- 엔티티 AI", "updateSession: FinalBoss.update 가 true 인 동안 전투·AI 정지"),
+        ('if opts.action == "finalTap" then return FinalBoss.press(sessions[player]) end', "EnterMode action 'finalTap' → FinalBoss.press (다른 enter 경로로 안 샘)"),
+        ('local final = sess.base == "story" and sess.stage == StoryData.STAGE_COUNT and StoryData.isFinalPlanet(sess.pIdx)', "spawnBoss 의 최종 보스 판정은 0부터 세는 sess.pIdx 그대로"),
+    ]:
+        check(lit in modef, "ModeService", label)
+    check(re.search(r"transformBoss\(rec\).{0,500}?FinalBoss\.intro\(sess, rec\)", modef, flags=re.S) is not None,
+          "ModeService", "변신(transformBoss) 직후 FinalBoss.intro 호출")
+
+    # ── FinalCineFX.luau — 카메라·보스 자세·연타 입력 (클라) ──
+    for lit, label in [
+        ('local Kit = require(script.Parent:WaitForChild("BossPhase2FX")).kit', "BossPhase2FX 그림 도구(kit) 재사용"),
+        ("local LOW = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled", "휴대폰은 효과 수를 줄인다 (LOW)"),
+        ("function STEP.intro(r, t)", "STEP.intro 변신"),
+        ("function STEP.roar(r, t)", "STEP.roar 포효·날아가기"),
+        ("function STEP.qte(r, t, dt)", "STEP.qte 연타"),
+        ("function STEP.finish(r, t)", "STEP.finish 연쇄 폭발"),
+        ('if ev.step == "stop" then return FX.clear() end', "stop 이벤트 → 즉시 원복"),
+        ('if ev.step == "win" then clearCracks() if r then megaBoom(r, 1.6) release(r) end Cinematic.play({ kick = "4부 완결", title = "오버로드 격퇴!", line = "", color = GOLD, duration = 3.4 }) Sfx.play("result") return end', "win: 대폭발 → 원복 → 4부 완결 배너"),
+        ('RunService:UnbindFromRenderStep("SF_FinalCine")', "release: RenderStep 해제 (매 프레임 갱신 누수 없음)"),
+        ("if r.orb then r.orb:Destroy() end if r.fire then r.fire:Destroy() end if r.key then r.key:Destroy() end if r.orbRing then r.orbRing.host:Destroy() end Cinematic.close() setHud(true)", "release: 구체·용암·조명·고리 파츠 Destroy + Cinematic.close + HUD 복구"),
+        ("cam.CameraType = Enum.CameraType.Custom", "release: 카메라를 플레이어에게 돌려준다"),
+        ('''local ok, err = pcall(STEP[r.step], r, math.max(0, Workspace:GetServerTimeNow() - r.at), dt) if not ok then warn("[FinalCineFX] " .. tostring(r.step) .. ": " .. tostring(err)) FX.clear() end''', "장면 오류가 나도 FX.clear 로 원복"),
+        ("if not hum or hum.Health <= 0 then return FX.clear() end", "화면 쪽에서도 쓰러지면 연출 원복"),
+        ('function FX.clear() clearCracks() local r = run if r then pcall(pose, r) release(r) end end', "FX.clear: 균열 정리 + 보스 자세 원래대로 + release"),
+        ("if ev.pos then -- 새 연출 (intro · roar). qte · finish 는 앞 장면의 보스와 카메라를 이어받는다 if r then release(r) end r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, shake = 0 } run = r setHud(false)", "새 연출(intro·roar)은 이전 연출을 먼저 release"),
+        ('RunService:BindToRenderStep("SF_FinalCine", Enum.RenderPriority.Camera.Value + 3, frame)', "카메라 우선순위+3 에서 매 프레임 갱신 (한 번만 bind)"),
+        ('''local function press() local r = run if not r or r.step ~= "qte" or not r.began or r.n >= FC.NEED then return end local now = os.clock() if now - (r.tapAt or 0) < FC.TAP_GAP then return end r.tapAt = now r.n += 1''', "연타 입력: qte 일 때만 · TAP_GAP 0.055초 간격 · NEED 이상은 무시 (클라)"),
+        ("inp.KeyCode == Enum.KeyCode.Space or inp.KeyCode == Enum.KeyCode.ButtonA or inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch", "연타 입력: Space·게임패드 A·마우스·터치"),
+        ('FireServer({ action = "finalTap" })', "연타를 서버로 전송 (서버가 시간 한도로 재검증)"),
+        ("qte.Visible = true", "연타 UI 표시"),
+        ('mash.Text = UserInputService.KeyboardEnabled and "스페이스 연타!" or "화면을 연타!"', "PC/터치 안내 문구 구분"),
+        ('count.Text = "0 / " .. FC.NEED', "연타 카운터 0 / 18"),
+        ('''if ev.step == "finish" then r.orbitT = Workspace:GetServerTimeNow() - r.at end r.step, r.at, r.began = ev.step, ev.at, false''', "qte·finish 는 앞 장면의 보스를 이어받고 began=false 로 시작"),
+        ("if not STEP[ev.step] then return end", "모르는 step 은 무시"),
+        ("local a, d = 0.55 + t * 0.3, 32 - math.min(8, t * 3)", "처형 카메라: 머리 둘레 회전하며 다가감"),
+        ("local h = 120 * u", "처형 빛기둥 높이 120u"),
+        ("task.delay(1, p.Destroy, p)", "빛기둥 1초 뒤 Destroy"),
+    ]:
+        check(lit in fxf, "FinalCineFX", label)
+    check(fxf.count('BindToRenderStep("SF_FinalCine"') == 1, "FinalCineFX", "RenderStep bind 는 한 곳뿐")
+    check(fxf.count(":Connect(") == 1 and "UserInputService.InputBegan:Connect" in fxf, "FinalCineFX", f"연결(:Connect)은 InputBegan 하나뿐 ({fxf.count(':Connect(')}) — 모듈 로드 때 1회")
+    sdefs = sc[sc.index("local DEFS = {"):sc.index("local MUSIC = {")] if "local DEFS = {" in sc and "local MUSIC = {" in sc else ""
+    used = ["explosion", "hit", "slide", "levelUp", "result"]
+    missing = [n for n in used if not re.search(r"\b" + n + r"\s*=", sdefs)]
+    check(not missing, "FinalCineFX", f"쓰는 소리 5종이 SoundController DEFS 에 있음 (없음: {missing})")
+
+    # ── MapBuilder — 최종 광장 번호(pIdx - 1) · 고리 인레이 ──
+    for lit, label in [
+        ("local final = StoryData.isFinalPlanet(pIdx - 1) -- StoryData 의 행성 번호는 0부터, ipairs 는 1부터", "ipairs 1부터 번호를 0부터 세는 isFinalPlanet 에 pIdx - 1 로 넘김"),
+        ("local FINAL_ARENA_HALF_X = 75 local FINAL_ARENA_HALF_Z = 105", "최종 광장 150×210m (halfX 75 · halfZ 105)"),
+        ("local w, d = halfX * 2 + 4, halfZ * 2 + 4", "최종 광장 바닥 154×214m (462×642 studs)"),
+        ('if spec.kind == "final" then buildFinalArena(root, spec.planet)', "kind 'final' 인 행성만 buildFinalArena"),
+        ("local n = 20 + i * 12 -- 짧은 막대를 이은 얇은 고리 (원판으로 깔면 바닥 전체가 형광색이 된다)", "인레이 고리는 짧은 막대를 이은 얇은 고리"),
+        ('rotBoxM(folder, "InlayRing" .. i,', "InlayRing 은 rotBoxM 막대 조각"),
+    ]:
+        check(lit in mapf, "MapBuilder", label)
+    check("isFinalPlanet(pIdx)" not in mapf, "MapBuilder", "옛 오프바이원 isFinalPlanet(pIdx) 제거")
+    check('cylYM(folder, "InlayRing"' not in mapf, "MapBuilder", "옛 원판 InlayRing 제거 (바닥 전체 덮개 없음)")
+
+    # ── BossPhase2FX — 일식 원복(참고 ①) · kit 공개 ──
+    for lit, label in [
+        ('if ev.id == "eclipse" and typeof(ev.boss) == "Vector3" then eclipse(ev.boss) end', "일식 이벤트 처리"),
+        ("local function restore() if endEclipse ~= restore then return end endEclipse = nil", "일식 복원 1회 보장"),
+        ("corona.host:Destroy() Debris:AddItem(cc, 0.8) Debris:AddItem(sun, 0.8)", "일식 cc·sun 은 Debris 0.8초 뒤 Destroy (yield 없음)"),
+        ("function FX.clear() for i = #live, 1, -1 do finish(i) end if endEclipse then endEclipse() end stop() end", "FX.clear 가 일식 화면도 바로 원복"),
+        ('FX.kit = { part = part, cylinder = cylinder, ball = ball, circle = circle, light = light, emitter = emitter, burst = burst, bolt = bolt, hex = hex }', "FX.kit 공개 (FinalCineFX 가 같은 그림 도구 사용)"),
+    ]:
+        check(lit in bp2f, "BossPhase2FX", label)
+
+    # ── Cinematic hold · EnemyModels 머리·턱 허브 · FPSController 분기 ──
+    check("if opts.hold then return end -- 부른 쪽이 Cinematic.close() 로 닫는다" in cinf, "Cinematic", "hold 옵션: 부른 쪽이 close() 로 닫는다")
+    for lit, label in [
+        ('local headHub = K.hub("HeadHub", { 0, 4.05 * k, 0.1 * k }) local jawHub = K.hub("JawHub", { 0, 4.2 * k, -0.4 * k })', "최종 보스 머리·턱 허브 (HeadHub·JawHub)"),
+        ("o.lead = o.lead or headHub", "머리 파츠는 HeadHub 에 용접"),
+        ('add("JawPlate", "box", { 1.2, 0.3, 0.7 }, { 0, 3.88, -1.0 }, shell, { lead = jawHub,', "JawPlate 는 JawHub 에 용접 (입 벌림)"),
+    ]:
+        check(lit in emf, "EnemyModels", label)
+    for lit, label in [
+        ('elseif ev.kind == "final" then -- 10-5 최종 보스 연출 require(script.Parent:WaitForChild("FinalCineFX")).play(ev, settingsShake)', "ModeEvent kind 'final' → FinalCineFX.play"),
+        ('elseif ev.kind == "closed" then require(script.Parent:WaitForChild("FinalCineFX")).clear()', "closed → FinalCineFX.clear"),
+        ('elseif ev.kind == "result" then require(script.Parent:WaitForChild("FinalCineFX")).clear()', "result → FinalCineFX.clear"),
+    ]:
+        check(lit in fpsf, "FPSController", label)
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -1685,6 +1868,7 @@ def main():
     check_quality_upgrade()
     check_hotfix()
     check_boss_phase2()
+    check_final_cine()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
