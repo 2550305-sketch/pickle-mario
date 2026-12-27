@@ -961,10 +961,10 @@ local function ensureCardScenes()
     if cardSceneRunning then return end
     cardSceneRunning = true
     task.spawn(function()
+        local deadline = os.clock() + 6 -- 그림을 기다리는 시간은 카드 전체를 합쳐 6초
         for _, def in ipairs(GAME_CARDS) do
             local art = cardViewports[def.id] and cardViewports[def.id].Parent:FindFirstChild("CardArt")
-            local waited = 0
-            while art and art.Image ~= "" and not art.IsLoaded and waited < 6 do waited += task.wait(0.25) end
+            while art and art.Image ~= "" and not art.IsLoaded and os.clock() < deadline do task.wait(0.25) end
             if not cardSceneBuilt[def.id] and not (art and art.IsLoaded) then
                 local vp = cardViewports[def.id]
                 if vp and vp.Parent then

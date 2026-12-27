@@ -82,6 +82,14 @@ local function currentZone(player)
     return player:GetAttribute(ATTRS.Zone)
 end
 
+-- 슬라이드가 left 초 뒤에 끝난다고 보고 재사용 시각을 정한다 (전투·연습 0.5초 · 안전 구역 제한 없음)
+local function setSlideReady(player, st, left)
+    local cd = GameConfig.isSafeZone(player:GetAttribute(ATTRS.Zone) or "Lobby") and GameConfig.SLIDE.SAFE_COOLDOWN or GameConfig.SLIDE.COOLDOWN
+    st.slideReadyAt = os.clock() + left + cd
+    player:SetAttribute(ATTRS.SlideCooldown, cd)
+    player:SetAttribute(ATTRS.SlideReady, Workspace:GetServerTimeNow() + left + cd)
+end
+
 -- 타격·폭발·궤적 연출 지시 (사수 클라이언트에만)
 local function vfx(player, payload)
     evVfx:FireClient(player, payload)
@@ -433,6 +441,7 @@ local function onCharacterAdded(player, character)
                 -- 슬라이드는 점프와 함께 끝난다 (공중에서는 공중 자세)
                 currentSt.slideActive = false
                 currentSt.slideUntil = 0
+                setSlideReady(player, currentSt, 0)
                 player:SetAttribute(ATTRS.Sliding, false)
                 applySpeed(player)
                 vfx(player, { kind = "slidejump", pos = root2 and root2.Position or Vector3.zero, color = Color3.fromRGB(120, 235, 255) })
@@ -1161,7 +1170,8 @@ local function launchHomingMissile(sender, _st, def, zone, origin, dir)
         local old = table.remove(homingMissiles, 1)
         if old and old.part then old.part:Destroy() end
     end
-    local startPos = origin + dir * 1.2
+    -- 눈이 아니라 오른쪽 아래의 총구에서 나온다 (유도탄이라 조준에는 영향 없음)
+    local startPos = origin + (CFrame.lookAt(Vector3.zero, dir) * Vector3.new(0.7, -0.55, -2.2))
     local part = Instance.new("Part")
     part.Name = "SF_HomingMissile"
     part.Anchored = true
@@ -1481,8 +1491,7 @@ local function onSlideRequest(player)
     if st.slideActive and st.slideUntil > now then
         endSlide(player, st)
         st.slideCancelUntil = now + S_CFG.CANCEL_BOOST_TIME
-        st.slideReadyAt = math.min(st.slideReadyAt, now + S_CFG.CANCEL_COOLDOWN)
-        player:SetAttribute(ATTRS.SlideReady, Workspace:GetServerTimeNow() + (st.slideReadyAt - now))
+        setSlideReady(player, st, 0)
         applySpeed(player)
         task.delay(S_CFG.CANCEL_BOOST_TIME, function()
             if states[player] == st then applySpeed(player) end
@@ -1493,13 +1502,11 @@ local function onSlideRequest(player)
     if now < st.slideReadyAt then return end
     st.slideStartAt = now
     st.slideUntil = now + S_CFG.DURATION
-    st.slideReadyAt = now + S_CFG.COOLDOWN
+    setSlideReady(player, st, S_CFG.DURATION)
     st.slideActive = true
     st.slideJumped = false
     st.slideCancelUntil = 0
     player:SetAttribute(ATTRS.Sliding, true)
-    player:SetAttribute(ATTRS.SlideCooldown, S_CFG.COOLDOWN)
-    player:SetAttribute(ATTRS.SlideReady, Workspace:GetServerTimeNow() + S_CFG.COOLDOWN)
     applySpeed(player)
     task.delay(S_CFG.DURATION, function()
         if states[player] ~= st then return end

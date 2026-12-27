@@ -737,6 +737,7 @@ function EnemyModels.finalForm(rec, make)
     local lava, deep, cyan, red = 0xff4a1e, 0xff2038, 0x7df6ff, 0xff3344
     rec.headT = 1
     rec.head.Transparency = 1
+    rec.head.CastShadow = false
     local function add(name, shape, size, pos, color, o)
         local z = {}
         for i, v in ipairs(size) do z[i] = v * k end

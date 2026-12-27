@@ -513,6 +513,7 @@ local VM = {
     kickSide = 0,
     bobT = 0,
     adsT = 0,
+    shown = false, -- 지금 1인칭 총이 화면에 보이는지
     flashUntil = 0,
     flashScale = 1,
     nextShotAt = 0,
@@ -533,6 +534,7 @@ local camState = {
     prevLook = nil, wasAirborne = false, lastVelY = 0,
     crossGap = 7,
     baseFov = GameConfig.CAMERA.BASE_FOV,
+    dragPitch = 0, dragYaw = 0, -- 터치 버튼을 누른 채 끌어서 돌린 시점 (한 프레임에 한 번 쓰고 비운다)
     appliedPitch = 0, appliedYaw = 0, -- 이미 카메라에 더해 둔 반동 (다음 프레임에 차이만 더한다)
 }
 local settingsShake = 1
@@ -713,10 +715,12 @@ local function onRender(dt)
     local zoomDist = (cameraNow.CFrame.Position - headPos).Magnitude
     local firstPerson = zoomDist <= GameConfig.CAMERA.FIRST_PERSON_DIST
     local targetTr = firstPerson and 1 or 0
-    for i = 1, #localParts do
+    for i = #localParts, 1, -1 do
         local p = localParts[i]
-        if p:IsA("BasePart") then
+        if p.Parent then
             p.LocalTransparencyModifier = targetTr
+        else
+            table.remove(localParts, i) -- 갈아입어 사라진 의상
         end
     end
 
@@ -780,6 +784,11 @@ local function onRender(dt)
         local wantPitch, wantYaw = camState.recoilPitch + punchK * 0.028, camState.recoilYaw
         local dPitch, dYaw = wantPitch - camState.appliedPitch, wantYaw - camState.appliedYaw
         camState.appliedPitch, camState.appliedYaw = wantPitch, wantYaw
+        -- 발사 · 조준 버튼을 누른 채 끄는 만큼 시점도 돌린다 (버튼 위 터치는 기본 카메라가 받지 못한다)
+        local lookPitch = math.asin(math.clamp(cameraNow.CFrame.LookVector.Y, -1, 1))
+        dPitch += math.clamp(lookPitch + camState.dragPitch, -1.35, 1.35) - math.clamp(lookPitch, -1.35, 1.35)
+        dYaw += camState.dragYaw
+        camState.dragPitch, camState.dragYaw = 0, 0
         local cf = cameraNow.CFrame
         cameraNow.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, dYaw, 0) * cf.Rotation
             * CFrame.new((math.random() - 0.5) * punchK * 0.05, camDip + (math.random() - 0.5) * punchK * 0.04, -punchK * 0.18)
@@ -792,10 +801,12 @@ local function onRender(dt)
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
     if not alive or not firstPerson or pendingDead or safeZoneNow then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
+        vm.shown = false
         VFX.updateFlameJet(false, nil, nil, nil, dt)
         return
     end
 
+    vm.shown = true
     -- ── 뷰모델: 스프링 스웨이 · 걷기 밥빙 · ADS · 달리기 기울기 · 스왑 스프링 · 반동 ─────────
     vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8))
     vm.kickSide = vm.kickSide * math.max(0, 1 - dt * 12)
@@ -996,7 +1007,7 @@ local function buildDrawer()
     local order = 1
     for _, id in ipairs(Weapons.Order) do
         local def = Weapons.ById[id]
-        if def then
+        if def and (isAdmin or not def.adminOnly) then -- 어드민 전용 무기는 다른 사람에게 줄 자체를 만들지 않는다
             local ok, lockText = canUseClient(def)
             local priceText = (def.price and def.price > 0) and ("  " .. tostring(def.price) .. "₵") or ""
             local text = string.format("%s · %s%s%s", def.name, def.tag, priceText, ok and "" or ("  [잠금: " .. tostring(lockText) .. "]"))
@@ -1583,27 +1594,34 @@ weaponBtn.Activated:Connect(toggleDrawer)
 
 -- 터치 버튼 (FPS 전용 5개 — 이동/점프 UI 없음 · 로블록스 기본 조이스틱/점프/핀치 줌 그대로)
 if touchMode then
-    local fb = touchButtons.fire
-    fb.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-            pressFire()
-        end
+    -- 발사 · 조준(ADS): 누르고 있는 동안 유지하고, 그대로 끌면 시점도 돌아간다.
+    --   손가락이 버튼 밖으로 나가도 떼기 전까지는 끊기지 않게 같은 터치(InputObject)를 끝까지 따라간다.
+    local held = {} -- [InputObject] = { release = fn, last = Vector3 }
+    local function hold(button, press, release)
+        button.InputBegan:Connect(function(inp)
+            if held[inp] or inp.UserInputState ~= Enum.UserInputState.Begin then return end
+            if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+                held[inp] = { release = release, last = inp.Position }
+                press()
+            end
+        end)
+    end
+    hold(touchButtons.fire, pressFire, releaseFire)
+    hold(touchButtons.ads, function() aiming = true end, function() aiming = false end)
+    UserInputService.InputChanged:Connect(function(inp)
+        local h = held[inp]
+        if not h then return end
+        local d = inp.Position - h.last
+        h.last = inp.Position
+        local k = 0.0075 * (1 - 0.45 * VM.adsT) -- rad/px, 조준 중에는 천천히
+        camState.dragYaw -= d.X * k
+        camState.dragPitch -= d.Y * k * 0.75
     end)
-    fb.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-            releaseFire()
-        end
-    end)
-    -- 조준(ADS): 누르고 있는 동안 확대
-    local ab = touchButtons.ads
-    ab.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-            aiming = true
-        end
-    end)
-    ab.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-            aiming = false
+    UserInputService.InputEnded:Connect(function(inp)
+        local h = held[inp]
+        if h then
+            held[inp] = nil
+            h.release()
         end
     end)
     touchButtons.slide.Activated:Connect(requestSlide)
@@ -2028,6 +2046,15 @@ remotes[Remotes.VFX].OnClientEvent:Connect(function(ev)
     elseif ev.kind == "revive" then
         camState.punch = 0.8
         camState.fovKick = 6
+    elseif ev.kind == "tracer" then
+        -- 판정은 서버가 눈 위치에서 하고, 보이는 궤적만 총구(3인칭은 오른손)에서 시작한다
+        local mz = VM.muzzles[#VM.muzzles]
+        local hand = localCharacter and (localCharacter:FindFirstChild("RightHand") or localCharacter:FindFirstChild("Right Arm"))
+        if VM.shown and mz and mz.part.Parent then
+            ev.from = mz.part.Position
+        elseif hand then
+            ev.from = hand.Position
+        end
     end
     VFX.handle(ev)
     if ev.kind == "explosion" then
@@ -2214,17 +2241,13 @@ do
     free.Modal = true
     free.Visible = false
     free.Parent = holder
-    local ui, root
+    local ui = player.PlayerGui:WaitForChild("SpaceFPS_UI")
+    local root = ui:WaitForChild("Root")
+    local windows = { drawer, revivePanel, resultPanel, root:WaitForChild("Panel"), root:WaitForChild("TutorialCard"), ui:WaitForChild("GameSelect") }
     RunService.Heartbeat:Connect(function()
-        ui = ui and ui.Parent and ui or player.PlayerGui:FindFirstChild("SpaceFPS_UI")
-        root = ui and ui:FindFirstChild("Root")
-        local open = drawer.Visible or revivePanel.Visible or resultPanel.Visible
-        for _, name in ipairs({ "Panel", "TutorialCard" }) do
-            local w = root and root:FindFirstChild(name)
-            open = open or (w ~= nil and w.Visible)
-        end
-        local gs = ui and ui:FindFirstChild("GameSelect")
-        free.Visible = open or (gs ~= nil and gs.Visible)
+        local open = false
+        for i = 1, #windows do open = open or windows[i].Visible end
+        free.Visible = open
     end)
 end
 

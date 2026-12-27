@@ -419,7 +419,7 @@ local function mainHall()
     neonSign("SignTraining", "TRAINING", CYAN, frameAt(14.25, 6.6, 2, -90), 5.8)
     neonSign("SignSpaceFPS", "SPACE FPS", CYAN, frameAt(0, 6.6, 16.2, 180), 9.6, { bright = 2.4, range = 30 })
     local credit = at(frameAt(0, 3.75, 16.3, 180), "Credit", 0, 0, 0, 8.4, 0.8, 0.12, hex(0x080c14), M.SmoothPlastic)
-    text(surface(credit, 1.4), "Label", "Coded by Pickle AI · Directed by Wosongimbutumugu · Made in Korea", Color3.fromRGB(214, 232, 246), { 0.03, 0.2 }, { 0.94, 0.6 })
+    text(surface(credit, 1.4), "Label", "Coded by Pickle AI · Directed by si9maz · Made by Claude · Made in Korea", Color3.fromRGB(214, 232, 246), { 0.03, 0.2 }, { 0.94, 0.6 })
     -- 바닥: 노란 테두리 · 육각 인레이 · 위험 표시 띠 · 유도선
     for _, z in ipairs({ -12.3, 16.3 }) do neon("FloorBorder", 0, 0.012, z, 28.6, 0.03, 0.12, hex(0xffcf5c), 0.25) end
     for _, x in ipairs({ -14.3, 14.3 }) do neon("FloorBorder", x, 0.012, 2, 0.12, 0.03, 28.6, hex(0xffcf5c), 0.25) end

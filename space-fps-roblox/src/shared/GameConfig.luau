@@ -139,8 +139,8 @@ GameConfig.CAMERA = {
 
 GameConfig.SLIDE = {
     DURATION = 0.55,            -- 슬라이드 지속 시간(초) — 시작 버스트 + 감쇠 곡선
-    COOLDOWN = 1.8,             -- 재사용 대기(초)
-    CANCEL_COOLDOWN = 1.0,      -- 슬라이드 캔슬(재입력으로 끊기) 뒤 재사용 대기(초)
+    COOLDOWN = 0.5,             -- 슬라이드가 끝난 뒤(캔슬·점프 포함) 재사용 대기(초)
+    SAFE_COOLDOWN = 0,          -- 안전 구역(대기실·커뮤니티)에서는 제한 없음
     SPEED_MULT = 1.85,          -- (기존) 평균 배율 — 곡선의 기준값
     START_MULT = 2.75,          -- 시작 순간 버스트 배율 (확 나가는 느낌)
     END_MULT = 1.25,            -- 끝날 때 배율 (부드러운 감속)
