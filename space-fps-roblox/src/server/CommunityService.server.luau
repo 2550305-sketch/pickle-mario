@@ -120,20 +120,33 @@ local function jsonEncode(tbl)
     return nil
 end
 
--- ── 시작 시 커뮤니티 데이터(공지·게시글) 불러오기 ────────────────────────────────────────
+-- ── 커뮤니티 데이터(공지·게시글) 불러오기 · 저장 ────────────────────────────────────────
+local BOARD_KEY = "boards_v1"
+local function decodeBoards(raw)
+    local data = jsonDecode(raw)
+    if type(data) ~= "table" then return nil end
+    data.announcements = type(data.announcements) == "table" and data.announcements or {}
+    data.posts = type(data.posts) == "table" and data.posts or {}
+    data.nextPostId = tonumber(data.nextPostId) or (#data.posts + 1)
+    data.nextAnnId = tonumber(data.nextAnnId) or (#data.announcements + 1)
+    return data
+end
+local function adoptBoards(data)
+    state.announcements, state.posts = data.announcements, data.posts
+    state.nextPostId, state.nextAnnId = data.nextPostId, data.nextAnnId
+end
+
 local function loadCommunityStore()
-    if communityStoreOk then
-        local ok, raw = pcall(function() return communityStore:GetAsync("boards_v1") end)
-        if ok and raw then
-            local data = jsonDecode(raw)
-            if type(data) == "table" then
-                state.announcements = type(data.announcements) == "table" and data.announcements or {}
-                state.posts = type(data.posts) == "table" and data.posts or {}
-                state.nextPostId = tonumber(data.nextPostId) or (#state.posts + 1)
-                state.nextAnnId = tonumber(data.nextAnnId) or (#state.announcements + 1)
-            end
+    if communityStore then
+        local ok, raw = pcall(function() return communityStore:GetAsync(BOARD_KEY) end)
+        if ok and raw ~= nil then
+            local data = decodeBoards(raw)
+            communityStoreOk = data ~= nil -- 읽을 수 없는 내용이면 덮어쓰지 않는다
+            if data then adoptBoards(data) end
+        elseif ok then
+            communityStoreOk = true -- 아직 아무도 쓰지 않은 빈 저장소: 정상
         else
-            if not ok then notice("[CommunityService] 커뮤니티 DataStore 읽기 실패 — 메모리 폴백 사용: " .. tostring(raw)) end
+            if communityStoreOk then notice("[CommunityService] 커뮤니티 DataStore 읽기 실패 — 메모리 폴백 사용: " .. tostring(raw)) end
             communityStoreOk = false
         end
     end
@@ -145,21 +158,38 @@ local function loadCommunityStore()
                 text = "[v7.52 패치노트] 로블록스 퀄리티 업그레이드 — 조명·후처리, 타격감 VFX, 특수 무기 5종(도탄·유도·산성·화염·아크), 슬라이드/슬라이드 점프, 7종 입체 아레나 + 10-5 150×210 최종 광장, PLAY 게임 선택 · 매칭, 커뮤니티 & 명예의 전당 룸 오픈!",
             },
         }
-        state.nextAnnId = 2
+        state.nextAnnId = math.max(state.nextAnnId, 2)
     end
 end
 
-local function saveCommunityStore()
-    if not communityStoreOk then return end
-    local payload = jsonEncode({
-        announcements = state.announcements, posts = state.posts,
-        nextPostId = state.nextPostId, nextAnnId = state.nextAnnId,
-    })
-    if not payload then return end
-    local ok, err = pcall(function() communityStore:SetAsync("boards_v1", payload) end)
-    if not ok then notice("[CommunityService] 커뮤니티 저장 실패: " .. tostring(err)) end
+-- 게시판을 고친다. 저장소의 최신 내용 위에 change 를 적용하므로 다른 서버에서 쓴 글을 지우지 않는다.
+local function changeBoards(change)
+    if communityStoreOk then
+        local ok, raw = pcall(function()
+            return communityStore:UpdateAsync(BOARD_KEY, function(old)
+                local data
+                if old == nil then
+                    data = {
+                        announcements = table.clone(state.announcements), posts = table.clone(state.posts),
+                        nextPostId = state.nextPostId, nextAnnId = state.nextAnnId,
+                    }
+                else
+                    data = decodeBoards(old)
+                end
+                if not data then return nil end
+                change(data)
+                return jsonEncode(data)
+            end)
+        end)
+        local data = ok and decodeBoards(raw)
+        if data then
+            adoptBoards(data)
+            return
+        end
+        notice("[CommunityService] 커뮤니티 저장 실패: " .. tostring(raw))
+    end
+    change(state)
 end
-
 -- ── Roblox 필수 안전 규정: 모든 유저 텍스트는 TextService:FilterStringAsync (pcall 가드) ──
 --    (서버에서 필터링한 결과만 저장·표시한다. 실패하면 게시를 거부한다)
 local function filterText(text, fromUserId)
@@ -194,11 +224,16 @@ end
 local lastPostAt = {} -- [userId] = os.clock()
 local lastAnnounceAt = {}
 
+local nameCache = {} -- 접속하지 않은 사람의 이름 (방송할 때마다 다시 묻지 않는다)
 local function displayNameOf(userId)
     local p = Players:GetPlayerByUserId(tonumber(userId) or 0)
     if p then return p.DisplayName .. " (@" .. p.Name .. ")" end
+    if nameCache[userId] then return nameCache[userId] end
     local ok, name = pcall(function() return Players:GetNameFromUserIdAsync(tonumber(userId) or 0) end)
-    if ok and name then return "@" .. name end
+    if ok and name then
+        nameCache[userId] = "@" .. name
+        return nameCache[userId]
+    end
     return "User#" .. tostring(userId)
 end
 
@@ -317,8 +352,8 @@ local function scoresOf(player)
     local st = profile.stats or {}
     return {
         Level = math.floor(tonumber(profile.level) or 1),
-        TotalKills = math.floor(tonumber(st.kills) or 0) + math.floor(tonumber(st.bossKills) or 0),
-        BattleWins = math.floor(tonumber(st.battleWins) or tonumber(st.wins) or 0),
+        TotalKills = math.floor(tonumber(st.kills) or 0), -- 보스 처치도 이미 들어 있다
+        BattleWins = math.floor(tonumber(st.duelWins) or 0),
         BestWave = math.floor(tonumber(st.bestSurvWave) or 0),
         StoryClears = math.floor(tonumber(st.storyCleared) or 0),
         Coins = math.floor(tonumber(profile.coins) or 0),
@@ -326,10 +361,13 @@ local function scoresOf(player)
 end
 Community.scoresOf = scoresOf
 
+local lastSubmitted = {} -- [key .. uid] = 이 서버가 마지막으로 저장한 값 (그대로면 다시 쓰지 않는다)
 function Community.submitPlayer(player)
     local sc = scoresOf(player)
     if not sc then return false end
     memServerScores[player] = sc
+    local Data = Kernel.get("Data")
+    local trusted = Data.canSave(player) -- 프로필을 읽지 못해 기본값으로 시작한 사람은 순위 저장소에 쓰지 않는다
     for _, d in ipairs(LB_KEYS) do
         local key = d.key
         local val = sc[key] or 0
@@ -342,10 +380,21 @@ function Community.submitPlayer(player)
             memLb[key][uid] = math.max(prev or 0, val)
         end
         local store = lbStores[key]
-        if store then
+        local mine = memLb[key][uid]
+        if store and trusted and lastSubmitted[key .. uid] ~= mine then
             local ok, err = pcall(function()
-                store:SetAsync(uid, math.floor(memLb[key][uid]))
+                if key == "Coins" then
+                    store:SetAsync(uid, mine)
+                else
+                    local best = mine -- 저장된 최고 기록보다 낮은 값으로는 덮어쓰지 않는다
+                    store:UpdateAsync(uid, function(old)
+                        best = math.max(tonumber(old) or 0, mine)
+                        return best
+                    end)
+                    memLb[key][uid] = best
+                end
             end)
+            if ok then lastSubmitted[key .. uid] = memLb[key][uid] end
             if not ok then
                 -- 한 번 실패해도 조용히 계속 (폴백 유지) — warn 은 과도하지 않게 한 번만
                 if not Community._warnedLb then
@@ -423,13 +472,14 @@ function Community.addPost(player, rawText)
     local okF, filtered = filterText(text, player.UserId)
     if not okF then return false, "filter_failed" end
     lastPostAt[player.UserId] = now
-    state.nextPostId += 1
-    state.posts[#state.posts + 1] = {
-        id = state.nextPostId, by = player.DisplayName, userId = player.UserId,
-        text = filtered, time = os.time(),
-    }
-    while #state.posts > MAX_POSTS do table.remove(state.posts, 1) end
-    saveCommunityStore()
+    changeBoards(function(b)
+        b.nextPostId += 1
+        b.posts[#b.posts + 1] = {
+            id = b.nextPostId, by = player.DisplayName, userId = player.UserId,
+            text = filtered, time = os.time(),
+        }
+        while #b.posts > MAX_POSTS do table.remove(b.posts, 1) end
+    end)
     broadcast()
     return true, "posted"
 end
@@ -443,24 +493,30 @@ function Community.addAnnouncement(player, rawText)
     local okF, filtered = filterText(text, player.UserId)
     if not okF then return false, "filter_failed" end
     lastAnnounceAt[player.UserId] = now
-    state.nextAnnId += 1
-    state.announcements[#state.announcements + 1] = {
-        id = state.nextAnnId, by = player.DisplayName .. " (운영자)", userId = player.UserId,
-        admin = true, text = filtered, time = os.time(),
-    }
-    while #state.announcements > MAX_ANNOUNCEMENTS do table.remove(state.announcements, 1) end
-    saveCommunityStore()
+    changeBoards(function(b)
+        b.nextAnnId += 1
+        b.announcements[#b.announcements + 1] = {
+            id = b.nextAnnId, by = player.DisplayName .. " (운영자)", userId = player.UserId,
+            admin = true, text = filtered, time = os.time(),
+        }
+        while #b.announcements > MAX_ANNOUNCEMENTS do table.remove(b.announcements, 1) end
+    end)
     broadcast()
     return true, "announced"
 end
 
+local function removeById(list, id)
+    for i = #list, 1, -1 do
+        if list[i].id == id then table.remove(list, i) end
+    end
+end
+
 function Community.deletePost(player, id)
     id = tonumber(id)
-    for i, post in ipairs(state.posts) do
+    for _, post in ipairs(state.posts) do
         if post.id == id then
             if not (isAdminPlayer(player) or post.userId == player.UserId) then return false, "not_owner" end
-            table.remove(state.posts, i)
-            saveCommunityStore()
+            changeBoards(function(b) removeById(b.posts, id) end)
             broadcast()
             return true, "deleted"
         end
@@ -471,10 +527,9 @@ end
 function Community.deleteAnnouncement(player, id)
     if not isAdminPlayer(player) then return false, "admin_only" end
     id = tonumber(id)
-    for i, ann in ipairs(state.announcements) do
+    for _, ann in ipairs(state.announcements) do
         if ann.id == id then
-            table.remove(state.announcements, i)
-            saveCommunityStore()
+            changeBoards(function(b) removeById(b.announcements, id) end)
             broadcast()
             return true, "deleted"
         end
@@ -491,6 +546,9 @@ local REASON_TEXT = {
 }
 local OK_TEXT = { posted = "게시판에 등록했습니다 (Roblox 안전 필터 통과)", announced = "공지를 등록했습니다", deleted = "삭제했습니다" }
 
+local REFRESH_COOLDOWN = 15 -- 새로고침 연타가 저장소 요청 한도를 다 쓰지 않게 (초)
+local lastRefreshAt = -REFRESH_COOLDOWN -- 서버 전체 공용
+
 evCommunity.OnServerEvent:Connect(function(player, payload)
     if type(payload) ~= "table" then return end
     local action = payload.action
@@ -504,7 +562,8 @@ evCommunity.OnServerEvent:Connect(function(player, payload)
     elseif action == "delete_announce" then
         ok, code = Community.deleteAnnouncement(player, payload.id)
     elseif action == "refresh" then
-        local okR = pcall(function()
+        local okR = os.clock() - lastRefreshAt < REFRESH_COOLDOWN or pcall(function() -- 방금 갱신했으면 그 내용을 그대로 보낸다
+            lastRefreshAt = os.clock()
             if player.Parent then Community.submitPlayer(player) end
             Community.refreshLeaderboards()
             broadcast()
@@ -578,6 +637,7 @@ task.spawn(function()
     while true do
         task.wait(REFRESH_INTERVAL)
         local ok, err = pcall(function()
+            loadCommunityStore() -- 다른 서버에서 올린 글·공지도 보이게
             Community.refreshLeaderboards()
             broadcast()
         end)
