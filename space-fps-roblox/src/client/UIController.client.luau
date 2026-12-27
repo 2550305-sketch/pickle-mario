@@ -39,6 +39,7 @@ local Badges = require(Shared:WaitForChild("Badges"))
 local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UIImages = require(Shared:WaitForChild("UIImages"))
 local remotes = Remotes.client()
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -933,21 +934,38 @@ local cardViewports = {}       -- [modeId] = ViewportFrame
 local cardSceneBuilt = {}      -- [modeId] = true — 3D 씬 생성 완료
 local cardSceneRunning = false -- 지연 생성 루프 실행 중
 
+local function colorOf(h) return Color3.fromRGB(bit32.extract(h, 16, 8), bit32.extract(h, 8, 8), bit32.extract(h, 0, 8)) end
 local function refreshOptionCard()
-    if not gsOptionRefs then return end
-    local mapDef = Modes.mapById(modeSel.mapId)
-    local diffDef = Modes.DIFFS[modeSel.diff] or Modes.DIFFS.normal
-    gsOptionRefs.map.Text = "맵: " .. tostring(mapDef and mapDef.name or modeSel.mapId)
-    gsOptionRefs.diff.Text = "난이도: " .. tostring(diffDef.label or modeSel.diff) .. "  (탭해서 변경)"
+    local refs = gsOptionRefs
+    if not refs then return end
+    for _, mp in ipairs(Modes.MAPS) do
+        local on = mp.id == modeSel.mapId
+        refs.thumbs[mp.id].Color = on and GOLD or Color3.fromRGB(70, 96, 124)
+        refs.thumbs[mp.id].Thickness = on and 3 or 1
+        if on then
+            refs.map.Text = mp.name
+            refs.hint.Text = mp.hint
+            refs.preview.Image = UIImages.MAPS[mp.id] or ""
+            refs.preview.BackgroundColor3 = colorOf(mp.pal.wall)
+        end
+    end
+    for id, b in pairs(refs.diffs) do
+        local on = id == modeSel.diff
+        b.TextColor3 = on and GOLD or Color3.fromRGB(190, 208, 224)
+        local line = b:FindFirstChildOfClass("UIStroke")
+        if line then line.Color, line.Thickness, line.Transparency = on and GOLD or Color3.fromRGB(70, 96, 124), on and 2.5 or 1, 0 end
+    end
 end
-
 -- ViewportFrame 3D 씬 지연 생성 — 처음 '게임 선택'을 열 때 카드당 1장씩 task.wait() 로 나눠 만든다
 local function ensureCardScenes()
     if cardSceneRunning then return end
     cardSceneRunning = true
     task.spawn(function()
         for _, def in ipairs(GAME_CARDS) do
-            if not cardSceneBuilt[def.id] then
+            local art = cardViewports[def.id] and cardViewports[def.id].Parent:FindFirstChild("CardArt")
+            local waited = 0
+            while art and art.Image ~= "" and not art.IsLoaded and waited < 6 do waited += task.wait(0.25) end
+            if not cardSceneBuilt[def.id] and not (art and art.IsLoaded) then
                 local vp = cardViewports[def.id]
                 if vp and vp.Parent then
                     local okScene = pcall(function() buildCardScene(vp, def) end)
@@ -991,6 +1009,16 @@ local function buildModeCard(def)
     vp.ZIndex = 44
     vp.Parent = card
     cardViewports[def.id] = vp
+    -- 모드 일러스트 (3D 장면 위에 얹는다 — 그림을 못 불러오면 3D 장면이 보인다)
+    local art = Instance.new("ImageLabel")
+    art.Name = "CardArt"
+    art.Size = UDim2.fromScale(1, 1)
+    art.BackgroundTransparency = 1
+    art.ScaleType = Enum.ScaleType.Crop
+    art.Image = UIImages.MODES[def.id] or ""
+    art.ZIndex = 44
+    art.Parent = card
+    corner(art, 12)
 
     -- 하단 그라데이션 + 굵은 흰색 모드 이름 + 플레이 인원
     local bottom = Instance.new("Frame")
@@ -1008,7 +1036,7 @@ local function buildModeCard(def)
     -- 위쪽 어두운 띠: 설명 글자가 3D 캐릭터 얼굴과 겹쳐도 읽히게 한다
     local topShade = Instance.new("Frame")
     topShade.Name = "CardTop"
-    topShade.Size = UDim2.new(1, 0, 0, 64)
+    topShade.Size = UDim2.new(1, 0, 0, 84)
     topShade.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
     topShade.BorderSizePixel = 0
     topShade.ZIndex = 45
@@ -1031,7 +1059,7 @@ local function buildModeCard(def)
 
     local queueLabel = makeLabel(card, "CardQueue", "", {
         size = def.large and 15 or 14, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(110, 20),
-        pos = UDim2.new(1, -122, 1, def.large and -36 or -32), color = Color3.fromRGB(255, 200, 90), zindex = 46,
+        pos = UDim2.new(1, -122, 1, -92), color = Color3.fromRGB(255, 200, 90), zindex = 46,
     })
     queueLabel.TextXAlignment = Enum.TextXAlignment.Right
     queueLabel.Visible = false
@@ -1054,8 +1082,8 @@ local function buildModeCard(def)
     })
 
     local descLabel = makeLabel(card, "CardDesc", def.desc or "", {
-        size = def.large and 13 or 12, font = Enum.Font.GothamBold, sz = UDim2.new(1, -20, 0, 18), pos = UDim2.fromOffset(12, def.large and 42 or 40),
-        color = Color3.fromRGB(196, 220, 240), zindex = 46,
+        size = def.large and 13 or 12, font = Enum.Font.GothamBold, sz = UDim2.new(1, -20, 0, 34), pos = UDim2.fromOffset(12, 40),
+        color = Color3.fromRGB(214, 232, 246), zindex = 46, wrap = true, yAlign = Enum.TextYAlignment.Top,
     })
     descLabel.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -1090,72 +1118,79 @@ renderGameSelect = function()
         gsBuilt = true
         table.clear(cardCountLabels)
         table.clear(cardQueueLabels)
-        -- 같은 폭의 3열 × 3행 (364×173 · 간격 14px) — 왼쪽 열이 핵심 모드 3장
-        local bigX, bigW, bigH, gap = 0, 364, 173, 14
-        local bigY = 0
-        -- 오른쪽 보조 카드 2열 × 3행
-        local smallX, smallW = bigW + gap, bigW
-        local smallIndex = 0
-        for _, def in ipairs(GAME_CARDS) do
+        -- 세로 일러스트(3:4)에 맞춘 카드 4열 × 2행 + 오른쪽 맵 · 난이도 칸
+        local cw, ch, gap = 200, 266, 14
+        for i, def in ipairs(GAME_CARDS) do
             local card = buildModeCard(def)
-            if def.large then
-                card.Size = UDim2.fromOffset(bigW, bigH)
-                card.Position = UDim2.fromOffset(bigX, bigY)
-                bigY += bigH + gap
-            else
-                local col = smallIndex % 2
-                local rowIdx = math.floor(smallIndex / 2)
-                card.Size = UDim2.fromOffset(smallW, bigH)
-                card.Position = UDim2.fromOffset(smallX + col * (smallW + gap), rowIdx * (bigH + gap))
-                smallIndex += 1
-            end
+            card.Size = UDim2.fromOffset(cw, ch)
+            card.Position = UDim2.fromOffset((i - 1) % 4 * (cw + gap), math.floor((i - 1) / 4) * (ch + gap))
         end
-        -- 마지막 칸(2열 3행 = 5번째 자리)에 맵 · 난이도 빠른 옵션 타일
-        local optCard = Instance.new("TextButton")
-        optCard.Name = "Card_Options"
-        optCard.Text = ""
-        optCard.AutoButtonColor = false
-        optCard.BackgroundColor3 = Color3.fromRGB(18, 28, 44)
-        optCard.BorderSizePixel = 0
-        optCard.Size = UDim2.fromOffset(smallW, bigH)
-        optCard.Position = UDim2.fromOffset(smallX + (smallW + gap), 2 * (bigH + gap))
-        optCard.ZIndex = 43
-        optCard.Parent = gsCardsFrame
-        corner(optCard, 12)
-        addStroke(optCard, Color3.fromRGB(120, 160, 200), 1.5, 0.4)
-        local optTitle = makeLabel(optCard, "OptTitle", "⚙  맵 · 난이도 옵션", { size = 20, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -24, 0, 28), pos = UDim2.fromOffset(14, 14), zindex = 46 })
-        optTitle.TextXAlignment = Enum.TextXAlignment.Left
-        local optMap = makeLabel(optCard, "OptMap", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 52), color = Color3.fromRGB(120, 235, 255), zindex = 46 })
-        optMap.TextXAlignment = Enum.TextXAlignment.Left
-        local optDiff = makeLabel(optCard, "OptDiff", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -24, 0, 22), pos = UDim2.fromOffset(14, 78), color = Color3.fromRGB(255, 214, 120), zindex = 46 })
-        optDiff.TextXAlignment = Enum.TextXAlignment.Left
-        local optHint = makeLabel(optCard, "OptHint", "탭할 때마다 맵 7종 → 난이도 3종이 차례로 바뀝니다\n(배틀 · AI 대전 · 서바이벌 · 사격장에 적용)", { size = 12, font = Enum.Font.Gotham, sz = UDim2.new(1, -24, 0, 36), pos = UDim2.fromOffset(14, 110), color = Color3.fromRGB(170, 196, 220), zindex = 46, wrap = true })
-        optHint.TextXAlignment = Enum.TextXAlignment.Left
-        gsOptionRefs = { map = optMap, diff = optDiff }
+
+        local opt = Instance.new("Frame")
+        opt.Name = "Card_Options"
+        opt.BackgroundColor3 = Color3.fromRGB(14, 22, 36)
+        opt.BorderSizePixel = 0
+        opt.Position = UDim2.fromOffset(4 * (cw + gap), 0)
+        opt.Size = UDim2.fromOffset(264, 2 * ch + gap)
+        opt.ZIndex = 43
+        opt.Parent = gsCardsFrame
+        corner(opt, 12)
+        addStroke(opt, Color3.fromRGB(120, 160, 200), 1.5, 0.4)
+        local function picture(class, name, parent, size, pos, image, z)
+            local im = Instance.new(class)
+            im.Name = name
+            im.Size = size
+            im.Position = pos
+            im.Image = image
+            im.ScaleType = Enum.ScaleType.Crop
+            im.BorderSizePixel = 0
+            im.ZIndex = z
+            im.Parent = parent
+            corner(im, 8)
+            return im
+        end
+        local preview = picture("ImageLabel", "MapPreview", opt, UDim2.fromOffset(244, 183), UDim2.fromOffset(10, 10), "", 44)
+        local plate = Instance.new("Frame")
+        plate.Name = "MapPlate"
+        plate.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
+        plate.BackgroundTransparency = 0.25
+        plate.BorderSizePixel = 0
+        plate.Position = UDim2.new(0, 0, 1, -34)
+        plate.Size = UDim2.new(1, 0, 0, 34)
+        plate.ZIndex = 45
+        plate.Parent = preview
+        corner(plate, 8)
+        local optMap = makeLabel(plate, "OptMap", "", { size = 18, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -16, 1, 0), pos = UDim2.fromOffset(8, 0), yAlign = Enum.TextYAlignment.Center, zindex = 46 })
+        local optHint = makeLabel(opt, "OptHint", "", { size = 12, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(244, 32), pos = UDim2.fromOffset(10, 199), color = Color3.fromRGB(180, 206, 228), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 45 })
+
+        -- 맵 7개: 위에서 찍은 사진을 눌러 고른다
+        local thumbs, diffs = {}, {}
+        for i, mp in ipairs(Modes.MAPS) do
+            local b = picture("ImageButton", "Map_" .. mp.id, opt, UDim2.fromOffset(56, 56),
+                UDim2.fromOffset(10 + (i - 1) % 4 * 63, 238 + math.floor((i - 1) / 4) * 82), UIImages.MAPS[mp.id] or "", 44)
+            b.BackgroundColor3 = colorOf(mp.pal.wall)
+            thumbs[mp.id] = addStroke(b, Color3.fromRGB(70, 96, 124), 1, 0)
+            makeLabel(opt, "MapName_" .. mp.id, mp.short, { size = 12, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, sz = UDim2.fromOffset(62, 16),
+                pos = UDim2.fromOffset(7 + (i - 1) % 4 * 63, 298 + math.floor((i - 1) / 4) * 82), zindex = 45 })
+            b.Activated:Connect(function()
+                modeSel.mapId = mp.id
+                Sfx.play("click")
+                refreshOptionCard()
+            end)
+        end
+        makeLabel(opt, "DiffTitle", "난이도", { size = 15, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(244, 20), pos = UDim2.fromOffset(10, 410), zindex = 45 })
+        for i, id in ipairs({ "easy", "normal", "hard" }) do
+            local b = makeButton(opt, Modes.diff(id).label, { sz = UDim2.fromOffset(76, 44), pos = UDim2.fromOffset(10 + (i - 1) * 84, 436), size = 16, zindex = 45 })
+            b.Name = "Diff_" .. id
+            diffs[id] = b
+            b.Activated:Connect(function()
+                modeSel.diff = id
+                refreshOptionCard()
+            end)
+        end
+        makeLabel(opt, "OptNote", "맵은 배틀 · AI 대전 · 서바이벌 · 사격장에 적용됩니다", { size = 12, font = Enum.Font.Gotham, sz = UDim2.fromOffset(244, 40), pos = UDim2.fromOffset(10, 492), color = Color3.fromRGB(170, 196, 220), wrap = true, zindex = 45 })
+        gsOptionRefs = { map = optMap, hint = optHint, preview = preview, thumbs = thumbs, diffs = diffs }
         refreshOptionCard()
-        optCard.Activated:Connect(function()
-            -- 맵 7종 → 난이도 3종 → 다시 맵 … 순환 (카드는 그대로 두고 라벨만 갱신 — 재생성 없음)
-            if not optCard:GetAttribute("DiffMode") then
-                local curIdx = 1
-                for i, mp in ipairs(Modes.MAPS) do if mp.id == modeSel.mapId then curIdx = i end end
-                if curIdx >= #Modes.MAPS then
-                    optCard:SetAttribute("DiffMode", true)
-                    modeSel.diff = "easy"
-                else
-                    modeSel.mapId = Modes.MAPS[curIdx + 1].id
-                end
-            else
-                local order = { "easy", "normal", "hard" }
-                local nextIdx = 1
-                for i, d in ipairs(order) do if d == modeSel.diff then nextIdx = i % #order + 1 end end
-                if nextIdx == 1 then
-                    optCard:SetAttribute("DiffMode", false)
-                    modeSel.mapId = Modes.MAPS[1].id
-                end
-                modeSel.diff = order[nextIdx]
-            end
-            refreshOptionCard()
-        end)
     else
         refreshOptionCard() -- 두 번째 열기부터는 재사용 — 카드 라벨만 최신 선택으로 바꿔 준다
     end
