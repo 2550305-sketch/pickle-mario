@@ -38,6 +38,7 @@ local Modes = require(Shared:WaitForChild("Modes"))
 local Badges = require(Shared:WaitForChild("Badges"))
 local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
+local ItemPreview = require(script.Parent:WaitForChild("ItemPreview"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
 local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
@@ -67,14 +68,11 @@ local queueBanner, queueStopwatch, queueCountLabel, queueCancelBtn, queueStartBt
 local gameSelectBlur = nil
 local cardCountLabels = {}   -- [modeId] = TextLabel ("플레이 중 N명")
 local cardQueueLabels = {}   -- [modeId] = TextLabel ("대기열 N명")
-local previewWeaponId = nil
-local previewRefs = nil
-local previewModel = nil
-local previewYaw = 0
 local closePanels -- forward
 local renderGameSelect -- forward
 local refreshCardCounts -- forward
 local renderShopWeapons, renderOutfits, renderTraining, renderMissions, renderStory, renderModes, renderSettings, renderCommunity
+local showCatalogSide -- 아래에서 정의: 왼쪽 큰 3D 그림 칸 켜기/끄기
 local communityTab = "posts"          -- 공지/패치노트(announcements) · 자유/피드백(posts) · 명예의 전당(leaderboards)
 local communityData = { announcements = {}, posts = {}, leaderboards = {}, lbMeta = {} }
 local playBtn -- forward (상단 중앙 PLAY 버튼 · 아래에서 생성)
@@ -314,6 +312,7 @@ panel.BackgroundTransparency = 0.08
 panel.BorderSizePixel = 0
 panel.Visible = false
 panel.ZIndex = 10
+panel.Active = true -- 창 뒤에 가려진 버튼(튜토리얼 건너뛰기 등)이 같이 눌리지 않게
 panel.Parent = root
 corner(panel, 18)
 addStroke(panel, ACCENT, 1.6, 0.5)
@@ -520,45 +519,6 @@ local function buildCardScene(vp, def)
     return model
 end
 
--- ── 상점·훈련 3D 총 미리보기 (ViewportFrame · WeaponModels 공용 빌더로 실제 28종 렌더링) ──
-local previewCard = Instance.new("Frame")
-previewCard.Name = "WeaponPreviewCard"
-previewCard.AnchorPoint = Vector2.new(1, 0)
-previewCard.Position = UDim2.new(1, -14, 0, 6)
-previewCard.Size = UDim2.fromOffset(236, 212)
-previewCard.BackgroundColor3 = Color3.fromRGB(8, 16, 28)
-previewCard.BackgroundTransparency = 0.08
-previewCard.BorderSizePixel = 0
-previewCard.Visible = false
-previewCard.ZIndex = 25
-previewCard.Parent = panelBody
-corner(previewCard, 14)
-addStroke(previewCard, ACCENT, 1.6, 0.35)
-local previewViewport = Instance.new("ViewportFrame")
-previewViewport.Name = "WeaponViewport"
-previewViewport.Ambient = Color3.fromRGB(170, 180, 200)
-previewViewport.LightColor = Color3.fromRGB(255, 250, 240)
-previewViewport.Size = UDim2.new(1, -12, 0, 126)
-previewViewport.Position = UDim2.fromOffset(6, 6)
-previewViewport.BackgroundColor3 = Color3.fromRGB(14, 26, 42)
-previewViewport.BackgroundTransparency = 0.15
-previewViewport.BorderSizePixel = 0
-previewViewport.ZIndex = 26
-previewViewport.Parent = previewCard
-corner(previewViewport, 10)
-local previewCam = Instance.new("Camera")
-previewCam.FieldOfView = 36
-previewCam.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 4.4), Vector3.new(0, 0.05, 0))
-previewCam.Parent = previewViewport
-previewViewport.CurrentCamera = previewCam
-local previewTitle = makeLabel(previewCard, "PreviewTitle", "", { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(1, -16, 0, 22), pos = UDim2.fromOffset(8, 136), zindex = 27 })
-local previewSub = makeLabel(previewCard, "PreviewSub", "", { size = 12, color = Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, -16, 0, 44), pos = UDim2.fromOffset(8, 158), wrap = true, zindex = 27 })
-local previewClose = makeButton(previewCard, "X", { sz = UDim2.fromOffset(24, 24), pos = UDim2.new(1, -30, 0, 6), color = Color3.fromRGB(90, 24, 34), size = 13, radius = 6, zindex = 28 })
-previewClose.Activated:Connect(function()
-    previewWeaponId = nil
-    previewCard.Visible = false
-end)
-
 local RARITY_KO = { mythic = "신화", legend = "전설", epic = "영웅", rare = "희귀", common = "일반" }
 local RARITY_COLOR = {
     mythic = Color3.fromRGB(255, 92, 130),
@@ -570,24 +530,6 @@ local RARITY_COLOR = {
 local function rarityOf(def)
     local ok, r = pcall(function() return WeaponModels.rarity(def) end)
     return ok and r and r.id or "common" -- WeaponModels.rarity returns a table
-end
-
-local function showWeaponPreview(def)
-    if not def then return end
-    previewWeaponId = def.id
-    previewCard.Visible = true
-    if previewModel then previewModel:Destroy() end
-    previewModel = Instance.new("Model")
-    previewModel.Name = "PreviewModel_" .. def.id
-    previewModel.Parent = previewViewport
-    WeaponModels.build(def, previewModel, { preview = true }) -- 공용 빌더 · 상점/훈련 미리보기 전용 배치
-    previewYaw = 0
-    previewModel:PivotTo(CFrame.Angles(0, 0, 0))
-    local r = rarityOf(def)
-    previewTitle.Text = string.format("%s  ·  %s", def.name, RARITY_KO[r] or r)
-    previewTitle.TextColor3 = RARITY_COLOR[r] or Color3.fromRGB(235, 245, 252)
-    previewSub.Text = string.format("%s\n피해 %s · 연사 %d · 탄창 %d · 재장전 %.2fs%s", tostring(def.tag or ""), tostring(def.dmg), def.rpm or 0, def.mag or 0, def.reload or 0,
-        def.splash and (" · 폭발 " .. tostring(def.splash) .. "m") or "")
 end
 
 -- ── "게임 선택" 전체 화면 ───────────────────────────────────────────────────────
@@ -726,6 +668,7 @@ closePanels = function()
     currentPanel = nil
     StoryScreen.close()
     panel.Visible = false
+    ItemPreview.clear()
     if gameSelect then gameSelect.Visible = false end
     if gameSelectBlur then gameSelectBlur.Enabled = false end
 end
@@ -1187,6 +1130,94 @@ panelClose.Activated:Connect(function()
 end)
 
 -- 상점(무기) ────────────────────────────────────────────────────────────────────
+-- ── 3D 카드 목록 (총 상점 · 의상 상점 · 옷장): 왼쪽 큰 그림 + 오른쪽 그림 카드 ─────────────
+local catalogSide = Instance.new("Frame")
+catalogSide.Name = "CatalogSide"
+catalogSide.BackgroundColor3 = Color3.fromRGB(12, 22, 34)
+catalogSide.BackgroundTransparency = 0.1
+catalogSide.BorderSizePixel = 0
+catalogSide.Position = UDim2.fromOffset(20, 100)
+catalogSide.Size = UDim2.new(0, 238, 1, -170)
+catalogSide.Visible = false
+catalogSide.ZIndex = 12
+catalogSide.Parent = panel
+corner(catalogSide, 12)
+addGradient(catalogSide, Color3.fromRGB(120, 160, 210), Color3.fromRGB(255, 255, 255), 90)
+local catalog = {
+    stage = ItemPreview.newStage(catalogSide, UDim2.new(1, -8, 0, 226), UDim2.fromOffset(4, 4), 13),
+    stroke = addStroke(catalogSide, ACCENT, 1.6, 0.35),
+    title = makeLabel(catalogSide, "ItemName", "", { size = 18, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -20, 0, 24), pos = UDim2.fromOffset(10, 230), zindex = 14 }),
+    detail = makeLabel(catalogSide, "ItemDetail", "", { size = 13, color = Color3.fromRGB(180, 208, 230), sz = UDim2.new(1, -20, 1, -340), pos = UDim2.fromOffset(10, 256), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 14 }),
+    price = makeLabel(catalogSide, "ItemPrice", "", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -20, 0, 24), pos = UDim2.new(0, 10, 1, -80), zindex = 14 }),
+    button = nil,
+    picked = {}, -- [목록 이름] = 고른 물건 id
+}
+catalog.title.TextTruncate = Enum.TextTruncate.AtEnd
+catalog.detail.TextTruncate = Enum.TextTruncate.AtEnd
+
+showCatalogSide = function(on)
+    catalogSide.Visible = on
+    panelBody.Position = UDim2.fromOffset(on and 266 or 20, 100)
+    panelBody.Size = UDim2.new(1, on and -286 or -40, 1, -170)
+end
+
+-- items: { def, name, color, detail, price, priceColor, equipped, action, actionColor, act }
+local function renderCatalog(listId, items)
+    showCatalogSide(true)
+    local grid = Instance.new("Frame")
+    grid.Name = "Cards"
+    grid.BackgroundTransparency = 1
+    grid.Size = UDim2.new(1, 0, 0, 0)
+    grid.AutomaticSize = Enum.AutomaticSize.Y
+    grid.ZIndex = 13
+    grid.Parent = panelBody
+    local lay = Instance.new("UIGridLayout")
+    lay.CellSize = UDim2.new(1 / 3, -6, 0, 138)
+    lay.CellPadding = UDim2.fromOffset(8, 8)
+    lay.SortOrder = Enum.SortOrder.LayoutOrder
+    lay.Parent = grid
+
+    local strokes = {}
+    local function pick(it)
+        catalog.picked[listId] = it.def.id
+        for id, st in pairs(strokes) do
+            st.Thickness = id == it.def.id and 3.5 or 1.2
+        end
+        catalog.stage.show(it.def, profile and profile.equipped or {})
+        catalog.stroke.Color = it.color
+        catalog.title.Text, catalog.title.TextColor3 = it.name, it.color
+        catalog.detail.Text = it.detail
+        catalog.price.Text, catalog.price.TextColor3 = it.price, it.priceColor
+        -- 버튼은 물건마다 새로 만든다 (makeButton 의 마우스 효과가 처음 색을 기억하기 때문)
+        if catalog.button then catalog.button:Destroy() end
+        catalog.button = makeButton(catalogSide, it.action, { name = "ItemAction", sz = UDim2.new(1, -20, 0, 42), pos = UDim2.new(0, 10, 1, -52), color = it.actionColor, size = 17, zindex = 14 })
+        if it.act then catalog.button.Activated:Connect(it.act) end
+    end
+
+    local first = nil
+    for i, it in ipairs(items) do
+        local card = makeButton(grid, "", { color = Color3.fromRGB(20, 34, 52), stroke = it.color, zindex = 13, radius = 10 })
+        card.Name = "Card_" .. it.def.id
+        card.LayoutOrder = i
+        strokes[it.def.id] = card:FindFirstChildOfClass("UIStroke")
+        ItemPreview.thumb(it.def, card, UDim2.new(1, -8, 0, 88), UDim2.fromOffset(4, 4), 14)
+        local name = makeLabel(card, "CardName", it.name, { size = 14, font = Enum.Font.GothamBold, sz = UDim2.new(1, -12, 0, 20), pos = UDim2.fromOffset(6, 92), color = it.color, zindex = 15 })
+        name.TextTruncate = Enum.TextTruncate.AtEnd
+        makeLabel(card, "CardPrice", it.price, { size = 13, sz = UDim2.new(1, -12, 0, 18), pos = UDim2.fromOffset(6, 113), color = it.priceColor, zindex = 15 })
+        card.Activated:Connect(function() pick(it) end)
+        if it.def.id == catalog.picked[listId] then first = it end
+    end
+    if not first then
+        for _, it in ipairs(items) do
+            if it.equipped then first = it break end
+        end
+    end
+    first = first or items[1]
+    if first then pick(first) end
+end
+
+local BTN_OFF, BTN_EQUIP, BTN_BUY = Color3.fromRGB(24, 70, 50), Color3.fromRGB(22, 96, 130), Color3.fromRGB(150, 100, 16)
+
 local function renderShopWeapons()
     local isAdmin = GameConfig.isAdmin(player)
     local ownedweapons = profile and profile.ownedWeapons or {}
@@ -1199,65 +1230,28 @@ local function renderShopWeapons()
         end
     end
     local sortMode = profile and profile.settings and profile.settings.shopSort and profile.settings.shopSort.weapon or "default"
-    local sorted = sortItems(list, sortMode, owns, "price")
     sortBar("weapon")
-    for _, def in ipairs(sorted) do
+    local items = {}
+    for _, def in ipairs(sortItems(list, sortMode, owns, "price")) do
         local owned = owns(def)
-        local equipped = profile and profile.weaponId == def.id
+        local equipped = profile ~= nil and profile.weaponId == def.id
         local rar = rarityOf(def)
-        local rarCol = RARITY_COLOR[rar] or Color3.fromRGB(235, 245, 252)
-        local r = row(nil, 46)
-        addStroke(r, rarCol, 1.2, 0.55)
-        -- 왼쪽 등급 색상 바
-        local rarBar = Instance.new("Frame")
-        rarBar.Name = "RarityBar"
-        rarBar.Size = UDim2.fromOffset(5, 34)
-        rarBar.Position = UDim2.fromOffset(2, 6)
-        rarBar.BackgroundColor3 = rarCol
-        rarBar.BorderSizePixel = 0
-        rarBar.ZIndex = 14
-        rarBar.Parent = r
-        corner(rarBar, 3)
-        makeLabel(r, string.format("%s  ·  %s  ·  [%s]", def.name, def.tag, RARITY_KO[rar] or rar), { size = 16, sz = UDim2.new(0.36, 0, 0, 22), pos = UDim2.fromOffset(14, 2), color = rarCol, zindex = 14 })
         local dps = def.dmg * (def.pellets or 1) * (def.rpm / 60)
-        makeLabel(r, string.format("피해 %s ×%d · 연사 %d · 탄창 %d · 재장전 %.2f초 · 초당 %s%s", tostring(def.dmg), def.pellets or 1, def.rpm, def.mag, def.reload, shortNum(dps), def.desc and ("  — " .. def.desc) or ""), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -330, 0, 18), pos = UDim2.fromOffset(14, 24), zindex = 14,
-        }).TextTruncate = Enum.TextTruncate.AtEnd
-        local priceLabel
-        if equipped then
-            priceLabel = "장착 중"
-        elseif owned then
-            priceLabel = "보유"
-        elseif def.price <= 0 then
-            priceLabel = "기본 지급"
-        else
-            priceLabel = "₵ " .. shortNum(def.price)
-        end
-        makeLabel(r, priceLabel, { size = 15, color = equipped and GREEN or (owned and ACCENT or GOLD), sz = UDim2.fromOffset(110, 30), pos = UDim2.new(1, -310, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        -- [보기] → ViewportFrame 3D 회전 미리보기 (WeaponModels 공용 빌더)
-        local viewBtn = makeButton(r, "보기", { sz = UDim2.fromOffset(50, 32), pos = UDim2.new(1, -190, 0, 7), color = Color3.fromRGB(48, 62, 96), size = 13, zindex = 14 })
-        viewBtn.Activated:Connect(function()
-            showWeaponPreview(def)
-        end)
-        local actionText, actionColor
-        if equipped then
-            actionText, actionColor = "장착됨", Color3.fromRGB(24, 70, 50)
-        elseif owned then
-            actionText, actionColor = "장착", Color3.fromRGB(22, 96, 130)
-        else
-            actionText, actionColor = "구매", Color3.fromRGB(120, 84, 16)
-        end
-        local btn = makeButton(r, actionText, { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = actionColor, zindex = 14 })
-        btn.Activated:Connect(function()
-            if equipped then return end
-            if owned then
-                remotes[Remotes.Equip]:FireServer(def.id)
-            else
-                remotes[Remotes.BuyWeapon]:FireServer(def.id)
-            end
-        end)
+        items[#items + 1] = {
+            def = def, name = def.name, color = RARITY_COLOR[rar] or Color3.fromRGB(235, 245, 252), equipped = equipped,
+            detail = string.format("%s · %s\n피해 %s%s · 연사 %d\n탄창 %d · 재장전 %.2f초\n초당 피해 %s%s", RARITY_KO[rar] or rar, tostring(def.tag or ""), tostring(def.dmg),
+                (def.pellets or 1) > 1 and (" ×" .. def.pellets) or "", def.rpm, def.mag, def.reload, shortNum(dps), def.desc and ("\n" .. def.desc) or ""),
+            price = equipped and "장착 중" or (owned and "보유") or (def.price <= 0 and "기본 지급") or ("₵ " .. shortNum(def.price)),
+            priceColor = equipped and GREEN or (owned and ACCENT or GOLD),
+            action = equipped and "장착됨" or (owned and "장착" or "구매"),
+            actionColor = equipped and BTN_OFF or (owned and BTN_EQUIP or BTN_BUY),
+            act = not equipped and function()
+                remotes[owned and Remotes.Equip or Remotes.BuyWeapon]:FireServer(def.id)
+            end or nil,
+        }
     end
-    panelFooter.Text = string.format("총 %d종 표시 · 등급 색: 일반·희귀·영웅·전설·신화 · [보기] = 3D 회전 미리보기 (ViewportFrame · WeaponModels 공용 빌더) · 장착은 1/2/X 또는 [장착] 버튼 · 구매는 즉시 장착되지는 않습니다", #sorted)
+    renderCatalog("weapon", items)
+    panelFooter.Text = string.format("총 %d종 · 카드를 누르면 왼쪽에서 크게 돌려 볼 수 있어요 · 테두리 색 = 등급 (일반 · 희귀 · 영웅 · 전설 · 신화)", #items)
 end
 
 -- 의상 목록 (상점 탭 · 옷장 공통) ──────────────────────────────────────────────
@@ -1272,58 +1266,40 @@ local function renderOutfits(slotFilter)
         end
     end
     local sortMode = profile and profile.settings and profile.settings.shopSort and profile.settings.shopSort.outfit or "default"
-    local sorted = sortItems(list, sortMode, function(o) return owned[o.id] == true end, "price")
     local SLOT_KO = { hat = "모자", top = "상의", bottom = "바지" }
-    for _, o in ipairs(sorted) do
+    local items = {}
+    for _, o in ipairs(sortItems(list, sortMode, function(o) return owned[o.id] == true end, "price")) do
         local isOwned = owned[o.id] == true
         if o.storyOnly and profile and profile.story then
             local camp = Outfits.STORY_ONLY_CAMP[o.id]
             if camp and StoryData.campAllClear(profile, camp) then isOwned = true end
         end
         local isEquipped = equipped[o.slot] == o.id
-        local r = row(nil, 46)
-        local dot = Instance.new("Frame")
-        dot.BackgroundColor3 = Outfits.mainColor(o)
-        dot.BorderSizePixel = 0
-        dot.Size = UDim2.fromOffset(16, 30)
-        dot.Position = UDim2.fromOffset(12, 8)
-        dot.ZIndex = 14
-        dot.Parent = r
-        corner(dot, 4)
-        makeLabel(r, string.format("[%s] %s  ·  %s", SLOT_KO[o.slot] or o.slot, o.name, o.en), { size = 16, sz = UDim2.new(0.42, 0, 0, 22), pos = UDim2.fromOffset(36, 2), zindex = 14 })
-        makeLabel(r, string.format("%s%s%s", o.desc or "", o.setLabel and ("  ·  " .. o.setLabel) or "", o.adminOnly and "  ·  어드민 전용" or (o.storyOnly and "  ·  스토리 보상" or "")), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(0.42, 0, 0, 18), pos = UDim2.fromOffset(36, 24), zindex = 14,
-        })
-        local priceText
-        if isEquipped then priceText = "장착 중"
-        elseif o.adminOnly then priceText = "어드민 전용"
-        elseif o.storyOnly then priceText = isOwned and "보유(보상)" or "스토리 보상"
-        elseif isOwned then priceText = "보유"
-        else priceText = "₵ " .. shortNum(o.price) end
-        makeLabel(r, priceText, { size = 15, color = isEquipped and GREEN or (isOwned and ACCENT or GOLD), sz = UDim2.fromOffset(110, 30), pos = UDim2.new(1, -250, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        local btnText, btnColor, disabled
+        local special = o.adminOnly or o.storyOnly
+        local it = {
+            def = o, name = o.name, equipped = isEquipped,
+            color = special and RARITY_COLOR.mythic or Outfits.accentColor(o):Lerp(Color3.new(1, 1, 1), 0.35),
+            detail = string.format("%s · %s%s\n%s%s", SLOT_KO[o.slot] or o.slot, o.en, o.setLabel and ("\n" .. o.setLabel) or "", o.desc or "",
+                o.adminOnly and "\n어드민 전용" or (o.storyOnly and "\n스토리 보상" or "")),
+            price = isEquipped and "장착 중" or (o.adminOnly and "어드민 전용") or (o.storyOnly and (isOwned and "보유 (보상)" or "스토리 보상")) or (isOwned and "보유") or ("₵ " .. shortNum(o.price)),
+            priceColor = isEquipped and GREEN or (isOwned and ACCENT or GOLD),
+        }
         if isEquipped then
-            btnText, btnColor, disabled = "벗기", Color3.fromRGB(70, 36, 44), false
+            it.action, it.actionColor = "벗기", Color3.fromRGB(110, 40, 54)
+            it.act = function() remotes[Remotes.EquipOutfit]:FireServer({ slot = o.slot, id = "" }) end
         elseif isOwned then
-            btnText, btnColor = "장착", Color3.fromRGB(22, 96, 130)
-        elseif o.adminOnly or o.storyOnly then
-            btnText, btnColor, disabled = "획득 불가", Color3.fromRGB(34, 38, 46), true
+            it.action, it.actionColor = "장착", BTN_EQUIP
+            it.act = function() remotes[Remotes.EquipOutfit]:FireServer({ slot = o.slot, id = o.id }) end
+        elseif special then
+            it.action, it.actionColor = "획득 불가", Color3.fromRGB(34, 38, 46)
         else
-            btnText, btnColor = "구매", Color3.fromRGB(120, 84, 16)
+            it.action, it.actionColor = "구매", BTN_BUY
+            it.act = function() remotes[Remotes.BuyOutfit]:FireServer(o.id) end
         end
-        local btn = makeButton(r, btnText, { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = btnColor, zindex = 14 })
-        btn.Activated:Connect(function()
-            if disabled then return end
-            if isEquipped then
-                remotes[Remotes.EquipOutfit]:FireServer({ slot = o.slot, id = "" })
-            elseif isOwned then
-                remotes[Remotes.EquipOutfit]:FireServer({ slot = o.slot, id = o.id })
-            else
-                remotes[Remotes.BuyOutfit]:FireServer(o.id)
-            end
-        end)
+        items[#items + 1] = it
     end
-    return #sorted
+    renderCatalog(slotFilter or "outfit", items)
+    return #items
 end
 
 -- 총 훈련 ─────────────────────────────────────────────────────────────────────
@@ -1352,17 +1328,14 @@ local function renderTraining()
         local mul = Weapons.wupMul(lv)
         local costC = Weapons.wupCostCoins(lv)
         local costF = Weapons.wupCostFrag(lv)
-        local r = row(nil, 48)
-        makeLabel(r, string.format("%s  ·  Lv.%d %s", def.name, lv, tier.ko), { size = 16, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(12, 2), zindex = 14 })
+        local r = row(nil, 64)
+        ItemPreview.thumb(def, r, UDim2.fromOffset(100, 56), UDim2.fromOffset(4, 4), 14)
+        makeLabel(r, string.format("%s  ·  Lv.%d %s", def.name, lv, tier.ko), { size = 16, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(112, 8), zindex = 14 })
         makeLabel(r, string.format("피해 ×%.3f · 연사 ×%.3f · 탄창 ×%.3f · 재장전 ×%.3f · 확산 ×%.3f", mul.dmg, mul.rpm, mul.mag, mul.reload, mul.spread), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -316, 0, 18), pos = UDim2.fromOffset(12, 24), zindex = 14,
+            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -250, 0, 18), pos = UDim2.fromOffset(112, 36), zindex = 14,
         }).TextTruncate = Enum.TextTruncate.AtEnd
-        makeLabel(r, string.format("다음: ₵ %s · 파편 %d", shortNum(costC), costF), { size = 15, color = GOLD, sz = UDim2.fromOffset(170, 30), pos = UDim2.new(1, -300, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        local viewBtn = makeButton(r, "보기", { sz = UDim2.fromOffset(50, 32), pos = UDim2.new(1, -190, 0, 7), color = Color3.fromRGB(48, 62, 96), size = 13, zindex = 14 })
-        viewBtn.Activated:Connect(function()
-            showWeaponPreview(def)
-        end)
-        local btn = makeButton(r, lv >= Weapons.WUP_MAX and "한계돌파" or "훈련", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = Color3.fromRGB(22, 96, 130), zindex = 14 })
+        makeLabel(r, string.format("다음: ₵ %s · 파편 %d", shortNum(costC), costF), { size = 15, color = GOLD, sz = UDim2.fromOffset(170, 22), pos = UDim2.new(1, -308, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
+        local btn = makeButton(r, lv >= Weapons.WUP_MAX and "한계돌파" or "훈련", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 16), color = Color3.fromRGB(22, 96, 130), zindex = 14 })
         btn.Activated:Connect(function()
             remotes[Remotes.TrainWeapon]:FireServer(def.id)
         end)
@@ -1755,11 +1728,12 @@ end
 -- 패널 렌더 ───────────────────────────────────────────────────────────────────
 renderPanel = function()
     if not currentPanel then return end
+    ItemPreview.release()
     clearChildren(panelBody)
     clearChildren(panelTabs)
+    showCatalogSide(false)
     refreshHeader()
     local titles = { shop = "상점 · 메뉴", wardrobe = "옷장", training = "총 훈련 · 강화 · 한계돌파", missions = "출석 · 일일 / 주간 미션 · 배지", story = "스토리 — 4부작 125스테이지", modes = "게임 선택", settings = "설정", community = "커뮤니티 & 명예의 전당" }
-    if previewCard then previewCard.Visible = (currentPanel == "shop" and shopTab == "weapons") or currentPanel == "training" end
     panelTitle.Text = titles[currentPanel] or ""
     panelFooter.Text = ""
     if currentPanel == "shop" then
@@ -2209,11 +2183,7 @@ end
 
 local uiRenderAcc = 0
 RunService.RenderStepped:Connect(function(dt)
-    -- 3D 총 미리보기 회전 (ViewportFrame 안에서 모델을 천천히 돌린다)
-    if previewCard.Visible and previewModel then
-        previewYaw += dt * 1.4
-        previewModel:PivotTo(CFrame.Angles(0, previewYaw, 0))
-    end
+    if panel.Visible then ItemPreview.step(dt, panelBody) end -- 상점 3D 그림
     -- 매칭 큐 스톱워치 · 실시간 경과 시간 표시
     if queueBanner.Visible and queueState then
         local elapsed = os.clock() - (queueStartedAt or os.clock())

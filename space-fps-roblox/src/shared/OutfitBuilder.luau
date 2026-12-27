@@ -1,9 +1,9 @@
 --!nonstrict
 -- ============================================================================
---  Space FPS · Roblox 이식 — OutfitBuilder (ModuleScript, ServerScriptService.Server)
+--  Space FPS · Roblox 이식 — OutfitBuilder (ModuleScript, ReplicatedStorage.Shared)
 --
 --  의상 정의(Outfits) → 캐릭터에 용접하는 입체 파츠. 좌표는 그 부위 크기에 대한 비율이라
---  R15 · R6 · 체형이 달라도 맞는다. (OutfitApplier 가 호출한다)
+--  R15 · R6 · 체형이 달라도 맞는다. (서버 OutfitApplier 와 상점 3D 미리 보기 ItemPreview 가 같이 쓴다)
 -- ============================================================================
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -320,6 +320,24 @@ function OutfitBuilder.bottom(folder, body, def)
                 on("Hem", "block", V(sz.X * 1.06, 0.12, sz.Z * 1.06), V(0, -sz.Y * 0.38, 0), b)
             end
         end
+    end
+end
+
+-- 몸 색 + 파츠 한 번에 (안 입은 부위는 nil)
+function OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)
+    if hatDef then OutfitBuilder.hat(folder, body, hatDef) end
+    if topDef then
+        local main = Outfits.mainColor(topDef)
+        for _, p in ipairs(body.torsos) do p.Color = main end
+        if body.hip then body.hip.Color = main end -- R15 허리: 바지를 입으면 아래에서 바지 색으로 덮는다
+        for _, p in ipairs(body.arms) do p.Color = main end
+        OutfitBuilder.top(folder, body, topDef)
+    end
+    if bottomDef then
+        local main = Outfits.mainColor(bottomDef)
+        for _, p in ipairs(body.legs) do p.Color = main end
+        if body.hip then body.hip.Color = main end
+        OutfitBuilder.bottom(folder, body, bottomDef)
     end
 end
 

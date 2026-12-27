@@ -268,7 +268,10 @@ local function step(r, dt)
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local hum = character and character:FindFirstChildOfClass("Humanoid")
     local ready = player:GetAttribute(ATTRS.InMode) ~= true and (zone == "Lobby" or zone == "Training") and root ~= nil and hum ~= nil and hum.Health > 0
-    r.ui.card.Visible = ready
+    -- 상점·게임 선택 창이 열려 있으면 카드를 숨긴다 (창에 가려진 건너뛰기 버튼이 같이 눌리지 않게)
+    local ui = r.ui.card.Parent
+    local panel, select = ui:FindFirstChild("Panel"), ui.Parent:FindFirstChild("GameSelect")
+    r.ui.card.Visible = ready and not (panel and panel.Visible) and not (select and select.Visible)
     if not ready then
         r.lastPos, r.lastLook = nil, nil
         hideWorld(r.world)

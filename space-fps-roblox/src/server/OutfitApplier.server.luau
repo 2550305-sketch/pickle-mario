@@ -25,7 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Outfits = require(Shared:WaitForChild("Outfits"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
-local OutfitBuilder = require(script.Parent:WaitForChild("OutfitBuilder"))
+local OutfitBuilder = require(Shared:WaitForChild("OutfitBuilder"))
 
 local Data = Kernel.waitFor("Data")
 local Combat = Kernel.waitFor("Combat")
@@ -210,20 +210,7 @@ function OutfitApplier.apply(player)
     showAll(character)
     hideUnder(character, { hat = hatDef ~= nil, cover = hatDef ~= nil and hatDef.cover, top = topDef ~= nil, bottom = bottomDef ~= nil })
 
-    if hatDef then OutfitBuilder.hat(folder, body, hatDef) end
-    if topDef then
-        local main = Outfits.mainColor(topDef)
-        for _, p in ipairs(body.torsos) do p.Color = main end
-        if body.hip then body.hip.Color = main end -- R15 허리: 바지를 입으면 아래에서 바지 색으로 덮는다
-        for _, p in ipairs(body.arms) do p.Color = main end
-        OutfitBuilder.top(folder, body, topDef)
-    end
-    if bottomDef then
-        local main = Outfits.mainColor(bottomDef)
-        for _, p in ipairs(body.legs) do p.Color = main end
-        if body.hip then body.hip.Color = main end
-        OutfitBuilder.bottom(folder, body, bottomDef)
-    end
+    OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)
     -- ── 어드민 갑옷 최대 HP +120 ─────────────────────────────────────────────
     local bonus = Outfits.hpBonus(isAdmin, equipped)
     if Combat and Combat.setArmorBonus then
