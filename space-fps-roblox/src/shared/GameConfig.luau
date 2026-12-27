@@ -132,6 +132,7 @@ GameConfig.CAMERA = {
     MODE = "Classic",           -- Enum.CameraMode.Classic
     MIN_ZOOM = 0.5,             -- studs — 최대로 당기면 1인칭
     MAX_ZOOM = 28,              -- studs — 최대로 밀면 3인칭
+    THIRD_DIST = 12,            -- studs — 1인칭에서 3인칭으로 나올 때의 거리
     FIRST_PERSON_DIST = 2.6,    -- studs — 카메라↔머리 거리가 이보다 가까우면 1인칭으로 판정
     BASE_FOV = 70,              -- 기본 시야각
 }

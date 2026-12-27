@@ -46,6 +46,7 @@ local StoryData = require(Shared:WaitForChild("StoryData"))
 local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+local EnemyModels = require(script.Parent:WaitForChild("EnemyModels"))
 
 local S = GameConfig.STUD_PER_METER
 local ATTRS = GameConfig.ATTRS
@@ -150,7 +151,6 @@ end
 --   드론=날개·로터, 봇/동료=바이저·안테나, 스카우트=후드, 보스=왕관·흉갑·뿔·최종보스 오버로드 코어)
 --  ※ 피격 판정은 기존처럼 Body/Head 부품만 (`entityByPart`). 나머지 장식 파츠는 CanQuery=false (총알이 통과).
 local WHITE = Color3.new(1, 1, 1)
-local CROWN_COLOR = 0xffd166
 
 local function silhouetteKind(rec)
     if rec.boss then return "boss" end
@@ -221,122 +221,37 @@ local function makeExtraPart(rec, name, shape, sizeM, posM, rotDeg, hexColor, ma
     return p
 end
 
--- 유형별 실루엣 파츠 조립
+-- 유형별 실루엣 파츠 조립 (모양은 EnemyModels 모듈)
 local function buildSilhouette(rec)
     if rec.kind == "target" then return end -- 사격장 과녁은 기존 원판/구체 그대로
-    local sk = silhouetteKind(rec)
-    local hh = rec.headHeight
-    local sc = rec.scale
-    local hr = rec.headR
-    local glow = rec.glow or rec.color
-    local accent = rec.color
-    local dark = 0x10141c
-
-    -- 보이는 몸: 타원체 가슴·골반, 원기둥 허리·팔다리, 구 관절 (Body 부품은 투명한 피격 판정용)
-    do
-        local r, base = rec.radius, C3(accent)
-        local shade, bright = base:Lerp(Color3.new(0, 0, 0), 0.45), base:Lerp(WHITE, 0.25)
-        local metal = Enum.Material.Metal
-        rec.head.Material = Enum.Material.SmoothPlastic
-        if sk == "drone" then
-            local cy = 0.05 + rec.bodyH / 2
-            makeExtraPart(rec, "Hull", "ell", { r * 2.1, rec.bodyH * 0.62, r * 2.1 }, { 0, cy, 0 }, nil, base)
-            makeExtraPart(rec, "HullRing", "vcyl", { r * 2.5, 0.1, r * 2.5 }, { 0, cy, 0 }, nil, shade)
-            makeExtraPart(rec, "HullLens", "ball", { r * 0.8 }, { 0, cy - 0.06, -r * 0.8 }, nil, 0x0b1018)
-            makeExtraPart(rec, "Thruster", "vcyl", { r * 0.7, 0.22, r * 0.7 }, { 0, cy - rec.bodyH * 0.34, 0 }, nil, 0x3a4658)
-            makeExtraPart(rec, "ThrusterGlow", "ell", { r * 0.55, 0.3, r * 0.55 }, { 0, cy - rec.bodyH * 0.46, 0 }, nil, glow, Enum.Material.Neon)
-        else
-            local legH = rec.bodyH * 0.42
-            local torsoH = rec.bodyH - legH
-            local hip, top = 0.05 + legH, 0.05 + rec.bodyH
-            makeExtraPart(rec, "Chest", "ell", { r * 1.75, torsoH * 0.74, r * 1.2 }, { 0, hip + torsoH * 0.64, 0 }, nil, base)
-            makeExtraPart(rec, "Abdomen", "vcyl", { r * 1.02, torsoH * 0.46, r * 0.8 }, { 0, hip + torsoH * 0.24, 0 }, nil, 0x2a3342)
-            makeExtraPart(rec, "Belt", "vcyl", { r * 1.14, 0.09, r * 0.92 }, { 0, hip + torsoH * 0.12, 0 }, nil, bright)
-            makeExtraPart(rec, "Pelvis", "ell", { r * 1.2, torsoH * 0.34, r * 0.95 }, { 0, hip, 0 }, nil, shade)
-            makeExtraPart(rec, "Neck", "vcyl", { hr * 0.85, 0.2, hr * 0.85 }, { 0, top, 0 }, nil, 0x2a3342)
-            local shoulderY = top - torsoH * 0.16
-            for _, side in ipairs({ -1, 1 }) do
-                local lx = side * r * 0.42
-                makeExtraPart(rec, "Leg", "vcyl", { r * 0.52, legH * 0.52, r * 0.56 }, { lx, 0.05 + legH * 0.74, 0 }, nil, shade, nil, false)
-                local leg = rec.extras[#rec.extras]
-                leg.swing, leg.pivot = side, legH * 0.26
-                makeExtraPart(rec, "Knee", "ball", { r * 0.5 }, { lx, 0.05 + legH * 0.47, -r * 0.05 }, nil, bright, metal, leg)
-                makeExtraPart(rec, "Shin", "vcyl", { r * 0.42, legH * 0.42, r * 0.46 }, { lx, 0.05 + legH * 0.25, 0 }, nil, 0x3a4658, nil, leg)
-                makeExtraPart(rec, "Boot", "ell", { r * 0.56, legH * 0.24, r * 0.95 }, { lx, 0.05 + legH * 0.08, -r * 0.16 }, nil, 0x161c26, nil, leg)
-                local ax = side * r * 1.02
-                makeExtraPart(rec, "Arm", "vcyl", { r * 0.36, torsoH * 0.4, r * 0.38 }, { ax, shoulderY - torsoH * 0.2, 0 }, nil, 0x3a4658, nil, false)
-                local arm = rec.extras[#rec.extras]
-                arm.swing, arm.pivot = -side, torsoH * 0.2
-                makeExtraPart(rec, "ShoulderJoint", "ball", { r * 0.66 }, { ax, shoulderY, 0 }, nil, base, metal, arm)
-                makeExtraPart(rec, "Elbow", "ball", { r * 0.38 }, { ax, shoulderY - torsoH * 0.42, 0 }, nil, bright, metal, arm)
-                makeExtraPart(rec, "Forearm", "vcyl", { r * 0.36, torsoH * 0.36, r * 0.4 }, { ax, shoulderY - torsoH * 0.6, 0 }, nil, shade, nil, arm)
-                makeExtraPart(rec, "Hand", "ball", { r * 0.4 }, { ax, shoulderY - torsoH * 0.82, 0 }, nil, 0x161c26, nil, arm)
-            end
-            if sk ~= "boss" then
-                makeExtraPart(rec, "Helmet", "ell", { hr * 2.2, hr * 1.5, hr * 2.2 }, { 0, hh + hr * 0.46, hr * 0.12 }, nil, shade)
-            end
-            makeExtraPart(rec, "Jaw", "ell", { hr * 1.3, hr * 0.8, hr * 1.0 }, { 0, hh - hr * 0.62, -hr * 0.38 }, nil, 0x2a3342)
-        end
-    end
-    -- 빛나는 눈 2개 (머리 앞쪽 -Z) + 가슴 코어
-    makeExtraPart(rec, "EyeL", "ball", { hr * 0.42 }, { -hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
-    makeExtraPart(rec, "EyeR", "ball", { hr * 0.42 }, { hr * 0.45, hh - 0.04, -(hr * 0.85) }, nil, 0xfff2b0, Enum.Material.Neon)
-    makeExtraPart(rec, "Core", "ell", { rec.radius * 0.62, rec.radius * 0.62, 0.18 }, { 0, rec.hitY * 0.82, -(rec.radius * 0.68) }, nil, glow, Enum.Material.Neon)
-
-    if sk == "brute" or sk == "boss" then
-        local sw = rec.radius * (sk == "boss" and 1.25 or 0.85)
-        makeExtraPart(rec, "ShoulderL", "ell", { sw, 0.45, 0.6 }, { -(rec.radius * 1.15), rec.hitY * 1.38, 0 }, { 0, 0, 14 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "ShoulderR", "ell", { sw, 0.45, 0.6 }, { rec.radius * 1.15, rec.hitY * 1.38, 0 }, { 0, 0, -14 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "GauntletL", "vcyl", { 0.36, 0.5, 0.4 }, { -(rec.radius * 1.15), rec.hitY * 0.72, -0.1 }, nil, accent)
-        makeExtraPart(rec, "GauntletR", "vcyl", { 0.36, 0.5, 0.4 }, { rec.radius * 1.15, rec.hitY * 0.72, -0.1 }, nil, accent)
-    elseif sk == "gunner" then
-        makeExtraPart(rec, "Cannon", "cyl", { 1.1, 0.24 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.25 }, { 0, 90, 0 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "CannonTip", "box", { 0.22, 0.22, 0.22 }, { rec.radius * 0.95, rec.hitY * 1.5, -0.85 }, nil, glow, Enum.Material.Neon)
-        makeExtraPart(rec, "Backpack", "box", { 0.5, 0.7, 0.3 }, { 0, rec.hitY * 0.95, rec.radius * 0.62 }, nil, 0x2a3340, Enum.Material.Metal)
-        for _, side in ipairs({ -1, 1 }) do
-            makeExtraPart(rec, "Tank", "vcyl", { 0.2, 0.62, 0.2 }, { side * 0.16, rec.hitY * 1.0, rec.radius * 0.62 + 0.2 }, nil, accent)
-        end
-    elseif sk == "stalker" then
-        makeExtraPart(rec, "BladeL", "wedge", { 0.08, 0.16, 1.1 }, { -(rec.radius * 1.1), rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "BladeR", "wedge", { 0.08, 0.16, 1.1 }, { rec.radius * 1.1, rec.hitY * 0.9, -0.15 }, { 12, 0, 0 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "Fin", "wedge", { 0.1, 0.5, 0.6 }, { 0, rec.hitY * 1.35, rec.radius * 0.45 }, { -28, 0, 0 }, dark, Enum.Material.Metal)
-    elseif sk == "spitter" then
-        makeExtraPart(rec, "Sac", "ball", { 0.62 }, { 0, rec.hitY * 1.05, rec.radius * 0.72 }, nil, glow, Enum.Material.Neon)
-        makeExtraPart(rec, "Nozzle", "box", { 0.26, 0.26, 0.42 }, { 0, hh - 0.28, -(hr * 1.15) }, nil, accent)
-    elseif sk == "detonator" then
-        makeExtraPart(rec, "BombCore", "ball", { 0.56 }, { 0, rec.hitY * 1.1, 0.0 }, nil, 0xffe066, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeTop", "wedge", { 0.12, 0.34, 0.12 }, { 0, hh + hr * 0.9, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeL", "wedge", { 0.1, 0.3, 0.1 }, { -rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, 28 }, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "SpikeR", "wedge", { 0.1, 0.3, 0.1 }, { rec.radius * 0.95, rec.hitY * 1.42, 0 }, { 0, 0, -28 }, accent, Enum.Material.Neon)
-    elseif sk == "drone" then
-        makeExtraPart(rec, "WingL", "box", { 0.9, 0.08, 0.42 }, { -(rec.radius * 1.5), rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "WingR", "box", { 0.9, 0.08, 0.42 }, { rec.radius * 1.5, rec.hitY * 1.25, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "Rotor", "cyl", { 0.08, 0.8 }, { 0, hh + hr * 0.8, 0 }, { 0, 0, 90 }, glow, Enum.Material.Neon)
-    elseif sk == "bot" or sk == "ally" then
-        makeExtraPart(rec, "Visor", "ell", { rec.radius * 1.15, 0.16, 0.12 }, { 0, hh, -(hr * 0.92) }, nil, glow, Enum.Material.Neon)
-        makeExtraPart(rec, "Antenna", "box", { 0.06, 0.55, 0.06 }, { rec.radius * 0.5, hh + hr * 1.3, 0 }, nil, accent, Enum.Material.Neon)
-        makeExtraPart(rec, "Vest", "box", { rec.radius * 1.5, 0.42, rec.radius * 1.06 }, { 0, rec.hitY * 1.1, 0 }, nil, 0x1c2836, Enum.Material.Metal)
-    elseif sk == "scout" then
-        makeExtraPart(rec, "Hood", "ell", { rec.radius * 1.3, 0.24, rec.radius * 1.1 }, { 0, hh + hr * 0.55, 0.02 }, nil, dark, Enum.Material.Metal)
-    end
-
-    if sk == "boss" then
-        -- 왕관(머리띠 + 뿔 3개) · 흉갑 · 뿔 · 최종 보스(10-5)는 오버로드 코어와 가시 날개까지
-        makeExtraPart(rec, "CrownBand", "cyl", { 0.18, hr * 2.5 }, { 0, hh + hr * 1.05, 0 }, { 0, 0, 90 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownC", "wedge", { 0.16, 0.6, 0.16 }, { 0, hh + hr * 1.05 + 0.42, 0 }, nil, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownL", "wedge", { 0.14, 0.46, 0.14 }, { -(hr * 0.95), hh + hr * 1.05 + 0.3, 0 }, { 0, 0, 22 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "CrownR", "wedge", { 0.14, 0.46, 0.14 }, { hr * 0.95, hh + hr * 1.05 + 0.3, 0 }, { 0, 0, -22 }, CROWN_COLOR, Enum.Material.Neon)
-        makeExtraPart(rec, "ChestPlate", "ell", { rec.radius * 1.8, 0.9, 0.3 }, { 0, rec.hitY * 0.95, -(rec.radius * 0.62) }, nil, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "HornL", "wedge", { 0.18, 0.9, 0.18 }, { -(hr * 1.3), hh + hr * 0.6, 0 }, { 0, 0, 36 }, dark, Enum.Material.Metal)
-        makeExtraPart(rec, "HornR", "wedge", { 0.18, 0.9, 0.18 }, { hr * 1.3, hh + hr * 0.6, 0 }, { 0, 0, -36 }, dark, Enum.Material.Metal)
-        if rec.final then
-            makeExtraPart(rec, "OverlordCore", "ball", { 0.55 }, { 0, rec.hitY * 1.12, -(rec.radius * 0.86) }, nil, 0x38e8ff, Enum.Material.Neon)
-            makeExtraPart(rec, "SpineL", "wedge", { 0.2, 1.0, 0.2 }, { -(hr * 2.0), hh + hr * 0.9, 0 }, { 0, 0, 58 }, 0xff2d55, Enum.Material.Neon)
-            makeExtraPart(rec, "SpineR", "wedge", { 0.2, 1.0, 0.2 }, { hr * 2.0, hh + hr * 0.9, 0 }, { 0, 0, -58 }, 0xff2d55, Enum.Material.Neon)
-        end
-    end
+    EnemyModels.build(rec, silhouetteKind(rec), makeExtraPart)
     rec.basePartColors = { body = rec.body.Color, head = rec.head.Color }
     relinkExtras(rec)
+end
+
+-- 페이즈 2 변신: 최종 보스는 새 몸으로 갈아입고, 1·2·3부 마지막 보스는 지금 모습에 파츠를 더한다
+local function transformBoss(rec)
+    if rec.final then
+        for _, ex in ipairs(rec.extras) do ex.part:Destroy() end
+        rec.extras = {}
+        rec.parts = { rec.body, rec.head }
+        EnemyModels.finalForm(rec, makeExtraPart)
+    else
+        EnemyModels.phase2(rec, rec.p2camp or 0, makeExtraPart)
+    end
+    relinkExtras(rec)
+end
+
+-- 겉모습 전체를 보이거나 감춘다 (봇 쓰러짐 · 부활). 파츠마다 원래 투명도로 되돌린다
+local function showEntity(rec, on)
+    rec.body.Transparency = on and (rec.bodyT or 0) or 1
+    rec.head.Transparency = on and (rec.headT or 0) or 1
+    rec.body.CanQuery = on
+    rec.head.CanQuery = on
+    for _, ex in ipairs(rec.extras) do
+        ex.part.Transparency = on and (ex.baseT or 0) or 1
+        for _, fx in ipairs(ex.fx or {}) do fx.Enabled = on end
+    end
 end
 
 -- Small HP bar above the head; hidden until the enemy has taken damage
@@ -381,7 +296,7 @@ local function flashEntity(rec)
         rec.head.Color = on and WHITE or ((rec.basePartColors and rec.basePartColors.head) or C3(rec.glow or rec.color))
         for i = 1, #rec.extras do
             local ex = rec.extras[i]
-            ex.part.Color = on and WHITE or ex.color
+            if ex.flash then ex.part.Color = on and WHITE or ex.color end -- 큰 장갑판만 번쩍인다
         end
     end
     rec.flashing = true
@@ -462,23 +377,33 @@ local function createEntity(sess, kind, etype, posM, opts)
 end
 
 function ModeService.placeEntity(rec)
-    local base = CFrame.new(rec.pos.X, rec.pos.Y, rec.pos.Z) * CFrame.Angles(0, rec.yaw, 0)
     local sc = rec.scale * S
+    local now = os.clock() + rec.phaseT
+    local bob = rec.bob and (1 + math.sin(now * 2.6)) * rec.bob * sc or 0 -- 떠다니는 적은 위아래로 둥실
+    local base = CFrame.new(rec.pos.X, rec.pos.Y + bob, rec.pos.Z) * CFrame.Angles(0, rec.yaw, 0)
     rec.body.CFrame = base * CFrame.new(0, (rec.bodyCY or 0.9) * sc, 0)
     -- walk cycle: phase advances with distance travelled, amplitude eases in and out
     local moved = rec.lastPos and (Vector3.new(rec.pos.X, 0, rec.pos.Z) - rec.lastPos).Magnitude or 0
     rec.lastPos = Vector3.new(rec.pos.X, 0, rec.pos.Z)
     rec.gait = (rec.gait or 0) + ((moved > 0.005 and 1 or 0) - (rec.gait or 0)) * 0.2
     rec.walk = (rec.walk or 0) + moved / (0.45 * sc)
-    local swing = math.sin(rec.walk) * 0.65 * rec.gait
-    rec.head.CFrame = base * CFrame.new(0, rec.headHeight * sc, 0)
+    rec.head.CFrame = base * CFrame.new(0, rec.headHeight * sc, (rec.headZ or 0) * sc)
     for i = 1, #rec.extras do
         local ex = rec.extras[i]
         if not ex.weld then -- 용접한 파츠는 몸·팔다리를 따라간다
             local out = base * scaledCF(rec, ex.localCF)
             if ex.swing then
                 local up = ex.pivot * sc
-                out = out * CFrame.new(0, up, 0) * CFrame.Angles(swing * ex.swing, 0, 0) * CFrame.new(0, -up, 0)
+                local a = math.sin(rec.walk + (ex.phaseOff or 0)) * 0.65 * rec.gait * ex.swing
+                out = out * CFrame.new(0, up, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, -up, 0)
+            elseif ex.spin then -- 로터 · 자이로 · 궤도 고리
+                out *= CFrame.Angles(0, now * ex.spin, 0)
+            elseif ex.spinZ then -- 드릴
+                out *= CFrame.Angles(0, 0, now * ex.spinZ)
+            elseif ex.sway then -- 꼬리
+                out *= CFrame.Angles(0, math.sin(now * (ex.swayRate or 3)) * ex.sway, 0)
+            elseif ex.idle then -- 촉수
+                out *= CFrame.Angles(math.sin(now * 2.2 + ex.phaseOff) * ex.idle, 0, math.cos(now * 1.7 + ex.phaseOff) * ex.idle)
             end
             ex.part.CFrame = out
         end
@@ -583,6 +508,7 @@ local function spawnBoss(sess)
         speedMul = cdK,
     })
     rec.cdK = cdK
+    if p2 then rec.p2camp = StoryData.planet(sess.pIdx).camp end
     rec.specialCd = 5.5
     sess.boss = rec
     evModeEvent:FireClient(sess.player, { kind = "banner", text = "보스 — " .. tostring(rec.name) })
@@ -848,7 +774,7 @@ local function enablePhase2Aura(rec)
     local light = Instance.new("PointLight")
     light.Name = "Phase2Light"
     light.Color = C3(glowHex)
-    light.Brightness = 3.2
+    light.Brightness = 1.1 -- 밝은 갑옷이 하얗게 타지 않게
     light.Range = 26 * rec.scale
     light.Shadows = false
     light.Parent = rec.body
@@ -1120,6 +1046,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
     if not rec or not rec.alive then return false end
     local sess = rec.owner
     if not sess or sess.player ~= sender then return false end
+    if rec.invulnUntil and os.clock() < rec.invulnUntil then return false end -- 페이즈 2 포효 중 무적
 
     -- 사격장 과녁: 점수 계산 (hitTarget index.html:29011)
     if rec.kind == "target" then
@@ -1161,8 +1088,9 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.scale = rec.scale * 1.5
         rec.body.Size = rec.body.Size * 1.5
         rec.head.Size = rec.head.Size * 1.5
-        for _, ex in ipairs(rec.extras) do ex.part.Size = ex.part.Size * 1.5 end
-            task.defer(relinkExtras, rec) -- 커진 배율로 용접 위치 다시 계산
+        transformBoss(rec) -- 전용 거대 기계 괴수로 교체
+        rec.name = "멸망의 오버로드"
+        rec.invulnUntil = os.clock() + 1.9
         rec.yaw = rec.yaw or 0
         ModeService.placeEntity(rec)
         killed = false
@@ -1172,20 +1100,25 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
             LightingSvc.setFinalPhase2(sender, true) -- 10-5 2페이즈: 암전 · 붉은 분위기 프리셋
         end
         sess.finalP2 = true
-        evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — 오버로드 프라임 각성" })
+        evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — 멸망의 오버로드" })
         bigMsg(sess, "최종 보스 · 페이즈 2!")
         evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false, pos = hitPos or rec.pos })
         return false
     end
 
-    -- 스토리 1·2·3부 마지막 행성(5-5) 보스: HP 50% 이하에서 페이즈 2 (체력 절반 회복 + 강화 + 오라)
+    -- 스토리 1·2·3부 마지막 행성(5-5) 보스: HP 50% 이하에서 페이즈 2 (원본 startBossP2: 회복 없음 · 속도 ×1.16 · 피해 ×1.12 · 1.9초 무적 포효)
     if rec.p2 and rec.phase == 1 and rec.hp <= rec.maxHp * 0.5 then
         rec.phase = 2
-        rec.hp = rec.maxHp
-        rec.dmg *= 1.15
-        rec.speed = rec.speed * 1.1
+        rec.hp = math.max(1, math.min(rec.maxHp * 0.5, rec.hp))
+        killed = false -- 한 방에 0 이 되어도 페이즈 2 는 반드시 시작한다
+        rec.dmg *= 1.12
+        rec.speed *= 1.16
+        rec.invulnUntil = os.clock() + 1.9
+        transformBoss(rec)
         enablePhase2Aura(rec)
-        evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — " .. tostring(rec.name) })
+        local def2 = EnemyModels.P2[rec.p2camp or 0]
+        evModeEvent:FireClient(sender, { kind = "banner", text = def2.kick .. " — " .. def2.line })
+        bigMsg(sess, "페이즈 2 — " .. tostring(rec.name))
     end
 
     evHitConfirm:FireClient(sender, {
@@ -1202,11 +1135,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
             -- AI 대전: 봇 쓰러짐 → 리스폰 대기 (3초)
             rec.alive = false
             rec.respawnT = 3.0
-            rec.body.Transparency = 1
-            rec.head.Transparency = 1
-            rec.body.CanQuery = false
-            rec.head.CanQuery = false
-            for _, ex in ipairs(rec.extras) do ex.part.Transparency = 1 end
+            showEntity(rec, false)
             if sess.base == "bot_duel" then
                 sess.duelKills = (sess.duelKills or 0) + 1
                 sess.kills += 1
@@ -1930,11 +1859,7 @@ local function updateEntity(sess, rec, dt)
                 rec.pos = Vector3.new(sp.x * S, 0, sp.z * S)
                 rec.hp = rec.maxHp
                 rec.alive = true
-                rec.body.Transparency = rec.bodyT or 0
-                rec.head.Transparency = 0
-                for _, ex in ipairs(rec.extras) do ex.part.Transparency = 0 end
-                rec.body.CanQuery = true
-                rec.head.CanQuery = true
+                showEntity(rec, true)
                 ModeService.placeEntity(rec)
             end
         end
@@ -2014,7 +1939,7 @@ local function updateEntity(sess, rec, dt)
     if rec.ranged then
         stopDist = rec.rangeM * 0.6 * S
     else
-        stopDist = math.max(0.5, rec.rangeM * 0.7) * S
+        stopDist = math.max(0.5, rec.rangeM * 0.9) * S -- 1인칭 화면을 덮지 않도록 공격 거리 끝에서 멈춘다
     end
     rec.attackT -= dt
     rec.strafeT -= dt
@@ -2041,12 +1966,23 @@ local function updateEntity(sess, rec, dt)
         return
     end
 
-    -- 일반 몬스터
-    if rec.flying then
-        dist = moveEntityToward(rec, ppos, speed, dt, stopDist)
-    else
-        dist = moveEntityToward(rec, ppos, speed, dt, stopDist)
+    -- 일반 몬스터: 서로 겹치지 않게 밀어낸 뒤 플레이어에게 다가간다
+    local pushX, pushZ = 0, 0
+    for _, o in ipairs(allEntities) do
+        if o ~= rec and o.alive and o.owner == sess and o.kind ~= "target" then
+            local ox, oz = rec.pos.X - o.pos.X, rec.pos.Z - o.pos.Z
+            local need = (rec.radius * rec.scale + o.radius * o.scale) * 1.25 * S
+            local d = math.sqrt(ox * ox + oz * oz)
+            if d < need then
+                if d < 0.05 then ox, oz, d = math.cos(rec.id), math.sin(rec.id), 1 end
+                pushX += ox / d * (need - d)
+                pushZ += oz / d * (need - d)
+            end
+        end
     end
+    local pushK = math.min(1, dt * 5)
+    rec.pos += Vector3.new(pushX * pushK, 0, pushZ * pushK)
+    dist = moveEntityToward(rec, ppos, speed, dt, stopDist)
     local dx = ppos.X - rec.pos.X
     local dz = ppos.Z - rec.pos.Z
     rec.yaw = math.atan2(-dx, -dz)

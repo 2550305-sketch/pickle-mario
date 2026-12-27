@@ -606,12 +606,23 @@ gsCardsFrame.BackgroundTransparency = 1
 gsCardsFrame.ZIndex = 42
 gsCardsFrame.Parent = gameSelect
 
-local gsClose = makeButton(gameSelect, "⊗  나가기", {
+local gsClose = makeButton(gameSelect, "⊗  닫기", {
     sz = UDim2.fromOffset(220, 46), pos = UDim2.new(0.5, 0, 1, -24), anchor = Vector2.new(0.5, 1),
     color = Color3.fromRGB(120, 30, 44), size = 18, radius = 14, zindex = 44,
 })
 gsClose.Activated:Connect(function()
     closePanels()
+end)
+-- 전투 중에 M 으로 열면 보이는 "대기실로 나가기"
+local gsLeave = makeButton(gameSelect, "⌂  대기실로 나가기", {
+    sz = UDim2.fromOffset(240, 46), pos = UDim2.new(0.5, 126, 1, -24), anchor = Vector2.new(0.5, 1),
+    color = Color3.fromRGB(28, 92, 140), size = 18, radius = 14, zindex = 44,
+})
+gsLeave.Name = "GsLeave"
+gsLeave.Visible = false
+gsLeave.Activated:Connect(function()
+    closePanels()
+    remotes[Remotes.LeaveMode]:FireServer()
 end)
 
 -- 매칭 큐 배너 (스톱워치: 매칭 시작 순간부터 MM:SS 로 멈추지 않고 올라간다)
@@ -1239,6 +1250,8 @@ openPanel = function(id)
         -- [PLAY] → "게임 선택" 전체 화면 (배드워즈 스타일 · BlurEffect + 어두운 스크림)
         panel.Visible = false
         renderGameSelect()
+        gsLeave.Visible = modeState ~= nil and modeState.active == true
+        gsClose.Position = UDim2.new(0.5, gsLeave.Visible and -126 or 0, 1, -24)
         gameSelect.Visible = true
         gameSelectBlur.Enabled = true
         return
@@ -2180,7 +2193,7 @@ local upgradeBar = Instance.new("Frame")
 upgradeBar.Name = "UpgradeBar"
 upgradeBar.BackgroundTransparency = 1
 upgradeBar.AnchorPoint = Vector2.new(0.5, 1)
-upgradeBar.Position = UDim2.new(0.5, 0, 1, -18)
+upgradeBar.Position = UDim2.new(0.5, 0, 1, -112) -- 왼쪽 아래 정보 판 위쪽
 upgradeBar.Size = UDim2.fromOffset(340, 44)
 upgradeBar.Visible = false
 upgradeBar.ZIndex = 8
@@ -2205,8 +2218,8 @@ local function refreshUpgradeBar()
     upgradeBar.Visible = canUse == true
     if canUse then
         local cost = Modes.upgradeCost(profile and profile.level or 1)
-        gunBtn.Text = string.format("총 강화 ◆%d (피해 +18%%)", cost)
-        hpBtn.Text = string.format("체력 강화 ◆%d (최대HP +30)", cost)
+        gunBtn.Text = string.format((touchMode and "" or "[3] ") .. "총 강화 ◆%d (피해 +18%%)", cost)
+        hpBtn.Text = string.format((touchMode and "" or "[4] ") .. "체력 강화 ◆%d (최대HP +30)", cost)
         local g = modeState.gold or 0
         gunBtn.BackgroundColor3 = g >= cost and Color3.fromRGB(22, 90, 120) or Color3.fromRGB(40, 44, 54)
         hpBtn.BackgroundColor3 = g >= cost and Color3.fromRGB(24, 96, 60) or Color3.fromRGB(40, 44, 54)
@@ -2289,6 +2302,10 @@ UserInputService.InputBegan:Connect(function(inp, processed)
     if processed then return end
     if inp.KeyCode == Enum.KeyCode.M then
         openPanel("modes")
+    elseif inp.KeyCode == Enum.KeyCode.Three and upgradeBar.Visible then -- 1인칭에서는 마우스로 누를 수 없어 숫자 키로 산다
+        remotes[Remotes.BuyUpgrade]:FireServer("gun")
+    elseif inp.KeyCode == Enum.KeyCode.Four and upgradeBar.Visible then
+        remotes[Remotes.BuyUpgrade]:FireServer("hp")
     elseif inp.KeyCode == Enum.KeyCode.Escape and currentPanel then
         closePanels()
     end

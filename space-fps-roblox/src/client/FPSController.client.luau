@@ -1102,6 +1102,27 @@ local function applySafeZoneUi(zoneId)
     end
 end
 
+-- 시점: 전투·연습 구역은 1인칭 고정, 대기실·커뮤니티는 3인칭(휠로 자유롭게).
+--   전투 중 V 를 누르면 3인칭으로 바꿀 수 있고(camState.third), 구역이 바뀌면 다시 1인칭으로 시작한다.
+local function applyView()
+    local C = GameConfig.CAMERA
+    player.CameraMode = Enum.CameraMode.Classic
+    if inSafeZone() or camState.third then
+        player.CameraMaxZoomDistance = C.MAX_ZOOM
+        if camState.viewLocked then
+            camState.viewLocked = false
+            player.CameraMinZoomDistance = C.THIRD_DIST -- 1인칭에서 뒤로 빼낸 다음 줌 범위를 되돌린다
+            task.wait(0.15)
+            if camState.viewLocked then return end
+        end
+        player.CameraMinZoomDistance = C.MIN_ZOOM
+    else
+        camState.viewLocked = true
+        player.CameraMinZoomDistance = C.MIN_ZOOM
+        player.CameraMaxZoomDistance = C.MIN_ZOOM
+    end
+end
+
 local function onZoneChanged(first)
     local zoneId = player:GetAttribute(ATTRS.Zone) or "Lobby"
     local Z = ZONES[zoneId]
@@ -1109,6 +1130,8 @@ local function onZoneChanged(first)
         setToast("→ " .. Z.label, "info")
     end
     applySafeZoneUi(zoneId)
+    camState.third = false
+    task.spawn(applyView)
 end
 
 local function requestReload()
@@ -1198,8 +1221,8 @@ local function pressFire()
             VM.burstNextAt = now + Weapons.burstInterval(def)
             sendShot(def)
         end
-    elseif def.mode ~= "auto" then
-        -- 펌프·볼트: 누를 때마다 1발
+    else
+        -- 펌프·볼트는 누를 때마다 1발. 연발도 첫 발은 여기서 쏜다 (아주 짧은 클릭이 프레임 사이에 묻히지 않게)
         if now >= VM.nextShotAt and (player:GetAttribute(ATTRS.Ammo) or 0) > 0 then
             VM.nextShotAt = now + Weapons.fireInterval(def)
             sendShot(def)
@@ -1439,6 +1462,10 @@ local function onLocalCharacter(character)
             localParts[#localParts + 1] = d
         end
     end
+    -- 나중에 입혀지는 의상·모자도 1인칭에서 숨긴다
+    character.DescendantAdded:Connect(function(d)
+        if d:IsA("BasePart") and localCharacter == character then localParts[#localParts + 1] = d end
+    end)
     local humanoid = character:WaitForChild("Humanoid", 10)
     localHumanoid = humanoid
     if humanoid then
@@ -1448,10 +1475,7 @@ local function onLocalCharacter(character)
         end)
     end
     deathOverlay.Visible = pendingDead
-    -- 로블록스 기본 Classic 카메라 + 줌 0.5~28 studs (당기면 1인칭 · 밀면 3인칭)
-    player.CameraMode = Enum.CameraMode.Classic
-    player.CameraMinZoomDistance = GameConfig.CAMERA.MIN_ZOOM
-    player.CameraMaxZoomDistance = GameConfig.CAMERA.MAX_ZOOM
+    task.spawn(applyView)
 end
 
 player.CharacterAdded:Connect(onLocalCharacter)
@@ -1502,20 +1526,22 @@ end
 -- ────────────────────────────────────────────────────────────────────────────
 --  입력 — PC (이동 WASD · 점프 Space · 카메라 마우스/휠 줌은 로블록스 기본 조작 그대로)
 -- ────────────────────────────────────────────────────────────────────────────
--- V: 1인칭 ↔ 3인칭. 줌 한계를 잠깐 좁혀 카메라를 옮긴 뒤 원래 범위(0.5~28)로 되돌린다
+-- V: 1인칭 ↔ 3인칭
 local function toggleView()
-    local head = localCharacter and localCharacter:FindFirstChild("Head")
-    local cam = Workspace.CurrentCamera
-    if not head or not cam then return end
-    local C = GameConfig.CAMERA
-    if (cam.CFrame.Position - head.Position).Magnitude <= C.FIRST_PERSON_DIST then
-        player.CameraMinZoomDistance = 12
+    if inSafeZone() then
+        local head = localCharacter and localCharacter:FindFirstChild("Head")
+        local cam = Workspace.CurrentCamera
+        if not head or not cam then return end
+        if (cam.CFrame.Position - head.Position).Magnitude > GameConfig.CAMERA.FIRST_PERSON_DIST then
+            player.CameraMaxZoomDistance = GameConfig.CAMERA.MIN_ZOOM
+            task.wait(0.15)
+        else
+            camState.viewLocked = true
+        end
     else
-        player.CameraMaxZoomDistance = C.MIN_ZOOM
+        camState.third = not camState.third
     end
-    task.wait(0.15)
-    player.CameraMinZoomDistance = C.MIN_ZOOM
-    player.CameraMaxZoomDistance = C.MAX_ZOOM
+    applyView()
 end
 
 UserInputService.InputBegan:Connect(function(inp, processed)
@@ -2173,6 +2199,34 @@ rpAgain.Activated:Connect(function()
     end
     remotes[Remotes.EnterMode]:FireServer(opts)
 end)
+
+-- 1인칭에서는 마우스가 화면 가운데에 묶인다 → 누를 창이 떠 있는 동안에는 풀어 준다 (Modal 버튼)
+do
+    local holder = Instance.new("ScreenGui") -- HUD 는 게임 선택 창이 뜨면 꺼지므로 따로 둔다
+    holder.Name = "SpaceFPS_Mouse"
+    holder.ResetOnSpawn = false
+    holder.Parent = player.PlayerGui
+    local free = Instance.new("TextButton")
+    free.Name = "MouseFree"
+    free.Text = ""
+    free.BackgroundTransparency = 1
+    free.Size = UDim2.fromOffset(1, 1)
+    free.Modal = true
+    free.Visible = false
+    free.Parent = holder
+    local ui, root
+    RunService.Heartbeat:Connect(function()
+        ui = ui and ui.Parent and ui or player.PlayerGui:FindFirstChild("SpaceFPS_UI")
+        root = ui and ui:FindFirstChild("Root")
+        local open = drawer.Visible or revivePanel.Visible or resultPanel.Visible
+        for _, name in ipairs({ "Panel", "TutorialCard" }) do
+            local w = root and root:FindFirstChild(name)
+            open = open or (w ~= nil and w.Visible)
+        end
+        local gs = ui and ui:FindFirstChild("GameSelect")
+        free.Visible = open or (gs ~= nil and gs.Visible)
+    end)
+end
 
 -- 배너 페이드 (기존 Heartbeat 갱신에 얹는다)
 RunService.Heartbeat:Connect(function(dt)

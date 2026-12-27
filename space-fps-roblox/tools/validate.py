@@ -573,9 +573,9 @@ def check_config():
         (r"targetHp = 3", "깨지는 과녁 hp 3(원본 값 보존)"),
         (r"targetRespawn = 4\.2", "과녁 리스폰 4.2초"),
         (r"dummyRespawn = 2\.6", "연습 더미 리스폰 2.6초"),
-        (r"id = \"lobby-story\", zone = \"Lobby\", x = 0\.0, z = -30\.6", "대전 홀 안쪽 스토리 출격 포털 (0, -30.6)"),
-        (r"id = \"lobby-lot-public\", zone = \"Lobby\", x = 6\.3, z = -8\.0", "공용 공터 발판 (6.3, -8.0 · 원본 buildLotPads)"),
-        (r"id = \"lobby-lot-private\", zone = \"Lobby\", x = 9\.5, z = -8\.0", "개인 공터 발판 (9.5, -8.0 · 원본 buildLotPads)"),
+        (r"id = \"lobby-training\", zone = \"Lobby\", x = -9\.0, z = 6\.5", "대기실 핵심 발판 ① 사격장 (-9.0, 6.5)"),
+        (r"id = \"lobby-story\", zone = \"Lobby\", x = 0\.0, z = 6\.5", "대기실 핵심 발판 ② 스토리 출격 포털 (0, 6.5 · 아치)"),
+        (r"id = \"lobby-lots\", zone = \"Lobby\", x = 9\.0, z = 6\.5", "대기실 핵심 발판 ③ 빈 공터 (9.0, 6.5)"),
         (r"RESPAWN_TIME = 1\.5", "공용 공터 리스폰 1.5초"),
         (r"DEV_UNLOCK_STORY_WEAPON = false", "스토리 무기 기본 잠금"),
         (r"XP_KILL = 15", "XP_KILL 15"),
@@ -600,18 +600,22 @@ def check_config():
     # 발판 · 부스
     pads_block = cfg[cfg.index("GameConfig.PADS = {"):cfg.index("\n}\n", cfg.index("GameConfig.PADS = {"))]
     pads = re.findall(r'\{ id = "([a-z-]+)", zone = "(\w+)"', pads_block)
-    # T10: 원본 웹 대기장 배치 (매치 발판 8 + 스토리 1 + 공터 2 + 커뮤니티 1 + 부스 4 + 복귀 4)
-    check(len(pads) == 20, "GameConfig", f"발판 {len(pads)}개 (원본 대기장 배치 20개)")
-    check(len(re.findall(r'match = "solo"', pads_block)) == 4 and len(re.findall(r'match = "(?:duel|survival)"', pads_block)) == 4,
-          "GameConfig", "대전 홀 매치 발판: 솔로 4 + 다인용 4 (SOLO_PAD_POS · MULTI_PAD_POS)")
+    check(len(pads) == 12, "GameConfig", f"발판 {len(pads)}개 (핵심 3 + 복귀 3 + 부스 4 + 커뮤니티 왕복 2 — 중복 모드 발판 정리)")
+    check("lobby-range" not in pads_block and not re.search(r'id = "lobby-(range|battle|duel|survival|multi)"', pads_block),
+          "GameConfig", "기존에 흩어져 있던 배틀/AI/서바이벌/사격장 중복 바닥 발판 제거 (PLAY 버튼으로 통합)")
     panels = re.findall(r'id = "(booth-[a-z]+)".*?panel = "([a-z]+)"', pads_block, flags=re.S)
-    check(dict(panels) == {"booth-shop": "shop", "booth-wardrobe": "wardrobe", "booth-missions": "missions", "booth-leaderboard": "leaderboard"},
+    check(dict(panels) == {"booth-shop": "shop", "booth-wardrobe": "wardrobe", "booth-missions": "missions", "booth-leaderboard": "modes"},
           "GameConfig", f"부스 발판 4개 → 패널 {dict(panels)}")
-    check(re.search(r'id = "lobby-story".*?panel = "story".*?gate = true', pads_block, flags=re.S) is not None, "GameConfig", "스토리 출격 포털 → panel story + gate")
-    check(re.search(r'id = "lobby-lot-public".*?mode = "public_lot"', pads_block, flags=re.S) is not None
-          and re.search(r'id = "lobby-lot-private".*?mode = "private_lot"', pads_block, flags=re.S) is not None, "GameConfig", "공용/개인 공터 발판 → 모드 입장")
-    check(re.search(r"rooms = \{\s*\n\s*Weapons = \{ x0 = -44,.*\n\s*Duels = \{ x0 = -20,", cfg) is not None and "function GameConfig.inZone" in cfg,
-          "GameConfig", "무기 상점 · 대전 홀이 대기실(안전 구역)에 포함")
+    core = re.findall(r'id = "(lobby-(?:training|story|lots))"', pads_block)
+    check(core == ["lobby-training", "lobby-story", "lobby-lots"],
+          "GameConfig", f"대기실 핵심 발판 3개만 정면 배치 (왼쪽 사격장 · 중앙 스토리 출격 포털 · 오른쪽 빈 공터) {core}")
+    check(re.search(r'id = "lobby-story".*?panel = "story".*?gate = true', pads_block, flags=re.S) is not None, "GameConfig", "스토리 출격 포털 → panel story + gate 아치")
+    check(re.search(r'id = "lobby-lots".*?panel = "modes"', pads_block, flags=re.S) is not None, "GameConfig", "빈 공터 발판 → panel modes (공용/개인 선택)")
+    check(re.search(r'id = "lobby-training".*?target = "Training"', pads_block, flags=re.S) is not None, "GameConfig", "사격장 발판 → target Training")
+    booth_pos = {m[0]: (m[1], m[2]) for m in re.findall(r'id = "(booth-[a-z]+)", zone = "Lobby", x = (-?[0-9.]+), z = (-?[0-9.]+)', pads_block)}
+    check(booth_pos.get("booth-shop", ("",))[0] == "-13.0" and booth_pos.get("booth-wardrobe", ("",))[0] == "-13.0"
+          and booth_pos.get("booth-missions", ("",))[0] == "13.0" and booth_pos.get("booth-leaderboard", ("",))[0] == "13.0",
+          "GameConfig", f"부스 4개 양옆 벽면 대칭 배치 (서: 상점·옷장 / 동: 미션·순위표) {booth_pos}")
 
 
 def check_attr_refs():
@@ -665,7 +669,7 @@ def check_remotes():
     missing_s, missing_c, missing_both = [], [], []
     for k, v in defined.items():
         a = f"WaitForChild(Remotes.{k})" in srv_all
-        b = f"[Remotes.{k}]" in cli_all or f"WaitForChild(Remotes.{k}" in cli_all
+        b = f"[Remotes.{k}]" in cli_all
         if not a:
             missing_s.append(k)
         if not b:
@@ -755,7 +759,7 @@ def check_services():
         check(re.search(pat, mode) is not None, "ModeService", label)
     check("GameConfig.isAdmin(player)" in mode and "not isAdmin and profile.level <" in mode, "ModeService", "공용 공터 Lv.15+ 어드민 면제")
 
-    outfit = read(os.path.join(s, "OutfitApplier.server.luau"))
+    outfit = read(os.path.join(s, "OutfitApplier.server.luau")) + read(os.path.join(s, "OutfitBuilder.luau"))
     for pat, label in [
         (r"function OutfitApplier\.apply", "OutfitApplier.apply"),
         (r"Outfits\.mainColor", "의상 주 색상 적용"),
@@ -785,7 +789,7 @@ def check_services():
         (r"function buildArenas", "전투 아레나 자동 생성"),
         (r"Modes\.MAPS", "전투 맵 7종 테마"),
         (r"StoryData\.PLANETS", "스토리 행성 25개 테마"),
-        (r"LobbyBuilder\.build\(folder\)", "대기실: LobbyBuilder 로 원본 방 3개 생성"),
+        (r"function buildBooths", "대기실 부스 (상점·옷장·미션보드·순위표)"),
         (r"Kernel\.provide\(\"World\", WorldSvc\)", "World 서비스 공개 (아레나 좌표)"),
         (r"RequestMode", "모드 발판 → RequestMode"),
         (r"RequestPanel", "부스 발판 → RequestPanel"),
@@ -878,7 +882,7 @@ def check_quality_upgrade():
     vfx = read(os.path.join(ROOT, "src/client/VFXController.luau"))
     wm = read(os.path.join(ROOT, "src/shared/WeaponModels.luau"))
     combat = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
-    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau")) + read(os.path.join(ROOT, "src/server/EnemyModels.luau"))
     mb = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
     fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
@@ -959,10 +963,10 @@ def check_quality_upgrade():
 
     # ── 4. 입체 맵·몬스터·보스·10-5 대형 광장 ──
     for pat, label in [
-        (r"insidePad\[player\] = cfg\.id", "발판: 내려왔다가 다시 밟아야 재작동"),
-        (r"SpotLight", "SpotLight 조명 (커뮤니티 룸)"),
-        (r"GameConfig\.inZone", "이어진 방까지 포함한 구역 판정"),
-        (r"PadRing", "발판 원판"),
+        (r"local function decorateLobby", "대기실 연출 (네온 트림·아치 천장·조명·홀로그램)"),
+        (r"ArchRib", "대기실 아치 천장 리브"), (r"SpotLight", "대기실 SpotLight 조명"),
+        (r"local function buildHoloEmblem", "상점/옷장/미션/순위표 홀로그램 전시 부스"),
+        (r"GatePillar", "스토리 출격 포털 대형 네온 아치"), (r"DirSignMain", "방향 표지판"),
         (r"local function decorateArena", "전투 아레나 7종 입체 데코"),
         (r"local function decorateStoryArena", "스토리 행성 입체 레이아웃"), (r"local function buildFinalArena", "10-5 최종 보스 광장"),
         (r"FINAL_ARENA_HALF_X = 75", "최종 광장 halfX 75 (150m)"), (r"FINAL_ARENA_HALF_Z = 105", "최종 광장 halfZ 105 (210m)"),
@@ -1127,7 +1131,7 @@ def check_quality_upgrade():
         check(re.search(pat, mb) is not None, "MapBuilder", label)
     check(re.search(r'id = "lobby-community".*?target = "Community"', cfg, flags=re.S) is not None, "GameConfig", "대기실 커뮤니티 포털 발판 → target Community")
     check(re.search(r'id = "community-lobby".*?target = "Lobby"', cfg, flags=re.S) is not None, "GameConfig", "커뮤니티 룸 복귀 발판 → target Lobby")
-    check('id = "Community"' in cfg and "x0 = -78, x1 = -56, z0 = -12, z1 = 16" in cfg, "GameConfig", "ZONES.Community 별도 홀 좌표")
+    check('id = "Community"' in cfg and "x0 = -46, x1 = -24, z0 = -12, z1 = 16" in cfg, "GameConfig", "ZONES.Community 별도 홀 좌표")
     check('leaderboardKeys = { "Level", "TotalKills", "BattleWins", "BestWave", "StoryClears", "Coins" }' in cfg, "GameConfig", "ZONES.Community 리더보드 6키")
     check('Remotes.Community' in comm and 'Remotes.CommunityData' in comm, "CommunityService", "Remotes.Community / CommunityData 사용")
     check('remotes[Remotes.Community]' in ui and 'Remotes.CommunityData' in ui, "UIController", "커뮤니티 원격 사용")
@@ -1167,7 +1171,7 @@ def check_hotfix():
     combat = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
     fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
     mb = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
-    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau")) + read(os.path.join(ROOT, "src/server/EnemyModels.luau"))
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
     data = read(os.path.join(ROOT, "src/server/DataService.server.luau"))
     econ = read(os.path.join(ROOT, "src/server/EconomyService.server.luau"))
@@ -1179,7 +1183,7 @@ def check_hotfix():
     check("function GameConfig.isSafeZone" in cfg, "safe-zone", "GameConfig.isSafeZone(zoneId) 공용 판정")
     for pat, label in [
         (r"local function isSafeZone\(zoneId\)", "CombatService: isSafeZone 헬퍼"),
-        (r"local function canShoot\(player\)[\s\S]{0,300}?if isSafeZonePlayer\(player\) then return false end", "CombatService: canShoot — 안전 구역은 InMode 와 무관하게 차단"),
+        (r"local function canShoot\(player\).{0,200}?if isSafeZonePlayer\(player\) then return false end", "CombatService: canShoot — 안전 구역은 InMode 와 무관하게 차단"),
         (r"isShootingZone\(zone\) or player:GetAttribute\(ATTRS\.InMode\) == true", "canShoot: 전투·연습 구역(InMode 포함) 즉시 사격 가능"),
         (r'if isSafeZonePlayer\(player\) then\s*\n\s*evFireResult:FireClient\(player, \{ ok = false, action = "fire", reason = "zone", safe = true \}\)\s*\n\s*return',
          "onFireRequest: 안전 구역 발사 요청 서버 거부 (탄약·예광탄·탄피·폭발·특수 무기 없음)"),
@@ -1280,7 +1284,7 @@ def check_hotfix():
         (r"③ 성장 & 공터", "③ 성장 & 공터 단계"),
         (r"④ 출발!", "④ 출발! 단계"),
         (r"\[▶ PLAY\] 버튼", "① 상단 PLAY 버튼 안내"),
-        (r"정면 핵심 발판 3개", "① 정면 핵심 발판 3개 안내"),
+        (r"정면 문: 대전 홀", "① 정면 대전 홀 안내"),
         (r"로블록스 기본 조작 그대로", "② 이동·점프·확대/축소는 로블록스 기본 조작 안내"),
         (r"재장전: R", "② 재장전 R 안내"),
         (r"슬라이드: C / Ctrl — 한 번 더 누르면 캔슬", "② 슬라이드 C · 두 번 누르면 캔슬 안내"),
