@@ -1164,7 +1164,12 @@ def check_quality_upgrade():
     for pat, label in [
         (r'GetOrderedDataStore\(LB_STORE_NAME,\s*d\.key\)', "OrderedDataStore 사용 — 항목별 scope (LB_STORE_NAME, d.key) 로 분리 (T20)"),
         (r"local store = lbStores\[key\]", "항목별 저장소 lbStores[key] 사용"),
-        (r"store:SetAsync\(uid, math\.floor\(memLb\[key\]\[uid\]\)\)", "항목별 저장소에 기록 (서로 덮어쓰지 않음)"),
+        (r"store:SetAsync\(uid, mine\)", "코인(현재 보유)만 SetAsync 로 기록 — 항목별 저장소 lbStores[key] (919f11d)"),
+        (r"best = math\.max\(tonumber\(old\) or 0, mine\)", "최고 기록은 저장된 값보다 높을 때만 UpdateAsync 로 갱신 (919f11d)"),
+        (r"local trusted = Data\.canSave\(player\)", "프로필을 못 읽은 사람(Data.canSave 거짓)은 순위 저장소에 쓰지 않음 (919f11d)"),
+        (r"if store and trusted and lastSubmitted\[key \.\. uid\] ~= mine then", "값이 그대로면 다시 쓰지 않음 — lastSubmitted (919f11d)"),
+        (r"BattleWins = math\.floor\(tonumber\(st\.duelWins\) or 0\)", "배틀 승리 = st.duelWins (없는 battleWins·wins 대신) (919f11d)"),
+        (r"TotalKills = math\.floor\(tonumber\(st\.kills\) or 0\)", "총 킬 = st.kills 만 (보스 처치 중복 합산 제거) (919f11d)"),
         (r"return store:GetSortedAsync\(false, TOP_N\)", "항목별 저장소에서 상위 10 읽기"),
         (r"while world and world:GetAttribute\(GameConfig\.ATTRS\.Built\) ~= true and waited < 60 do waited \+= task\.wait\(0\.2\) end", "맵 생성 대기 60초 상한 (T21)"),
         (r'key = "Level"', "리더보드 ① Level (레벨)"), (r'key = "TotalKills"', "리더보드 ② TotalKills (총 킬/전투)"),
@@ -1185,9 +1190,20 @@ def check_quality_upgrade():
         (r"CollectionService:GetTagged\(\"CommunityPrompt\"\)", "ProximityPrompt → 커뮤니티 UI 오픈"),
         (r"evCommunityData:FireClient", "CommunityData 브로드캐스트"),
         (r"Community\.refreshBoards|refreshBoards\(snap\)", "벽면 SurfaceGui 보드 갱신"),
+        (r"elseif ok then\s*\n\s*communityStoreOk = true", "빈 저장소(GetAsync nil)를 정상으로 처리 — 첫 글부터 저장 (919f11d)"),
+        (r"local function changeBoards\(change\)", "changeBoards — 저장소 최신 내용 위에 바뀐 것만 적용 (919f11d)"),
+        (r"communityStore:UpdateAsync\(BOARD_KEY, function\(old\)", "게시판 저장은 UpdateAsync 로 병합 — 다른 서버가 쓴 글 보존 (919f11d)"),
+        (r"decodeBoards\(old\)", "저장소 원문이 읽히지 않으면 덮어쓰지 않음 (return nil) (919f11d)"),
+        (r"REFRESH_COOLDOWN = 15", "새로고침 서버 전체 15초 쿨다운 — 요청 한도 보호 (919f11d)"),
+        (r"loadCommunityStore\(\) -- 다른 서버에서 올린 글·공지도 보이게", "90초 주기로 게시판 다시 읽기 (919f11d)"),
+        (r"nameCache\[userId\]", "접속하지 않은 사람 이름 캐시 (919f11d)"),
         (r'Kernel\.provide\("Community"', "Kernel.provide Community"),
     ]:
         check(re.search(pat, comm) is not None, "CommunityService", label)
+    check("saveCommunityStore" not in comm and re.search(r"communityStore:SetAsync\(", comm) is None, "CommunityService",
+          "게시판 전체를 SetAsync 로 덮어쓰는 옛 저장 경로 제거 (919f11d)")
+    check(re.search(r"tonumber\(st\.bossKills\)|st\.battleWins|st\.wins\b", comm) is None, "CommunityService",
+          "옛 잘못된 필드(bossKills 합산·battleWins·wins) 제거 (919f11d)")
     for pat, label in [
         (r"local function buildCommunityRoom", "커뮤니티 & 명예의 전당 별도 홀 생성"),
         (r"buildCommunityRoom\(world\)", "월드 생성 시 커뮤니티 룸 호출"),
