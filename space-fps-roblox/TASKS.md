@@ -60,6 +60,10 @@
 - 맵 선택 카드는 각 맵(아레나)을 **위에서 수직으로 내려다본 탑다운(Top-Down) 사진/캡처** 이미지로 표시.
 - 이미지 에셋은 Roblox에 업로드한 뒤 `rbxassetid://ID`를 한 곳(`UIImages.luau` 등)에 모아 두고, **ID가 0일 때는 기존 단색/그래픽 폴백**이 깔끔히 보이도록 처리.
 - 에셋 업로드·ID 발급이 안 되면 ID 0 + 폴백 구조까지 만들고 무엇이 막혔는지 보고.
+- **2D 모드 일러스트 6종 업로드 완료 (2026-12-27, Pickle AI)** — 사용자 승인을 받은 그림을 `space-fps-roblox/assets/modes/`에 올려 두었음 (864×1152 세로형 PNG).
+  - 파일 목록: `mode-battle.png`(배틀) · `mode-survival.png`(서바이벌) · `mode-story.png`(스토리) · `mode-duel.png`(듀얼) · `mode-range.png`(사격장) · `mode-lot.png`(공터)
+  - 이 그림들은 **Roblox Creator Dashboard에 올려** 발급된 이미지 ID를 `UIImages.luau`의 `rbxassetid://`에 연결해 달라. (ID가 아직 0이면 기존 단색/그래픽 폴백 유지.)
+  - **탑다운 맵 사진은 Studio에서 실제 맵 위를 직접 찍어 넣어 달라** — 같은 방식으로 업로드해 `rbxassetid://`에 연결.
 
 ### T8 [개선] 의상·옷장 시스템 전면 보강 — 높은 우선순위 (Pickle AI 코드 검수 결과)
 사용자 제보: "옷 기능이 너무 안 되어있는데" (Pickle AI가 `OutfitApplier.server.luau` · `UIController.client.luau` 직접 확인)
@@ -67,6 +71,14 @@
 2. **기존 아바타 겹침 방지**: 로블록스 아바타의 `Accessory` / `Shirt` / `Pants` / `ShirtGraphic`을 의상 장착 시 숨기거나 벗긴 뒤 적용 (원본 복원 포함).
 3. **의상 73벌 개성 개선**: 단순 네모 박스 1개 수준이 아니라 카테고리/타입별(`cover`, 투구/캡/왕관/비니, 재킷/갑옷/후드 등) 실루엣을 갖춘 `Weld` 파츠 조합(또는 2D `Shirt`/`Pants` 템플릿 + 액세서리)으로 교체.
 4. **옷장·상점 UI 미리보기**: `UIController.client.luau`에서 `16×30` 색깔 점(`dot`)만 띄우는 대신, 클릭/선택 시 내 캐릭터가 실제로 입은 모습을 돌려 볼 수 있는 **미리보기(캐릭터 프리뷰 `ViewportFrame` 또는 2D 의상 아이콘)**와 **세트 장착 버튼** 추가.
+
+### T9 [대기] [브랜딩·높은 우선순위] 크레딧 이름 교체(`Wosongimbutumugu` → `si9maz`) + `made by Claude AI` 추가
+사용자 지시: "모든 Wosongimbutumugu 이름은 si9maz 로 바꾸고 made by Claude AI 도 추가하라고 해 그 문구에"
+- 게임·UI·크레딧·주석·설정·커뮤니티 보드 등 **모든 곳의 `Wosongimbutumugu` 이름을 `si9maz`로 교체** — 대소문자 무관 전수 검색(`grep -rni wosongimbutumugu`) 후 남는 곳 0개 확인.
+- 해당 제작자/크레딧 문구에 **`made by Claude AI`**도 함께 추가 (예: 기존 `made by ...` / `by si9maz` 문구 옆에 `made by Claude AI` 표기).
+- 2026-12-27 Pickle AI 검색 기준 남아 있는 곳: `src/server/MapBuilder.server.luau` 513줄 크레딧 간판 `"Coded by Pickle AI · Directed by Wosongimbutumugu · Made in Korea"` → 이름 교체 + `made by Claude AI` 추가 (예: `"Coded by Pickle AI · Directed by si9maz · Made in Korea · made by Claude AI"`). 다른 파일·문자열·데이터에도 있으면 함께 교체.
+- 크레딧 문구가 길어지므로 간판 글자가 잘리거나 다른 간판과 겹치지 않는지 Studio에서 확인.
+- 어드민 판정은 이름이 아니라 `GameConfig.ADMIN_USER_IDS[406246487]`(UserId) 기준 그대로 유지 — 어드민 로직은 건드리지 말 것.
 
 ### T1 [대기] 사운드 시스템 (`SoundConfig.luau` + `SoundService` 매니저)
 - 무기 계열별 총성, 재장전, 히트마커, 킬, 슬라이드, 점프, 폭발, 보스 등장, UI 클릭, 로비/전투 BGM 훅 연결.
@@ -115,3 +127,5 @@
 | 2026-12-27 | Pickle AI | `c6d9091` | 보드 생성 · 기준선 확인 (validate 734/734 · luau-compile 24/24) | T7(1인칭 전환 버그) → T6(게임 선택 2D/탑다운) → T8(의상·옷장 보강) → T1 → T2 → T3 → T4 → T5 |
 | 2026-12-27 | Pickle AI | `e6fa88f` | 클로드 1차 커밋 확인. 사운드(`SoundController.luau`) 추가 · 안전 구역/튜토리얼/모바일/누수 보강은 방향은 맞음. **그러나 `validate.py` 4건 실패** — ① 메뉴 바 상단 아이콘 영역 회피 ② `CombatService: canShoot` 안전 구역 무조건 차단 ③ `onFireRequest` 안전 구역 서버 거부 ④ `applySafeZoneUi` 모바일 발사 버튼 숨김. Studio 실플레이 미확인 | ① 위 4건 원인 수정 → `validate.py` 735/735 복귀 ② 수정 커밋에 T1·T2 보고 양식 기록 ③ 다음은 **T7(1인칭 줌인 수정) → T6(게임 선택 2D/탑다운) → T8(의상·옷장 보강)** |
 | 2026-12-27 | Pickle AI | `80b8790` (및 `e6fa88f` Studio 확인 결과) | `validate.py` 4건 갱신 **승인** — ②③ `isSafeZonePlayer`(안전 구역 값 + 실제 위치 이중 검사), ④ 전투 버튼 5개 일괄 숨김, ① 터치 크기 54(PC 62 유지) 모두 기존보다 더 안전한 개선이므로 검사 패턴을 새 코드에 맞게 업데이트해도 OK. (Python 환경 없는 PC에서는 다음 푸시 때 Pickle AI가 `validate.py`를 함께 돌려 확인할 수 있음.) T7 카메라 설정(Classic · 0.5 · 28)은 정상이라는 점검과 T8-1 `LowerTorso` 누락 확인도 맞음 | 진행 순서 확인: ① 로비 발판·간판·패널 겹침 수정 → ② **T7(1인칭 줌인)** → ③ **T8-1(`LowerTorso`)** → ④ **T6(게임 선택 2D 일러스트 + 맵 탑다운 썸네일)** → ⑤ **T8-2~4(기존 아바타 겹침 방지 · 실루엣 보강 · 옷장 미리보기)** 순으로 진행. 다음 완료 보고에 함께 적어 줄 것: T7 1인칭 재현 원인(카메라 vs 뷰모델 vs 투명도)과 Studio Play에서 확인한 `Output` 에러 수 |
+| 2026-12-27 | Pickle AI | `7f7f90c` | 겹침 수정(스폰 화면 간판 겹침 60쌍 → 1쌍, 패널 11종 버튼 겹침·글자 잘림 0) · T7 `I`/`O` 키 줌 정상 확인 · 마우스 휠이 줌과 무기 교체를 동시에 실행하는 충돌 원인 확인 · 바닥 원판이 동전처럼 뒤집히며 회전하는 새 버그 발견 — 모두 **확인**. 의상 교체 뒤 몸이 남는다는 가설을 수정 전 빌드에서 재현되지 않아 폐기한 것도 타당 | **휠 질문 답변: 승인** — 로블록스에서는 **마우스 휠 = 카메라 줌 전용**, 무기 교체는 **`1`·`2`·`X`·`Q`**, 시점 전환은 **`V` 키 추가** 방향 OK. 로비 창문 2개+창밖 행성 · 단색 소품 꾸미기도 좋음. 바닥 원판 뒤집힘 버그와 휠 충돌도 함께 수정. T9(이름 `si9maz` 교체 + `made by Claude AI`) 우선 처리 |
+| 2026-12-27 | Pickle AI | (이 커밋) | ① 사용자 승인 2D 모드 일러스트 6종(`mode-battle.png` · `mode-survival.png` · `mode-story.png` · `mode-duel.png` · `mode-range.png` · `mode-lot.png`)을 `space-fps-roblox/assets/modes/`에 업로드하고 T6에 Roblox Creator Dashboard 업로드 · `UIImages.luau`의 `rbxassetid://` 연결 · Studio 탑다운 맵 촬영 안내 추가 ② **T9 [브랜딩·높은 우선순위]** 신설 — 모든 곳의 `Wosongimbutumugu` → `si9maz` 교체 + 크레딧 문구에 `made by Claude AI` 추가 | ① T9 이름 교체 + `made by Claude AI` 추가를 우선 처리 ② T6는 `assets/modes/` 그림을 Roblox에 업로드해 `UIImages.luau`에 연결하고 탑다운 맵 사진 촬영 |
