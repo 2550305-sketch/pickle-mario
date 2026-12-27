@@ -190,14 +190,37 @@ local zoneLabel = makeLabel(screenGui, "ZoneLabel", "대기실 · 메인 홀", {
 local zoneSub = makeLabel(screenGui, "ZoneSub", "", { size = 14, sz = UDim2.fromOffset(520, 40), pos = UDim2.fromOffset(18, 40), color = Color3.fromRGB(170, 205, 230) })
 do -- keep clear of the Roblox menu/chat icons in the top bar
     local ok, inset = pcall(function() return game:GetService("GuiService").TopbarInset end)
-    if ok and inset then zoneLabel.Position = UDim2.fromOffset(math.max(18, inset.Min.X + 8), touchMode and 18 or 12) end
+    if ok and inset then
+        local left = math.max(18, inset.Min.X + 8)
+        zoneLabel.Position = UDim2.fromOffset(left, touchMode and 18 or 8)
+        zoneSub.Position = UDim2.fromOffset(left, 34)
+    end
     if touchMode then zoneLabel.TextSize = 15 end
     zoneSub.Visible = not touchMode -- keyboard hints; no room for them on phones
 end
+-- 밝은 바닥·네온 위에서도 글씨가 읽히도록 글씨 뒤에 까는 어두운 판 (한쪽 끝은 투명하게 사라진다)
+local function hudPlate(parent, name, pos, size, fadeLeft)
+    local f = Instance.new("Frame")
+    f.Name = name
+    f.Position, f.Size = pos, size
+    f.BackgroundColor3 = Color3.fromRGB(5, 9, 18)
+    f.BackgroundTransparency = 0.3
+    f.BorderSizePixel = 0
+    f.ZIndex = 1
+    f.Parent = parent
+    local round = Instance.new("UICorner")
+    round.CornerRadius = UDim.new(0, 10)
+    round.Parent = f
+    local g = Instance.new("UIGradient")
+    g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, fadeLeft and 1 or 0), NumberSequenceKeypoint.new(fadeLeft and 0.4 or 0.6, 0), NumberSequenceKeypoint.new(1, fadeLeft and 0 or 1) })
+    g.Parent = f
+    return f
+end
+if not touchMode then hudPlate(screenGui, "StatusPlate", UDim2.new(0, 8, 1, -132), UDim2.fromOffset(470, 124), false) end
 local adminBadge = Instance.new("Frame")
 adminBadge.Name = "AdminBadge"
 adminBadge.Size = UDim2.fromOffset(76, 24)
-adminBadge.Position = UDim2.fromOffset(18, touchMode and 62 or 84)
+adminBadge.Position = touchMode and UDim2.fromOffset(18, 62) or UDim2.new(0, 184, 1, -68) -- PC 는 체력 글씨 옆
 adminBadge.BackgroundColor3 = GameConfig.ADMIN.BADGE_COLOR
 adminBadge.BackgroundTransparency = 0.05
 adminBadge.BorderSizePixel = 0
@@ -308,6 +331,7 @@ ammoFrame.AnchorPoint = Vector2.new(1, 1)
 ammoFrame.BackgroundTransparency = 1
 ammoFrame.ZIndex = 2
 ammoFrame.Parent = screenGui
+hudPlate(ammoFrame, "AmmoPlate", UDim2.fromOffset(-20, -8), UDim2.new(1, 32, 1, 16), true)
 local weaponNameLabel = makeLabel(ammoFrame, "WeaponName", "", { size = 18, sz = UDim2.fromOffset(280, 24), pos = UDim2.fromOffset(0, 0), xAlign = Enum.TextXAlignment.Right })
 local ammoText = makeLabel(ammoFrame, "AmmoText", "30 / 30", { size = 36, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(280, 44), pos = UDim2.fromOffset(0, 22), xAlign = Enum.TextXAlignment.Right })
 local reloadBarBg = Instance.new("Frame")
@@ -337,14 +361,14 @@ local reloadText = makeLabel(ammoFrame, "ReloadText", "", { size = 13, sz = UDim
 
 -- 오른쪽 위: 무기 목록 버튼 + 처치 피드
 local weaponBtn = makeButton(screenGui, "WeaponBtn", touchMode and "무기" or "무기 [B]", {
-    sz = UDim2.fromOffset(100, 36), pos = UDim2.new(1, -16, 0, 62), anchor = Vector2.new(1, 0),
+    sz = UDim2.fromOffset(100, 36), pos = touchMode and UDim2.new(1, -16, 0, 62) or UDim2.new(1, -16, 1, -172), anchor = Vector2.new(1, 0), -- PC 오른쪽 위는 로블록스 플레이어 목록 자리
     color = Color3.fromRGB(16, 30, 46), size = 15,
 })
 
 local feedFrame = Instance.new("Frame")
 feedFrame.Name = "KillFeed"
 feedFrame.Size = UDim2.fromOffset(320, 120)
-feedFrame.Position = UDim2.new(1, -16, 0, 104)
+feedFrame.Position = touchMode and UDim2.new(1, -16, 0, 104) or UDim2.new(1, -16, 0.42, 0)
 feedFrame.AnchorPoint = Vector2.new(1, 0)
 feedFrame.BackgroundTransparency = 1
 feedFrame.ZIndex = 2
@@ -509,6 +533,7 @@ local camState = {
     prevLook = nil, wasAirborne = false, lastVelY = 0,
     crossGap = 7,
     baseFov = GameConfig.CAMERA.BASE_FOV,
+    appliedPitch = 0, appliedYaw = 0, -- 이미 카메라에 더해 둔 반동 (다음 프레임에 차이만 더한다)
 }
 local settingsShake = 1
 local passes = {}
@@ -750,9 +775,17 @@ local function onRender(dt)
         -- 기본 카메라 CFrame 뒤에 델타를 곱한다 (반동 · 히트스톱 펀치 · 슬라이드 낮춤/기울임 · 착지 스프링)
         local punchK = camState.punch
         local camDip = -S_CFG.CAMERA_DIP * slideK + camState.landingDip
-        cameraNow.CFrame = cameraNow.CFrame
+        -- 기본 카메라는 직전 프레임의 시선을 이어받으므로 반동을 매번 통째로 더하면 시선이 계속 밀려난다.
+        -- 지난번에 더한 양과의 차이만 적용하면 반동이 끝났을 때 원래 조준점으로 정확히 돌아온다.
+        local wantPitch, wantYaw = camState.recoilPitch + punchK * 0.028, camState.recoilYaw
+        local dPitch, dYaw = wantPitch - camState.appliedPitch, wantYaw - camState.appliedYaw
+        camState.appliedPitch, camState.appliedYaw = wantPitch, wantYaw
+        local cf = cameraNow.CFrame
+        cameraNow.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, dYaw, 0) * cf.Rotation
             * CFrame.new((math.random() - 0.5) * punchK * 0.05, camDip + (math.random() - 0.5) * punchK * 0.04, -punchK * 0.18)
-            * CFrame.Angles(camState.recoilPitch + punchK * 0.028, camState.recoilYaw, camState.recoilRoll + slideRoll + punchK * 0.03 * (math.random() - 0.5))
+            * CFrame.Angles(dPitch, 0, camState.recoilRoll + slideRoll + punchK * 0.03 * (math.random() - 0.5))
+    else
+        camState.appliedPitch, camState.appliedYaw = 0, 0
     end
 
     if not vm.folder then return end
@@ -1120,7 +1153,7 @@ local function sendShot(def)
         VM.flashUntil = os.clock() + 0.05
         VM.flashScale = def.id == "shotgun" and 1.7 or (def.id == "sniper" and 1.3 or 1.0)
         local shake = settingsShake
-        camState.recoilPitch = math.clamp(camState.recoilPitch - rec * 1.35 * shake, -0.06, 0.02)
+        camState.recoilPitch = math.clamp(camState.recoilPitch + rec * 1.35 * shake, -0.02, 0.06)
         camState.recoilYaw = math.clamp(camState.recoilYaw + (math.random() - 0.5) * rec * 0.9 * shake, -0.035, 0.035)
         camState.recoilRoll = math.clamp(camState.recoilRoll + (math.random() - 0.5) * rec * 0.5 * shake, -0.02, 0.02)
         camState.fovKick = math.min(5, camState.fovKick + rec * 22)
@@ -1135,7 +1168,7 @@ local function sendShot(def)
     else
         -- 화염방사기 · 애시드 스프레이어: 화면 플래시 없음 · 아주 약한 반동 (연속 화염 제트는 onRender 가 처리)
         VM.kick = math.min(0.5, VM.kick + 0.035)
-        camState.recoilPitch = math.clamp(camState.recoilPitch - 0.0012, -0.03, 0.01)
+        camState.recoilPitch = math.clamp(camState.recoilPitch + 0.0012, -0.01, 0.03)
     end
 end
 
@@ -1278,7 +1311,7 @@ local function refreshZoneSub()
         if touchMode then
             zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · 위 '무기' 버튼으로 무기 변경"
         else
-            zoneSub.Text = "안전 구역(사격 없음) · 발판을 밟으면 이동 · PLAY 버튼으로 게임 선택 · 1/2/X 무기 · V 시점 · B 무기 목록"
+            zoneSub.Text = "안전 구역 · PLAY 로 게임 선택 · V 시점 · B 무기 목록"
         end
     elseif zoneId == "Community" then
         zoneSub.Text = "안전 구역(사격 없음) · E 상호작용으로 게시판·공지·명예의 전당 · 복귀 발판으로 대기실"
@@ -1732,7 +1765,8 @@ RunService:BindToRenderStep("SF_ViewModel", Enum.RenderPriority.Camera.Value + 1
 -- ════════════════════════════════════════════════════════════════════════════
 local profileChip = makeLabel(screenGui, "ProfileChip", "", {
     size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(430, 22),
-    pos = UDim2.new(1, -446, 0, 21), xAlign = Enum.TextXAlignment.Right, color = Color3.fromRGB(255, 224, 150),
+    pos = touchMode and UDim2.new(1, -446, 0, 21) or UDim2.new(0, 18, 1, -122),
+    xAlign = touchMode and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, color = Color3.fromRGB(255, 224, 150),
 })
 
 local modeHud = Instance.new("Frame")
@@ -1862,7 +1896,7 @@ slideHud.Visible = not touchMode -- the slide button shows the same state
 local vipBadge = Instance.new("Frame")
 vipBadge.Name = "VipBadge"
 vipBadge.Size = UDim2.fromOffset(58, 24)
-vipBadge.Position = UDim2.fromOffset(100, touchMode and 62 or 84)
+vipBadge.Position = touchMode and UDim2.fromOffset(100, 62) or UDim2.new(0, 266, 1, -68)
 vipBadge.BackgroundColor3 = Color3.fromRGB(255, 194, 61)
 vipBadge.BorderSizePixel = 0
 vipBadge.Visible = false

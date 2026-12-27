@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Outfits = require(Shared:WaitForChild("Outfits"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+local OutfitBuilder = require(script.Parent:WaitForChild("OutfitBuilder"))
 
 local Data = Kernel.waitFor("Data")
 local Combat = Kernel.waitFor("Combat")
@@ -74,32 +75,56 @@ local function collectBody(character)
     return body
 end
 
--- 부품 하나를 만든다 (충돌·충돌감지 끔, 질량 없음)
-local function makeWornPart(parentModel, name, size, cframe, color, material)
-    local part = Instance.new("Part")
-    part.Name = name
-    part.Anchored = false
-    part.CanCollide = false
-    part.CanQuery = false
-    part.CanTouch = false
-    part.Massless = true
-    part.CastShadow = false
-    part.Size = size
-    part.CFrame = cframe
-    part.Color = color
-    part.Material = material or Enum.Material.SmoothPlastic
-    part.Parent = parentModel
-    return part
+-- 의상 아래로 가려지는 아바타 옷·액세서리를 숨긴다 (의상을 벗으면 그대로 돌아온다)
+local hidden = setmetatable({}, { __mode = "k" }) -- [character] = { 되돌리는 함수 … }
+local AT = Enum.AccessoryType
+local COVERS = {
+    [AT.Hat] = "hat", [AT.Hair] = "cover", [AT.Face] = "cover", [AT.Eyebrow] = "cover", [AT.Eyelash] = "cover",
+    [AT.Neck] = "top", [AT.Shoulder] = "top", [AT.Front] = "top", [AT.Back] = "top", [AT.Jacket] = "top", [AT.Sweater] = "top",
+    [AT.Shirt] = "top", [AT.TShirt] = "top", [AT.Waist] = "bottom", [AT.Pants] = "bottom", [AT.Shorts] = "bottom", [AT.DressSkirt] = "bottom",
+}
+-- 종류가 비어 있는 옛 액세서리는 붙는 자리 이름으로 판단한다
+local BY_ATTACHMENT = {
+    { "Hair", "cover" }, { "Hat", "hat" }, { "Face", "cover" }, { "Neck", "top" }, { "Collar", "top" }, { "Shoulder", "top" }, { "Body", "top" }, { "Waist", "bottom" },
+}
+
+local function showAll(character)
+    for _, undo in ipairs(hidden[character] or {}) do undo() end
+    hidden[character] = {}
 end
 
-local function weldTo(part, target)
-    if not target then return end
-    local weld = Instance.new("WeldConstraint")
-    weld.Part0 = target
-    weld.Part1 = part
-    weld.Parent = part
+local function set(character, inst, prop, value)
+    local before = inst[prop]
+    if before == value then return end
+    inst[prop] = value
+    table.insert(hidden[character], function() if inst.Parent then inst[prop] = before end end)
 end
 
+local function hideUnder(character, worn)
+    for _, d in ipairs(character:GetChildren()) do
+        if d:IsA("Accessory") then
+            local slot = COVERS[d.AccessoryType]
+            local handle = d:FindFirstChild("Handle")
+            local at = handle and handle:FindFirstChildOfClass("Attachment")
+            if not slot and at then
+                for _, rule in ipairs(BY_ATTACHMENT) do
+                    if at.Name:find(rule[1]) then slot = rule[2] break end
+                end
+            end
+            if slot and worn[slot] then
+                for _, p in ipairs(d:GetDescendants()) do
+                    if p:IsA("BasePart") or p:IsA("Decal") then set(character, p, "Transparency", 1)
+                    elseif p:IsA("ParticleEmitter") or p:IsA("Beam") or p:IsA("Trail") or p:IsA("Fire") or p:IsA("Smoke") or p:IsA("Sparkles") or p:IsA("Light") then
+                        set(character, p, "Enabled", false)
+                    end
+                end
+            end
+        elseif d:IsA("Shirt") and worn.top then set(character, d, "ShirtTemplate", "")
+        elseif d:IsA("ShirtGraphic") and worn.top then set(character, d, "Graphic", "")
+        elseif d:IsA("Pants") and worn.bottom then set(character, d, "PantsTemplate", "")
+        end
+    end
+end
 -- 메인 적용 함수
 function OutfitApplier.apply(player)
     local character = player.Character
@@ -124,81 +149,28 @@ function OutfitApplier.apply(player)
     folder.Name = "SFOutfit"
     folder.Parent = character
 
-    -- ── 모자 ────────────────────────────────────────────────────────────────
-    local hatDef = Outfits.get(equipped.hat)
-    if hatDef and (not hatDef.adminOnly or isAdmin) then
-        local head = body.head
-        local main = Outfits.mainColor(hatDef)
-        local accent = Outfits.accentColor(hatDef)
-        local headSize = head.Size
-        local w = hatDef.cover and (headSize.X * 1.16) or (headSize.X * 0.95)
-        local h = hatDef.cover and (headSize.Y * 1.25) or math.max(0.7, headSize.Y * 0.85)
-        local dp = hatDef.cover and (headSize.Z * 1.16) or (headSize.Z * 0.95)
-        local base = makeWornPart(folder, "HatMain", Vector3.new(w, h, dp),
-            head.CFrame * CFrame.new(0, headSize.Y * 0.5 + h * 0.42, 0), main)
-        weldTo(base, head)
-        local strip = makeWornPart(folder, "HatAccent", Vector3.new(w * 0.72, h * 0.16, 0.12),
-            head.CFrame * CFrame.new(0, headSize.Y * 0.5 + h * 0.45, -dp * 0.5 - 0.06), accent, Enum.Material.Neon)
-        strip.Massless = true
-        weldTo(strip, base)
-        if hatDef.adminOnly then
-            -- 어드민 투구: 마젠타 바이저 + 뒤쪽 크레스트
-            local visor = makeWornPart(folder, "HatVisor", Vector3.new(w * 0.8, h * 0.22, 0.1),
-                head.CFrame * CFrame.new(0, headSize.Y * 0.5 + h * 0.55, -dp * 0.5 - 0.1), accent, Enum.Material.Neon)
-            weldTo(visor, base)
-            local crest = makeWornPart(folder, "HatCrest", Vector3.new(0.16, h * 0.9, dp * 0.9),
-                head.CFrame * CFrame.new(0, headSize.Y * 0.5 + h * 0.85, 0.05), Outfits.partColor(hatDef, "c", accent), Enum.Material.Neon)
-            weldTo(crest, base)
-        end
+    local function wearing(id)
+        local def = Outfits.get(id)
+        return def and (not def.adminOnly or isAdmin) and def or nil
     end
+    local hatDef, topDef, bottomDef = wearing(equipped.hat), wearing(equipped.top), wearing(equipped.bottom)
+    showAll(character)
+    hideUnder(character, { hat = hatDef ~= nil, cover = hatDef ~= nil and hatDef.cover, top = topDef ~= nil, bottom = bottomDef ~= nil })
 
-    -- ── 상의 ────────────────────────────────────────────────────────────────
-    local topDef = Outfits.get(equipped.top)
-    if topDef and (not topDef.adminOnly or isAdmin) then
+    if hatDef then OutfitBuilder.hat(folder, body, hatDef) end
+    if topDef then
         local main = Outfits.mainColor(topDef)
-        local accent = Outfits.accentColor(topDef)
         for _, p in ipairs(body.torsos) do p.Color = main end
         if body.hip then body.hip.Color = main end -- R15 허리: 바지를 입으면 아래에서 바지 색으로 덮는다
         for _, p in ipairs(body.arms) do p.Color = main end
-        local torso = body.torsos[1]
-        if torso then
-            local ts = torso.Size
-            local plate = makeWornPart(folder, "TopPlate", Vector3.new(ts.X * (topDef.adminOnly and 0.86 or 0.7), ts.Y * 0.42, 0.16),
-                torso.CFrame * CFrame.new(0, ts.Y * 0.16, -ts.Z * 0.5 - 0.08), accent,
-                topDef.adminOnly and Enum.Material.Neon or Enum.Material.SmoothPlastic)
-            weldTo(plate, torso)
-            if topDef.adminOnly then
-                local core = makeWornPart(folder, "TopCore", Vector3.new(0.5, 0.5, 0.5),
-                    torso.CFrame * CFrame.new(0, ts.Y * 0.22, -ts.Z * 0.5 - 0.22), Outfits.partColor(topDef, "c", accent), Enum.Material.Neon)
-                core.Shape = Enum.PartType.Ball
-                weldTo(core, torso)
-                local spine = makeWornPart(folder, "TopSpine", Vector3.new(0.12, ts.Y * 0.85, 0.12),
-                    torso.CFrame * CFrame.new(0, 0, ts.Z * 0.5 + 0.1), Outfits.partColor(topDef, "d", main), Enum.Material.Neon)
-                weldTo(spine, torso)
-            end
-        end
+        OutfitBuilder.top(folder, body, topDef)
     end
-
-    -- ── 바지 ────────────────────────────────────────────────────────────────
-    local bottomDef = Outfits.get(equipped.bottom)
-    if bottomDef and (not bottomDef.adminOnly or isAdmin) then
+    if bottomDef then
         local main = Outfits.mainColor(bottomDef)
-        local accent = Outfits.accentColor(bottomDef)
         for _, p in ipairs(body.legs) do p.Color = main end
         if body.hip then body.hip.Color = main end
-        local leg = body.legs[1]
-        if leg then
-            local ls = leg.Size
-            for i, p in ipairs(body.legs) do
-                if p.Name:find("Upper") or p.Name:find("Left Leg") or p.Name:find("Right Leg") then
-                    local stripe = makeWornPart(folder, "LegStripe" .. i, Vector3.new(ls.X * 0.5, 0.14, 0.1),
-                        p.CFrame * CFrame.new(0, ls.Y * 0.18, -ls.Z * 0.5 - 0.05), accent, Enum.Material.Neon)
-                    weldTo(stripe, p)
-                end
-            end
-        end
+        OutfitBuilder.bottom(folder, body, bottomDef)
     end
-
     -- ── 어드민 갑옷 최대 HP +120 ─────────────────────────────────────────────
     local bonus = Outfits.hpBonus(isAdmin, equipped)
     if Combat and Combat.setArmorBonus then
@@ -228,6 +200,7 @@ local function hookPlayer(player)
     player.CharacterAdded:Connect(function(character)
         hookCharacter(player, character)
     end)
+    player.CharacterAppearanceLoaded:Connect(function() OutfitApplier.apply(player) end) -- 늦게 도착한 액세서리도 정리
     if player.Character then
         hookCharacter(player, player.Character)
     end

@@ -27,6 +27,7 @@ local Modes = require(Shared:WaitForChild("Modes"))
 local StoryData = require(Shared:WaitForChild("StoryData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+local LobbyBuilder = require(script.Parent:WaitForChild("LobbyBuilder"))
 
 local remoteFolder = Remotes.serverFolder()
 local evToast = remoteFolder:WaitForChild(Remotes.Toast)
@@ -270,465 +271,22 @@ local function addHolo(part, speed, phase, tumble)
     return part
 end
 
--- 홀로그램 전시 부스 엠블럼 (상점=총 / 옷장=갑옷 / 미션=체크 보드 / 순위표=트로피)
-local function buildHoloEmblem(folder, cfg, x, z)
-    local hy = 3.1
-    local col = cfg.color
-    local emblem = Instance.new("Folder")
-    emblem.Name = "HoloEmblem_" .. cfg.id
-    emblem.Parent = folder
-    local function holoPart(name, sizeM, dx, dy, dz, color, tr)
-        return makePart(emblem, name, Vector3.new(sizeM[1] * S, sizeM[2] * S, sizeM[3] * S),
-            CFrame.new((x + dx) * S, (hy + dy) * S, (z + dz) * S), color,
-            { material = Enum.Material.Neon, transparency = tr or 0.3, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-    end
-    local parts = {}
-    local panel = cfg.panel
-    if panel == "shop" then
-        parts[#parts + 1] = holoPart("GunBody", { 1.9, 0.22, 0.28 }, 0, 0, 0, col, 0.25)
-        parts[#parts + 1] = holoPart("GunBarrel", { 0.8, 0.1, 0.1 }, -1.2, 0.05, 0, col, 0.2)
-        parts[#parts + 1] = holoPart("GunMag", { 0.22, 0.5, 0.2 }, 0.1, -0.32, 0, col, 0.3)
-        parts[#parts + 1] = holoPart("GunGrip", { 0.2, 0.44, 0.2 }, 0.75, -0.28, 0, col, 0.3)
-    elseif panel == "wardrobe" then
-        parts[#parts + 1] = holoPart("Torso", { 0.9, 0.9, 0.4 }, 0, 0, 0, col, 0.28)
-        parts[#parts + 1] = holoPart("Hat", { 0.6, 0.3, 0.6 }, 0, 0.72, 0, col, 0.22)
-        parts[#parts + 1] = holoPart("ArmL", { 0.28, 0.8, 0.3 }, -0.66, -0.05, 0, col, 0.34)
-        parts[#parts + 1] = holoPart("ArmR", { 0.28, 0.8, 0.3 }, 0.66, -0.05, 0, col, 0.34)
-    elseif panel == "missions" then
-        parts[#parts + 1] = holoPart("Board", { 1.5, 1.1, 0.12 }, 0, 0.1, 0, col, 0.32)
-        parts[#parts + 1] = holoPart("Check1", { 0.4, 0.12, 0.14 }, -0.35, 0.3, -0.06, Color3.fromRGB(77, 255, 158), 0.1)
-        parts[#parts + 1] = holoPart("Check2", { 0.4, 0.12, 0.14 }, -0.35, -0.05, -0.06, Color3.fromRGB(77, 255, 158), 0.1)
-        parts[#parts + 1] = holoPart("Check3", { 0.4, 0.12, 0.14 }, -0.35, -0.4, -0.06, Color3.fromRGB(255, 207, 92), 0.1)
-    else
-        parts[#parts + 1] = holoPart("Cup", { 0.7, 0.8, 0.6 }, 0, 0.1, 0, col, 0.25)
-        parts[#parts + 1] = holoPart("Stem", { 0.16, 0.4, 0.16 }, 0, -0.45, 0, col, 0.3)
-        parts[#parts + 1] = holoPart("Base", { 0.7, 0.16, 0.6 }, 0, -0.72, 0, col, 0.3)
-        parts[#parts + 1] = holoPart("Crown", { 0.3, 0.28, 0.1 }, 0, 0.72, 0, Color3.fromRGB(255, 207, 92), 0.15)
-    end
-    local pivot = parts[1].CFrame.Position
-    for _, p in ipairs(parts) do
-        holoSpinners[#holoSpinners + 1] = { part = p, base = p.CFrame, pivot = pivot, speed = 0.9, phase = (cfg.x or 0) * 0.3 }
-    end
-    local light = Instance.new("PointLight")
-    light.Color = col
-    light.Brightness = 2.4
-    light.Range = 16
-    light.Shadows = false
-    light.Parent = parts[1]
-    return emblem
-end
-
--- ════════════════════════════════════════════════════════════════════════════
---  대기실 연출 — 네온 트림 · 아치 천장 · 조명 · 홀로그램 부스 · 방향 표지 · 스토리 출격 아치
--- ════════════════════════════════════════════════════════════════════════════
-local function decorateLobby(folder, Z)
-    local accent = Z.accent
-    local accent2 = Z.accent2
-    local gold = Color3.fromRGB(255, 207, 92)
-    local violet = Color3.fromRGB(157, 123, 255)
-    local green = Color3.fromRGB(77, 255, 158)
-    local dark = Color3.fromRGB(26, 36, 50)
-
-    -- ── 네온 트림: 벽 상단 · 바닥 라인 · 천장 코브 ──────────────────────────────
-    boxM(folder, "TrimNorth", { 0, Z.h - 0.55, Z.z0 + 0.33 }, { Z.x1 - Z.x0 - 1, 0.12, 0.08 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "TrimWest", { Z.x0 + 0.33, Z.h - 0.55, 2 }, { 0.08, 0.12, Z.z1 - Z.z0 - 1 }, violet, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "TrimEast", { Z.x1 - 0.33, Z.h - 0.55, 2 }, { 0.08, 0.12, Z.z1 - Z.z0 - 1 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "FloorTrimW", { Z.x0 + 0.55, 0.05, 2 }, { 0.1, 0.06, Z.z1 - Z.z0 - 2.4 }, accent, { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "FloorTrimE", { Z.x1 - 0.55, 0.05, 2 }, { 0.1, 0.06, Z.z1 - Z.z0 - 2.4 }, accent, { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "CeilCoveL", { -8.0, Z.h - 0.52, 2 }, { 0.16, 0.08, 26 }, accent, { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "CeilCoveR", { 8.0, Z.h - 0.52, 2 }, { 0.16, 0.08, 26 }, accent2, { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, castShadow = false })
-
-    -- ── 아치 천장: 벽 기둥 + 반원 아치 리브 4개 (z = -9.6, -1.9, 4.5, 10.5 — 부스 카운터 z -9.0~-2.5 를 피한다) ──────────
-    for i, az in ipairs({ -9.6, -1.9, 4.5, 10.5 }) do
-        local half = 13.4
-        boxM(folder, "ArchPillarL" .. i, { -half, Z.h / 2, az }, { 0.7, Z.h, 0.8 }, dark, { material = Enum.Material.Metal })
-        boxM(folder, "ArchPillarR" .. i, { half, Z.h / 2, az }, { 0.7, Z.h, 0.8 }, dark, { material = Enum.Material.Metal })
-        boxM(folder, "ArchGlowL" .. i, { -half + 0.38, 3.1, az }, { 0.06, 4.6, 0.16 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        boxM(folder, "ArchGlowR" .. i, { half - 0.38, 3.1, az }, { 0.06, 4.6, 0.16 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        local span = 10.4
-        local segs = 6
-        for s = 0, segs do
-            local t = (s / segs - 0.5) * math.pi
-            local segX = math.sin(t) * span
-            local segY = math.cos(t) * 1.9
-            rotBoxM(folder, string.format("ArchRib%d_%d", i, s), { segX, Z.h - 2.0 + segY + 0.15, az }, { 2.9, 0.34, 0.62 }, Color3.fromRGB(34, 46, 62),
-                0, 0, math.deg(-t), { material = Enum.Material.Metal, canCollide = false, canQuery = false })
-        end
-        boxM(folder, "ArchTrim" .. i, { 0, Z.h - 0.14, az }, { 25.0, 0.07, 0.16 }, i % 2 == 0 and accent or gold, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    end
-
-    -- ── SpotLight 조명 (천장 → 부스·핵심 발판) ────────────────────────────────────
-    local function spot(parent, name, x, z, color, angle, range, bright)
-        local lamp = boxM(parent, name, { x, Z.h - 0.85, z }, { 0.5, 0.16, 0.5 }, color, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        local sl = Instance.new("SpotLight")
-        sl.Face = Enum.NormalId.Bottom
-        sl.Angle = angle or 60
-        sl.Range = range or 34
-        sl.Brightness = bright or 3.2
-        sl.Color = color
-        sl.Shadows = false
-        sl.Parent = lamp
-        return lamp
-    end
-    spot(folder, "SpotBoothW1", -13.0, -7.5, gold, 55, 30, 3.4)
-    spot(folder, "SpotBoothW2", -13.0, -4.0, accent, 55, 30, 3.0)
-    spot(folder, "SpotBoothE1", 13.0, -4.0, green, 55, 30, 3.0)
-    spot(folder, "SpotBoothE2", 13.0, -7.5, Color3.fromRGB(255, 138, 61), 55, 30, 3.2)
-    spot(folder, "SpotPadL", -9.0, 6.5, accent, 58, 32, 3.2)
-    spot(folder, "SpotPadC", 0.0, 6.5, accent2, 55, 36, 3.6)
-    spot(folder, "SpotPadR", 9.0, 6.5, gold, 58, 32, 3.2)
-    for i, lp in ipairs({ { -8, 11, accent }, { 8, 11, accent }, { -8, -9, violet }, { 8, -9, violet } }) do
-        local lamp = boxM(folder, "HallLamp" .. i, { lp[1], Z.h - 0.85, lp[2] }, { 0.4, 0.14, 0.4 }, lp[3], { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        addPointLight(lamp, lp[3], 2.2, 26)
-    end
-
-    -- ── 스토리 출격 포털: 대형 네온 아치 (중앙 발판 x=0, z=6.5 위로) ─────────────────
-    local gx, gz = 0, 6.5
-    for _, sx in ipairs({ -3.4, 3.4 }) do
-        local tag = sx < 0 and "L" or "R"
-        boxM(folder, "GatePillar" .. tag, { gx + sx, 3.1, gz }, { 0.9, 6.2, 1.1 }, dark, { material = Enum.Material.Metal })
-        boxM(folder, "GateNeon" .. tag, { gx + sx * 0.86, 3.1, gz - 0.52 }, { 0.12, 5.6, 0.1 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        boxM(folder, "GateNeon2" .. tag, { gx + sx, 6.15, gz - 0.3 }, { 0.5, 0.12, 0.5 }, gold, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    end
-    for s = 0, 6 do
-        local t = (s / 6 - 0.5) * math.pi
-        local segX = math.sin(t) * 3.4
-        local segY = math.cos(t) * 1.7
-        rotBoxM(folder, "GateArch" .. s, { gx + segX, 6.2 + segY, gz }, { 1.9, 0.62, 1.1 }, dark, 0, 0, math.deg(-t), { material = Enum.Material.Metal })
-        rotBoxM(folder, "GateArchNeon" .. s, { gx + segX * 0.96, 6.2 + segY * 0.95, gz - 0.58 }, { 1.2, 0.12, 0.08 }, accent2, 0, 0, math.deg(-t), { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    end
-    signAnchor(folder, "GateSign", { gx, 9.05, gz }, "STORY · 출격 포털", accent2, { width = 520, height = 86, maxDistance = 220 })
-    signAnchor(folder, "GateSub", { gx, 8.25, gz }, "4부작 25행성 125스테이지", Color3.fromRGB(255, 226, 234), { width = 420, height = 44, maxDistance = 200, font = Enum.Font.GothamBold })
-    local portalRing = makePart(folder, "GatePortalRing", Vector3.new(0.04 * S, 4.8 * S, 4.8 * S),
-        CFrame.new(gx * S, 0.03 * S, gz * S) * CFrame.Angles(0, 0, math.rad(90)), accent2,
-        { material = Enum.Material.Neon, transparency = 0.35, canCollide = false, canQuery = false, canTouch = false, castShadow = false, shape = Enum.PartType.Cylinder })
-    addHolo(portalRing, 0.6, 0.3)
-    local portalLight = Instance.new("PointLight")
-    portalLight.Color = accent2
-    portalLight.Brightness = 3.2
-    portalLight.Range = 26
-    portalLight.Shadows = false
-    portalLight.Parent = portalRing
-    local portalEmitter = Instance.new("ParticleEmitter")
-    portalEmitter.Name = "PortalMotes"
-    portalEmitter.Rate = 24
-    portalEmitter.Lifetime = NumberRange.new(0.8, 1.6)
-    portalEmitter.Speed = NumberRange.new(1.5, 3.0)
-    portalEmitter.SpreadAngle = Vector2.new(180, 180)
-    portalEmitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
-    portalEmitter.Color = ColorSequence.new(accent2, Color3.fromRGB(255, 120, 170))
-    portalEmitter.LightEmission = 1
-    portalEmitter.LightInfluence = 0
-    portalEmitter.Parent = portalRing
-
-    -- ── 홀로그램 전시 부스 (양옆 벽면 4개 · 좌우 대칭) ─────────────────────────────
-    for _, cfg in ipairs(GameConfig.PADS) do
-        if cfg.panel and cfg.side then
-            local sx = cfg.side == "west" and -1 or 1
-            local x, z = cfg.x, cfg.z
-            boxM(folder, "SideCounter_" .. cfg.id, { x + sx * 1.25, 0.55, z }, { 0.9, 1.1, 3.0 }, Color3.fromRGB(28, 40, 54), { material = Enum.Material.Metal })
-            boxM(folder, "SideCounterTop_" .. cfg.id, { x + sx * 1.25, 1.12, z }, { 1.0, 0.08, 3.2 }, cfg.color, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-            boxM(folder, "SideBack_" .. cfg.id, { x + sx * 2.05, 2.25, z }, { 0.2, 2.2, 3.2 }, Color3.fromRGB(18, 28, 40), { material = Enum.Material.Metal })
-            buildHoloEmblem(folder, cfg, x + sx * 0.25, z)
-            local ring = cylYM(folder, "BoothRing_" .. cfg.id, { x, 0.035, z }, 3.4, 0.05, cfg.color, { material = Enum.Material.Neon, transparency = 0.55, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-            addPointLight(ring, cfg.color, 1.8, 14)
-        end
-    end
-
-    -- ── 단색 소품 꾸미기 (장식 전용: 충돌·조준 판정 없음) ─────────────────────────
-    local function deco(name, c, size, color, material, transparency)
-        return boxM(folder, name, c, size, color, { material = material or Enum.Material.Neon, transparency = transparency, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-    end
-    local metal, plate = Enum.Material.Metal, Enum.Material.DiamondPlate
-    local rainbow = { accent, violet, accent2, gold, green }
-    -- 바닥: 3m 체크 무늬 금속판
-    for ix = 0, 9 do
-        for iz = 0, 9 do
-            if (ix + iz) % 2 == 0 then
-                deco("FloorTile", { Z.x0 + 1.5 + ix * 3, 0.008, Z.z0 + 1.5 + iz * 3 }, { 2.94, 0.02, 2.94 }, Color3.fromRGB(58, 68, 92), plate)
-            end
-        end
-    end
-    -- 양옆 벽: 허리 높이 금속 패널 + 색이 바뀌는 네온 줄 (문 z 0~4 는 비운다)
-    for _, sx in ipairs({ -1, 1 }) do
-        for i, pz in ipairs({ -11.2, -1.2, 5.4, 7.6, 9.8, 12.0 }) do
-            deco("WallPanel", { sx * (Z.x1 - 0.3), 1.5, pz }, { 0.12, 2.2, 1.9 }, i % 2 == 0 and Color3.fromRGB(52, 66, 96) or Color3.fromRGB(70, 56, 100), plate)
-            deco("WallPanelGlow", { sx * (Z.x1 - 0.38), 2.66, pz }, { 0.06, 0.08, 1.9 }, rainbow[(i - 1) % #rainbow + 1])
-        end
-    end
-    -- 사물함: 칸마다 다른 문 색 · 환기 슬릿 · 손잡이 · 번호등
-    for i = 0, 10 do
-        local lx, front = -12.5 + i * 2.5, Z.z1 - 1.12
-        local c = rainbow[i % #rainbow + 1]
-        for _, dx in ipairs({ -0.5, 0.5 }) do
-            deco("LockerDoor", { lx + dx, 1.25, front }, { 0.92, 2.3, 0.04 }, c:Lerp(Color3.fromRGB(30, 40, 58), 0.72), metal)
-            for v = 0, 2 do
-                deco("LockerVent", { lx + dx, 1.95 + v * 0.13, front - 0.03 }, { 0.56, 0.05, 0.03 }, Color3.fromRGB(12, 18, 26), metal)
-            end
-            deco("LockerHandle", { lx + dx * 0.5, 1.15, front - 0.06 }, { 0.06, 0.34, 0.08 }, Color3.fromRGB(196, 206, 222), metal)
-        end
-        deco("LockerLamp", { lx, 2.56, front }, { 1.9, 0.06, 0.08 }, c)
-    end
-    -- 나무 상자: 네온 테 두른 보급 상자
-    for i, c in ipairs({ { -11.5, -10.5, 1.7 }, { -9.6, -10.9, 1.2 }, { 11.2, -10.4, 1.6 }, { 11.9, 15.2, 1.4 } }) do
-        local sz = c[3]
-        for _, y in ipairs({ 0.08, sz - 0.08 }) do
-            deco("CrateBand", { c[1], y, c[2] }, { sz + 0.08, 0.16, sz + 0.08 }, Color3.fromRGB(86, 94, 112), metal)
-        end
-        deco("CrateGlow", { c[1], sz * 0.5, c[2] }, { sz + 0.05, 0.08, sz + 0.05 }, rainbow[i])
-    end
-    -- 벤치: 다리 + 바닥 조명 + 쿠션 (다리 없이 떠 있던 판)
-    for _, bx in ipairs({ -8.5, 8.5 }) do
-        for _, dx in ipairs({ -1.4, 1.4 }) do
-            deco("BenchLeg", { bx + dx, 0.28, 12.5 }, { 0.14, 0.56, 0.7 }, Color3.fromRGB(112, 124, 146), metal)
-        end
-        deco("BenchCushion", { bx, 0.74, 12.5 }, { 3.2, 0.1, 0.7 }, bx < 0 and Color3.fromRGB(44, 120, 168) or Color3.fromRGB(150, 52, 96), Enum.Material.Fabric)
-        deco("BenchGlow", { bx, 0.53, 12.5 }, { 3.2, 0.04, 0.84 }, bx < 0 and accent or accent2)
-    end
-    -- 자판기: 색색의 캔 3줄 + 상단 간판등 + 투출구
-    for i, vx in ipairs({ -13.9, 13.9 }) do
-        for rowI = 0, 2 do
-            for colI = 0, 3 do
-                deco("VendingCan", { vx - 0.36 + colI * 0.24, 1.05 + rowI * 0.42, 13.69 }, { 0.14, 0.26, 0.06 }, rainbow[(rowI + colI + i) % #rainbow + 1])
-            end
-        end
-        deco("VendingTop", { vx, 2.46, 14.1 }, { 1.34, 0.14, 0.96 }, i == 1 and accent or accent2)
-        deco("VendingSlot", { vx, 0.4, 13.72 }, { 0.8, 0.26, 0.06 }, Color3.fromRGB(10, 14, 20), metal)
-    end
-    -- 둥근 소품: 에너지 드럼통 · 벽 배관 · 벽등
-    for i, b in ipairs({ { -7.9, -11.6 }, { -7.1, -11.9 }, { 8.9, -11.6 }, { 12.9, -11.7 }, { -12.4, 14.9 } }) do
-        local c = rainbow[(i + 1) % #rainbow + 1]
-        local o = { material = metal, canTouch = false }
-        cylYM(folder, "Drum", { b[1], 0.5, b[2] }, 0.66, 1.0, c:Lerp(Color3.fromRGB(30, 38, 54), 0.55), o)
-        for _, y in ipairs({ 0.06, 0.5, 0.96 }) do
-            cylYM(folder, "DrumRing", { b[1], y, b[2] }, 0.74, 0.08, y == 0.5 and c or Color3.fromRGB(120, 132, 154),
-                { material = y == 0.5 and Enum.Material.Neon or metal, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-        end
-    end
-    for _, sx in ipairs({ -1, 1 }) do
-        for pi, y in ipairs({ 7.5, 7.9 }) do
-            makePart(folder, "WallPipe", Vector3.new((Z.z1 - Z.z0 - 1) * S, 0.24 * S, 0.24 * S),
-                CFrame.new(sx * (Z.x1 - 0.5) * S, y * S, 2 * S) * CFrame.Angles(0, math.rad(90), 0), pi == 1 and Color3.fromRGB(122, 96, 60) or Color3.fromRGB(86, 100, 124),
-                { material = metal, shape = Enum.PartType.Cylinder, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-        end
-        for i, lz in ipairs({ -11.2, 6.5, 13.6 }) do
-            makePart(folder, "WallLamp", Vector3.one * 0.5 * S, CFrame.new(sx * (Z.x1 - 0.42) * S, 3.6 * S, lz * S), rainbow[(i + 1) % #rainbow + 1],
-                { material = Enum.Material.Neon, shape = Enum.PartType.Ball, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-        end
-    end
-    -- 기둥·포털·부스 카운터: 금빛/네온 띠
-    for _, az in ipairs({ -9.6, -1.9, 4.5, 10.5 }) do
-        for _, px in ipairs({ -13.4, 13.4 }) do
-            deco("ArchBandLow", { px, 0.5, az }, { 0.8, 0.22, 0.9 }, gold:Lerp(dark, 0.35), metal)
-            deco("ArchBandHigh", { px, 6.0, az }, { 0.8, 0.12, 0.9 }, px < 0 and accent or accent2)
-        end
-    end
-    for _, sx in ipairs({ -3.4, 3.4 }) do
-        for bi, y in ipairs({ 0.4, 2.2, 4.0, 5.6 }) do
-            deco("GateBand", { sx, y, 6.5 }, { 1.0, 0.16, 1.2 }, bi % 2 == 0 and gold or violet, bi % 2 == 0 and metal or nil)
-        end
-    end
-    for _, cfg in ipairs(GameConfig.PADS) do
-        if cfg.side then
-            local sx = cfg.side == "west" and -1 or 1
-            for dz = -1, 1 do
-                deco("CounterPanel", { cfg.x + sx * 0.78, 0.56, cfg.z + dz * 0.95 }, { 0.06, 0.7, 0.72 }, cfg.color:Lerp(Color3.fromRGB(28, 40, 54), 0.6), plate)
-            end
-            deco("CounterKick", { cfg.x + sx * 0.78, 0.1, cfg.z }, { 0.06, 0.08, 2.9 }, cfg.color)
-        end
-    end
-
-    -- 핵심 발판 하이라이트 링 (사격장 · 공터)
-    for _, padCfg in ipairs(GameConfig.PADS) do
-        if padCfg.zone == "Lobby" and (padCfg.id == "lobby-training" or padCfg.id == "lobby-lots") then
-            local ring = cylYM(folder, "PadHalo_" .. padCfg.id, { padCfg.x, 0.04, padCfg.z }, (padCfg.r * 2 + 1.3), 0.05, padCfg.color,
-                { material = Enum.Material.Neon, transparency = 0.55, canCollide = false, canQuery = false, canTouch = false, castShadow = false })
-            addHolo(ring, 0.35, padCfg.x > 0 and 1.5 or 0)
-            addPointLight(ring, padCfg.color, 2.0, 16)
-        end
-    end
-
-    -- ── 방향 표지판 (스폰 정면 · 좌우 안내) ───────────────────────────────────────
-    -- 발판 이름은 발판마다 간판이 있으므로 여기서는 벽면 부스 방향만 출격 포털 아치 안에 안내한다
-    signAnchor(folder, "DirSignMain", { 0, 3.7, 6.1 },
-        '<font color="#ffcf5c">◀ 상점 · 옷장</font>        <font color="#4dff9e">미션 · 순위표 ▶</font>',
-        Color3.fromRGB(190, 220, 240), { studs = { 16, 1.5 }, maxDistance = 120, richText = true, font = Enum.Font.GothamBold })
-    for i = 0, 2 do
-        boxM(folder, "FloorArrow" .. i, { 0, 0.04, 12.6 - i * 1.6 }, { 0.22, 0.05, 0.9 }, accent, { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, castShadow = false })
-    end
-end
-
 -- ────────────────────────────────────────────────────────────────────────────
---  대기실 메인 홀  (ROOM.main · index.html:19515 / buildMainHall 20254)
+--  대기실: 메인 홀 · 무기 상점 · 대전 홀 (구조물은 LobbyBuilder, 움직이는 장식은 client/LobbyDecor)
 -- ────────────────────────────────────────────────────────────────────────────
 local function buildLobby(world)
     local Z = ZONES.Lobby
     local folder = Instance.new("Folder")
     folder.Name = "Lobby"
     folder.Parent = world
-
-    local w, d = Z.x1 - Z.x0, Z.z1 - Z.z0
-    local cx, cz = (Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2
-    local wallMat = Enum.Material.Metal
-
-    -- 바닥·천장 (바닥 윗면 = y 0)
-    local floor = boxM(folder, "Floor", { cx, -0.5, cz }, { w + 0.6, 1.0, d + 0.6 }, Z.floorColor,
-        { material = Enum.Material.Concrete })
-    CollectionService:AddTag(floor, TAGS.ZoneFloor)
-    boxM(folder, "Ceiling", { cx, Z.h + 0.2, cz }, { w + 0.6, 0.4, d + 0.6 }, Z.ceilColor, { material = Enum.Material.SmoothPlastic })
-
-    -- 바닥 노란 테두리 (mainFloorTex 의 0xffcf5c 테두리)
-    boxM(folder, "FloorBorderS", { cx, 0.03, Z.z1 - 0.45 }, { w - 0.6, 0.06, 0.08 }, Color3.fromRGB(255, 207, 92),
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    boxM(folder, "FloorBorderN", { cx, 0.03, Z.z0 + 0.45 }, { w - 0.6, 0.06, 0.08 }, Color3.fromRGB(255, 207, 92),
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-
-    -- 남쪽 벽 z=z1 (+Z) — 통짜 + 빨간 스트립 0xff2d55
-    boxM(folder, "WallSouth", { cx, Z.h / 2, Z.z1 }, { w + 0.6, Z.h, 0.5 }, Z.wallColor, { material = wallMat })
-    boxM(folder, "StripSouth", { cx, Z.h - 0.45, Z.z1 - 0.3 }, { w - 1.0, 0.14, 0.08 }, Z.accent2,
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    -- 천장 빔 6개 (index.html:20261) — z = z0+2.5+i*5, 너비 29.4m
-    for i = 0, 5 do
-        boxM(folder, "CeilBeam" .. i, { 0, Z.h - 0.35, Z.z0 + 2.5 + i * 5 }, { 29.4, 0.7, 0.55 }, Color3.fromRGB(35, 42, 51),
-            { canCollide = false, canQuery = false })
-    end
-    -- 천장 조명 8개 (index.html:20266): x = ±6.5, z = z0+4+i*7
-    for i = 0, 3 do
-        for _, lx in ipairs({ -6.5, 6.5 }) do
-            boxM(folder, "CeilLight" .. i .. (lx > 0 and "E" or "W"), { lx, Z.h - 0.72, Z.z0 + 4 + i * 7 }, { 0.7, 0.08, 4.6 },
-                Z.stripeWarm, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-        end
-    end
-
-    -- 북쪽 벽 z=z0: 문(x -3..3)은 이 MVP에서 닫힌 장식(DUELS)
-    local nd = Z.doors.north
-    -- 문 양옆에 우주 전망 창 2개 (창밖 행성은 client/LobbySpace 가 각자 화면에만 띄운다)
-    local winY0, winY1 = 2.3, 7.4
-    for _, side in ipairs({ -1, 1 }) do
-        local tag = side < 0 and "L" or "R"
-        local inner, winIn, winOut, outer = nd.x1 - 0.15, 4.6, 12.2, Z.x1 + 0.3
-        local function wall(name, xa, xb, ya, yb)
-            boxM(folder, "WallNorth" .. tag .. name, { side * (xa + xb) / 2, (ya + yb) / 2, Z.z0 }, { xb - xa, yb - ya, 0.5 }, Z.wallColor, { material = wallMat })
-        end
-        wall("In", inner, winIn, 0, Z.h)
-        wall("Out", winOut, outer, 0, Z.h)
-        wall("Low", winIn, winOut, 0, winY0)
-        wall("High", winIn, winOut, winY1, Z.h)
-        local wcx, wcy, ww, wh = side * (winIn + winOut) / 2, (winY0 + winY1) / 2, winOut - winIn, winY1 - winY0
-        boxM(folder, "WindowGlass" .. tag, { wcx, wcy, Z.z0 }, { ww, wh, 0.08 }, Color3.fromRGB(150, 215, 255),
-            { material = Enum.Material.SmoothPlastic, transparency = 0.93, castShadow = false })
-        local frameColor = side < 0 and Z.accent or Z.doorNorth
-        local neon = { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false }
-        local metal = { material = Enum.Material.Metal, canCollide = false, canQuery = false }
-        for _, yy in ipairs({ winY0, winY1 }) do
-            boxM(folder, "WindowFrame", { wcx, yy, Z.z0 + 0.3 }, { ww + 0.5, 0.26, 0.24 }, Color3.fromRGB(62, 76, 98), metal)
-            boxM(folder, "WindowGlow", { wcx, yy, Z.z0 + 0.44 }, { ww + 0.3, 0.07, 0.05 }, frameColor, neon)
-        end
-        for _, xx in ipairs({ winIn, winOut }) do
-            boxM(folder, "WindowFrame", { side * xx, wcy, Z.z0 + 0.3 }, { 0.26, wh, 0.24 }, Color3.fromRGB(62, 76, 98), metal)
-            boxM(folder, "WindowGlow", { side * xx, wcy, Z.z0 + 0.44 }, { 0.07, wh, 0.05 }, frameColor, neon)
-        end
-        boxM(folder, "WindowSill", { wcx, winY0 - 0.2, Z.z0 + 0.5 }, { ww + 0.8, 0.14, 0.6 }, Color3.fromRGB(88, 104, 130), { material = Enum.Material.DiamondPlate, canCollide = false, canQuery = false })
-    end    boxM(folder, "WallNorthTop", { 0, (Z.h + nd.h) / 2, Z.z0 }, { (nd.x1 - nd.x0) + 0.32, Z.h - nd.h, 0.5 }, Z.wallColor, { material = wallMat })
-    boxM(folder, "DoorNorthClosed", { 0, nd.h / 2, Z.z0 + 0.32 }, { nd.x1 - nd.x0, nd.h, 0.4 }, Z.doorNorth:Lerp(Color3.fromRGB(20, 22, 40), 0.7),
-        { material = Enum.Material.Metal }) -- 닫힌 문: 막지 않으면 맵 밖으로 걸어 나간다
-    for i = 0, 3 do
-        boxM(folder, "DoorNorthPlate", { 0, 0.8 + i * 1.32, Z.z0 + 0.54 }, { nd.x1 - nd.x0 - 0.5, 1.12, 0.06 }, Z.doorNorth:Lerp(Color3.fromRGB(26, 28, 52), 0.55),
-            { material = Enum.Material.DiamondPlate, canCollide = false, canQuery = false, castShadow = false })
-    end
-    for _, dx in ipairs({ nd.x0 + 0.1, 0, nd.x1 - 0.1 }) do
-        boxM(folder, "DoorNorthSeam", { dx, nd.h / 2, Z.z0 + 0.6 }, { 0.09, nd.h, 0.06 }, Z.doorNorth, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    end
-
-    -- 서쪽 벽 x=x0: 통짜 + 닫힌 WEAPONS 문 장식 (무기 상점은 다음 단계)
-    boxM(folder, "WallWest", { Z.x0, Z.h / 2, cz }, { 0.5, Z.h, d + 0.6 }, Z.wallColor, { material = wallMat })
-    boxM(folder, "DoorWestClosed", { Z.x0 + 0.32, Z.doors.west.h / 2, 2 }, { 0.12, Z.doors.west.h, 4 }, Z.doorWest,
-        { canCollide = false, canQuery = false, transparency = 0.55 })
-
-    -- 동쪽 벽 x=x1: 문 z 0..4, 높이 5.2m — 연습장으로 실제로 이어져 있다
-    local ed = Z.doors.east
-    local segANorth = (ed.z0) - (Z.z0 - 0.3)
-    local segBSouth = (Z.z1 + 0.3) - ed.z1
-    boxM(folder, "WallEastN", { Z.x1, Z.h / 2, (Z.z0 - 0.3 + ed.z0) / 2 }, { 0.5, Z.h, segANorth }, Z.wallColor, { material = wallMat })
-    boxM(folder, "WallEastS", { Z.x1, Z.h / 2, (ed.z1 + Z.z1 + 0.3) / 2 }, { 0.5, Z.h, segBSouth }, Z.wallColor, { material = wallMat })
-    boxM(folder, "WallEastTop", { Z.x1, (Z.h + ed.h) / 2, 2 }, { 0.5, Z.h - ed.h, ed.z1 - ed.z0 + 0.2 }, Z.wallColor, { material = wallMat })
-    -- 도어 프레임 (네온)
-    boxM(folder, "DoorEastFrameN", { Z.x1, ed.h / 2, ed.z0 - 0.12 }, { 0.7, ed.h, 0.24 }, Z.doorEast,
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false })
-    boxM(folder, "DoorEastFrameS", { Z.x1, ed.h / 2, ed.z1 + 0.12 }, { 0.7, ed.h, 0.24 }, Z.doorEast,
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false })
-    boxM(folder, "DoorEastFrameT", { Z.x1, ed.h, 2 }, { 0.7, 0.24, ed.z1 - ed.z0 + 0.48 }, Z.doorEast,
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false })
-
-    -- 네온 간판 (원본 neonSign: index.html:20278~20286)
-    signAnchor(folder, "SignSpaceFPS", { 0, 6.9, Z.z1 - 0.9 }, "SPACE FPS", Z.accent, { studs = { 24, 4.6 } })
-    signAnchor(folder, "SignTraining", { Z.x1 - 0.9, 6.9, 2 }, "TRAINING", Z.accent, { studs = { 12, 2.6 } })
-    signAnchor(folder, "SignWeapons", { Z.x0 + 0.9, 6.6, 2 }, "WEAPONS", Z.doorWest, { studs = { 12, 2.6 } })
-    signAnchor(folder, "SignDuels", { 0, 7.9, Z.z0 + 0.95 }, "DUELS", Z.doorNorth, { studs = { 14, 3 } })
-    signAnchor(folder, "Credit", { 0, 3.3, Z.z1 - 0.95 }, "Coded by Pickle AI · Directed by Wosongimbutumugu · Made in Korea",
-        Color3.fromRGB(214, 232, 246), { width = 620, height = 42, font = Enum.Font.GothamMedium, stroke = 0.6 })
-
-    -- 중앙 홀로그램 지구본 (buildHoloGlobe(0, 4.1, 2.2, 1.78), index.html:20293)
-    local globe = makePart(folder, "HoloGlobe", Vector3.new(3.56 * S, 3.56 * S, 3.56 * S),
-        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.PartType.Ball, material = Enum.Material.Glass,
-        transparency = 0.35, canCollide = false, canQuery = false, castShadow = false })
-    makePart(folder, "HoloGlobeCore", Vector3.new(1.5 * S, 1.5 * S, 1.5 * S),
-        CFrame.new(0, 4.1 * S, 2.2 * S), Z.accent, { shape = Enum.PartType.Ball, material = Enum.Material.Neon,
-        transparency = 0.25, canCollide = false, canQuery = false, castShadow = false })
-    local glow = Instance.new("PointLight")
-    glow.Color = Z.accent
-    glow.Brightness = 2.2
-    glow.Range = 42
-    glow.Shadows = false
-    glow.Parent = globe
-    -- 바닥 링 (decoRing: 반지름 6.2~6.45m, 노란색 0xffcf5c)
-    cylYM(folder, "HoloFloorRing", { 0, 0.04, 2.2 }, 3.6, 0.04, Color3.fromRGB(255, 207, 92),
-        { material = Enum.Material.Neon, transparency = 0.7, canCollide = false, canQuery = false, castShadow = false })
-
-    -- 사물함 11개 (남쪽 벽, index.html:20304): x = -12.5 + i*2.5, 2.1×2.5×0.7m
-    for i = 0, 10 do
-        local lx = -12.5 + i * 2.5
-        boxM(folder, "Locker" .. i, { lx, 1.25, Z.z1 - 0.75 }, { 2.1, 2.5, 0.7 }, Color3.fromRGB(34, 48, 63),
-            { material = Enum.Material.Metal })
-        boxM(folder, "LockerStrip" .. i, { lx, 1.4, Z.z1 - 1.11 }, { 0.06, 0.9, 0.02 },
-            i % 2 == 0 and Z.accent or Color3.fromRGB(255, 207, 92),
-            { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-    end
-
-    -- 나무 상자 4개 (코너, index.html:20318): { x, z, 크기 }
-    local crates = { { -11.5, -10.5, 1.7 }, { -9.6, -10.9, 1.2 }, { 11.2, -10.4, 1.6 }, { 11.9, 15.2, 1.4 } }
-    for i, c in ipairs(crates) do
-        boxM(folder, "Crate" .. i, { c[1], c[3] / 2, c[2] }, { c[3], c[3], c[3] }, Color3.fromRGB(61, 44, 30),
-            { material = Enum.Material.Wood })
-        if i % 2 == 0 then
-            local s2 = c[3] * 0.75
-            boxM(folder, "CrateTop" .. i, { c[1] + 0.15, c[3] + s2 / 2, c[2] }, { s2, s2, s2 }, Color3.fromRGB(61, 44, 30),
-                { material = Enum.Material.Wood })
-        end
-    end
-
-    -- 벤치 2개 (index.html:20327): (±8.5, 12.5), 3.4×0.14×0.8m
-    for _, bx in ipairs({ -8.5, 8.5 }) do
-        boxM(folder, "Bench" .. (bx > 0 and "E" or "W"), { bx, 0.62, 12.5 }, { 3.4, 0.14, 0.8 }, Color3.fromRGB(58, 70, 85),
-            { material = Enum.Material.Metal })
-    end
-
-    -- 자판기 2개 (index.html:20339): (±13.9, 14.2), 1.3×2.4×0.9m + 네온 앞판
-    for i, vx in ipairs({ -13.9, 13.9 }) do
-        local vcol = i == 1 and Z.accent or Color3.fromRGB(255, 61, 127)
-        boxM(folder, "Vending" .. i, { vx, 1.2, 14.2 }, { 1.3, 2.4, 0.9 }, Color3.fromRGB(29, 38, 49), { material = Enum.Material.Metal })
-        boxM(folder, "VendingFace" .. i, { vx, 1.3, 14.2 - 0.47 }, { 1.1, 1.9, 0.04 }, vcol,
-            { material = Enum.Material.Neon, transparency = 0.45, canCollide = false, canQuery = false, castShadow = false })
-    end
-
-    decorateLobby(folder, Z) -- 네온 트림 · 아치 천장 · 조명 · 홀로그램 부스 · 출격 포털
+    LobbyBuilder.build(folder)
 
     -- 스폰 (SpawnLocation) — lobbyPlayer.pos (0, 0, 15.4), -Z(홀 안쪽)을 바라봄
     local spawnLoc = Instance.new("SpawnLocation")
     spawnLoc.Name = "LobbySpawn"
     spawnLoc.Anchored = true
     spawnLoc.Size = Vector3.new(5.4, 0.6, 5.4)
-    spawnLoc.CFrame = CFrame.new(Z.spawn.x * S, 0.3, Z.spawn.z * S) * CFrame.Angles(0, math.rad(Z.spawn.yaw or 0), 0)
+    spawnLoc.CFrame = CFrame.new(Z.spawn.x * S, -0.24, Z.spawn.z * S) * CFrame.Angles(0, math.rad(Z.spawn.yaw or 0), 0)
     spawnLoc.Color = Z.accent
     spawnLoc.Material = Enum.Material.Neon
     spawnLoc.Transparency = 0.72
@@ -739,7 +297,6 @@ local function buildLobby(world)
     spawnLoc.AllowTeamChangeOnTouch = false
     spawnLoc.Parent = folder
 end
-
 -- ────────────────────────────────────────────────────────────────────────────
 --  사격 연습장  (ROOM.train 48×44×12m · index.html:19519 / buildTrainingRoom 22004)
 -- ────────────────────────────────────────────────────────────────────────────
@@ -899,9 +456,11 @@ local function buildTraining(world)
     -- 사격 카운터 (x=21, z=4, 1.2 × 1.05 × 24m)
     local C = Z.counter
     boxM(folder, "Counter", { C.x, C.h / 2, C.z }, { C.w, C.h, C.d }, Z.counterColor, { material = Enum.Material.Metal })
-    boxM(folder, "CounterTop", { C.x, 1.1, C.z }, { 1.5, 0.1, 24.3 }, Color3.fromRGB(221, 229, 236), { material = Enum.Material.Metal })
-    boxM(folder, "CounterEdge", { C.x, 1.16, C.z }, { 1.55, 0.06, 24.4 }, Z.coverGlow,
-        { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    boxM(folder, "CounterTop", { C.x, 1.1, C.z }, { 1.5, 0.1, 24.3 }, Color3.fromRGB(52, 60, 74), { material = Enum.Material.Metal })
+    for _, side in ipairs({ -1, 1 }) do -- 발광은 상판 양쪽 가장자리 선만 (상판 전체가 네온이면 화면 절반을 덮는다)
+        boxM(folder, "CounterEdge", { C.x + 0.75 * side, 1.1, C.z }, { 0.05, 0.06, 24.3 }, Z.coverGlow,
+            { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+    end
 
     -- 레인 구분 낮은 벽 6개 (x=24.6, z = -6,-1,4,9,14,19 · 5.2 × 1.1 × 0.16m)
     local L = Z.laneSize
@@ -914,8 +473,10 @@ local function buildTraining(world)
     -- 낮은 엄폐물 7개
     for i, cv in ipairs(Z.covers) do
         boxM(folder, "Cover" .. i, { cv[1], cv[4] / 2, cv[2] }, { cv[3], cv[4], cv[5] }, Z.coverColor, { material = Enum.Material.Metal })
-        boxM(folder, "CoverTop" .. i, { cv[1], cv[4] + 0.02, cv[2] }, { cv[3] * 0.96, 0.05, cv[5] * 0.96 }, Z.coverGlow,
-            { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+        for _, side in ipairs({ -1, 1 }) do
+            boxM(folder, "CoverTop" .. i, { cv[1], cv[4], cv[2] + side * cv[5] * 0.5 }, { cv[3], 0.06, 0.05 }, Z.coverGlow,
+                { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
+        end
     end
 
     -- 기둥 6개 (0.9 × 12 × 0.9m)
@@ -1118,8 +679,8 @@ local function makePad(parent, cfg)
 
     -- 표지: 제목 + 설명을 간판 하나로 묶는다. 벽면 부스는 카운터 뒤 벽에, 나머지는 발판 뒤 기둥 위에 단다.
     --   안쪽(z 가 작은) 부스와 커뮤니티 포털은 더 높게 달아 앞쪽 간판과 겹치지 않게 한다.
+    if not cfg.noSign then
     local signX, signY, signZ, studs, dist = x, 2.92, z - cfg.r * 0.85, { 15, 3.8 }, 150
-    if cfg.gate then signY = 2.7 end
     if cfg.side then
         signX = x + (cfg.side == "west" and -1.9 or 1.9)
         signY, signZ, studs, dist = (z < -6) and 4.75 or 3.55, z, { 9.8, 2.9 }, 60
@@ -1127,7 +688,7 @@ local function makePad(parent, cfg)
         if cfg.portal then
             signY, studs, dist = 4.6, { 14, 3.4 }, 62
         elseif cfg.zone == "Lobby" then
-            dist = 70
+            studs, dist = cfg.signStuds or studs, 70
         end
         boxM(folder, "PadPost", { x, (signY - 0.7) / 2, signZ }, { 0.09, signY - 0.7, 0.11 }, Color3.fromRGB(43, 54, 68),
             { material = Enum.Material.Metal, canCollide = false, canQuery = false, canTouch = false })
@@ -1142,6 +703,7 @@ local function makePad(parent, cfg)
     subLabel.Text = cfg.sub
     subLabel.TextColor3 = Color3.fromRGB(190, 220, 240)
     subLabel.Parent = signGui
+    end
     local light = Instance.new("PointLight")
     light.Color = cfg.color
     light.Brightness = 1.6
@@ -1771,28 +1333,18 @@ end
 --    ※ 카운터·뒤판·홀로그램 엠블럼·간판·조명은 decorateLobby 가 양옆 벽(x=±13)에 대칭으로 만들고,
 --      여기서는 부스 발판 명패(어떤 패널을 여는지)만 남겨 둔다.
 -- ────────────────────────────────────────────────────────────────────────────
-local function buildBooths(world)
-    local lobby = world:FindFirstChild("Lobby")
-    if not lobby then return end
-    local folder = Instance.new("Folder")
-    folder.Name = "Booths"
-    folder.Parent = lobby
-    for _, cfg in ipairs(GameConfig.PADS) do
-        if cfg.panel and cfg.side then
-            boxM(folder, "BoothBadge_" .. cfg.id, { cfg.x, 0.05, cfg.z }, { 1.6, 0.04, 0.5 }, cfg.color,
-                { material = Enum.Material.Neon, transparency = 0.4, canCollide = false, canQuery = false, castShadow = false })
-        end
-    end
-end
 
 -- ────────────────────────────────────────────────────────────────────────────
 --  구역 판정 · 발판 순간이동
 -- ────────────────────────────────────────────────────────────────────────────
+local insidePad = {} -- [player] = 지금 밟고 있는 발판 id (내려왔다가 다시 밟아야 또 반응한다)
+Players.PlayerRemoving:Connect(function(player) insidePad[player] = nil end)
+
 local function pointInZone(zone, pos)
     local x = pos.X / S
     local y = pos.Y / S
     local z = pos.Z / S
-    return x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1 and y >= -5 and y <= (zone.h or 14) + 8
+    return y >= -5 and y <= (zone.h or 14) + 8 and GameConfig.inZone(zone, x, z)
 end
 
 local function zoneAt(pos)
@@ -2110,8 +1662,6 @@ local function buildWorld()
     task.wait()
     buildPrivateLot(world)
     task.wait()
-    buildBooths(world)
-    task.wait()
     buildCommunityRoom(world) -- 커뮤니티 & 명예의 전당 룸 (별도 전용 홀 · SurfaceGui 보드 + ProximityPrompt)
     task.wait()
 
@@ -2225,7 +1775,8 @@ task.spawn(function()
                 end
                 local currentZone = player:GetAttribute(ATTRS.Zone)
                 local cooldownUntil = player:GetAttribute(ATTRS.PadCooldownUntil) or 0
-                if currentZone and now >= cooldownUntil then
+                local onPad = nil
+                if currentZone then
                     for _, entry in ipairs(pads) do
                         local cfg = entry.cfg
                         if cfg.zone == currentZone then
@@ -2233,6 +1784,8 @@ task.spawn(function()
                             local dz = pos.Z - cfg.z * S
                             local dist = math.sqrt(dx * dx + dz * dz)
                             if dist <= cfg.r * S and math.abs(pos.Y) <= 6 * S then
+                                onPad = cfg.id
+                                if insidePad[player] == cfg.id or now < cooldownUntil then break end
                                 if cfg.panel then
                                     -- 부스 발판: UIController 가 패널을 연다 (UiEvent + RequestPanel 속성)
                                     player:SetAttribute(ATTRS.RequestNonce, (player:GetAttribute(ATTRS.RequestNonce) or 0) + 1)
@@ -2247,11 +1800,13 @@ task.spawn(function()
                                 else
                                     teleportByPad(player, character, cfg)
                                 end
+                                insidePad[player] = cfg.id
                                 break
                             end
                         end
                     end
                 end
+                if onPad == nil then insidePad[player] = nil end
             end
         end
     end

@@ -710,7 +710,7 @@ local TUTORIAL_STEPS = {
         lines = table.concat({
             "우주 전장을 누비는 1인칭 슈팅 게임입니다. 로그인 없이 바로 시작해요!",
             "• 화면 위 [▶ PLAY] 버튼 → 배틀 · 서바이벌 · 스토리 · AI 대전 등을 바로 매칭/출발",
-            "• 정면 핵심 발판 3개 — 왼쪽: 사격장(연습장, 자유 사격) · 가운데: 스토리 출격 포털 · 오른쪽: 빈 공터",
+            "• 정면 문: 대전 홀(매치 발판 · 스토리 포털) · 왼쪽 문: 무기 상점 · 오른쪽 문: 사격 연습장",
             "• 대기실은 안전 구역 — 총은 발판/게임을 시작하면 쏠 수 있어요",
         }, "\n"),
     },
@@ -720,14 +720,14 @@ local TUTORIAL_STEPS = {
             "이동(WASD) · 점프(Space) · 카메라 · 확대/축소(휠)는 로블록스 기본 조작 그대로 사용합니다.",
             "• 발사: 좌클릭 (모바일 [발사] 버튼) · 재장전: R · 조준(ADS): 우클릭 (모바일 [조준])",
             "• 슬라이드: C / Ctrl — 한 번 더 누르면 캔슬! 점프와 함께 쓰면 슬라이드 점프",
-            "• 무기 교체: 1 / 2 / X / 마우스 휠 · 무기 목록: B",
+            "• 무기 교체: 1 / 2 / X / V 시점 전환 · 무기 목록: B",
         }, "\n"),
     },
     {
         title = "③ 성장 & 공터 — 모으고 키우고 겨루기",
         lines = table.concat({
             "• 상점: 총 28종 · 의상 73벌 — 코인으로 구매하고 [훈련]으로 강화 · 한계돌파",
-            "• 커뮤니티 & 명예의 전당 룸: 글로벌 리더보드 6종 · 공지 · 자유 게시판 (대기실 서쪽 포털)",
+            "• 커뮤니티 & 명예의 전당 룸: 글로벌 리더보드 6종 · 공지 · 자유 게시판 (대기실 왼쪽 COMMUNITY 부스)",
             "• 빈 공터(보상 없음): 개인 공터 — 인형 5개 자유 연습 · 공용 공터 — 실시간 FFA, Lv.15 이상 입장",
             "• 일일/주간 미션 · 7일 출석으로 코인과 XP 를 꾸준히 받을 수 있어요",
         }, "\n"),
@@ -1330,7 +1330,7 @@ local function renderShopWeapons()
             end
         end)
     end
-    panelFooter.Text = string.format("총 %d종 표시 · 등급 색: 일반·희귀·영웅·전설·신화 · [보기] = 3D 회전 미리보기 (ViewportFrame · WeaponModels 공용 빌더) · 장착은 1/2/X/휠 또는 [장착] 버튼 · 구매는 즉시 장착되지는 않습니다", #sorted)
+    panelFooter.Text = string.format("총 %d종 표시 · 등급 색: 일반·희귀·영웅·전설·신화 · [보기] = 3D 회전 미리보기 (ViewportFrame · WeaponModels 공용 빌더) · 장착은 1/2/X 또는 [장착] 버튼 · 구매는 즉시 장착되지는 않습니다", #sorted)
 end
 
 -- 의상 목록 (상점 탭 · 옷장 공통) ──────────────────────────────────────────────
@@ -1657,7 +1657,7 @@ end
 -- 모드/맵/난이도 선택 ──────────────────────────────────────────────────────────
 local function renderModes()
     local isAdmin = GameConfig.isAdmin(player)
-    makeLabel(panelBody, "모드 — 발판(왼쪽 통로 x=-12.0) 또는 여기서 입장", { size = 15, color = ACCENT, sz = UDim2.new(1, 0, 0, 24), order = -10 })
+    makeLabel(panelBody, "모드 — 대전 홀 발판 또는 여기서 입장", { size = 15, color = ACCENT, sz = UDim2.new(1, 0, 0, 24), order = -10 })
     local mrow = Instance.new("Frame")
     mrow.BackgroundTransparency = 1
     mrow.Size = UDim2.new(1, 0, 0, 112)
@@ -1804,7 +1804,7 @@ local function renderModes()
             size = 13, color = Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 40), wrap = true,
         })
     end
-    panelFooter.Text = "발판으로도 입장됩니다 · 대기실 서쪽 x=-12.0 통로에 모드 발판 6개! · 북쪽 벽에 상점·옷장·미션보드·순위표 부스"
+    panelFooter.Text = "대전 홀(정면 문)의 매치 발판으로도 게임을 고를 수 있습니다"
 end
 
 -- 설정 ─────────────────────────────────────────────────────────────────────────
@@ -1869,7 +1869,7 @@ local function renderSettings()
 
     -- 첫 접속 튜토리얼 다시 보기 (v7.53)
     local tutRow = row(nil, 46)
-    makeLabel(tutRow, "첫 접속 튜토리얼 (조작법 · 발판 3개 · 성장 안내)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
+    makeLabel(tutRow, "첫 접속 튜토리얼 (조작법 · 대기실 안내 · 성장)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
     local tutReplayBtn = makeButton(tutRow, "튜토리얼 다시 보기", { sz = UDim2.fromOffset(170, 32), pos = UDim2.new(1, -182, 0, 7), color = Color3.fromRGB(24, 86, 110), size = 14, zindex = 14 })
     tutReplayBtn.Activated:Connect(function()
         closePanels()
@@ -2252,7 +2252,16 @@ remotes[Remotes.UiEvent].OnClientEvent:Connect(function(ev)
         end
         return
     end
+    if currentPanel == ev.panel then return end -- openPanel 은 같은 패널이면 닫는다
     openPanel(ev.panel)
+end)
+
+-- 무기 상점 진열장(E) → 내 화면에서만 상점 열기 (LobbyDecor 가 속성을 채운다)
+player:GetAttributeChangedSignal("SFLocalPanel"):Connect(function()
+    local id = player:GetAttribute("SFLocalPanel")
+    if type(id) ~= "string" or id == "" then return end
+    player:SetAttribute("SFLocalPanel", "")
+    if currentPanel ~= id then openPanel(id) end
 end)
 
 remotes[Remotes.ActionResult].OnClientEvent:Connect(function(res)

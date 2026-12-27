@@ -1,7 +1,7 @@
 --!nonstrict
 -- ============================================================================
 --  Space FPS · Roblox — LobbySpace (LocalScript)
---  대기실 북쪽 창 2개 밖에 떠다니는 신비의 행성과 별하늘.
+--  대기실 유리 천장과 창밖에 떠다니는 신비의 행성과 별하늘.
 --  서버·다른 플레이어와 무관한 장식이라 내 화면에만 만들고, 대기실에 있을 때만 붙여 움직인다.
 -- ============================================================================
 local Players = game:GetService("Players")
@@ -40,25 +40,22 @@ end
 
 -- 우주 배경 상자 (창밖에서만 보인다)
 local VOID = Color3.fromRGB(7, 6, 22)
-boxM("Back", 0, 13, -78, 92, 52, 0.4, VOID)
-boxM("SideW", -45, 13, -47.5, 0.4, 52, 61, VOID)
-boxM("SideE", 45, 13, -47.5, 0.4, 52, 61, VOID)
-boxM("Floor", 0, -1.2, -47.5, 90, 0.4, 61, VOID)
-boxM("FloorNear", 0, -1.2, -15.3, 31, 0.4, 3.8, VOID)
-boxM("Roof", 0, 38, -47.5, 90, 0.4, 61, VOID)
-boxM("RoofNear", 0, 12.4, -15.3, 31, 0.4, 3.8, VOID)
-for _, sx in ipairs({ -1, 1 }) do
-    boxM("Near", sx * 30.2, 18, -17.3, 29.6, 40, 0.4, VOID)
-    boxM("NearSide", sx * 15.5, 5.6, -15.3, 0.3, 14, 3.8, VOID)
-end
-boxM("NearTop", 0, 25.2, -17.3, 31, 25.6, 0.4, VOID)
+-- 유리 천장과 대전 홀 통유리 밖을 모두 감싼다
+boxM("Back", 0, 28, -112, 170, 62, 0.4, VOID)
+boxM("Front", 0, 35, 24, 170, 48, 0.4, VOID)
+boxM("SideW", -85, 28, -44, 0.4, 62, 136, VOID)
+boxM("SideE", 85, 28, -44, 0.4, 62, 136, VOID)
+boxM("Floor", 0, -2.4, -73.5, 170, 0.4, 77, VOID)
+boxM("Roof", 0, 59, -44, 170, 0.4, 136, VOID).CastShadow = true
 
 local rng = Random.new(753)
 local STAR_COLORS = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 220, 255), Color3.fromRGB(255, 220, 170), Color3.fromRGB(220, 180, 255) }
-for i = 1, 230 do
-    local d = rng:NextNumber(0.6, i % 12 == 0 and 2.6 or 1.3)
-    part(scene, "Star", Vector3.one * d, CFrame.new(rng:NextNumber(-43, 43) * S, rng:NextNumber(0, 36) * S, -77.5 * S),
-        STAR_COLORS[rng:NextInteger(1, #STAR_COLORS)], nil, 0, Enum.PartType.Ball)
+for i = 1, 520 do
+    local d = rng:NextNumber(0.8, i % 14 == 0 and 3.6 or 1.7)
+    local pos = i % 5 < 2 and Vector3.new(rng:NextNumber(-82, 82), rng:NextNumber(0, 58), -111)
+        or i % 5 < 4 and Vector3.new(rng:NextNumber(-82, 82), 58, rng:NextNumber(-108, 22))
+        or Vector3.new(i % 2 == 0 and -84 or 84, rng:NextNumber(12, 57), rng:NextNumber(-108, 22))
+    part(scene, "Star", Vector3.one * d, CFrame.new(pos * S), STAR_COLORS[rng:NextInteger(1, #STAR_COLORS)], nil, 0, Enum.PartType.Ball)
 end
 
 -- 행성: 바탕 구 + 위도 띠 + 소용돌이 + 대기 + (선택) 고리 · 위성
@@ -108,7 +105,7 @@ local function planet(cfg)
 end
 
 planet({
-    name = "MysticGiant", d = 22, pos = { -20, 11.5, -52 }, tilt = { 10, 18 }, spin = 0.05, phase = 0,
+    name = "MysticGiant", d = 38, pos = { -27, 23, -78 }, tilt = { 10, 18 }, spin = 0.05, phase = 0,
     color = Color3.fromRGB(104, 58, 196), glow = Color3.fromRGB(150, 110, 255), light = Color3.fromRGB(226, 206, 255), moon = 0.13,
     bands = {
         { -0.72, 0.06, Color3.fromRGB(62, 34, 140) }, { -0.42, 0.10, Color3.fromRGB(56, 190, 214) }, { -0.12, 0.05, Color3.fromRGB(196, 132, 255) },
@@ -117,7 +114,7 @@ planet({
     storms = { { 20, -14, 0.13, Color3.fromRGB(255, 176, 226) }, { 150, 22, 0.1, Color3.fromRGB(140, 246, 255) }, { 260, -26, 0.12, Color3.fromRGB(255, 214, 150) } },
 })
 planet({
-    name = "RingedWorld", d = 13, pos = { 20, 11, -50 }, tilt = { 24, -16 }, spin = -0.07, phase = 2,
+    name = "RingedWorld", d = 19, pos = { 25, 19, -66 }, tilt = { 24, -16 }, spin = -0.07, phase = 2,
     color = Color3.fromRGB(24, 142, 150), glow = Color3.fromRGB(110, 255, 226), light = Color3.fromRGB(214, 255, 244),
     bands = {
         { -0.6, 0.08, Color3.fromRGB(16, 92, 124) }, { -0.2, 0.07, Color3.fromRGB(94, 232, 190) }, { 0.12, 0.05, Color3.fromRGB(255, 214, 128) }, { 0.5, 0.1, Color3.fromRGB(18, 104, 138) },
@@ -146,7 +143,7 @@ local function zoneOfSign(sign)
     if sign.Name ~= "Billboard" or not sign:IsA("BillboardGui") or not anchor or not anchor:IsA("BasePart") then return nil end
     local x, z = anchor.Position.X / S, anchor.Position.Z / S
     for id, zone in pairs(GameConfig.ZONES) do
-        if zone.x0 and x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1 then return id end
+        if zone.x0 and GameConfig.inZone(zone, x, z) then return id end
     end
     return nil
 end

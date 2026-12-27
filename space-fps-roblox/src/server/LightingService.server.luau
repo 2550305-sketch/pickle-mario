@@ -150,15 +150,15 @@ local PRESETS = {}
 
 -- 대기실 — 차가운 실내 네온, 은은한 블룸
 PRESETS.lobby = preset({
-    brightness = 2.3, clockTime = 14.5,
-    ambient = Color3.fromRGB(86, 102, 122), outdoorAmbient = Color3.fromRGB(140, 160, 178),
-    exposure = 0.02, diffuse = 0.35, specular = 0.35,
-    fogColor = Color3.fromRGB(10, 18, 28), fogStart = 240, fogEnd = 700,
-    atm = { density = 0.12, haze = 1.2, color = Color3.fromRGB(120, 160, 190), decay = Color3.fromRGB(90, 120, 150) },
-    bloom = { intensity = 0.42, size = 0.6, threshold = 0.92 },
-    cc = { brightness = 0.01, contrast = 0.06, saturation = 0.06, tint = Color3.fromRGB(236, 246, 255) },
-    sunRays = { intensity = 0.03, spread = 0.5 },
-    dof = { far = 0.07, focus = 55, radius = 50, near = 0.02 },
+    brightness = 1.6, clockTime = 14.5,
+    ambient = Color3.fromRGB(74, 80, 108), outdoorAmbient = Color3.fromRGB(84, 90, 122),
+    exposure = 0.12, diffuse = 0.3, specular = 0.7,
+    fogColor = Color3.fromRGB(10, 14, 28), fogStart = 500, fogEnd = 2400,
+    atm = { density = 0, offset = 0, haze = 0, glare = 0, color = Color3.fromRGB(120, 140, 190), decay = Color3.fromRGB(70, 80, 130) },
+    bloom = { intensity = 0.42, size = 18, threshold = 1.35 },
+    cc = { brightness = 0.01, contrast = 0.1, saturation = 0.05, tint = Color3.fromRGB(246, 248, 255) },
+    sunRays = { intensity = 0, spread = 0.5 },
+    dof = { far = 0, focus = 80, radius = 200, near = 0 },
 })
 
 -- 사격 연습장 — 밝고 깨끗한 실내

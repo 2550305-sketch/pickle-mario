@@ -167,14 +167,14 @@ GameConfig.ZONES = {
         id = "Community",
         label = "커뮤니티 & 명예의 전당",
         enLabel = "Community & Hall of Fame",
-        x0 = -46, x1 = -24, z0 = -12, z1 = 16, h = 8.6,
+        x0 = -78, x1 = -56, z0 = -12, z1 = 16, h = 8.6, -- 원본 무기 상점 방(x -44~-16)을 위해 서쪽으로 32m 옮김
         floorColor = Color3.fromRGB(30, 34, 44),
         wallColor = Color3.fromRGB(24, 28, 38),
         ceilColor = Color3.fromRGB(10, 12, 18),
         accent = Color3.fromRGB(255, 207, 92),
         accent2 = Color3.fromRGB(157, 123, 255),
-        spawn = { x = -28.5, z = 2.5, yaw = 90 },
-        entryFromCommunity = { x = -11.8, z = 2.5, yaw = -90 },
+        spawn = { x = -60.5, z = 2.5, yaw = 90 },
+        entryFromCommunity = { x = -9.6, z = 8.9, yaw = -90 },
         leaderboardKeys = { "Level", "TotalKills", "BattleWins", "BestWave", "StoryClears", "Coins" },
     },
     Lobby = {
@@ -183,6 +183,11 @@ GameConfig.ZONES = {
         enLabel = "Main Hall",
         -- ROOM.main = { x0:-15, x1:15, z0:-13, z1:17, h:9.2 } (index.html:19515)
         x0 = -15, x1 = 15, z0 = -13, z1 = 17, h = 9.2,
+        -- 메인 홀과 이어진 방 (같은 안전 구역): ROOM.weapons · ROOM.duels + 사이 통로
+        rooms = {
+            Weapons = { x0 = -44, x1 = -14.5, z0 = -10, z1 = 12, h = 7.4 },
+            Duels = { x0 = -20, x1 = 20, z0 = -34, z1 = -12.5, h = 10 },
+        },
         floorColor = Color3.fromRGB(42, 47, 54),   -- mainFloorTex 바탕 #2a2f36 (index.html:19624)
         wallColor = Color3.fromRGB(43, 51, 61),    -- pal.wall 0x2b333d (index.html:22492) / industrialWallTex #2b323b
         ceilColor = Color3.fromRGB(12, 17, 23),    -- lbCeil 0x0c1117 (index.html:20258)
@@ -200,7 +205,7 @@ GameConfig.ZONES = {
         },
         spawn = { x = 0, z = 11.5, yaw = 0 },                    -- lobbyPlayer.pos 초기값 (index.html:19409) — -Z(홀 안쪽)
         entryFromTraining = { x = 13.6, z = 3.0, yaw = 90 },     -- leaveTrainingRoomToHall (index.html:22819) — -X(홀 안쪽)
-        entryFromCommunity = { x = -11.8, z = 2.5, yaw = -90 },      -- 커뮤니티 포털에서 돌아오는 지점
+        entryFromCommunity = { x = -9.6, z = 8.9, yaw = -90 },      -- 커뮤니티 포털에서 돌아오는 지점
         entryFromLot = { x = 0, z = 10.5, yaw = 0 },
     },
     Training = {
@@ -338,41 +343,53 @@ GameConfig.ZONES = {
 --     다른 좌표에 있으므로, 발판을 밟으면 해당 구역 스폰으로 순간이동시킨다.
 -- ════════════════════════════════════════════════════════════════════════════
 GameConfig.PADS = {
-    -- ══ v7.52 퀄리티 업그레이드 — 대기실 "핵심 발판 3개" (스폰 정면 시야 · 좌우 대칭 · 크게) ══════════
-    --    왼쪽: 사격장(연습장) · 중앙: 스토리/메인 출격 포털(배드워즈식 대형 네온 아치) · 오른쪽: 빈 공터(공용/개인)
-    --    배틀 · AI 대전 · 솔로/다인 서바이벌은 화면의 [PLAY] 버튼 → 모드 카드 → 매칭/출발로 통합 (중복 바닥 발판 제거)
-    { id = "lobby-training", zone = "Lobby", x = -9.0, z = 6.5, r = 1.9, color = Color3.fromRGB(56, 232, 255),
-      title = "사격장 (연습장)", sub = "과녁 10개 · 더미 8개 · 60초 사격장", target = "Training" },
-    { id = "lobby-story", zone = "Lobby", x = 0.0, z = 6.5, r = 2.4, color = Color3.fromRGB(255, 45, 85),
-      title = "스토리 출격 포털", sub = "4부작 125스테이지 · Lv.10 해금", panel = "story", gate = true },
-    { id = "lobby-lots", zone = "Lobby", x = 9.0, z = 6.5, r = 1.9, color = Color3.fromRGB(255, 207, 92),
-      title = "빈 공터", sub = "공용(Lv.15+) · 개인 인형 5개", panel = "modes", focus = "lot" },
-    -- 목적지에서 대기실로 돌아오는 발판
+    -- ══ 대전 홀 (원본 SOLO_PAD_POS · MULTI_PAD_POS): 올라서면 게임 선택 ══════════════════════════════
+    { id = "match-solo-a", zone = "Lobby", x = -13.4, z = -18.9, r = 1.5, color = Color3.fromRGB(56, 232, 255), title = "SOLO 1", sub = "게임 선택", panel = "modes", match = "solo", noSign = true },
+    { id = "match-solo-b", zone = "Lobby", x = -6.7, z = -18.9, r = 1.5, color = Color3.fromRGB(56, 232, 255), title = "SOLO 2", sub = "게임 선택", panel = "modes", match = "solo", noSign = true },
+    { id = "match-solo-c", zone = "Lobby", x = 6.7, z = -18.9, r = 1.5, color = Color3.fromRGB(56, 232, 255), title = "SOLO 3", sub = "게임 선택", panel = "modes", match = "solo", noSign = true },
+    { id = "match-solo-d", zone = "Lobby", x = 13.4, z = -18.9, r = 1.5, color = Color3.fromRGB(56, 232, 255), title = "SOLO 4", sub = "게임 선택", panel = "modes", match = "solo", noSign = true },
+    { id = "match-multi-a", zone = "Lobby", x = -15.2, z = -28.9, r = 2.4, color = Color3.fromRGB(157, 123, 255), title = "DUEL 1", sub = "게임 선택", panel = "modes", match = "duel", noSign = true },
+    { id = "match-multi-b", zone = "Lobby", x = -7.6, z = -28.9, r = 2.4, color = Color3.fromRGB(255, 138, 61), title = "SURVIVAL 2", sub = "게임 선택", panel = "modes", match = "survival", noSign = true },
+    { id = "match-multi-c", zone = "Lobby", x = 7.6, z = -28.9, r = 2.4, color = Color3.fromRGB(255, 138, 61), title = "SURVIVAL 3", sub = "게임 선택", panel = "modes", match = "survival", noSign = true },
+    { id = "match-multi-d", zone = "Lobby", x = 15.2, z = -28.9, r = 2.4, color = Color3.fromRGB(157, 123, 255), title = "DUEL 4", sub = "게임 선택", panel = "modes", match = "duel", noSign = true },
+    -- 스토리 출격 포털: 대전 홀 안쪽 가운데 (원본은 홈 화면 버튼)
+    { id = "lobby-story", zone = "Lobby", x = 0.0, z = -30.6, r = 1.6, color = Color3.fromRGB(255, 45, 85),
+      title = "스토리 출격 포털", sub = "4부작 125스테이지 · Lv.10 해금", panel = "story", gate = true, noSign = true },
+
+    -- ══ 메인 홀 (원본 buildLotPads · buildWardrobeBooth · buildFeedbackBooth · buildMissionBoard) ══════
+    { id = "lobby-lot-public", zone = "Lobby", x = 6.3, z = -8.0, r = 1.2, color = Color3.fromRGB(56, 232, 255),
+      title = "공용 공터", sub = "실시간 대전 · Lv.15+", mode = "public_lot", signStuds = { 8.4, 2.4 } },
+    { id = "lobby-lot-private", zone = "Lobby", x = 9.5, z = -8.0, r = 1.2, color = Color3.fromRGB(255, 207, 92),
+      title = "개인 공터", sub = "인형 5개 · 자유 연습", mode = "private_lot", signStuds = { 8.4, 2.4 } },
+    { id = "lobby-community", zone = "Lobby", x = -12.95, z = 8.9, r = 1.42, color = Color3.fromRGB(157, 123, 255),
+      title = "커뮤니티 & 랭킹", sub = "공지 · 자유/피드백 게시판 · 명예의 전당", target = "Community", portal = true, noSign = true },
+    { id = "booth-shop", zone = "Lobby", x = -21.5, z = 7.9, r = 1.3, color = Color3.fromRGB(255, 207, 92),
+      title = "무기 상점", sub = "총 26종 구매 · 장착", panel = "shop", noSign = true },
+    { id = "booth-wardrobe", zone = "Lobby", x = 12.95, z = 8.9, r = 1.42, color = Color3.fromRGB(255, 192, 77),
+      title = "옷장", sub = "의상 73벌 구매 · 장착", panel = "wardrobe", noSign = true },
+    { id = "booth-missions", zone = "Lobby", x = -8.9, z = -7.0, r = 1.3, color = Color3.fromRGB(255, 209, 102),
+      title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2 · 배지 8", panel = "missions", noSign = true },
+    { id = "booth-leaderboard", zone = "Lobby", x = 13.2, z = -3.1, r = 1.0, color = Color3.fromRGB(255, 138, 61),
+      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "leaderboard", noSign = true },
+
+    -- ══ 목적지에서 대기실로 돌아오는 발판 (사격 연습장은 동쪽 문으로 걸어 들어간다) ═══════════════════════
     { id = "training-lobby", zone = "Training", x = 17.6, z = 6.5, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromTraining" },
     { id = "public-lobby", zone = "PublicLot", x = 0, z = 66, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromLot" },
     { id = "private-lobby", zone = "PrivateLot", x = 140, z = 77, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromLot" },
-
-    -- 서쪽 벽면 포털: 커뮤니티 & 명예의 전당 룸으로 (별도 홀 · 공지/게시판/리더보드 6종)
-    { id = "lobby-community", zone = "Lobby", x = -13.2, z = 2.5, r = 1.42, color = Color3.fromRGB(157, 123, 255),
-      title = "커뮤니티 & 랭킹", sub = "공지 · 자유/피드백 게시판 · 명예의 전당", target = "Community", portal = true },
-    { id = "community-lobby", zone = "Community", x = -25.4, z = 6.8, r = 1.42, color = Color3.fromRGB(255, 45, 85),
+    { id = "community-lobby", zone = "Community", x = -57.4, z = 6.8, r = 1.42, color = Color3.fromRGB(255, 45, 85),
       title = "대기실로", sub = "메인 홀", target = "Lobby", spawnKey = "entryFromCommunity" },
-
-    -- ══ 상점 · 옷장 · 미션 · 순위표 부스 — 양옆 벽면에 대칭 배치 (z=-7.5 / z=-4.0) ══════════════════
-    --    왼쪽 벽(서): 상점(-7.5) · 옷장(-4.0)   /   오른쪽 벽(동): 미션 보드(-4.0) · 순위표(-7.5)
-    --    밟으면 UIController 가 해당 패널을 연다 (RequestPanel · UiEvent) — 왼쪽 메뉴 버튼으로도 똑같이 열린다.
-    { id = "booth-shop", zone = "Lobby", x = -13.0, z = -7.5, r = 1.42, color = Color3.fromRGB(255, 207, 92),
-      title = "무기 상점", sub = "총 26종 구매 · 장착", panel = "shop", side = "west" },
-    { id = "booth-wardrobe", zone = "Lobby", x = -13.0, z = -4.0, r = 1.42, color = Color3.fromRGB(56, 232, 255),
-      title = "옷장", sub = "의상 73벌 구매 · 장착", panel = "wardrobe", side = "west" },
-    { id = "booth-missions", zone = "Lobby", x = 13.0, z = -4.0, r = 1.42, color = Color3.fromRGB(77, 255, 158),
-      title = "미션 보드", sub = "7일 출석 · 일일 3 · 주간 2 · 배지 8", panel = "missions", side = "east" },
-    { id = "booth-leaderboard", zone = "Lobby", x = 13.0, z = -7.5, r = 1.42, color = Color3.fromRGB(255, 138, 61),
-      title = "순위표", sub = "모드 · 맵 · 난이도 · 기록", panel = "modes", side = "east" },
 }
+-- 미터 좌표가 구역 안인지 (이어진 방 rooms 포함)
+function GameConfig.inZone(zone, x: number, z: number): boolean
+    if x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1 then return true end
+    for _, r in pairs(zone.rooms or {}) do
+        if x >= r.x0 and x <= r.x1 and z >= r.z0 and z <= r.z1 then return true end
+    end
+    return false
+end
 
 -- 발판에 닿은 뒤 다시 밟히지 않도록 잠그는 시간(초) — [MVP 값]
 GameConfig.PAD_COOLDOWN = 2.0
@@ -411,10 +428,10 @@ GameConfig.TAGS = {
     Bot = "SFP_Bot",                    -- AI 대전 봇의 Body/Head 파트
     Ally = "SFP_Ally",                  -- 다인 서바이벌 AI 동료의 Body/Head 파트
 }
--- AFK 모드: 10초 동안 입력이 없으면 켜지고, 누적 25분마다 100코인.
+-- AFK 모드: 30초 동안 입력이 없으면 켜지고, 누적 25분마다 100코인.
 --   로블록스가 20분 무입력이면 접속을 끊으므로 연속이 아니라 저장되는 누적 시간으로 센다.
 GameConfig.AFK = {
-    IDLE_SEC = 10, GOAL_SEC = 25 * 60, COIN = 100,
+    IDLE_SEC = 30, GOAL_SEC = 25 * 60, COIN = 100,
     ZONES = { Lobby = true, Community = true, Training = true, PrivateLot = true }, -- 전투 모드·공용 공터(PvP) 제외
 }
 
