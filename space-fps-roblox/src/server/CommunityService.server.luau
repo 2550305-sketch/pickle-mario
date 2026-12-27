@@ -136,13 +136,16 @@ local function adoptBoards(data)
     state.nextPostId, state.nextAnnId = data.nextPostId, data.nextAnnId
 end
 
+local noticeSeeded = false
 local function loadCommunityStore()
+    local stored = false
     if communityStore then
         local ok, raw = pcall(function() return communityStore:GetAsync(BOARD_KEY) end)
         if ok and raw ~= nil then
             local data = decodeBoards(raw)
             communityStoreOk = data ~= nil -- 읽을 수 없는 내용이면 덮어쓰지 않는다
             if data then adoptBoards(data) end
+            stored = true
         elseif ok then
             communityStoreOk = true -- 아직 아무도 쓰지 않은 빈 저장소: 정상
         else
@@ -150,8 +153,10 @@ local function loadCommunityStore()
             communityStoreOk = false
         end
     end
-    if #state.announcements == 0 then
-        -- 기본 공지 (v7.52 패치노트)
+    local first = not noticeSeeded
+    noticeSeeded = true
+    if first and not stored and #state.announcements == 0 then
+        -- 기본 공지 (v7.52 패치노트) — 저장된 게시판이 없을 때 서버 시작 때 한 번만. 지운 공지를 되살리지 않는다
         state.announcements = {
             {
                 id = 1, by = "si9maz (운영자)", admin = true, time = os.time(),

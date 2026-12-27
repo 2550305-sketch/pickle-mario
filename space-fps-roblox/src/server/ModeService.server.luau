@@ -28,6 +28,7 @@
 --    · 이동·사격은 2D 평면 + 고정 높이(아레나 바닥 y=0 studs) — 원본 3D 지형·경사로·발판은 아레나 장식으로만 존재
 --    · 봇·몬스터 원거리 공격은 즉시 판정(히트스캔, 명중 확률 55%) — 원본의 비행 투사체 궤적은 단순화
 --    · 보스 패턴은 slam·summon·breath·blink·pull·dive·sandstorm·shadow 를 텔레그래프 없이 범위/피해로 재현
+--    · 1·2·3부 마지막 보스의 페이즈 2 전용 공격 15종은 BossPhase2 · BossPatterns 가 맡는다
 --    · 최종 보스 2페이즈의 발판 등반·QTE 처형 연출은 생략(페이즈 2 체력 25200 · 거대화만 반영)
 -- ============================================================================
 
@@ -47,6 +48,7 @@ local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 local EnemyModels = require(script.Parent:WaitForChild("EnemyModels"))
+local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))
 
 local S = GameConfig.STUD_PER_METER
 local ATTRS = GameConfig.ATTRS
@@ -413,6 +415,7 @@ end
 local function destroyEntity(rec)
     if rec.destroyed then return end
     rec.destroyed = true
+    if rec.p2s then BossPhase2.clear(rec.owner, rec) end -- 남은 장판도 함께 지운다
     rec.alive = false
     for _, part in ipairs(rec.parts) do
         entityByPart[part] = nil
@@ -454,11 +457,11 @@ local function arenaSpawnPoint(sess, minDistFromPlayer, ringM)
     return best
 end
 
-local function spawnMonster(sess, etype)
+local function spawnMonster(sess, etype, at) -- at = { x, z } (m) · 없으면 플레이어에게서 떨어진 곳
     local t = Modes.enemy(etype)
     local diff = Modes.diff(sess.diff)
     local wave = math.max(1, sess.wave or 1)
-    local sp = arenaSpawnPoint(sess, 12, sess.arena.spawnRing)
+    local sp = at or arenaSpawnPoint(sess, 12, sess.arena.spawnRing)
     local hpScale = (1 + math.max(0, wave - 1) * 0.16) * diff.hp
     local rec = createEntity(sess, "monster", etype, sp, {
         hp = t.hp * hpScale, dmg = t.dmg * diff.dmg, speed = t.speed * diff.speed * (1 + math.max(0, wave - 1) * 0.012),
@@ -563,6 +566,31 @@ local function damagePlayerFromMonster(sess, amount, fromName)
     humanoid.Health = newHp
     sess.waveHit = true
     evDamageTaken:FireClient(player, { amount = amt, fromName = fromName, hp = newHp })
+end
+
+-- 페이즈 2 전용 공격(BossPhase2)이 쓰는 함수
+BossPhase2.api.root = playerRoot
+BossPhase2.api.send = function(sess, ev)
+    if sess.player.Parent then evModeEvent:FireClient(sess.player, ev) end
+end
+BossPhase2.api.hurt = function(sess, dmg, rec) damagePlayerFromMonster(sess, dmg, rec.name) end
+BossPhase2.api.summon = function(sess, etype, x, z, limit)
+    local n = 0
+    for _, o in ipairs(allEntities) do
+        if o.owner == sess and o.alive and o.kind == "monster" then n += 1 end
+    end
+    if n >= limit then return false end
+    spawnMonster(sess, etype, { x = x, z = z })
+    return true
+end
+do
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    rp.RespectCanCollide = true
+    BossPhase2.api.rayParams = function(sess) -- 탄을 막는 것은 맵뿐
+        rp.FilterDescendantsInstances = { entitiesFolder, sess.player.Character }
+        return rp
+    end
 end
 
 -- ── 보상 ──────────────────────────────────────────────────────────────────────
@@ -1118,6 +1146,8 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.invulnUntil = os.clock() + 1.9
         transformBoss(rec)
         enablePhase2Aura(rec)
+        BossPhase2.start(rec)
+        if Combat.setInvulnerable then Combat.setInvulnerable(sender, 2.4) end -- 변신 연출 동안 (원본 G.invuln 2.4)
         local def2 = EnemyModels.P2[rec.p2camp or 0]
         evModeEvent:FireClient(sender, { kind = "cine", kick = "페이즈 2 — " .. tostring(rec.name), title = def2.kick, line = def2.line, color = def2.accent, duration = 2.4 })
     end
@@ -1728,6 +1758,7 @@ local function beginDeadState(sess, fallbackReason)
     end
     -- 부활 대기 상태: 게임 진행을 멈추고 클라이언트에 "9 R$ 즉시 부활" 버튼을 띄운다
     sess.state = "dead"
+    if sess.boss and sess.boss.p2s then BossPhase2.clear(sess, sess.boss) end
     endPrep(sess) -- 카운트다운 중에 쓰러져도 잠금이 남지 않게
     sess.deadReason = fallbackReason or "died"
     sess.deadAt = os.clock()
@@ -2001,18 +2032,25 @@ local function updateEntity(sess, rec, dt)
     rec.strafeT -= dt
 
     if rec.boss then
-        -- 보스는 느리게 다가오며 특수 패턴을 쓴다
-        if dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) end
+        -- 보스는 느리게 다가오며 특수 패턴을 쓴다. 페이즈 2 포효 중에는 제자리에서 공격하지 않는다
+        local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil
+        if not roaring and dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) end
         local dx = ppos.X - rec.pos.X
         local dz = ppos.Z - rec.pos.Z
         rec.yaw = math.atan2(-dx, -dz)
         ModeService.placeEntity(rec)
-        rec.specialCd -= dt * (rec.cdK or 1)
-        if rec.specialCd <= 0 then
-            bossSpecial(sess, rec)
+        if roaring then return end
+        if rec.p2s then
+            BossPhase2.step(sess, rec, dt) -- 1·2·3부 마지막 보스 페이즈 2: 기본 특수 패턴 대신 전용 5종
+            if sess.state ~= "active" then return end
+        else
+            rec.specialCd -= dt * (rec.cdK or 1)
+            if rec.specialCd <= 0 then
+                bossSpecial(sess, rec)
+            end
         end
         if rec.attackT <= 0 and dist <= rec.rangeM * S then
-            rec.attackT = rec.atkCd * (rec.phase == 2 and 0.65 or 1)
+            rec.attackT = rec.atkCd * (rec.final and rec.phase == 2 and 0.65 or 1) -- 원본: 5-5 보스는 페이즈 2 에도 기본 공격 간격이 같다
             if dist <= 5 * S then
                 damagePlayerFromMonster(sess, rec.dmg, rec.name)
             elseif math.random() < 0.65 then

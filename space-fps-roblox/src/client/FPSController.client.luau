@@ -2220,6 +2220,11 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
         end
     elseif ev.kind == "big" then
         showBig(ev.text, ev.duration)
+    elseif ev.kind == "p2" then -- 보스 페이즈 2 전용 공격
+        if ev.name then showBanner("⚠ " .. tostring(ev.name), 2200) end
+        require(script.Parent:WaitForChild("BossPhase2FX")).play(ev, function(k)
+            camState.punch = math.clamp(camState.punch + k * settingsShake, 0, 1.4)
+        end)
     elseif ev.kind == "closed" then
         resultPanel.Visible = false
     elseif ev.kind == "result" then
