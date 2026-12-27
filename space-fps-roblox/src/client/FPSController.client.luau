@@ -534,6 +534,7 @@ local camState = {
     prevLook = nil, wasAirborne = false, lastVelY = 0,
     crossGap = 7,
     baseFov = GameConfig.CAMERA.BASE_FOV,
+    look = require(script.Parent:WaitForChild("TouchLook")), -- 빈 화면을 끌어 시점 돌리기 보조
     dragPitch = 0, dragYaw = 0, -- 터치 버튼을 누른 채 끌어서 돌린 시점 (한 프레임에 한 번 쓰고 비운다)
     appliedPitch = 0, appliedYaw = 0, -- 이미 카메라에 더해 둔 반동 (다음 프레임에 차이만 더한다)
 }
@@ -776,6 +777,9 @@ local function onRender(dt)
     cameraNow.FieldOfView = fov
 
     if alive then
+        local lookYaw, lookUp = camState.look.step(cameraNow, safeZoneNow and not firstPerson)
+        camState.dragYaw += lookYaw
+        camState.dragPitch += lookUp
         -- 기본 카메라 CFrame 뒤에 델타를 곱한다 (반동 · 히트스톱 펀치 · 슬라이드 낮춤/기울임 · 착지 스프링)
         local punchK = camState.punch
         local camDip = -S_CFG.CAMERA_DIP * slideK + camState.landingDip
@@ -795,7 +799,9 @@ local function onRender(dt)
             * CFrame.Angles(dPitch, 0, camState.recoilRoll + slideRoll + punchK * 0.03 * (math.random() - 0.5))
     else
         camState.appliedPitch, camState.appliedYaw = 0, 0
+        camState.dragPitch, camState.dragYaw = 0, 0 -- 쓰러진 동안 끈 만큼이 부활 직후 한꺼번에 돌지 않게
     end
+    camState.look.done(cameraNow)
 
     if not vm.folder then return end
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
