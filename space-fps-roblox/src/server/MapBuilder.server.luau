@@ -1278,7 +1278,11 @@ local function buildFinalArena(arenasFolder, planet)
 
     -- 바닥 네온 인레이 (동심원 3개 + 중앙 십자선)
     for i, r in ipairs({ 20, 44, 68 }) do
-        cylYM(folder, "InlayRing" .. i, { cx, 0.04, cz }, r * 2, 0.05, i == 1 and accent or accent2, { material = Enum.Material.Neon, transparency = i == 1 and 0.55 or 0.8, canCollide = false, canQuery = false, castShadow = false })
+        local n = 20 + i * 12 -- 짧은 막대를 이은 얇은 고리 (원판으로 깔면 바닥 전체가 형광색이 된다)
+        for k = 0, n - 1 do
+            local a = k / n * math.pi * 2
+            rotBoxM(folder, "InlayRing" .. i, { cx + math.sin(a) * r, 0.04, cz + math.cos(a) * r }, { 2 * r * math.tan(math.pi / n) * 1.02, 0.05, 0.4 }, i == 1 and accent or accent2, 0, math.deg(a), 0, { material = Enum.Material.Neon, transparency = i == 1 and 0.35 or 0.6, canCollide = false, canQuery = false, castShadow = false })
+        end
     end
     boxM(folder, "InlayCrossX", { cx, 0.04, cz }, { halfX * 2 - 6, 0.05, 0.5 }, accent, { material = Enum.Material.Neon, transparency = 0.75, canCollide = false, canQuery = false, castShadow = false })
     boxM(folder, "InlayCrossZ", { cx, 0.04, cz }, { 0.5, 0.05, halfZ * 2 - 6 }, accent, { material = Enum.Material.Neon, transparency = 0.75, canCollide = false, canQuery = false, castShadow = false })
@@ -1372,7 +1376,7 @@ local function buildArenas()
     end
     for pIdx, planet in ipairs(StoryData.PLANETS) do
         local id = "story_" .. planet.id
-        local final = StoryData.isFinalPlanet(pIdx)
+        local final = StoryData.isFinalPlanet(pIdx - 1) -- StoryData 의 행성 번호는 0부터, ipairs 는 1부터
         arenaSpecs[id] = {
             id = id, kind = final and "final" or "story", index = #Modes.MAPS + pIdx - 1,
             pIdx = pIdx, planet = planet, title = planet.nameKo, pal = planet.pal, bounds = planet.bounds,

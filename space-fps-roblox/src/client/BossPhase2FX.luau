@@ -548,7 +548,9 @@ local function pull(dt)
 end
 
 -- 일식: 화면이 어두워지고 하늘에 검은 해가 뜬다
+local endEclipse = nil -- 어두워진 화면을 되돌리는 함수 (판이 먼저 끝나면 바로 부른다)
 local function eclipse(bossPos)
+    if endEclipse then endEclipse() end
     local cc = Instance.new("ColorCorrectionEffect")
     cc.Name = "SF_Eclipse"
     cc.Parent = Lighting
@@ -558,18 +560,22 @@ local function eclipse(bossPos)
     local corona = circle(at, { { 5, hex(0xff2d55), 0.1 }, { 18, hex(0xb46bff), 0.6 } }, 20)
     corona.host.CFrame = CFrame.lookAt(at, Workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(math.pi / 2, 0, 0)
     corona.set(25, 0)
-    task.delay(3.4, function()
+    local function restore()
+        if endEclipse ~= restore then return end
+        endEclipse = nil
         TweenService:Create(cc, TweenInfo.new(0.8), { Brightness = 0, Contrast = 0, TintColor = WHITE }):Play()
         TweenService:Create(sun, TweenInfo.new(0.6), { Transparency = 1 }):Play()
         corona.host:Destroy()
-        task.wait(0.8)
-        cc:Destroy()
-        sun:Destroy()
-    end)
+        Debris:AddItem(cc, 0.8)
+        Debris:AddItem(sun, 0.8)
+    end
+    endEclipse = restore
+    task.delay(3.4, restore)
 end
 
 function FX.clear()
     for i = #live, 1, -1 do finish(i) end
+    if endEclipse then endEclipse() end
     stop()
 end
 
@@ -599,5 +605,8 @@ function FX.play(ev, onShake)
         conns = { RunService.RenderStepped:Connect(render), RunService.PreSimulation:Connect(pull) }
     end
 end
+
+-- 최종 보스 연출(FinalCineFX)도 같은 그림 도구를 쓴다
+FX.kit = { part = part, cylinder = cylinder, ball = ball, circle = circle, light = light, emitter = emitter, burst = burst, bolt = bolt, hex = hex }
 
 return FX

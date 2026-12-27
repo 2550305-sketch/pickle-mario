@@ -812,6 +812,20 @@ function EnemyModels.finalForm(rec, make)
     end
     -- 머리: 메카 돔 · 바이저 · 턱 플라즈마
     add("Neck", "vcyl", { 1.2, 0.55, 1.2 }, { 0, 4.05, 0 }, shell)
+    -- 머리와 턱은 연출에서 따로 움직인다 (포효 때 고개를 젖히고 입을 벌린다)
+    local headHub = K.hub("HeadHub", { 0, 4.05 * k, 0.1 * k })
+    local jawHub = K.hub("JawHub", { 0, 4.2 * k, -0.4 * k })
+    local addBody, segBody = add, seg
+    local function add(name, shape, size, pos, color, o)
+        o = o or {}
+        o.lead = o.lead or headHub
+        return addBody(name, shape, size, pos, color, o)
+    end
+    local function seg(name, a, b, d, color, o)
+        o = o or {}
+        o.lead = headHub
+        return segBody(name, a, b, d, color, o)
+    end
     add("Skull", "ell", { 2.1, 1.75, 2.1 }, { 0, 4.55, -0.16 }, skin2, { big = true, reflect = 0.12 })
     add("BrowPlate", "wedge", { 1.62, 0.36, 0.9 }, { 0, 5.05, -0.72 }, shell, { reflect = 0.18 })
     add("FaceFrame", "box", { 1.5, 0.9, 0.4 }, { 0, 4.5, -1.02 }, 0x0c0610)
@@ -819,9 +833,9 @@ function EnemyModels.finalForm(rec, make)
     add("VisorLine", "box", { 1.36, 0.05, 0.14 }, { 0, 4.47, -1.23 }, lava, { neon = true })
     add("SensorEye", "ball", { 0.32 }, { 0, 4.63, -1.3 }, 0xffd166, { neon = true })
     add("MouthPlasma", "ell", { 0.9, 0.36, 0.4 }, { 0, 4.12, -1.08 }, 0xff5a1e, { neon = true })
-    add("JawPlate", "box", { 1.2, 0.3, 0.7 }, { 0, 3.88, -1.0 }, shell, { rot = { -8, 0, 0 }, reflect = 0.15 })
+    add("JawPlate", "box", { 1.2, 0.3, 0.7 }, { 0, 3.88, -1.0 }, shell, { lead = jawHub, rot = { -8, 0, 0 }, reflect = 0.15 })
     for i = 0, 3 do
-        add("ToothLow", "wedge", { 0.14, 0.24, 0.14 }, { (i - 1.5) * 0.28, 4.08, -1.32 }, 0x9aa4b2, { reflect = 0.25 })
+        add("ToothLow", "wedge", { 0.14, 0.24, 0.14 }, { (i - 1.5) * 0.28, 4.08, -1.32 }, 0x9aa4b2, { lead = jawHub, reflect = 0.25 })
         add("ToothTop", "wedge", { 0.14, 0.2, 0.14 }, { (i - 1.5) * 0.28, 4.28, -1.26 }, 0x9aa4b2, { rot = { 180, 0, 0 }, reflect = 0.25 })
     end
     for _, s in ipairs({ -1, 1 }) do

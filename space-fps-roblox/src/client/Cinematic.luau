@@ -2,7 +2,7 @@
 -- ============================================================================
 --  Space FPS · Roblox 이식 — Cinematic (ModuleScript, Client)
 --  컷신 공통 연출: 위아래 검은 띠가 내려왔다가 끝나면 다시 열린다 + 제목 · 대사
---    Cinematic.play({ kick = "BOSS", title = "포지 워든", line = "…", color = Color3, duration = 2.6 })
+--    Cinematic.play({ kick = "BOSS", title = "포지 워든", line = "…", color = Color3, duration = 2.6, hold = false })
 --  화면 입력은 막지 않는다 (전투 중에도 나오므로).
 -- ============================================================================
 local Players = game:GetService("Players")
@@ -107,6 +107,7 @@ function Cinematic.play(opts)
             if st then tween(st, 0.3, { Transparency = 0.35 }) end
         end)
     end
+    if opts.hold then return end -- 부른 쪽이 Cinematic.close() 로 닫는다
     task.delay(math.clamp(tonumber(opts.duration) or 2.6, 1.2, 8), function()
         if token == mine then Cinematic.close() end
     end)

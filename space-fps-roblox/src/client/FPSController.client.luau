@@ -2225,9 +2225,13 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
         require(script.Parent:WaitForChild("BossPhase2FX")).play(ev, function(k)
             camState.punch = math.clamp(camState.punch + k * settingsShake, 0, 1.4)
         end)
+    elseif ev.kind == "final" then -- 10-5 최종 보스 연출
+        require(script.Parent:WaitForChild("FinalCineFX")).play(ev, settingsShake)
     elseif ev.kind == "closed" then
+        require(script.Parent:WaitForChild("FinalCineFX")).clear()
         resultPanel.Visible = false
     elseif ev.kind == "result" then
+        require(script.Parent:WaitForChild("FinalCineFX")).clear()
         revivePanel.Visible = false
         pendingDead = false
         deathOverlay.Visible = false

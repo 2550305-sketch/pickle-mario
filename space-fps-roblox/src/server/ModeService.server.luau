@@ -29,7 +29,7 @@
 --    · 봇·몬스터 원거리 공격은 즉시 판정(히트스캔, 명중 확률 55%) — 원본의 비행 투사체 궤적은 단순화
 --    · 보스 패턴은 slam·summon·breath·blink·pull·dive·sandstorm·shadow 를 텔레그래프 없이 범위/피해로 재현
 --    · 1·2·3부 마지막 보스의 페이즈 2 전용 공격 15종은 BossPhase2 · BossPatterns 가 맡는다
---    · 최종 보스 2페이즈의 발판 등반·QTE 처형 연출은 생략(페이즈 2 체력 25200 · 거대화만 반영)
+--    · 최종 보스: 변신·포효·연타 처형 연출은 FinalBoss 모듈. 발판 등반과 전용 패턴 7종은 아직 생략
 -- ============================================================================
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,6 +49,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
 local EnemyModels = require(script.Parent:WaitForChild("EnemyModels"))
 local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))
+local FinalBoss = require(script.Parent:WaitForChild("FinalBoss"))
 
 local S = GameConfig.STUD_PER_METER
 local ATTRS = GameConfig.ATTRS
@@ -1121,9 +1122,6 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         rec.head.Size = rec.head.Size * 1.5
         transformBoss(rec) -- 전용 거대 기계 괴수로 교체
         rec.name = "멸망의 오버로드"
-        rec.invulnUntil = os.clock() + 1.9
-        rec.yaw = rec.yaw or 0
-        ModeService.placeEntity(rec)
         killed = false
         enablePhase2Aura(rec) -- 2페이즈 오라: 번개·불꽃 파티클 + 붉은 PointLight
         local LightingSvc = Kernel.get("Lighting")
@@ -1131,7 +1129,15 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
             LightingSvc.setFinalPhase2(sender, true) -- 10-5 2페이즈: 암전 · 붉은 분위기 프리셋
         end
         sess.finalP2 = true
-        evModeEvent:FireClient(sender, { kind = "cine", kick = "최종 보스 · 페이즈 2", title = "멸망의 오버로드", line = "끝이다. 별도, 도시도, 너도.", color = 0xff2038, duration = 2.4 })
+        evModeEvent:FireClient(sender, { kind = "cine", kick = "최종 보스 · 페이즈 2", title = "멸망의 오버로드", line = "끝이다. 별도, 도시도, 너도.", color = 0xff2038, duration = 3.2 })
+        FinalBoss.intro(sess, rec)
+        evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false, pos = hitPos or rec.pos })
+        return false
+    end
+
+    -- 최종 보스 페이즈 2 는 총으로 끝나지 않는다: HP 1 → 포효 → 연타 처형 (원본 startFinalRoar)
+    if killed and rec.final then
+        FinalBoss.roar(sess, rec)
         evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false, pos = hitPos or rec.pos })
         return false
     end
@@ -1273,6 +1279,24 @@ function ModeService.clearStoryStage(sess)
     })
 end
 
+-- 최종 보스 연출(FinalBoss)이 쓰는 함수
+FinalBoss.api.root = playerRoot
+FinalBoss.api.send = BossPhase2.api.send
+FinalBoss.api.place = ModeService.placeEntity
+FinalBoss.api.invuln = Combat.setInvulnerable
+FinalBoss.api.clear = ModeService.clearStoryStage
+FinalBoss.api.kill = function(sess)
+    local rec = sess.boss
+    sess.boss = nil
+    if rec and rec.alive then
+        rec.alive = false
+        grantKillRewards(sess, rec, { finalBonus = true })
+    end
+    sess.pendingSpawns = {}
+    clearSessionEntities(sess) -- 남은 부하도 함께 사라진다
+    pushState(sess)
+end
+
 -- ── 모드 시작·종료 ────────────────────────────────────────────────────────────
 -- ── 출격 준비: 맵 로딩 → 2D 우주선 비행 → 5초 카운트다운 (그동안 이동·사격·적 AI·제한 시간이 모두 멈춘다) ──
 local DROP = GameConfig.DROP
@@ -1350,6 +1374,8 @@ function ModeService.leave(player, silent)
                 toast(player, "스토리 사망 — 코인 " .. tostring(StoryData.DEATH_COIN) .. "₵", "bad")
             end
         end
+        if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end -- 격퇴 뒤 결과 화면 전에 나가도 클리어
+        FinalBoss.stop(sess)
         clearSessionEntities(sess)
         endPrep(sess)
         sessions[player] = nil
@@ -1661,6 +1687,7 @@ function ModeService.endRun(sess, reason, extra)
     end
 
     -- 엔티티 정리
+    FinalBoss.stop(sess)
     clearSessionEntities(sess)
     sess.boss = nil
     player:SetAttribute(ATTRS.PendingRevive, false)
@@ -1774,6 +1801,7 @@ end
 
 onPlayerDied = function(sess)
     if not sessionAlive(sess) then return end
+    FinalBoss.stop(sess)
     local player = sess.player
     if sess.base == "battle" then
         -- 차단 모드 (사람 대 사람 PvP 로 분류) — 부활 제안 없음
@@ -2113,6 +2141,7 @@ local function updateSession(sess, dt)
     if updatePrep(sess) then return end
     local _, humanoid, head = playerRoot(player)
     if not humanoid or humanoid.Health <= 0 then return end
+    if FinalBoss.update(sess) then return end -- 최종 보스 연출 중에는 전투가 멈춘다
 
     -- 엔티티 AI
     for i = #allEntities, 1, -1 do
@@ -2483,6 +2512,7 @@ end
 
 evEnterMode.OnServerEvent:Connect(function(player, opts)
     if type(opts) ~= "table" then return end
+    if opts.action == "finalTap" then return FinalBoss.press(sessions[player]) end
     if opts.action == "skipDrop" then return shortenPrep(player, DROP.COUNT) end
     if opts.action == "dropReady" then return shortenPrep(player, DROP.FLIGHT + DROP.COUNT) end
     ModeService.enter(player, opts)
