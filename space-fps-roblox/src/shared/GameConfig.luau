@@ -501,6 +501,9 @@ end
 --  6-2. 첫 접속 튜토리얼 (v7.53 온보딩)
 --     직접 해 보는 4단계(TutorialGuide) → 완료/건너뛰기 시 서버 CompleteTutorial → 1회 한정 tutorialDone = true · +100₵
 -- ════════════════════════════════════════════════════════════════════════════
+-- 대기실 우주 유영 (client/LobbyFloat): 뜨는 높이 · 둥실거림(studs) · 출발/정지 관성(클수록 빨리) · 보이는 거리
+GameConfig.LOBBY_FLOAT = { LIFT = 0.95, BOB = 0.22, ACCEL = 5.5, BRAKE = 4.2, VIEW = 160 }
+
 GameConfig.TUTORIAL = {
     WALK = 24,           -- ① 걸을 거리 (스터드)
     TURN = 120,          -- ① 둘러볼 각도 합계 (도)

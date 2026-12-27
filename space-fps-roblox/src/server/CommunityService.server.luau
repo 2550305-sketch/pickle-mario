@@ -535,7 +535,8 @@ end)
 task.spawn(function()
     -- 벽 보드가 만들어진 뒤에 첫 갱신을 한다 (먼저 하면 90초 뒤 다음 갱신까지 빈 보드로 남는다)
     local world = Workspace:WaitForChild(GameConfig.FOLDER_NAME, 60)
-    while world and world:GetAttribute(GameConfig.ATTRS.Built) ~= true do task.wait(0.2) end
+    local waited = 0 -- 맵 생성이 끝내 실패해도 공지·글은 불러온다
+    while world and world:GetAttribute(GameConfig.ATTRS.Built) ~= true and waited < 60 do waited += task.wait(0.2) end
     pcall(loadCommunityStore)
     pcall(function()
         for _, p in ipairs(Players:GetPlayers()) do Community.submitPlayer(p) end
