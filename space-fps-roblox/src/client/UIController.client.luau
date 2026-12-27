@@ -1281,7 +1281,6 @@ openPanel = function(id)
     end
     currentPanel = id
     if id ~= "story" then StoryScreen.close() end
-    currentPanel = id
     if id == "modes" then
         -- [PLAY] → "게임 선택" 전체 화면 (배드워즈 스타일 · BlurEffect + 어두운 스크림)
         panel.Visible = false

@@ -354,7 +354,7 @@ local function buildList(p)
         box(card, 0, 0, 6, 108, accent, { tr = open and 0 or 0.5, name = "Accent" })
         text(card, "0" .. (c + 1), 22, 0, 60, 108, 34, accent:Lerp(WHITE, 0.15), { font = B })
         for i = 1, math.min(5, #planets) do -- 이 이야기의 행성들
-            orb(card, 118 + (i - 1) * 42, 54 + (i % 2 == 0 and 12 or -10), 26 + i * 5, open and hex(StoryData.planet(planets[#planets - math.min(5, #planets) + i]).accentCss) or Color3.fromRGB(90, 96, 112), i == 5)
+            orb(card, 118 + (i - 1) * 42, 54 + (i % 2 == 0 and 12 or -10), 26 + i * 5, open and hex(StoryData.planet(planets[i]).accentCss) or Color3.fromRGB(90, 96, 112), i == 5)
         end
         text(card, camp.nameKo, 346, 18, 350, 28, 21, WHITE, { font = B })
         text(card, camp.subKo, 346, 46, 350, 20, 14, Color3.fromRGB(200, 214, 234))

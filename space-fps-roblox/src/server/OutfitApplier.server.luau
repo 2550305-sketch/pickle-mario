@@ -178,6 +178,29 @@ function OutfitApplier.apply(player)
     end
 end
 
+-- ── 체형 통일: 모든 플레이어를 네모난 기본 블록 몸으로 (얼굴·피부색·액세서리·옷은 그대로) ──
+local BLOCK_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+local BLOCK_SCALES = { BodyTypeScale = 0, ProportionScale = 0, HeightScale = 1, WidthScale = 1, DepthScale = 1, HeadScale = 1 }
+local function makeBlocky(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or not character:IsDescendantOf(workspace) then return end
+    local ok, err = pcall(function()
+        local desc = humanoid:GetAppliedDescription()
+        local changed = false
+        for _, name in ipairs(BLOCK_PARTS) do
+            if desc[name] ~= 0 then desc[name] = 0 changed = true end
+        end
+        for name, value in pairs(BLOCK_SCALES) do
+            if math.abs(desc[name] - value) > 0.001 then desc[name] = value changed = true end
+        end
+        if not changed then return end
+        showAll(character) -- 숨겨 둔 옷이 숨겨진 채로 저장되지 않게
+        humanoid:ApplyDescription(desc)
+        originalColors[character] = nil -- 몸 부품이 새로 생겼으므로 원래 색도 다시 기억한다
+    end)
+    if not ok then warn("[OutfitApplier] 체형 통일 실패: " .. tostring(err)) end
+end
+
 -- ── 연결 ──────────────────────────────────────────────────────────────────────
 Kernel.on("profileChanged", function(player)
     task.defer(function() OutfitApplier.apply(player) end)
@@ -200,9 +223,19 @@ local function hookPlayer(player)
     player.CharacterAdded:Connect(function(character)
         hookCharacter(player, character)
     end)
-    player.CharacterAppearanceLoaded:Connect(function() OutfitApplier.apply(player) end) -- 늦게 도착한 액세서리도 정리
+    player.CharacterAppearanceLoaded:Connect(function(character)
+        makeBlocky(character)
+        if player.Character == character then OutfitApplier.apply(player) end -- 늦게 도착한 액세서리도 정리
+    end)
     if player.Character then
         hookCharacter(player, player.Character)
+        if player:HasAppearanceLoaded() then
+            local character = player.Character
+            task.spawn(function()
+                makeBlocky(character)
+                OutfitApplier.apply(player)
+            end)
+        end
     end
 end
 
