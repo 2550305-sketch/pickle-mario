@@ -40,6 +40,7 @@ local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
+local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
 local remotes = Remotes.client()
 
 local touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -52,9 +53,6 @@ local currentPanel = nil -- "shop" | "wardrobe" | "training" | "missions" | "sto
 local shopTab = "weapons"
 local wardrobeSlot = "hat"
 local missionsTab = "attendance"
-local storyCamp = 0
-local storyPlanet = 0
-local storyStage = 1
 local modeSel = { mode = "battle", mapId = "neon", diff = "normal", duelOpt = "1v1" }
 local renderPanel -- forward (아래에서 정의)
 local panel -- forward (아래에서 생성)
@@ -703,6 +701,7 @@ end)
 
 closePanels = function()
     currentPanel = nil
+    StoryScreen.close()
     panel.Visible = false
     if gameSelect then gameSelect.Visible = false end
     if gameSelectBlur then gameSelectBlur.Enabled = false end
@@ -1281,6 +1280,8 @@ openPanel = function(id)
         return
     end
     currentPanel = id
+    if id ~= "story" then StoryScreen.close() end
+    currentPanel = id
     if id == "modes" then
         -- [PLAY] → "게임 선택" 전체 화면 (배드워즈 스타일 · BlurEffect + 어두운 스크림)
         panel.Visible = false
@@ -1293,6 +1294,10 @@ openPanel = function(id)
     end
     gameSelect.Visible = false
     gameSelectBlur.Enabled = false
+    if id == "story" then -- 스토리는 원본처럼 전체 화면 (StoryScreen)
+        renderPanel()
+        return
+    end
     panel.Visible = true
     -- 부드러운 패널 열기 (TweenService: 살짝 작게 → 1.0 스프링)
     panel.Size = UDim2.fromOffset(780, 600)
@@ -1588,120 +1593,21 @@ local function renderMissions()
 end
 
 -- 스토리 4부작 125스테이지 ────────────────────────────────────────────────────
+StoryScreen.setup({
+    profile = function() return profile end,
+    launch = function(pIdx, stage)
+        if not StoryData.stage(pIdx, stage) then return end
+        closePanels()
+        remotes[Remotes.EnterMode]:FireServer({ mode = "story", pIdx = pIdx, stage = stage, diff = modeSel.diff })
+    end,
+    onClose = function()
+        if currentPanel == "story" then currentPanel = nil end
+    end,
+})
 local function renderStory()
-    setTabs({
-        { id = 0, label = "1부 우주 방위대", width = 150 },
-        { id = 1, label = "2부 암흑 제국", width = 140 },
-        { id = 2, label = "3부 심해 도시", width = 140 },
-        { id = 3, label = "4부 사이버 도시", width = 155 },
-    }, storyCamp, function(id)
-        storyCamp = id
-        local planets = StoryData.planetsOfCamp(id)
-        storyPlanet = planets[1] or 0
-        storyStage = 1
-        renderPanel()
-    end)
-    local campDef = StoryData.campaign(storyCamp)
-    local unlockedLv = profile ~= nil and (profile.level or 1) >= StoryData.UNLOCK_LEVEL
-    local planets = StoryData.planetsOfCamp(storyCamp)
-    if not table.find(planets, storyPlanet) then storyPlanet = planets[1] or 0 end
-    local hdr = makeLabel(panelBody, string.format("%s — %s · 진행 %d / %d · Lv.%d 해금 %s · 보상: %s%s", campDef.nameKo, campDef.subKo,
-        StoryData.campClearedCount(profile, storyCamp), StoryData.CAMP_STAGES[storyCamp + 1], StoryData.UNLOCK_LEVEL,
-        unlockedLv and "완료" or "필요",
-        campDef.secret and "??? (비밀 무기 singularity)" or (campDef.rewardKo .. " (" .. campDef.rewardSlot .. ")"),
-        (profile and profile.story and profile.story.secretWeapon) and " · singularity 해금 ✓" or ""), {
-        size = 14, color = GOLD, sz = UDim2.new(1, 0, 0, 44), wrap = true, order = -5,
-    })
-    -- 행성 목록
-    local prow = Instance.new("Frame")
-    prow.BackgroundTransparency = 1
-    prow.Size = UDim2.new(1, 0, 0, 84)
-    prow.ZIndex = 13
-    prow.Parent = panelBody
-    local pLayout = Instance.new("UIListLayout")
-    pLayout.FillDirection = Enum.FillDirection.Horizontal
-    pLayout.Padding = UDim.new(0, 6)
-    pLayout.Parent = prow
-    for _, pIdx in ipairs(planets) do
-        local p = StoryData.planet(pIdx)
-        local unlocked = StoryData.planetUnlocked(profile or { story = { cleared = {} } }, pIdx)
-        local cleared = StoryData.campClearedCount(profile, p.camp) -- not used per planet
-        local done = 0
-        for st = 1, StoryData.STAGE_COUNT do
-            if StoryData.cleared(profile, p.id .. "-" .. st) then done += 1 end
-        end
-        local b = makeButton(prow, string.format("%d-%d\n%s\n%d/5%s", p.planet, p.loc + 1, p.shortKo, done, unlocked and "" or " 🔒"), {
-            sz = UDim2.fromOffset(storyCamp == 3 and 68 or 130, 76), size = 13, wrap = true, zindex = 14,
-            color = pIdx == storyPlanet and Color3.fromRGB(26, 96, 130) or (unlocked and Color3.fromRGB(20, 34, 50) or Color3.fromRGB(24, 26, 32)),
-            textColor = unlocked and Color3.fromRGB(230, 242, 250) or Color3.fromRGB(120, 128, 140),
-        })
-        b.Activated:Connect(function()
-            storyPlanet = pIdx
-            storyStage = 1
-            renderPanel()
-        end)
-    end
-    -- 선택한 행성 정보
-    local p = StoryData.planet(storyPlanet)
-    if p then
-        local info = makeLabel(panelBody, string.format("%s (%s) — %s · 보스: %s (%s) · 적 구성: %s", p.nameKo, p.nameEn, p.hintKo, p.boss.ko, p.boss.title, table.concat(p.mix, ", ")), {
-            size = 14, color = ACCENT, sz = UDim2.new(1, 0, 0, 40), wrap = true,
-        })
-        local brief = p.radio and p.radio.briefKo and p.radio.briefKo[1] or ""
-        if brief ~= "" then
-            makeLabel(panelBody, "“" .. brief .. "”", { size = 13, color = Color3.fromRGB(170, 200, 225), sz = UDim2.new(1, 0, 0, 24), wrap = true })
-        end
-        -- 스테이지 5개
-        local srow = Instance.new("Frame")
-        srow.BackgroundTransparency = 1
-        srow.Size = UDim2.new(1, 0, 0, 52)
-        srow.ZIndex = 13
-        srow.Parent = panelBody
-        local slay = Instance.new("UIListLayout")
-        slay.FillDirection = Enum.FillDirection.Horizontal
-        slay.Padding = UDim.new(0, 8)
-        slay.Parent = srow
-        for st = 1, StoryData.STAGE_COUNT do
-            local stageDef = StoryData.stage(storyPlanet, st)
-            local cleared = StoryData.cleared(profile, p.id .. "-" .. st)
-            local unlocked = StoryData.stageUnlocked(profile or { story = { cleared = {} } }, storyPlanet, st)
-            local b = makeButton(srow, string.format("%s %d-%d%s", stageDef.isBoss and "보스" or "스테이지", p.planet, st, cleared and " ✓" or (unlocked and "" or " 🔒")), {
-                sz = UDim2.fromOffset(132, 44), size = 15, zindex = 14,
-                color = st == storyStage and Color3.fromRGB(26, 96, 130) or (unlocked and Color3.fromRGB(20, 34, 50) or Color3.fromRGB(24, 26, 32)),
-                textColor = unlocked and Color3.fromRGB(230, 242, 250) or Color3.fromRGB(120, 128, 140),
-            })
-            b.Activated:Connect(function()
-                storyStage = st
-                renderPanel()
-            end)
-        end
-        local stageDef = StoryData.stage(storyPlanet, storyStage)
-        if stageDef then
-            local rw = StoryData.rewards(profile or { story = { cleared = {} } }, storyPlanet, storyStage)
-            local wavesText = {}
-            for i, w in ipairs(stageDef.waves) do
-                wavesText[#wavesText + 1] = string.format("웨이브 %d: %s (%d마리)", i, w.types, w.count)
-            end
-            local detail = string.format("스테이지 %d-%d  ·  적 %d마리%s\n%s\n보상: ₵ %d · 파편 %d · XP %d%s", p.planet, storyStage, stageDef.total,
-                stageDef.isBoss and ("  ·  보스 " .. p.boss.ko .. " (패턴 " .. p.boss.pattern .. ")" .. (stageDef.final and "  ·  최종 보스 HP " .. StoryData.FINAL_P1_HP .. " → " .. StoryData.FINAL_HP or "")) or "",
-                table.concat(wavesText, "\n"), rw.coins, rw.frags, rw.xp, rw.first and "  (첫 클리어 보너스 포함)" or "  (재클리어)")
-            makeLabel(panelBody, detail, { size = 14, color = Color3.fromRGB(215, 235, 248), sz = UDim2.new(1, 0, 0, 110), wrap = true })
-            local canEnter = unlockedLv and StoryData.stageUnlocked(profile or { story = { cleared = {} } }, storyPlanet, storyStage)
-            local btn = makeButton(panelBody, canEnter and ("스테이지 " .. p.planet .. "-" .. storyStage .. " 입장") or (not unlockedLv and ("Lv." .. StoryData.UNLOCK_LEVEL .. " 부터 입장 가능") or "잠긴 스테이지"), {
-                sz = UDim2.fromOffset(320, 46), size = 18, color = canEnter and Color3.fromRGB(120, 84, 16) or Color3.fromRGB(40, 44, 54),
-            })
-            btn.Activated:Connect(function()
-                if canEnter then
-                    currentPanel = nil
-                    panel.Visible = false
-                    remotes[Remotes.EnterMode]:FireServer({ mode = "story", pIdx = storyPlanet, stage = storyStage, diff = modeSel.diff })
-                end
-            end)
-        end
-    end
-    panelFooter.Text = "스토리 4부작 25행성 125스테이지 · 행성마다 5스테이지(5스테이지 = 보스전) · 다음 행성은 이전 행성 5스테이지 전부 클리어 후 해금 · 4부 올클리어 시 비밀 무기 singularity 해금"
+    panel.Visible = false
+    if StoryScreen.isOpen() then StoryScreen.refresh() else StoryScreen.open() end
 end
-
 -- 모드/맵/난이도 선택 ──────────────────────────────────────────────────────────
 local function renderModes()
     local isAdmin = GameConfig.isAdmin(player)
@@ -1825,15 +1731,6 @@ local function renderModes()
     enter.Activated:Connect(function()
         if not pm then return end
         if pm.id == "story" then
-            storyCamp = 0
-            if profile and profile.story and type(profile.story.last) == "string" and profile.story.last ~= "" then
-                local lastSt = StoryData.stageByKey(profile.story.last)
-                if lastSt then
-                    storyCamp = lastSt.camp or 0
-                    storyPlanet = lastSt.pIdx or 0
-                    storyStage = lastSt.stage or 1
-                end
-            end
             currentPanel = "story"
             renderPanel()
             return
@@ -2279,6 +2176,7 @@ end)
 
 remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     if type(st) ~= "table" then return end
+    if st.active and not (modeState and modeState.active) then StoryScreen.close() end -- 매칭이 잡혀 전투가 시작되면 스토리 화면을 치운다
     modeState = st.active == false and nil or st
     buildMenu()
     refreshUpgradeBar()

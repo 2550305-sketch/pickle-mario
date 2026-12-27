@@ -2192,6 +2192,9 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
     if type(ev) ~= "table" then return end
     if ev.kind == "banner" then
         showBanner(ev.text, ev.duration)
+    elseif ev.kind == "cine" then
+        ev.color = type(ev.color) == "number" and Color3.fromRGB(bit32.extract(ev.color, 16, 8), bit32.extract(ev.color, 8, 8), bit32.extract(ev.color, 0, 8)) or nil
+        require(script.Parent:WaitForChild("Cinematic")).play(ev)
     elseif ev.kind == "big" then
         showBig(ev.text, ev.duration)
     elseif ev.kind == "closed" then

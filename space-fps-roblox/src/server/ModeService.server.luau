@@ -511,8 +511,11 @@ local function spawnBoss(sess)
     if p2 then rec.p2camp = StoryData.planet(sess.pIdx).camp end
     rec.specialCd = 5.5
     sess.boss = rec
-    evModeEvent:FireClient(sess.player, { kind = "banner", text = "보스 — " .. tostring(rec.name) })
-    evModeEvent:FireClient(sess.player, { kind = "big", text = tostring(rec.name) .. " 등장!" })
+    local radio = sess.pIdx and StoryData.planet(sess.pIdx) and StoryData.planet(sess.pIdx).radio
+    evModeEvent:FireClient(sess.player, {
+        kind = "cine", kick = final and "최종 보스" or "보스 등장", title = tostring(rec.name),
+        line = radio and radio.bossKo and radio.bossKo[#radio.bossKo] or "", color = rec.color, duration = 3,
+    })
     return rec
 end
 
@@ -1100,8 +1103,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
             LightingSvc.setFinalPhase2(sender, true) -- 10-5 2페이즈: 암전 · 붉은 분위기 프리셋
         end
         sess.finalP2 = true
-        evModeEvent:FireClient(sender, { kind = "banner", text = "페이즈 2 — 멸망의 오버로드" })
-        bigMsg(sess, "최종 보스 · 페이즈 2!")
+        evModeEvent:FireClient(sender, { kind = "cine", kick = "최종 보스 · 페이즈 2", title = "멸망의 오버로드", line = "끝이다. 별도, 도시도, 너도.", color = 0xff2038, duration = 2.4 })
         evHitConfirm:FireClient(sender, { kind = "boss", head = isHead, amount = amount, killed = false, pos = hitPos or rec.pos })
         return false
     end
@@ -1117,8 +1119,7 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
         transformBoss(rec)
         enablePhase2Aura(rec)
         local def2 = EnemyModels.P2[rec.p2camp or 0]
-        evModeEvent:FireClient(sender, { kind = "banner", text = def2.kick .. " — " .. def2.line })
-        bigMsg(sess, "페이즈 2 — " .. tostring(rec.name))
+        evModeEvent:FireClient(sender, { kind = "cine", kick = "페이즈 2 — " .. tostring(rec.name), title = def2.kick, line = def2.line, color = def2.accent, duration = 2.4 })
     end
 
     evHitConfirm:FireClient(sender, {
@@ -1445,7 +1446,11 @@ local function startSession(player, playDef, opts)
         local planet = StoryData.planet(sess.pIdx)
         local radio = planet.radio
         local brief = radio and radio.briefKo and radio.briefKo[1]
-        if brief then bigMsg(sess, brief) end
+        local label = StoryData.stage(sess.pIdx, sess.stage).isBoss and "보스전" or "스테이지"
+        evModeEvent:FireClient(sess.player, {
+            kind = "cine", kick = string.format("%s %d-%d", label, planet.planet, sess.stage), title = planet.nameKo,
+            line = brief or "", color = planet.accent, duration = 3.4,
+        })
     end
     pushState(sess)
     return true, nil, sess
