@@ -28,6 +28,7 @@ Remotes.FOLDER = "Remotes"
 --   LeaveMode       (없음)                          모드에서 대기실로
 --   SetSettings     { sens, bgm, sfx, shake, quality, shopSortWeapon, shopSortOutfit }  설정 저장
 --   Slide           (없음)                          슬라이드/대시 요청 (서버가 쿨다운·가속·미션 카운트 담당)
+--   Sprint          boolean                         달리기 키를 누르고 있는지 (고정은 SetSettings.sprintLock)
 --   RefreshPasses   (없음)                          게임패스 구매 창이 끝난 뒤 보유 패스 다시 확인
 --   Loadout         { action = "save"|"load", slot = 1..4 }  장비 프리셋 저장/불러오기 (FAST_LOADOUT 패스로 4칸)
 --   Matchmake       { action = "join"|"cancel"|"start", mode, mapId?, diff? }  PLAY 버튼 매칭 큐 (배틀·다인 서바이벌)
@@ -65,6 +66,7 @@ Remotes.EnterMode = "EnterMode"
 Remotes.LeaveMode = "LeaveMode"
 Remotes.SetSettings = "SetSettings"
 Remotes.Slide = "Slide"
+Remotes.Sprint = "Sprint"
 Remotes.RefreshPasses = "RefreshPasses"
 Remotes.Loadout = "Loadout"
 Remotes.Matchmake = "Matchmake"
@@ -102,6 +104,7 @@ Remotes.List = {
     Remotes.LeaveMode,
     Remotes.SetSettings,
     Remotes.Slide,
+    Remotes.Sprint,
     Remotes.RefreshPasses,
     Remotes.Loadout,
     Remotes.Matchmake,

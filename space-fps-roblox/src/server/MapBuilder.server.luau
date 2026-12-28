@@ -307,23 +307,38 @@ local function hpLabel(body, text, size, up)
     gui.Name = "HpLabel"
     gui.Adornee = body
     gui.Size = size
-    gui.StudsOffsetWorldSpace = Vector3.new(0, up, 0)
-    gui.MaxDistance = 220
+    gui.StudsOffset = Vector3.new(0, up, 0) -- WorldSpace 쪽은 눕힌 원기둥의 축을 따라가 옆으로 밀린다
+    gui.MaxDistance = 90
     gui.AlwaysOnTop = false
     gui.LightInfluence = 0
+    local back = Instance.new("Frame") -- 얇은 체력 막대 + 그 위의 작은 글씨
+    back.Name = "Back"
+    back.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
+    back.BackgroundTransparency = 0.25
+    back.BorderSizePixel = 0
+    back.Size = UDim2.fromScale(1, 0.3)
+    back.Position = UDim2.fromScale(0, 0.7)
+    back.Parent = gui
+    local fill = Instance.new("Frame")
+    fill.Name = "Fill"
+    fill.BackgroundColor3 = Color3.fromRGB(77, 255, 158)
+    fill.BorderSizePixel = 0
+    fill.Size = UDim2.fromScale(1, 1)
+    fill.Parent = back
     local lbl = Instance.new("TextLabel")
     lbl.Name = "Text"
-    lbl.BackgroundColor3 = Color3.fromRGB(6, 12, 20)
-    lbl.BackgroundTransparency = 0.25
-    lbl.Size = UDim2.fromScale(1, 1)
+    lbl.BackgroundTransparency = 1
+    lbl.TextStrokeTransparency = 0.4
+    lbl.Size = UDim2.fromScale(1, 0.64)
     lbl.Text = text
     lbl.TextColor3 = Color3.fromRGB(223, 242, 251)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextScaled = true
     lbl.Parent = gui
     local round = Instance.new("UICorner")
-    round.CornerRadius = UDim.new(0.2, 0)
-    round.Parent = lbl
+    round.CornerRadius = UDim.new(0.5, 0)
+    round.Parent = back
+    round:Clone().Parent = fill
     gui.Parent = body
 end
 local function dummyAttributes(holder, index, kind, hp)
@@ -404,7 +419,7 @@ local function buildFigure(parent, params)
         pl.Parent = torso
     end
 
-    hpLabel(torso, params.label or "", UDim2.fromOffset(210, 64), 2.75 * scale * S)
+    hpLabel(torso, params.label or "", UDim2.fromScale(2.4, 0.62), 1.2 * scale * S)
     dummyAttributes(folder, params.index, params.kind, params.hp)
     return folder
 end
@@ -698,7 +713,7 @@ local function buildTraining(world)
             CollectionService:AddTag(p, TAGS.Dummy)
         end
         hpLabel(rec.body, string.upper(dd.type) .. " " .. hp .. " / " .. hp,
-            boss and UDim2.fromScale(7, 2.2) or UDim2.fromScale(3.6, 1.15), (stats.headHeight - rec.bodyCY + (boss and 2.0 or 0.75)) * S)
+            boss and UDim2.fromScale(4.4, 1) or UDim2.fromScale(2.4, 0.62), (stats.headHeight - rec.bodyCY + (boss and 1.3 or 0.55)) * S)
         cylYM(holder, "Stand", { dd.x, 0.03, dd.z }, stats.radius * 3.2, 0.06, Color3.fromRGB(57, 66, 77), { material = Enum.Material.Metal, canCollide = false, canQuery = false })
         dummyAttributes(holder, idx, "Training", hp)
         holder.Parent = dummiesFolder    end
@@ -1575,6 +1590,8 @@ local function teleportByPad(player, character, cfg)
             end
         end
     end
+    local ModeSvc = Kernel.get("Modes") -- 공터 모드에서 복귀 발판을 밟으면 모드도 함께 끝낸다
+    if ModeSvc and ModeSvc.inMode(player) then ModeSvc.leave(player) end
     local sp = destinationFor(cfg)
     pivotToSpawn(character, sp)
     player:SetAttribute(ATTRS.Zone, cfg.target)
@@ -1951,6 +1968,11 @@ task.spawn(function()
             if character and humanoid and root and humanoid.Health > 0 then
                 local pos = root.Position
                 local zoneId = zoneAt(pos)
+                local safe = ZONES[player:GetAttribute(ATTRS.Zone)]
+                if safe and GameConfig.isSafeZone(safe.id) and pos.Y > 13 * S then -- 천장(최고 10m) 밖으로 나가면 방으로 되돌린다
+                    character:PivotTo(CFrame.new(pos.X, 1.6 * S, pos.Z))
+                    root.AssemblyLinearVelocity = Vector3.zero
+                end
                 if zoneId and player:GetAttribute(ATTRS.Zone) ~= zoneId then
                     player:SetAttribute(ATTRS.Zone, zoneId)
                 end
@@ -1964,7 +1986,7 @@ task.spawn(function()
                             local dx = pos.X - cfg.x * S
                             local dz = pos.Z - cfg.z * S
                             local dist = math.sqrt(dx * dx + dz * dz)
-                            if dist <= cfg.r * S and math.abs(pos.Y) <= 6 * S then
+                            if dist <= cfg.r * S and math.abs(pos.Y) <= 2.7 * S then -- 위로 날아 지나갈 때는 밟은 것이 아니다
                                 onPad = cfg.id
                                 if insidePad[player] == cfg.id or now < cooldownUntil then break end
                                 if cfg.panel then

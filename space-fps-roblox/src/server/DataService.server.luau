@@ -89,7 +89,7 @@ local function defaultProfile()
         quests = { day = "", week = "", daily = {}, weekly = {}, progress = {}, claimed = {} },
         story = { cleared = {}, last = "", secretWeapon = false },
         settings = {
-            sens = 1, bgm = 70, sfx = 85, shake = 1,
+            sens = 1, bgm = 70, sfx = 85, shake = 1, lobbyFloat = true, sprintLock = false,
             shopSort = { weapon = "default", outfit = "default" },
         },
         stats = {
@@ -195,6 +195,8 @@ local function normalize(profile)
     settings.shake = math.clamp(toNumber(settings.shake, 1), 0, 2)
     -- ※ 그래픽 품질(해상도) 설정은 두지 않는다 — 로블록스 기본 메뉴(ESC → 설정 → 그래픽 품질)에서 조절한다.
     settings.quality = nil
+    settings.lobbyFloat = settings.lobbyFloat ~= false
+    settings.sprintLock = settings.sprintLock == true
     settings.shopSort = type(settings.shopSort) == "table" and settings.shopSort or {}
     if type(settings.shopSort.weapon) ~= "string" then settings.shopSort.weapon = "default" end
     if type(settings.shopSort.outfit) ~= "string" then settings.shopSort.outfit = "default" end
@@ -329,6 +331,8 @@ function Data.sync(player)
     if not snap then return end
     player:SetAttribute(ATTRS.Coins, profile.coins)
     player:SetAttribute(ATTRS.Level, profile.level)
+    player:SetAttribute(ATTRS.FloatOff, profile.settings.lobbyFloat == false)
+    player:SetAttribute(ATTRS.SprintLock, profile.settings.sprintLock == true)
     player:SetAttribute(ATTRS.Xp, profile.xp)
     player:SetAttribute(ATTRS.XpNeed, snap.xpNeed)
     evProfileSync:FireClient(player, snap)

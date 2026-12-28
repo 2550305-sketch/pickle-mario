@@ -15,11 +15,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 local ATTRS = GameConfig.ATTRS
 local CFG = GameConfig.LOBBY_FLOAT
+local SWIM = GameConfig.LOBBY_SWIM
+local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local me = Players.LocalPlayer
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
 
@@ -38,6 +41,7 @@ local KEYS = { "lift", "lean", "roll", "hipL", "hipR", "kneeL", "kneeR", "ankle"
 -- 지금 떠다니는 상태인가
 local function floats(plr, humanoid)
     return GameConfig.isSafeZone(plr:GetAttribute(ATTRS.Zone)) and plr:GetAttribute(ATTRS.InMode) ~= true
+        and plr:GetAttribute(ATTRS.FloatOff) ~= true
         and humanoid.Health > 0 and not humanoid.Sit
 end
 
@@ -208,6 +212,8 @@ local function pose(st, dt, now, humanoid, root)
         Sfx.playAt("slide", root.Position, 0.45, 1.1)
     end
     st.air, st.fall = airborne, airborne and vy or 0
+    st.airT = airborne and (st.airT or 0) + dt or 0
+    local swimming = st.airT > 1.05 -- 점프(0.8초)보다 오래 떠 있으면 유영하는 중
     if dash and not st.dash then
         for _, e in ipairs(st.jets or {}) do e:Emit(18) end
         wave(root, 5, Color3.fromRGB(150, 236, 255))
@@ -221,7 +227,18 @@ local function pose(st, dt, now, humanoid, root)
         end
     end
     local g = goalPose(st, now, move, dash and 0 or brake, airborne)
-    if airborne then airPose(st, g, now, vy) end
+    if swimming then -- 오를 때는 팔을 몸에 붙이고 쭉, 내려올 때는 팔다리를 벌린다
+        local up, down = clamp(vy / SWIM.VSPEED, 0, 1), clamp((-vy - 2) / SWIM.VSPEED, 0, 1)
+        g.lean += -10 * up + 8 * down
+        g.arm += -26 * up + 14 * down
+        g.armOut += 4 * up + 44 * down
+        g.hipL += -10 * up + 16 * down
+        g.hipR += -14 * up + 4 * down
+        g.kneeL += -8 * up - 22 * down
+        g.kneeR += -14 * up - 12 * down
+    elseif airborne then
+        airPose(st, g, now, vy)
+    end
     if dash and not st.flip then dashPose(g, 1) end
     -- 살짝 출렁이는 용수철로 따라간다
     local stiff, damp = 150, 19
@@ -262,7 +279,7 @@ local function pose(st, dt, now, humanoid, root)
 
     for _, e in ipairs(jets(st) or {}) do
         e.Enabled = seen == true
-        e.Rate = dash and 90 or (airborne and (vy < -4 and 16 or 0) or 14 * move)
+        e.Rate = dash and 90 or swimming and (vy > 3 and 55 or 6 + 14 * move) or (airborne and (vy < -4 and 16 or 0) or 14 * move)
     end
 end
 
@@ -287,6 +304,72 @@ local function moonGravity(root, humanoid)
     local keep = root.AssemblyLinearVelocity.Y > 0 and CFG.RISE_G or CFG.FALL_G
     lifter.Force = on and Vector3.new(0, root.AssemblyMass * Workspace.Gravity * (1 - keep), 0) or Vector3.zero
 end
+-- ── 위아래로 유영: 점프를 길게 누르면 떠오르고 Shift(터치는 ▼)로 내려온다 ──────────
+local swim = { on = false, v = 0, held = 0, touchDown = false }
+local function roofAt(x, z)
+    local zone = GameConfig.ZONES[me:GetAttribute(ATTRS.Zone)]
+    if not zone then return 0 end
+    local h = zone.h
+    for _, r in pairs(zone.rooms or {}) do
+        if x >= r.x0 and x <= r.x1 and z >= r.z0 and z <= r.z1 and not (x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1) then h = r.h end
+    end
+    return h * GameConfig.STUD_PER_METER - SWIM.CEIL_MARGIN
+end
+local function stopSwim()
+    swim.on, swim.held, swim.v = false, 0, 0
+    if swim.lin then swim.lin:Destroy() end
+    swim.lin = nil
+end
+local function swimStep(dt, root, humanoid, dashing)
+    if not floats(me, humanoid) then
+        if swim.on or swim.lin then stopSwim() end
+        return
+    end
+    local air = humanoid.FloorMaterial == Enum.Material.Air
+    local up = humanoid.Jump -- 키보드 Space · 터치 점프 버튼 · 패드가 모두 여기로 온다
+    local down = swim.touchDown or (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and not UserInputService:GetFocusedTextBox())
+    swim.held = up and swim.held + dt or 0
+    if not swim.on then
+        if not (air and (swim.held > SWIM.HOLD or (down and root.Position.Y > 11))) then return end
+        swim.on, swim.v = true, root.AssemblyLinearVelocity.Y
+    elseif not air and not up then
+        stopSwim()
+        return
+    end
+    if not (swim.lin and swim.lin.Parent == root) then
+        local at = root:FindFirstChild("RootAttachment") or root:FindFirstChildOfClass("Attachment")
+        if not at then return end
+        if swim.lin then swim.lin:Destroy() end
+        local lin = Instance.new("LinearVelocity")
+        lin.Name, lin.Attachment0, lin.RelativeTo = "FloatSwim", at, Enum.ActuatorRelativeTo.World
+        lin.VelocityConstraintMode, lin.LineDirection = Enum.VelocityConstraintMode.Line, Vector3.yAxis
+        lin.Parent = root
+        swim.lin = lin
+    end
+    local want = dashing and 0 or up and SWIM.VSPEED or down and -SWIM.VSPEED or -SWIM.SINK
+    want = math.min(want, (roofAt(root.Position.X / GameConfig.STUD_PER_METER, root.Position.Z / GameConfig.STUD_PER_METER) - root.Position.Y) * 5) -- 천장 앞에서 부드럽게 멈춘다
+    swim.v += clamp(want - swim.v, -SWIM.VACCEL * dt, SWIM.VACCEL * dt)
+    swim.lin.MaxForce = root.AssemblyMass * (Workspace.Gravity + 160)
+    swim.lin.LineVelocity = swim.v
+end
+if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then -- 터치: 점프 버튼 위쪽의 ▼ (떠 있을 때만)
+    local gui = Instance.new("ScreenGui")
+    gui.Name, gui.ResetOnSpawn = "SpaceFPS_Swim", false
+    gui.Parent = me:WaitForChild("PlayerGui")
+    local b = Instance.new("TextButton")
+    b.Name, b.Text, b.AnchorPoint, b.Position, b.Size = "Down", "", Vector2.new(1, 0.5), UDim2.new(1, -16, 0.5, 0), UDim2.fromOffset(58, 58)
+    b.Visible = false
+    b.Parent = gui
+    ButtonStyle.glass(b, Color3.fromRGB(120, 220, 255), UDim.new(1, 0))
+    ButtonStyle.icon(b, "down", 30, Color3.fromRGB(235, 248, 255), b.ZIndex + 1).Position = UDim2.fromScale(0.5, 0.5)
+    b.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.Touch then swim.touchDown = true end
+    end)
+    UserInputService.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.Touch and swim.touchDown then swim.touchDown = false end
+    end)
+    swim.button = b
+end
 RunService:BindToRenderStep("SF_LobbyDrift", Enum.RenderPriority.Input.Value + 5, function(dt)
     local character = me.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -296,6 +379,12 @@ RunService:BindToRenderStep("SF_LobbyDrift", Enum.RenderPriority.Input.Value + 5
     local body = character:FindFirstChild("HumanoidRootPart")
     if body then
         moonGravity(body, humanoid)
+        swimStep(dt, body, humanoid, me:GetAttribute(ATTRS.Sliding) == true)
+        if swim.on and lifter then lifter.Force = Vector3.zero end
+        if swim.button then
+            swim.button.Visible = swim.on
+            if not swim.on then swim.touchDown = false end
+        end
         if me:GetAttribute(ATTRS.Sliding) == true then
             if not course then -- 누르던 방향으로, 이동 키가 없으면 보는 쪽으로 (모든 구역)
                 local look = pressing and dir or body.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -307,12 +396,12 @@ RunService:BindToRenderStep("SF_LobbyDrift", Enum.RenderPriority.Input.Value + 5
         end
         course = nil
     end
-    if not floats(me, humanoid) or humanoid.FloorMaterial == Enum.Material.Air then
+    if not floats(me, humanoid) or (humanoid.FloorMaterial == Enum.Material.Air and not swim.on) then
         drift = dir -- 공중 · 다른 구역에서는 원래 조작 그대로
         return
     end
-    drift = drift:Lerp(dir, 1 - math.exp(-math.min(dt, 0.1) * (pressing and CFG.ACCEL or CFG.BRAKE)))
-    if not pressing and drift.Magnitude < 0.05 then drift = Vector3.zero end
+    drift = drift:Lerp(dir, 1 - math.exp(-math.min(dt, 0.1) * (pressing and (swim.on and SWIM.ACCEL or CFG.ACCEL) or (swim.on and SWIM.BRAKE or CFG.BRAKE))))
+    if not pressing and drift.Magnitude < 0.04 then drift = Vector3.zero end
     humanoid:Move(drift)
 end)
 RunService.Stepped:Connect(function(_, dt)

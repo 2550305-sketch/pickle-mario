@@ -261,9 +261,9 @@ end
 local function buildHpBar(rec)
     local gui = Instance.new("BillboardGui")
     gui.Name = "HpBar"
-    gui.Size = UDim2.fromScale(rec.boss and 9 or 3.4, rec.boss and 0.7 or 0.34)
-    gui.StudsOffsetWorldSpace = Vector3.new(0, rec.headR * rec.scale * S + 1.1, 0)
-    gui.MaxDistance = 160
+    gui.Size = UDim2.fromScale(rec.boss and 4.5 or 2, rec.boss and 0.34 or 0.2)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, rec.headR * rec.scale * S + 0.8, 0)
+    gui.MaxDistance = rec.boss and 130 or 90
     gui.LightInfluence = 0
     gui.Enabled = false
     local bg = Instance.new("Frame")
@@ -272,12 +272,16 @@ local function buildHpBar(rec)
     bg.BackgroundTransparency = 0.25
     bg.BorderSizePixel = 0
     bg.Parent = gui
+    local round = Instance.new("UICorner")
+    round.CornerRadius = UDim.new(0.5, 0)
+    round.Parent = bg
     local fill = Instance.new("Frame")
     fill.Name = "Fill"
     fill.Size = UDim2.fromScale(1, 1)
     fill.BackgroundColor3 = rec.kind == "ally" and Color3.fromRGB(77, 255, 158) or Color3.fromRGB(255, 82, 96)
     fill.BorderSizePixel = 0
     fill.Parent = bg
+    round:Clone().Parent = fill
     gui.Parent = rec.head
     rec.hpGui, rec.hpFill = gui, fill
 end

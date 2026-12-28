@@ -764,7 +764,7 @@ local function onRender(dt)
     -- 달리기 판정: 1인칭 · 이동 중 · ADS 아님 · 지면 · 슬라이드 아님 → FOV +3.5 · 총 기울임
     local moving = localHumanoid and math.clamp(localHumanoid.MoveDirection.Magnitude, 0, 1) or 0
     local grounded = (localHumanoid == nil) or (localHumanoid.FloorMaterial ~= Enum.Material.Air)
-    local sprinting = moving > 0.4 and not wantAds and firstPerson and grounded and not sliding
+    local sprinting = player:GetAttribute(ATTRS.Sprinting) == true and moving > 0.4 and not wantAds and firstPerson and grounded and not sliding
     camState.sprintT = math.clamp(camState.sprintT + (sprinting and 1 or -1) * dt * 6, 0, 1)
 
     -- 카메라 반동 감쇠 · FOV 킥 감쇠 · 히트스톱 펀치 감쇠 · 착지 스프링 복귀
@@ -1313,11 +1313,12 @@ local function refreshDummyLabels()
                         end
                         dummyPrefixCache[part] = prefix
                     end
+                    gui.Back.Fill.Size = UDim2.fromScale(alive and math.clamp(hp / maxHp, 0, 1) or 0, 1)
                     if alive then
-                        lbl.Text = prefix .. "\n" .. tostring(hp) .. " / " .. tostring(maxHp)
+                        lbl.Text = prefix .. "  " .. tostring(hp) .. " / " .. tostring(maxHp)
                         lbl.TextColor3 = Color3.fromRGB(223, 242, 251)
                     else
-                        lbl.Text = prefix .. "\nDOWN"
+                        lbl.Text = prefix .. "  DOWN"
                         lbl.TextColor3 = Color3.fromRGB(255, 120, 120)
                     end
                 end
@@ -1718,6 +1719,7 @@ RunService.Heartbeat:Connect(function(dt)
                     local hvel = Vector3.new(vel.X, 0, vel.Z)
                     local acc = Vector3.new(md.X, 0, md.Z).Unit * GameConfig.SLIDE.AIR_ACCEL * dt
                     local maxSpd = GameConfig.PLAYER.WALK_SPEED * S * GameConfig.SLIDE.AIR_MAX_FACTOR
+                        * (player:GetAttribute(ATTRS.Sprinting) == true and GameConfig.PLAYER.SPRINT_MULT or 1)
                     local nv = hvel + acc
                     if nv.Magnitude > maxSpd then nv = nv.Unit * maxSpd end
                     root.AssemblyLinearVelocity = Vector3.new(nv.X, vel.Y, nv.Z)
@@ -1902,6 +1904,7 @@ local function makeRpButton(name, text, posX, color)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, 10)
     c.Parent = b
+    require(script.Parent.ButtonStyle).action(b, Color3.fromRGB(200, 232, 255), 10)
     return b
 end
 local rpLeave = makeRpButton("RpLeave", "대기실로", 15, Color3.fromRGB(255, 70, 100))
@@ -2025,6 +2028,8 @@ giveUpBtn.Parent = revivePanel
 local rvGiveCorner = Instance.new("UICorner")
 rvGiveCorner.CornerRadius = UDim.new(0, 8)
 rvGiveCorner.Parent = giveUpBtn
+require(script.Parent.ButtonStyle).action(reviveBtn, Color3.fromRGB(140, 255, 190), 12)
+require(script.Parent.ButtonStyle).action(giveUpBtn, Color3.fromRGB(255, 140, 150), 8)
 
 reviveBtn.Activated:Connect(function()
     if not modeState or modeState.dead ~= true then return end
@@ -2123,7 +2128,7 @@ local function updateModeHud()
         title = string.format("%s · %d-%d", (StoryData.planet(st.pIdx or 0) or { nameKo = "스토리" }).nameKo, (st.pIdx or 0) + 1, st.stage or 1)
         sub = string.format("웨이브 %d/%d   ·   처치 %d   ·   ◆ %d", math.max(1, st.wave or 1), math.max(1, st.waves or 1), st.kills or 0, st.gold or 0)
     else
-        title = tostring(st.mode or "")
+        title = (Modes.playMode(st.mode) or { label = tostring(st.mode or "") }).label
         sub = string.format("처치 %d · 보상 0", st.kills or 0)
     end
     modeTitle.Text = title
@@ -2273,6 +2278,7 @@ do
     free.Modal = true
     free.Visible = false
     free.Parent = holder
+    local GuiService = game:GetService("GuiService")
     local ui = player.PlayerGui:WaitForChild("SpaceFPS_UI")
     local root = ui:WaitForChild("Root")
     local windows = { drawer, revivePanel, resultPanel, root:WaitForChild("Panel"), ui:WaitForChild("GameSelect") }
@@ -2280,6 +2286,13 @@ do
         local open = false
         for i = 1, #windows do open = open or windows[i].Visible end
         free.Visible = open
+        -- 1인칭으로 플레이하는 동안에는 커서를 숨긴다. 누를 것이 떠 있거나 글을 쓰는 중이면 바로 돌아온다
+        if not open and not touchMode then
+            local story, drop = player.PlayerGui:FindFirstChild("SpaceFPS_Story"), player.PlayerGui:FindFirstChild("SpaceFPS_Drop")
+            open = (story and story.Enabled) or (drop and drop.Enabled and drop.SkipDrop.Visible) or player.PlayerGui:FindFirstChild("SpaceFPS_Ending") ~= nil
+                or UserInputService:GetFocusedTextBox() ~= nil or GuiService.MenuIsOpen
+        end
+        UserInputService.MouseIconEnabled = open or touchMode or not camState.viewLocked
     end)
 end
 

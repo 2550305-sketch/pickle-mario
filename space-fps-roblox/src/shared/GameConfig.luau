@@ -73,6 +73,7 @@ GameConfig.PLAYER = {
     LOBBY_SPEED = 5.9,      -- lobbyPlayer.speed = 5.9 (대기실, index.html:19409)
     GRAVITY = 21.5,         -- GRAVITY (index.html:13729)
     JUMP_V = 7.35,          -- JUMP_V — 점프 초기 속도, 약 1.25m (index.html:13730)
+    SPRINT_MULT = 1.35,     -- 달리기 = 걷기 × 1.35 (index.html:26249)
     RADIUS = 0.42,          -- G.player.radius (index.html:18018)
     DEFAULT_WEAPON = "ar",
     -- 빈 공터 공용 FFA: 쓰러지면 1.5초 뒤 리스폰(LOT.respawnT = 1.5, index.html:42323), 리스폰 후 1.2초 무적(index.html:42516)
@@ -481,6 +482,11 @@ GameConfig.ATTRS = {
     SlideReady = "SlideReady",        -- 슬라이드 재사용 가능 시각 (workspace:GetServerTimeNow() 기준)
     SlideCooldown = "SlideCooldown",  -- 슬라이드 쿨다운 길이(초)
     PrepUntil = "PrepUntil",          -- 출격 연출·카운트다운이 끝나는 서버 시각 (0 = 전투 중) — 그동안 이동·사격 잠금
+    Sprinting = "Sprinting",          -- 지금 달리는 속도인지 (서버 권한)
+    SprintLock = "SprintLock",        -- 달리기 고정을 켠 사람 (설정에 저장)
+    FloatOff = "FloatOff",            -- 설정에서 우주 유영을 끈 사람 (다른 사람 화면에서도 걷는 모습으로 보인다)
+    GunLv = "GunLv",                  -- 이번 판의 총 강화 단계
+    HpLv = "HpLv",                    -- 이번 판의 체력 강화 단계
     PendingRevive = "PendingRevive",  -- PvE 부활 대기 중 (서버 권한 — 그동안 사격·슬라이드·재장전 차단)
 }
 
@@ -507,6 +513,9 @@ end
 -- 대기실 우주 유영 (client/LobbyFloat): 뜨는 높이 · 둥실거림(studs) · 출발/정지 관성(클수록 빨리) · 보이는 거리
 GameConfig.LOBBY_FLOAT = { LIFT = 0.95, BOB = 0.22, ACCEL = 5.5, BRAKE = 4.2, VIEW = 160,
     RISE_G = 0.5, FALL_G = 0.2, FLIP = 0.74 } -- 점프: 오를 때·내릴 때 중력 배율, 공중제비 한 바퀴 시간(초)
+
+-- 우주 유영 위아래 이동 (안전 구역 전용 · studs/초). 점프를 길게 = 떠오르기, Shift · ▼ = 내려오기, 손을 떼면 SINK 로 천천히 가라앉는다
+GameConfig.LOBBY_SWIM = { VSPEED = 13, VACCEL = 30, SINK = 1.2, HOLD = 0.26, CEIL_MARGIN = 5, ACCEL = 2.6, BRAKE = 1.5 }
 
 GameConfig.TUTORIAL = {
     MOVE = 3,            -- 걸을 거리 (m)

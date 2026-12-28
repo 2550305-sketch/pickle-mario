@@ -413,6 +413,16 @@ local function mainHall()
         box("WindowGlass", cx, (WIN.y0 + WIN.y1) / 2, -13, w, WIN.y1 - WIN.y0, 0.05, hex(0x9fd8ff), M.SmoothPlastic, { tr = 0.95, solid = true, shadow = false })
         box("WindowMullion", cx, (WIN.y0 + WIN.y1) / 2, -13, 0.12, WIN.y1 - WIN.y0, 0.16, hex(0x3e4c60), M.Metal)
     end
+    -- 메인 홀 벽과 대전 홀 벽 사이 빈 공간(1.1m)을 채운다: 문간 옆 · 문 위 · 창 둘레 (창으로 보이는 시야는 그대로)
+    local JAMB = hex(0x273040)
+    solid("DoorLinkTop", 0, 7.33, -14, 6.5, 3.94, 1.4, JAMB, M.Metal)
+    for _, sx in ipairs({ -1, 1 }) do
+        solid("DoorLinkJamb", sx * 3, 2.68, -14, 0.5, 5.36, 1.4, JAMB, M.Metal)
+        solid("GapFill", sx * 3.88, 4.65, -14, 1.27, 9.3, 1.4, WALL, M.Metal)
+        solid("GapFill", sx * 8.4, 1.12, -14, 7.77, 2.24, 1.4, WALL, M.Metal)
+        solid("GapFill", sx * 8.4, 8.84, -14, 7.77, 0.92, 1.4, WALL, M.Metal)
+        solid("GapFill", sx * 16.29, 4.7, -14, 8.02, 9.4, 1.4, WALL, M.Metal)
+    end
     -- 네온 간판
     neonSign("SignDuels", "DUELS", hex(0xa96bff), frameAt(0, 7.55, -12.25), 7.4)
     neonSign("SignWeapons", "WEAPONS", GOLD, frameAt(-14.25, 6.6, 2, 90), 5.4)

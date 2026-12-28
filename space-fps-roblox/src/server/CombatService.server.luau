@@ -49,6 +49,7 @@ local evFire = remoteFolder:WaitForChild(Remotes.Fire)
 local evReload = remoteFolder:WaitForChild(Remotes.Reload)
 local evEquip = remoteFolder:WaitForChild(Remotes.Equip)
 local evSlide = remoteFolder:WaitForChild(Remotes.Slide)
+local evSprint = remoteFolder:WaitForChild(Remotes.Sprint)
 local evVfx = remoteFolder:WaitForChild(Remotes.VFX)
 local evFireResult = remoteFolder:WaitForChild(Remotes.FireResult)
 local evHitConfirm = remoteFolder:WaitForChild(Remotes.HitConfirm)
@@ -379,6 +380,9 @@ local function applySpeed(player)
     elseif st.slideCancelUntil > now then
         speed *= S_CFG.CANCEL_MULT -- 슬라이드 캔슬 직후 원하는 방향으로 꺾어 가속
     end
+    local sprint = st.sprintHeld == true or player:GetAttribute(ATTRS.SprintLock) == true
+    if sprint and not st.slideActive then speed *= PLAYER_CFG.SPRINT_MULT end
+    player:SetAttribute(ATTRS.Sprinting, sprint)
     if st.slowUntil > now then
         speed *= COMBAT.SLOW_SPEED_MULT
     end
@@ -502,6 +506,9 @@ end
 local function setupPlayer(player)
     local st = newState(player)
     states[player] = st
+    player:GetAttributeChangedSignal(ATTRS.SprintLock):Connect(function()
+        if states[player] then applySpeed(player) end
+    end)
     -- 프로필의 장착 무기·총 훈련 레벨 (로그인 없음 — UserId 프로필)
     local profile = Data.get(player)
     if profile then
@@ -1475,6 +1482,13 @@ local function onReloadRequest(player)
     end
 end
 
+evSprint.OnServerEvent:Connect(function(player, held)
+    local st = states[player]
+    if not st or type(held) ~= "boolean" or st.sprintHeld == held then return end
+    st.sprintHeld = held
+    applySpeed(player)
+end)
+
 -- 슬라이드/대시 요청 (C / LeftControl / 모바일 슬라이드 버튼 → Remotes.Slide)
 --   · 슬라이드 중 한 번 더 누르면(재입력) 즉시 끊고 일어서며 원하는 방향으로 꺾어 가속 (슬라이드 캔슬)
 --   · 서버가 쿨다운·감속 곡선·미션 카운트(slideKills)를 담당하고, 속성 Sliding / SlideReady / SlideCooldown 로 HUD 에 알린다.
@@ -1603,6 +1617,7 @@ function CombatSvc.setGunLv(player, lv)
     local st = states[player]
     if not st then return end
     st.gunLv = math.max(0, math.floor(lv or 0))
+    player:SetAttribute(ATTRS.GunLv, st.gunLv)
     pushWeaponAttributes(player, st)
 end
 
@@ -1616,6 +1631,7 @@ function CombatSvc.setHpLv(player, lv)
     local st = states[player]
     if not st then return end
     st.hpLv = math.max(0, math.floor(lv or 0))
+    player:SetAttribute(ATTRS.HpLv, st.hpLv)
     st.maxHp = computeMaxHp(st)
     local ch = player.Character
     local humanoid = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -1655,6 +1671,8 @@ function CombatSvc.resetRun(player)
     if not st then return end
     st.gunLv = 0
     st.hpLv = 0
+    player:SetAttribute(ATTRS.GunLv, 0)
+    player:SetAttribute(ATTRS.HpLv, 0)
     st.maxHp = computeMaxHp(st)
     st.reloading = false
     st.nextShotAt = 0

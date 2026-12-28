@@ -43,6 +43,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
 local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
 local TutorialGuide = require(script.Parent:WaitForChild("TutorialGuide"))
+local UpgradeCards = require(script.Parent:WaitForChild("UpgradeCards"))
 local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local remotes = Remotes.client()
 
@@ -252,6 +253,7 @@ local function makeButton(parent, text, props)
     corner(b, props.radius or 10)
     local edge = addStroke(b, props.stroke or (props.color and props.color:Lerp(Color3.new(1, 1, 1), 0.45) or ACCENT), 1.2, 0.5)
     addHoverFeedback(b, b.BackgroundColor3, b.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.14), edge)
+    ButtonStyle.rich(b, edge, props.radius or 10)
     return b
 end
 
@@ -555,10 +557,11 @@ local gsTitle = makeLabel(gameSelect, "GameSelectTitle", "게임 선택", {
     size = 44, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(520, 56), pos = UDim2.fromOffset(48, 28), color = Color3.fromRGB(255, 255, 255), zindex = 42,
 })
 gsTitle.TextXAlignment = Enum.TextXAlignment.Left
-local gsSub = makeLabel(gameSelect, "GameSelectSub", "모드를 고르면 바로 출발 — 배틀 · 서바이벌은 매칭 큐로 연결됩니다 (혼자여도 6초 뒤 AI 보충 출발)", {
+local gsSub = makeLabel(gameSelect, "GameSelectSub", "먼저 모드를 고르세요 — 배틀 · 서바이벌 · AI 대전 · 사격장은 다음 화면에서 맵과 난이도를 고릅니다", {
     size = 15, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(900, 24), pos = UDim2.fromOffset(50, 84), color = Color3.fromRGB(170, 200, 225), zindex = 42,
 })
 gsSub.TextXAlignment = Enum.TextXAlignment.Left
+local GS_HINT = gsSub.Text
 
 local gsCardsFrame = Instance.new("Frame")
 gsCardsFrame.Name = "GameCards"
@@ -776,7 +779,10 @@ local function buildStoryLock(card)
     refreshStoryLock()
 end
 
-local function onModeCardPick(def)
+-- 맵과 난이도를 고르는 모드 (나머지는 카드를 누르면 바로 출발)
+local MAP_MODES = { battle = true, survival_multi = true, survival_solo = true, bot_duel = true, range = true }
+local showMapStep -- forward
+local function onModeCardPick(def, ready)
     if def.id == "story" then
         if storyLocked() then
             shakeStoryLock()
@@ -789,6 +795,10 @@ local function onModeCardPick(def)
     local isAdmin = GameConfig.isAdmin(player)
     if def.id == "public_lot" and not isAdmin and (not profile or (profile.level or 1) < GameConfig.ZONES.PublicLot.minLevel) then
         gsSub.Text = "⚠ 공용 공터는 Lv." .. tostring(GameConfig.ZONES.PublicLot.minLevel) .. " 이상만 입장할 수 있습니다"
+        return
+    end
+    if MAP_MODES[def.id] and not ready then
+        showMapStep(def)
         return
     end
     local payload = { mode = def.id, mapId = modeSel.mapId, diff = modeSel.diff, duelOpt = modeSel.duelOpt }
@@ -833,6 +843,12 @@ local function refreshOptionCard()
     end
     for id, b in pairs(refs.diffs) do
         local on = id == modeSel.diff
+        b.TextColor3 = on and GOLD or Color3.fromRGB(190, 208, 224)
+        local line = b:FindFirstChildOfClass("UIStroke")
+        if line then line.Color, line.Thickness, line.Transparency = on and GOLD or Color3.fromRGB(70, 96, 124), on and 2.5 or 1, 0 end
+    end
+    for id, b in pairs(refs.duels) do
+        local on = id == modeSel.duelOpt
         b.TextColor3 = on and GOLD or Color3.fromRGB(190, 208, 224)
         local line = b:FindFirstChildOfClass("UIStroke")
         if line then line.Color, line.Thickness, line.Transparency = on and GOLD or Color3.fromRGB(70, 96, 124), on and 2.5 or 1, 0 end
@@ -1001,24 +1017,24 @@ renderGameSelect = function()
         gsBuilt = true
         table.clear(cardCountLabels)
         table.clear(cardQueueLabels)
-        -- 세로 일러스트(3:4)에 맞춘 카드 4열 × 2행 + 오른쪽 맵 · 난이도 칸
-        local cw, ch, gap = 200, 266, 14
+        -- 1단계: 모드 카드 4열 × 2행
+        local function page(name)
+            local f = Instance.new("Frame")
+            f.Name, f.Size, f.BackgroundTransparency, f.ZIndex = name, UDim2.fromScale(1, 1), 1, 42
+            f.Parent = gsCardsFrame
+            return f
+        end
+        local modesPage, mapPage = page("ModesPage"), page("MapPage")
+        mapPage.Visible = false
+        local cw, ch, gap = 270, 267, 13
         for i, def in ipairs(GAME_CARDS) do
             local card = buildModeCard(def)
             card.Size = UDim2.fromOffset(cw, ch)
             card.Position = UDim2.fromOffset((i - 1) % 4 * (cw + gap), math.floor((i - 1) / 4) * (ch + gap))
+            card.Parent = modesPage
         end
 
-        local opt = Instance.new("Frame")
-        opt.Name = "Card_Options"
-        opt.BackgroundColor3 = Color3.fromRGB(14, 22, 36)
-        opt.BorderSizePixel = 0
-        opt.Position = UDim2.fromOffset(4 * (cw + gap), 0)
-        opt.Size = UDim2.fromOffset(264, 2 * ch + gap)
-        opt.ZIndex = 43
-        opt.Parent = gsCardsFrame
-        corner(opt, 12)
-        addStroke(opt, Color3.fromRGB(120, 160, 200), 1.5, 0.4)
+        -- 2단계: 왼쪽 큰 맵 사진 + 오른쪽 맵 7개 · 난이도 · 출발
         local function picture(class, name, parent, size, pos, image, z)
             local im = Instance.new(class)
             im.Name = name
@@ -1029,50 +1045,87 @@ renderGameSelect = function()
             im.BorderSizePixel = 0
             im.ZIndex = z
             im.Parent = parent
-            corner(im, 8)
+            corner(im, 14)
             return im
         end
-        local preview = picture("ImageLabel", "MapPreview", opt, UDim2.fromOffset(244, 183), UDim2.fromOffset(10, 10), "", 44)
-        local plate = Instance.new("Frame")
-        plate.Name = "MapPlate"
-        plate.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
-        plate.BackgroundTransparency = 0.25
-        plate.BorderSizePixel = 0
-        plate.Position = UDim2.new(0, 0, 1, -34)
-        plate.Size = UDim2.new(1, 0, 0, 34)
-        plate.ZIndex = 45
-        plate.Parent = preview
-        corner(plate, 8)
-        local optMap = makeLabel(plate, "OptMap", "", { size = 18, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -16, 1, 0), pos = UDim2.fromOffset(8, 0), yAlign = Enum.TextYAlignment.Center, zindex = 46 })
-        local optHint = makeLabel(opt, "OptHint", "", { size = 12, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(244, 32), pos = UDim2.fromOffset(10, 199), color = Color3.fromRGB(180, 206, 228), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 45 })
+        local function plate(parent, h)
+            local f = Instance.new("Frame")
+            f.Name = "Plate"
+            f.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
+            f.BorderSizePixel = 0
+            f.Position = UDim2.new(0, 0, 1, -h)
+            f.Size = UDim2.new(1, 0, 0, h)
+            f.ZIndex = parent.ZIndex + 1
+            f.Parent = parent
+            corner(f, 14)
+            addGradient(f, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 90, NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.35), NumberSequenceKeypoint.new(1, 0.1) }))
+            return f
+        end
+        local preview = picture("ImageLabel", "MapPreview", mapPage, UDim2.fromOffset(570, 428), UDim2.fromOffset(0, 0), "", 43)
+        addStroke(preview, ACCENT, 1.6, 0.35)
+        local big = plate(preview, 110)
+        local optMap = makeLabel(big, "OptMap", "", { size = 32, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -40, 0, 40), pos = UDim2.fromOffset(20, 34), zindex = 46 })
+        local optHint = makeLabel(big, "OptHint", "", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(1, -40, 0, 22), pos = UDim2.fromOffset(21, 76), color = Color3.fromRGB(190, 214, 234), zindex = 46 })
+        local back = makeButton(mapPage, "←  모드 다시 고르기", { name = "Back", sz = UDim2.fromOffset(260, 52), pos = UDim2.fromOffset(0, 452), size = 18, radius = 14, zindex = 45 })
+        back.Activated:Connect(function() showMapStep(nil) end)
 
-        -- 맵 7개: 위에서 찍은 사진을 눌러 고른다
-        local thumbs, diffs = {}, {}
+        local RX, RW = 594, 526
+        local thumbs, diffs, duels = {}, {}, {}
         for i, mp in ipairs(Modes.MAPS) do
-            local b = picture("ImageButton", "Map_" .. mp.id, opt, UDim2.fromOffset(56, 56),
-                UDim2.fromOffset(10 + (i - 1) % 4 * 63, 238 + math.floor((i - 1) / 4) * 82), UIImages.MAPS[mp.id] or "", 44)
+            local b = picture("ImageButton", "Map_" .. mp.id, mapPage, UDim2.fromOffset(124, 93),
+                UDim2.fromOffset(RX + (i - 1) % 4 * 134, math.floor((i - 1) / 4) * 103), UIImages.MAPS[mp.id] or "", 44)
             b.BackgroundColor3 = colorOf(mp.pal.wall)
             thumbs[mp.id] = addStroke(b, Color3.fromRGB(70, 96, 124), 1, 0)
-            makeLabel(opt, "MapName_" .. mp.id, mp.short, { size = 12, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, sz = UDim2.fromOffset(62, 16),
-                pos = UDim2.fromOffset(7 + (i - 1) % 4 * 63, 298 + math.floor((i - 1) / 4) * 82), zindex = 45 })
+            makeLabel(plate(b, 40), "MapName", mp.short, { size = 15, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, sz = UDim2.new(1, 0, 0, 20), pos = UDim2.new(0, 0, 1, -23), zindex = 47 })
             b.Activated:Connect(function()
                 modeSel.mapId = mp.id
                 Sfx.play("click")
                 refreshOptionCard()
             end)
         end
-        makeLabel(opt, "DiffTitle", "난이도", { size = 15, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(244, 20), pos = UDim2.fromOffset(10, 410), zindex = 45 })
+        makeLabel(mapPage, "DiffTitle", "난이도", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(200, 22), pos = UDim2.fromOffset(RX, 212), zindex = 45 })
         for i, id in ipairs({ "easy", "normal", "hard" }) do
-            local b = makeButton(opt, Modes.diff(id).label, { sz = UDim2.fromOffset(76, 44), pos = UDim2.fromOffset(10 + (i - 1) * 84, 436), size = 16, zindex = 45 })
-            b.Name = "Diff_" .. id
+            local b = makeButton(mapPage, Modes.diff(id).label, { name = "Diff_" .. id, sz = UDim2.fromOffset(166, 52), pos = UDim2.fromOffset(RX + (i - 1) * 180, 240), size = 18, radius = 12, zindex = 45 })
             diffs[id] = b
             b.Activated:Connect(function()
                 modeSel.diff = id
                 refreshOptionCard()
             end)
         end
-        makeLabel(opt, "OptNote", "맵은 배틀 · AI 대전 · 서바이벌 · 사격장에 적용됩니다", { size = 12, font = Enum.Font.Gotham, sz = UDim2.fromOffset(244, 40), pos = UDim2.fromOffset(10, 492), color = Color3.fromRGB(170, 196, 220), wrap = true, zindex = 45 })
-        gsOptionRefs = { map = optMap, hint = optHint, preview = preview, thumbs = thumbs, diffs = diffs }
+        local duelBox = page("DuelOptions")
+        duelBox.Parent = mapPage
+        makeLabel(duelBox, "DuelTitle", "대전 인원", { size = 17, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(200, 22), pos = UDim2.fromOffset(RX, 312), zindex = 45 })
+        for i, id in ipairs({ "1v1", "2v2", "ffa3", "ffa4" }) do
+            local info = Modes.DUEL.OPTS[id]
+            if info then
+                local b = makeButton(duelBox, info.label or id, { name = "Duel_" .. id, sz = UDim2.fromOffset(121, 46), pos = UDim2.fromOffset(RX + (i - 1) * 135, 340), size = 16, radius = 12, zindex = 45 })
+                duels[id] = b
+                b.Activated:Connect(function()
+                    modeSel.duelOpt = id
+                    refreshOptionCard()
+                end)
+            end
+        end
+        local go = makeButton(mapPage, "출발  ▶", { name = "Go", sz = UDim2.fromOffset(RW, 76), pos = UDim2.fromOffset(RX, 428), size = 30, font = Enum.Font.GothamBlack, radius = 18, color = Color3.fromRGB(26, 128, 224), zindex = 45 })
+        addGradient(go, Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 150, 255), 0)
+
+        local picked = nil
+        go.Activated:Connect(function()
+            if picked then onModeCardPick(picked, true) end
+        end)
+        showMapStep = function(def)
+            picked = def
+            modesPage.Visible, mapPage.Visible = def == nil, def ~= nil
+            gsTitle.Text = def and (def.title .. " · 맵 선택") or "게임 선택"
+            gsSub.Text = def and (def.match and "맵과 난이도를 고르고 출발하세요 — 매칭 큐로 연결됩니다 (혼자여도 6초 뒤 AI 보충 출발)" or "맵과 난이도를 고르고 출발하세요") or GS_HINT
+            duelBox.Visible = def ~= nil and def.id == "bot_duel"
+            if def then
+                refreshOptionCard()
+                mapPage.Position = UDim2.fromOffset(60, 0)
+                tweenTo(mapPage, { Position = UDim2.new() }, 0.28, Enum.EasingStyle.Quint)
+            end
+        end
+        gsOptionRefs = { map = optMap, hint = optHint, preview = preview, thumbs = thumbs, diffs = diffs, duels = duels }
         refreshOptionCard()
     else
         refreshOptionCard() -- 두 번째 열기부터는 재사용 — 카드 라벨만 최신 선택으로 바꿔 준다
@@ -1450,16 +1503,23 @@ local function renderMissions()
             local got = (streak >= i) or (streak == 0 and day and day > i)
             local box = Instance.new("Frame")
             box.Name = "Day" .. i
-            box.BackgroundColor3 = got and Color3.fromRGB(26, 78, 54) or Color3.fromRGB(20, 34, 50)
+            local today = day == i
+            box.BackgroundColor3 = got and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(112, 80, 18) or Color3.fromRGB(18, 28, 42)
+            box.BackgroundTransparency = (got or today) and 0 or 0.35
             box.BorderSizePixel = 0
-            box.Size = UDim2.fromOffset(100, 104)
-            box.Position = UDim2.fromOffset(10 + (i - 1) * 107, 8)
+            box.Size = UDim2.new(1 / 7, -8, 0, 104)
+            box.Position = UDim2.new((i - 1) / 7, 4, 0, 8)
             box.ZIndex = 14
             box.Parent = r
-            corner(box, 8)
+            corner(box, 12)
+            local edge = addStroke(box, got and GREEN or (today or reward.special) and GOLD or Color3.fromRGB(70, 96, 124), today and 2.4 or 1.4, got and 0.2 or today and 0 or 0.5)
+            ButtonStyle.rich(box, edge, 12)
+            if today then
+                TweenService:Create(edge, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play()
+            end
             makeLabel(box, "DAY " .. i, { size = 16, font = Enum.Font.GothamBlack, sz = UDim2.new(1, 0, 0, 24), pos = UDim2.fromOffset(0, 6), xAlign = Enum.TextXAlignment.Center, zindex = 15, color = reward.special and GOLD or ACCENT })
             makeLabel(box, string.format("₵ %d%s", reward.coin, (reward.xp or 0) > 0 and ("\n+" .. reward.xp .. " XP") or ""), { size = 14, sz = UDim2.new(1, 0, 0, 44), pos = UDim2.fromOffset(0, 32), xAlign = Enum.TextXAlignment.Center, zindex = 15, wrap = true })
-            makeLabel(box, got and "완료" or (day == i and "받을 수 있음" or "잠금"), { size = 12, sz = UDim2.new(1, 0, 0, 18), pos = UDim2.fromOffset(0, 80), xAlign = Enum.TextXAlignment.Center, zindex = 15, color = got and GREEN or (day == i and GOLD or Color3.fromRGB(140, 150, 165)) })
+            makeLabel(box, got and "✓ 완료" or (day == i and "받을 수 있음" or "잠금"), { size = 12, sz = UDim2.new(1, 0, 0, 18), pos = UDim2.fromOffset(0, 80), xAlign = Enum.TextXAlignment.Center, zindex = 15, color = got and GREEN or (day == i and GOLD or Color3.fromRGB(140, 150, 165)) })
         end
         local info = makeLabel(panelBody, day and string.format("지금 수령 가능: %d일차 — 보상 ₵ %d%s", day, Missions.ATT_REWARDS[day].coin, (Missions.ATT_REWARDS[day].xp or 0) > 0 and (" · " .. Missions.ATT_REWARDS[day].xp .. " XP") or "")
             or string.format("다음 출석까지 %s 남았습니다 (마지막 수령 +24시간 · 48시간 넘기면 Day 1 로 초기화)", fmtTime(waitSec)), {
@@ -1690,7 +1750,36 @@ local function stepper(label, key, minV, maxV, step, isInt, unit)
     plus.Activated:Connect(function() apply(step) end)
 end
 
+-- 켬 / 끔 스위치 한 줄
+local function toggle(label, note, key)
+    local value = profile and profile.settings and profile.settings[key]
+    local on = value == true or (value == nil and key == "lobbyFloat")
+    local r = row(nil, 52)
+    makeLabel(r, label, { size = 16, sz = UDim2.new(0.7, 0, 0, 22), pos = UDim2.fromOffset(12, 6), zindex = 14 })
+    makeLabel(r, note, { size = 12, color = Color3.fromRGB(150, 185, 210), sz = UDim2.new(0.75, 0, 0, 18), pos = UDim2.fromOffset(12, 29), zindex = 14 })
+    local b = makeButton(r, on and "켬" or "끔", { name = "Toggle_" .. key, sz = UDim2.fromOffset(92, 36), pos = UDim2.new(1, -106, 0, 8), radius = 18, size = 15, zindex = 14,
+        color = on and Color3.fromRGB(18, 128, 112) or Color3.fromRGB(44, 52, 66), textColor = on and Color3.new(1, 1, 1) or Color3.fromRGB(160, 176, 194) })
+    b.TextXAlignment = on and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 18), UDim.new(0, 18)
+    pad.Parent = b
+    local knob = Instance.new("Frame")
+    knob.Name, knob.AnchorPoint, knob.Size = "Knob", Vector2.new(0.5, 0.5), UDim2.fromOffset(26, 26)
+    knob.Position = UDim2.new(on and 1 or 0, on and 0 or 0, 0.5, 0)
+    knob.BackgroundColor3 = on and Color3.fromRGB(214, 255, 244) or Color3.fromRGB(128, 142, 160)
+    knob.BorderSizePixel, knob.ZIndex = 0, 16
+    knob.Parent = b
+    corner(knob, 13)
+    b.Activated:Connect(function()
+        if profile and profile.settings then profile.settings[key] = not on end
+        remotes[Remotes.SetSettings]:FireServer({ [key] = not on })
+        renderPanel()
+    end)
+end
+
 local function renderSettings()
+    toggle("우주 유영 모드", "대기실에서 떠다니기 · 점프 길게 = 떠오르기 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")
+    toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")
     stepper("마우스·터치 감도 (0.30~3.00)", "sens", 0.3, 3, 0.05, false, "×")
     stepper("배경 음량", "bgm", 0, 100, 5, true, "")
     stepper("효과 음량", "sfx", 0, 100, 5, true, "")
@@ -1743,7 +1832,7 @@ local function renderSettings()
         .. (GameConfig.isAdmin(player) and "  ·  어드민 (ADMIN 배지 · sovereign · 어드민 갑옷 최대 HP +120 · 공용 제한 면제)" or ""), {
         size = 14, color = GameConfig.isAdmin(player) and GOLD or Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 56), wrap = true,
     })
-    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 · V 로 3인칭 전환 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼\n음량 설정은 화면에 표시만 되고, 사운드 파일은 Roblox 에 직접 업로드해 연결해야 들립니다 (README 참고)", {
+    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 달리기 Shift(톡 = 고정) · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 · V 로 3인칭 전환 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼", {
         size = 13, color = Color3.fromRGB(200, 222, 238), sz = UDim2.new(1, 0, 0, 92), wrap = true,
     })
 end
@@ -2007,7 +2096,6 @@ renderCommunity = function()
 end
 
 -- PLAY / menu buttons would draw on top of an open panel, so hide them while one is open
-local GS_HINT = gsSub.Text
 local function refreshLobbyButtons()
     local inMode = modeState ~= nil and modeState.active == true
     menuBar.Visible = not inMode and not panel.Visible and not gameSelect.Visible
@@ -2016,7 +2104,7 @@ end
 panel:GetPropertyChangedSignal("Visible"):Connect(refreshLobbyButtons)
 gameSelect:GetPropertyChangedSignal("Visible"):Connect(function()
     refreshLobbyButtons()
-    if not gameSelect.Visible then gsSub.Text = GS_HINT end
+    if gameSelect.Visible then showMapStep(nil) end -- 언제나 모드 고르기부터
     -- 전체 화면 메뉴 뒤로 전투 HUD 글자가 비쳐 겹치지 않게 한다
     local hud = playerGui:FindFirstChild("SpaceFPS_HUD")
     if hud then hud.Enabled = not gameSelect.Visible end
@@ -2049,41 +2137,23 @@ end
 buildMenu()
 
 -- 모드 안에서 쓰는 인게임 업그레이드 버튼 (◆ 에너지 — 50 + ⌊레벨/25⌋×25)
-local upgradeBar = Instance.new("Frame")
-upgradeBar.Name = "UpgradeBar"
-upgradeBar.BackgroundTransparency = 1
-upgradeBar.AnchorPoint = Vector2.new(0.5, 1)
-upgradeBar.Position = UDim2.new(0.5, 0, 1, -112) -- 왼쪽 아래 정보 판 위쪽
-upgradeBar.Size = UDim2.fromOffset(340, 44)
-upgradeBar.Visible = false
-upgradeBar.ZIndex = 8
-upgradeBar.Parent = root
-if touchMode then -- 휴대폰: 체력과 탄약 사이, 태블릿: 체력 아래 (공용 축소를 받지 않아 손가락으로 누를 만한 크기)
-    upgradeBar.Parent = gui
+local upgrades = UpgradeCards.new(touchMode and gui or root, touchMode, function(id)
+    remotes[Remotes.BuyUpgrade]:FireServer(id)
+end)
+local upgradeBar = upgrades.frame
+if touchMode then -- 왼쪽 위 배지 아래 (이동 조작 자리를 피한다). 공용 축소를 받지 않아 손가락으로 누를 만한 크기
     local barScale = Instance.new("UIScale")
     barScale.Parent = upgradeBar
+    upgradeBar.AnchorPoint = Vector2.zero
     local function place()
         local vp = Workspace.CurrentCamera.ViewportSize
         local small = math.min(vp.X, vp.Y) <= 500
-        barScale.Scale = small and 0.62 or 1
-        upgradeBar.Position = UDim2.new(0.5, small and -35 or -70, 1, small and -51 or -48)
+        barScale.Scale = small and 0.6 or 0.85
+        upgradeBar.Position = UDim2.fromOffset(12, small and 92 or 120)
     end
     place()
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 end
-local ubLayout = Instance.new("UIListLayout")
-ubLayout.FillDirection = Enum.FillDirection.Horizontal
-ubLayout.Padding = UDim.new(0, 8)
-ubLayout.Parent = upgradeBar
-local gunBtn = makeButton(upgradeBar, "총 강화", { sz = UDim2.fromOffset(162, 40), color = Color3.fromRGB(22, 90, 120), size = 15, zindex = 9 })
-local hpBtn = makeButton(upgradeBar, "체력 강화", { sz = UDim2.fromOffset(162, 40), color = Color3.fromRGB(24, 96, 60), size = 15, zindex = 9 })
-gunBtn.Activated:Connect(function()
-    remotes[Remotes.BuyUpgrade]:FireServer("gun")
-end)
-hpBtn.Activated:Connect(function()
-    remotes[Remotes.BuyUpgrade]:FireServer("hp")
-end)
-
 local function refreshUpgradeBar()
     local active = modeState and modeState.active
     local base = modeState and modeState.base or ""
@@ -2091,13 +2161,10 @@ local function refreshUpgradeBar()
     upgradeBar.Visible = canUse == true
     if canUse then
         local cost = Modes.upgradeCost(profile and profile.level or 1)
-        gunBtn.Text = string.format((touchMode and "" or "[3] ") .. "총 강화 ◆%d (피해 +18%%)", cost)
-        hpBtn.Text = string.format((touchMode and "" or "[4] ") .. "체력 강화 ◆%d (최대HP +30)", cost)
-        local g = modeState.gold or 0
-        gunBtn.BackgroundColor3 = g >= cost and Color3.fromRGB(22, 90, 120) or Color3.fromRGB(40, 44, 54)
-        hpBtn.BackgroundColor3 = g >= cost and Color3.fromRGB(24, 96, 60) or Color3.fromRGB(40, 44, 54)
+        upgrades.update(cost, modeState.gold or 0, player:GetAttribute(ATTRS.GunLv) or 0, player:GetAttribute(ATTRS.HpLv) or 0)
     end
 end
+for _, name in ipairs({ ATTRS.GunLv, ATTRS.HpLv }) do player:GetAttributeChangedSignal(name):Connect(refreshUpgradeBar) end
 
 -- ── RemoteEvent 수신 ──────────────────────────────────────────────────────────
 remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
@@ -2175,9 +2242,9 @@ UserInputService.InputBegan:Connect(function(inp, processed)
     if inp.KeyCode == Enum.KeyCode.M then
         openPanel("modes")
     elseif inp.KeyCode == Enum.KeyCode.Three and upgradeBar.Visible then -- 1인칭에서는 마우스로 누를 수 없어 숫자 키로 산다
-        remotes[Remotes.BuyUpgrade]:FireServer("gun")
+        upgrades.press("gun")
     elseif inp.KeyCode == Enum.KeyCode.Four and upgradeBar.Visible then
-        remotes[Remotes.BuyUpgrade]:FireServer("hp")
+        upgrades.press("hp")
     elseif inp.KeyCode == Enum.KeyCode.Escape and currentPanel then
         closePanels()
     end
