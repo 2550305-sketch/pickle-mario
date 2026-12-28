@@ -64,6 +64,19 @@ local function group(name)
 end
 local sfxGroup = group("SF_SFX")
 local bgmGroup = group("SF_BGM")
+Sfx.muted = group("SF_Muted") -- 여기에 넣은 소리는 들리지 않는다 (떠다닐 때의 발소리)
+Sfx.muted.Volume = 0
+
+-- 우주 유영의 작은 비행 기계음 (APM "Machine Hum" 반복). 크기와 높이는 LobbyFloat 가 정한다
+function Sfx.hum(host)
+    local s = Instance.new("Sound")
+    s.Name, s.SoundId, s.Looped, s.Volume = "FloatHum", "rbxassetid://1842359866", true, 0
+    s.SoundGroup, s.RollOffMode = sfxGroup, Enum.RollOffMode.InverseTapered
+    s.RollOffMinDistance, s.RollOffMaxDistance = 8, 45
+    s.Parent = host
+    s:Play()
+    return s
+end
 
 local lastPlayed = {} -- [name] = os.clock(), limits stacking on very fast weapons
 

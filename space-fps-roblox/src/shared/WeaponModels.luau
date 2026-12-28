@@ -15,6 +15,8 @@
 
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
+local WeaponDetail = require(script.Parent:WaitForChild("WeaponDetail"))
+
 local WeaponModels = {}
 
 -- ── 아키타입 10종 (기존 FPSController VIEW_SHAPES 를 그대로 이전 + 확장) ──────────────
@@ -92,7 +94,7 @@ local ARCHETYPES = {
             { n = "Stock", size = { 0.24, 0.32, 0.9 }, pos = { 0, -0.04, 1.35 }, role = "body" },
             { n = "Grip", size = { 0.18, 0.42, 0.24 }, pos = { 0, -0.38, 0.5 }, role = "dark", rxDeg = 17 },
             { n = "Strip", size = { 0.1, 0.06, 1.2 }, pos = { 0, 0.17, -0.4 }, role = "accent" },
-            { n = "Tank", shape = "cyl", size = { 1.0, 0.3 }, pos = { 0, 0.34, 0.35 }, role = "glowDim", special = "mag" },
+            { n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90, special = "mag" },
             { n = "Core", shape = "ball", size = { 0.26 }, pos = { 0, 0.05, -0.95 }, role = "glow", special = "core" },
             { n = "Muzzle", size = { 0.18, 0.18, 0.18 }, pos = { 0, 0.04, -2.25 }, role = "glow", special = "muzzle" },
             { n = "Fx", shape = "ball", size = { 0.55 }, pos = { 0, 0.04, -2.32 }, role = "glow", special = "fx" },
@@ -113,7 +115,7 @@ local ARCHETYPES = {
     minigun = {
         body = { size = { 0.42, 0.44, 1.8 }, pos = { 0, 0, 0 } },
         parts = {
-            { n = "Barrels", shape = "cyl", size = { 1.7, 0.4 }, pos = { 0, 0, -1.75 }, role = "dark", ryDeg = 90, special = "spin" },
+            { n = "Barrels", shape = "cyl", size = { 1.7, 0.2 }, pos = { 0, 0, -1.75 }, role = "dark", ryDeg = 90, special = "spin" },
             { n = "Stock", size = { 0.28, 0.36, 0.9 }, pos = { 0, -0.02, 1.35 }, role = "body" },
             { n = "Grip", size = { 0.2, 0.44, 0.26 }, pos = { 0, -0.38, 0.55 }, role = "dark", rxDeg = 14 },
             { n = "Strip", size = { 0.14, 0.06, 1.2 }, pos = { 0, 0.22, -0.3 }, role = "accent" },
@@ -125,8 +127,8 @@ local ARCHETYPES = {
     bow = {
         body = { size = { 0.18, 0.26, 1.8 }, pos = { 0, 0, 0 } },
         parts = {
-            { n = "Limbs", size = { 0.12, 1.5, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" },
-            { n = "String", size = { 0.03, 1.3, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" },
+            { n = "Limbs", size = { 1.0, 0.12, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" },
+            { n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" },
             { n = "Stock", size = { 0.18, 0.26, 1.0 }, pos = { 0, -0.03, 1.35 }, role = "body" },
             { n = "Strip", size = { 0.09, 0.05, 1.3 }, pos = { 0, 0.14, -0.6 }, role = "accent" },
             { n = "Bolt", size = { 0.08, 0.08, 1.3 }, pos = { 0, 0.16, -1.45 }, role = "glowDim", special = "mag" },
@@ -219,8 +221,8 @@ local SPEC_CFG = {
         { n = "SightRail", size = { 0.06, 0.04, 0.5 }, pos = { 0, 0.19, -0.2 }, role = "accent" },
     } },
     disc = { arch = "pistol", extras = {
-        { n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent" },
-        { n = "Disc2", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.28, -0.1 }, role = "glow" },
+        { n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90 },
+        { n = "Disc2", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.28, -0.1 }, role = "glow", rzDeg = 90 },
         { n = "ForkL", size = { 0.05, 0.1, 0.34 }, pos = { -0.12, 0.06, -0.82 }, role = "dark" },
         { n = "ForkR", size = { 0.05, 0.1, 0.34 }, pos = { 0.12, 0.06, -0.82 }, role = "dark" },
         { n = "GoldRing", shape = "cyl", size = { 0.06, 0.2 }, pos = { 0, 0.06, -1.0 }, role = "glow", ryDeg = 90 },
@@ -230,11 +232,11 @@ local SPEC_CFG = {
         { n = "PlasmaCore", shape = "ball", size = { 0.34 }, pos = { 0, 0.08, -1.9 }, role = "glow" },
         { n = "Fin1", size = { 0.08, 0.2, 0.3 }, pos = { 0.2, 0.16, -0.7 }, role = "accent" },
         { n = "Fin2", size = { 0.08, 0.2, 0.3 }, pos = { -0.2, 0.16, -0.7 }, role = "accent" },
-        { n = "Canister", shape = "cyl", size = { 0.5, 0.16 }, pos = { 0.2, -0.1, 0.7 }, role = "glowDim" },
+        { n = "Canister", shape = "cyl", size = { 0.5, 0.16 }, pos = { 0.2, -0.1, 0.7 }, role = "glowDim", ryDeg = 90 },
     } },
     cryo = { arch = "energy", extras = {
-        { n = "CryoTankL", shape = "cyl", size = { 0.8, 0.2 }, pos = { -0.22, 0.28, 0.35 }, role = "glowDim" },
-        { n = "CryoTankR", shape = "cyl", size = { 0.8, 0.2 }, pos = { 0.22, 0.28, 0.35 }, role = "glowDim" },
+        { n = "CryoTankL", shape = "cyl", size = { 0.8, 0.2 }, pos = { -0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 },
+        { n = "CryoTankR", shape = "cyl", size = { 0.8, 0.2 }, pos = { 0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 },
         { n = "FrostTip", shape = "ball", size = { 0.3 }, pos = { 0, 0.04, -2.28 }, role = "glow" },
         { n = "Vent", size = { 0.12, 0.1, 0.4 }, pos = { 0, 0.26, -1.1 }, role = "accent" },
     } },
@@ -245,7 +247,7 @@ local SPEC_CFG = {
         { n = "AcidDrop", shape = "ball", size = { 0.12 }, pos = { 0, -0.38, -1.8 }, role = "glow" },
     } },
     flame = { arch = "energy", extras = {
-        { n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.26, 0.45 }, role = "glowDim" },
+        { n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.26, 0.45 }, role = "glowDim", ryDeg = 90 },
         { n = "PilotLight", shape = "ball", size = { 0.18 }, pos = { 0, 0.04, -2.34 }, role = "glow" },
         { n = "HeatShield", size = { 0.36, 0.1, 0.7 }, pos = { 0, 0.2, -1.5 }, role = "accent" },
         { n = "FuelLine", size = { 0.06, 0.34, 0.06 }, pos = { 0.16, -0.14, 0.1 }, role = "dark" },
@@ -308,14 +310,12 @@ local SPEC_CFG = {
         { n = "Crown3", size = { 0.08, 0.26, 0.08 }, pos = { 0, 0.42, 0.4 }, role = "glow" },
     } },
     minigun = { arch = "minigun", extras = {
-        { n = "Barrel2", shape = "cyl", size = { 1.7, 0.12 }, pos = { 0.14, 0.14, -1.75 }, role = "dark", ryDeg = 90 },
-        { n = "Barrel3", shape = "cyl", size = { 1.7, 0.12 }, pos = { -0.14, -0.12, -1.75 }, role = "dark", ryDeg = 90 },
         { n = "AmmoBelt", size = { 0.14, 0.34, 0.5 }, pos = { -0.26, -0.14, 0.3 }, role = "accent" },
         { n = "MotorBox", size = { 0.3, 0.26, 0.42 }, pos = { 0, 0.28, 0.5 }, role = "glowDim" },
     } },
     crossbow = { arch = "bow", extras = {
-        { n = "LimbL", size = { 0.08, 0.9, 0.12 }, pos = { -0.3, 0, -1.3 }, role = "accent", rzDeg = 22 },
-        { n = "LimbR", size = { 0.08, 0.9, 0.12 }, pos = { 0.3, 0, -1.3 }, role = "accent", rzDeg = -22 },
+        { n = "LimbL", size = { 0.55, 0.07, 0.12 }, pos = { -0.62, 0, -1.12 }, role = "accent", ryDeg = 38 },
+        { n = "LimbR", size = { 0.55, 0.07, 0.12 }, pos = { 0.62, 0, -1.12 }, role = "accent", ryDeg = -38 },
         { n = "Stirrup", size = { 0.26, 0.08, 0.08 }, pos = { 0, 0.16, -2.25 }, role = "dark" },
         { n = "Scope", shape = "cyl", size = { 0.4, 0.16 }, pos = { 0, 0.3, -0.4 }, role = "glowDim", ryDeg = 90 },
     } },
@@ -346,6 +346,7 @@ function WeaponModels.spec(id)
         parts[#parts + 1] = p
     end
     local spec = { id = id, arch = cfg.arch, dual = arch.dual == true, body = arch.body, parts = parts }
+    for _, p in ipairs(WeaponDetail.parts(cfg.arch, spec, (Weapons.get(id) or {}).zoom == true)) do parts[#parts + 1] = p end
     specCache[id] = spec
     return spec
 end
@@ -362,7 +363,15 @@ end
 -- 무기 정의의 색·글로우로 파츠 역할별 색/재질 결정
 function WeaponModels.styleFor(def, role)
     if role == "body" then
-        return Color3.new(def.color.R * 0.22 + 0.04, def.color.G * 0.22 + 0.05, def.color.B * 0.22 + 0.06), Enum.Material.SmoothPlastic
+        return def.color:Lerp(Color3.fromRGB(34, 38, 48), 0.8), Enum.Material.SmoothPlastic
+    elseif role == "shell" then
+        return def.color:Lerp(Color3.fromRGB(62, 68, 82), 0.62), Enum.Material.SmoothPlastic
+    elseif role == "steel" then
+        return Color3.fromRGB(96, 104, 120), Enum.Material.Metal
+    elseif role == "rubber" then
+        return Color3.fromRGB(13, 14, 18), Enum.Material.SmoothPlastic
+    elseif role == "glass" then
+        return def.glow or def.color, Enum.Material.Glass
     elseif role == "dark" then
         return Color3.fromRGB(24, 28, 36), Enum.Material.Metal
     elseif role == "accent" then
@@ -405,7 +414,7 @@ function WeaponModels.build(def, parent, opts)
     local entries = {}
 
     local function addPart(part, group, xOff)
-        local p = Instance.new("Part")
+        local p = Instance.new(part.shape == "wedge" and "WedgePart" or "Part")
         p.Name = group and (group .. "_" .. part.n) or part.n
         p.Anchored = true
         p.CanCollide = false
@@ -428,6 +437,7 @@ function WeaponModels.build(def, parent, opts)
         local col, mat = WeaponModels.styleFor(def, part.role or "body")
         p.Color = col
         p.Material = mat
+        p.Transparency = (opts.preview and part.special == "fx") and 1 or part.tr or 0 -- 미리보기에서는 총구 불꽃을 켜지 않는다
         local pos = part.pos or {}
         local localCF = CFrame.new((pos[1] or 0) + (xOff or 0), pos[2] or 0, pos[3] or 0)
             * CFrame.Angles(math.rad(part.rxDeg or 0), math.rad(part.ryDeg or 0), math.rad(part.rzDeg or 0))
@@ -439,7 +449,7 @@ function WeaponModels.build(def, parent, opts)
         entries[#entries + 1] = {
             part = p, name = part.n, group = group,
             special = (not opts.preview) and part.special or nil,
-            base = localCF, baseSize = baseSize,
+            base = localCF, baseSize = baseSize, baseTr = part.tr or 0,
         }
     end
 

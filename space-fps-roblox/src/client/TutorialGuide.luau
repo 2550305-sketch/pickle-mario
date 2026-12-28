@@ -2,8 +2,8 @@
 -- ============================================================================
 --  Space FPS · Roblox 이식 — TutorialGuide (ModuleScript, Client)
 --  첫 접속 튜토리얼 (원본 tutAskShow · TUT_STEPS · tutGameTick)
---    ① 할지 말지 먼저 묻는다 → ② 훈련장으로 이동 → ③ 이동·시선·점프·슬라이드·사격·재장전을 직접 해 본다
---    → ④ 쉬운 웨이브(적 3마리)가 저절로 시작 → ⑤ 다 잡으면 서버가 로비로 보내고 코인을 준다
+--    ① 할지 말지 먼저 묻는다 → ② 훈련장으로 이동 → ③ STEPS 표의 조작을 하나씩 직접 해 본다
+--    → ④ 쉬운 웨이브(적 3마리)가 저절로 시작 → ⑤ 다 잡으면 서버가 로비로 보내고 코인을 준다 → ⑥ 대기실에서 우주 유영
 --    TutorialGuide.ask(parent, touch, onSkip)   — 처음 접속: 묻는 창
 --    TutorialGuide.start(parent, touch, onSkip) — 묻지 않고 바로 (설정의 다시 보기)
 -- ============================================================================
@@ -18,23 +18,63 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RemotesDef = require(Shared:WaitForChild("Remotes"))
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
+local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 
 local player = Players.LocalPlayer
 local ATTRS, CFG = GameConfig.ATTRS, GameConfig.TUTORIAL
 local S = GameConfig.STUD_PER_METER
 local CYAN, GREEN = Color3.fromRGB(56, 232, 255), Color3.fromRGB(120, 255, 170)
 
--- 원본 TUT_STEPS (키 이름만 이 게임의 조작에 맞춘다)
+-- 단계 표 (원본 TUT_STEPS + 이 게임에 새로 생긴 조작). 새 키가 생기면 여기에 한 줄 넣는다.
+--   pc / touch 중 하나가 없으면 그 기기에서는 건너뛴다 · check 는 0~1 진행도 · lobby = 전투를 마치고 대기실에서 배운다
+local function attr(name) return player:GetAttribute(name) end
+local function swimming(c, r, sign) -- 떠 있는 장치가 켜진 채 위(1) · 아래(-1)로 움직인 시간
+    if c.root:FindFirstChild("FloatSwim") and c.root.AssemblyLinearVelocity.Y * sign > 4 then r.sum += c.dt end
+    return r.sum / 0.4
+end
 local STEPS = {
-    { name = "이동", pc = "WASD 키로 3m 이동하세요", touch = "왼쪽 스틱을 밀어 3m 이동하세요" },
-    { name = "시선", pc = "마우스를 움직여 시선을 돌리세요", touch = "오른쪽 화면을 드래그해 시선을 돌리세요" },
-    { name = "점프", pc = "Space 키로 점프하세요", touch = "점프 버튼을 눌러 뛰어 보세요" },
-    { name = "슬라이드", pc = "C 키로 슬라이드하세요", touch = "[슬라이드] 버튼을 눌러 보세요" },
-    { name = "사격", pc = "왼쪽 클릭으로 총을 쏘세요", touch = "[발사] 버튼을 눌러 총을 쏘세요" },
-    { name = "재장전", pc = "R 키로 재장전하세요", touch = "[재장전] 버튼을 누르세요" },
+    { name = "이동", pc = "WASD 키로 3m 이동하세요", touch = "왼쪽 스틱을 밀어 3m 이동하세요", check = function(c, r)
+        local pos = c.root.Position * Vector3.new(1, 0, 1)
+        r.pos = r.pos or pos
+        return (pos - r.pos).Magnitude / (CFG.MOVE * S)
+    end },
+    { name = "시선", pc = "마우스를 움직여 시선을 돌리세요", touch = "오른쪽 화면을 드래그해 시선을 돌리세요", check = function(_, r)
+        local look = Workspace.CurrentCamera.CFrame.LookVector
+        if r.look then r.sum += math.acos(math.clamp(look:Dot(r.look), -1, 1)) end
+        r.look = look
+        return r.sum / CFG.LOOK
+    end },
+    { name = "달리기", pc = "Shift 키를 누른 채 이동해 달려 보세요", check = function(c, r)
+        if attr(ATTRS.Sprinting) == true and c.hum.MoveDirection.Magnitude > 0.1 then r.sum += c.dt end
+        return r.sum / 0.6
+    end },
+    { name = "달리기 고정", pc = "Shift 키를 짧게 톡 누르세요 — 달리기 고정 (다시 톡 = 해제)", touch = "[달리기] 버튼을 누르세요 — 달리기 고정 (다시 누르면 해제)", check = function(_, r)
+        local on = attr(ATTRS.SprintLock) == true
+        if r.lock == nil then r.lock = on end
+        return on ~= r.lock and 1 or 0
+    end },
+    { name = "점프", pc = "Space 키로 점프하세요", touch = "점프 버튼을 눌러 뛰어 보세요", check = function(c)
+        return c.hum.FloorMaterial == Enum.Material.Air and c.root.AssemblyLinearVelocity.Y > 6 and 1 or 0
+    end },
+    { name = "슬라이드", pc = "C 키로 슬라이드하세요", touch = "[슬라이드] 버튼을 눌러 보세요", check = function() return attr(ATTRS.Sliding) == true and 1 or 0 end },
+    { name = "사격", pc = "왼쪽 클릭으로 총을 쏘세요", touch = "[발사] 버튼을 눌러 총을 쏘세요", check = function(_, r)
+        local ammo = attr(ATTRS.Ammo) or 0
+        r.ammo = math.max(r.ammo or ammo, ammo)
+        return ammo < r.ammo and 1 or 0
+    end },
+    { name = "조준", pc = "오른쪽 클릭을 누르고 있으면 정밀 조준합니다", touch = "[조준] 버튼을 누르고 있어 보세요", check = function(c, r)
+        if Workspace.CurrentCamera.FieldOfView < 62 then r.sum += c.dt end
+        return r.sum / 0.4
+    end },
+    { name = "재장전", pc = "R 키로 재장전하세요", touch = "[재장전] 버튼을 누르세요", check = function() return attr(ATTRS.Reloading) == true and 1 or 0 end },
+    { name = "실전", fight = true, pc = "적 " .. CFG.ENEMIES .. "마리를 처치하세요!", touch = "적 " .. CFG.ENEMIES .. "마리를 처치하세요!", check = function(_, r) return r.kills / CFG.ENEMIES end },
+    { name = "우주 유영 · 위로", lobby = true, pc = "Space 를 길게 누르면 떠오릅니다", touch = "점프 버튼을 길게 누르면 떠오릅니다", check = function(c, r) return swimming(c, r, 1) end },
+    { name = "우주 유영 · 보는 쪽으로", lobby = true, pc = "떠 있는 채로 위나 아래를 보며 W — 보는 쪽으로 날아갑니다", touch = "떠 있는 채로 위나 아래를 보며 왼쪽 스틱을 앞으로 미세요", check = function(c, r)
+        if c.root:FindFirstChild("FloatSwim") and not c.hum.Jump and c.hum.MoveDirection.Magnitude > 0.1 and math.abs(c.root.AssemblyLinearVelocity.Y) > 3 then r.sum += c.dt end
+        return r.sum / 0.4
+    end },
+    { name = "우주 유영 · 아래로", lobby = true, pc = "떠 있는 동안 Shift 를 누르면 내려옵니다", touch = "떠 있는 동안 [▼] 버튼을 누르면 내려옵니다", check = function(c, r) return swimming(c, r, -1) end },
 }
-local TOTAL = #STEPS + 1 -- 마지막은 적 3마리
-
 local TutorialGuide = {}
 local run = nil
 
@@ -84,6 +124,7 @@ local function buildCard(parent, touch)
         Text = touch and "건너뛰기" or "건너뛰기 [K]", ZIndex = 6,
     }, card)
     make("UICorner", { CornerRadius = UDim.new(0, 10) }, skip)
+    ButtonStyle.action(skip, Color3.fromRGB(150, 180, 210), 10)
     return { card = card, edge = edge, scale = scale, base = base, step = step, goal = goal, fill = fill, skip = skip }
 end
 
@@ -99,23 +140,18 @@ local function skip(r)
     r.over = true
     Sfx.play("click")
     cleanup(r)
-    r.onSkip(r.entered == true)
+    r.onSkip(player:GetAttribute(ATTRS.ModeId) == "tutorial")
 end
 
 local function showStep(r)
-    local st = STEPS[r.step]
-    if st then
-        r.ui.step.Text = string.format("튜토리얼 %d / %d · %s", r.step, TOTAL, st.name)
-        r.ui.goal.Text = r.touch and st.touch or st.pc
-    else
-        r.ui.step.Text = string.format("튜토리얼 %d / %d · 실전", TOTAL, TOTAL)
-        r.ui.goal.Text = "적 " .. CFG.ENEMIES .. "마리를 처치하세요!"
-    end
+    local st = r.list[r.step]
+    r.ui.step.Text = string.format("튜토리얼 %d / %d · %s", r.step, #r.list, st.name)
+    r.ui.goal.Text = r.touch and st.touch or st.pc
     r.ui.fill.Size = UDim2.fromScale(0, 1)
     r.ui.fill.BackgroundColor3 = CYAN
     r.ui.scale.Scale = r.ui.base * 1.08
     TweenService:Create(r.ui.scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = r.ui.base }):Play()
-    r.pos, r.look, r.sum, r.ammo = nil, nil, 0, nil
+    r.pos, r.look, r.sum, r.ammo, r.lock = nil, nil, 0, nil, nil
 end
 
 local function advance(r)
@@ -124,70 +160,59 @@ local function advance(r)
     r.ui.fill.Size = UDim2.fromScale(1, 1)
     r.ui.fill.BackgroundColor3 = GREEN
     Sfx.play("click", 1.4, 1.4)
-    task.delay(0.55, function()
+    if r.step == #r.list then r.ui.goal.Text = "모두 익혔어요! PLAY 를 눌러 시작하세요" end
+    task.delay(r.step == #r.list and 2 or 0.55, function()
         if r.over or run ~= r then return end
         r.waiting = false
+        if r.step == #r.list then return cleanup(r) end
         r.step += 1
         showStep(r)
-        if r.step > #STEPS then enterMode({ action = "tutorialWave" }) end
+        if r.list[r.step].fight then enterMode({ action = "tutorialWave" }) end
     end)
 end
 
-local function step(r)
+local function step(r, dt)
     local inside = player:GetAttribute(ATTRS.ModeId) == "tutorial"
+    local st = r.list[r.step]
     if inside then
         r.entered = true
-    elseif r.entered then
-        cleanup(r) -- 다 끝나 로비로 왔거나 도중에 나갔다
+    elseif r.entered and not st.lobby then
+        -- 다 잡고 로비로 왔으면 대기실 단계로, 도중에 나갔으면 끝낸다
+        local after = r.list[r.step + 1]
+        if not (st.fight and r.kills >= CFG.ENEMIES and after) or attr(ATTRS.FloatOff) == true then return cleanup(r) end
+        r.step += 1
+        r.ui.skip.Visible = true
+        r.ui.edge.Color = CYAN
+        showStep(r)
         return
+    elseif r.entered and attr(ATTRS.InMode) == true then
+        return cleanup(r) -- 대기실 단계 도중에 다른 모드를 시작했다
     end
     local character = player.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local hum = character and character:FindFirstChildOfClass("Humanoid")
-    local ready = inside and (player:GetAttribute(ATTRS.PrepUntil) or 0) <= 0 and root ~= nil and hum ~= nil and hum.Health > 0
+    local ready = (inside or (st.lobby and r.entered)) and (player:GetAttribute(ATTRS.PrepUntil) or 0) <= 0 and root ~= nil and hum ~= nil and hum.Health > 0
     r.ui.card.Visible = ready
     if not ready or r.waiting then return end
 
-    local k = 0
-    if r.step == 1 then
-        local pos = root.Position * Vector3.new(1, 0, 1)
-        r.pos = r.pos or pos
-        k = (pos - r.pos).Magnitude / (CFG.MOVE * S)
-    elseif r.step == 2 then
-        local look = Workspace.CurrentCamera.CFrame.LookVector
-        if r.look then r.sum += math.acos(math.clamp(look:Dot(r.look), -1, 1)) end
-        r.look = look
-        k = r.sum / CFG.LOOK
-    elseif r.step == 3 then
-        k = hum.FloorMaterial == Enum.Material.Air and root.AssemblyLinearVelocity.Y > 6 and 1 or 0
-    elseif r.step == 4 then
-        k = player:GetAttribute(ATTRS.Sliding) == true and 1 or 0
-    elseif r.step == 5 then
-        local ammo = player:GetAttribute(ATTRS.Ammo) or 0
-        r.ammo = math.max(r.ammo or ammo, ammo)
-        k = ammo < r.ammo and 1 or 0
-    elseif r.step == 6 then
-        k = player:GetAttribute(ATTRS.Reloading) == true and 1 or 0
-    else
-        r.ui.fill.Size = UDim2.fromScale(math.min(1, r.kills / CFG.ENEMIES), 1)
-        if r.kills >= CFG.ENEMIES then
-            r.ui.goal.Text = "훌륭해요! 로비로 돌아갑니다"
-            r.ui.fill.BackgroundColor3, r.ui.edge.Color = GREEN, GREEN
-            r.ui.skip.Visible = false
-        end
-        return
-    end
+    local k = st.check({ root = root, hum = hum, dt = dt }, r)
     r.ui.fill.Size = UDim2.fromScale(math.clamp(k, 0, 1), 1)
-    if k >= 1 then advance(r) end
+    if k < 1 then return end
+    if st.fight then
+        r.ui.goal.Text = "훌륭해요! 로비로 돌아갑니다"
+        r.ui.fill.BackgroundColor3, r.ui.edge.Color = GREEN, GREEN
+        r.ui.skip.Visible = false
+    else
+        advance(r)
+    end
 end
-
 function TutorialGuide.isOpen() return run ~= nil end
 
 local function begin(r)
     r.ui = buildCard(r.parent, r.touch)
     showStep(r)
     enterMode({ mode = "tutorial" })
-    r.conns[#r.conns + 1] = RunService.Heartbeat:Connect(function() step(r) end)
+    r.conns[#r.conns + 1] = RunService.Heartbeat:Connect(function(dt) step(r, dt) end)
     r.conns[#r.conns + 1] = r.ui.skip.Activated:Connect(function() skip(r) end)
     r.conns[#r.conns + 1] = UserInputService.InputBegan:Connect(function(inp, typed)
         if not typed and inp.KeyCode == Enum.KeyCode.K and r.ui.card.Visible and r.ui.skip.Visible then skip(r) end
@@ -200,7 +225,10 @@ end
 
 local function new(parent, touch, onSkip)
     if run then cleanup(run) end
-    run = { parent = parent, touch = touch, onSkip = onSkip, step = 1, kills = 0, sum = 0, conns = {} }
+    run = { parent = parent, touch = touch, onSkip = onSkip, step = 1, kills = 0, sum = 0, conns = {}, list = {} }
+    for _, st in ipairs(STEPS) do
+        if touch and st.touch or not touch and st.pc then table.insert(run.list, st) end
+    end
     return run
 end
 
@@ -236,13 +264,14 @@ function TutorialGuide.ask(parent, touch, onSkip)
     end
     label("TUTORIAL", 20, 18, 14, Enum.Font.GothamBold, CYAN)
     label("튜토리얼을 진행할까요?", 44, 34, 27, Enum.Font.GothamBlack, Color3.new(1, 1, 1))
-    label("훈련장에서 이동과 사격을 익히고, 쉬운 전투를 한 번 해 봐요.\n(약 1분 · 완료 보너스 +" .. CFG.COMPLETE_COIN .. "₵)", 88, 56, 16, Enum.Font.GothamMedium, Color3.fromRGB(190, 210, 232))
+    label("훈련장에서 이동 · 달리기 · 사격을 익히고, 쉬운 전투를 한 번 해 봐요.\n(약 2분 · 완료 보너스 +" .. CFG.COMPLETE_COIN .. "₵)", 88, 56, 16, Enum.Font.GothamMedium, Color3.fromRGB(190, 210, 232))
     local function button(name, text, x, w, color, textColor)
         local b = make("TextButton", {
             Name = name, Text = text, Position = UDim2.new(0.5, x, 1, -76), Size = UDim2.fromOffset(w, 50), BackgroundColor3 = color, BorderSizePixel = 0,
             Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = textColor, ZIndex = 82,
         }, box)
         make("UICorner", { CornerRadius = UDim.new(0, 14) }, b)
+        ButtonStyle.action(b, Color3.fromRGB(200, 240, 255), 14)
         return b
     end
     button("Start", "시작하기", -206, 246, CYAN, Color3.fromRGB(6, 26, 38)).Activated:Connect(function()

@@ -242,54 +242,9 @@ local toastLabel = makeLabel(screenGui, "Toast", "", {
 })
 toastLabel.TextTransparency = 1
 
--- 조준선
-local crosshair = Instance.new("Frame")
-crosshair.Name = "Crosshair"
-crosshair.Size = UDim2.fromOffset(72, 72)
-crosshair.Position = UDim2.fromScale(0.5, 0.5)
-crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
-crosshair.BackgroundTransparency = 1
-crosshair.ZIndex = 4
-crosshair.Parent = screenGui
-local crossBars = {}
-local function addCrossBar(dirX, dirY, w, h)
-    local f = Instance.new("Frame")
-    f.Name = "Bar"
-    f.Size = UDim2.fromOffset(w, h)
-    f.AnchorPoint = Vector2.new(0.5, 0.5)
-    f.Position = UDim2.new(0.5, dirX * 7, 0.5, dirY * 7)
-    f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    f.BackgroundTransparency = 0.15
-    f.BorderSizePixel = 0
-    f.ZIndex = 4
-    f.Parent = crosshair
-    crossBars[#crossBars + 1] = { frame = f, dir = Vector2.new(dirX, dirY) }
-end
-addCrossBar(0, -1, 2, 8)
-addCrossBar(0, 1, 2, 8)
-addCrossBar(-1, 0, 8, 2)
-addCrossBar(1, 0, 8, 2)
-local crossDot = Instance.new("Frame")
-crossDot.Name = "Dot"
-crossDot.Size = UDim2.fromOffset(2, 2)
-crossDot.AnchorPoint = Vector2.new(0.5, 0.5)
-crossDot.Position = UDim2.fromScale(0.5, 0.5)
-crossDot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-crossDot.BackgroundTransparency = 0.1
-crossDot.BorderSizePixel = 0
-crossDot.ZIndex = 4
-crossDot.Parent = crosshair
-
--- 히트마커
-local hitmarker = makeLabel(screenGui, "Hitmarker", "✕", {
-    size = 34, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center,
-    sz = UDim2.fromOffset(48, 48), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5),
-    color = Color3.fromRGB(255, 255, 255), stroke = 0.2, zindex = 5,
-})
-hitmarker.TextTransparency = 1
-local hitmarkUntil = 0
-local hitmarkColor = Color3.fromRGB(255, 255, 255)
-
+-- 조준선 · 명중 표시 · 저격 조준경 (모양은 Crosshair / ScopeView 모듈)
+local crosshair = require(script.Parent:WaitForChild("Crosshair")).new(screenGui)
+local scope = require(script.Parent:WaitForChild("ScopeView")).new(playerGui)
 -- 왼쪽 아래: 체력
 local hpFrame = Instance.new("Frame")
 hpFrame.Name = "HpFrame"
@@ -581,6 +536,7 @@ local function buildViewModel(def)
             if e.special == "muzzle" then VM.muzzles[#VM.muzzles + 1] = e end
         end
     end
+    crosshair.setStyle(VIEW_BY_ID[def.id], def.glow or def.color)
     VM.swapT = 1 -- 무기 교체 스프링 (아래에서 가볍게 올라오는 스왑 손맛)
 end
 
@@ -749,7 +705,7 @@ local function onRender(dt)
 
     -- 조준(ADS): 1인칭에서만 확대 + 총을 화면 가운데로
     vm.adsT = math.clamp(vm.adsT + (wantAds and 1 or -1) * 10 * dt, 0, 1)
-    local zoomFov = (def and def.zoom) and 42 or 58
+    local zoomFov = (def and def.zoom) and (def.id == "dmr" and 26 or 18) or 54
 
     -- 슬라이드 진행도(0~1) — 카메라 낮춤 + 측면 기울기(Roll Tilt) + 동적 FOV 킥(+9°)
     if sliding then
@@ -786,6 +742,10 @@ local function onRender(dt)
     local fov = camState.baseFov + (adsFov - camState.baseFov) * vm.adsT
     fov += camState.sprintT * 3.5 + slideK * S_CFG.FOV_KICK + camState.fovKick
     cameraNow.FieldOfView = fov
+    -- 조준하면 화면이 확대된 만큼 마우스도 천천히 움직인다
+    UserInputService.MouseDeltaSensitivity = math.clamp((VM.sens or 1) * (1 + (math.min(1, fov / camState.baseFov) - 1) * vm.adsT), 0.05, 5)
+    vm.scoped = def ~= nil and def.zoom == true and vm.adsT > 0.55 and alive and firstPerson and not pendingDead and not safeZoneNow
+    scope.update(vm.scoped and (vm.adsT - 0.55) / 0.45 or 0, { color = def and (def.glow or def.color), kick = vm.kick, zoom = math.tan(math.rad(camState.baseFov / 2)) / math.tan(math.rad(fov / 2)), dist = vm.aimDist })
 
     if alive then
         local lookYaw, lookUp = camState.look.step(cameraNow)
@@ -816,9 +776,10 @@ local function onRender(dt)
 
     if not vm.folder then return end
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
-    if not alive or not firstPerson or pendingDead or safeZoneNow then
+    if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
         vm.shown = false
+        vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8)) -- 조준경을 보는 동안에도 반동은 가라앉는다
         VFX.updateFlameJet(false, nil, nil, nil, dt)
         return
     end
@@ -868,8 +829,15 @@ local function onRender(dt)
         r = computeReloadAnim(vm.motion, k)
     end
 
+    -- 숨쉬기 + 걸음에 맞춘 갸웃거림 + 착지할 때 눌림
+    local calm = 1 - vm.adsT * 0.85
+    local breath = math.sin(nowT * 1.7) * 0.014 * calm
+    -- 연사하면 미니건 총열이 빨라지고, 멈추면 천천히 선다
+    vm.spinV = (vm.spinV or 0) + ((nowT - vm.lastShotAt < 0.2 and 26 or 0) - (vm.spinV or 0)) * math.min(1, dt * (nowT - vm.lastShotAt < 0.2 and 7 or 1.6))
+    vm.spinA = ((vm.spinA or 0) + vm.spinV * dt) % (2 * math.pi)
     local rigBase = vm.baseOffset:Lerp(vm.adsOffset, vm.adsT)
-        * CFrame.new(-camState.swayX * 0.9, -camState.swayY * 0.7 - swapDrop, 0)
+        * CFrame.new(-camState.swayX * 0.9 + math.sin(nowT * 0.85) * 0.008 * calm, -camState.swayY * 0.7 - swapDrop + breath + camState.landingDip * 0.35 * calm, 0)
+        * CFrame.Angles(breath * 0.6, 0, math.sin(vm.bobT) * 0.018 * moving * calm)
     local sprintTilt = camState.sprintT * -0.16 * (1 - vm.adsT)
     local gunCF = cameraNow.CFrame * rigBase
         * CFrame.new(bobX + r.px + camState.swayX * 0.3, -bobY + r.py, recoilZ + r.pz + swapK * 0.45)
@@ -883,15 +851,16 @@ local function onRender(dt)
     for i = 1, #vm.list do
         local e = vm.list[i]
         local extra = CFrame.identity
-        local tr = 0
+        local tr = e.baseTr or 0
+        local rig = gunCF
         local sp = e.special
         if sp == "mag" then
             if not r.magVis then tr = 1 end
             extra = CFrame.new(r.magOff) * CFrame.Angles(r.magRot.X, r.magRot.Y + (r.magSpin or 0), r.magRot.Z)
         elseif sp == "bolt" then
-            extra = CFrame.new(0, 0, r.boltZ or 0)
+            extra = CFrame.new(0, 0, (r.boltZ or 0) + math.min(0.26, kick * 0.42)) -- 쏠 때마다 노리쇠가 뒤로 밀린다
         elseif sp == "spin" then
-            extra = CFrame.Angles(0, 0, r.spinRad or 0)
+            rig = gunCF * CFrame.Angles(0, 0, vm.spinA + (r.spinRad or 0))
         elseif sp == "core" then
             local sc = r.coreScale or 1
             e.part.Size = e.baseSize * sc
@@ -912,7 +881,7 @@ local function onRender(dt)
             local spread = r.dualSpread or 0
             extra = CFrame.new(sign * spread * 0.3, 0, 0) * CFrame.Angles(spread * 0.6, 0, sign * spread * 0.45) * extra
         end
-        e.part.CFrame = gunCF * e.base * extra
+        e.part.CFrame = rig * e.base * extra
         e.part.Transparency = tr
     end
 
@@ -1118,7 +1087,7 @@ end
 -- 안전 구역 UI (v7.53): 크로스헤어·모바일 발사 버튼 숨김 · 진행 중인 연사/조준 취소
 local function applySafeZoneUi(zoneId)
     local safe = isSafeZoneId(zoneId)
-    crosshair.Visible = not safe
+    crosshair.frame.Visible = not safe
     ammoFrame.Visible = not safe -- no weapon name / ammo count where shooting is disabled
     for _, b in pairs(touchButtons) do -- all five are combat controls
         b.Visible = not safe
@@ -1207,11 +1176,11 @@ local function sendShot(def)
         camState.recoilRoll = math.clamp(camState.recoilRoll + (math.random() - 0.5) * rec * 0.5 * shake, -0.02, 0.02)
         camState.fovKick = math.min(5, camState.fovKick + rec * 22)
         local mz = (VM.muzzles and #VM.muzzles > 0) and VM.muzzles[#VM.muzzles].part or nil
-        if mz then
+        if mz and not VM.scoped then
             -- 초고연사 무기(미니건·소버린 등)도 0.09초 최소 간격 + 감쇠광 → 눈이 아픈 깜빡임 없음
             VFX.muzzleFlash(mz.Position, def.color, def.glow, def.id == "shotgun" and 1.5 or 1.0, "mz_" .. def.id, 0.09)
         end
-        if VFX.canFlash("shell_" .. def.id, 0.085) then
+        if not VM.scoped and VFX.canFlash("shell_" .. def.id, 0.085) then
             VFX.shellEject(cameraNow.CFrame, def.color)
         end
     else
@@ -1391,16 +1360,15 @@ end)
 remotes[Remotes.HitConfirm].OnClientEvent:Connect(function(info)
     if type(info) ~= "table" then return end
     local now = os.clock()
-    hitmarkUntil = now + (info.killed and 0.36 or 0.2)
     Sfx.play(info.killed and "kill" or (info.head and "head" or "hit"), 1, info.killed and (1 + math.min(comboCount, 6) * 0.06) or 1)
     if info.kind == "target" then
-        hitmarkColor = Color3.fromRGB(120, 235, 255)
+        crosshair.hit(Color3.fromRGB(120, 235, 255), info.killed == true)
     elseif info.killed then
-        hitmarkColor = Color3.fromRGB(255, 80, 80)
+        crosshair.hit(Color3.fromRGB(255, 80, 80), true)
     elseif info.head then
-        hitmarkColor = Color3.fromRGB(255, 214, 92)
+        crosshair.hit(Color3.fromRGB(255, 214, 92), false)
     else
-        hitmarkColor = Color3.fromRGB(255, 255, 255)
+        crosshair.hit(Color3.fromRGB(255, 255, 255), false)
     end
     -- 떠오르는 데미지 숫자 (서버가 준 위치 · 크리티컬/처치 강조)
     if info.pos then
@@ -1656,15 +1624,6 @@ RunService.Heartbeat:Connect(function(dt)
         toastLabel.TextTransparency = 0
     end
 
-    -- 히트마커 페이드
-    local hitLeft = hitmarkUntil - nowT
-    if hitLeft > 0 then
-        hitmarker.TextTransparency = 1 - math.clamp(hitLeft / 0.2, 0, 1) * 0.9
-        hitmarker.TextColor3 = hitmarkColor
-    else
-        hitmarker.TextTransparency = 1
-    end
-
     -- 피격 붉은 화면
     damageFlash = math.max(0, damageFlash - dt * 1.8)
     -- low-HP warning: slow red pulse under 30%
@@ -1673,13 +1632,17 @@ RunService.Heartbeat:Connect(function(dt)
     damageOverlay.BackgroundTransparency = 1 - math.max(math.clamp(damageFlash, 0, 1) * 0.45, lowHp)
 
     -- 조준선 벌어짐 (반동 + 재장전 중)
-    local gap = camState.crossGap
-    for i = 1, #crossBars do
-        local b = crossBars[i]
-        b.frame.Position = UDim2.new(0.5, b.dir.X * gap, 0.5, b.dir.Y * gap)
-        b.frame.BackgroundTransparency = 0.15 + VM.adsT * 0.6
+    VM.aimT = (VM.aimT or 0) - dt
+    if VM.aimT <= 0 and VM.shown ~= nil and not inSafeZone() then -- 초당 10번: 겨눈 곳의 거리와 적인지 여부
+        VM.aimT = 0.1
+        local cam = Workspace.CurrentCamera.CFrame
+        VM.aimParams = VM.aimParams or RaycastParams.new()
+        VM.aimParams.FilterDescendantsInstances = { localCharacter, VM.folder }
+        local h = Workspace:Raycast(cam.Position, cam.LookVector * 1500, VM.aimParams)
+        VM.aimDist = h and h.Distance / S or nil
+        VM.aimHot = h ~= nil and (h.Instance:FindFirstAncestor("ModeEntities") ~= nil or CollectionService:HasTag(h.Instance, TAGS.Dummy))
     end
-    crossDot.BackgroundTransparency = 0.1 + VM.adsT * 0.7
+    crosshair.update(dt, { gap = camState.crossGap, ads = VM.adsT, hot = VM.aimHot, scoped = VM.scoped })
 
     -- 재장전 막대
     local reloading = player:GetAttribute(ATTRS.Reloading) == true
@@ -2166,6 +2129,7 @@ remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
     if snap.settings then Sfx.setVolumes(snap.settings.bgm, snap.settings.sfx) end
     profile = snap
     isAdmin = snap.isAdmin == true
+    VM.sens = snap.settings and tonumber(snap.settings.sens) or 1 -- 설정의 마우스 감도
     settingsShake = (snap.settings and tonumber(snap.settings.shake)) or 1
     adminBadge.Visible = isAdmin
     updateProfileChip()

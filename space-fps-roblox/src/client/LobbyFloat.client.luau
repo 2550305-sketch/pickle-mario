@@ -22,6 +22,7 @@ local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local ATTRS = GameConfig.ATTRS
 local CFG = GameConfig.LOBBY_FLOAT
 local SWIM = GameConfig.LOBBY_SWIM
+local Sfx = require(script.Parent:WaitForChild("SoundController"))
 local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local me = Players.LocalPlayer
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
@@ -92,6 +93,31 @@ end
 local function tagHome(st)
     if st.tag then st.tag.Adornee, st.tag.StudsOffsetWorldSpace = st.tag.Parent, st.tagAt end
     st.tag = nil
+end
+
+-- 떠다니는 동안: 발소리 · 착지 · 바람 소리를 끄고 아주 작은 기계음을 낸다 (빠를수록 · 오를수록 조금 높고 크게)
+local STEP_SOUNDS = { "Running", "Landing", "FreeFalling" }
+local function hum(st, root, on, dt)
+    if not on and not st.hushed then return end
+    if st.hushed ~= on then
+        if on and not root:FindFirstChild("Running") then return end -- 기본 캐릭터 소리가 아직 만들어지지 않았다
+        st.hushed = on
+        for _, name in ipairs(STEP_SOUNDS) do
+            local s = root:FindFirstChild(name)
+            if s and s:IsA("Sound") then s.SoundGroup = on and Sfx.muted or nil end
+        end
+    end
+    if not on then
+        if st.hum then st.hum:Destroy() end
+        st.hum = nil
+        return
+    end
+    st.hum = st.hum or Sfx.hum(root)
+    local v = root.AssemblyLinearVelocity
+    local go = clamp(v.Magnitude / 22, 0, 1.2)
+    local k = math.min(1, dt * 5)
+    st.hum.Volume += (0.08 + 0.1 * go - st.hum.Volume) * k
+    st.hum.PlaybackSpeed += (1.25 + 0.4 * go + clamp(v.Y, -12, 12) * 0.015 - st.hum.PlaybackSpeed) * k
 end
 
 local function release(st)
@@ -315,12 +341,28 @@ local function roofAt(x, z)
     end
     return h * GameConfig.STUD_PER_METER - SWIM.CEIL_MARGIN
 end
+-- 이동 입력(수평)을 화면이 보는 방향으로 기울인다 → 수평 방향, 위아래 비율(-1~1)
+--   3인칭은 평소에도 살짝 내려다보므로 그 둘레(-20~0도)는 수평으로 친다. 1인칭은 정면 둘레만.
+local function aimSwim(dir)
+    local cam = Workspace.CurrentCamera.CFrame
+    local look = cam.LookVector
+    local flat = Vector3.new(look.X, 0, look.Z)
+    if dir.Magnitude < 0.05 or flat.Magnitude < 0.01 then return dir, 0 end
+    flat = flat.Unit
+    local head = me.Character and me.Character:FindFirstChild("Head")
+    local third = head ~= nil and (cam.Position - head.Position).Magnitude > GameConfig.CAMERA.FIRST_PERSON_DIST
+    local mid, dead = third and -10 or 0, third and 10 or 4
+    local off = math.deg(math.asin(clamp(look.Y, -1, 1))) - mid
+    local pitch = math.rad(clamp((math.abs(off) - dead) * 1.35, 0, 82)) * math.sign(off)
+    local ahead = dir:Dot(flat) -- 앞으로 가는 몫만 기울인다 (옆걸음은 수평, 뒤로 가면 반대로)
+    return dir - flat * ahead * (1 - math.cos(pitch)), ahead * math.sin(pitch)
+end
 local function stopSwim()
     swim.on, swim.held, swim.v = false, 0, 0
     if swim.lin then swim.lin:Destroy() end
     swim.lin = nil
 end
-local function swimStep(dt, root, humanoid, dashing)
+local function swimStep(dt, root, humanoid, dashing, climb)
     if not floats(me, humanoid) then
         if swim.on or swim.lin then stopSwim() end
         return
@@ -332,7 +374,7 @@ local function swimStep(dt, root, humanoid, dashing)
     if not swim.on then
         if not (air and (swim.held > SWIM.HOLD or (down and root.Position.Y > 11))) then return end
         swim.on, swim.v = true, root.AssemblyLinearVelocity.Y
-    elseif not air and not up then
+    elseif not air and swim.v <= 0.5 then -- 발이 닿으면 바로 바닥에 선 것이다
         stopSwim()
         return
     end
@@ -346,7 +388,8 @@ local function swimStep(dt, root, humanoid, dashing)
         lin.Parent = root
         swim.lin = lin
     end
-    local want = dashing and 0 or up and SWIM.VSPEED or down and -SWIM.VSPEED or -SWIM.SINK
+    local want = climb * humanoid.WalkSpeed + (up and SWIM.VSPEED or down and -SWIM.VSPEED or pressing and 0 or -SWIM.SINK)
+    want = dashing and 0 or clamp(want, -humanoid.WalkSpeed, humanoid.WalkSpeed)
     want = math.min(want, (roofAt(root.Position.X / GameConfig.STUD_PER_METER, root.Position.Z / GameConfig.STUD_PER_METER) - root.Position.Y) * 5) -- 천장 앞에서 부드럽게 멈춘다
     swim.v += clamp(want - swim.v, -SWIM.VACCEL * dt, SWIM.VACCEL * dt)
     swim.lin.MaxForce = root.AssemblyMass * (Workspace.Gravity + 160)
@@ -379,7 +422,9 @@ RunService:BindToRenderStep("SF_LobbyDrift", Enum.RenderPriority.Input.Value + 5
     local body = character:FindFirstChild("HumanoidRootPart")
     if body then
         moonGravity(body, humanoid)
-        swimStep(dt, body, humanoid, me:GetAttribute(ATTRS.Sliding) == true)
+        local climb = 0
+        if swim.on then dir, climb = aimSwim(dir) end
+        swimStep(dt, body, humanoid, me:GetAttribute(ATTRS.Sliding) == true, climb)
         if swim.on and lifter then lifter.Force = Vector3.zero end
         if swim.button then
             swim.button.Visible = swim.on
@@ -430,7 +475,9 @@ RunService.Stepped:Connect(function(_, dt)
                     end
                 end
                 if st.joints then pose(st, dt, now, humanoid, root) end
+                hum(st, root, true, dt)
             else
+                hum(st, root, false, dt)
                 release(st)
             end
         end

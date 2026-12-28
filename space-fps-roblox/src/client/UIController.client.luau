@@ -1778,7 +1778,7 @@ local function toggle(label, note, key)
 end
 
 local function renderSettings()
-    toggle("우주 유영 모드", "대기실에서 떠다니기 · 점프 길게 = 떠오르기 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")
+    toggle("우주 유영 모드", "점프 길게 = 떠오르기 · 떠 있을 때는 보는 쪽으로 비행 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")
     toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")
     stepper("마우스·터치 감도 (0.30~3.00)", "sens", 0.3, 3, 0.05, false, "×")
     stepper("배경 음량", "bgm", 0, 100, 5, true, "")
