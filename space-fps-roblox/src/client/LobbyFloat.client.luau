@@ -6,18 +6,22 @@
 --    · 자세  : 관절의 Transform 만 그 프레임에 덧입힌다 (애니메이션 다음, 물리 이전). 충돌·높이·카메라는 그대로.
 --              덧입히기를 그치면 기본 애니메이션이 다음 프레임에 그대로 돌아온다.
 --    · 관성  : 내 캐릭터만. 출발은 천천히 붙고, 손을 떼면 잠깐 미끄러진다.
---    · 제외  : 전투 · 사격장 · 공터 · 슬라이드 중 · R6 아바타
+--    · 제외  : 전투 · 사격장 · 공터 · R6 아바타
+--    · 대시  : 슬라이드하면 몸을 눕혀 화살처럼 난다 · 점프 : 저중력으로 떠올라 한 바퀴 돌고 둥실 내려앉는다
 -- ============================================================================
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 local ATTRS = GameConfig.ATTRS
 local CFG = GameConfig.LOBBY_FLOAT
 local me = Players.LocalPlayer
+local Sfx = require(script.Parent:WaitForChild("SoundController"))
 
 local rad, sin, clamp = math.rad, math.sin, math.clamp
 local JOINTS = {
@@ -34,7 +38,7 @@ local KEYS = { "lift", "lean", "roll", "hipL", "hipR", "kneeL", "kneeR", "ankle"
 -- 지금 떠다니는 상태인가
 local function floats(plr, humanoid)
     return GameConfig.isSafeZone(plr:GetAttribute(ATTRS.Zone)) and plr:GetAttribute(ATTRS.InMode) ~= true
-        and plr:GetAttribute(ATTRS.Sliding) ~= true and humanoid.Health > 0 and not humanoid.Sit
+        and humanoid.Health > 0 and not humanoid.Sit
 end
 
 local pressing = false -- 내가 실제로 이동 키를 누르고 있는가 (관성으로 다듬기 전의 입력)
@@ -80,13 +84,58 @@ local function jets(st)
     return st.jets
 end
 
+-- 이름표를 머리 위 원래 자리로 돌려놓는다
+local function tagHome(st)
+    if st.tag then st.tag.Adornee, st.tag.StudsOffsetWorldSpace = st.tag.Parent, st.tagAt end
+    st.tag = nil
+end
+
 local function release(st)
     if st.w <= 0 then return end
     st.w = 0
+    st.flip = nil
+    tagHome(st)
     for _, joint in pairs(st.joints or {}) do
         if joint.Parent then joint.Transform = CFrame.identity end -- 다음 프레임부터 기본 애니메이션이 다시 쓴다
     end
     for _, e in ipairs(st.jets or {}) do e.Rate = 0 end
+end
+
+-- 바닥을 박찰 때 · 내려앉을 때 퍼지는 빛 고리
+local function wave(root, size, color)
+    local p = Instance.new("Part")
+    p.Name = "FloatRing"
+    p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+    p.Shape, p.Material, p.Color, p.Transparency = Enum.PartType.Cylinder, Enum.Material.ForceField, color, 0
+    p.Size = Vector3.new(0.12, 1.5, 1.5)
+    p.CFrame = CFrame.new(root.Position - Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, 0, rad(90))
+    p.Parent = Workspace
+    TweenService:Create(p, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.12, size, size), Transparency = 1 }):Play()
+    Debris:AddItem(p, 0.7)
+end
+
+-- 공중 자세: 두 발로 박차고 쭉 뻗기 → 몸을 말아 한 바퀴 → 팔다리를 벌리고 둥실 내려앉기
+local function airPose(st, g, now, vy)
+    local tuck = st.flip and sin(math.pi * clamp(st.flip, 0, 1)) or 0
+    local up = clamp(vy / 30, 0, 1)
+    local down = clamp(-vy / 18, 0, 1)
+    local open = 1 - tuck
+    local sway = sin((now + st.seed) * 2.6) * 6
+    g.lean = -8 * up + 10 * down
+    g.roll = g.roll * 0.5 + sway * 0.4 * down
+    g.hipL = 78 * tuck + open * (-10 * up + (26 + sway) * down)
+    g.hipR = 70 * tuck + open * (-22 * up + (4 - sway) * down)
+    g.kneeL = -98 * tuck + open * (-6 * up - 34 * down)
+    g.kneeR = -92 * tuck + open * (-14 * up - 20 * down)
+    g.ankle = -34 + 22 * down
+    g.arm = 52 * tuck + open * (-26 * up + 20 * down)
+    g.armOut = 12 * tuck + open * (22 * up + (58 + sway) * down)
+end
+
+-- 대시 자세: 몸을 눕히고 팔을 뒤로 뻗어 화살처럼 날아간다
+local function dashPose(g, k)
+    local to = { lift = 0.7, lean = -66, roll = g.roll, hipL = -6, hipR = -14, kneeL = -6, kneeR = -14, ankle = -46, arm = -30, armOut = 13 }
+    for key, v in pairs(to) do g[key] += (v - g[key]) * k end
 end
 
 local function goalPose(st, now, move, brake, airborne)
@@ -133,8 +182,47 @@ local function pose(st, dt, now, humanoid, root)
     st.yaw = yaw
     st.turn += (dyaw / math.max(dt, 1 / 240) - st.turn) * math.min(1, dt * 6)
 
+    local vy = root.AssemblyLinearVelocity.Y
     local airborne = humanoid.FloorMaterial == Enum.Material.Air
-    local g = goalPose(st, now, move, brake, airborne)
+    local owner = Players:GetPlayerFromCharacter(st.character)
+    local dash = owner ~= nil and owner:GetAttribute(ATTRS.Sliding) == true
+    local head = st.character:FindFirstChild("Head")
+    local seen = head and head.LocalTransparencyModifier < 0.5 -- 1인칭에서는 내 입자를 숨긴다
+    if airborne and not st.air and vy > 14 then -- 박차고 오르는 순간
+        st.flip = 0
+        local tag = head and head:FindFirstChild("SF_NameTag")
+        if tag and not st.tag then -- 도는 동안 이름표는 머리를 따라 돌지 않고 제자리에 뜬다
+            st.tag, st.tagAt = tag, tag.StudsOffsetWorldSpace
+            tag.Adornee, tag.StudsOffsetWorldSpace = root, st.tagAt + Vector3.new(0, head.Position.Y - root.Position.Y, 0)
+        end
+        for _, e in ipairs(st.jets or {}) do e:Emit(16) end
+        wave(root, 9, Color3.fromRGB(150, 236, 255))
+        Sfx.playAt("slide", root.Position, 0.8, 1.5)
+    elseif st.air and not airborne and (st.fall or 0) < -9 then -- 내려앉는 순간: 무릎이 충격을 받는다
+        st.vel.lift -= 7
+        st.vel.kneeL -= 620; st.vel.kneeR -= 560
+        st.vel.hipL += 330; st.vel.hipR += 280
+        st.vel.armOut += 420
+        for _, e in ipairs(st.jets or {}) do e:Emit(9) end
+        wave(root, 6.5, Color3.fromRGB(157, 123, 255))
+        Sfx.playAt("slide", root.Position, 0.45, 1.1)
+    end
+    st.air, st.fall = airborne, airborne and vy or 0
+    if dash and not st.dash then
+        for _, e in ipairs(st.jets or {}) do e:Emit(18) end
+        wave(root, 5, Color3.fromRGB(150, 236, 255))
+    end
+    st.dash = dash
+    if st.flip then -- 바닥에 일찍 닿으면 남은 회전을 빨리 끝낸다
+        st.flip += dt / (airborne and CFG.FLIP or 0.2)
+        if st.flip >= 1 then
+            st.flip = nil
+            tagHome(st)
+        end
+    end
+    local g = goalPose(st, now, move, dash and 0 or brake, airborne)
+    if airborne then airPose(st, g, now, vy) end
+    if dash and not st.flip then dashPose(g, 1) end
     -- 살짝 출렁이는 용수철로 따라간다
     local stiff, damp = 150, 19
     local n = math.max(1, math.ceil(dt / (1 / 90)))
@@ -149,10 +237,16 @@ local function pose(st, dt, now, humanoid, root)
     end
 
     st.w = math.min(1, st.w + dt * 3)
-    local p, j, w = st.value, st.joints, st.w * (airborne and 0.55 or 0.92)
+    local p, j, w = st.value, st.joints, st.w * 0.92
     local function put(joint, cf) joint.Transform = joint.Transform:Lerp(cf, w) end
     local X = function(d) return CFrame.Angles(rad(d), 0, 0) end
-    put(j.root, CFrame.new(0, p.lift, 0) * CFrame.Angles(rad(p.lean), 0, rad(p.roll)))
+    -- 공중제비: 가만히 뛰면 뒤로, 달리며 뛰면 앞으로 한 바퀴 (천천히 시작해 천천히 멎는다)
+    local spin = 0
+    if st.flip then
+        if st.flip < 0.06 then st.flipSide = move > 0.35 and -1 or 1 end
+        spin = st.flip * st.flip * (3 - 2 * st.flip) * 360 * (st.flipSide or 1)
+    end
+    put(j.root, CFrame.new(0, p.lift, 0) * CFrame.Angles(rad(p.lean + spin), 0, rad(p.roll)))
     put(j.waist, X(p.lean * 0.25))
     put(j.neck, X(-p.lean * 0.9))
     put(j.hipL, X(p.hipL) * CFrame.Angles(0, 0, rad(-3)))
@@ -166,23 +260,53 @@ local function pose(st, dt, now, humanoid, root)
     put(j.elbowL, X(14))
     put(j.elbowR, X(14))
 
-    local head = st.character:FindFirstChild("Head")
-    local seen = head and head.LocalTransparencyModifier < 0.5 -- 1인칭에서는 내 입자를 숨긴다
     for _, e in ipairs(jets(st) or {}) do
         e.Enabled = seen == true
-        e.Rate = airborne and 0 or 14 * move
+        e.Rate = dash and 90 or (airborne and (vy < -4 and 16 or 0) or 14 * move)
     end
 end
 
 -- 내 캐릭터의 관성: 이동 입력(0~1)을 천천히 올리고 천천히 내린다.
 -- 속도를 직접 쓰면 Humanoid 가 바로 0 으로 되돌려서, 기본 조작이 넣은 입력을 바로 뒤에서 다듬는다 (키보드·조이스틱 공통)
 local drift = Vector3.zero
+local course = nil -- 슬라이드 · 대시를 시작한 방향 (끝날 때까지 이 방향으로만 나간다)
+-- 내 캐릭터의 저중력: 떠 있는 구역에서 뛰면 오래 떠올랐다가 천천히 내려온다
+local lifter = nil
+local function moonGravity(root, humanoid)
+    if not (lifter and lifter.Parent == root) then
+        if lifter then lifter:Destroy() end
+        lifter = nil
+        local at = root:FindFirstChild("RootAttachment") or root:FindFirstChildOfClass("Attachment")
+        if not at then return end
+        lifter = Instance.new("VectorForce")
+        lifter.Name, lifter.Attachment0, lifter.RelativeTo, lifter.ApplyAtCenterOfMass = "FloatLift", at, Enum.ActuatorRelativeTo.World, true
+        lifter.Force = Vector3.zero
+        lifter.Parent = root
+    end
+    local on = humanoid.FloorMaterial == Enum.Material.Air and floats(me, humanoid)
+    local keep = root.AssemblyLinearVelocity.Y > 0 and CFG.RISE_G or CFG.FALL_G
+    lifter.Force = on and Vector3.new(0, root.AssemblyMass * Workspace.Gravity * (1 - keep), 0) or Vector3.zero
+end
 RunService:BindToRenderStep("SF_LobbyDrift", Enum.RenderPriority.Input.Value + 5, function(dt)
     local character = me.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
     local dir = humanoid.MoveDirection
     pressing = dir.Magnitude > 0.05
+    local body = character:FindFirstChild("HumanoidRootPart")
+    if body then
+        moonGravity(body, humanoid)
+        if me:GetAttribute(ATTRS.Sliding) == true then
+            if not course then -- 누르던 방향으로, 이동 키가 없으면 보는 쪽으로 (모든 구역)
+                local look = pressing and dir or body.CFrame.LookVector * Vector3.new(1, 0, 1)
+                course = look.Magnitude > 0.05 and look.Unit or Vector3.zero
+            end
+            drift = course
+            humanoid:Move(course)
+            return
+        end
+        course = nil
+    end
     if not floats(me, humanoid) or humanoid.FloorMaterial == Enum.Material.Air then
         drift = dir -- 공중 · 다른 구역에서는 원래 조작 그대로
         return

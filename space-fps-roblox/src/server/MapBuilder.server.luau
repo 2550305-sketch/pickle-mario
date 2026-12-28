@@ -918,7 +918,29 @@ local function decorateArena(folder, mapId, cx, cz, halfX, halfZ, height, pal, a
         platformM(folder, "Platform", px, pz, w, d, top, color or Color3.fromRGB(48, 58, 72), accent)
     end
 
-    if mapId == "neon" then
+    if mapId == "tutorial" then
+        -- 훈련장: 탁 트인 바닥 + 낮은 엄폐물 넷 + 안쪽을 가리키는 화살표 + 정면 과녁판
+        local flat = { material = glowMat, transparency = 0.35, canCollide = false, canQuery = false, castShadow = false }
+        for _, sx in ipairs({ -1, 1 }) do
+            boxM(folder, "Lane", { cx + sx * 4.2, 0.03, cz }, { 0.12, 0.05, halfZ * 2 - 4 }, accent, flat)
+            cover(sx * 8, -4, 2.6, 1.2, 1.4, crateColor, accent)
+            cover(sx * 7, 5, 2.6, 1.2, 1.4, crateColor, accent)
+        end
+        for i = 0, 3 do
+            for _, sx in ipairs({ -1, 1 }) do
+                rotBoxM(folder, "Arrow", { cx + sx * 0.5, 0.03, cz + 9 - i * 4 }, { 1.5, 0.05, 0.26 }, accent2, 0, sx * -42, 0, flat)
+            end
+        end
+        for _, x in ipairs({ -6, 0, 6 }) do
+            local px, pz = R(x, -halfZ - 0.7)
+            for k, d in ipairs({ 3.0, 2.0, 1.0 }) do
+                makePart(folder, "TargetBoard", Vector3.new(0.14 * S, d * S, d * S), CFrame.new(px * S, 3 * S, (pz + k * 0.1) * S) * CFrame.Angles(0, math.rad(90), 0),
+                    k == 2 and Color3.fromRGB(240, 244, 250) or accent2:Lerp(Color3.fromRGB(255, 60, 80), 1), { shape = Enum.PartType.Cylinder, material = Enum.Material.SmoothPlastic, canCollide = false })
+            end
+        end
+        local lamp = cylYM(folder, "CeilingLamp", { cx, 11, cz }, 6, 0.2, Color3.fromRGB(220, 240, 255), { material = glowMat, transparency = 0.2, canCollide = false, canQuery = false, castShadow = false })
+        addPointLight(lamp, Color3.fromRGB(220, 240, 255), 2.4, 60)
+    elseif mapId == "neon" then
         -- 좌우 2층 플랫폼 + 경사로 · 발광 랜드마크 기둥 4개 · 네온 바닥 링
         plat(-14, -8, 12, 16, 4.2, Color3.fromRGB(38, 50, 70))
         ramp(-14, 8, 4.5, 10, 4.2, 0, Color3.fromRGB(44, 56, 78))
@@ -1384,6 +1406,9 @@ local function buildArenas()
         }
         arenaOrder[#arenaOrder + 1] = id
     end
+    -- 튜토리얼 훈련장: 격자의 다음 빈칸
+    local tm = Modes.TUTORIAL_MAP
+    arenaSpecs.arena_tutorial = { id = "arena_tutorial", kind = "map", index = #Modes.MAPS + #StoryData.PLANETS, mapId = tm.id, title = tm.name, pal = tm.pal, bounds = tm.bounds }
     return #arenaOrder
 end
 
@@ -1672,13 +1697,13 @@ local function buildCommunityRoom(world)
     boxM(folder, "TrimS", { cx, h - 0.5, Z.z1 - 0.1 }, { w - 2, 0.14, 0.1 }, gold, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
     boxM(folder, "TrimW", { Z.x0 + 0.1, h - 0.5, cz }, { 0.1, 0.14, d - 2 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
     -- 기둥 4개 (금색 주두) + 반원 아치 리브 2개
-    for i, pz in ipairs({ -6, 2.5, 11 }) do
-        for _, sx in ipairs(i == 2 and { 7.5 } or { -7.5, 7.5 }) do -- 가운데 서쪽 기둥은 순위표를 가려서 세우지 않는다
+    for i, pz in ipairs({ -6, 11 }) do -- 가운데(z = 2.5)는 순위표와 문을 가려서 세우지 않는다
+        for _, sx in ipairs({ -7.5, 7.5 }) do
             boxM(folder, "HallPillar" .. i .. (sx < 0 and "L" or "R"), { cx + sx, h / 2, pz }, { 0.8, h, 0.8 }, Color3.fromRGB(34, 40, 54), { material = Enum.Material.Marble })
             local cap = boxM(folder, "HallPillarCap" .. i .. (sx < 0 and "L" or "R"), { cx + sx, h - 0.4, pz }, { 1.2, 0.3, 1.2 }, gold, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
-            addPointLight(cap, i == 2 and gold or accent2, 2.2, 22)
+            addPointLight(cap, accent2, 2.2, 22)
         end
-        for s = i == 2 and 2 or 0, 6 do
+        for s = 0, 6 do
             local t = (s / 6 - 0.5) * math.pi
             rotBoxM(folder, "HallArch" .. i .. "_" .. s, { cx + math.sin(t) * 7.5, h - 2.4 + math.cos(t) * 1.6, pz }, { 2.4, 0.3, 0.5 }, Color3.fromRGB(34, 40, 54),
                 0, 0, math.deg(-t), { material = Enum.Material.Metal, canCollide = false, canQuery = false })

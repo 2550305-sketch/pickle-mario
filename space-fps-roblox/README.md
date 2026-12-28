@@ -28,10 +28,9 @@ Space FPS 웹 게임(v7.52, `2550305-sketch/pickle-mario`의 `fps/index.html`)�
 - 커뮤니티 룸 벽면 보드 갱신 수정: 월드 폴더 이름(`SFWorld`)이 코드에서 `SpaceFPSWorld` 로 잘못 적혀 보드가 갱신되지 않던 문제 + 라벨 이름 캐시
 
 ### 3) 첫 접속 튜토리얼 (온보딩)
-- 프로필 `tutorialDone`(기본 `false`) · `Remotes.CompleteTutorial` → `Economy.completeTutorial`: **1회 한정** `tutorialDone = true` 저장 + `+100₵` (완료·건너뛰기 모두 첫 1회 지급, 이후 호출은 지급 없음)
-- 클라이언트(`UIController`): `tutorialDone ~= true` 인 첫 접속자에게 ProfileSync 직후 글래스 카드 4단계 자동 표시 — ① 환영(PLAY 버튼·정면 발판 3개) → ② 조작법(로블록스 기본 조작 · 발사 · 재장전 R · 조준 · 슬라이드 C/캔슬) → ③ 성장 & 공터(총 28종·의상 73벌 · 커뮤니티/리더보드 · 빈 공터 보상 없음 · 공용 Lv.15+) → ④ 출발!([사격장으로 가기] / [완료 (+100₵)]). 모든 단계에 [이전] / [다음] / [건너뛰기].
-- 설정 탭 → **튜토리얼 다시 보기** 버튼으로 언제든 다시 열기 가능. 완료자·재접속자는 자동으로 뜨지 않음.
-- [사격장으로 가기] → `EnterMode { mode = "training" }` → `ModeService` 가 연습장(Training 구역) 스폰으로 이동
+- 프로필 `tutorialDone`(기본 `false`). 끝까지 마치면 로비에 도착한 뒤 **1회 한정 `+150₵`** (`ModeService` 가 웨이브 완료를 보고 `Economy.completeTutorial` 호출). 건너뛰면 완료 표시만 하고 코인은 없음 (원본과 같음). 클라이언트의 `Remotes.CompleteTutorial` 은 언제나 건너뛰기로 처리.
+- 첫 접속: **"튜토리얼을 진행할까요?"** 창 → [시작하기] → 훈련장(`arena_tutorial`, 다치지 않음) → 이동 · 시선 · 점프 · 슬라이드 · 사격 · 재장전 → 쉬운 적 3마리 웨이브 자동 시작 → 로비 (`TutorialGuide`). 도중에도 [건너뛰기] · `K` 키.
+- 설정 탭 → **튜토리얼 다시 보기**: 묻지 않고 바로 훈련장으로. 이미 받은 사람은 보상 없음. 완료자·재접속자는 자동으로 뜨지 않음.
 
 ---
 
@@ -57,7 +56,7 @@ Space FPS 웹 게임(v7.52, `2550305-sketch/pickle-mario`의 `fps/index.html`)�
 - **산성 장판(Acid Pool)** `acid` — 일정 시간 바닥 `Neon` 장판 + 0.5초 틱 DoT (0.35초 쿨다운)
 - **화염 지속(Burn DoT)** `flame` — 적 불꽃 파티클 + 0.5초 틱 피해 (3초)
 - **아크 연쇄(Chain Lightning)** `arc` — 9m 내 가까운 적 2명에게 서버 `Beam` 번개 연쇄 피해(×0.55)
-- **슬라이드/대시**: PC `C`/`LeftControl`, 모바일 `슬라이드` 버튼. 시작 순간 버스트(×2.75) → 부드러운 감속(×1.25) 곡선, 카메라 낮춤 + Roll Tilt + FOV 킥(+9°), 먼지/불꽃 트레일, 쿨다운 HUD.
+- **슬라이드/대시**: PC `C`/`LeftControl`, 모바일 `슬라이드` 버튼. 시작 순간 버스트(×2.75) → 부드러운 감속(×1.25) 곡선, 카메라 낮춤 + Roll Tilt + FOV 킥(+9°), 먼지/불꽃 트레일, 쿨다운 HUD. **시작한 방향으로만 직진**하고, 이동 키 없이 눌러도 보는 쪽으로 나간다. 3인칭에서는 화면이 기울지 않는다.
   - **슬라이드 캔슬**: 슬라이드 중 재입력 → 즉시 끊고 일어서며 짧은 방향 전환 가속(×1.35, 0.22초).
   - **슬라이드-점프**: 슬라이드 중 **로블록스 기본 점프**(`Humanoid.Jumping` 상태) → 수평 추진력 ×1.45 + 18 (상한 110 studs/s) 포물선 점프.
   - **곤중 방향 제어**(air steering, 가속 26 studs/s²·최대 걷기×1.18) + **착지 스프링 카메라 딥**(낙하 속도 비례) + 발밑 먼지 퍼프.
@@ -136,11 +135,16 @@ space-fps-roblox/
     │   ├── BadgeService.server.luau  업적 배지 8종 판정·지급 (AwardBadge 는 badgeId > 0 일 때만)
     │   ├── MonetizationService.server.luau 게임패스 5종 · 개발자 상품 6종 · ProcessReceipt 중복 방지 · 9 R$ PvE 부활(허용/차단 모드)
     │   ├── CommunityService.server.luau 커뮤니티 & 명예의 전당 — OrderedDataStore 리더보드 6종(TOP 10) · 공지(어드민)·게시판(TextService 필터)
+     │   ├── EndingService.server.luau 엔딩 응원 메시지(한 사람 1개 · 200자 · `SpaceFPS_Ending_v1`)
+     │   ├── CheerFilter.luau         응원 메시지 욕설·수위 표현 검사 (Roblox 필터와 별개)
     │   └── MapBuilder.server.luau   대기실(핵심 발판 3 + 부스 4 + 커뮤니티 포털) · 연습장 · 공터 2 · 입체 아레나 32개(10-5 최종 광장 150×210 포함) · 커뮤니티 룸
     └── client/                      → StarterPlayer.StarterPlayerScripts.Client
         ├── FPSController.client.luau  로블록스 기본 조작/카메라(Classic 0.5~28) + FPS 버튼 5개 + 슬라이드/점프 손맛 + 9 R$ 부활 UI
         ├── UIController.client.luau   Sci-Fi UI(트윈·글래스) · PLAY 게임 선택 · 매칭 스톱워치 · ViewportFrame 3D 미리보기 · 커뮤니티/배지/Robux 탭
         └── VFXController.luau         타격감 VFX (총구 화염·탄피·예광탄·폭발·데미지 숫자·슬라이드 먼지·화염 제트)
+         ├── EndingScene.luau         엔딩 장면 (하얀 배경 · 떠다니는 내 캐릭터 · 응원 메시지 → 에필로그 책)
+         ├── StoryLock.luau           로비 스토리 포털 잠금 (사슬 · 자물쇠 · Lv.10 필요)
+         ├── TutorialGuide.luau       튜토리얼 (묻는 창 · 조작 6단계 · 쉬운 웨이브)
         ├── FPSController.client.luau 1인칭·뷰모델·재장전 28종·PC/터치 입력 · 모드별 HUD(웨이브/라운드/보스 바/시간/점수/생명) · 배너/결과창
         └── UIController.client.luau  상점(총 26+의상 73+정렬) · 옷장 · 훈련 · 출석/미션 · 스토리 125 선택기 · 모드/맵/난이도 · 설정 (반응형 UIScale)
 ```

@@ -64,6 +64,9 @@ Modes.PLAY_BY_ID = {}
 for _, pm in ipairs(Modes.PLAY_MODES) do
     Modes.PLAY_BY_ID[pm.id] = pm
 end
+-- 튜토리얼 훈련장 (게임 선택 목록에는 나오지 않는다)
+Modes.PLAY_BY_ID.tutorial = { id = "tutorial", label = "튜토리얼", en = "TUTORIAL", base = "tutorial", arena = "tutorial", xp = false }
+Modes.TUTORIAL_MAP = { id = "tutorial", name = "훈련장", bounds = { x = 15, z = 20 }, pal = { crate = 0x2c3e58, wall = 0x34465f, metal = 0x4a6282, accent = 0x38e8ff, accent2 = 0x4dff9e } }
 function Modes.playMode(id)
     return Modes.PLAY_BY_ID[id]
 end

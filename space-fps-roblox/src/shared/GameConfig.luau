@@ -397,6 +397,8 @@ GameConfig.PAD_COOLDOWN = 2.0
 GameConfig.PAD_SCAN_INTERVAL = 0.12 -- 구역 판정·발판 확인 주기(초) — [MVP 값]
 
 -- 리스폰·순간이동 때 HumanoidRootPart 를 놓는 높이(studs). 바닥(0) 위로 조금 띄워 끼임을 막는다.
+-- 엔딩 응원 메시지: 글자 수 · 보관하는 수 · 한 번에 보여 주는 최근 글 수 · 깬 뒤 남길 수 있는 시간(초)
+GameConfig.ENDING = { LEN = 200, KEEP = 150, SHOW = 24, TICKET = 900 }
 GameConfig.BODY_SCALE = 1.1 -- 플레이어 캐릭터의 몸 크기 (원래 체형의 배수. 눈높이와 맞는 범위도 함께 커진다)
 GameConfig.SPAWN_ROOT_Y = 3.6
 
@@ -500,16 +502,17 @@ end
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  6-2. 첫 접속 튜토리얼 (v7.53 온보딩)
---     직접 해 보는 4단계(TutorialGuide) → 완료/건너뛰기 시 서버 CompleteTutorial → 1회 한정 tutorialDone = true · +100₵
+--     묻는 창 → 훈련장에서 조작 6가지 → 적 3마리 → 로비 · 완료 보상은 처음 한 번만 (건너뛰면 보상 없음)
 -- ════════════════════════════════════════════════════════════════════════════
 -- 대기실 우주 유영 (client/LobbyFloat): 뜨는 높이 · 둥실거림(studs) · 출발/정지 관성(클수록 빨리) · 보이는 거리
-GameConfig.LOBBY_FLOAT = { LIFT = 0.95, BOB = 0.22, ACCEL = 5.5, BRAKE = 4.2, VIEW = 160 }
+GameConfig.LOBBY_FLOAT = { LIFT = 0.95, BOB = 0.22, ACCEL = 5.5, BRAKE = 4.2, VIEW = 160,
+    RISE_G = 0.5, FALL_G = 0.2, FLIP = 0.74 } -- 점프: 오를 때·내릴 때 중력 배율, 공중제비 한 바퀴 시간(초)
 
 GameConfig.TUTORIAL = {
-    WALK = 24,           -- ① 걸을 거리 (스터드)
-    TURN = 120,          -- ① 둘러볼 각도 합계 (도)
-    HITS = 3,            -- ④ 과녁·인형 명중 수
-    COMPLETE_COIN = 100, -- 첫 완료 보상 (1회 한정)
+    MOVE = 3,            -- 걸을 거리 (m)
+    LOOK = 0.55,         -- 시선을 돌릴 각도 합계 (rad)
+    ENEMIES = 3,         -- 마지막 쉬운 웨이브의 적 수
+    COMPLETE_COIN = 150, -- 첫 완료 보상 (1회 한정)
 }
 
 -- ════════════════════════════════════════════════════════════════════════════

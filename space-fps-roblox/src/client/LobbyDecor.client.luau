@@ -405,9 +405,13 @@ local steps = {
         ring(pivot(-30, 6.2, 0.4, 0), 6.4, 0.06, GOLD, { tr = 0.35 })
         ring(pivot(0, 7.2, -27, 0.05), 6.2, 0.07, VIOLET, { tr = 0.25 })
         -- 스토리 포털 소용돌이
+        local swirl = {}
         for i, r in ipairs({ 1.9, 1.45, 1.0, 0.55 }) do
-            ring(pivot(0, 2.5, -31.4, (i % 2 == 0 and -1 or 1) * 0.5, { phase = i }), r, 0.1, i % 2 == 0 and hex(0xff7aa0) or RED, { frame = CFrame.Angles(math.rad(90), 0, 0) })
+            swirl[i] = pivot(0, 2.5, -31.4, (i % 2 == 0 and -1 or 1) * 0.5, { phase = i })
+            ring(swirl[i], r, 0.1, i % 2 == 0 and hex(0xff7aa0) or RED, { frame = CFrame.Angles(math.rad(90), 0, 0) })
         end
+        require(script.Parent:WaitForChild("StoryLock")).init(part, scene, swirl)
+        if profile then require(script.Parent.StoryLock).update(profile.level or 1) end
         part("PortalSheet", CFrame.new(0, 2.4, -31.4), Vector3.new(4.3, 4.4, 0.05), RED, M.ForceField, 0.1)
     end,
     function()
@@ -444,6 +448,7 @@ if sync then
         if type(snap) ~= "table" then return end
         profile = snap
         refreshCards()
+        require(script.Parent:WaitForChild("StoryLock")).update(snap.level or 1)
     end)
 end
 

@@ -525,7 +525,7 @@ end
 
 -- ── 플레이어 피해 ─────────────────────────────────────────────────────────────
 local function damagePlayerFromMonster(sess, amount, fromName)
-    if not sessionAlive(sess) then return end
+    if not sessionAlive(sess) or sess.base == "tutorial" then return end -- 튜토리얼은 다치지 않는다 (원본 G.god)
     local player = sess.player
     if Combat.isSafe and Combat.isSafe(player) then return end -- safe zones: no monster damage either
     if sess.respawnDelay and sess.respawnDelay > 0 then return end -- 다운(관전 부활 대기) 중 무적
@@ -631,7 +631,7 @@ local function grantKillRewards(sess, rec, opts)
     local isBoss = rec.boss == true
     local t = isBoss and Modes.ENEMIES.boss or Modes.enemy(rec.etype)
     sess.kills += 1
-    local canReward = sess.base ~= "practice" and sess.base ~= "range"
+    local canReward = sess.base ~= "practice" and sess.base ~= "range" and sess.base ~= "tutorial"
     local money = 0
     if canReward then
         money = GameConfig.coinGain(math.floor((t.money + wave * 2) * diff.money + 0.5))
@@ -1543,6 +1543,8 @@ local function startSession(player, playDef, opts)
             ModeService.placeTarget(rec)
         end
         beginPrep(sess, { kick = "사격장 · " .. tostring((Modes.DIFFS[sess.diff] or Modes.DIFFS.normal).label), title = "60초 사격 도전", line = "과녁을 최대한 많이 맞히세요" })
+    elseif playDef.base == "tutorial" then
+        beginPrep(sess, { kick = "튜토리얼", title = "훈련장", line = "조작법을 익혀 볼까요?" })
     elseif playDef.base == "battle" then
         sess.waveState = "break"
         sess.waveTimer = 1.2
@@ -2210,6 +2212,42 @@ local function updateSession(sess, dt)
             sess.timeLeft = 0
             ModeService.endRun(sess, "time")
         end
+    elseif sess.base == "tutorial" then
+        -- 조작 연습이 끝나면(tutorialWave) 쉬운 적 3마리 → 다 잡으면 로비로 보내고 보상 (원본 tutSpawnWave · tutCombatDone)
+        if sess.waveState == "active" then
+            for i = #sess.pendingSpawns, 1, -1 do
+                local sp = sess.pendingSpawns[i]
+                sp.t -= dt
+                if sp.t <= 0 then
+                    table.remove(sess.pendingSpawns, i)
+                    spawnMonster(sess, sp.type, sp.at)
+                end
+            end
+            local left = #sess.pendingSpawns
+            for _, rec in ipairs(allEntities) do
+                if rec.owner == sess and rec.alive then left += 1 end
+            end
+            if left == 0 then
+                sess.waveState = "done"
+                sess.waveTimer = 2.6
+                bigMsg(sess, "튜토리얼 완료!")
+                pushState(sess)
+            end
+        elseif sess.waveState == "done" then
+            sess.waveTimer -= dt
+            if sess.waveTimer <= 0 then
+                ModeService.leave(player)
+                task.delay(0.9, function() -- 로비에 도착한 뒤에 준다
+                    if not player.Parent then return end
+                    local ok, _, info = Economy.completeTutorial(player, false)
+                    if ok and info and not info.already then
+                        toast(player, "튜토리얼 완료! 보너스 +" .. info.coin .. "₵", "good")
+                    else
+                        toast(player, "튜토리얼 완료! (보너스는 처음 한 번만 받아요)", "good")
+                    end
+                end)
+            end
+        end
     elseif sess.base == "battle" then
         -- 대기 중 스폰
         for i = #sess.pendingSpawns, 1, -1 do
@@ -2524,6 +2562,10 @@ function ModeService.enter(player, opts)
 
     local mapId = type(opts.mapId) == "string" and Modes.mapById(opts.mapId).id or "neon"
     if not Modes.MAP_BY_ID[mapId] then mapId = "neon" end
+    if playDef.base == "tutorial" then
+        mapId = "tutorial"
+        opts.diff = "easy"
+    end
     local diff = type(opts.diff) == "string" and opts.diff or "normal"
     if not Modes.DIFFS[diff] then diff = "normal" end
     local duelOpt = type(opts.duelOpt) == "string" and opts.duelOpt or "1v1"
@@ -2562,6 +2604,18 @@ end
 evEnterMode.OnServerEvent:Connect(function(player, opts)
     if type(opts) ~= "table" then return end
     if opts.action == "finalTap" then return FinalBoss.press(sessions[player]) end
+    if opts.action == "tutorialWave" then
+        local sess = sessions[player]
+        if sess and sess.base == "tutorial" and sess.waveState == "idle" and not sess.prepUntil then
+            sess.waveState, sess.wave = "active", 1
+            for i = 1, GameConfig.TUTORIAL.ENEMIES do
+                sess.pendingSpawns[i] = { t = 0.25 + i * 0.55, type = "scout", at = { x = sess.arena.cx + (i - 2) * 6, z = sess.arena.cz - sess.arena.halfZ + 4 } }
+            end
+            bigMsg(sess, "적 " .. GameConfig.TUTORIAL.ENEMIES .. "마리를 처치하세요!")
+            pushState(sess)
+        end
+        return
+    end
     if opts.action == "skipDrop" then return shortenPrep(player, DROP.COUNT) end
     if opts.action == "dropReady" then return shortenPrep(player, DROP.FLIGHT + DROP.COUNT) end
     ModeService.enter(player, opts)

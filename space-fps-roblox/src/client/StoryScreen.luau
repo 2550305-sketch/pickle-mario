@@ -494,7 +494,70 @@ end
 local book = nil
 local BW, BH = 780, 520
 
+-- 최종 보스를 이긴 뒤의 에필로그 (원본 STORY_EPILOGUE)
+local EPILOGUE = {
+    { k = { ko = "에필로그 · 재의 별" }, t = { ko = "도시의 심장이 멈췄다" },
+        b = { ko = "멸망의 오버로드가 무너지자 거대한 검은 광장에 처음으로 별빛이 내려앉았습니다. 부서진 왕좌 위로 재가 눈처럼 흩날렸고, 방위대의 무전기에는 오랫동안 잡음만 흘렀습니다." } },
+    { k = { ko = "에필로그 · 마지막 신호" }, t = { ko = "“여기는 방위대 — 생존자 확인.”" },
+        b = { ko = "오퍼레이터 하늘의 목소리가 다시 들려왔습니다. 무너진 탑 너머로 아군의 불빛이 하나, 둘. 네 개의 이야기를 건너온 방위대원 곁에 새벽이 밝아오고 있었습니다." } },
+    { k = { ko = "에필로그 · 이야기의 끝" }, t = { ko = "그리고 옛날 책이 덮인다" },
+        b = { ko = "네 개의 캠페인, 125개의 별. 전설의 장비가 모두 빛나고, 오래된 책의 마지막 장이 조용히 접힙니다. — SPACE FPS: 방위대의 이야기, 여기서 끝." } },
+}
+local function drawEpilogue(art, i)
+    local w, h = art.Size.X.Offset, art.Size.Y.Offset
+    local rng = Random.new(90 + i)
+    local SHADE = Color3.fromRGB(44, 32, 40)
+    if i == 1 then -- 부서진 왕좌 위로 내리는 별빛과 재
+        gradient(art, { Color3.fromRGB(16, 14, 30), Color3.fromRGB(62, 48, 66), Color3.fromRGB(170, 140, 128) }, 90)
+        stars(art, w, h * 0.7, 80, 91, 2)
+        for k = -1, 1 do
+            local ray = box(art, w / 2 + k * 92 - 40, -30, 80, h, Color3.fromRGB(255, 240, 205), { rot = k * -9, z = 3 })
+            gradient(ray, { WHITE, WHITE }, 90, { 0.55, 1 })
+        end
+        box(art, w / 2 - 62, h - 150, 124, 160, SHADE, { rot = -4, z = 4 })
+        for _, q in ipairs({ { -62, 190, -4 }, { -22, 168, 3 }, { 18, 205, -3 }, { 52, 128, 24 } }) do box(art, w / 2 + q[1], h - q[2], 18, 120, SHADE:Lerp(BLACK, 0.25), { rot = q[3], z = 4 }) end
+        for k = 0, 14 do box(art, w * k / 14 - 30, h - rng:NextNumber(14, 40), rng:NextNumber(40, 84), 60, SHADE:Lerp(BLACK, 0.4), { rot = rng:NextNumber(-14, 14), z = 5 }) end
+        for _ = 1, 46 do
+            local d = rng:NextNumber(2, 5)
+            local ash = box(art, rng:NextNumber(0, w), rng:NextNumber(-h, h * 0.6), d, d, Color3.fromRGB(236, 226, 214), { circle = true, tr = 0.25, z = 6 })
+            TweenService:Create(ash, TweenInfo.new(rng:NextNumber(7, 14), Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Position = ash.Position + UDim2.fromOffset(rng:NextNumber(-40, 40), h) }):Play()
+        end
+    elseif i == 2 then -- 무너진 탑 너머로 밝아오는 새벽, 하나둘 켜지는 불빛
+        gradient(art, { Color3.fromRGB(58, 66, 120), Color3.fromRGB(236, 150, 128), Color3.fromRGB(255, 226, 164) }, 90)
+        stars(art, w, h * 0.35, 30, 92, 2)
+        for k = 4, 0, -1 do box(art, w / 2 - 70 - k * 34, h * 0.62 - 70 - k * 34, 140 + k * 68, 140 + k * 68, Color3.fromRGB(255, 236, 176), { circle = true, tr = k == 0 and 0 or 0.8, z = 3 }) end
+        local n = 0
+        for k = 0, 17 do
+            local tw, th = rng:NextNumber(26, 58), rng:NextNumber(50, 165)
+            local x = w * k / 17 - tw / 2
+            box(art, x, h - th, tw, th + 30, SHADE:Lerp(Color3.fromRGB(96, 60, 84), rng:NextNumber(0, 0.5)), { rot = rng:NextNumber(-3, 3), z = 4 })
+            if k % 2 == 0 then
+                n += 1
+                local lamp = box(art, x + tw / 2 - 4, h - th * 0.6, 9, 9, Color3.fromRGB(255, 240, 170), { circle = true, tr = 1, z = 6 })
+                stroke(lamp, Color3.fromRGB(255, 210, 120), 4, 0.55)
+                TweenService:Create(lamp, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, false, 0.5 + n * 0.45), { BackgroundTransparency = 0 }):Play()
+            end
+        end
+    else -- 모든 별이 돌아온 우주와 덮이는 책
+        gradient(art, { Color3.fromRGB(24, 20, 54), Color3.fromRGB(98, 74, 128), Color3.fromRGB(246, 204, 150) }, 90)
+        stars(art, w, h, 125, 93, 2)
+        for k = 0, 24 do
+            local a = k / 25 * math.pi * 2 - math.pi / 2
+            local color = hex(StoryData.planet(k).accentCss)
+            orb(art, w / 2 + math.cos(a) * 300, h * 0.46 + math.sin(a) * 104, 26, color, false, 3)
+        end
+        local glow = box(art, w / 2 - 92, h * 0.46 - 92, 184, 184, GOLD, { circle = true, tr = 0.8, z = 3 })
+        TweenService:Create(glow, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.6 }):Play()
+        for _, side in ipairs({ -1, 1 }) do
+            box(art, w / 2 + (side < 0 and -74 or 2), h * 0.46 - 44, 72, 92, Color3.fromRGB(92, 58, 34), { r = 5, rot = side * 5, z = 6 })
+            local leaf = box(art, w / 2 + (side < 0 and -68 or 4), h * 0.46 - 40, 64, 82, PAPER, { r = 3, rot = side * 5, z = 7 })
+            for q = 1, 6 do box(leaf, 8, 8 + q * 10, 46, 2, Color3.fromRGB(120, 96, 64), { tr = 0.5, z = 8 }) end
+        end
+    end
+end
+
 local function drawArt(art, camp, i)
+    if camp.epilogue then return drawEpilogue(art, i) end
     local accent = hex(camp.accent)
     local w, h = art.Size.X.Offset, art.Size.Y.Offset
     gradient(art, { Color3.fromRGB(30, 18, 26), accent:Lerp(Color3.fromRGB(70, 44, 30), 0.55), Color3.fromRGB(226, 190, 140) }, 90)
@@ -549,8 +612,22 @@ local function drawArt(art, camp, i)
 end
 
 local function closeBook()
-    if book then book.root:Destroy() end
+    local b = book
     book = nil
+    if not b then return end
+    b.root:Destroy()
+    if b.onEnd then b.onEnd() end
+end
+
+-- 뒤표지: 마지막 장이 접힌 뒤 책이 덮인다
+local function backCover()
+    local p = box(book.frame, 0, 0, BW, BH, WHITE, { name = "BackCover", clip = true })
+    gradient(p, { Color3.fromRGB(104, 66, 38), Color3.fromRGB(66, 40, 24), Color3.fromRGB(40, 24, 15) }, 60)
+    for _, m in ipairs({ 18, 28 }) do stroke(box(p, m, m, BW - m * 2, BH - m * 2, BLACK, { tr = 1, r = 8, z = 3 }), GOLD, m == 18 and 2.5 or 1, 0.25) end
+    text(p, "SPACE FPS", 0, 178, BW, 52, 42, GOLD, { font = S, x = Enum.TextXAlignment.Center })
+    text(p, "방위대의 이야기", 0, 236, BW, 34, 24, Color3.fromRGB(250, 226, 180), { font = S, x = Enum.TextXAlignment.Center })
+    text(p, "— 끝 —", 0, 296, BW, 28, 18, Color3.fromRGB(222, 188, 140), { font = S, x = Enum.TextXAlignment.Center })
+    return p
 end
 
 local function bookPage(i)
@@ -570,30 +647,55 @@ local function bookPage(i)
     return p
 end
 
-openBook = function(c)
+local function showBook(camp, onEnd)
     closeBook()
-    bookSeen[c] = true
     local r = box(canvas, -1500, -1500, 4000, 4000, WHITE, { z = 30, name = "Book" })
     r.Active = true
     gradient(r, { Color3.fromRGB(24, 18, 13), Color3.fromRGB(46, 36, 26), Color3.fromRGB(14, 10, 7) }, 60)
     local frame = box(r, 1500 + (W - BW) / 2, 1500 + 44, BW, BH, BLACK, { tr = 1, name = "BookFrame", clip = true, z = 3 })
     box(r, 1500 + (W - BW) / 2 - 12, 1500 + 40, BW + 20, BH + 10, Color3.fromRGB(58, 38, 24), { r = 8, z = 2 }) -- 표지
-    book = { root = r, frame = frame, camp = StoryData.campaign(c), index = 1 }
+    book = { root = r, frame = frame, camp = camp, index = 1, onEnd = onEnd }
+    local lastText = camp.epilogue and "책을 덮는다 →" or "이야기 시작 →"
     book.page = bookPage(1)
     local nextBtn
     nextBtn = button(r, "BookNext", "다음 장 →", 1500 + W - 152, 1500 + H - 48, 150, 44, Color3.fromRGB(40, 30, 20), function()
         if not book or book.busy then return end
-        if book.index >= #book.camp.pages then closeBook() return end
+        if book.index >= #book.camp.pages then
+            if not camp.epilogue then closeBook() return end
+            book.busy = true
+            local mine = book
+            nextBtn.Visible = false
+            turnPage(frame, book.page, backCover(), 1, 1.3, PAPER)
+            Sfx.play("slide", 0.8, 1)
+            task.delay(4.4, function() if book == mine then closeBook() end end)
+            return
+        end
         book.busy = true
         book.index += 1
         local old, new = book.page, bookPage(book.index)
         book.page = new
         turnPage(frame, old, new, 1, 0.75, PAPER)
         Sfx.play("slide", 0.7, 1.4)
-        nextBtn.Text = book.index >= #book.camp.pages and "이야기 시작 →" or "다음 장 →"
+        nextBtn.Text = book.index >= #book.camp.pages and lastText or "다음 장 →"
         task.delay(0.8, function() if book then book.busy = false end end)
     end, { z = 8, size = 16, textColor = Color3.fromRGB(255, 233, 194), line = GOLD, lineTr = 0.5 })
     button(r, "BookSkip", "건너뛰기", 1500 + W - 122, 1500, 120, 38, GOLD, closeBook, { z = 8, textColor = Color3.fromRGB(35, 20, 5) })
+end
+
+openBook = function(c)
+    bookSeen[c] = true
+    showBook(StoryData.campaign(c))
+end
+
+-- 엔딩: 이야기 선택 화면 없이 에필로그 책만 연다
+function StoryScreen.openEpilogue(onEnd)
+    fit()
+    local order = gui.DisplayOrder
+    gui.DisplayOrder, gui.Enabled = 79, true -- 하얀 장면(80) 바로 아래에서 준비한다
+    showBook({ epilogue = true, pages = EPILOGUE }, function()
+        gui.DisplayOrder, gui.Enabled = order, isOpen
+        if onEnd then onEnd() end
+    end)
 end
 
 -- ── 바깥에서 쓰는 함수 ──────────────────────────────────────────────────────

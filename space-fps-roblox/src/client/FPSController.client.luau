@@ -758,7 +758,8 @@ local function onRender(dt)
         camState.slideT = math.max(0, camState.slideT - dt * 5.5)
     end
     local slideK = camState.slideT
-    local slideRoll = S_CFG.CAMERA_TILT * slideK * (camState.slideSide or 1) * 2.2
+    local slideRoll = (firstPerson and 1 or 0) * S_CFG.CAMERA_TILT -- 3인칭에서는 화면을 기울이지 않는다
+         * slideK * (camState.slideSide or 1) * 2.2
 
     -- 달리기 판정: 1인칭 · 이동 중 · ADS 아님 · 지면 · 슬라이드 아님 → FOV +3.5 · 총 기울임
     local moving = localHumanoid and math.clamp(localHumanoid.MoveDirection.Magnitude, 0, 1) or 0
@@ -1182,11 +1183,7 @@ local function sendShot(def)
     local zoneId = currentZoneId()
     if isSafeZoneId(zoneId) then
         -- 안전 구역(대기실·커뮤니티): 총을 쏘지 않는다 — 서버 요청·반동·총구 화염·탄피·카메라 반동 모두 없음
-        -- (서버도 거절한다). 토스트는 1.5초에 한 번만
-        if not VM.zoneToastAt or os.clock() - VM.zoneToastAt > 1.5 then
-            VM.zoneToastAt = os.clock()
-            setToast(safeZoneNotice(zoneId), "bad")
-        end
+        -- (서버도 거절한다). 안내 문구도 띄우지 않는다
         return
     end
     local cameraNow = Workspace.CurrentCamera
@@ -1229,11 +1226,6 @@ local function pressFire()
     if inSafeZone() then
         input.fire = false
         VM.burstLeft = 0
-        local zoneId = currentZoneId()
-        if not VM.zoneToastAt or os.clock() - VM.zoneToastAt > 1.5 then
-            VM.zoneToastAt = os.clock()
-            setToast(safeZoneNotice(zoneId), "bad")
-        end
         return
     end
     input.fire = true
@@ -1385,9 +1377,7 @@ end
 remotes[Remotes.FireResult].OnClientEvent:Connect(function(res)
     if type(res) ~= "table" then return end
     if res.ok == false then
-        if res.action == "fire" and res.reason == "zone" then
-            setToast(safeZoneNotice(currentZoneId()), "bad")
-        elseif res.action == "equip" then
+        if res.action == "equip" then
             if res.reason == "admin_only" then
                 setToast("어드민(UserId 등록) 전용 무기입니다", "bad")
             elseif res.reason == "story_locked" then
@@ -2118,6 +2108,9 @@ local function updateModeHud()
         local t = math.floor(st.survT or 0)
         title = string.format("서바이벌 · 위험도 %d · %s", st.risk or 1, diffLabel)
         sub = string.format("%d:%02d   ·   처치 %d   ·   목숨 %d   ·   ◆ %d", math.floor(t / 60), t % 60, st.kills or 0, st.lives or 0, st.gold or 0)
+    elseif base == "tutorial" then
+        title = "튜토리얼 · 훈련장"
+        sub = st.waveState == "idle" and "조작 익히기" or string.format("처치 %d / %d", st.kills or 0, GameConfig.TUTORIAL.ENEMIES)
     elseif base == "bot_duel" then
         local t = math.floor(st.timeLeft or 0)
         title = string.format("AI 대전 · %s · %s", tostring(st.duelOpt or "1v1"), diffLabel)
@@ -2245,6 +2238,10 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
         resultPanel.Visible = true
         rpAgain.Visible = ev.reason ~= "clear" and ev.mode ~= "public_lot" and ev.mode ~= "private_lot" or ev.reason == "clear"
     end
+end)
+
+remotes[Remotes.Ending].OnClientEvent:Connect(function(ev) -- 스토리 모드를 끝냈을 때의 엔딩 장면
+    require(script.Parent:WaitForChild("EndingScene")).handle(ev)
 end)
 
 rpLeave.Activated:Connect(function()

@@ -674,25 +674,26 @@ closePanels = function()
 end
 
 -- ════════════════════════════════════════════════════════════════════════════
---  첫 접속 튜토리얼 — 직접 해 보는 4단계 (화면·판정은 TutorialGuide)
---    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 자동으로 시작한다.
---    · 완료·건너뛰기 모두 Remotes.CompleteTutorial → 서버 1회 한정 tutorialDone = true · +100₵
+--  첫 접속 튜토리얼 — 먼저 묻고, 훈련장에서 직접 해 본다 (화면·판정은 TutorialGuide)
+--    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 묻는 창이 뜬다.
+--    · 완료 보상은 서버(ModeService)가 웨이브를 다 잡은 것을 보고 준다. 건너뛰기는 완료 표시만 한다.
 -- ════════════════════════════════════════════════════════════════════════════
 local tutorialSeenThisSession = false -- 이번 접속에서 이미 시작했는지 (자동 시작 1회)
-local function openTutorial()
+local function openTutorial(ask)
     tutorialSeenThisSession = true
-    TutorialGuide.start(root, touchMode, function(skipped)
-        if not (profile and profile.tutorialDone == true) then -- 다시 보기는 보상 없음
-            remotes[Remotes.CompleteTutorial]:FireServer({ skipped = skipped == true })
+    TutorialGuide[ask and "ask" or "start"](root, touchMode, function(inside)
+        if not (profile and profile.tutorialDone == true) then
+            remotes[Remotes.CompleteTutorial]:FireServer({ skipped = true })
         end
         if profile then profile.tutorialDone = true end
+        if inside then remotes[Remotes.LeaveMode]:FireServer() end
     end)
 end
 
 local function maybeShowTutorial()
     if tutorialSeenThisSession or not profile or profile.tutorialDone == true then return end
     if modeState and modeState.active then return end
-    openTutorial()
+    openTutorial(true)
 end
 refreshCardCounts = function()
     for _, def in ipairs(GAME_CARDS) do
@@ -714,8 +715,73 @@ refreshCardCounts = function()
     end
 end
 
+-- 스토리 카드의 잠금 (Lv.10 미만): 어두운 막 · 사슬 · 자물쇠 · 빨간 글씨
+local storyLock = nil
+local function storyLocked() return profile == nil or (profile.level or 1) < StoryData.UNLOCK_LEVEL end
+local function refreshStoryLock()
+    if storyLock then
+        storyLock.Visible = storyLocked()
+        storyLock.Now.Text = "지금 Lv." .. tostring(profile and profile.level or 1)
+    end
+end
+local function shakeStoryLock()
+    if not gameSelect.Visible then return end
+    gsSub.Text = "⚠ 스토리는 Lv." .. StoryData.UNLOCK_LEVEL .. " 이상부터 열립니다"
+    Sfx.play("dry", 1, 0.6)
+    if not storyLock then return end
+    for i = 1, 6 do
+        task.delay((i - 1) * 0.05, function() storyLock.Lock.Rotation = i == 6 and 0 or (i % 2 == 0 and -12 or 12) end)
+    end
+end
+local function buildStoryLock(card)
+    local function box(parent, name, size, pos, color, z, rot, round)
+        local f = Instance.new("Frame")
+        f.Name, f.Size, f.Position, f.AnchorPoint = name, size, pos, Vector2.new(0.5, 0.5)
+        f.BackgroundColor3, f.BorderSizePixel, f.ZIndex, f.Rotation = color, 0, z, rot or 0
+        f.Parent = parent
+        if round then corner(f, round) end
+        return f
+    end
+    local mid = UDim2.fromScale(0.5, 0.35)
+    storyLock = box(card, "StoryLock", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(8, 4, 10), 48, 0, 12)
+    storyLock.BackgroundTransparency = 0.34
+    local steel, brass, red = Color3.fromRGB(150, 158, 174), Color3.fromRGB(222, 172, 78), Color3.fromRGB(255, 48, 62)
+    for _, side in ipairs({ -1, 1 }) do
+        for i = -7, 7 do
+            local a = math.rad(48 * side)
+            local link = box(storyLock, "Link", i % 2 == 0 and UDim2.fromOffset(24, 12) or UDim2.fromOffset(20, 5), mid + UDim2.fromOffset(math.cos(a) * i * 19, math.sin(a) * i * 19), steel, 49, 48 * side, 6)
+            if i % 2 == 0 then
+                link.BackgroundTransparency = 1
+                addStroke(link, steel, 4, 0)
+            end
+        end
+    end
+    local lock = box(storyLock, "Lock", UDim2.fromOffset(84, 96), mid, red, 50)
+    lock.BackgroundTransparency = 1
+    local arch = box(lock, "Shackle", UDim2.fromOffset(42, 56), UDim2.fromOffset(42, 32), red, 50, 0, 21)
+    arch.BackgroundTransparency = 1
+    addStroke(arch, steel, 8, 0)
+    local body = box(lock, "Body", UDim2.fromOffset(76, 56), UDim2.fromOffset(42, 66), brass, 51, 0, 10)
+    addStroke(body, Color3.fromRGB(74, 48, 18), 2, 0.1)
+    box(body, "Hole", UDim2.fromOffset(15, 15), UDim2.fromOffset(38, 23), red, 52, 0, 8)
+    box(body, "Slot", UDim2.fromOffset(6, 18), UDim2.fromOffset(38, 34), red, 52, 0, 3)
+    makeLabel(storyLock, "Need", "Lv." .. StoryData.UNLOCK_LEVEL .. " 필요", {
+        size = 27, font = Enum.Font.GothamBlack, sz = UDim2.new(1, 0, 0, 34), pos = UDim2.new(0, 0, 0.555, 0), color = red, zindex = 53,
+        xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center, stroke = 0.2,
+    })
+    makeLabel(storyLock, "Now", "", {
+        size = 14, font = Enum.Font.GothamBold, sz = UDim2.new(1, 0, 0, 20), pos = UDim2.new(0, 0, 0.675, 2), color = Color3.fromRGB(255, 160, 166), zindex = 53,
+        xAlign = Enum.TextXAlignment.Center, yAlign = Enum.TextYAlignment.Center,
+    })
+    refreshStoryLock()
+end
+
 local function onModeCardPick(def)
     if def.id == "story" then
+        if storyLocked() then
+            shakeStoryLock()
+            return
+        end
         closePanels()
         openPanel("story")
         return
@@ -902,6 +968,7 @@ local function buildModeCard(def)
         color = Color3.fromRGB(214, 232, 246), zindex = 46, wrap = true, yAlign = Enum.TextYAlignment.Top,
     })
     descLabel.TextXAlignment = Enum.TextXAlignment.Left
+    if def.id == "story" then buildStoryLock(card) end
 
     -- hover / 터치: 살짝 커지고 테두리가 밝게 빛난다 (TweenService)
     local hs = Instance.new("UIScale")
@@ -1092,6 +1159,10 @@ end
 
 -- ── 패널 렌더러 ───────────────────────────────────────────────────────────────
 openPanel = function(id)
+    if id == "story" and storyLocked() then -- 포털 발판 · 메뉴에서도 잠겨 있다 (포털은 다가가면 글씨로 알려 준다)
+        shakeStoryLock()
+        return
+    end
     if id == nil or currentPanel == id then
         closePanels()
         return
@@ -1661,7 +1732,7 @@ local function renderSettings()
 
     -- 첫 접속 튜토리얼 다시 보기 (v7.53)
     local tutRow = row(nil, 46)
-    makeLabel(tutRow, "첫 접속 튜토리얼 (이동 · 슬라이드 · 사격)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
+    makeLabel(tutRow, "튜토리얼 (훈련장 · 조작 6가지 + 적 3마리)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
     local tutReplayBtn = makeButton(tutRow, "튜토리얼 다시 보기", { sz = UDim2.fromOffset(170, 32), pos = UDim2.new(1, -182, 0, 7), color = Color3.fromRGB(24, 86, 110), size = 14, zindex = 14 })
     tutReplayBtn.Activated:Connect(function()
         closePanels()
@@ -2032,6 +2103,7 @@ end
 remotes[Remotes.ProfileSync].OnClientEvent:Connect(function(snap)
     if type(snap) ~= "table" then return end
     profile = snap
+    refreshStoryLock()
     if currentPanel == "shop" or currentPanel == "wardrobe" or currentPanel == "training" or currentPanel == "missions" or currentPanel == "story" or currentPanel == "modes" or currentPanel == "settings" then
         refreshHeader()
         -- 구매·수령 직후 목록을 다시 그린다 (진행 중 입력이 아니므로 안전)

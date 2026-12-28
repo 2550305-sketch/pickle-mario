@@ -528,7 +528,7 @@ evLoadout.OnServerEvent:Connect(function(player, payload)
 end)
 
 -- ── 첫 접속 튜토리얼 완료 (v7.53) ───────────────────────────────────────────
---   완료·건너뛰기 모두 tutorialDone = true 로 저장하되, 보상(+100₵)은 1회만 지급한다.
+--   완료·건너뛰기 모두 tutorialDone = true 로 저장하되, 보상(+150₵)은 끝까지 마쳤을 때 1회만 지급한다 (건너뛰면 없음 · 원본과 같음).
 --   이미 완료한 계정이 다시 부르면(설정 → 튜토리얼 다시 보기 등) 아무 것도 바꾸지 않고 already 만 알려 준다.
 function Economy.completeTutorial(player, skipped)
     local profile = Data.get(player)
@@ -537,7 +537,7 @@ function Economy.completeTutorial(player, skipped)
         return true, nil, { already = true, coin = 0 }
     end
     profile.tutorialDone = true
-    local reward = GameConfig.TUTORIAL.COMPLETE_COIN
+    local reward = skipped and 0 or GameConfig.TUTORIAL.COMPLETE_COIN
     profile.coins += reward
     changed(player)
     return true, nil, { already = false, coin = reward, skipped = skipped == true }
@@ -656,11 +656,11 @@ evSetSettings.OnServerEvent:Connect(function(player, payload)
 end)
 
 evCompleteTutorial.OnServerEvent:Connect(function(player, payload)
-    local skipped = type(payload) == "table" and payload.skipped == true
+    -- 클라이언트는 건너뛰기만 알릴 수 있다. 완료와 보상은 웨이브를 지켜본 ModeService 가 부른다
     handle(player, "completeTutorial", function()
-        local ok, reason, info = Economy.completeTutorial(player, skipped)
+        local ok, reason, info = Economy.completeTutorial(player, true)
         if ok and info and info.already ~= true then
-            toast(player, (skipped and "튜토리얼 건너뜀" or "튜토리얼 완료") .. " · +₵ " .. tostring(info.coin), "good")
+            toast(player, "튜토리얼을 건너뛰었어요 — 설정에서 다시 볼 수 있어요", "info")
         end
         return ok, reason, info
     end)

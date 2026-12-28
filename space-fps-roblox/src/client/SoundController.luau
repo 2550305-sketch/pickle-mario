@@ -41,6 +41,7 @@ local MUSIC = {
     battle = { id = 9040214529, vol = 0.34 },
     story  = { id = 9042593925, vol = 0.36 },
     boss   = { id = 9045942872, vol = 0.42 },
+    ending = { id = 9042192082, vol = 0.6 }, -- Bright New Dawn: 희망이 차오르는 현악 오케스트라
 }
 
 -- weapon id -> effect (anything missing uses "rifle")
@@ -112,7 +113,15 @@ end
 
 -- Music: one looping track at a time with a cross-fade
 local currentTrack, currentSound = nil, nil
+local held = nil
+-- 컷신이 음악을 붙잡는다. 그동안 다른 곡 요청은 무시한다 (nil = 놓아주기)
+function Sfx.hold(track)
+    held = nil
+    if track then Sfx.music(track) end
+    held = track
+end
 function Sfx.music(track)
+    if held then return end
     if track == currentTrack then return end
     currentTrack = track
     local old = currentSound

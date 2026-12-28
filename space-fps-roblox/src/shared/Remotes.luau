@@ -84,6 +84,7 @@ Remotes.ModeCounts = "ModeCounts"
 Remotes.Community = "Community"
 Remotes.CommunityData = "CommunityData"
 Remotes.CompleteTutorial = "CompleteTutorial"
+Remotes.Ending = "Ending" -- 엔딩 장면: 서버 → { kind = begin | messages | result } · 클라 → { action = "cheer", text }
 Remotes.Afk = "Afk" -- { on = boolean } 가만히 있음/다시 움직임 (시간 계산·보상은 서버)
 
 Remotes.List = {
@@ -121,6 +122,7 @@ Remotes.List = {
     Remotes.CommunityData,
     Remotes.CompleteTutorial,
     Remotes.Afk,
+    Remotes.Ending,
 }
 
 -- 서버: ReplicatedStorage.Remotes 폴더와 RemoteEvent 를 만든다 (이미 있으면 그대로 반환)

@@ -477,6 +477,7 @@ local function computePlayerPreset(player)
     if player:GetAttribute(ATTRS.InMode) == true then
         local modeId = player:GetAttribute(ATTRS.ModeId) or ""
         local arenaId = player:GetAttribute(ATTRS.ArenaId) or ""
+        if modeId == "tutorial" then return "training", 2 end
         if modeId == "public_lot" then return "public_lot", 1 end
         if modeId == "private_lot" then return "private_lot", 1 end
         if string.sub(arenaId, 1, 6) == "story_" then
