@@ -821,7 +821,7 @@ def check_client():
     for bad_word in ("비밀번호", "password", "회원가입"):
         check(bad_word not in code_all, "client", f"클라이언트 코드에 '{bad_word}' 없음 (로그인 UI 없음)")
     # TextBox 는 로그인용이 아니라 커뮤니티 게시판 글쓰기(PostInput · AnnounceInput)에만 허용
-    tb_lines = [ln for ln in code_all.splitlines() if "TextBox" in ln and not ("PostInput" in ln or "AnnounceInput" in ln or 'Instance.new("TextBox")' in ln)]
+    tb_lines = [ln for ln in code_all.splitlines() if "TextBox" in ln and not ("PostInput" in ln or "AnnounceInput" in ln or 'Instance.new("TextBox")' in ln or "GetFocusedTextBox" in ln)]
     check(len(tb_lines) == 0, "client", "TextBox 는 커뮤니티 게시판 글쓰기 입력(PostInput · AnnounceInput)에만 사용 (로그인 UI 없음)")
     view_ids = set(re.findall(r'([a-z]+) = "[a-z]+"', cl[cl.index("local VIEW_BY_ID = {"):cl.index("}", cl.index("local VIEW_BY_ID = {"))]))
     wl_src = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
@@ -1070,8 +1070,8 @@ def check_quality_upgrade():
     check(re.search(r"RISE_G = 0\.5, FALL_G = 0\.2, FLIP = 0\.74 \}", cfg) is not None,
           "LobbyFloat", "GameConfig.LOBBY_FLOAT 점프 확장 (RISE_G 0.5 · FALL_G 0.2 · FLIP 0.74초)")
     for pat, label in [
-        (r"GameConfig\.isSafeZone\(plr:GetAttribute\(ATTRS\.Zone\)\) and plr:GetAttribute\(ATTRS\.InMode\) ~= true\s*\n\s*and humanoid\.Health > 0 and not humanoid\.Sit", "floats(): 안전 구역(대기실·커뮤니티) + 경기 중 아님 + 살아 있음 + 앉지 않음 (슬라이드 대시도 이 안에서만)"),
-        (r"if not floats\(me, humanoid\) or humanoid\.FloorMaterial == Enum\.Material\.Air then\s*\n\s*drift = dir", "전투·사격장·공중에서는 관성 없이 원래 조작 그대로"),
+        (r"GameConfig\.isSafeZone\(plr:GetAttribute\(ATTRS\.Zone\)\) and plr:GetAttribute\(ATTRS\.InMode\) ~= true\s*\n\s*and plr:GetAttribute\(ATTRS\.FloatOff\) ~= true\s*\n\s*and humanoid\.Health > 0 and not humanoid\.Sit", "floats(): 안전 구역(대기실·커뮤니티) + 경기 중 아님 + 우주 유영 끔(FloatOff) 아님 + 살아 있음 + 앉지 않음 (슬라이드 대시도 이 안에서만)"),
+        (r"if not floats\(me, humanoid\) or \(humanoid\.FloorMaterial == Enum\.Material\.Air and not swim\.on\) then\s*\n\s*drift = dir", "전투·사격장·공중(단 유영 중 swim.on 은 예외)에서는 관성 없이 원래 조작 그대로"),
         (r"if me:GetAttribute\(ATTRS\.Sliding\) == true then\s*\n\s*if not course then -- 누르던 방향으로, 이동 키가 없으면 보는 쪽으로 \(모든 구역\)", "직진 슬라이드: 시작 방향 고정 (이동 키 없으면 보는 쪽 · 모든 구역)"),
         (r"humanoid:Move\(course\)", "슬라이드 중 humanoid:Move(course) 로 직진"),
         (r"local function moonGravity\(root, humanoid\)[\s\S]{0,800}?local on = humanoid\.FloorMaterial == Enum\.Material\.Air and floats\(me, humanoid\)", "저중력(점프) VectorForce 는 공중 + floats(안전 구역)일 때만 켬"),
@@ -1087,7 +1087,8 @@ def check_quality_upgrade():
         (r"local function release\(st\)[\s\S]{0,60}?st\.w = 0\s*\n\s*st\.flip = nil\s*\n\s*tagHome\(st\)", "release: 구역을 벗어나면 관절·공중제비·이름표 원복"),
         (r"local function wave\(root, size, color\)[\s\S]{0,900}?Debris:AddItem\(p, 0\.7\)", "착지·대시 빛 고리 파트는 Debris 0.7초 뒤 제거 (누수 없음)"),
         (r"Sfx\.playAt\(\"slide\", root\.Position, 0\.8, 1\.5\)", "점프 박차기 소리 playAt (SoundController)"),
-        (r"drift = drift:Lerp\(dir, 1 - math\.exp\(-math\.min\(dt, 0\.1\) \* \(pressing and CFG\.ACCEL or CFG\.BRAKE\)\)\)", "관성: 입력을 ACCEL·BRAKE 로 천천히 올리고 내림"),
+        (r"drift = drift:Lerp\(dir, 1 - math\.exp\(-math\.min\(dt, 0\.1\) \* \(pressing and \(swim\.on and SWIM\.ACCEL or CFG\.ACCEL\) or \(swim\.on and SWIM\.BRAKE or CFG\.BRAKE\)\)\)\)", "관성: 입력을 ACCEL·BRAKE 로 천천히 올리고 내림 (유영 중에는 SWIM.ACCEL·SWIM.BRAKE)"),
+        (r"if not pressing and drift\.Magnitude < 0\.04 then drift = Vector3\.zero end", "관성 잔량 0.04 미만이면 멈춤"),
         (r"humanoid:Move\(drift\)", "기본 조작 뒤에 humanoid:Move(drift)"),
         (r"put\(j\.hipL, X\(p\.hipL\)", "정지 제동 자세 — 고관절 앞으로 (hipL/hipR)"),
         (r"if canBrake and now - st\.brakeAt > 0\.9 then", "제동 감지 (속도가 꺾인 순간 · 0.9초 간격)"),
@@ -1098,7 +1099,8 @@ def check_quality_upgrade():
         check(re.search(pat, lf, flags=re.S) is not None, "LobbyFloat", label)
     check("plr:GetAttribute(ATTRS.Sliding) ~= true" not in lf, "LobbyFloat", "floats() 에서 슬라이드 제외 조건 제거 — 안전 구역 슬라이드는 대시 자세로 이어 간다 (전투에는 floats 자체가 거짓)")
     check(re.search(r"HipHeight|\.C0 =|\.C1 =", lf) is None, "LobbyFloat", "HipHeight · C0/C1 은 건드리지 않음 (Transform 만 덧입힘 → 구역 이탈 시 원복 불필요)")
-    check(len(re.findall(r":Connect\(|BindToRenderStep\(", lf)) == 2, "LobbyFloat", "연결은 모듈당 2개(Stepped·BindToRenderStep)뿐 — 캐릭터별 연결 없음")
+    check(len(re.findall(r":Connect\(|BindToRenderStep\(", lf)) == 4, "LobbyFloat", "연결은 모듈당 4개(Stepped·BindToRenderStep·터치 ▼ 버튼 InputBegan/InputEnded)뿐 — 캐릭터별 연결 없음")
+    check(lf.count("UserInputService.InputEnded:Connect") == 1 and "if inp.UserInputType == Enum.UserInputType.Touch and swim.touchDown then swim.touchDown = false end" in re.sub(r"\s+", " ", lf), "LobbyFloat", "터치 ▼ 버튼: InputEnded 1개로 손을 떼면 touchDown 해제")
     # 해상도/그래픽 품질 설정 제거
     check(re.search(r"profile\.settings\.quality|qBtn|nextQ|quality = nextQ", ui) is None and "settings.quality" not in cfg and "quality = " not in combat,
           "quality", "해상도/그래픽 품질 설정 UI·데이터 제거 (Roblox ESC 메뉴 기본 설정 사용)")
@@ -2468,6 +2470,338 @@ def check_ending_and_locks():
           "기본 보안 불변식 5종(어드민 단일 · 안전 구역 사격 차단 · REVIVE_PVE 차단 · ProcessReceipt 멱등성 · 사운드 id>0) 모두 유지")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 16. 8f56ddb — T22 3D 우주 유영 · T24 문틀 구멍 봉인 · T26 체력바 축소 · T27 강화 카드
+#     · T29 마우스 커서 숨김 · T30(일부) 모드→맵 2단계 · T25(일부) ButtonStyle.rich/action
+#     · 달리기 SprintController · 공터 복귀 발판 버그 수정
+# ────────────────────────────────────────────────────────────────────────────
+def check_polish_8f56ddb():
+    def flat(rel):
+        return _flat(read(os.path.join(ROOT, rel)))
+
+    lb = flat("src/server/LobbyBuilder.luau")
+    mb = flat("src/server/MapBuilder.server.luau")
+    mo = flat("src/server/ModeService.server.luau")
+    cfg = flat("src/shared/GameConfig.luau")
+    remotes = flat("src/shared/Remotes.luau")
+    ui = flat("src/client/UIController.client.luau")
+    fps_raw = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    fps = _flat(fps_raw)
+    lf = flat("src/client/LobbyFloat.client.luau")
+    sp = flat("src/client/SprintController.client.luau") if os.path.isfile(os.path.join(ROOT, "src/client/SprintController.client.luau")) else ""
+    uc = flat("src/client/UpgradeCards.luau") if os.path.isfile(os.path.join(ROOT, "src/client/UpgradeCards.luau")) else ""
+    bs = flat("src/client/ButtonStyle.luau")
+    combat = flat("src/server/CombatService.server.luau")
+    data = flat("src/server/DataService.server.luau")
+    econ = flat("src/server/EconomyService.server.luau")
+    proj = _flat(read(os.path.join(ROOT, "default.project.json")))
+
+    # ── T24: 메인 홀 ↔ 대전 홀 1.1m 공동 봉인 (LobbyBuilder) ──
+    for lit, label in [
+        ('-- 메인 홀 벽과 대전 홀 벽 사이 빈 공간(1.1m)을 채운다: 문간 옆 · 문 위 · 창 둘레 (창으로 보이는 시야는 그대로)', "공동 채움 블록 (문간 옆 · 문 위 · 창 둘레 · 창 시야 유지)"),
+        ('solid("DoorLinkTop", 0, 7.33, -14, 6.5, 3.94, 1.4, JAMB, M.Metal)', "문 위 봉인 DoorLinkTop (x -3.25~3.25 · y 5.36~9.30 · z -14.7~-13.3)"),
+        ('solid("DoorLinkJamb", sx * 3, 2.68, -14, 0.5, 5.36, 1.4, JAMB, M.Metal)', "문간 옆 문설주 DoorLinkJamb (x ±2.75~3.25 · y 0~5.36) — 좌우 대칭"),
+        ('for _, sx in ipairs({ -1, 1 }) do solid("DoorLinkJamb"', "문설주·GapFill 은 좌우 sx = -1 · 1 대칭 루프"),
+        ('solid("GapFill", sx * 3.88, 4.65, -14, 1.27, 9.3, 1.4, WALL, M.Metal)', "창↔문 사이 GapFill (x 3.245~4.515 · y 0~9.3)"),
+        ('solid("GapFill", sx * 8.4, 1.12, -14, 7.77, 2.24, 1.4, WALL, M.Metal)', "창 아래 GapFill (x 4.515~12.285 · y 0~2.24)"),
+        ('solid("GapFill", sx * 8.4, 8.84, -14, 7.77, 0.92, 1.4, WALL, M.Metal)', "창 위 GapFill (y 8.38~9.30)"),
+        ('solid("GapFill", sx * 16.29, 4.7, -14, 8.02, 9.4, 1.4, WALL, M.Metal)', "바깥 모서리 끝막기 GapFill (x 12.28~20.30 · y 0~9.4)"),
+        ('local function solid(name, x, y, z, w, h, d, color, material) return box(name, x, y, z, w, h, d, color, material, { solid = true }) end', "solid() 는 CanCollide=true · CanQuery=true (충돌 차단)"),
+        ('p.CanCollide = o.solid == true p.CanQuery = o.solid == true', "solid 파츠 CanCollide·CanQuery 활성 확인 (part 헬퍼)"),
+        ('box("WindowGlass", cx, (WIN.y0 + WIN.y1) / 2, -13, w, WIN.y1 - WIN.y0, 0.05, hex(0x9fd8ff), M.SmoothPlastic, { tr = 0.95, solid = true, shadow = false })', "창 유리(tr 0.95 · solid) 그대로 — 창으로 대전 홀 보는 시야 유지"),
+        ('for _, y in ipairs({ WIN.y0, WIN.y1 }) do solid("WindowSill", cx, y, -14, w + 0.5, 0.18, 3.1, hex(0x3e4c60), M.Metal)', "창틀 터널(WindowSill) 그대로 — 창 터널 공기는 막지 않음"),
+        ('doorFrame("z", -13, -3, 3, 5.6, VIOLET)', "메인 홀 북쪽 문틀 유지 (문 통과 폭 ±3)"),
+        ('doorFrame("z", z1, -3, 3, 5.6, VIOLET)', "대전 홀 남쪽 문틀 유지"),
+    ]:
+        check(lit in lb, "T24", label)
+    check(lb.count('solid("GapFill"') == 4, "T24", f"T24: GapFill 정의 4줄 × 좌우 2 = 8개 (정의 {lb.count('solid(\"GapFill\"')}줄)")
+
+    # T24 봉인 면적 검증: z=-14 평면의 채움 사각형(코드 값 그대로)으로 공동을 덮었는지 격자 표본 검사
+    rects = []
+    m_top = re.search(r'solid\("DoorLinkTop", 0, ([-\d.]+), -14, ([-\d.]+), ([-\d.]+), ([-\d.]+)', lb)
+    if m_top:
+        cy, w, h, _d = map(float, m_top.groups())
+        rects.append((-w / 2, w / 2, cy - h / 2, cy + h / 2))
+    for kind in ("DoorLinkJamb", "GapFill"):
+        for m in re.finditer(r'solid\("' + kind + r'", sx \* ([-\d.]+), ([-\d.]+), -14, ([-\d.]+), ([-\d.]+),', lb):
+            cx, cy, w, h = map(float, m.groups())
+            for sx in (-1, 1):
+                rects.append((sx * cx - w / 2, sx * cx + w / 2, cy - h / 2, cy + h / 2))
+    check(len(rects) == 11, "T24", f"T24: 봉인 사각형 11개 추출(문 위 1 + 문설주 2 + GapFill 8) — {len(rects)}개")
+
+    def in_existing(ax, y):
+        # 기존 창 틀: WindowSill(y 2.3/8.3 ±0.09 · |x| 4.35~12.45) · WindowSide(|x| 4.51~4.69 · 12.11~12.29 · y 2.3~8.3)
+        if 4.35 <= ax <= 12.45 and (2.21 <= y <= 2.39 or 8.21 <= y <= 8.39):
+            return True
+        if 2.3 <= y <= 8.3 and ((4.51 <= ax <= 4.69) or (12.11 <= ax <= 12.29)):
+            return True
+        return False
+
+    eps = 1e-6
+    holes, overlap, samples = [], 0, 0
+    step = 0.05
+    ny = int(round(9.30 / step))
+    nx = int(round(40.6 / step))
+    for iy in range(ny + 1):
+        y = iy * step
+        for ix in range(nx + 1):
+            x = -20.3 + ix * step
+            samples += 1
+            ax = abs(x)
+            door = ax <= 2.72 + eps and y <= 5.35 + eps
+            window = (4.6 - eps) <= ax <= (12.2 + eps) and (2.3 - eps) <= y <= (8.3 + eps)
+            cov = False
+            for (x0, x1, y0, y1) in rects:
+                if x0 - eps <= x <= x1 + eps and y0 - eps <= y <= y1 + eps:
+                    cov = True
+                    break
+            if not cov and not door and not window and not in_existing(ax, y):
+                holes.append((round(x, 2), round(y, 2)))
+            if cov and (door or window):
+                overlap += 1
+    check(not holes, "T24", f"T24: z=-14 공동 봉인 완전성 — 격자 {step}m 표본 {samples}점, 문 통로(|x|≤2.72 · y≤5.35)와 창(4.6≤|x|≤12.2 · 2.3≤y≤8.3) 밖 빈칸 {len(holes)}개"
+          + (f" (예: {holes[:5]})" if holes else ""))
+    check(overlap == 0, "T24", f"T24: 채움 파츠가 문 통로·창 터널 안을 막지 않음 (겹침 표본 {overlap})")
+
+    # ── T26: 체력바 축소 (MapBuilder · ModeService · FPSController) ──
+    for lit, label in [
+        ('gui.StudsOffset = Vector3.new(0, up, 0) -- WorldSpace 쪽은 눕힌 원기둥의 축을 따라가 옆으로 밀린다 gui.MaxDistance = 90 gui.AlwaysOnTop = false', "hpLabel — StudsOffset(화면 기준 위) + MaxDistance 90 + AlwaysOnTop false"),
+        ('local back = Instance.new("Frame") -- 얇은 체력 막대 + 그 위의 작은 글씨 back.Name = "Back"', "hpLabel — 얇은 체력 막대(Back) + 그 위 글씨 구조"),
+        ('back.Size = UDim2.fromScale(1, 0.3) back.Position = UDim2.fromScale(0, 0.7)', "hpLabel — 막대 높이 30% (아래 30%)"),
+        ('lbl.TextStrokeTransparency = 0.4 lbl.Size = UDim2.fromScale(1, 0.64)', "hpLabel — 글씨 64% (외곽선 포함 · 두 줄/한 줄 겹침 없게)"),
+        ('hpLabel(torso, params.label or "", UDim2.fromScale(2.4, 0.62), 1.2 * scale * S)', "개인 공터 더미 — 픽셀 210×64 → 월드 2.4×0.62 studs · 머리 위 1.2×scale×3 studs"),
+        ('boss and UDim2.fromScale(4.4, 1) or UDim2.fromScale(2.4, 0.62), (stats.headHeight - rec.bodyCY + (boss and 1.3 or 0.55)) * S)', "사격장 더미 — 일반 2.4×0.62 · 보스 4.4×1 studs (구 3.6×1.15 · 7×2.2)"),
+    ]:
+        check(lit in mb, "T26", label)
+    check("fromOffset(210, 64)" not in mb, "T26", "개인 공터 더미 픽셀 고정 표지(210×64) 제거")
+    check("gui.MaxDistance = 220" not in mb and "gui.StudsOffsetWorldSpace = Vector3.new(0, up, 0)" not in mb, "T26", "옛 hpLabel MaxDistance 220 · StudsOffsetWorldSpace 없음")
+    for lit, label in [
+        ('gui.Size = UDim2.fromScale(rec.boss and 4.5 or 2, rec.boss and 0.34 or 0.2)', "모드 적·보스 HpBar — 일반 2×0.2 · 보스 4.5×0.34 studs (구 3.4×0.34 · 9×0.7)"),
+        ('gui.StudsOffsetWorldSpace = Vector3.new(0, rec.headR * rec.scale * S + 0.8, 0)', "HpBar 머리 위 0.8 studs (구 1.1)"),
+        ('gui.MaxDistance = rec.boss and 130 or 90', "HpBar MaxDistance — 보스 130 · 일반 90 (구 160)"),
+        ('local round = Instance.new("UICorner") round.CornerRadius = UDim.new(0.5, 0) round.Parent = bg', "HpBar 둥근 모서리(알약형)"),
+    ]:
+        check(lit in mo, "T26", label)
+    check("rec.boss and 9 or 3.4" not in mo and "gui.MaxDistance = 160" not in mo, "T26", "옛 HpBar 크기(9/3.4) · MaxDistance 160 없음")
+    check('gui.Back.Fill.Size = UDim2.fromScale(alive and math.clamp(hp / maxHp, 0, 1) or 0, 1)' in fps, "T26", "FPSController refreshDummyLabels — 체력 막대 Fill 갱신")
+    check('lbl.Text = prefix .. "  " .. tostring(hp) .. " / " .. tostring(maxHp)' in fps_raw and 'lbl.Text = prefix .. "  DOWN"' in fps_raw,
+          "T26", "더미 표지 한 줄(두 줄 → 한 줄) · DOWN 표시")
+
+    # ── T27: 강화 카드 (UpgradeCards · UIController · ButtonStyle · CombatService) ──
+    check(os.path.isfile(os.path.join(ROOT, "src/client/UpgradeCards.luau")), "T27", "새 모듈 존재: src/client/UpgradeCards.luau")
+    for lit, label in [
+        ('id = "gun", key = "3", title = "총 업그레이드", icon = "gunup"', "총 업그레이드 카드 — 키 [3] · gunup 아이콘"),
+        ('id = "hp", key = "4", title = "체력 업그레이드", icon = "heart"', "체력 업그레이드 카드 — 키 [4] · heart 아이콘"),
+        ('string.format("피해 +%d%%", math.floor(lv * UP.GUN_DMG_PER_LV * 100 + 0.5))', "효과 문구 — 피해 +N% (UP.GUN_DMG_PER_LV 0.18)"),
+        ('return "최대 HP +" .. UP.HP_ADD', "효과 문구 — 최대 HP +30 (UP.HP_ADD)"),
+        ('local W, H = 212, 78', "카드 212×78 px × 2장"),
+        ('local frame = make("Frame", { Name = "UpgradeBar", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(W, H * 2 + 10), Visible = false, ZIndex = 8 }, parent)', "UpgradeBar — 화면 왼쪽 중앙 (AnchorPoint 0,0.5 · x 14 · y 50%)"),
+        ('local edge = ButtonStyle.glass(b, info.color, UDim.new(0, 15))', "카드 = ButtonStyle.glass (유리 + 발광 테두리)"),
+        ('local stripe = make("Frame", { Name = "Stripe", Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = info.color, BorderSizePixel = 0, ZIndex = 10 }, b)', "왼쪽 4px 강조 띠 (원본 .upBtn 색 띠)"),
+        ('local tile = make("Frame", { Name = "Tile", Position = UDim2.fromOffset(13, 12), Size = UDim2.fromOffset(54, 54)', "54×54 아이콘 타일"),
+        ('local icon = ButtonStyle.icon(tile, info.icon, 38, info.ink, 11)', "ButtonStyle 도형 아이콘 38px (gunup · heart)"),
+        ('if not touch then local key = label("Key", W - 32, 9, 20, 18, 12, Enum.Font.GothamBlack, Color3.fromRGB(11, 26, 36), Enum.TextXAlignment.Center)', "PC 단축키 배지 [3]/[4] (터치에서는 숨김)"),
+        ('function self.press() if can then onBuy(info.id) return end costText.TextColor3 = Color3.new(1, 1, 1) play(costText, 0.35, { TextColor3 = LACK })', "구매 가능 = onBuy, 부족 = 비용 빨갛게 + 도리질"),
+        ('function self.update(cost, gold, lv) lvText.Text = "Lv." .. lv fxText.Text = info.fx(lv) costText.Text = "◆ " .. cost', "update — Lv · 효과 · ◆ 비용 갱신"),
+        ('if level and lv > level then flash.BackgroundTransparency = 0.35 play(flash, 0.5, { BackgroundTransparency = 1 }) pop.Scale = 1.5 play(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end', "레벨이 오르면 플래시 + 아이콘 팝"),
+        ('local now = gold >= cost if now == can then return end can = now edge.Color = now and MINT or info.color costText.TextColor3 = now and AMBER or LACK play(dim, 0.2, { BackgroundTransparency = now and 1 or 0.55 })', "살 수 있으면 민트 테두리, 모자라면 어둡게 (상태 바뀔 때만 갱신)"),
+        ('return { frame = frame, press = function(id) (id == "gun" and gun or hp).press() end, update = function(cost, gold, gunLv, hpLv) gun.update(cost, gold, gunLv) hp.update(cost, gold, hpLv) end, } end', "UpgradeCards.new 반환 — frame · press(id) · update(cost, gold, gunLv, hpLv)"),
+    ]:
+        check(lit in uc, "T27", label)
+    check("math.huge" not in uc and "Instance.new" in uc and uc.count("Instance.new(\"Frame\")") <= 8, "T27", "UpgradeCards — 카드 생성 시에만 인스턴스 생성 (매 프레임 생성 없음) · math.huge 없음")
+    for lit, label in [
+        ('local UpgradeCards = require(script.Parent:WaitForChild("UpgradeCards"))', "UIController 가 UpgradeCards 모듈 require"),
+        ('local upgrades = UpgradeCards.new(touchMode and gui or root, touchMode, function(id) remotes[Remotes.BuyUpgrade]:FireServer(id) end)', "upgrades = UpgradeCards.new(터치는 gui · PC는 root, onBuy → BuyUpgrade)"),
+        ('local upgradeBar = upgrades.frame', "upgradeBar = upgrades.frame"),
+        ('barScale.Scale = small and 0.6 or 0.85 upgradeBar.Position = UDim2.fromOffset(12, small and 92 or 120)', "터치 배치 — 왼쪽 위(12, 92/120) · 축소 0.6/0.85 (엄지스틱·버튼 부채꼴 피함)"),
+        ('upgrades.update(cost, modeState.gold or 0, player:GetAttribute(ATTRS.GunLv) or 0, player:GetAttribute(ATTRS.HpLv) or 0)', "refreshUpgradeBar — ◆ gold · GunLv · HpLv 속성으로 카드 갱신"),
+        ('for _, name in ipairs({ ATTRS.GunLv, ATTRS.HpLv }) do player:GetAttributeChangedSignal(name):Connect(refreshUpgradeBar) end', "GunLv·HpLv 속성 변경 → refreshUpgradeBar"),
+        ('elseif inp.KeyCode == Enum.KeyCode.Three and upgradeBar.Visible then -- 1인칭에서는 마우스로 누를 수 없어 숫자 키로 산다 upgrades.press("gun") elseif inp.KeyCode == Enum.KeyCode.Four and upgradeBar.Visible then upgrades.press("hp")', "키 [3] → gun · [4] → hp (upgrades.press)"),
+    ]:
+        check(lit in ui, "T27", label)
+    check("gunBtn" not in ui and "hpBtn" not in ui and "upgradeBar.Position = UDim2.new(0.5, 0, 1, -112)" not in ui, "T27", "옛 아래 가운데 upgradeBar(340×44 · gunBtn/hpBtn) 제거")
+    for lit, label in [
+        ("gunup = function(p) -- 탄환 + 위로 오르는 꺾쇠", "ButtonStyle 아이콘 gunup (탄환 + 위로 꺾쇠)"),
+        ("heart = function(p) -- 하트 + 십자", "ButtonStyle 아이콘 heart (하트 + 십자)"),
+    ]:
+        check(lit in bs, "T27", label)
+    for lit, label in [
+        ('GunLv = "GunLv", -- 이번 판의 총 강화 단계 HpLv = "HpLv", -- 이번 판의 체력 강화 단계', "GameConfig.ATTRS — GunLv · HpLv"),
+        ('st.gunLv = math.max(0, math.floor(lv or 0)) player:SetAttribute(ATTRS.GunLv, st.gunLv)', "CombatService.setGunLv → ATTRS.GunLv 공개"),
+        ('player:SetAttribute(ATTRS.GunLv, 0) player:SetAttribute(ATTRS.HpLv, 0)', "CombatService.resetRun → GunLv·HpLv 0"),
+    ]:
+        check(lit in (cfg + combat), "T27", label)
+    check('player:SetAttribute(ATTRS.HpLv, st.hpLv)' in combat, "T27", "CombatService.setHpLv → ATTRS.HpLv 공개")
+
+    # ── T29: 마우스 커서 숨김 (FPSController) ──
+    check('UserInputService.MouseIconEnabled = open or touchMode or not camState.viewLocked' in fps, "T29", "MouseIconEnabled = open(창 열림·터치·3인칭) or touchMode or not viewLocked")
+    check(fps.count("MouseIconEnabled") == 1, "T29", f"T29: MouseIconEnabled 대입은 한 곳뿐 ({fps.count('MouseIconEnabled')}회)")
+    for lit, label in [
+        ('-- 1인칭으로 플레이하는 동안에는 커서를 숨긴다. 누를 것이 떠 있거나 글을 쓰는 중이면 바로 돌아온다', "1인칭 플레이 중 커서 숨김 주석/규칙"),
+        ('if not open and not touchMode then local story, drop = player.PlayerGui:FindFirstChild("SpaceFPS_Story"), player.PlayerGui:FindFirstChild("SpaceFPS_Drop")', "창이 닫혀 있고 PC 일 때 추가 확인 (스토리 · 드롭인트로)"),
+        ('open = (story and story.Enabled) or (drop and drop.Enabled and drop.SkipDrop.Visible) or player.PlayerGui:FindFirstChild("SpaceFPS_Ending") ~= nil or UserInputService:GetFocusedTextBox() ~= nil or GuiService.MenuIsOpen', "스토리·드롭 건너뛰기·엔딩·글쓰기(TextBox 포커스)·Roblox 메뉴(ESC) 열림 → 커서 표시"),
+        ('local GuiService = game:GetService("GuiService")', "GuiService.MenuIsOpen 사용"),
+        ('local windows = { drawer, revivePanel, resultPanel, root:WaitForChild("Panel"), ui:WaitForChild("GameSelect") }', "커서를 풀어 주는 창 목록 = 무기 서랍 · 부활 · 결과 · 패널 · 게임 선택"),
+        ('free.Visible = open -- 1인칭으로 플레이하는 동안에는 커서를 숨긴다.', "기존 MouseFree(Modal) 와 같은 Heartbeat 에서 open 판정 공유"),
+        ('if inSafeZone() or camState.third then player.CameraMaxZoomDistance = C.MAX_ZOOM if camState.viewLocked then camState.viewLocked = false', "안전 구역·3인칭은 viewLocked=false → 커서 표시 복귀 경로 유지"),
+        ('else camState.viewLocked = true player.CameraMinZoomDistance = C.MIN_ZOOM player.CameraMaxZoomDistance = C.MIN_ZOOM end', "전투 1인칭 고정 시 viewLocked=true → 커서 숨김"),
+    ]:
+        check(lit in fps, "T29", label)
+
+    # ── T22: 3D 우주 유영 + lobbyFloat 토글 ──
+    check('GameConfig.LOBBY_SWIM = { VSPEED = 13, VACCEL = 30, SINK = 1.2, HOLD = 0.26, CEIL_MARGIN = 5, ACCEL = 2.6, BRAKE = 1.5 }' in cfg,
+          "T22", "GameConfig.LOBBY_SWIM (VSPEED 13 · VACCEL 30 · SINK 1.2 · HOLD 0.26 · CEIL_MARGIN 5 · ACCEL 2.6 · BRAKE 1.5)")
+    check('FloatOff = "FloatOff", -- 설정에서 우주 유영을 끈 사람' in cfg, "T22", "GameConfig.ATTRS.FloatOff 정의")
+    for lit, label in [
+        ('local SWIM = GameConfig.LOBBY_SWIM', "LobbyFloat — SWIM = GameConfig.LOBBY_SWIM"),
+        ('local swim = { on = false, v = 0, held = 0, touchDown = false }', "swim 상태 (on · v · held · touchDown)"),
+        ('local function roofAt(x, z) local zone = GameConfig.ZONES[me:GetAttribute(ATTRS.Zone)] if not zone then return 0 end local h = zone.h for _, r in pairs(zone.rooms or {}) do if x >= r.x0 and x <= r.x1 and z >= r.z0 and z <= r.z1 and not (x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1) then h = r.h end end return h * GameConfig.STUD_PER_METER - SWIM.CEIL_MARGIN end',
+         "T22: roofAt — 방마다 다른 천장 높이(rooms 포함) × 3 − CEIL_MARGIN 5 studs"),
+        ('local function stopSwim() swim.on, swim.held, swim.v = false, 0, 0 if swim.lin then swim.lin:Destroy() end swim.lin = nil end', "stopSwim — 상태 초기화 + LinearVelocity Destroy"),
+        ('local function swimStep(dt, root, humanoid, dashing) if not floats(me, humanoid) then if swim.on or swim.lin then stopSwim() end return end', "floats() 가 거짓인 프레임에 즉시 stopSwim (전투·사격장·유영 끔 복구)"),
+        ('local air = humanoid.FloorMaterial == Enum.Material.Air local up = humanoid.Jump -- 키보드 Space · 터치 점프 버튼 · 패드가 모두 여기로 온다', "상승 입력 = humanoid.Jump (Space · 터치 점프 버튼 · 패드)"),
+        ('local down = swim.touchDown or (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and not UserInputService:GetFocusedTextBox())', "하강 입력 = LeftShift (글쓰기 중엔 무시) 또는 터치 ▼"),
+        ('swim.held = up and swim.held + dt or 0 if not swim.on then if not (air and (swim.held > SWIM.HOLD or (down and root.Position.Y > 11))) then return end swim.on, swim.v = true, root.AssemblyLinearVelocity.Y elseif not air and not up then stopSwim() return end',
+         "T22: 점프 길게(HOLD 0.26초) 공중에서 시작 · 바닥에 닿고 안 누르면 종료"),
+        ('local lin = Instance.new("LinearVelocity") lin.Name, lin.Attachment0, lin.RelativeTo = "FloatSwim", at, Enum.ActuatorRelativeTo.World lin.VelocityConstraintMode, lin.LineDirection = Enum.VelocityConstraintMode.Line, Vector3.yAxis lin.Parent = root swim.lin = lin end',
+         "T22: LinearVelocity — RelativeTo World · VelocityConstraintMode Line · LineDirection yAxis · RootAttachment"),
+        ('local want = dashing and 0 or up and SWIM.VSPEED or down and -SWIM.VSPEED or -SWIM.SINK want = math.min(want, (roofAt(root.Position.X / GameConfig.STUD_PER_METER, root.Position.Z / GameConfig.STUD_PER_METER) - root.Position.Y) * 5) -- 천장 앞에서 부드럽게 멈춘다 swim.v += clamp(want - swim.v, -SWIM.VACCEL * dt, SWIM.VACCEL * dt) swim.lin.MaxForce = root.AssemblyMass * (Workspace.Gravity + 160) swim.lin.LineVelocity = swim.v',
+         "T22: 세로 속도 — 상승 VSPEED · 하강 -VSPEED · 손 떼면 -SINK · 천장 앞 5배 감속 · MaxForce 질량×(중력+160) 유한"),
+        ('if swim.on and lifter then lifter.Force = Vector3.zero end if swim.button then swim.button.Visible = swim.on if not swim.on then swim.touchDown = false end end', "유영 중 저중력 VectorForce 0 · ▼ 버튼은 swim.on 일 때만 표시"),
+    ]:
+        check(lit in lf, "T22", label)
+    for bad, label in [
+        ("BodyVelocity", "BodyVelocity 미사용"),
+        ("PlatformStand", "PlatformStand 미사용 (공중 고정 위험 회피)"),
+        ("HumanoidStateType.Physics", "Humanoid ChangeState(Physics) 미사용"),
+        ("math.huge", "MaxForce·속도에 무한대 없음"),
+    ]:
+        check(bad not in lf, "T22", label)
+    # 터치 ▼ 버튼
+    for lit, label in [
+        ('if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then -- 터치: 점프 버튼 위쪽의 ▼ (떠 있을 때만)', "터치 ▼ 버튼은 터치 기기에서만 생성"),
+        ('b.Name, b.Text, b.AnchorPoint, b.Position, b.Size = "Down", "", Vector2.new(1, 0.5), UDim2.new(1, -16, 0.5, 0), UDim2.fromOffset(58, 58)', "▼ 버튼 — 오른쪽 가장자리 16px · 세로 50% · 58×58"),
+        ('ButtonStyle.icon(b, "down", 30, Color3.fromRGB(235, 248, 255), b.ZIndex + 1).Position = UDim2.fromScale(0.5, 0.5)', "▼ 버튼 아이콘 = ButtonStyle down"),
+        ('b.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.Touch then swim.touchDown = true end end)', "▼ 버튼 Touch 누르는 동안 touchDown = true"),
+    ]:
+        check(lit in lf, "T22", label)
+    # 서버 방어 · 발판 Y 판정 (MapBuilder)
+    for lit, label in [
+        ('local safe = ZONES[player:GetAttribute(ATTRS.Zone)] if safe and GameConfig.isSafeZone(safe.id) and pos.Y > 13 * S then -- 천장(최고 10m) 밖으로 나가면 방으로 되돌린다 character:PivotTo(CFrame.new(pos.X, 1.6 * S, pos.Z)) root.AssemblyLinearVelocity = Vector3.zero end',
+         "T22: 서버 방어 — 안전 구역 루트가 13m(39 studs) 위로 나가면 바닥으로 되돌림 + 속도 0"),
+        ('if dist <= cfg.r * S and math.abs(pos.Y) <= 2.7 * S then -- 위로 날아 지나갈 때는 밟은 것이 아니다', "발판 판정 Y 상한 6m(18 studs) → 2.7m(8.1 studs) — 떠서 지나갈 때 발판이 열리지 않음"),
+    ]:
+        check(lit in mb, "T22", label)
+    # 설정 저장/복원/즉시 반영 — DataService · EconomyService · UIController
+    for lit, label in [
+        ('shake = 1, lobbyFloat = true, sprintLock = false,', "DataService 기본값 lobbyFloat = true · sprintLock = false"),
+        ('settings.lobbyFloat = settings.lobbyFloat ~= false settings.sprintLock = settings.sprintLock == true', "normalize — lobbyFloat(기본 켬) · sprintLock 불리언 정규화"),
+        ('player:SetAttribute(ATTRS.FloatOff, profile.settings.lobbyFloat == false) player:SetAttribute(ATTRS.SprintLock, profile.settings.sprintLock == true)', "Data.sync — FloatOff · SprintLock 속성으로 클라·서버에 반영"),
+        ('if type(payload.lobbyFloat) == "boolean" then s.lobbyFloat = payload.lobbyFloat end if type(payload.sprintLock) == "boolean" then s.sprintLock = payload.sprintLock end', "Economy.setSettings — lobbyFloat · sprintLock 불리언만 허용"),
+    ]:
+        check(lit in data + econ, "T22", label)
+    for lit, label in [
+        ('local function toggle(label, note, key) local value = profile and profile.settings and profile.settings[key] local on = value == true or (value == nil and key == "lobbyFloat")', "설정 toggle — lobbyFloat 기본 켬(값 nil 이면 true)"),
+        ('makeButton(r, on and "켬" or "끔", { name = "Toggle_" .. key,', "설정 스위치 켬/끔 버튼"),
+        ('if profile and profile.settings then profile.settings[key] = not on end remotes[Remotes.SetSettings]:FireServer({ [key] = not on }) renderPanel()', "토글 즉시 로컬 반영 + SetSettings 저장 + 다시 그림"),
+        ('toggle("우주 유영 모드", "대기실에서 떠다니기 · 점프 길게 = 떠오르기 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")', "설정 행 '우주 유영 모드' (lobbyFloat)"),
+        ('toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")', "설정 행 '달리기 고정' (sprintLock)"),
+    ]:
+        check(lit in ui, "T22", label)
+
+    # ── 달리기 Sprint (SprintController · CombatService · FPSController · Remotes · ButtonStyle) ──
+    check(os.path.isfile(os.path.join(ROOT, "src/client/SprintController.client.luau")), "Sprint", "새 모듈 존재: src/client/SprintController.client.luau")
+    for lit, label in [
+        ('SPRINT_MULT = 1.35, -- 달리기 = 걷기 × 1.35 (index.html:26249)', "GameConfig.PLAYER.SPRINT_MULT = 1.35 (원본 index.html:26249)"),
+        ('Sprinting = "Sprinting", -- 지금 달리는 속도인지 (서버 권한)', "GameConfig.ATTRS.Sprinting (서버 권한)"),
+        ('SprintLock = "SprintLock", -- 달리기 고정을 켠 사람 (설정에 저장)', "GameConfig.ATTRS.SprintLock (설정 저장)"),
+        ('Remotes.Sprint = "Sprint"', "Remotes.Sprint 정의"),
+    ]:
+        check(lit in cfg + remotes, "Sprint", label)
+    check("Remotes.Sprint," in remotes, "Sprint", "Remotes.List 에 Sprint 등록")
+    for lit, label in [
+        ('local evSprint = remoteFolder:WaitForChild(Remotes.Sprint)', "CombatService evSprint 연결"),
+        ('evSprint.OnServerEvent:Connect(function(player, held) local st = states[player] if not st or type(held) ~= "boolean" or st.sprintHeld == held then return end st.sprintHeld = held applySpeed(player) end)',
+         "Sprint: Sprint 리모트 — boolean 만 받고 서버가 속도 적용 (배율은 클라가 못 정함)"),
+        ('local sprint = st.sprintHeld == true or player:GetAttribute(ATTRS.SprintLock) == true if sprint and not st.slideActive then speed *= PLAYER_CFG.SPRINT_MULT end player:SetAttribute(ATTRS.Sprinting, sprint)',
+         "Sprint: applySpeed — sprintHeld 또는 SprintLock · 슬라이드 중 배율 제외 · ×1.35 서버 계산 · Sprinting 속성"),
+        ('player:GetAttributeChangedSignal(ATTRS.SprintLock):Connect(function() if states[player] then applySpeed(player) end end)', "SprintLock 속성 변경 즉시 applySpeed (톡 토글·설정 토글)"),
+        ('local sprinting = player:GetAttribute(ATTRS.Sprinting) == true and moving > 0.4 and not wantAds and firstPerson and grounded and not sliding', "FPSController FOV·기울임은 서버 Sprinting 속성일 때만"),
+        ('local maxSpd = GameConfig.PLAYER.WALK_SPEED * S * GameConfig.SLIDE.AIR_MAX_FACTOR * (player:GetAttribute(ATTRS.Sprinting) == true and GameConfig.PLAYER.SPRINT_MULT or 1)', "공중 방향 제어 상한도 Sprinting ×1.35"),
+        ('local TAP = 0.25 -- 이보다 짧게 누르면 고정 켬/끔', "TAP 0.25초 — 짧게 톡 누르면 달리기 고정 켬/끔"),
+        ('if processed or inp.KeyCode ~= Enum.KeyCode.LeftShift or pressedAt or floating() then return end pressedAt = os.clock() remotes[Remotes.Sprint]:FireServer(true)', "LeftShift 누름 → Sprint(true) · 유영 중(floating)엔 하강에 양보"),
+        ('local function release(tap) if not pressedAt then return end remotes[Remotes.Sprint]:FireServer(false) if tap and os.clock() - pressedAt < TAP then toggleLock() end pressedAt = nil end', "Shift 뗌 → Sprint(false) · 짧은 탭이면 toggleLock"),
+        ('UserInputService.WindowFocusReleased:Connect(function() release(false) end) -- 창을 바꾸면 눌린 채로 남지 않게', "창 포커스 잃으면 Sprint(false) (눌린 채 남지 않게)"),
+        ('remotes[Remotes.SetSettings]:FireServer({ sprintLock = player:GetAttribute(ATTRS.SprintLock) ~= true })', "toggleLock → SetSettings.sprintLock (서버 저장)"),
+        ('return humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air and player:GetAttribute(ATTRS.InMode) ~= true and GameConfig.isSafeZone(player:GetAttribute(ATTRS.Zone))', "floating() — 안전 구역 + 경기 아님 + 공중이면 Shift 는 하강(LobbyFloat)"),
+        ('edge = ButtonStyle.glass(button, GREEN, UDim.new(1, 0)) ButtonStyle.face(button, "run", "달리기", 24, 10) button.Activated:Connect(toggleLock)', "터치 [달리기] 버튼 = ButtonStyle.face(run · 달리기) · 누를 때마다 고정 켬/끔"),
+        ('button.Size = small and UDim2.fromOffset(52, 52) or UDim2.fromOffset(72, 72) button.Position = small and UDim2.new(1, -186, 1, -162) or UDim2.new(1, -300, 1, -266)', "터치 [달리기] 위치 — 오른쪽 전투 버튼 부채꼴 바깥쪽 (small 52 · large 72)"),
+        ('button.Caption.Text = locked and "고정 중" or "달리기"', "고정 상태 캡션 — 고정 중 / 달리기"),
+        ('chip.Name, chip.Text, chip.Font, chip.TextSize = "LockChip", "달리기 고정", Enum.Font.GothamBold, 13', "PC 고정 표시 칩 '달리기 고정'"),
+    ]:
+        check(lit in (combat + fps + sp), "Sprint", label)
+    check('chip.Visible = locked and not touchMode' in sp and 'chip.Visible = locked and not touchMode if button then' in sp, "Sprint", "고정 칩은 PC + 고정 중일 때만")
+    check('run = function(p) -- 달리는 사람' in bs and 'down = function(p)' in bs, "Sprint", "ButtonStyle 아이콘 run · down 추가")
+    check('"$properties": { "EnableMouseLockOption": false }' in proj, "Sprint", "StarterPlayer.EnableMouseLockOption = false (Roblox 기본 Shift 시점 고정 끔)")
+
+    # ── T30(일부): 모드 → 맵·난이도 2단계 + 뒤로 버튼 ──
+    for lit, label in [
+        ('-- 맵과 난이도를 고르는 모드 (나머지는 카드를 누르면 바로 출발) local MAP_MODES = { battle = true, survival_multi = true, survival_solo = true, bot_duel = true, range = true }', "MAP_MODES — 배틀·서바이벌(다인)·솔로 서바이벌·AI 대전·사격장만 2단계"),
+        ('local showMapStep -- forward local function onModeCardPick(def, ready)', "onModeCardPick(def, ready) — 2단계 준비 인자"),
+        ('if MAP_MODES[def.id] and not ready then showMapStep(def) return end', "1단계에서 모드 카드를 누르면 맵 선택 화면으로 (ready=false)"),
+        ('local modesPage, mapPage = page("ModesPage"), page("MapPage") mapPage.Visible = false', "1단계 ModesPage · 2단계 MapPage 분리 (처음엔 MapPage 숨김)"),
+        ('local cw, ch, gap = 270, 267, 13 for i, def in ipairs(GAME_CARDS) do local card = buildModeCard(def)', "모드 카드 4열 × 2행 270×267 · 전부 ModesPage 에"),
+        ('local back = makeButton(mapPage, "← 모드 다시 고르기", { name = "Back", sz = UDim2.fromOffset(260, 52), pos = UDim2.fromOffset(0, 452), size = 18, radius = 14, zindex = 45 }) back.Activated:Connect(function() showMapStep(nil) end)', "2단계 '← 모드 다시 고르기' 뒤로 버튼 → showMapStep(nil)"),
+        ('local go = makeButton(mapPage, "출발 ▶", { name = "Go", sz = UDim2.fromOffset(RW, 76), pos = UDim2.fromOffset(RX, 428), size = 30, font = Enum.Font.GothamBlack, radius = 18, color = Color3.fromRGB(26, 128, 224), zindex = 45 })', "2단계 '출발 ▶' 버튼 (526×76)"),
+        ('local picked = nil go.Activated:Connect(function() if picked then onModeCardPick(picked, true) end end)', "출발 → 고른 모드로 onModeCardPick(picked, true)"),
+        ('showMapStep = function(def) picked = def modesPage.Visible, mapPage.Visible = def == nil, def ~= nil gsTitle.Text = def and (def.title .. " · 맵 선택") or "게임 선택"', "showMapStep — 페이지 전환 · 제목 'N · 맵 선택'"),
+        ('duelBox.Visible = def ~= nil and def.id == "bot_duel"', "AI 대전일 때만 '대전 인원' 선택 표시"),
+        ('local duelBox = page("DuelOptions") duelBox.Parent = mapPage', "DuelOptions 페이지 (mapPage 자식)"),
+        ('for i, id in ipairs({ "1v1", "2v2", "ffa3", "ffa4" }) do local info = Modes.DUEL.OPTS[id]', "대전 인원 1대1 · 2대2 · 3인 난투 · 4인 난투 (Modes.DUEL.OPTS)"),
+        ('for id, b in pairs(refs.duels) do local on = id == modeSel.duelOpt', "대전 인원 선택 강조 갱신 (refreshOptionCard · refs.duels)"),
+        ('if gameSelect.Visible then showMapStep(nil) end -- 언제나 모드 고르기부터', "게임 선택을 열 때마다 1단계(모드 고르기)부터"),
+        ('gsSub = makeLabel(gameSelect, "GameSelectSub", "먼저 모드를 고르세요 — 배틀 · 서바이벌 · AI 대전 · 사격장은 다음 화면에서 맵과 난이도를 고릅니다"', "안내 문구 2단계 설명으로 교체"),
+    ]:
+        check(lit in ui, "T30", label)
+    check("Card_Options" not in ui, "T30", "한 화면에 모드·맵·난이도 섞여 있던 옛 Card_Options 제거")
+    m_cards_blk = ui[ui.index("local GAME_CARDS = {"):ui.index("-- 카드 3D 씬:")] if "local GAME_CARDS = {" in ui and "-- 카드 3D 씬:" in ui else ""
+    card_ids = set(re.findall(r'\{ id = "([a-z_]+)", title =', m_cards_blk))
+    m_mm = re.search(r'local MAP_MODES = \{ ([a-z_ =,]+) \}', ui)
+    mm_ids = set(x.strip().split(" = ")[0] for x in m_mm.group(1).split(",") if x.strip()) if m_mm else set()
+    check(mm_ids == {"battle", "survival_multi", "survival_solo", "bot_duel", "range"} and mm_ids <= card_ids,
+          "T30", f"MAP_MODES 5종 = {sorted(mm_ids)} · GAME_CARDS {len(card_ids)}장 안에 모두 존재")
+
+    # ── T25(일부): ButtonStyle.rich / action 공통 적용 ──
+    for lit, label in [
+        ('function ButtonStyle.rich(b, edge, radius)', "ButtonStyle.rich — 광택(Gloss) · 그늘(Depth) · 위가 밝은 테두리 그라데이션"),
+        ('layer("Gloss", WHITE, UDim2.new(1, -4, 0.5, -2), UDim2.fromOffset(2, 2), NumberSequence.new(0.74, 0.96)) layer("Depth", Color3.new(0, 0, 0), UDim2.new(1, -2, 0.45, 0), UDim2.new(0, 1, 0.55, -1), NumberSequence.new(1, 0.62))', "rich 레이어 — 위쪽 유리 광택 50% · 아래쪽 그늘 45%"),
+        ('function ButtonStyle.action(b, accent, radius) b.AutoButtonColor = false local edge = Instance.new("UIStroke")', "ButtonStyle.action — 단색 버튼에 입체 테두리 + 광택 + 호버/눌림"),
+        ('b.MouseEnter:Connect(function() tween(scale, 0.1, { Scale = 1.04 }) tween(edge, 0.1, { Transparency = 0 }) end) b.MouseLeave:Connect(function() tween(scale, 0.12, { Scale = 1 }) tween(edge, 0.12, { Transparency = 0.35 }) end) b.Activated:Connect(function() scale.Scale = 0.94 tween(scale, 0.14, { Scale = 1 }) end)',
+         "T25: action 반응 — 호버 1.04 · 눌림 0.94 → 1"),
+        ('addHoverFeedback(b, b.BackgroundColor3, b.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.14), edge) ButtonStyle.rich(b, edge, props.radius or 10)', "makeButton 공통 버튼에 ButtonStyle.rich 적용 (상단 탭·닫기·액션 버튼 전부)"),
+    ]:
+        check(lit in bs + ui, "T25", label)
+    for lit, label in [
+        ('local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 10) c.Parent = b require(script.Parent.ButtonStyle).action(b, Color3.fromRGB(200, 232, 255), 10)', "결과 창 버튼(대기실로·다시 하기) ButtonStyle.action"),
+        ('require(script.Parent.ButtonStyle).action(reviveBtn, Color3.fromRGB(140, 255, 190), 12) require(script.Parent.ButtonStyle).action(giveUpBtn, Color3.fromRGB(255, 140, 150), 8)', "부활 창 버튼 ButtonStyle.action (부활·포기)"),
+        ('title = (Modes.playMode(st.mode) or { label = tostring(st.mode or "") }).label', "모드 HUD 제목 = Modes.playMode 라벨 (id 대신 한글 이름)"),
+    ]:
+        check(lit in fps, "T25", label)
+    for lit, label in [
+        ('local today = day == i box.BackgroundColor3 = got and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(112, 80, 18) or Color3.fromRGB(18, 28, 42)', "출석 DAY 카드 — 완료 에메랄드 · 오늘 골드 · 잠금 다크"),
+        ('box.Size = UDim2.new(1 / 7, -8, 0, 104) box.Position = UDim2.new((i - 1) / 7, 4, 0, 8)', "출석 DAY 카드 7칸 균등 분할 (1/7 폭 · 104 높이)"),
+        ('local edge = addStroke(box, got and GREEN or (today or reward.special) and GOLD or Color3.fromRGB(70, 96, 124), today and 2.4 or 1.4, got and 0.2 or today and 0 or 0.5) ButtonStyle.rich(box, edge, 12)', "출석 카드 테두리 + ButtonStyle.rich"),
+        ('if today then TweenService:Create(edge, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play() end', "오늘 카드 테두리 맥동"),
+        ('got and "✓ 완료" or (day == i and "받을 수 있음" or "잠금")', "출석 카드 완료 표시 ✓ 완료"),
+    ]:
+        check(lit in ui, "T25", label)
+
+    # ── 공터 복귀 발판 버그 수정 (MapBuilder.teleportByPad → ModeService.leave) ──
+    check('local ModeSvc = Kernel.get("Modes") -- 공터 모드에서 복귀 발판을 밟으면 모드도 함께 끝낸다 if ModeSvc and ModeSvc.inMode(player) then ModeSvc.leave(player) end local sp = destinationFor(cfg) pivotToSpawn(character, sp) player:SetAttribute(ATTRS.Zone, cfg.target)' in mb,
+          "fix", "공터 복귀 버그: teleportByPad — 모드 중이면 ModeService.leave 먼저(복귀 발판이 로비에서 전투 창을 남기지 않음) → 목적지 스폰 이동 → Zone 설정")
+    check("function ModeService.leave(player, silent)" in mo and "function ModeService.inMode(player)" in mo, "fix", "ModeService.leave · inMode 공개 (World 서비스와 같은 Kernel.get('Modes') 인스턴스)")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -2496,6 +2830,7 @@ def main():
     check_final_cine()
     check_final_climb()
     check_ending_and_locks()
+    check_polish_8f56ddb()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
