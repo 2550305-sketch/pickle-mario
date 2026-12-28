@@ -22,8 +22,12 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  11. ATTRS / TAGS 참조가 GameConfig 에 모두 정의
  12. 서버 서비스 구성 (DataService DataStore+pcall 폴백 · EconomyService · ModeService · OutfitApplier · ServerKernel)
  13. 클라이언트에 로그인/비밀번호 UI 가 없고, 상점(총 26+의상 73)·훈련·출석/미션·스토리 125·모드·설정 패널이 있는지
+ 14. T28(829950e · 214ab27) — WeaponDetail 무기 28종 디테일(최대 76파츠 · 파츠 수 시뮬레이션) · Crosshair 계열 10종/적 조준/히트마커 ·
+     ScopeView 저격 조준경 · 숨쉬기/스웨이/노리쇠/회전총열 · sens 연결 · LobbyFloat 보는 방향 비행/유영 기계음 ·
+     TutorialGuide 새 키 13단계(PC · 연습량 15m/4rad/2.5초/3번/2번/20발/8발/5마리) · 메인 화면 버튼 안내 SpotlightTour · 기본 보안 불변식
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -1321,8 +1325,8 @@ def check_hotfix():
         (r"local function sendShot\(def\)\s*\n.*?if isSafeZoneId\(zoneId\) then", "sendShot: FireServer·반동·총구 화염·탄피 차단"),
         (r"local function clientFireLoop\(dt\)\s*\n.*?if inSafeZone\(\) then", "clientFireLoop: 연사·3점사 즉시 중단"),
         (r'if isSafeZoneId\(zoneId\) then\s*\n\s*setToast\(safeZoneNotice\(zoneId\), "info"\)\s*\n\s*return', "requestReload: 안전 구역 재장전 차단"),
-        (r"if not alive or not firstPerson or pendingDead or safeZoneNow then", "onRender: 안전 구역에서 뷰모델 숨김"),
-        (r"crosshair\.Visible = not safe", "applySafeZoneUi: 크로스헤어 숨김"),
+        (r"if not alive or not firstPerson or pendingDead or safeZoneNow or vm\.scoped then", "onRender: 안전 구역에서 뷰모델 숨김 (정밀 조준 스코프 중에도 숨김 — T28)"),
+        (r"crosshair\.frame\.Visible = not safe", "applySafeZoneUi: 크로스헤어 숨김 (Crosshair 모듈 frame — T28)"),
         (r"for _, b in pairs\(touchButtons\) do[^\n]*\n\s*b\.Visible = not safe", "applySafeZoneUi: 모바일 발사 버튼 숨김"),
         (r"and not sliding and not safeZoneNow", "안전 구역에서는 ADS 조준 불가"),
         (r"안전 구역\(사격 없음\)", "HUD 구역 설명: 대기실·커뮤니티 안전 구역 표기"),
@@ -1389,8 +1393,8 @@ def check_hotfix():
     check("profile.tutorialDone = true" in econ and "profile.coins += reward" in econ, "tutorial(서버)", "tutorialDone = true 저장 + 완료 보상 지급")
     check(re.search(r"evCompleteTutorial\.OnServerEvent:Connect\(function\(player, payload\)[\s\S]{0,420}?Economy\.completeTutorial\(player, true\)", econ) is not None,
           "tutorial(서버)", "클라 CompleteTutorial 은 건너뛰기(true)만 — 완료 보상은 서버가 웨이브를 지켜본 뒤 준다")
-    check(re.search(r"GameConfig\.TUTORIAL = \{\s*MOVE = 3,[^\n]*\n\s*LOOK = 0\.55,[^\n]*\n\s*ENEMIES = 3,[^\n]*\n\s*COMPLETE_COIN = 150,", cfg) is not None,
-          "tutorial(서버)", "GameConfig.TUTORIAL: MOVE 3m · LOOK 0.55rad · ENEMIES 3 · COMPLETE_COIN 150")
+    check(re.search(r"GameConfig\.TUTORIAL = \{\s*MOVE = 15,[^\n]*\n\s*LOOK = 4,[^\n]*\n\s*SPRINT = 2\.5,[^\n]*\n\s*JUMPS = 3,\s*\n\s*SLIDES = 2,\s*\n\s*SHOTS = 20,[^\n]*\n\s*AIM_SHOTS = 8,[^\n]*\n\s*FLY = 2,[^\n]*\n\s*ENEMIES = 5,[^\n]*\n\s*COMPLETE_COIN = 150,", cfg) is not None,
+          "tutorial(서버)", "GameConfig.TUTORIAL: MOVE 15m · LOOK 4rad · SPRINT 2.5초 · JUMPS 3 · SLIDES 2 · SHOTS 20 · AIM_SHOTS 8 · FLY 2초 · ENEMIES 5 · COMPLETE_COIN 150 (214ab27 연습량)")
 
     # 서버 ModeService — 훈련장 입장 · god(피해 0) · 보상 0 · tutorialWave · 완료 → leave → completeTutorial(false)
     mof, ecf, rmf = _flat(mode), _flat(econ), _flat(remotes)
@@ -1404,7 +1408,7 @@ def check_hotfix():
         (r"ModeService\.leave\(player\) task\.delay\(0\.9, function\(\) -- 로비에 도착한 뒤에 준다 if not player\.Parent then return end local ok, _, info = Economy\.completeTutorial\(player, false\)", "leave 뒤 0.9초: Economy.completeTutorial(player, false) 로 150₵ 정산"),
         (r"toast\(player, \"튜토리얼 완료! 보너스 \+\" \.\. info\.coin \.\. \"₵\", \"good\"\)", "완료 토스트 '튜토리얼 완료! 보너스 +150₵'"),
         (r"if opts\.action == \"tutorialWave\" then local sess = sessions\[player\] if sess and sess\.base == \"tutorial\" and sess\.waveState == \"idle\" and not sess\.prepUntil then sess\.waveState, sess\.wave = \"active\", 1", "EnterMode action=tutorialWave: tutorial · idle · prep 끝났을 때만 1회 시작"),
-        (r"for i = 1, GameConfig\.TUTORIAL\.ENEMIES do sess\.pendingSpawns\[i\] = \{ t = 0\.25 \+ i \* 0\.55, type = \"scout\", at = \{ x = sess\.arena\.cx \+ \(i - 2\) \* 6, z = sess\.arena\.cz - sess\.arena\.halfZ \+ 4 \} \} end", "tutorialWave: scout 3마리 스폰 예약 (ENEMIES)"),
+        (r"for i = 1, GameConfig\.TUTORIAL\.ENEMIES do sess\.pendingSpawns\[i\] = \{ t = 0\.25 \+ i \* 0\.55, type = \"scout\", at = \{ x = sess\.arena\.cx \+ \(i - \(GameConfig\.TUTORIAL\.ENEMIES \+ 1\) / 2\) \* 5, z = sess\.arena\.cz - sess\.arena\.halfZ \+ 4 \} \} end", "tutorialWave: scout ENEMIES(5)마리 스폰 예약 — 가운데 정렬 (i - (ENEMIES+1)/2) × 5"),
         (r"bigMsg\(sess, \"적 \" \.\. GameConfig\.TUTORIAL\.ENEMIES \.\. \"마리를 처치하세요!\"\) pushState\(sess\) end return end", "tutorialWave: 안내 배너 + pushState + return (다른 enter 경로로 안 샘)"),
         (r"local left = #sess\.pendingSpawns for _, rec in ipairs\(allEntities\) do if rec\.owner == sess and rec\.alive then left \+= 1 end end", "남은 수 = 스폰 대기 + 살아 있는 내 적"),
     ]:
@@ -1444,38 +1448,42 @@ def check_hotfix():
     tg = read(tg_path) if os.path.isfile(tg_path) else ""
     tgf = _flat(tg)
     for pat, label in [
-        (r"local STEPS = \{ \{ name = \"이동\", pc = \"WASD 키로 3m 이동하세요\", touch = \"왼쪽 스틱을 밀어 3m 이동하세요\" \}, \{ name = \"시선\", pc = \"마우스를 움직여 시선을 돌리세요\", touch = \"오른쪽 화면을 드래그해 시선을 돌리세요\" \},", "STEPS ① 이동 · ② 시선 (PC/터치 문구)"),
-        (r"\{ name = \"점프\", pc = \"Space 키로 점프하세요\", touch = \"점프 버튼을 눌러 뛰어 보세요\" \}, \{ name = \"슬라이드\", pc = \"C 키로 슬라이드하세요\", touch = \"\[슬라이드\] 버튼을 눌러 보세요\" \},", "STEPS ③ 점프 · ④ 슬라이드"),
-        (r"\{ name = \"사격\", pc = \"왼쪽 클릭으로 총을 쏘세요\", touch = \"\[발사\] 버튼을 눌러 총을 쏘세요\" \}, \{ name = \"재장전\", pc = \"R 키로 재장전하세요\", touch = \"\[재장전\] 버튼을 누르세요\" \}, \} local TOTAL = #STEPS \+ 1", "STEPS ⑤ 사격 · ⑥ 재장전 · TOTAL = 7 (마지막 실전)"),
-        (r"function TutorialGuide\.ask\(parent, touch, onSkip\) local r = new\(parent, touch, onSkip\)", "TutorialGuide.ask — 묻는 창 먼저"),
-        (r"label\(\"튜토리얼을 진행할까요\?\"", "ask: '튜토리얼을 진행할까요?'"),
-        (r"약 1분 · 완료 보너스 \+\" \.\. CFG\.COMPLETE_COIN \.\. \"₵\)", "ask: 완료 보너스 +150₵ 안내"),
-        (r"Name = \"TutorialAsk\", Text = \"\", AutoButtonColor = false, Modal = true", "ask: Modal 배경 (마우스 해제)"),
-        (r"button\(\"Start\", \"시작하기\"", "ask: 시작하기 버튼"),
-        (r"button\(\"Skip\", \"건너뛰기\"", "ask: 건너뛰기 버튼"),
-        (r"function TutorialGuide\.start\(parent, touch, onSkip\) begin\(new\(parent, touch, onSkip\)\) end", "TutorialGuide.start — 설정 '다시 보기' (묻지 않고 바로)"),
-        (r"showStep\(r\) enterMode\(\{ mode = \"tutorial\" \}\)", "begin: 훈련장 모드 입장"),
-        (r"local inside = player:GetAttribute\(ATTRS\.ModeId\) == \"tutorial\"", "step: ModeId == tutorial 감지"),
-        (r"local ready = inside and \(player:GetAttribute\(ATTRS\.PrepUntil\) or 0\) <= 0 and root ~= nil and hum ~= nil and hum\.Health > 0", "ready: 훈련장 안 · prep 끝 · 살아 있을 때만 카드 표시"),
-        (r"r\.ui\.card\.Visible = ready", "카드 표시 = ready (훈련장 밖·준비 중·다른 구역 숨김)"),
-        (r"elseif r\.entered then cleanup\(r\) -- 다 끝나 로비로 왔거나 도중에 나갔다 return end", "훈련장을 나가면(완료·이탈) 연결 정리 후 종료"),
-        (r"k = \(pos - r\.pos\)\.Magnitude / \(CFG\.MOVE \* S\)", "① 이동 감지 — 수평 이동 거리 / CFG.MOVE(3m)"),
-        (r"if r\.look then r\.sum \+= math\.acos\(math\.clamp\(look:Dot\(r\.look\), -1, 1\)\) end", "② 시선 감지 — 시선 회전 각도 누적"),
-        (r"k = r\.sum / CFG\.LOOK", "② 판정 기준 CFG.LOOK (0.55 rad)"),
-        (r"k = hum\.FloorMaterial == Enum\.Material\.Air and root\.AssemblyLinearVelocity\.Y > 6 and 1 or 0", "③ 점프 감지 — 공중 + 상승 속도 > 6"),
-        (r"k = player:GetAttribute\(ATTRS\.Sliding\) == true and 1 or 0", "④ 슬라이드 감지 (ATTRS.Sliding)"),
-        (r"local ammo = player:GetAttribute\(ATTRS\.Ammo\) or 0 r\.ammo = math\.max\(r\.ammo or ammo, ammo\) k = ammo < r\.ammo and 1 or 0", "⑤ 사격 감지 — 탄약이 줄어듦"),
-        (r"k = player:GetAttribute\(ATTRS\.Reloading\) == true and 1 or 0", "⑥ 재장전 감지 (ATTRS.Reloading)"),
-        (r"r\.ui\.fill\.Size = UDim2\.fromScale\(math\.min\(1, r\.kills / CFG\.ENEMIES\), 1\) if r\.kills >= CFG\.ENEMIES then r\.ui\.goal\.Text = \"훌륭해요! 로비로 돌아갑니다\"", "⑦ 실전 — 처치 / ENEMIES(3) 진행 막대 · 완료 문구"),
-        (r"r\.ui\.fill\.BackgroundColor3, r\.ui\.edge\.Color = GREEN, GREEN r\.ui\.skip\.Visible = false", "⑦ 완료 시 초록 점등 · 건너뛰기 숨김"),
-        (r"if r\.step > #STEPS then enterMode\(\{ action = \"tutorialWave\" \}\) end", "⑥ 뒤 → tutorialWave 요청"),
-        (r"if type\(st\) == \"table\" and st\.base == \"tutorial\" then r\.kills = st\.kills or 0 end", "처치 수는 서버 ModeState 에서만"),
-        (r"Text = touch and \"건너뛰기\" or \"건너뛰기 \[K\]\"", "모든 단계 건너뛰기 (터치 / [K])"),
-        (r"if not typed and inp\.KeyCode == Enum\.KeyCode\.K and r\.ui\.card\.Visible and r\.ui\.skip\.Visible then skip\(r\) end", "K 키 건너뛰기 (카드·버튼 보일 때만)"),
-        (r"local function skip\(r\) if r\.over then return end r\.over = true Sfx\.play\(\"click\"\) cleanup\(r\) r\.onSkip\(r\.entered == true\) end", "skip: 정리 후 onSkip(훈련장 안이었는지)"),
-        (r"local function cleanup\(r\) if run == r then run = nil end for _, c in ipairs\(r\.conns\) do c:Disconnect\(\) end if r\.ui then r\.ui\.card:Destroy\(\) end if r\.ask then r\.ask:Destroy\(\) end end", "cleanup: 연결 해제 + 카드·ask Destroy (누수 없음)"),
-        (r"local function new\(parent, touch, onSkip\) if run then cleanup\(run\) end", "new: 기존 안내가 있으면 먼저 정리 (중복 없음)"),
-        (r"function TutorialGuide\.isOpen\(\) return run ~= nil end", "TutorialGuide.isOpen"),
+        ("local STEPS = \\{ \\{ name = \"이동\", goal = CFG\\.MOVE, unit = \"m\", pc = \"WASD 키로 훈련장을 돌아다녀 보세요\", touch = \"왼쪽 스틱으로 훈련장을 돌아다녀 보세요\", check = function\\(c, r\\) local pos = c\\.root\\.Position \\* Vector3\\.new\\(1, 0, 1\\) if r\\.pos then r\\.sum \\+= math\\.min\\(\\(pos - r\\.pos\\)\\.Magnitude / S, 1\\) end r\\.pos = pos return r\\.sum end \\}, \\{ name = \"시선\", goal = CFG\\.LOOK, pc = \"마우스를 움직여 사방을 둘러보세요\", touch = \"오른쪽 화면을 드래그해 사방을 둘러보세요\", check = function\\(_, r\\)", "STEPS ① 이동(15m) · ② 시선(4rad) — PC/터치 문구 + check 함수"),
+        ("\\{ name = \"달리기\", goal = CFG\\.SPRINT, pc = \"Shift 키를 누른 채 이동해 달려 보세요\", check = function\\(c, r\\) if attr\\(ATTRS\\.Sprinting\\) == true and c\\.hum\\.MoveDirection\\.Magnitude > 0\\.1 then r\\.sum \\+= c\\.dt end return r\\.sum end \\}, \\{ name = \"달리기 고정\", goal = 1, pc = \"Shift 키를 짧게 톡 누르세요 — 달리기 고정 \\(다시 톡 = 해제\\)\", touch = \"\\[달리기\\] 버튼을 누르세요 — 달리기 고정 \\(다시 누르면 해제\\)\", check = function\\(_, r\\) local on = attr\\(ATTRS\\.SprintLock\\) == true if r\\.lock == nil then r\\.lock = on end return on \\~= r\\.lock and 1 or 0 end \\},", "STEPS ③ 달리기(2.5초) · ④ 달리기 고정 (새 키 — T28)"),
+        ("\\{ name = \"점프\", goal = CFG\\.JUMPS, unit = \"번\", pc = \"Space 키로 점프하세요\", touch = \"점프 버튼을 눌러 뛰어 보세요\", check = function\\(c, r\\) return count\\(c\\.hum\\.FloorMaterial == Enum\\.Material\\.Air and \\(r\\.was or c\\.root\\.AssemblyLinearVelocity\\.Y > 6\\), r\\) end \\}, \\{ name = \"슬라이드\", goal = CFG\\.SLIDES, unit = \"번\", pc = \"C 키로 슬라이드하세요\", touch = \"\\[슬라이드\\] 버튼을 눌러 보세요\", check = function\\(_, r\\) return count\\(attr\\(ATTRS\\.Sliding\\) == true, r\\) end \\},", "STEPS ⑤ 점프(3번) · ⑥ 슬라이드(2번) — count() 횟수"),
+        ("\\{ name = \"사격\", goal = CFG\\.SHOTS, unit = \"발\", pc = \"왼쪽 클릭으로 과녁을 쏘세요 \\(누르고 있으면 연사\\)\", touch = \"\\[발사\\] 버튼으로 과녁을 쏘세요 \\(누르고 있으면 연사\\)\", check = function\\(_, r\\) return shots\\(r, true\\) end \\}, \\{ name = \"재장전\", goal = 1, pc = \"R 키로 재장전하세요\", touch = \"\\[재장전\\] 버튼을 누르세요\", check = function\\(\\) return attr\\(ATTRS\\.Reloading\\) == true and 1 or 0 end \\}, \\{ name = \"조준 사격\", goal = CFG\\.AIM_SHOTS, unit = \"발\", pc = \"오른쪽 클릭으로 조준한 채 과녁을 쏘세요\", touch = \"\\[조준\\] 을 누른 채 \\[발사\\] 로 과녁을 쏘세요\", check = function\\(_, r\\) return shots\\(r, Workspace\\.CurrentCamera\\.FieldOfView < 64\\) end \\},", "STEPS ⑦ 사격(20발) · ⑧ 재장전 · ⑨ 조준 사격(8발)"),
+        ("\\{ name = \"실전\", goal = CFG\\.ENEMIES, unit = \"마리\", fight = true, pc = \"적을 모두 처치하세요!\", touch = \"적을 모두 처치하세요!\", check = function\\(_, r\\) return r\\.kills end \\},", "STEPS ⑩ 실전 (fight = true · 적 5마리)"),
+        ("\\{ name = \"우주 유영 · 위로\", goal = 0\\.8, float = true, pc = \"Space 를 길게 누르면 떠오릅니다\", touch = \"점프 버튼을 길게 누르면 떠오릅니다\", check = function\\(c, r\\) return swimming\\(c, r, 1\\) end \\}, \\{ name = \"우주 유영 · 보는 쪽으로\", goal = CFG\\.FLY, float = true, pc = \"떠 있는 채로 둘러보며 W — 보는 쪽으로 날아갑니다\", touch = \"떠 있는 채로 둘러보며 왼쪽 스틱을 앞으로 — 보는 쪽으로 날아갑니다\", check = function\\(c, r\\) if c\\.root:FindFirstChild\\(\"FloatSwim\"\\) and c\\.hum\\.MoveDirection\\.Magnitude > 0\\.1 then r\\.sum \\+= c\\.dt end return r\\.sum end \\}, \\{ name = \"우주 유영 · 아래로\", goal = 0\\.6, float = true, pc = \"떠 있는 동안 Shift 를 누르면 내려옵니다\", touch = \"떠 있는 동안 \\[▼\\] 버튼을 누르면 내려옵니다\", check = function\\(c, r\\) return swimming\\(c, r, -1\\) end \\},", "STEPS ⑪~⑬ 우주 유영 3단계 (float = true · 0.8초 / 2초 / 0.6초 — T28)"),
+        ("function TutorialGuide\\.ask\\(parent, touch, onSkip\\) local r = new\\(parent, touch, onSkip\\)", "TutorialGuide.ask — 묻는 창 먼저"),
+        ("label\\(\"튜토리얼을 진행할까요\\?\"", "ask: '튜토리얼을 진행할까요?'"),
+        ("약 3분 · 완료 보너스 \\+\" \\.\\. CFG\\.COMPLETE_COIN \\.\\. \"₵\\)", "ask: 완료 보너스 +150₵ 안내 (약 3분)"),
+        ("Name = \"TutorialAsk\", Text = \"\", AutoButtonColor = false, Modal = true", "ask: Modal 배경 (마우스 해제)"),
+        ("button\\(\"Start\", \"시작하기\"", "ask: 시작하기 버튼"),
+        ("button\\(\"Skip\", \"건너뛰기\"", "ask: 건너뛰기 버튼"),
+        ("function TutorialGuide\\.start\\(parent, touch, onSkip\\) begin\\(new\\(parent, touch, onSkip\\)\\) end", "TutorialGuide.start — 설정 '다시 보기' (묻지 않고 바로)"),
+        ("showStep\\(r\\) enterMode\\(\\{ mode = \"tutorial\" \\}\\)", "begin: 훈련장 모드 입장"),
+        ("local inside = player:GetAttribute\\(ATTRS\\.ModeId\\) == \"tutorial\"", "step: ModeId == tutorial 감지"),
+        ("local ready = \\(inside or \\(st\\.float and r\\.entered\\)\\) and \\(player:GetAttribute\\(ATTRS\\.PrepUntil\\) or 0\\) <= 0 and root ~= nil and hum ~= nil and hum\\.Health > 0", "ready: 훈련장 안(또는 대기실 유영 단계) · prep 끝 · 살아 있을 때만 카드 표시"),
+        ("r\\.ui\\.card\\.Visible = ready", "카드 표시 = ready (훈련장 밖·준비 중·다른 구역 숨김)"),
+        ("elseif r\\.entered and not st\\.float then -- 다 잡고 로비로 왔으면 대기실 단계로, 도중에 나갔으면 끝낸다 if not \\(st\\.fight and r\\.kills >= CFG\\.ENEMIES\\) then return cleanup\\(r\\) end if r\\.step == #r\\.list then return tour\\(r\\) end r\\.step \\+= 1 r\\.ui\\.skip\\.Visible = true r\\.ui\\.edge\\.Color = CYAN showStep\\(r\\) return elseif r\\.entered and attr\\(ATTRS\\.InMode\\) == true then return cleanup\\(r\\) -- 대기실 단계 도중에 다른 모드를 시작했다 end", "훈련장을 나가면: 실전 완료 → 대기실 유영 단계(유영 끈 사람은 바로 버튼 안내) / 도중 이탈 → 정리 후 종료"),
+        ("local pos = c\\.root\\.Position \\* Vector3\\.new\\(1, 0, 1\\) if r\\.pos then r\\.sum \\+= math\\.min\\(\\(pos - r\\.pos\\)\\.Magnitude / S, 1\\) end r\\.pos = pos return r\\.sum", "① 이동 감지 — 프레임당 1m 상한 누적 거리(m · goal CFG.MOVE 15)"),
+        ("if r\\.look then r\\.sum \\+= math\\.acos\\(math\\.clamp\\(look:Dot\\(r\\.look\\), -1, 1\\)\\) end", "② 시선 감지 — 시선 회전 각도 누적"),
+        ("r\\.look = look return r\\.sum end", "② 판정 — 각도 누적(rad · goal CFG.LOOK 4)"),
+        ("return count\\(c\\.hum\\.FloorMaterial == Enum\\.Material\\.Air and \\(r\\.was or c\\.root\\.AssemblyLinearVelocity\\.Y > 6\\), r\\)", "⑤ 점프 감지 — 공중 + 상승 속도 > 6 · 꺼짐→켜짐 1회씩 count (JUMPS 3)"),
+        ("return count\\(attr\\(ATTRS\\.Sliding\\) == true, r\\) end", "⑥ 슬라이드 감지 — 꺼짐→켜짐 1회씩 count (SLIDES 2)"),
+        ("local ammo = attr\\(ATTRS\\.Ammo\\) or 0 if counted and r\\.ammo and ammo < r\\.ammo then r\\.sum \\+= r\\.ammo - ammo end r\\.ammo = ammo return r\\.sum", "⑦ 사격 발수 — 탄약 감소분만 누적 (재장전으로 늘어난 양은 안 셈 · SHOTS 20)"),
+        ("return attr\\(ATTRS\\.Reloading\\) == true and 1 or 0 end", "⑧ 재장전 감지 (ATTRS.Reloading)"),
+        ("return shots\\(r, Workspace\\.CurrentCamera\\.FieldOfView < 64\\)", "⑨ 조준 사격 감지 — FOV < 64 인 동안 탄약 감소분만 (AIM_SHOTS 8)"),
+        ("local done = st\\.check\\(\\{ root = root, hum = hum, dt = dt \\}, r\\) local k = done / st\\.goal local n = math\\.min\\(math\\.floor\\(done\\), st\\.goal\\) if st\\.unit and r\\.shown ~= n then r\\.shown = n r\\.ui\\.step\\.Text = string\\.format\\(\"튜토리얼 %d / %d · %s %d / %d%s\", r\\.step, #r\\.list, st\\.name, n, st\\.goal, st\\.unit\\) end r\\.ui\\.fill\\.Size = UDim2\\.fromScale\\(math\\.clamp\\(k, 0, 1\\), 1\\) if k < 1 then return end if st\\.fight then r\\.ui\\.goal\\.Text = \"훌륭해요! 로비로 돌아갑니다\" r\\.ui\\.fill\\.BackgroundColor3, r\\.ui\\.edge\\.Color = GREEN, GREEN r\\.ui\\.skip\\.Visible = false else advance\\(r\\) end", "⑩ 진행 — done / goal · 진행 숫자 n / goal + unit 표시 · 실전 완료 문구/초록 · 일반 단계 advance"),
+        ("r\\.ui\\.fill\\.BackgroundColor3, r\\.ui\\.edge\\.Color = GREEN, GREEN r\\.ui\\.skip\\.Visible = false", "⑩ 완료 시 초록 점등 · 건너뛰기 숨김"),
+        ("if r\\.step == #r\\.list then return tour\\(r\\) end r\\.step \\+= 1 showStep\\(r\\) if r\\.list\\[r\\.step\\]\\.fight then enterMode\\(\\{ action = \"tutorialWave\" \\}\\) end", "단계 넘김 — 마지막이면 tour(메인 버튼 안내) · 실전 단계에서 tutorialWave 요청"),
+        ("if type\\(st\\) == \"table\" and st\\.base == \"tutorial\" then r\\.kills = st\\.kills or 0 end", "처치 수는 서버 ModeState 에서만"),
+        ("Text = touch and \"건너뛰기\" or \"건너뛰기 \\[K\\]\"", "모든 단계 건너뛰기 (터치 / [K])"),
+        ("if not typed and inp\\.KeyCode == Enum\\.KeyCode\\.K and r\\.ui\\.card\\.Visible and r\\.ui\\.skip\\.Visible then skip\\(r\\) end", "K 키 건너뛰기 (카드·버튼 보일 때만)"),
+        ("local function skip\\(r\\) if r\\.over then return end r\\.over = true Sfx\\.play\\(\"click\"\\) cleanup\\(r\\) r\\.onSkip\\(player:GetAttribute\\(ATTRS\\.ModeId\\) == \"tutorial\"\\) end", "skip: 정리 후 onSkip(지금 훈련장 안인지)"),
+        ("local function cleanup\\(r\\) if run == r then run = nil end for _, c in ipairs\\(r\\.conns\\) do c:Disconnect\\(\\) end if r\\.ui then r\\.ui\\.card:Destroy\\(\\) end if r\\.ask then r\\.ask:Destroy\\(\\) end if r\\.tour then r\\.tour\\.stop\\(\\) end end", "cleanup: 연결 해제 + 카드·ask Destroy + 진행 중 tour.stop (누수 없음)"),
+        ("local function new\\(parent, touch, onSkip\\) if run then cleanup\\(run\\) end", "new: 기존 안내가 있으면 먼저 정리 (중복 없음)"),
+        ("function TutorialGuide\\.isOpen\\(\\) return run ~= nil end", "TutorialGuide.isOpen"),
     ]:
         check(re.search(pat, tgf) is not None, "tutorial(클라)", label)
     check(re.search(r"Instance\.new\(\"Part\"\)|\.Parent = Workspace", tg) is None, "tutorial(클라)", "TutorialGuide 는 맵 파츠를 만들지 않음 (이전 바닥 화살표·Pathfinding 제거)")
@@ -2658,15 +2666,15 @@ def check_polish_8f56ddb():
         ('local function roofAt(x, z) local zone = GameConfig.ZONES[me:GetAttribute(ATTRS.Zone)] if not zone then return 0 end local h = zone.h for _, r in pairs(zone.rooms or {}) do if x >= r.x0 and x <= r.x1 and z >= r.z0 and z <= r.z1 and not (x >= zone.x0 and x <= zone.x1 and z >= zone.z0 and z <= zone.z1) then h = r.h end end return h * GameConfig.STUD_PER_METER - SWIM.CEIL_MARGIN end',
          "T22: roofAt — 방마다 다른 천장 높이(rooms 포함) × 3 − CEIL_MARGIN 5 studs"),
         ('local function stopSwim() swim.on, swim.held, swim.v = false, 0, 0 if swim.lin then swim.lin:Destroy() end swim.lin = nil end', "stopSwim — 상태 초기화 + LinearVelocity Destroy"),
-        ('local function swimStep(dt, root, humanoid, dashing) if not floats(me, humanoid) then if swim.on or swim.lin then stopSwim() end return end', "floats() 가 거짓인 프레임에 즉시 stopSwim (전투·사격장·유영 끔 복구)"),
+        ('local function swimStep(dt, root, humanoid, dashing, climb) if not floats(me, humanoid) then if swim.on or swim.lin then stopSwim() end return end', "floats() 가 거짓인 프레임에 즉시 stopSwim (전투·사격장·유영 끔 복구)"),
         ('local air = humanoid.FloorMaterial == Enum.Material.Air local up = humanoid.Jump -- 키보드 Space · 터치 점프 버튼 · 패드가 모두 여기로 온다', "상승 입력 = humanoid.Jump (Space · 터치 점프 버튼 · 패드)"),
         ('local down = swim.touchDown or (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and not UserInputService:GetFocusedTextBox())', "하강 입력 = LeftShift (글쓰기 중엔 무시) 또는 터치 ▼"),
-        ('swim.held = up and swim.held + dt or 0 if not swim.on then if not (air and (swim.held > SWIM.HOLD or (down and root.Position.Y > 11))) then return end swim.on, swim.v = true, root.AssemblyLinearVelocity.Y elseif not air and not up then stopSwim() return end',
-         "T22: 점프 길게(HOLD 0.26초) 공중에서 시작 · 바닥에 닿고 안 누르면 종료"),
+        ('swim.held = up and swim.held + dt or 0 if not swim.on then if not (air and (swim.held > SWIM.HOLD or (down and root.Position.Y > 11))) then return end swim.on, swim.v = true, root.AssemblyLinearVelocity.Y elseif not air and swim.v <= 0.5 then -- 발이 닿으면 바로 바닥에 선 것이다 stopSwim() return end',
+         "T22: 점프 길게(HOLD 0.26초) 공중에서 시작 · 발이 닿으면(swim.v <= 0.5) 즉시 바닥 판정 종료"),
         ('local lin = Instance.new("LinearVelocity") lin.Name, lin.Attachment0, lin.RelativeTo = "FloatSwim", at, Enum.ActuatorRelativeTo.World lin.VelocityConstraintMode, lin.LineDirection = Enum.VelocityConstraintMode.Line, Vector3.yAxis lin.Parent = root swim.lin = lin end',
          "T22: LinearVelocity — RelativeTo World · VelocityConstraintMode Line · LineDirection yAxis · RootAttachment"),
-        ('local want = dashing and 0 or up and SWIM.VSPEED or down and -SWIM.VSPEED or -SWIM.SINK want = math.min(want, (roofAt(root.Position.X / GameConfig.STUD_PER_METER, root.Position.Z / GameConfig.STUD_PER_METER) - root.Position.Y) * 5) -- 천장 앞에서 부드럽게 멈춘다 swim.v += clamp(want - swim.v, -SWIM.VACCEL * dt, SWIM.VACCEL * dt) swim.lin.MaxForce = root.AssemblyMass * (Workspace.Gravity + 160) swim.lin.LineVelocity = swim.v',
-         "T22: 세로 속도 — 상승 VSPEED · 하강 -VSPEED · 손 떼면 -SINK · 천장 앞 5배 감속 · MaxForce 질량×(중력+160) 유한"),
+        ('local want = climb * humanoid.WalkSpeed + (up and SWIM.VSPEED or down and -SWIM.VSPEED or pressing and 0 or -SWIM.SINK) want = dashing and 0 or clamp(want, -humanoid.WalkSpeed, humanoid.WalkSpeed) want = math.min(want, (roofAt(root.Position.X / GameConfig.STUD_PER_METER, root.Position.Z / GameConfig.STUD_PER_METER) - root.Position.Y) * 5) -- 천장 앞에서 부드럽게 멈춘다 swim.v += clamp(want - swim.v, -SWIM.VACCEL * dt, SWIM.VACCEL * dt) swim.lin.MaxForce = root.AssemblyMass * (Workspace.Gravity + 160) swim.lin.LineVelocity = swim.v',
+         "T22: 세로 속도 — 보는 쪽 오르내림(climb×WalkSpeed · ±WalkSpeed 클램프) · 상승 VSPEED · 하강 -VSPEED · 손 떼면 -SINK · 천장 앞 5배 감속 · MaxForce 질량×(중력+160) 유한"),
         ('if swim.on and lifter then lifter.Force = Vector3.zero end if swim.button then swim.button.Visible = swim.on if not swim.on then swim.touchDown = false end end', "유영 중 저중력 VectorForce 0 · ▼ 버튼은 swim.on 일 때만 표시"),
     ]:
         check(lit in lf, "T22", label)
@@ -2704,7 +2712,7 @@ def check_polish_8f56ddb():
         ('local function toggle(label, note, key) local value = profile and profile.settings and profile.settings[key] local on = value == true or (value == nil and key == "lobbyFloat")', "설정 toggle — lobbyFloat 기본 켬(값 nil 이면 true)"),
         ('makeButton(r, on and "켬" or "끔", { name = "Toggle_" .. key,', "설정 스위치 켬/끔 버튼"),
         ('if profile and profile.settings then profile.settings[key] = not on end remotes[Remotes.SetSettings]:FireServer({ [key] = not on }) renderPanel()', "토글 즉시 로컬 반영 + SetSettings 저장 + 다시 그림"),
-        ('toggle("우주 유영 모드", "대기실에서 떠다니기 · 점프 길게 = 떠오르기 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")', "설정 행 '우주 유영 모드' (lobbyFloat)"),
+        ('toggle("우주 유영 모드", "점프 길게 = 떠오르기 · 떠 있을 때는 보는 쪽으로 비행 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")', "설정 행 '우주 유영 모드' (lobbyFloat — 보는 쪽으로 비행 안내)"),
         ('toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")', "설정 행 '달리기 고정' (sprintLock)"),
     ]:
         check(lit in ui, "T22", label)
@@ -2802,6 +2810,406 @@ def check_polish_8f56ddb():
     check("function ModeService.leave(player, silent)" in mo and "function ModeService.inMode(player)" in mo, "fix", "ModeService.leave · inMode 공개 (World 서비스와 같은 Kernel.get('Modes') 인스턴스)")
 
 
+def check_t28():
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    wm = read(os.path.join(ROOT, "src/shared/WeaponModels.luau"))
+    wd_p = os.path.join(ROOT, "src/shared/WeaponDetail.luau")
+    ch_p = os.path.join(ROOT, "src/client/Crosshair.luau")
+    sv_p = os.path.join(ROOT, "src/client/ScopeView.luau")
+    for p, label in [(wd_p, "src/shared/WeaponDetail.luau"), (ch_p, "src/client/Crosshair.luau"), (sv_p, "src/client/ScopeView.luau")]:
+        check(os.path.isfile(p), "T28", f"새 모듈 존재: {label}")
+    wd = read(wd_p) if os.path.isfile(wd_p) else ""
+    ch = read(ch_p) if os.path.isfile(ch_p) else ""
+    sv = read(sv_p) if os.path.isfile(sv_p) else ""
+    weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    lf = read(os.path.join(ROOT, "src/client/LobbyFloat.client.luau"))
+    sfx = read(os.path.join(ROOT, "src/client/SoundController.luau"))
+    tg = read(os.path.join(ROOT, "src/client/TutorialGuide.luau"))
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    data = read(os.path.join(ROOT, "src/server/DataService.server.luau"))
+    econ = read(os.path.join(ROOT, "src/server/EconomyService.server.luau"))
+    wdf, chf, svf, fpsf, lff, sfxf, tgf, wmf = _flat(wd), _flat(ch), _flat(sv), _flat(fps), _flat(lf), _flat(sfx), _flat(tg), _flat(wm)
+
+    wl_list = weapons[weapons.index("local LIST = {"):weapons.index("\n}\n", weapons.index("local LIST = {"))]
+    w_ids = re.findall(r'id = "([a-z]+)"', wl_list)
+    zoom_ids = []
+    for m in re.finditer(r'\{\n\s+id = "([a-z]+)",(.*?)\n    \},', wl_list, re.S):
+        if re.search(r'\bzoom = true\b', m.group(2)):
+            zoom_ids.append(m.group(1))
+    check(len(w_ids) == 28 and sorted(zoom_ids) == ["dmr", "rail", "sniper"], "T28", f"정밀 조준(zoom) 무기 3종 = sniper · rail · dmr ({sorted(zoom_ids)})")
+
+    # ── WeaponDetail ──
+    for lit, label in [
+        ('function WeaponDetail.parts(arch, spec, zoom)', "WeaponDetail.parts(arch, spec, zoom) 진입점"),
+        ('local HOLO = { rifle = { -0.2, 0.52 }, smg = { 0, 0.52 }, shotgun = { 0.1, 0.52 }, energy = { -0.5, 0.56 } }', "HOLO 홀로그램 조준기 4계열 (rifle · smg · shotgun · energy)"),
+        ('if zoom then if not find.Scope then tube("Scope", 0.95, 0.24, { 0, 0.36, -0.3 }, "dark") box("ScopeMount", { 0.12, 0.16, 0.3 }, { 0, 0.24, -0.3 }, "steel") end', "저격 조준경 — Scope 없으면 추가 · Mount"),
+        ('tube("ObjectiveGlass", 0.02, 0.28, { 0, y, -0.98 }, "glow")', "조준경 앞 유리 (glow)"),
+        ('elseif HOLO[arch] then', "홀로그램 조준기 분기 (zoom 무기 아닌 4계열)"),
+        ('box("HoloGlass", { 0.27, 0.25, 0.012 }, { 0, y + 0.005, z }, "glass", { tr = 0.86 })', "HoloGlass — 유리 재질 tr 0.86"),
+    ]:
+        check(lit in wdf, "T28(무기)", label)
+
+    detail_names = set(re.findall(r'\b(?:box|tube)\("([A-Za-z0-9]+)"', wd))
+    want_names = {"SidePlate", "SideSlit", "SideNose", "Screw", "Vent", "TopRail", "RailTooth", "Belly", "Handguard", "GuardTop", "GuardNose", "GuardVent",
+                  "BarrelRing", "Brake", "BrakePort", "Band", "SpinBarrel", "SpinPlate", "GuardBow", "GuardPost", "Trigger", "GripRib",
+                  "ButtPad", "StockHeel", "CheekPlate", "StockSlot", "Scope", "ScopeMount", "ScopeRing", "Ocular", "Objective", "ObjectiveGlass", "Turret", "TurretSide",
+                  "HoloBase", "HoloPost", "HoloTop", "HoloFoot", "HoloGlass", "HoloDot"}
+    check(want_names <= detail_names, "T28(무기)", f"WeaponDetail 디테일 부품 {len(want_names)}종 종류 확인 (누락 {sorted(want_names - detail_names)})")
+
+    # ── WeaponModels 스타일·형태·미리보기 ──
+    for lit, label in [
+        ('local WeaponDetail = require(script.Parent:WaitForChild("WeaponDetail"))', "WeaponModels 가 WeaponDetail require"),
+        ('for _, p in ipairs(WeaponDetail.parts(cfg.arch, spec, (Weapons.get(id) or {}).zoom == true)) do parts[#parts + 1] = p end', "WeaponModels.spec — 28종 전부 WeaponDetail 합성 (zoom 무기만 조준경)"),
+        ('elseif role == "shell" then return def.color:Lerp(Color3.fromRGB(62, 68, 82), 0.62), Enum.Material.SmoothPlastic', "styleFor — shell (몸통보다 밝은 판)"),
+        ('elseif role == "steel" then return Color3.fromRGB(96, 104, 120), Enum.Material.Metal', "styleFor — steel (메탈)"),
+        ('elseif role == "rubber" then return Color3.fromRGB(13, 14, 18), Enum.Material.SmoothPlastic', "styleFor — rubber (무광)"),
+        ('elseif role == "glass" then return def.glow or def.color, Enum.Material.Glass', "styleFor — glass (유리)"),
+        ('local p = Instance.new(part.shape == "wedge" and "WedgePart" or "Part")', "wedge 형상 → WedgePart"),
+        ('p.Transparency = (opts.preview and part.special == "fx") and 1 or part.tr or 0 -- 미리보기에서는 총구 불꽃을 켜지 않는다', "미리보기에서는 총구 불꽃(fx) 투명 · 부품 tr 반영"),
+        ('base = localCF, baseSize = baseSize, baseTr = part.tr or 0', "entries 에 baseTr 기록 (뷰모델 매 프레임 tr)"),
+        ('{ n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90, special = "mag" }', "에너지 총 탱크 가로(ryDeg 90)로 바로잡음"),
+        ('{ n = "Limbs", size = { 1.0, 0.12, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" }', "석궁 활(Limbs) 가로 방향 바로잡음"),
+        ('{ n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" }', "석궁 시위(String) 가로 방향"),
+        ('{ n = "LimbL", size = { 0.55, 0.07, 0.12 }, pos = { -0.62, 0, -1.12 }, role = "accent", ryDeg = 38 }', "석궁 활대 LimbL (ryDeg 38)"),
+        ('{ n = "Canister", shape = "cyl", size = { 0.5, 0.16 }, pos = { 0.2, -0.1, 0.7 }, role = "glowDim", ryDeg = 90 }', "플라즈마 Canister 가로"),
+        ('{ n = "CryoTankL", shape = "cyl", size = { 0.8, 0.2 }, pos = { -0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 }', "냉기총 CryoTankL 가로"),
+        ('{ n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.26, 0.45 }, role = "glowDim", ryDeg = 90 }', "화염방사기 FuelTank 가로"),
+        ('{ n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90 }', "리코셰 디스크 Disc1 rzDeg 90"),
+        ('{ n = "Barrels", shape = "cyl", size = { 1.7, 0.2 }, pos = { 0, 0, -1.75 }, role = "dark", ryDeg = 90, special = "spin" }', "미니건 Barrels 가는 축 (회전 총열 6개는 WeaponDetail)"),
+    ]:
+        check(lit in wmf, "T28(무기)", label)
+    check("Barrel2" not in wm and "Barrel3" not in wm, "T28(무기)", "미니건 옛 추가 총열 Barrel2·Barrel3 제거 (WeaponDetail SpinBarrel 6개로 대체)")
+
+    # ── 파츠 수 시뮬레이션 (WeaponDetail 로직 그대로 이식) ──
+    ab = wm[wm.index("local ARCHETYPES = {"):wm.index("-- ── 무기 28종 → 아키타입")]
+    arch = {}
+    for m in re.finditer(r'^    ([a-z]+) = \{\n(.*?)\n    \},\n', ab, re.M | re.S):
+        body = m.group(2)
+        bm = re.search(r'body = \{ size = \{ ([^}]+) \}, pos = \{ ([^}]+) \} \}', body)
+        parts = [pm.group(1) for pm in re.finditer(r'\{ n = "([A-Za-z0-9]+)"', body)]
+        arch[m.group(1)] = {"bz": float(bm.group(1).split(",")[2]), "parts": parts, "dual": "dual = true" in body}
+    cb = wm[wm.index("local SPEC_CFG = {"):wm.index("-- ── 무기별 스펙 캐시")]
+    specs = {}
+    for m in re.finditer(r'^    ([a-z]+) = \{ arch = "([a-z]+)", extras = \{(.*?)\n    \} \},', cb, re.M | re.S):
+        specs[m.group(1)] = (m.group(2), [pm.group(1) for pm in re.finditer(r'\{ n = "([A-Za-z0-9]+)"', m.group(3))])
+    HOLO = {"rifle", "smg", "shotgun", "energy"}
+
+    def detail_count(an):
+        find = set(arch[an]["parts"])
+        long = arch[an]["bz"] > 1
+        out = 0
+        for _ in (-1, 1):
+            out += 3
+            if long:
+                out += 5
+        out += 1
+        if long:
+            out += 9
+        out += 1
+        if "Barrel" in find:
+            out += 5
+            if an in ("launcher", "energy"):
+                out += 3
+            if an in ("rifle", "smg", "sniper"):
+                out += 9
+        if "Barrels" in find:
+            out += 9
+        if "Grip" in find:
+            out += 7
+        if "Stock" in find:
+            out += 5
+        return out
+
+    counts = {}
+    for wid, (an, extras) in specs.items():
+        parts = arch[an]["parts"] + extras
+        d = detail_count(an)
+        zoom = wid in zoom_ids
+        if zoom:
+            d += (0 if "Scope" in parts else 2) + 7
+        elif an in HOLO:
+            d += 7
+        base = 1 + len(arch[an]["parts"]) + len(extras) + d
+        counts[wid] = (base * 2 if arch[an]["dual"] else base, d)
+    check(len(specs) == 28 and len(counts) == 28 and set(counts) == set(w_ids), "T28(무기)", f"파츠 수 시뮬레이션 대상 28종 = Weapons 목록 28종과 일치 ({len(counts)}/28)")
+    check(all(v[1] >= 20 for v in counts.values()), "T28(무기)", f"WeaponDetail 이 28종 모두에 디테일 20개 이상 추가 (최소 +{min(v[1] for v in counts.values())})")
+    mx = max(v[0] for v in counts.values())
+    mx_ids = sorted(k for k, v in counts.items() if v[0] == mx)
+    check(mx == 76, "T28(무기)", f"총 파츠 수 최대 {mx} (arc · dmr · rail = {mx_ids}) · 최소 {min(v[0] for v in counts.values())} (기존 대비 28종 모두 대폭 증가)")
+    check(all(v[0] >= 29 for v in counts.values()), "T28(무기)", f"28종 전부 29파츠 이상 (최소 {min(v[0] for v in counts.values())} — revolver)")
+
+    # ── 2. Crosshair ──
+    st_block = ch[ch.index("local STYLES = {"):ch.index("local function bar(parent, z)")]
+    styles = re.findall(r'^    ([a-z]+) = \{ dot =', st_block, re.M)
+    check(sorted(styles) == sorted(["rifle", "smg", "shotgun", "sniper", "pistol", "energy", "launcher", "minigun", "bow", "dual"]),
+          "T28(조준선)", f"Crosshair STYLES 10종 = {sorted(styles)}")
+    for lit, label in [
+        ("local WHITE, HOT = Color3.new(1, 1, 1), Color3.fromRGB(255, 84, 92)", "적 조준 시 붉어짐 HOT 색 (255, 84, 92)"),
+        ("function Crosshair.new(gui)", "Crosshair.new(gui)"),
+        ("frame.Name, frame.AnchorPoint, frame.Position, frame.Size = \"Crosshair\", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(72, 72)", "조준선 프레임 72×72 가운데 고정 (기존 이름·크기 유지)"),
+        ("function x.setStyle(kind, color) frame:ClearAllChildren()", "setStyle — 무기 교체 때만 자식 새로 만듦 (ClearAllChildren)"),
+        ("local st = STYLES[kind] or STYLES.rifle", "모르는 계열은 rifle 조준선으로 폴백"),
+        ("x.tint = WHITE:Lerp(color or WHITE, 0.4)", "무기 색을 섞은 기본 조준선 색 (40%)"),
+        ("x.hot += ((o.hot and 1 or 0) - x.hot) * math.min(1, dt * 14)", "적 조준 반응 hot 보간"),
+        ("local color = x.tint:Lerp(HOT, x.hot)", "조준선 색 = tint → HOT 보간"),
+        ("local tr = o.scoped and 1 or 0.08 + o.ads * 0.6", "저격 스코프 중(scoped) 숨김 · ADS 시 반투명"),
+        ("local gap = o.gap - x.hot * 1.5", "벌어짐 gap = 반동·재장전 crossGap − 적 조준 1.5px"),
+        ("ring.Color, ring.Transparency = color, math.min(1, tr + 0.15)", "링(샷건·미니건) 색·투명도"),
+        ("ring.Parent.Size = UDim2.fromOffset(ringSize + gap * 2, ringSize + gap * 2)", "링 크기 = ringSize + gap×2"),
+        ("function x.hit(color, killed) x.hitLen = killed and 0.36 or 0.2", "hit(color, killed) — 처치 0.36초 · 일반 0.2초"),
+        ("mark.Visible = x.hitT > 0 and frame.Visible", "히트마커는 남은 시간 있고 조준선 프레임이 보일 때만"),
+        ("m.f.Size = UDim2.fromOffset(x.killed and 3 or 2, (x.killed and 13 or 9) * (1.25 - 0.25 * pop))", "히트마커 막대 — 처치 시 더 크게"),
+        ("place(m.f, m.a, (x.killed and 11 or 9) + pop * (x.killed and 7 or 3))", "히트마커 안쪽 → 바깥으로 튀어나와 벌어짐"),
+        ('x.setStyle("rifle", WHITE)', "기본 조준선 rifle 로 시작"),
+        ("edge.Color, edge.Transparency, edge.Thickness = Color3.new(0, 0, 0), 0.55, 1", "밝은 바닥 가독성 — 어두운 1px 테두리"),
+    ]:
+        check(lit in chf, "T28(조준선)", label)
+    upd = ch[ch.index("function x.update(dt, o)"):]
+    check("Instance.new" not in upd, "T28(조준선)", "Crosshair.update — 매 프레임 Instance.new 없음 (위치·색·크기만)")
+    check("ClearAllChildren" not in upd and "Destroy" not in upd, "T28(조준선)", "Crosshair.update — 인스턴스 삭제·재생성 없음")
+
+    # FPSController — Crosshair 연결
+    for lit, label in [
+        ('local crosshair = require(script.Parent:WaitForChild("Crosshair")).new(screenGui)', "FPSController — Crosshair 모듈 연결 (screenGui)"),
+        ('local scope = require(script.Parent:WaitForChild("ScopeView")).new(playerGui)', "FPSController — ScopeView 모듈 연결 (playerGui)"),
+        ('crosshair.setStyle(VIEW_BY_ID[def.id], def.glow or def.color)', "무기 교체 시 계열 조준선 설정 (VIEW_BY_ID)"),
+        ('crosshair.frame.Visible = not safe', "안전 구역 → 조준선 프레임 숨김"),
+        ('crosshair.update(dt, { gap = camState.crossGap, ads = VM.adsT, hot = VM.aimHot, scoped = VM.scoped })', "Heartbeat — crosshair.update (gap · ads · hot · scoped)"),
+        ('crosshair.hit(Color3.fromRGB(120, 235, 255), info.killed == true)', "명중 표시 — 사격장 과녁 = 청록"),
+        ('crosshair.hit(Color3.fromRGB(255, 80, 80), true)', "명중 표시 — 처치 = 빨강 (크게)"),
+        ('crosshair.hit(Color3.fromRGB(255, 214, 92), false)', "명중 표시 — 헤드샷 = 금색"),
+        ('crosshair.hit(Color3.fromRGB(255, 255, 255), false)', "명중 표시 — 일반 = 흰색"),
+        ('VM.aimT = (VM.aimT or 0) - dt', "조준 지점 레이캐스트 타이머"),
+        ('if VM.aimT <= 0 and VM.shown ~= nil and not inSafeZone() then -- 초당 10번: 겨눈 곳의 거리와 적인지 여부', "레이캐스트 초당 10번으로 제한 (매 프레임 아님)"),
+        ('VM.aimT = 0.1', "레이캐스트 간격 0.1초"),
+        ('VM.aimParams = VM.aimParams or RaycastParams.new()', "RaycastParams 재사용 (매번 생성 없음)"),
+        ('VM.aimParams.FilterDescendantsInstances = { localCharacter, VM.folder }', "레이캐스트 제외 = 내 캐릭터 · 뷰모델"),
+        ('local h = Workspace:Raycast(cam.Position, cam.LookVector * 1500, VM.aimParams)', "정면 1500 스터드 레이캐스트"),
+        ('VM.aimDist = h and h.Distance / S or nil', "조준 거리(m) = hit.Distance / S"),
+        ('VM.aimHot = h ~= nil and (h.Instance:FindFirstAncestor("ModeEntities") ~= nil or CollectionService:HasTag(h.Instance, TAGS.Dummy))', "적 = ModeEntities 자손 또는 TAGS.Dummy 태그"),
+        ('Dummy = "SFP_Dummy",', "GameConfig.TAGS.Dummy = SFP_Dummy"),
+    ]:
+        check(lit in (fpsf + _flat(cfg)), "T28(조준선)", label)
+    for bad in ("crossBars", "addCrossBar", "hitmarker", "crosshair.Visible ="):
+        check(bad not in fps, "T28(조준선)", f"옛 조준선·히트마커 코드 제거 ({bad!r} 없음)")
+
+    # VIEW_BY_ID 28종 매핑
+    vb = fps[fps.index("local VIEW_BY_ID = {"):]
+    vb = vb[:vb.index("\n}")]
+    mapping = dict(re.findall(r'([a-z]+)\s*=\s*"([a-z]+)"', vb))
+    check(len(mapping) == 28 and set(mapping) == set(w_ids), "T28(조준선)", f"VIEW_BY_ID 28종 전부 = Weapons 28종과 일치 ({len(mapping)}/28)")
+    check(set(mapping.values()) <= set(styles), "T28(조준선)", f"VIEW_BY_ID 계열 값 전부 STYLES 10종 안 ({sorted(set(mapping.values()))})")
+
+    # ── 3. ScopeView ──
+    for lit, label in [
+        ("local LENS = 0.86 -- 화면 높이에 대한 렌즈 지름", "LENS 0.86 — 화면 높이의 86% 렌즈"),
+        ("function ScopeView.new(playerGui)", "ScopeView.new(playerGui)"),
+        ('Name = "SpaceFPS_Scope", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -2, Enabled = false', "ScreenGui SpaceFPS_Scope — ResetOnSpawn=false · IgnoreGuiInset · DisplayOrder -2 · 처음 꺼짐"),
+        ("circle(housing, 1, 1600, BLACK, 0, 2)", "렌즈 바깥 어둠 — 두께 1600 링"),
+        ("local rim = circle(housing, 0.995, 2, Color3.new(1, 1, 1), 0.45, 3)", "렌즈 테두리 (무기 색으로 바뀜)"),
+        ("local dot = line(0, 0, { 0, 5 }, { 0, 5 }, Color3.fromRGB(255, 60, 70))", "조준점 — 화면 한가운데 고정 빨간 점"),
+        ("housing.Position = UDim2.fromScale(0.5 + math.sin(t * 0.9) * 0.0022, 0.5 + math.sin(t * 1.7) * 0.0032 + o.kick * 0.03)", "렌즈 테두리 숨쉬기 흔들림 + 사격 반동(o.kick)"),
+        ("local size = LENS * (1 + (1 - k) * 0.35 + o.kick * 0.03)", "조준 전환 k — 렌즈 크기 1.35배에서 수렴"),
+        ('local z, d = string.format("×%.1f", o.zoom), o.dist and string.format("%d m", o.dist) or "-- m"', "배율 ×%.1f · 거리 %d m 표시"),
+        ("function s.update(k, o) gui.Enabled = k > 0 if k <= 0 then return end", "s.update(k) — k 0 = 숨김 (즉시 Enabled=false)"),
+        ("if o.color ~= color then color = o.color rim.Color = color zoomText.TextColor3, distText.TextColor3 = color, color for _, f in ipairs(tinted) do f.BackgroundColor3 = color end end", "무기 색으로 테두리·글씨·꺾쇠 색 (바뀔 때만)"),
+        ("if zoomText.Text ~= z then zoomText.Text = z end", "배율 글씨는 바뀔 때만 대입"),
+    ]:
+        check(lit in svf, "T28(스코프)", label)
+    supd = sv[sv.index("function s.update(k, o)"):]
+    check("Instance.new" not in supd, "T28(스코프)", "ScopeView.update — 매 프레임 Instance.new 없음")
+    check("local reticle = square(\"Reticle\", LENS, 4)" in svf, "T28(스코프)", "십자선(reticle)은 테두리와 따로 — 가운데 고정 · 테두리만 흔들림")
+
+    for lit, label in [
+        ('local zoomFov = (def and def.zoom) and (def.id == "dmr" and 26 or 18) or 54', "조준 FOV — zoom 무기 18° (dmr 26°) · 일반 54° (기존 42/58 대비 강화)"),
+        ('vm.scoped = def ~= nil and def.zoom == true and vm.adsT > 0.55 and alive and firstPerson and not pendingDead and not safeZoneNow', "vm.scoped — zoom 무기 · ADS 55% 초과 · 생존 · 1인칭 · 부활 대기 아님 · 안전 구역 아님"),
+        ('scope.update(vm.scoped and (vm.adsT - 0.55) / 0.45 or 0, { color = def and (def.glow or def.color), kick = vm.kick, zoom = math.tan(math.rad(camState.baseFov / 2)) / math.tan(math.rad(fov / 2)), dist = vm.aimDist })', "scope.update — k 0~1 · 무기 색 · 반동 · 배율(tan 비) · 거리"),
+        ('if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then', "스코프 중 뷰모델 숨김 (해제·사망·3인칭·안전 구역과 같은 경로)"),
+        ('vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8)) -- 조준경을 보는 동안에도 반동은 가라앉는다', "스코프 중에도 반동(kick)은 가라앉음"),
+        ('if mz and not VM.scoped then', "스코프 중 총구 화염 숨김 (렌즈 가림)"),
+        ('if not VM.scoped and VFX.canFlash("shell_" .. def.id, 0.085) then', "스코프 중 탄피 배출 숨김"),
+    ]:
+        check(lit in fpsf, "T28(스코프)", label)
+
+    m_fov = re.search(r"BASE_FOV = (\d+)", cfg)
+    base_fov = int(m_fov.group(1)) if m_fov else 70
+    mag = math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(18 / 2))
+    check(round(mag, 1) == 4.4, "T28(스코프)", f"정밀 조준 배율 — 기본 FOV {base_fov}° → 18° = ×{mag:.1f} (dmr 26° = ×{math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(26 / 2)):.1f})")
+    check(fps.index("scope.update(") < fps.index("if not vm.folder then return end\n    -- 사망"), "T28(스코프)", "scope.update 는 onRender 앞쪽(뷰모델 early return 전)에서 매 프레임 무조건 호출 → 해제·사망·무기 교체·안전 구역 순간 k=0 으로 즉시 정리")
+
+    # sens 연결
+    for lit, label in [
+        ('UserInputService.MouseDeltaSensitivity = math.clamp((VM.sens or 1) * (1 + (math.min(1, fov / camState.baseFov) - 1) * vm.adsT), 0.05, 5)', "마우스 감도 = sens × (확대 배율만큼 감소) · 0.05~5 클램프 (0/nil 방어)"),
+        ('VM.sens = snap.settings and tonumber(snap.settings.sens) or 1 -- 설정의 마우스 감도', "ProfileSync — settings.sens → VM.sens (nil 이면 1)"),
+        ('settings.sens = math.clamp(toNumber(settings.sens, 1), 0.3, 3)', "DataService — sens 0.3~3 정규화"),
+        ('n = tonumber(payload.sens); if n and n == n then s.sens = math.clamp(n, 0.3, 3) end', "EconomyService.setSettings — sens 숫자만 0.3~3 허용"),
+    ]:
+        check(lit in (fpsf + _flat(data + econ)), "T28(스코프)", label)
+    check(fps.count("MouseDeltaSensitivity") == 1, "T28(스코프)", f"MouseDeltaSensitivity 대입은 한 곳뿐 ({fps.count('MouseDeltaSensitivity')}회)")
+
+    # ── 4. FPSController 자연스러운 모션 ──
+    for lit, label in [
+        ("local calm = 1 - vm.adsT * 0.85", "조준하면 흔들림 85% 감소 (calm)"),
+        ("local breath = math.sin(nowT * 1.7) * 0.014 * calm", "대기 호흡 (sin 1.7Hz × 0.014)"),
+        ("* CFrame.new(-camState.swayX * 0.9 + math.sin(nowT * 0.85) * 0.008 * calm, -camState.swayY * 0.7 - swapDrop + breath + camState.landingDip * 0.35 * calm, 0)", "스웨이 + 좌우 미세 흔들림 + 호흡 + 착지 눌림 (landingDip)"),
+        ("* CFrame.Angles(breath * 0.6, 0, math.sin(vm.bobT) * 0.018 * moving * calm)", "보행 갸웃거림 (bob 위상 기울기)"),
+        ("vm.spinV = (vm.spinV or 0) + ((nowT - vm.lastShotAt < 0.2 and 26 or 0) - (vm.spinV or 0)) * math.min(1, dt * (nowT - vm.lastShotAt < 0.2 and 7 or 1.6))", "미니건 총열 회전 가속·감속 (연사 중 26rad/s)"),
+        ("vm.spinA = ((vm.spinA or 0) + vm.spinV * dt) % (2 * math.pi)", "총열 회전각 누적"),
+        ("extra = CFrame.new(0, 0, (r.boltZ or 0) + math.min(0.26, kick * 0.42)) -- 쏠 때마다 노리쇠가 뒤로 밀린다", "사격 노리쇠 왕복 (kick × 0.42 · 최대 0.26)"),
+        ("elseif sp == \"spin\" then rig = gunCF * CFrame.Angles(0, 0, vm.spinA + (r.spinRad or 0))", "spin 파츠는 rig 회전으로 (spinA + 재장전 spinRad)"),
+        ("local tr = e.baseTr or 0", "파츠별 baseTr(유리 tr · fx) 반영"),
+        ("local rig = gunCF", "파츠별 기준 CFrame (기본 gunCF · spin 은 회전 rig)"),
+        ("e.part.CFrame = rig * e.base * extra", "최종 파츠 CFrame = rig × base × extra"),
+    ]:
+        check(lit in fpsf, "T28(모션)", label)
+
+    # ── 5. LobbyFloat · SoundController — 보는 방향 비행 + 유영 기계음 ──
+    for lit, label in [
+        ('local function floats(plr, humanoid) return GameConfig.isSafeZone(plr:GetAttribute(ATTRS.Zone)) and plr:GetAttribute(ATTRS.InMode) ~= true and plr:GetAttribute(ATTRS.FloatOff) ~= true and humanoid.Health > 0 and not humanoid.Sit end', "floats() — 안전 구역 전용 · 경기 아님 · 유영 켬 · 생존 · Sit 아님 유지"),
+        ("local function aimSwim(dir)", "aimSwim(dir) — 보는 방향으로 이동 입력 기울임"),
+        ("local third = head ~= nil and (cam.Position - head.Position).Magnitude > GameConfig.CAMERA.FIRST_PERSON_DIST", "3인칭 판정 (카메라↔머리 거리 > FIRST_PERSON_DIST)"),
+        ("local mid, dead = third and -10 or 0, third and 10 or 4", "3인칭 -10° 둘레(±10° 무반응) · 1인칭 0°(±4°)"),
+        ("local off = math.deg(math.asin(clamp(look.Y, -1, 1))) - mid", "시선 위아래 각도 − 기준각"),
+        ("local pitch = math.rad(clamp((math.abs(off) - dead) * 1.35, 0, 82)) * math.sign(off)", "비행 기울기 — deadzone 밖 ×1.35 · 최대 82°"),
+        ("local ahead = dir:Dot(flat) -- 앞으로 가는 몫만 기울인다 (옆걸음은 수평, 뒤로 가면 반대로)", "앞으로 가는 몫만 기울임 (옆걸음 수평 · 뒤로 가면 반대)"),
+        ("return dir - flat * ahead * (1 - math.cos(pitch)), ahead * math.sin(pitch)", "수평 방향 + 위아래 비율(-1~1) 반환"),
+        ("local climb = 0", "climb 초기값 0"),
+        ("if swim.on then dir, climb = aimSwim(dir) end", "떠 있을 때만(swim.on) aimSwim 적용"),
+        ("swimStep(dt, body, humanoid, me:GetAttribute(ATTRS.Sliding) == true, climb)", "swimStep 에 climb 전달"),
+        ("pressing and 0 or -SWIM.SINK", "이동 입력 중이면 수평 유지(0) · 손 떼면 -SINK"),
+        ("if swim.on and lifter then lifter.Force = Vector3.zero end", "유영 중 저중력 VectorForce 0 유지"),
+    ]:
+        check(lit in lff, "T28(유영)", label)
+
+    for lit, label in [
+        ('Sfx.muted = group("SF_Muted") -- 여기에 넣은 소리는 들리지 않는다 (떠다닐 때의 발소리)', "SoundController — 소리 그룹 SF_Muted"),
+        ("Sfx.muted.Volume = 0", "SF_Muted 볼륨 0 (발소리 차단)"),
+        ("function Sfx.hum(host)", "Sfx.hum(host) — 유영 기계음"),
+        ('s.Name, s.SoundId, s.Looped, s.Volume = "FloatHum", "rbxassetid://1842359866", true, 0', "APM Machine Hum 1842359866 · 반복 · 볼륨 0 에서 시작"),
+        ("s.SoundGroup, s.RollOffMode = sfxGroup, Enum.RollOffMode.InverseTapered", "sfxGroup · InverseTapered"),
+        ("s.RollOffMinDistance, s.RollOffMaxDistance = 8, 45", "거리 감쇠 8~45 스터드"),
+        ("s.Parent = host s:Play() return s", "host 에 붙이고 재생 후 반환"),
+    ]:
+        check(lit in sfxf, "T28(유영)", label)
+    setvol = sfx[sfx.index("function Sfx.setVolumes"):sfx.index("Sfx.setVolumes(70, 85)")]
+    check("Sfx.muted" not in setvol, "T28(유영)", "setVolumes 는 bgmGroup·sfxGroup 만 — SF_Muted 는 계속 0")
+    sids = [int(x) for x in re.findall(r"id = (\d+)", sfx) if int(x) > 0]
+    check(1842359866 not in sids and "rbxassetid://1842359866" in sfx, "T28(유영)", "기계음 id 양수 1842359866 문자열 (로드 실패해도 오류 없이 무음)")
+
+    for lit, label in [
+        ('local STEP_SOUNDS = { "Running", "Landing", "FreeFalling" }', "차단 대상 — Running(발소리) · Landing(착지) · FreeFalling(바람)"),
+        ("local function hum(st, root, on, dt)", "hum(st, root, on, dt) — 켜고 끄기 · 볼륨·높이 보간"),
+        ('if on and not root:FindFirstChild("Running") then return end -- 기본 캐릭터 소리가 아직 만들어지지 않았다', "기본 캐릭터 소리(Running) 준비 전이면 다음 프레임 재시도"),
+        ("st.hushed = on", "hushed 상태 전환"),
+        ('if s and s:IsA("Sound") then s.SoundGroup = on and Sfx.muted or nil end', "떠 있으면 SF_Muted · 아니면 원래 그룹(nil) 복귀"),
+        ("if st.hum then st.hum:Destroy() end st.hum = nil return", "유영 끝 → 기계음 Destroy (누수 없음)"),
+        ("st.hum = st.hum or Sfx.hum(root)", "기계음은 한 번만 만들어 재사용"),
+        ("local go = clamp(v.Magnitude / 22, 0, 1.2)", "속도 비율 go = |v|/22 (0~1.2)"),
+        ("st.hum.Volume += (0.08 + 0.1 * go - st.hum.Volume) * k", "기계음 볼륨 0.08~0.20 (아주 작게)"),
+        ("st.hum.PlaybackSpeed += (1.25 + 0.4 * go + clamp(v.Y, -12, 12) * 0.015 - st.hum.PlaybackSpeed) * k", "재생 속도 1.25~1.65 + 상승 시 조금 높게"),
+        ("if st.joints then pose(st, dt, now, humanoid, root) end hum(st, root, true, dt)", "떠 있는 사람(안전 구역) → hum 켬"),
+        ("else hum(st, root, false, dt) release(st) end", "공터·유영 끔·부활 전·사망 → hum 끔 (소리 복귀)"),
+    ]:
+        check(lit in lff, "T28(유영)", label)
+
+    # ── 6. TutorialGuide — 연습량 늘린 13단계(PC) + 메인 버튼 안내(SpotlightTour, 214ab27) ──
+    steps_block = tg[tg.index("local STEPS = {"):tg.index("local BUTTONS = {")]
+    step_names = re.findall(r'name = "([^"]+)"', steps_block)
+    want_steps = ["이동", "시선", "달리기", "달리기 고정", "점프", "슬라이드", "사격", "재장전", "조준 사격", "실전", "우주 유영 · 위로", "우주 유영 · 보는 쪽으로", "우주 유영 · 아래로"]
+    check(step_names == want_steps, "T28(튜토리얼)", f"STEPS 13단계 순서 = {step_names}")
+    step_entries = steps_block.split('\n    { name = ')[1:]
+    pc_n = sum(1 for b in step_entries if "pc = " in b)
+    touch_n = sum(1 for b in step_entries if "touch = " in b)
+    no_touch = [b.split('"')[1] for b in step_entries if "touch = " not in b]
+    float_n = sum(1 for b in step_entries if "float = true" in b)
+    check(pc_n == 13 and touch_n == 12 and no_touch == ["달리기"] and float_n == 3, "T28(튜토리얼)", f"PC 13단계 · 터치 12단계 (터치에 없는 단계 = {no_touch} — [달리기] 버튼 고정 단계로 안내) · float 3단계")
+    check("goal = CFG.MOVE" in tgf and "goal = CFG.LOOK" in tgf and "goal = CFG.SPRINT" in tgf and "goal = CFG.JUMPS" in tgf and "goal = CFG.SLIDES" in tgf
+          and "goal = CFG.SHOTS" in tgf and "goal = CFG.AIM_SHOTS" in tgf and "goal = CFG.ENEMIES" in tgf and "goal = CFG.FLY" in tgf,
+          "T28(튜토리얼)", "연습량 목표가 모두 GameConfig.TUTORIAL 상수 — MOVE · LOOK · SPRINT · JUMPS · SLIDES · SHOTS · AIM_SHOTS · ENEMIES · FLY")
+    for lit, label in [
+        ("local function swimming(c, r, sign) -- 떠 있는 장치가 켜진 채 위(1) · 아래(-1)로 움직인 시간 if c.root:FindFirstChild(\"FloatSwim\") and c.root.AssemblyLinearVelocity.Y * sign > 4 then r.sum += c.dt end return r.sum end", "swimming(c, r, sign) — FloatSwim 켜진 채 상승/하강 속도 4 초과 시간 누적(초)"),
+        ("local function count(now, r) -- 꺼짐 → 켜짐으로 바뀐 횟수 if now and not r.was then r.sum += 1 end r.was = now return r.sum end", "count(now, r) — 꺼짐→켜짐 전환 횟수 (점프 3번 · 슬라이드 2번)"),
+        ("local function shots(r, counted) -- 쏜 발수 (재장전으로 늘어난 것은 세지 않는다) local ammo = attr(ATTRS.Ammo) or 0 if counted and r.ammo and ammo < r.ammo then r.sum += r.ammo - ammo end r.ammo = ammo return r.sum end", "shots(r, counted) — 탄약 감소분만 (재장전 제외) · 조준 중일 때만 세는 조준 사격 포함"),
+        ("local on = attr(ATTRS.SprintLock) == true if r.lock == nil then r.lock = on end return on ~= r.lock and 1 or 0", "달리기 고정 감지 — SprintLock 값이 바뀌면 완료 (처음 상태 기준)"),
+        ("if attr(ATTRS.Sprinting) == true and c.hum.MoveDirection.Magnitude > 0.1 then r.sum += c.dt end return r.sum end", "달리기 감지 — Sprinting + 이동 중 시간 (SPRINT 2.5초)"),
+        ("return shots(r, Workspace.CurrentCamera.FieldOfView < 64)", "조준 사격 감지 — FOV < 64 인 동안 탄약 감소분만 (AIM_SHOTS 8)"),
+        ("if c.root:FindFirstChild(\"FloatSwim\") and c.hum.MoveDirection.Magnitude > 0.1 then r.sum += c.dt end return r.sum end", "우주 유영 · 보는 쪽으로 감지 — 떠서 이동한 시간 (FLY 2초)"),
+        ("r.ui.step.Text = string.format(\"튜토리얼 %d / %d · %s\", r.step, #r.list, st.name)", "카드 제목(showStep) — 튜토리얼 n / #list · 단계 이름"),
+        ("string.format(\"튜토리얼 %d / %d · %s %d / %d%s\", r.step, #r.list, st.name, n, st.goal, st.unit)", "진행 숫자 표시 — '튜토리얼 7 / 13 · 사격 3 / 20발' (unit 있을 때 · 값 바뀔 때만)"),
+        ("r.ui.goal.Text = r.touch and st.touch or st.pc", "카드 문구 — 기기별 pc/touch"),
+        ("r.pos, r.look, r.sum, r.ammo, r.lock, r.was, r.shown = nil, nil, 0, nil, nil, nil, nil", "단계 시작마다 진행 값 초기화 (lock · was · shown 포함)"),
+        ("local function tour(r) r.ui.card.Visible = false r.tour = SpotlightTour.start(BUTTONS, function() cleanup(r) end) end", "마지막 → tour(r): 카드 숨기고 SpotlightTour.start(BUTTONS, cleanup)"),
+        ("if r.tour then if attr(ATTRS.InMode) == true then cleanup(r) end return end", "안내 중에는 Heartbeat 단계 정지 · 모드 진입 시 정리"),
+        ("if (touch and st.touch or not touch and st.pc) and not (st.float and attr(ATTRS.FloatOff) == true) then table.insert(run.list, st) end", "기기별 단계 목록 — 우주 유영 끈 사람은 float 단계 제외"),
+        ("local SpotlightTour = require(script.Parent:WaitForChild(\"SpotlightTour\"))", "TutorialGuide — SpotlightTour 연결"),
+        ("local ButtonStyle = require(script.Parent:WaitForChild(\"ButtonStyle\"))", "TutorialGuide — ButtonStyle 연결"),
+        ("ButtonStyle.action(skip, Color3.fromRGB(150, 180, 210), 10)", "건너뛰기 버튼 ButtonStyle.action"),
+        ("ButtonStyle.action(b, Color3.fromRGB(200, 240, 255), 14)", "ask 시작하기·건너뛰기 버튼 ButtonStyle.action"),
+    ]:
+        check(lit in tgf, "T28(튜토리얼)", label)
+    b_block = tg[tg.index("local BUTTONS = {"):tg.index("local TutorialGuide = {}")]
+    b_finds = re.findall(r'find = "([A-Za-z_]+)"', b_block)
+    check(b_finds == ["Menu_shop", "Menu_wardrobe", "Menu_missions", "Menu_settings", "WeaponBtn", "Run", "PlayButton"], "T28(튜토리얼)", f"BUTTONS 7종 = {b_finds}")
+    uif_t = _flat(ui)
+    sprintf_t = _flat(read(os.path.join(ROOT, "src/client/SprintController.client.luau")))
+    check('b.Name = "Menu_" .. m.id' in uif_t and 'makeButton(screenGui, "WeaponBtn"' in fpsf and 'button.Name, button.AnchorPoint = "Run", Vector2.new(1, 1)' in sprintf_t and 'playBtn.Name = "PlayButton"' in uif_t,
+          "T28(튜토리얼)", "BUTTONS 대상 버튼 이름이 실제 코드에 존재 — Menu_* · WeaponBtn · Run(터치) · PlayButton")
+    check("COMPLETE_COIN = 150," in cfg, "T28(튜토리얼)", "GameConfig.TUTORIAL.COMPLETE_COIN = 150 유지 (서버 권위)")
+    check("if not (profile and profile.tutorialDone == true) then remotes[Remotes.CompleteTutorial]:FireServer({ skipped = true }) end" in uif_t, "T28(튜토리얼)", "건너뛰기 → CompleteTutorial { skipped = true } (0₵ 유지)")
+    check("local reward = skipped and 0 or GameConfig.TUTORIAL.COMPLETE_COIN" in _flat(econ) and "profile.tutorialDone = true" in _flat(econ), "T28(튜토리얼)", "완료 보상 150₵ 는 서버 권위 · tutorialDone 1회 한정 · 건너뛰면 0 (유지)")
+
+    # ── 6b. SpotlightTour (214ab27) — 메인 화면 버튼 안내 ──
+    tour_p = os.path.join(ROOT, "src/client/SpotlightTour.luau")
+    check(os.path.isfile(tour_p), "T28(버튼안내)", "새 모듈 존재: src/client/SpotlightTour.luau")
+    tour = read(tour_p) if os.path.isfile(tour_p) else ""
+    tourf = _flat(tour)
+    for lit, label in [
+        ("function SpotlightTour.start(items, onDone)", "SpotlightTour.start(items, onDone) → api { stop }"),
+        ("Name = \"SpaceFPS_Tour\", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 58", "ScreenGui SpaceFPS_Tour — ResetOnSpawn=false · IgnoreGuiInset · DisplayOrder 58"),
+        ("function api.stop() if over then return end over = true for _, c in ipairs(conns) do c:Disconnect() end gui:Destroy() end", "api.stop — 1회만 · 연결 전부 Disconnect · gui Destroy (누수 없음)"),
+        ("local function finish() if over then return end api.stop() onDone() end", "finish — stop 뒤 onDone (TutorialGuide cleanup)"),
+        ("if #list == 0 then task.defer(finish) return api end", "안내할 버튼이 화면에 하나도 없으면 바로 finish (onDone)"),
+        ("if target and target:IsA(\"GuiObject\") and onScreen(target) then list[#list + 1] = { target = target, title = item.title, text = item.text } end", "이름으로 찾은 버튼 중 화면에 보이는 것만 목록에 넣음"),
+        ("local function onScreen(o) local p = o while p and p:IsA(\"GuiObject\") do if not p.Visible then return false end p = p.Parent end return p ~= nil and p:IsA(\"ScreenGui\") and p.Enabled and o.AbsoluteSize.X > 4 end", "onScreen — 부모 Visible · ScreenGui.Enabled · 실제 크기 > 4"),
+        ("local block = make(\"TextButton\", { Name = \"Block\", Text = \"\", AutoButtonColor = false, Modal = true, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, gui)", "Block — 화면 전체 투명 Modal TextButton (뒤 버튼 못 누름 · 마우스 풀림)"),
+        ("for i = 1, 4 do dark[i] = make(\"Frame\", { Name = \"Dark\", BackgroundColor3 = Color3.fromRGB(2, 5, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2 }, gui) end", "어둠 판 4개 (밝게 남길 버튼 바깥 4방향)"),
+        ("local ring = make(\"Frame\", { Name = \"Ring\", BackgroundTransparency = 1, ZIndex = 3 }, gui)", "버튼 둘레 고리(Ring) — 시안 테두리 맥동"),
+        ("local W, H = 380, 172", "설명 카드 380×172 (UIScale 0.72~1.25)"),
+        ("page.Text = string.format(\"메인 화면 버튼 %d / %d\", index, #list)", "카드 쪽수 '메인 화면 버튼 n / #list'"),
+        ("nextBtn.Text = index == #list and \"시작하기\" or \"다음 ▶\"", "마지막 항목 버튼 문구 = 시작하기"),
+        ("if not item then return finish() end", "go() — 항목을 다 넘기면 finish"),
+        ("if not item.target.Parent or not onScreen(item.target) then return end -- 다른 창이 잠깐 덮은 동안에는 자리를 지킨다", "대상 버튼이 사라진 프레임은 건너뜀 (자리 지킴)"),
+        ("local x0, y0, x1, y1 = math.round(rect[1]), math.round(rect[2]), math.round(rect[3]), math.round(rect[4]) -- 정수로 맞춰야 판 사이에 선이 안 보인다", "어둠 판 좌표 정수 반올림 (판 사이 선 방지)"),
+        ("shade += (DIM - shade) * math.min(1, dt * 7)", "어둠 농도 DIM 0.5 로 부드럽게"),
+        ("conns[1] = RunService.RenderStepped:Connect(frame)", "RenderStepped 연결 1"),
+        ("conns[2] = block.Activated:Connect(go)", "아무 곳이나 누르면 다음 (Block.Activated → go)"),
+        ("conns[3] = nextBtn.Activated:Connect(go)", "다음 버튼 → go"),
+        ("conns[4] = skipBtn.Activated:Connect(finish)", "건너뛰기 버튼 → finish"),
+        ("conns[5] = UserInputService.InputBegan:Connect(function(inp, typed) if typed then return end if inp.KeyCode == Enum.KeyCode.Return then go() elseif inp.KeyCode == Enum.KeyCode.K then finish() end end)", "Enter = 다음 · K = 그만 보기 (글쓰기 중 무시)"),
+        ("ButtonStyle.action(b, Color3.fromRGB(200, 240, 255), 12)", "다음·건너뛰기 버튼 ButtonStyle.action"),
+        ("skipBtn.Text = \"건너뛰기\"", "건너뛰기 버튼 문구"),
+        ("go() return api", "시작하자마자 첫 버튼 안내"),
+    ]:
+        check(lit in tourf, "T28(버튼안내)", label)
+    frame_src = tour[tour.index("local function frame(dt)"):tour.index("conns[1] = RunService.RenderStepped")] if "local function frame(dt)" in tour else ""
+    check(frame_src != "" and "Instance.new" not in frame_src and "Destroy" not in frame_src and "Connect(" not in frame_src, "T28(버튼안내)", "frame — 매 프레임 Instance.new/Connect/Destroy 없음 (위치·크기·투명도만)")
+    check(tourf.count(":Connect(") == 5, "T28(버튼안내)", f"연결 5개 (RenderStepped · Block · Next · Skip · InputBegan) — stop 에서 전부 Disconnect ({tourf.count(':Connect(')}개)")
+    check("if over then return end" in tourf and "over = true" in tourf, "T28(버튼안내)", "중복 stop·finish 방어 (over 플래그)")
+
+    # ── 7. 기본 보안 불변식 (T28 무변경 확인) ──
+    check("[406246487] = true" in cfg, "T28(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau"))), "T28(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "T28(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "T28(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+fails = [r for r in results if not r[0]]
+print("----", len(results), "checks, fails", len(fails))
+
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -2831,6 +3239,7 @@ def main():
     check_final_climb()
     check_ending_and_locks()
     check_polish_8f56ddb()
+    check_t28()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
