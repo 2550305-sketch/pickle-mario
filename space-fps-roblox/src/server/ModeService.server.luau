@@ -29,7 +29,7 @@
 --    · 봇·몬스터 원거리 공격은 즉시 판정(히트스캔, 명중 확률 55%) — 원본의 비행 투사체 궤적은 단순화
 --    · 보스 패턴은 slam·summon·breath·blink·pull·dive·sandstorm·shadow 를 텔레그래프 없이 범위/피해로 재현
 --    · 1·2·3부 마지막 보스의 페이즈 2 전용 공격 15종과 최종 보스 7종은 BossPhase2 · BossPatterns 가 맡는다
---    · 최종 보스: 변신·포효·연타 처형 연출은 FinalBoss 모듈. 발판 등반과 전용 패턴 7종은 아직 생략
+--    · 최종 보스: 전용 공격 7종 · 변신·포효·발판 등반·연타 처형은 FinalBoss 모듈
 -- ============================================================================
 
 local CollectionService = game:GetService("CollectionService")
@@ -1313,6 +1313,20 @@ FinalBoss.api.place = ModeService.placeEntity
 FinalBoss.api.invuln = Combat.setInvulnerable
 FinalBoss.api.clear = ModeService.clearStoryStage
 FinalBoss.api.refill = Combat.refill
+FinalBoss.api.toast = toast
+FinalBoss.api.sweep = function(sess) -- 보스만 남기고 모두 지운다 (보상 없음)
+    for i = #allEntities, 1, -1 do
+        local rec = allEntities[i]
+        if rec and rec.owner == sess and rec ~= sess.boss then destroyEntity(rec) end
+    end
+end
+FinalBoss.api.guard = function(sess, etype, x, y, z, r)
+    local rec = spawnMonster(sess, etype, { x = x, z = z })
+    rec.pos = Vector3.new(x, y, z) * S
+    rec.perch = { x = x, y = y, z = z, r = r }
+    ModeService.placeEntity(rec)
+    return rec
+end
 -- 연출 도중에 판이 바뀔 때: 잠금을 풀고, 격퇴한 뒤라면 결과 화면 전이라도 클리어로 친다
 local function endCine(sess)
     if sess.cine and sess.cine.step == "win" then ModeService.clearStoryStage(sess) end
@@ -2093,6 +2107,7 @@ local function updateEntity(sess, rec, dt)
     rec.strafeT -= dt
 
     if rec.final and rec.phase == 2 then return FinalBoss.fight(sess, rec, dt) end
+    if rec.perch then return FinalBoss.guard(sess, rec, dt) end
     if rec.boss then
         -- 보스는 느리게 다가오며 특수 패턴을 쓴다. 페이즈 2 포효 중에는 제자리에서 공격하지 않는다
         local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil

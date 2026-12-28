@@ -397,6 +397,7 @@ GameConfig.PAD_COOLDOWN = 2.0
 GameConfig.PAD_SCAN_INTERVAL = 0.12 -- 구역 판정·발판 확인 주기(초) — [MVP 값]
 
 -- 리스폰·순간이동 때 HumanoidRootPart 를 놓는 높이(studs). 바닥(0) 위로 조금 띄워 끼임을 막는다.
+GameConfig.BODY_SCALE = 1.1 -- 플레이어 캐릭터의 몸 크기 (원래 체형의 배수. 눈높이와 맞는 범위도 함께 커진다)
 GameConfig.SPAWN_ROOT_Y = 3.6
 
 -- 구역별 리스폰 지점(미터·yaw). 공용 공터는 원(spawnRing 26m) 위 8자리 중 하나를 골라 쓴다 (index.html:15329)

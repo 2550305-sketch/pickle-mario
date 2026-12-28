@@ -1,7 +1,7 @@
 --!nonstrict
 -- ============================================================================
 --  Space FPS · Roblox 이식 — FinalCineFX (ModuleScript, Client)
---  최종 보스(10-5) 연출: 변신 컷신 · 포효 · 날아가기 · 연타 처형 · 연쇄 폭발.
+--  최종 보스(10-5) 연출: 변신 컷신 · 포효 · 날아가기 · 연타 처형 · 연쇄 폭발. (발판 등반은 FinalClimbFX)
 --  진행과 판정은 서버(FinalBoss)가 한다. 여기서는 카메라·보스 자세·효과·연타 입력만 맡는다.
 --    FX.play(ev, shakeSetting) · FX.clear()
 -- ============================================================================
@@ -18,6 +18,7 @@ local FC = require(Shared:WaitForChild("FinalCine"))
 local RemotesDef = require(Shared:WaitForChild("Remotes"))
 local Cinematic = require(script.Parent:WaitForChild("Cinematic"))
 local Kit = require(script.Parent:WaitForChild("BossPhase2FX")).kit
+local Climb = require(script.Parent:WaitForChild("FinalClimbFX"))
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
 local VFX = require(script.Parent:WaitForChild("VFXController"))
 
@@ -389,7 +390,7 @@ end
 -- 처형 장면의 카메라: 머리 둘레를 돌며 다가간다
 local function orbit(r, t)
     local u = r.u
-    local a, d = 0.55 + t * 0.3, 32 - math.min(8, t * 3)
+    local a, d = (r.yaw or 0) + 0.55 + t * 0.3, 32 - math.min(8, t * 3)
     look(r, r.head + V(math.sin(a) * d, 4 + math.sin(t * 1.4) * 2, math.cos(a) * d) * u, r.head - V(0, 2 * u, 0), 64)
 end
 
@@ -489,6 +490,7 @@ end
 
 function FX.clear()
     clearCracks()
+    Climb.stop()
     local r = run
     if r then
         pcall(pose, r)
@@ -510,10 +512,24 @@ function FX.play(ev, shakeSetting)
         Sfx.play("result")
         return
     end
+    if ev.step == "climb" then -- 착지했다: 카메라와 조작을 돌려주고 발판을 세운다
+        if r then
+            pcall(pose, r)
+            release(r)
+        end
+        Climb.start(ev)
+        Cinematic.play({ kick = "발판 등반", title = "머리까지 올라가라", line = "하늘 — 코어가 무적이에요! 앞의 발판을 타고 올라가 머리를 노리세요!", color = GOLD, duration = 3 })
+        return
+    elseif ev.step == "armed" then
+        Climb.armed()
+        Cinematic.play({ title = "머리로 점프!", line = "정상 끝에서 보스 머리를 향해 뛰어내리세요", color = GOLD, duration = 2.2 })
+        return
+    end
     if not STEP[ev.step] then return end
-    if ev.pos then -- 새 연출 (intro · roar). qte · finish 는 앞 장면의 보스와 카메라를 이어받는다
+    Climb.stop()
+    if ev.pos then -- 새 연출 (intro · roar · qte). finish 는 앞 장면의 보스와 카메라를 이어받는다
         if r then release(r) end
-        r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, shake = 0 }
+        r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, yaw = ev.yaw, shake = 0 }
         run = r
         setHud(false)
         RunService:BindToRenderStep("SF_FinalCine", Enum.RenderPriority.Camera.Value + 3, frame)

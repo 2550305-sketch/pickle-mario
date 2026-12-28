@@ -159,7 +159,7 @@ function BP.hits(h, t, px, py, pz, up)
     elseif k == "drop" then
         if h.fired or t < h.warn + BP.DROP_SEC then return false end
         h.fired = true
-        return flat(h, px, pz) < h.r
+        return flat(h, px, pz) < h.r and (h.y == nil or math.abs(py - h.y) < 2.5) -- y: 등반 발판 위의 불덩이
     elseif k == "pull" then
         if h.fired or t < h.dur then return false end
         h.fired = true

@@ -369,7 +369,7 @@ function MAKE.drop(h)
     local parts, tick, pos = warning(h, y)
     local size = (h.size or 1.15) * S * 1.5
     local rock = h.style == "rock"
-    local THROW = 1.1 -- 바위는 떨어지기 전 이만큼 동안 보스 머리에서 하늘로 날아간다
+    local THROW = h.from and 1.1 or 0 -- 던진 바위는 떨어지기 전 이만큼 동안 보스 머리에서 하늘로 날아간다
     local top = pos + Vector3.new(0, BP.DROP_FROM * S, 0)
     local star, core, done
     return parts, function(t)

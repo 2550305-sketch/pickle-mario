@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local BP = require(Shared:WaitForChild("BossPatterns"))
+local FC = require(Shared:WaitForChild("FinalCine"))
 
 local S = GameConfig.STUD_PER_METER
 local LEAD = 0.1       -- 장판 시작을 조금 뒤로 잡아 클라이언트가 처음부터 그리게 한다
@@ -320,6 +321,21 @@ function BossPhase2.dropKit(sess, rec, x, z)
     st.hazards[#st.hazards + 1] = h
 end
 
+BossPhase2.feetOf = feetOf
+-- 서버가 지금 보고 있는 플레이어 위치가 실제로 찍힌 시각
+function BossPhase2.seenAt(sess)
+    return Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3)
+end
+-- 등반 중 떨어지는 불덩이 (m)
+function BossPhase2.fireball(sess, rec, x, y, z)
+    local C = FC.CLIMB
+    local h = { k = "drop", x = x, y = y, z = z, r = C.FIRE_R, warn = 0.9, dmg = C.FIRE_DMG, color = 0xff5a1e, rim = 0xffb066, style = "rock" }
+    local at = Workspace:GetServerTimeNow() + LEAD
+    api.send(sess, { kind = "p2", at = at, hazards = { h } })
+    h.at = at
+    rec.p2s.hazards[#rec.p2s.hazards + 1] = h
+end
+
 local function step(sess, rec, dt)
     local st = rec.p2s
     st.patT -= dt
@@ -330,7 +346,7 @@ local function step(sess, rec, dt)
     local feet = feetOf(sess.player)
     if not feet then return end
     -- 서버가 보는 플레이어 위치는 조금 과거다 → 장판도 그때 모습으로 판정해 "피했는데 맞는" 일을 줄인다
-    local now = Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3)
+    local now = BossPhase2.seenAt(sess)
     st.blocked = st.blocked or function(ax, ay, az, bx, by, bz)
         local from = Vector3.new(ax, ay, az) * S
         return Workspace:Raycast(from, Vector3.new(bx, by, bz) * S - from, api.rayParams(sess)) ~= nil

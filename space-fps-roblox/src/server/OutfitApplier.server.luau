@@ -139,7 +139,7 @@ local function rememberBody(character)
     showAll(character) -- 먼저 입힌 의상이 숨긴 옷까지 원래대로 기억한다
     restoreOriginals(character)
     local ok, desc = pcall(function() return humanoid:GetAppliedDescription() end)
-    if ok and desc then bodies[character] = { original = desc, shape = "" } end
+    if ok and desc then bodies[character] = { original = desc } end -- shape 가 비어 있어 옷이 없어도 한 번은 크기를 맞춘다
 end
 
 -- 옷차림에 맞는 체형으로 바꾼다. 다른 호출이 바꾸는 중이면 false (그 호출이 마지막 옷차림까지 처리한다)
@@ -163,6 +163,7 @@ local function shapeBody(character, humanoid, top, bottom)
         if top or bottom then
             for name, value in pairs(BLOCK_SCALES) do desc[name] = value end
         end
+        for _, name in ipairs({ "HeightScale", "WidthScale", "DepthScale", "HeadScale" }) do desc[name] *= GameConfig.BODY_SCALE end
         humanoid:ApplyDescription(desc)
     end)
     st.busy = false
