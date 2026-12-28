@@ -518,9 +518,15 @@ GameConfig.LOBBY_FLOAT = { LIFT = 0.95, BOB = 0.22, ACCEL = 5.5, BRAKE = 4.2, VI
 GameConfig.LOBBY_SWIM = { VSPEED = 13, VACCEL = 30, SINK = 1.2, HOLD = 0.26, CEIL_MARGIN = 5, ACCEL = 2.6, BRAKE = 1.5 }
 
 GameConfig.TUTORIAL = {
-    MOVE = 3,            -- 걸을 거리 (m)
-    LOOK = 0.55,         -- 시선을 돌릴 각도 합계 (rad)
-    ENEMIES = 3,         -- 마지막 쉬운 웨이브의 적 수
+    MOVE = 15,           -- 걸을 거리 합계 (m)
+    LOOK = 4,            -- 시선을 돌릴 각도 합계 (rad)
+    SPRINT = 2.5,        -- 달릴 시간 (초)
+    JUMPS = 3,
+    SLIDES = 2,
+    SHOTS = 20,          -- 자유 사격 발수
+    AIM_SHOTS = 8,       -- 조준한 채 쏠 발수
+    FLY = 2,             -- 보는 쪽으로 날 시간 (초)
+    ENEMIES = 5,         -- 마지막 쉬운 웨이브의 적 수
     COMPLETE_COIN = 150, -- 첫 완료 보상 (1회 한정)
 }
 

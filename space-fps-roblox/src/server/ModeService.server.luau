@@ -2613,7 +2613,7 @@ evEnterMode.OnServerEvent:Connect(function(player, opts)
         if sess and sess.base == "tutorial" and sess.waveState == "idle" and not sess.prepUntil then
             sess.waveState, sess.wave = "active", 1
             for i = 1, GameConfig.TUTORIAL.ENEMIES do
-                sess.pendingSpawns[i] = { t = 0.25 + i * 0.55, type = "scout", at = { x = sess.arena.cx + (i - 2) * 6, z = sess.arena.cz - sess.arena.halfZ + 4 } }
+                sess.pendingSpawns[i] = { t = 0.25 + i * 0.55, type = "scout", at = { x = sess.arena.cx + (i - (GameConfig.TUTORIAL.ENEMIES + 1) / 2) * 5, z = sess.arena.cz - sess.arena.halfZ + 4 } }
             end
             bigMsg(sess, "적 " .. GameConfig.TUTORIAL.ENEMIES .. "마리를 처치하세요!")
             pushState(sess)
