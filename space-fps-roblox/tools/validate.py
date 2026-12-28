@@ -1583,7 +1583,8 @@ def check_boss_phase2():
         ("local at = Workspace:GetServerTimeNow() + LEAD", "장판 시각 = 서버 시계 + LEAD"),
         ('api.send(sess, { kind = "p2", id = id, name = ctx.name or BP.NAME[id], at = at, boss = rec.pos, hazards = ctx.list, rings = ctx.rings })', "클라에 p2 이벤트 (id·이름(ctx.name 우선 — 보스 소환 이름)·at·보스 위치·장판·소환 자리) 전송"),
         ("for _, h in ipairs(ctx.list) do h.at = at st.hazards[#st.hazards + 1] = h end", "보낸 표와 판정용 표를 분리해 보관"),
-        ("local now = Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3)", "지연 보정 = 0.2초 + 핑 (0~0.3초 상한)"),
+        ("function BossPhase2.seenAt(sess) return Workspace:GetServerTimeNow() - SEEN_LATE - math.clamp(sess.player:GetNetworkPing(), 0, 0.3) end", "지연 보정 = 0.2초 + 핑 (0~0.3초 상한) — seenAt 한 곳에서 계산 (등반 가시와 같은 시계)"),
+        ("local now = BossPhase2.seenAt(sess)", "step: 판정 시각은 BossPhase2.seenAt (등반 가시와 같은 식)"),
         ("local over, hit = t >= BP.duration(h), false", "수명이 다하면 제거 (over)"),
         ('if h.k == "shot" then local r = BP.stepShot(h, math.min(t, BP.SHOT_LIFE), feet.X, feet.Y, feet.Z, st.blocked)', "투사체는 서버가 stepShot 으로 판정 (막히면 wall)"),
         ("elseif t > 0 then hit = BP.hits(h, t, feet.X, feet.Y, feet.Z, up) end", "그 밖의 장판은 BP.hits — 클라와 같은 식·같은 표 (딛고 선 바닥 기준 up 전달)"),
@@ -1835,7 +1836,7 @@ def check_final_cine():
         ("local function stage(sess, rec, z) rec.pos = spot(sess.arena, z, 0) rec.yaw = math.pi rec.gait = 0 FinalBoss.api.place(rec)", "stage: 보스를 아레나 안 정해진 자리에 세움"),
         ('p:SetAttribute("Owner", sess.player.UserId) CollectionService:AddTag(p, FC.TAG)', "연출 파츠에 Owner·SF_FinalBoss 태그 (본인 보스만 화면에서 움직임)"),
         ("rec.invulnUntil = os.clock() + FC.INTRO FinalBoss.api.invuln(sess.player, 6.5)", "변신 중 보스 무적 3.4초 · 플레이어 무적 6.5초"),
-        ("function FinalBoss.roar(sess, rec) BossPhase2.clear(sess, rec) -- 남은 장판 · 메디킷 정리 rec.hp = 1 rec.invulnUntil = math.huge", "HP 1 포효: 남은 장판·메디킷 clear + 보스 HP 1 고정 + 영구 무적 (총으로 안 끝난다)"),
+        ("function FinalBoss.roar(sess, rec) FinalBoss.api.sweep(sess) -- 충격파에 부하들도 쓸려 나간다 BossPhase2.clear(sess, rec) -- 남은 장판 · 메디킷 정리 rec.hp = 1 rec.invulnUntil = math.huge", "HP 1 포효: 부하 sweep + 남은 장판·메디킷 clear + 보스 HP 1 고정 + 영구 무적 (총으로 안 끝난다)"),
         ("FinalBoss.api.invuln(sess.player, 60)", "포효~처형 동안 플레이어 무적 60초"),
         ("ev.from = root and root.Position or rec.pos", "날아가기 시작점 = 지금 내 위치"),
         ("ev.to = spot(sess.arena, FC.LAND_Z, GameConfig.SPAWN_ROOT_Y)", "착지점 = 광장 끝 LAND_Z (아레나 안으로 clamp)"),
@@ -1850,13 +1851,13 @@ def check_final_cine():
         ("if (sess.player:GetAttribute(PREP) or 0) < clock() + 1 then sess.player:SetAttribute(PREP, clock() + 30) end", "연출 중 PrepUntil = 지금+30 유지 (사격·슬라이드 잠금)"),
         ("if t >= FC.INTRO then sess.cine = nil unlock(sess, c) end", "intro 끝 → 잠금 해제 (전투 재개)"),
         ("if t >= FC.ROAR and not c.moved then c.moved = true if root then root.CFrame = CFrame.new(c.to) end", "ROAR 순간 플레이어를 광장 끝으로 날려 보냄"),
-        ('''if t >= FC.ROAR + FC.FLY + FC.LAND then c.n = 0 begin(sess, "qte") end''', "비행·착지 뒤 qte 시작 (n=0)"),
+        ('''if t >= FC.ROAR + FC.FLY + FC.LAND then startClimb(sess, c) end''', "비행·착지(ROAR+FLY+LAND) 뒤 발판 등반 시작 (startClimb — 잠금 해제 · 체력 회복 · 재개)"),
         ('''elseif c.step == "qte" then if c.n >= FC.NEED or t >= FC.QTE_MAX then begin(sess, "finish") end''', "qte: 18회 또는 25초에 finish"),
-        ('''elseif c.step == "finish" and t >= FC.FINISH then FinalBoss.api.kill(sess) unlock(sess, c) begin(sess, "win")''', "finish 끝 → kill(보상) · unlock · win"),
+        ('''elseif c.step == "finish" and t >= FC.FINISH then FinalBoss.api.kill(sess) if root then root.CFrame = CFrame.new(spot(sess.arena, FC.BOSS_Z + 34, GameConfig.SPAWN_ROOT_Y + 1.5)) end -- 공중에서 붙잡힌 플레이어를 바닥으로 unlock(sess, c) begin(sess, "win")''', "finish 끝 → kill(보상) · 공중에 붙잡힌 플레이어를 바닥으로 · unlock · win"),
     ]:
         check(lit in fbf, "FinalBoss", label)
-    check(fbf.index("function FinalBoss.stop") < fbf.index("function FinalBoss.update") < fbf.index("return FinalBoss"),
-          "FinalBoss", "stop 정의 뒤 update 정의")
+    check(fbf.index("function FinalBoss.stop") < fbf.index("function FinalBoss.update") < fbf.rindex("return FinalBoss") and fbf.rstrip().endswith("return FinalBoss"),
+          "FinalBoss", "stop 정의 뒤 update 정의 · 파일 끝 return FinalBoss (앞의 return FinalBoss.climb 는 세지 않음)")
     # 최종 보스 페이즈 2 전투: 제자리 전용 7종 · 일반 몹 합류 · 보급 (cd1ee0f)
     for lit, label in [
         ('local BossPhase2 = require(script.Parent:WaitForChild("BossPhase2"))', "FinalBoss 가 BossPhase2 모듈 사용"),
@@ -1912,8 +1913,8 @@ def check_final_cine():
         ("cam.CameraType = Enum.CameraType.Custom", "release: 카메라를 플레이어에게 돌려준다"),
         ('''local ok, err = pcall(STEP[r.step], r, math.max(0, Workspace:GetServerTimeNow() - r.at), dt) if not ok then warn("[FinalCineFX] " .. tostring(r.step) .. ": " .. tostring(err)) FX.clear() end''', "장면 오류가 나도 FX.clear 로 원복"),
         ("if not hum or hum.Health <= 0 then return FX.clear() end", "화면 쪽에서도 쓰러지면 연출 원복"),
-        ('function FX.clear() clearCracks() local r = run if r then pcall(pose, r) release(r) end end', "FX.clear: 균열 정리 + 보스 자세 원래대로 + release"),
-        ("if ev.pos then -- 새 연출 (intro · roar). qte · finish 는 앞 장면의 보스와 카메라를 이어받는다 if r then release(r) end r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, shake = 0 } run = r setHud(false)", "새 연출(intro·roar)은 이전 연출을 먼저 release"),
+        ('function FX.clear() clearCracks() Climb.stop() local r = run if r then pcall(pose, r) release(r) end end', "FX.clear: 균열 정리 + 등반 발판 정리(Climb.stop) + 보스 자세 원래대로 + release"),
+        ("if ev.pos then -- 새 연출 (intro · roar · qte). finish 는 앞 장면의 보스와 카메라를 이어받는다 if r then release(r) end r = { pos = ev.pos, height = ev.height, u = ev.height / 18.3, head = ev.pos + V(0, ev.height, 0), from = ev.from, to = ev.to, yaw = ev.yaw, shake = 0 } run = r setHud(false)", "새 연출(intro·roar·qte)은 이전 연출을 먼저 release · 처형 카메라 yaw 도 받는다"),
         ('RunService:BindToRenderStep("SF_FinalCine", Enum.RenderPriority.Camera.Value + 3, frame)', "카메라 우선순위+3 에서 매 프레임 갱신 (한 번만 bind)"),
         ('''local function press() local r = run if not r or r.step ~= "qte" or not r.began then return end local now = os.clock() if now - (r.tapAt or 0) < FC.TAP_GAP then return end r.tapAt = now r.n = math.min(FC.NEED, r.n + 1) -- 다 채운 뒤에도 계속 보낸다: 서버가 한두 번을 못 셌어도 이어서 누르면 끝난다''', "③ 연타 입력: qte 일 때만 · TAP_GAP 0.055초 간격 · 18을 채운 뒤에도 계속 전송 (표시는 18 고정 — 서버가 놓친 탭을 이어서 채움)"),
         ("inp.KeyCode == Enum.KeyCode.Space or inp.KeyCode == Enum.KeyCode.ButtonA or inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch", "연타 입력: Space·게임패드 A·마우스·터치"),
@@ -1923,7 +1924,7 @@ def check_final_cine():
         ('count.Text = "0 / " .. FC.NEED', "연타 카운터 0 / 18"),
         ('''if ev.step == "finish" then r.orbitT = Workspace:GetServerTimeNow() - r.at end r.step, r.at, r.began = ev.step, ev.at, false''', "qte·finish 는 앞 장면의 보스를 이어받고 began=false 로 시작"),
         ("if not STEP[ev.step] then return end", "모르는 step 은 무시"),
-        ("local a, d = 0.55 + t * 0.3, 32 - math.min(8, t * 3)", "처형 카메라: 머리 둘레 회전하며 다가감"),
+        ("local a, d = (r.yaw or 0) + 0.55 + t * 0.3, 32 - math.min(8, t * 3)", "처형 카메라: 보스가 보던 방향 + 0.55 rad 부터 머리 둘레 회전하며 다가감"),
         ("local h = 120 * u", "처형 빛기둥 높이 120u"),
         ("task.delay(1, p.Destroy, p)", "빛기둥 1초 뒤 Destroy"),
     ]:
@@ -1974,6 +1975,178 @@ def check_final_cine():
         check(lit in fpsf, "FPSController", label)
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 16. T15 10-5 발판 등반 (FinalCine.course · FinalBoss.climb · FinalClimbFX) + 몸 크기 1.1배 (08c96f8)
+#     원본: finalStartClimbCourse · finalClimbObstacles · CLIMB_OBS · finalClimbFire
+# ────────────────────────────────────────────────────────────────────────────
+def check_final_climb():
+    fc_path = os.path.join(ROOT, "src/shared/FinalCine.luau")
+    fcx_path = os.path.join(ROOT, "src/client/FinalClimbFX.luau")
+    check(os.path.isfile(fcx_path), "FinalClimbFX", "새 모듈 존재: src/client/FinalClimbFX.luau")
+    fcf = _flat(read(fc_path)) if os.path.isfile(fc_path) else ""
+    fbf = _flat(read(os.path.join(ROOT, "src/server/FinalBoss.luau")))
+    fxf = _flat(read(fcx_path)) if os.path.isfile(fcx_path) else ""
+    cfx = _flat(read(os.path.join(ROOT, "src/client/FinalCineFX.luau")))
+    modef = _flat(read(os.path.join(ROOT, "src/server/ModeService.server.luau")))
+    b2f = _flat(read(os.path.join(ROOT, "src/server/BossPhase2.luau")))
+    bpf = _flat(read(os.path.join(ROOT, "src/shared/BossPatterns.luau")))
+    bp2f = _flat(read(os.path.join(ROOT, "src/client/BossPhase2FX.luau")))
+    gcf = _flat(read(os.path.join(ROOT, "src/shared/GameConfig.luau")))
+    oaf = _flat(read(os.path.join(ROOT, "src/server/OutfitApplier.server.luau")))
+
+    # ── FinalCine — 등반 코스 수치 (원본 finalStartClimbCourse · CLIMB_OBS) ──
+    for lit, label in [
+        ("FC.CLIMB = { R0 = 55, R1 = 18, SWEEP = math.pi * 2.5, GAP = 2.62, SUMMIT = 10.8, W = 3.4, D = 2.4, REST_W = 6.6, REST_D = 4.2,", "코스: 반지름 55→18m · 1.25바퀴(2.5π) · 간격 2.62m · 정상 = 머리+10.8m · 발판 3.4×2.4 / 안식처 6.6×4.2"),
+        ("WALL_H = 1.0, WALL_T = 0.34, WALL_W = 3.3,", "낮은 벽: 높이 1.0m · 두께 0.34m · 폭 3.3m (원본 CLIMB_OBS.wallH·wallT·wallLen)"),
+        ("TRAP_DOWN = 2.1, TRAP_WARN = 0.55, TRAP_UP = 1.35, TRAP_W = 2.7, TRAP_D = 1.55, SPIKE_H = 0.62, TRAP_DMG = 20,", "가시: 내려감 2.1초 · 예고 0.55초 · 솟음 1.35초 · 판정 2.7×1.55m · 높이 0.62m · 피해 20"),
+        ("FALL_DMG = 50, GRACE = 1.2,", "추락 피해 50 · 시작 유예 1.2초"),
+        ("MOB_EVERY = 8, FIRE_EVERY = 2.2, FIRE_DMG = 12, FIRE_R = 2,", "등반 중 잡몹 8초마다 · 불덩이 2.2초마다 · 피해 12 · 반지름 2m"),
+        ("export type Step = { x: number, y: number, z: number, yaw: number, w: number, d: number, rest: boolean }", "Step 타입 (서버·화면이 같은 표를 쓴다)"),
+        ("export type Course = { steps: { Step }, walls: { Mark }, traps: { Mark }, guards: { Mark }, summit: Step, headX: number, headY: number, headZ: number }", "Course 타입: steps·walls·traps·guards·summit·머리 좌표"),
+        ("function FC.course(bx: number, bz: number, headY: number, lx: number, lz: number): Course", "FC.course: 보스·머리 높이·착지점을 받아 코스를 만든다 (같은 입력 = 같은 코스)"),
+        ("local z0, z1 = lz - 3.2, bz + C.R0", "진입로: 착지점 3.2m 앞 → 보스에서 55m"),
+        ("local y0, y1 = 0.55, 2.6", "진입로 높이 0.55m → 2.6m"),
+        ("local n = math.max(10, math.floor(len / C.GAP + 0.5) + 1)", "진입로 발판 수 = 거리 / 2.62 (최소 10 · 0 나누기 없음: n-1 ≥ 9)"),
+        ("local k = (C.R1 - C.R0) / C.SWEEP", "나선 반지름 기울기 k (SWEEP 고정 2.5π)"),
+        ("for i = 1, 720 do", "나선 호 길이 720칸 합산"),
+        ("local m = math.max(48, math.floor(total / C.GAP + 0.5) + 1)", "나선 발판 수 = 호 길이 / 2.66…2.62 (최소 48 · m-1 ≥ 47)"),
+        ("local top = headY + C.SUMMIT", "정상 높이 = 머리 높이 + 10.8m"),
+        ("th += total / (m - 1) / math.sqrt(k * k + r * r)", "호 길이가 일정하도록 각도 진행 (k²+r² ≥ R1² = 324 → 0 나누기 없음)"),
+        ("add(bx + math.sin(th) * r, y1 + (top - 0.45 - y1) * i / (m - 1), bz + math.cos(th) * r, i % 12 == 0)", "나선 발판: 높이 일정 상승 · 12개마다 안식처"),
+        ("s.yaw = math.atan2(b.x - a.x, b.z - a.z)", "각 발판 yaw = 앞뒤 발판을 이은 진행 방향"),
+        ("last.y, last.rest, last.w, last.d = top, true, 5.6, 4.4", "마지막 나선 발판 = 정상 (안식처 · 5.6×4.4)"),
+        ("local lo, hi = n + 4, #steps - 6", "장애물 범위: 진입로 +4 다음 ~ 정상 앞 6칸 (진입로·정상 부근은 비움)"),
+        ("place(guards, { 0.30, 0.53, 0.76 }, true) -- 안식처는 몇 곳 없으니 먼저 잡는다", "경비 3곳 (0.30·0.53·0.76 · 안식처 발판)"),
+        ("place(walls, { 0.13, 0.35, 0.57, 0.79 }, false)", "낮은 벽 4곳 (0.13·0.35·0.57·0.79)"),
+        ("place(traps, { 0.24, 0.46, 0.68 }, false)", "가시 3곳 (0.24·0.46·0.68)"),
+        ("if math.abs(q - i) < 3 then free = false end", "장애물끼리 3칸 안에 겹치지 않게"),
+        ("return { steps = steps, walls = walls, traps = traps, guards = guards, summit = last, headX = bx, headY = headY, headZ = bz } end", "코스 반환 (steps·walls·traps·guards·summit·머리 좌표)"),
+        ("function FC.trap(mark: Mark, t: number): (string, number)", "FC.trap: 가시 상태 (서버·화면 공용)"),
+        ("local q = (t + mark.phase) % (C.TRAP_DOWN + C.TRAP_WARN + C.TRAP_UP)", "가시 주기 = 2.1+0.55+1.35 = 4.0초 (phase 로 엇갈림)"),
+        ('if q < C.TRAP_DOWN then return "down", 0 end if q < C.TRAP_DOWN + C.TRAP_WARN then return "warn", 0.06 end return "up", math.min(1, (q - C.TRAP_DOWN - C.TRAP_WARN) / 0.12) end return FC', "가시 상태 down → warn(0.06) → up(0.12초에 다 솟음) · return FC"),
+    ]:
+        check(lit in fcf, "FinalCine(등반)", label)
+    cbody = fcf[fcf.index("function FC.course"):fcf.index("function FC.trap")]
+    check("math.random" not in cbody and "os.clock" not in cbody and "GetServerTimeNow" not in cbody,
+          "FinalCine(등반)", "FC.course 는 난수·시계 없음 → 같은 입력이면 서버·화면이 같은 코스 (시드 어긋남 없음)")
+    check(fcf.count("return FC") == 1, "FinalCine(등반)", "모듈 반환은 return FC 한 곳")
+
+    # ── FinalBoss — 서버 판정 (체크포인트 · 추락 · 가시 · 경비 · 불덩이 · 머리 점프) ──
+    for lit, label in [
+        ('local GUARDS = { { "scout", "gunner" }, { "gunner", "stalker" }, { "spitter", "scout" } }', "경비 3곳: scout+gunner · gunner+stalker · spitter+scout (2명씩)"),
+        ('local MOBS = { "stalker", "gunner", "spitter", "scout" }', "등반 중 잡몹 4종"),
+        ("local WAKE = 10.5 -- 경비가 깨어나는 거리 (m)", "경비는 10.5m 안 + 같은 높이에서 깨어난다"),
+        ("local function toStep(sess, c, i) local root = FinalBoss.api.root(sess.player) if not root then return end local st = c.course.steps[i] root.AssemblyLinearVelocity = Vector3.zero root.CFrame = CFrame.new(st.x * S, st.y * S + GameConfig.SPAWN_ROOT_Y + 0.2, st.z * S) * CFrame.Angles(0, st.yaw + math.pi, 0) end", "toStep: 속도 0 · 발판 위로 (발높이 + SPAWN_ROOT_Y + 0.2)"),
+        ("local function startClimb(sess, c) local rec = sess.boss local course = FC.course(rec.pos.X / S, rec.pos.Z / S, rec.headHeight * rec.scale, c.to.X / S, c.to.Z / S)", "startClimb: 서버도 FC.course 로 같은 코스 (보스 위치 · 머리 높이 = headHeight×scale · 착지점)"),
+        ('ev.to, ev.check = c.to, rec.climbCheck unlock(sess, c) begin(sess, "climb", ev)', "climb 이벤트에 to·check(재개 위치)를 싣고 보내기 전 잠금 해제"),
+        ("c.course, c.check, c.low, c.armed = course, 0, 0, false c.mobT, c.fireT = 6.5, 2.6", "등반 시작 상태: check 0 · 첫 잡몹 6.5초 · 첫 불덩이 2.6초"),
+        ("rec.p2s.patT = math.huge -- 등반 중에는 전용 공격을 쓰지 않는다", "등반 중에는 전용 공격 7종을 쓰지 않는다 (patT=무한)"),
+        ("FinalBoss.api.invuln(sess.player, 3) FinalBoss.api.refill(sess.player)", "등반 시작: 3초 무적 + 탄약 보급"),
+        ("if hum and hum.Health > 0 then hum.Health = hum.MaxHealth end", "등반 시작: 체력 가득 회복"),
+        ("BossPhase2.dropKit(sess, rec, course.steps[1].x + 1.8, course.steps[1].z)", "첫 발판 옆 메디킷 하나"),
+        ("if mark.i > (rec.climbCheck or 0) then", "부활 재개: 이미 지난 경비 지점은 다시 세우지 않는다"),
+        ("g.maxHp = math.max(32, math.floor(g.maxHp * 0.72 + 0.5)) g.hp = g.maxHp", "경비 체력 = 원래 ×0.72 (최소 32 · 원본과 같은 식)"),
+        ("if (rec.climbCheck or 0) > 1 then -- 쓰러졌다가 부활해 다시 온 경우: 올랐던 곳부터 c.check = rec.climbCheck toStep(sess, c, c.check) end", "체크포인트 저장 → 부활 후 올랐던 발판부터 재개"),
+        ("function FinalBoss.guard(sess, rec, dt) local p = feetOf(sess) if not p then return end local at, home = rec.pos / S, rec.perch", "guard: 발판 위 부하 AI (집 = rec.perch · feetOf 는 m)"),
+        ("local level = math.abs(p.Y - home.y) < 3", "경비는 같은 높이(±3m)일 때만 깨어나고 공격"),
+        ("if dist < WAKE and level then rec.awake = true end", "10.5m 안에 들어오면 깨어남"),
+        ("if rec.attackT <= 0 and level and dist <= rec.rangeM then rec.attackT = rec.atkCd if not rec.ranged or math.random() < 0.55 then BossPhase2.api.hurt(sess, rec.dmg, rec) end", "경비 공격: 사거리 안 · 원거리는 55% 명중 (일반 몹과 같은 식)"),
+        ("function FinalBoss.climb(sess, rec, dt) local c = sess.cine if c.step ~= \"climb\" then return end BossPhase2.step(sess, rec, dt) -- 불덩이 · 메디킷 판정", "climb: 매 프레임 불덩이·메디킷 판정 (BossPhase2.step)"),
+        ("for i = c.check + 1, math.min(#steps, c.check + 20) do", "체크포인트: 다음 20칸 안에서만 새 발판 확인"),
+        ("if math.abs(p.Y - st.y) < 0.4 and (p.X - st.x) ^ 2 + (p.Z - st.z) ^ 2 < (st.w / 2) ^ 2 then c.check = i end", "발판 판정: 발 높이 ±0.4m · 발판 중심에서 w/2 안 (오르는 방향으로만 증가)"),
+        ("rec.climbCheck = c.check", "체크포인트를 보스에 저장 (부활 재개용)"),
+        ("local seen = BossPhase2.seenAt(sess) - c.at", "가시 판정 시각도 지연 보정 (화면과 같은 식 · 같은 phase)"),
+        ('if FC.trap(mark, seen) == "up" and math.abs(dx * k - dz * s) < C.TRAP_W / 2 and math.abs(dx * s + dz * k) < C.TRAP_D / 2 and p.Y - st.y < C.SPIKE_H and p.Y > st.y - 0.5 then', "가시: 솟은 상태 · 발판 회전 기준 사각형(2.7×1.55m) 안 · 높이 0.62m 아래"),
+        ("c.trapT = t + 0.6 BossPhase2.api.hurt(sess, C.TRAP_DMG, rec)", "가시 피해 20 · 0.6초 재타격 방지 (원본 trapDmgCd)"),
+        ("c.low = (t > C.GRACE and c.check >= 2 and p.Y < 0.5) and c.low + dt or 0", "추락 감지: 유예 1.2초 · 2번째 발판부터 · 발 높이 < 0.5m"),
+        ("if c.low > 0.25 then c.low = 0 BossPhase2.api.hurt(sess, C.FALL_DMG, rec)", "0.25초 넘게 바닥 → 추락 피해 50"),
+        ('toStep(sess, c, c.check) FinalBoss.api.invuln(sess.player, 1.4) FinalBoss.api.toast(sess.player, "발판에서 추락! 마지막 발판으로 복귀했습니다", "bad")', "추락 → 마지막 발판 복귀 + 1.4초 무적 + 안내"),
+        ('if not c.armed and p.Y > top.y - 0.4 and (p.X - top.x) ^ 2 + (p.Z - top.z) ^ 2 < 16 then c.armed = true FinalBoss.api.send(sess, { kind = "final", step = "armed" }) end', "정상에 서면 armed (정상 ±4m · 높이 top-0.4) → '머리로 점프' 안내"),
+        ("if c.armed and root.AssemblyLinearVelocity.Y < -12 and p.Y < headY + 8.5 and p.Y > headY - 4 and (p.X - c.course.headX) ^ 2 + (p.Z - c.course.headZ) ^ 2 < 24 ^ 2 then", "머리 점프 판정: armed 이후에만 · 하강 속도 · 머리 위 8.5 ~ 아래 4m · 수평 24m (원본 finalRunPattern 과 같은 식)"),
+        ('FinalBoss.api.sweep(sess) BossPhase2.clear(sess, rec) FinalBoss.api.invuln(sess.player, 60) rec.climbCheck = nil c.n = 0 local ev = info(rec) ev.yaw = rec.yaw - math.pi begin(sess, "qte", ev)', "머리 도달 → 부하 sweep · 장판 clear · 60초 무적 · 체크포인트 초기화 · qte 시작"),
+        ("c.mobT = C.MOB_EVERY local i = c.check + math.random(8, 14)", "잡몹은 앞쪽 8~14칸에 8초마다 한 마리"),
+        ("if st and i > 24 and i < #steps - 4 and not (c.mob and c.mob.alive) then", "잡몹 자리 제한 (25칸 이후 ~ 정상 4칸 전) · 살아 있는 잡몹 1마리만"),
+        ("c.fireT = C.FIRE_EVERY BossPhase2.fireball(sess, rec, p.X + math.random() * 2.4 - 1.2, p.Y, p.Z + math.random() * 2.4 - 1.2)", "불덩이: 2.2초마다 내 발밑 ±1.2m · 현재 발 높이"),
+        ("if c.step == \"climb\" then FinalBoss.api.sweep(sess) end", "stop: 등반 중 중단되면 경비·잡몹 sweep (누수 없음)"),
+        ("if c.step == \"climb\" then return false end -- 조작과 부하 AI 는 살아 있다. 진행은 FinalBoss.climb", "update: 등반 중에는 전투 동결 해제 (조작·부하 AI 살아 있음)"),
+        ("if sess.cine then return FinalBoss.climb(sess, rec, dt) end", "fight: 연출 중이면 climb 으로 넘김"),
+    ]:
+        check(lit in fbf, "FinalBoss(등반)", label)
+    cl = fbf[fbf.index("function FinalBoss.climb"):fbf.index("function FinalBoss.roar")]
+    check("rec.hp" not in cl and cl.count('begin(sess, "qte"') == 1, "FinalBoss(등반)",
+          "climb 은 보스 HP 를 건드리지 않고 qte 로 넘어가는 길은 머리 점프 한 곳뿐 (등반 스킵·조기 종료 없음)")
+
+    # ── FinalClimbFX — 화면 발판·가시·벽·정리 ──
+    for lit, label in [
+        ("local C = FC.CLIMB", "같은 FC.CLIMB 수치 사용"),
+        ("local THICK = 0.34 -- 발판 두께 (m)", "발판 두께 0.34m (원본과 같음)"),
+        ('local function put(size, cf, color, material, solid, class) local p = Instance.new(class or "Part") p.Anchored, p.CanTouch, p.CastShadow = true, false, false p.CanCollide, p.CanQuery = solid == true, solid == true', "put: Anchored · 둘 수 있는 것만 CanCollide+CanQuery (장식은 통과)"),
+        ("local base = put(V(st.w, THICK, st.d), cf * CFrame.new(0, -THICK / 2 * S, 0), Color3.fromRGB(112, 132, 160), M.DiamondPlate, true)", "발판 본체: w×d · 윗면 = st.y (서버 판정과 같은 높이)"),
+        ("if from <= 1 then -- 앞에서부터 차례로 바닥을 뚫고 솟아오른다 local info = TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, i * 0.011)", "처음 오를 때는 앞에서부터 차례로 솟는 연출 (체크포인트 재개 때는 생략)"),
+        ("for _, mark in ipairs(r.course.walls) do -- 뛰어넘는 낮은 벽", "낮은 벽 파츠 (서버·화면 같은 mark.i)"),
+        ("for _, mark in ipairs(r.course.traps) do -- 가시: 파랑 → 주황 예고 → 붉은 가시", "가시 파츠 (파랑 → 주황 예고 → 붉은 가시)"),
+        ("local state, k = FC.trap(trap.mark, t)", "가시 상태는 FC.trap(서버와 같은 식 · 같은 t)"),
+        ("gui.Enabled = t > 3.4 -- 시작 제목이 사라진 뒤에", "진행 표시는 시작 제목이 사라진 뒤에"),
+        ("function Climb.stop() local r = run if not r then return end run = nil r.conn:Disconnect() r.folder:Destroy() gui.Enabled = false end", "stop: 연결 해제 · 폴더(발판·표식·고리·빔) Destroy · GUI 끔 (누수 없음)"),
+        ("function Climb.start(ev) Climb.stop()", "start: 이전 연출 먼저 stop (중복 시작 안전)"),
+        ("course = FC.course(ev.pos.X / S, ev.pos.Z / S, ev.height / S, ev.to.X / S, ev.to.Z / S)", "화면도 FC.course 로 같은 코스 (ev.pos · ev.height/S · ev.to)"),
+        ('function Climb.armed() local r = run if not r or r.armedAt then return end r.armedAt = true mark(r, GOLD, "머리로 점프!")', "armed: 보스 머리 위 '머리로 점프!' 표식 (한 번만)"),
+        ('r.conn = RunService.RenderStepped:Connect(function() local ok, err = pcall(frame, r) if not ok and not r.warned then r.warned = true warn("[FinalClimbFX] " .. tostring(err)) end end)', "frame 은 pcall 로 감싸고 오류는 한 번만 warn (매 프레임 오류 안전)"),
+    ]:
+        check(lit in fxf, "FinalClimbFX", label)
+    if "local function frame(r)" in fxf and "function Climb.stop()" in fxf:
+        fbody = fxf[fxf.index("local function frame(r)"):fxf.index("function Climb.stop()")]
+        check("Instance.new" not in fbody, "FinalClimbFX", "frame(매 프레임) 안에 Instance.new 없음 (파츠 생성 누수 없음)")
+        check(fbody.count("FindFirstChild") <= 2, "FinalClimbFX", "frame 의 FindFirstChild 는 캐릭터 루트·Humanoid lookup 2곳뿐 (파츠 탐색 아님)")
+    check(fxf.count("RenderStepped:Connect") == 1, "FinalClimbFX", "RenderStepped 연결은 start 한 곳뿐")
+    check(":Destroy()" in fxf[fxf.index("function Climb.stop()"):fxf.index("function Climb.start(ev)")], "FinalClimbFX", "stop 이 폴더를 Destroy (파츠·Beam·Billboard 전부 함께)")
+
+    # ── FinalCineFX 연결 ──
+    for lit, label in [
+        ('local Climb = require(script.Parent:WaitForChild("FinalClimbFX"))', "FinalCineFX 가 FinalClimbFX 를 쓴다"),
+        ('if ev.step == "climb" then -- 착지했다: 카메라와 조작을 돌려주고 발판을 세운다 if r then pcall(pose, r) release(r) end Climb.start(ev)', "climb 이벤트: 카메라·조작 돌려주고 발판 등반 시작"),
+        ('elseif ev.step == "armed" then Climb.armed() Cinematic.play({ title = "머리로 점프!", line = "정상 끝에서 보스 머리를 향해 뛰어내리세요", color = GOLD, duration = 2.2 }) return end', "armed 이벤트: 표식 + '머리로 점프!' 안내"),
+        ('if not STEP[ev.step] then return end Climb.stop()', "다른 연출(qte·finish·intro·roar) 시작 시 등반 발판 정리"),
+        ('function FX.clear() clearCracks() Climb.stop() local r = run if r then pcall(pose, r) release(r) end end', "FX.clear: 등반 파츠 정리 포함 (사망·중단·결과)"),
+    ]:
+        check(lit in cfx, "FinalCineFX", label)
+    check(cfx.count("Climb.stop()") == 2, "FinalCineFX", "Climb.stop() 는 FX.clear 와 새 연출 시작 두 곳")
+
+    # ── ModeService · BossPhase2 · BossPatterns · BossPhase2FX ──
+    for lit, label in [
+        ("FinalBoss.api.toast = toast", "api.toast 연결 (추락 안내)"),
+        ("FinalBoss.api.sweep = function(sess) -- 보스만 남기고 모두 지운다 (보상 없음) for i = #allEntities, 1, -1 do local rec = allEntities[i] if rec and rec.owner == sess and rec ~= sess.boss then destroyEntity(rec) end end end", "api.sweep: 보스만 남기고 부하 전부 destroyEntity (보상 없음)"),
+        ("FinalBoss.api.guard = function(sess, etype, x, y, z, r) local rec = spawnMonster(sess, etype, { x = x, z = z }) rec.pos = Vector3.new(x, y, z) * S rec.perch = { x = x, y = y, z = z, r = r } ModeService.placeEntity(rec) return rec end", "api.guard: 발판 위(y)에 몹을 세우고 perch 기록"),
+        ("if rec.perch then return FinalBoss.guard(sess, rec, dt) end", "updateEntity: perch 가 있으면 전용 경비 AI"),
+    ]:
+        check(lit in modef, "ModeService(등반)", label)
+    for lit, label in [
+        ("BossPhase2.feetOf = feetOf", "BossPhase2.feetOf 공개 (FinalBoss 가 사용)"),
+        ('function BossPhase2.fireball(sess, rec, x, y, z) local C = FC.CLIMB local h = { k = "drop", x = x, y = y, z = z, r = C.FIRE_R, warn = 0.9, dmg = C.FIRE_DMG, color = 0xff5a1e, rim = 0xffb066, style = "rock" }', "fireball: 등반용 불덩이 장판 (r 2 · 예고 0.9초 · 피해 12 · 바위)"),
+        ('local at = Workspace:GetServerTimeNow() + LEAD api.send(sess, { kind = "p2", at = at, hazards = { h } }) h.at = at rec.p2s.hazards[#rec.p2s.hazards + 1] = h end', "fireball: 클라에 p2 장판 전송 + 서버 목록에 추가 (수명 후 제거)"),
+    ]:
+        check(lit in b2f, "BossPhase2(등반)", label)
+    check('return flat(h, px, pz) < h.r and (h.y == nil or math.abs(py - h.y) < 2.5) -- y: 등반 발판 위의 불덩이' in bpf,
+          "BossPatterns", "hits drop: y 가 있으면 높이 ±2.5m 안에서만 맞음 (발판 위 불덩이 · 기존 별똥별·운석은 h.y 없음 → 그대로)")
+    check('local THROW = h.from and 1.1 or 0 -- 던진 바위는 떨어지기 전 이만큼 동안 보스 머리에서 하늘로 날아간다' in bp2f,
+          "BossPhase2FX", "MAKE.drop: h.from 이 있을 때만 던지는 연출 (등반 불덩이는 바로 떨어짐)")
+
+    # ── 몸 크기 1.1배 (GameConfig.BODY_SCALE · OutfitApplier) ──
+    check("GameConfig.BODY_SCALE = 1.1 -- 플레이어 캐릭터의 몸 크기 (원래 체형의 배수. 눈높이와 맞는 범위도 함께 커진다)" in gcf,
+          "GameConfig", "GameConfig.BODY_SCALE = 1.1")
+    for lit, label in [
+        ('for _, name in ipairs({ "HeightScale", "WidthScale", "DepthScale", "HeadScale" }) do desc[name] *= GameConfig.BODY_SCALE end', "키·너비·두께·머리를 같은 비율(1.1배)로(HeadScale 포함)"),
+        ("local desc = st.original:Clone()", "원래 아바타 설명을 복제해 적용 (ApplyDescription 마다 곱해지지 않음)"),
+        ('local TOP_PARTS, BOTTOM_PARTS = { "Torso", "LeftArm", "RightArm" }, { "LeftLeg", "RightLeg" }', "T18: 블록 체형은 몸통·팔·다리만 (머리 모양은 원래 아바타 유지)"),
+        ("if ok and desc then bodies[character] = { original = desc } end -- shape 가 비어 있어 옷이 없어도 한 번은 크기를 맞춘다", "옷을 안 입어도 한 번은 크기를 맞춘다 (shape 비움)"),
+    ]:
+        check(lit in oaf, "OutfitApplier", label)
+    check('"Head"' not in oaf[oaf.index("local TOP_PARTS"):oaf.index("local BLOCK_SCALES")],
+          "OutfitApplier", "T18 확정: 머리 파츠(Head)는 블록으로 바꾸지 않는다")
+    check("local BLOCK_SCALES = { BodyTypeScale = 0, ProportionScale = 0, HeightScale = 1, WidthScale = 1, DepthScale = 1, HeadScale = 1 }" in oaf,
+          "OutfitApplier", "옷을 입은 부위는 네모 블록 체형 (BLOCK_SCALES) 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -2000,6 +2173,7 @@ def main():
     check_hotfix()
     check_boss_phase2()
     check_final_cine()
+    check_final_climb()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
