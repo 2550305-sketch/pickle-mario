@@ -1065,21 +1065,38 @@ def check_quality_upgrade():
     lf_path = os.path.join(ROOT, "src/client/LobbyFloat.client.luau")
     check(os.path.isfile(lf_path), "LobbyFloat", "새 모듈 존재: src/client/LobbyFloat.client.luau")
     lf = read(lf_path) if os.path.isfile(lf_path) else ""
-    check(re.search(r"GameConfig\.LOBBY_FLOAT = \{ LIFT = 0\.95, BOB = 0\.22, ACCEL = 5\.5, BRAKE = 4\.2, VIEW = 160 \}", cfg) is not None,
-          "LobbyFloat", "GameConfig.LOBBY_FLOAT 수치 (LIFT 0.95 · BOB 0.22 · ACCEL 5.5 · BRAKE 4.2 · VIEW 160)")
+    check(re.search(r"GameConfig\.LOBBY_FLOAT = \{ LIFT = 0\.95, BOB = 0\.22, ACCEL = 5\.5, BRAKE = 4\.2, VIEW = 160,", cfg) is not None,
+          "LobbyFloat", "GameConfig.LOBBY_FLOAT 기본 수치 (LIFT 0.95 · BOB 0.22 · ACCEL 5.5 · BRAKE 4.2 · VIEW 160)")
+    check(re.search(r"RISE_G = 0\.5, FALL_G = 0\.2, FLIP = 0\.74 \}", cfg) is not None,
+          "LobbyFloat", "GameConfig.LOBBY_FLOAT 점프 확장 (RISE_G 0.5 · FALL_G 0.2 · FLIP 0.74초)")
     for pat, label in [
-        (r"GameConfig\.isSafeZone\(plr:GetAttribute\(ATTRS\.Zone\)\) and plr:GetAttribute\(ATTRS\.InMode\) ~= true", "안전 구역(대기실·커뮤니티) + 경기 중 아님일 때만"),
-        (r"plr:GetAttribute\(ATTRS\.Sliding\) ~= true", "슬라이드 중에는 끔"),
+        (r"GameConfig\.isSafeZone\(plr:GetAttribute\(ATTRS\.Zone\)\) and plr:GetAttribute\(ATTRS\.InMode\) ~= true\s*\n\s*and humanoid\.Health > 0 and not humanoid\.Sit", "floats(): 안전 구역(대기실·커뮤니티) + 경기 중 아님 + 살아 있음 + 앉지 않음 (슬라이드 대시도 이 안에서만)"),
         (r"if not floats\(me, humanoid\) or humanoid\.FloorMaterial == Enum\.Material\.Air then\s*\n\s*drift = dir", "전투·사격장·공중에서는 관성 없이 원래 조작 그대로"),
+        (r"if me:GetAttribute\(ATTRS\.Sliding\) == true then\s*\n\s*if not course then -- 누르던 방향으로, 이동 키가 없으면 보는 쪽으로 \(모든 구역\)", "직진 슬라이드: 시작 방향 고정 (이동 키 없으면 보는 쪽 · 모든 구역)"),
+        (r"humanoid:Move\(course\)", "슬라이드 중 humanoid:Move(course) 로 직진"),
+        (r"local function moonGravity\(root, humanoid\)[\s\S]{0,800}?local on = humanoid\.FloorMaterial == Enum\.Material\.Air and floats\(me, humanoid\)", "저중력(점프) VectorForce 는 공중 + floats(안전 구역)일 때만 켬"),
+        (r"lifter\.Force = on and Vector3\.new\(0, root\.AssemblyMass \* Workspace\.Gravity \* \(1 - keep\), 0\) or Vector3\.zero", "저중력 Force = 질량×중력 비례 상한 · 구역 이탈 즉시 Vector3.zero"),
+        (r"local keep = root\.AssemblyLinearVelocity\.Y > 0 and CFG\.RISE_G or CFG\.FALL_G", "점프 오를 때 RISE_G · 내릴 때 FALL_G 중력 배율"),
+        (r"if floats\(plr, humanoid\) and \(root\.Position - cam\)\.Magnitude < CFG\.VIEW then\s*\n[\s\S]{0,500}?pose\(st, dt, now, humanoid, root\)", "대시·공중제비 자세(pose)는 floats 인 캐릭터(안전 구역)에게만 적용"),
+        (r"local dash = owner ~= nil and owner:GetAttribute\(ATTRS\.Sliding\) == true", "대시 자세는 슬라이드 속성으로만"),
+        (r"if airborne and not st\.air and vy > 14 then -- 박차고 오르는 순간", "점프 박차기(vy > 14): 공중제비 시작"),
+        (r"st\.flip \+= dt / \(airborne and CFG\.FLIP or 0\.2\)", "공중제비 한 바퀴 시간(FLIP) · 일찍 닿으면 빨리 끝냄"),
+        (r"local tag = head and head:FindFirstChild\(\"SF_NameTag\"\)", "공중제비 동안 이름표를 찾음"),
+        (r"tag\.Adornee, tag\.StudsOffsetWorldSpace = root, st\.tagAt \+ Vector3\.new\(0, head\.Position\.Y - root\.Position\.Y, 0\)", "이름표 Adornee→root (돌아도 제자리에 뜸)"),
+        (r"local function tagHome\(st\)[\s\S]{0,120}?st\.tag = nil", "tagHome: 이름표 원래 자리 복원"),
+        (r"local function release\(st\)[\s\S]{0,60}?st\.w = 0\s*\n\s*st\.flip = nil\s*\n\s*tagHome\(st\)", "release: 구역을 벗어나면 관절·공중제비·이름표 원복"),
+        (r"local function wave\(root, size, color\)[\s\S]{0,900}?Debris:AddItem\(p, 0\.7\)", "착지·대시 빛 고리 파트는 Debris 0.7초 뒤 제거 (누수 없음)"),
+        (r"Sfx\.playAt\(\"slide\", root\.Position, 0\.8, 1\.5\)", "점프 박차기 소리 playAt (SoundController)"),
         (r"drift = drift:Lerp\(dir, 1 - math\.exp\(-math\.min\(dt, 0\.1\) \* \(pressing and CFG\.ACCEL or CFG\.BRAKE\)\)\)", "관성: 입력을 ACCEL·BRAKE 로 천천히 올리고 내림"),
         (r"humanoid:Move\(drift\)", "기본 조작 뒤에 humanoid:Move(drift)"),
         (r"put\(j\.hipL, X\(p\.hipL\)", "정지 제동 자세 — 고관절 앞으로 (hipL/hipR)"),
         (r"if canBrake and now - st\.brakeAt > 0\.9 then", "제동 감지 (속도가 꺾인 순간 · 0.9초 간격)"),
-        (r"local function release\(st\)[\s\S]{0,220}?joint\.Transform = CFrame\.identity", "release: 구역을 벗어나면 모든 관절 Transform 을 되돌림"),
+        (r"local function release\(st\)[\s\S]{0,320}?joint\.Transform = CFrame\.identity", "release: 구역을 벗어나면 모든 관절 Transform 을 되돌림"),
         (r"for character in pairs\(states\) do\s*\n\s*if not alive\[character\] then states\[character\] = nil end", "states 정리 — 사라진 캐릭터 상태 제거 (누수 없음)"),
         (r"if not \(st\.joints and st\.joints\.root:IsDescendantOf\(character\)", "옷 갈아입은 뒤 관절 다시 찾기"),
     ]:
         check(re.search(pat, lf, flags=re.S) is not None, "LobbyFloat", label)
+    check("plr:GetAttribute(ATTRS.Sliding) ~= true" not in lf, "LobbyFloat", "floats() 에서 슬라이드 제외 조건 제거 — 안전 구역 슬라이드는 대시 자세로 이어 간다 (전투에는 floats 자체가 거짓)")
     check(re.search(r"HipHeight|\.C0 =|\.C1 =", lf) is None, "LobbyFloat", "HipHeight · C0/C1 은 건드리지 않음 (Transform 만 덧입힘 → 구역 이탈 시 원복 불필요)")
     check(len(re.findall(r":Connect\(|BindToRenderStep\(", lf)) == 2, "LobbyFloat", "연결은 모듈당 2개(Stepped·BindToRenderStep)뿐 — 캐릭터별 연결 없음")
     # 해상도/그래픽 품질 설정 제거
@@ -1355,7 +1372,7 @@ def check_hotfix():
         check(re.search(pat, ui) is not None, "viewport-lazy", label)
     check("clearChildren(gsCardsFrame)" not in ui, "viewport-lazy", "게임 선택을 열 때마다 카드를 지우고 다시 만들지 않음")
 
-    # ── 4. 첫 접속 튜토리얼 (서버 저장 + 클라 UI + 설정 다시 보기) ──
+    # ── 4. 첫 접속 튜토리얼 — 묻는 창 → 훈련장(arena_tutorial) 조작 6단계 → 적 3마리 → 로비 · 완료 150₵ 1회 (334b44b) ──
     check("tutorialDone = false" in data, "tutorial(서버)", "DataService defaultProfile: tutorialDone = false")
     check("profile.tutorialDone = profile.tutorialDone == true" in data, "tutorial(서버)", "DataService normalize: tutorialDone boolean 정규화")
     check('Remotes.CompleteTutorial = "CompleteTutorial"' in remotes and "    Remotes.CompleteTutorial," in remotes,
@@ -1365,62 +1382,116 @@ def check_hotfix():
     check("function Economy.completeTutorial(player, skipped)" in econ, "tutorial(서버)", "Economy.completeTutorial")
     check(re.search(r"if profile\.tutorialDone == true then\s*\n\s*return true, nil, \{ already = true, coin = 0 \}", econ) is not None,
           "tutorial(서버)", "튜토리얼 보상 1회 한정 (이미 완료면 지급 없음)")
+    check("local reward = skipped and 0 or GameConfig.TUTORIAL.COMPLETE_COIN" in econ,
+          "tutorial(서버)", "건너뛰면 0₵ · 끝까지 마쳤을 때만 COMPLETE_COIN 지급")
     check("profile.tutorialDone = true" in econ and "profile.coins += reward" in econ, "tutorial(서버)", "tutorialDone = true 저장 + 완료 보상 지급")
-    check("GameConfig.TUTORIAL" in cfg and "COMPLETE_COIN = 100" in cfg, "tutorial(서버)", "GameConfig.TUTORIAL.COMPLETE_COIN = 100")
-    # T14: 글 카드(TUTORIAL_STEPS·TutorialCard) → 직접 해 보는 체험형 TutorialGuide.luau
+    check(re.search(r"evCompleteTutorial\.OnServerEvent:Connect\(function\(player, payload\)[\s\S]{0,420}?Economy\.completeTutorial\(player, true\)", econ) is not None,
+          "tutorial(서버)", "클라 CompleteTutorial 은 건너뛰기(true)만 — 완료 보상은 서버가 웨이브를 지켜본 뒤 준다")
+    check(re.search(r"GameConfig\.TUTORIAL = \{\s*MOVE = 3,[^\n]*\n\s*LOOK = 0\.55,[^\n]*\n\s*ENEMIES = 3,[^\n]*\n\s*COMPLETE_COIN = 150,", cfg) is not None,
+          "tutorial(서버)", "GameConfig.TUTORIAL: MOVE 3m · LOOK 0.55rad · ENEMIES 3 · COMPLETE_COIN 150")
+
+    # 서버 ModeService — 훈련장 입장 · god(피해 0) · 보상 0 · tutorialWave · 완료 → leave → completeTutorial(false)
+    mof, ecf, rmf = _flat(mode), _flat(econ), _flat(remotes)
+    for pat, label in [
+        (r"elseif playDef\.base == \"tutorial\" then beginPrep\(sess, \{ kick = \"튜토리얼\", title = \"훈련장\", line = \"조작법을 익혀 볼까요\?\" \}\)", "startSession: tutorial → beginPrep '훈련장'"),
+        (r"if not sessionAlive\(sess\) or sess\.base == \"tutorial\" then return end -- 튜토리얼은 다치지 않는다", "damagePlayerFromMonster: tutorial 은 god (피해 0)"),
+        (r"local canReward = sess\.base ~= \"practice\" and sess\.base ~= \"range\" and sess\.base ~= \"tutorial\"", "grantKillRewards: tutorial 보상 0 (코인·XP 파밍 불가)"),
+        (r"if playDef\.base == \"tutorial\" then mapId = \"tutorial\" opts\.diff = \"easy\" end", "enter: tutorial → mapId tutorial · diff easy 고정"),
+        (r"elseif sess\.base == \"tutorial\" then -- 조작 연습이 끝나면", "updateSession: tutorial 분기"),
+        (r"sess\.waveState = \"done\" sess\.waveTimer = 2\.6 bigMsg\(sess, \"튜토리얼 완료!\"\) pushState\(sess\)", "적 0마리 → done · '튜토리얼 완료!' 배너 · 2.6초 뒤 leave"),
+        (r"ModeService\.leave\(player\) task\.delay\(0\.9, function\(\) -- 로비에 도착한 뒤에 준다 if not player\.Parent then return end local ok, _, info = Economy\.completeTutorial\(player, false\)", "leave 뒤 0.9초: Economy.completeTutorial(player, false) 로 150₵ 정산"),
+        (r"toast\(player, \"튜토리얼 완료! 보너스 \+\" \.\. info\.coin \.\. \"₵\", \"good\"\)", "완료 토스트 '튜토리얼 완료! 보너스 +150₵'"),
+        (r"if opts\.action == \"tutorialWave\" then local sess = sessions\[player\] if sess and sess\.base == \"tutorial\" and sess\.waveState == \"idle\" and not sess\.prepUntil then sess\.waveState, sess\.wave = \"active\", 1", "EnterMode action=tutorialWave: tutorial · idle · prep 끝났을 때만 1회 시작"),
+        (r"for i = 1, GameConfig\.TUTORIAL\.ENEMIES do sess\.pendingSpawns\[i\] = \{ t = 0\.25 \+ i \* 0\.55, type = \"scout\", at = \{ x = sess\.arena\.cx \+ \(i - 2\) \* 6, z = sess\.arena\.cz - sess\.arena\.halfZ \+ 4 \} \} end", "tutorialWave: scout 3마리 스폰 예약 (ENEMIES)"),
+        (r"bigMsg\(sess, \"적 \" \.\. GameConfig\.TUTORIAL\.ENEMIES \.\. \"마리를 처치하세요!\"\) pushState\(sess\) end return end", "tutorialWave: 안내 배너 + pushState + return (다른 enter 경로로 안 샘)"),
+        (r"local left = #sess\.pendingSpawns for _, rec in ipairs\(allEntities\) do if rec\.owner == sess and rec\.alive then left \+= 1 end end", "남은 수 = 스폰 대기 + 살아 있는 내 적"),
+    ]:
+        check(re.search(pat, mof) is not None, "tutorial(서버)", label)
+    check("if opts.action == \"finalTap\" then return FinalBoss.press(sessions[player]) end if opts.action == \"tutorialWave\" then" in mof
+          and "pushState(sess) end return end if opts.action == \"skipDrop\" then" in mof
+          and "if opts.action == \"dropReady\" then return shortenPrep(player, DROP.FLIGHT + DROP.COUNT) end ModeService.enter(player, opts) end)" in mof,
+          "tutorial(서버)", "evEnterMode: finalTap · tutorialWave 는 조기 return, 나머지만 ModeService.enter")
+    check(rmf.count("Remotes.Ending = \"Ending\"") == 1 and "Remotes.Ending," in remotes, "tutorial(서버)", "Remotes.Ending 정의 + Remotes.List 등록")
+
+    # 모드·맵 — tutorial 은 게임 선택 목록(PLAY_MODES)에 넣지 않고 PLAY_BY_ID 에만 추가
+    mcf = _flat(read(os.path.join(ROOT, "src/shared/Modes.luau")))
+    check("Modes.PLAY_BY_ID.tutorial = { id = \"tutorial\", label = \"튜토리얼\", en = \"TUTORIAL\", base = \"tutorial\", arena = \"tutorial\", xp = false }" in mcf,
+          "tutorial(맵)", "Modes.PLAY_BY_ID.tutorial (base tutorial · xp=false)")
+    check("Modes.TUTORIAL_MAP = { id = \"tutorial\", name = \"훈련장\", bounds = { x = 15, z = 20 }, pal = { crate = 0x2c3e58, wall = 0x34465f, metal = 0x4a6282, accent = 0x38e8ff, accent2 = 0x4dff9e } }" in mcf,
+          "tutorial(맵)", "Modes.TUTORIAL_MAP (훈련장 · 15×20m)")
+    check("id = \"tutorial\"" not in re.sub(r"Modes\.PLAY_BY_ID\.tutorial = \{[^\n]*\}", "", read(os.path.join(ROOT, "src/shared/Modes.luau")).split("Modes.PLAY_MODES")[1].split("Modes.DIFFS")[0] if "Modes.PLAY_MODES" in read(os.path.join(ROOT, "src/shared/Modes.luau")) else ""),
+          "tutorial(맵)", "PLAY_MODES 게임 선택 카드 목록에는 tutorial 없음")
+    mbf = _flat(mb)
+    for pat, label in [
+        (r"local tm = Modes\.TUTORIAL_MAP arenaSpecs\.arena_tutorial = \{ id = \"arena_tutorial\", kind = \"map\", index = #Modes\.MAPS \+ #StoryData\.PLANETS, mapId = tm\.id, title = tm\.name, pal = tm\.pal, bounds = tm\.bounds \}", "MapBuilder: arenaSpecs.arena_tutorial 등록 (다음 빈 격자)"),
+        (r"if mapId == \"tutorial\" then -- 훈련장: 탁 트인 바닥", "decorateArena: mapId tutorial 분기"),
+        (r"makePart\(folder, \"TargetBoard\"", "훈련장: TargetBoard 과녁판 3개"),
+        (r"cylYM\(folder, \"CeilingLamp\", \{ cx, 11, cz \}, 6, 0\.2", "훈련장: CeilingLamp + PointLight"),
+        (r"rotBoxM\(folder, \"Arrow\"", "훈련장: 바닥 화살표"),
+    ]:
+        check(re.search(pat, mbf) is not None, "tutorial(맵)", label)
+    check("if modeId == \"tutorial\" then return \"training\", 2 end" in _flat(read(os.path.join(ROOT, "src/server/LightingService.server.luau"))),
+          "tutorial(맵)", "LightingService: tutorial → training 조명")
+    fpsf = _flat(fps)
+    check(re.search(r"elseif base == \"tutorial\" then title = \"튜토리얼 · 훈련장\" sub = st\.waveState == \"idle\" and \"조작 익히기\" or string\.format\(\"처치 %d / %d\", st\.kills or 0, GameConfig\.TUTORIAL\.ENEMIES\)", fpsf) is not None,
+          "tutorial(클라)", "FPSController HUD: 튜토리얼 · 훈련장 · 처치 N / 3")
+
+    # 클라 TutorialGuide.luau — 원본 tutAskShow · TUT_STEPS(6) + 적 3마리
     tg_path = os.path.join(ROOT, "src/client/TutorialGuide.luau")
     check(os.path.isfile(tg_path), "tutorial(클라)", "src/client/TutorialGuide.luau 존재")
     tg = read(tg_path) if os.path.isfile(tg_path) else ""
+    tgf = _flat(tg)
     for pat, label in [
-        (r"local STEPS = \{", "TutorialGuide: 체험형 4단계 STEPS"),
-        (r"WASD로 걸으면서, 마우스 오른쪽 버튼을 누른 채 둘러보세요", "① 걷기·둘러보기 단계 (PC)"),
-        (r"왼쪽 스틱으로 걷고, 화면을 밀어 둘러보세요", "① 걷기·둘러보기 단계 (터치)"),
-        (r"C 키를 눌러 슬라이드하세요", "② 슬라이드 단계 (PC)"),
-        (r"\[슬라이드\] 버튼을 눌러 보세요", "② 슬라이드 단계 (터치)"),
-        (r"바닥 화살표를 따라 사격장으로 가세요", "③ 사격장으로 가기 단계 (바닥 화살표 안내)"),
-        (r"과녁이나 표적 인형을 왼쪽 클릭으로 맞히세요", "④ 과녁 맞히기 단계 (PC)"),
-        (r"과녁이나 표적 인형을 \[발사\] 버튼으로 맞히세요", "④ 과녁 맞히기 단계 (터치)"),
-        (r"if d < 4 and hum\.MoveDirection\.Magnitude > 0 then r\.walk \+= d end", "① 이동 감지 — 실제 걸은 거리만 (순간이동 제외)"),
-        (r"r\.turn \+= math\.deg\(math\.acos", "① 둘러보기 감지 — 시선 회전 각도 누적"),
-        (r"math\.min\(1, r\.walk / CFG\.WALK\), math\.min\(1, r\.turn / CFG\.TURN\)", "① 판정 기준 CFG.WALK · CFG.TURN 사용"),
-        (r"if a >= 1 and b >= 1 then advance\(r\) end", "① 걷기+둘러보기 완료 시 자동 진행"),
-        (r'if player:GetAttribute\(ATTRS\.Sliding\) == true then advance\(r\) end', "② 슬라이드 감지 (ATTRS.Sliding) → 자동 진행"),
-        (r'elseif zone ~= "Training" then', "③ 사격장(Training) 구역이 아니면 길 안내"),
-        (r"local to = Vector3\.new\(DOOR\.X, root\.Position\.Y, DOOR\.Z\)", "③ 사격장 입구(DOOR)로 길 안내"),
-        (r"findPath\(r, root\.Position, to\)", "③ PathfindingService 로 걸어갈 길 찾기"),
-        (r'mark\(r, root, to \+ Vector3\.new\(0, 4, 0\), "사격장"\)', "③ 화면 표시 '사격장' 마커"),
-        (r"elseif r\.step == 3 then\s*\n\s*advance\(r\)", "③ 사격장 도착 감지 → 자동 진행"),
-        (r'local hit = ReplicatedStorage:WaitForChild\("Remotes"\):WaitForChild\(RemotesDef\.HitConfirm\)', "④ Remotes.HitConfirm 수신"),
-        (r'info\.kind ~= "target" and info\.kind ~= "dummy"', "④ 과녁·표적 인형 명중만 카운트"),
-        (r'player:GetAttribute\(ATTRS\.Zone\) ~= "Training"', "④ 사격장에서 맞힌 것만 카운트"),
-        (r"r\.hits \+= 1", "④ 명중 수 누적"),
-        (r"if r\.hits >= CFG\.HITS then advance\(r\) end", "④ CFG.HITS 번 맞히면 자동 완료"),
-        (r'Text = touch and "건너뛰기" or "건너뛰기 \[K\]"', "모든 단계 '건너뛰기' 버튼 (터치 / [K])"),
-        (r"inp\.KeyCode == Enum\.KeyCode\.K and r\.ui\.card\.Visible", "K 키 건너뛰기 (카드가 보일 때만)"),
-        (r"r\.conns\[2\] = r\.ui\.skip\.Activated:Connect\(function\(\) finish\(r, true\) end\)", "건너뛰기 → finish(true)"),
-        (r"Position = UDim2\.new\(0\.5, 0, 0, touch and 118 or 14\)", "상단 중앙 배치 (터치 118 · PC 14 — PLAY·메뉴 바 아래)"),
-        (r'Name = "Fill", Size = UDim2\.fromScale\(0, 1\)', "진행 막대 (Fill)"),
-        (r'Name = "Goal".*?TextScaled = true', "한 줄 목표(Goal) — 길면 자동 축소"),
-        (r'local ready = player:GetAttribute\(ATTRS\.InMode\) ~= true and \(zone == "Lobby" or zone == "Training"\)', "로비·사격장에서만 표시 (경기 중·다른 구역 숨김)"),
-        (r'local ui = r\.ui\.card\.Parent\s*\n\s*local panel, select = ui:FindFirstChild\("Panel"\), ui\.Parent:FindFirstChild\("GameSelect"\)\s*\n\s*r\.ui\.card\.Visible = ready and not \(panel and panel\.Visible\) and not \(select and select\.Visible\)', "상점·게임 선택 창이 열려 있으면 카드 숨김 — 가려진 건너뛰기 버튼 차단 (T19)"),
-        (r"local function cleanup\(r\)[\s\S]{0,170}?r\.world\.folder:Destroy\(\)\s*\n\s*r\.ui\.card:Destroy\(\)", "정리 — 연결 해제 + 화살표 폴더·카드 Destroy"),
+        (r"local STEPS = \{ \{ name = \"이동\", pc = \"WASD 키로 3m 이동하세요\", touch = \"왼쪽 스틱을 밀어 3m 이동하세요\" \}, \{ name = \"시선\", pc = \"마우스를 움직여 시선을 돌리세요\", touch = \"오른쪽 화면을 드래그해 시선을 돌리세요\" \},", "STEPS ① 이동 · ② 시선 (PC/터치 문구)"),
+        (r"\{ name = \"점프\", pc = \"Space 키로 점프하세요\", touch = \"점프 버튼을 눌러 뛰어 보세요\" \}, \{ name = \"슬라이드\", pc = \"C 키로 슬라이드하세요\", touch = \"\[슬라이드\] 버튼을 눌러 보세요\" \},", "STEPS ③ 점프 · ④ 슬라이드"),
+        (r"\{ name = \"사격\", pc = \"왼쪽 클릭으로 총을 쏘세요\", touch = \"\[발사\] 버튼을 눌러 총을 쏘세요\" \}, \{ name = \"재장전\", pc = \"R 키로 재장전하세요\", touch = \"\[재장전\] 버튼을 누르세요\" \}, \} local TOTAL = #STEPS \+ 1", "STEPS ⑤ 사격 · ⑥ 재장전 · TOTAL = 7 (마지막 실전)"),
+        (r"function TutorialGuide\.ask\(parent, touch, onSkip\) local r = new\(parent, touch, onSkip\)", "TutorialGuide.ask — 묻는 창 먼저"),
+        (r"label\(\"튜토리얼을 진행할까요\?\"", "ask: '튜토리얼을 진행할까요?'"),
+        (r"약 1분 · 완료 보너스 \+\" \.\. CFG\.COMPLETE_COIN \.\. \"₵\)", "ask: 완료 보너스 +150₵ 안내"),
+        (r"Name = \"TutorialAsk\", Text = \"\", AutoButtonColor = false, Modal = true", "ask: Modal 배경 (마우스 해제)"),
+        (r"button\(\"Start\", \"시작하기\"", "ask: 시작하기 버튼"),
+        (r"button\(\"Skip\", \"건너뛰기\"", "ask: 건너뛰기 버튼"),
+        (r"function TutorialGuide\.start\(parent, touch, onSkip\) begin\(new\(parent, touch, onSkip\)\) end", "TutorialGuide.start — 설정 '다시 보기' (묻지 않고 바로)"),
+        (r"showStep\(r\) enterMode\(\{ mode = \"tutorial\" \}\)", "begin: 훈련장 모드 입장"),
+        (r"local inside = player:GetAttribute\(ATTRS\.ModeId\) == \"tutorial\"", "step: ModeId == tutorial 감지"),
+        (r"local ready = inside and \(player:GetAttribute\(ATTRS\.PrepUntil\) or 0\) <= 0 and root ~= nil and hum ~= nil and hum\.Health > 0", "ready: 훈련장 안 · prep 끝 · 살아 있을 때만 카드 표시"),
+        (r"r\.ui\.card\.Visible = ready", "카드 표시 = ready (훈련장 밖·준비 중·다른 구역 숨김)"),
+        (r"elseif r\.entered then cleanup\(r\) -- 다 끝나 로비로 왔거나 도중에 나갔다 return end", "훈련장을 나가면(완료·이탈) 연결 정리 후 종료"),
+        (r"k = \(pos - r\.pos\)\.Magnitude / \(CFG\.MOVE \* S\)", "① 이동 감지 — 수평 이동 거리 / CFG.MOVE(3m)"),
+        (r"if r\.look then r\.sum \+= math\.acos\(math\.clamp\(look:Dot\(r\.look\), -1, 1\)\) end", "② 시선 감지 — 시선 회전 각도 누적"),
+        (r"k = r\.sum / CFG\.LOOK", "② 판정 기준 CFG.LOOK (0.55 rad)"),
+        (r"k = hum\.FloorMaterial == Enum\.Material\.Air and root\.AssemblyLinearVelocity\.Y > 6 and 1 or 0", "③ 점프 감지 — 공중 + 상승 속도 > 6"),
+        (r"k = player:GetAttribute\(ATTRS\.Sliding\) == true and 1 or 0", "④ 슬라이드 감지 (ATTRS.Sliding)"),
+        (r"local ammo = player:GetAttribute\(ATTRS\.Ammo\) or 0 r\.ammo = math\.max\(r\.ammo or ammo, ammo\) k = ammo < r\.ammo and 1 or 0", "⑤ 사격 감지 — 탄약이 줄어듦"),
+        (r"k = player:GetAttribute\(ATTRS\.Reloading\) == true and 1 or 0", "⑥ 재장전 감지 (ATTRS.Reloading)"),
+        (r"r\.ui\.fill\.Size = UDim2\.fromScale\(math\.min\(1, r\.kills / CFG\.ENEMIES\), 1\) if r\.kills >= CFG\.ENEMIES then r\.ui\.goal\.Text = \"훌륭해요! 로비로 돌아갑니다\"", "⑦ 실전 — 처치 / ENEMIES(3) 진행 막대 · 완료 문구"),
+        (r"r\.ui\.fill\.BackgroundColor3, r\.ui\.edge\.Color = GREEN, GREEN r\.ui\.skip\.Visible = false", "⑦ 완료 시 초록 점등 · 건너뛰기 숨김"),
+        (r"if r\.step > #STEPS then enterMode\(\{ action = \"tutorialWave\" \}\) end", "⑥ 뒤 → tutorialWave 요청"),
+        (r"if type\(st\) == \"table\" and st\.base == \"tutorial\" then r\.kills = st\.kills or 0 end", "처치 수는 서버 ModeState 에서만"),
+        (r"Text = touch and \"건너뛰기\" or \"건너뛰기 \[K\]\"", "모든 단계 건너뛰기 (터치 / [K])"),
+        (r"if not typed and inp\.KeyCode == Enum\.KeyCode\.K and r\.ui\.card\.Visible and r\.ui\.skip\.Visible then skip\(r\) end", "K 키 건너뛰기 (카드·버튼 보일 때만)"),
+        (r"local function skip\(r\) if r\.over then return end r\.over = true Sfx\.play\(\"click\"\) cleanup\(r\) r\.onSkip\(r\.entered == true\) end", "skip: 정리 후 onSkip(훈련장 안이었는지)"),
+        (r"local function cleanup\(r\) if run == r then run = nil end for _, c in ipairs\(r\.conns\) do c:Disconnect\(\) end if r\.ui then r\.ui\.card:Destroy\(\) end if r\.ask then r\.ask:Destroy\(\) end end", "cleanup: 연결 해제 + 카드·ask Destroy (누수 없음)"),
+        (r"local function new\(parent, touch, onSkip\) if run then cleanup\(run\) end", "new: 기존 안내가 있으면 먼저 정리 (중복 없음)"),
+        (r"function TutorialGuide\.isOpen\(\) return run ~= nil end", "TutorialGuide.isOpen"),
     ]:
-        check(re.search(pat, tg, flags=re.S) is not None, "tutorial(클라)", label)
-    for pat, label in [
-        (r"remotes\[Remotes\.CompleteTutorial\]:FireServer\(\{ skipped = skipped == true \}\)", "완료/건너뛰기 → CompleteTutorial 전송"),
-        (r"local function openTutorial\(\)\s*\n\s*tutorialSeenThisSession = true\s*\n\s*TutorialGuide\.start\(root, touchMode, function\(skipped\)", "UIController → TutorialGuide.start(root, touchMode, onDone)"),
-        (r"if not \(profile and profile\.tutorialDone == true\) then -- 다시 보기는 보상 없음", "다시 보기는 보상 없음 (tutorialDone 이 이미 true)"),
-        (r"local function maybeShowTutorial\(\)", "maybeShowTutorial 자동 표시"),
-        (r"if tutorialSeenThisSession or not profile or profile\.tutorialDone == true then return end", "완료자·재접속자에게는 안 뜸 (1회만 자동 시작)"),
-        (r"maybeShowTutorial\(\) -- 첫 접속자\(tutorialDone ~= true\)", "ProfileSync → 첫 접속자 자동 표시"),
-        (r'local tutReplayBtn = makeButton\(tutRow, "튜토리얼 다시 보기"', "설정 탭 '튜토리얼 다시 보기' 버튼"),
-    ]:
-        check(re.search(pat, ui) is not None, "tutorial(클라)", label)
-    check(re.search(r"GameConfig\.TUTORIAL = \{\s*\n\s*WALK = 24,[^\n]*\n\s*TURN = 120,[^\n]*\n\s*HITS = 3,[^\n]*\n\s*COMPLETE_COIN = 100,", cfg) is not None,
-          "tutorial(클라)", "GameConfig.TUTORIAL: WALK 24 · TURN 120 · HITS 3 · COMPLETE_COIN 100")
-    check('if opts.mode == "training" then' in mode and 'player:SetAttribute(ATTRS.Zone, "Training")' in mode,
-          "tutorial(서버)", "ModeService: mode='training' → 사격장(Training 구역) 이동")
+        check(re.search(pat, tgf) is not None, "tutorial(클라)", label)
+    check(re.search(r"Instance\.new\(\"Part\"\)|\.Parent = Workspace", tg) is None, "tutorial(클라)", "TutorialGuide 는 맵 파츠를 만들지 않음 (이전 바닥 화살표·Pathfinding 제거)")
+    check(re.search(r"PathfindingService|HitConfirm|DOOR", tg) is None, "tutorial(클라)", "옛 T14 (걷기·둘러보기·사격장 안내·과녁) 경로 제거")
 
+    # UIController — openTutorial(ask) · 묻는 창 → ask/start · 보상은 서버 · 건너뛰기만 CompleteTutorial
+    uif = _flat(ui)
+    for pat, label in [
+        (r"local function openTutorial\(ask\) tutorialSeenThisSession = true TutorialGuide\[ask and \"ask\" or \"start\"\]\(root, touchMode, function\(inside\)", "openTutorial(ask): ask 또는 start 선택"),
+        (r"if not \(profile and profile\.tutorialDone == true\) then remotes\[Remotes\.CompleteTutorial\]:FireServer\(\{ skipped = true \}\) end", "건너뛰기 → CompleteTutorial { skipped = true } (보상 없음 · 이미 완료면 안 보냄)"),
+        (r"if profile then profile\.tutorialDone = true end if inside then remotes\[Remotes\.LeaveMode\]:FireServer\(\) end", "건너뛰면 tutorialDone 표시 + 훈련장 안이면 LeaveMode"),
+        (r"local function maybeShowTutorial\(\) if tutorialSeenThisSession or not profile or profile\.tutorialDone == true then return end if modeState and modeState\.active then return end openTutorial\(true\)", "maybeShowTutorial: 첫 접속자 1회만 · 묻는 창(ask)"),
+        (r"maybeShowTutorial\(\) -- 첫 접속자\(tutorialDone ~= true\)", "ProfileSync → maybeShowTutorial"),
+        (r"tutReplayBtn\.Activated:Connect\(function\(\) closePanels\(\) openTutorial\(\) end\)", "설정 '튜토리얼 다시 보기' → openTutorial() = start (보상 없음)"),
+        (r"makeLabel\(tutRow, \"튜토리얼 \(훈련장 · 조작 6가지 \+ 적 3마리\)\"", "설정 행 제목 '튜토리얼 (훈련장 · 조작 6가지 + 적 3마리)'"),
+    ]:
+        check(re.search(pat, uif) is not None, "tutorial(클라)", label)
+    check("TUTORIAL_STEPS" not in ui and "TutorialCard" not in ui, "tutorial(클라)", "옛 글 카드(TUTORIAL_STEPS·TutorialCard) 제거")
 
 def _flat(s):
     return " ".join(s.split())
@@ -2147,6 +2218,256 @@ def check_final_climb():
           "OutfitApplier", "옷을 입은 부위는 네모 블록 체형 (BLOCK_SCALES) 유지")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 16. 334b44b — 스토리 엔딩 · 응원 메시지(CheerFilter) · Lv.10 스토리 잠금(StoryLock)
+#     · 훈련장 tutorial 감지 · T23 커뮤니티 방 가운데 기둥 제거 · 기본 보안 불변식
+# ────────────────────────────────────────────────────────────────────────────
+def check_ending_and_locks():
+    def flat(rel):
+        return _flat(read(os.path.join(ROOT, rel)))
+
+    cfg = flat("src/shared/GameConfig.luau")
+    remotes = flat("src/shared/Remotes.luau")
+    tang = flat("src/server/EndingService.server.luau") if os.path.isfile(os.path.join(ROOT, "src/server/EndingService.server.luau")) else ""
+    cly = flat("src/client/EndingScene.luau") if os.path.isfile(os.path.join(ROOT, "src/client/EndingScene.luau")) else ""
+    cf = flat("src/server/CheerFilter.luau") if os.path.isfile(os.path.join(ROOT, "src/server/CheerFilter.luau")) else ""
+    sl = flat("src/client/StoryLock.luau") if os.path.isfile(os.path.join(ROOT, "src/client/StoryLock.luau")) else ""
+    ld = flat("src/client/LobbyDecor.client.luau")
+    ss = flat("src/client/StoryScreen.luau")
+    ui = flat("src/client/UIController.client.luau")
+    mo = flat("src/server/ModeService.server.luau")
+    sd = flat("src/shared/StoryData.luau")
+    mb = flat("src/server/MapBuilder.server.luau")
+    sc = flat("src/client/SoundController.luau")
+    fps = flat("src/client/FPSController.client.luau")
+
+    # ── 1. 엔딩 응원 메시지 — GameConfig.ENDING · Remotes.Ending ──
+    check("GameConfig.ENDING = { LEN = 200, KEEP = 150, SHOW = 24, TICKET = 900 }" in cfg,
+          "ENDING", "GameConfig.ENDING: LEN 200자 · KEEP 150 · SHOW 24 · TICKET 900초")
+    check('Remotes.Ending = "Ending"' in remotes and "Remotes.Ending," in remotes,
+          "ENDING", "Remotes.Ending 정의 + Remotes.List 등록")
+    check("remotes[Remotes.Ending].OnClientEvent:Connect(function(ev) -- 스토리 모드를 끝냈을 때의 엔딩 장면 require(script.Parent:WaitForChild(\"EndingScene\")).handle(ev)" in fps,
+          "ENDING", "FPSController: Remotes.Ending 수신 → EndingScene.handle(ev)")
+
+    # ── 2. CheerFilter.luau — 우회 표기 욕설·수위 필터 (서버 전용 순수 모듈) ──
+    cf_raw = read(os.path.join(ROOT, "src/server/CheerFilter.luau")) if os.path.isfile(os.path.join(ROOT, "src/server/CheerFilter.luau")) else ""
+    check(os.path.isfile(os.path.join(ROOT, "src/server/CheerFilter.luau")), "CheerFilter", "새 모듈 존재: src/server/CheerFilter.luau")
+    check("Instance.new" not in cf_raw and "require(" not in cf_raw, "CheerFilter", "순수 모듈 (Instance·require 없음) — CheerFilter.blocked(text) → boolean")
+    for lit, label in [
+        ("function CheerFilter.blocked(text: string): boolean", "공개 API CheerFilter.blocked(text): boolean"),
+        ("if c >= 0xFF01 and c <= 0xFF5E then c -= 0xFEE0 end", "전각(ＡＢＣ·１) → 보통 글자 정규화"),
+        ("local hidden = c == 0xAD or c == 0xFEFF or c == 0x2060 or c == 0x3164 or c == 0x115F or c == 0x1160 or (c >= 0x200B and c <= 0x200F)", "보이지 않는 글자(ZWSP·BOM·필러 등) 제거"),
+        ('"0"] = "o", ["1"] = "i", ["3"] = "e", ["4"] = "a", ["5"] = "s", ["7"] = "t", ["8"] = "b", ["@"] = "a", ["$"] = "s", ["!"] = "i"', "리트(leet) 치환표 0→o 1→i 3→e 4→a 5→s 7→t 8→b @→a $→s !→i"),
+        ("시발 씨발 쓰발 시팔 씨팔 씨바 시이발", "KOREAN — 시발 변형(시1발·시.발·시 발·시이발 등)"),
+        ("시발점 시발역 다시발 출시발", "SAFE — 시발점·다시발·출시발 같은 평범한 말 제외"),
+        ("ㅅㅂ ㅆㅂ ㅅㅍㄹ ㅄ ㅂㅅ ㅈㄴ ㅈㄹ ㅅㄲ", "CONSONANTS — 초성 욕 ㅅㅂ·ㅆㅂ·ㅄ·ㅂㅅ 등"),
+        ("fuck fuk shit bitch", "ENGLISH — 부분 일치 영어 욕(4글자 이상)"),
+        ("ass dick dicks cock cocks cunt cunts sex sexy sexual", "ENGLISH_WORD — 낱말 전체가 같을 때만 막는 짧은 영어 욕"),
+        ("for _ = 1, n >= 3 and 1 or n do", "3번 넘게 늘인 글자(시이이발)는 하나로 줄여 검사"),
+        ("return many and badWord(joined)", "한 글자씩 띄어 쓴 말(시 발 · f u c k)은 이어서 검사"),
+        ('for _, w in ipairs(SAFE) do kor = kor:gsub(w, " ") end', "SAFE 평범한 말을 뺀 뒤 KOREAN 재검사"),
+        ('if jamo ~= "" and (has(jamo, CONSONANTS) or has(jamo, SPELLED) or word:gsub("ㅗ", "") == "") then return true end', "자모(ㅅㅂ·ㅅㅣㅂㅏㄹ) 욕 + ㅗ 단독 차단"),
+        ('if badEnglish(eng) or (eng ~= "" and badEnglish(leet)) then return true end', "영어 원문·리트(leet) 모두 검사 (f*ck · sh1t)"),
+        ('word:find("f%p+c?k") ~= nil or word:find("sh%p+t") ~= nil or word:find("b%p+tch") ~= nil', "기호를 끼운英语 욕 (f*ck · sh!t · b*tch)"),
+    ]:
+        check(lit in cf, "CheerFilter", label)
+
+    # ── 3. EndingService.server.luau — 권한·조건 검증 · 저장 · 필터 · 폴백 ──
+    check(os.path.isfile(os.path.join(ROOT, "src/server/EndingService.server.luau")), "EndingService", "새 스크립트 존재: src/server/EndingService.server.luau")
+    for lit, label in [
+        ('local KEY = "cheers_v1"', "DataStore 키 cheers_v1"),
+        ('DataStoreService:GetDataStore("SpaceFPS_Ending_v1")', "DataStore 이름 SpaceFPS_Ending_v1"),
+        ('Kernel.on("storyCleared", function(player, info) if not (info and info.final) then return end ticket[player] = os.clock() + CFG.TICKET remote:FireClient(player, { kind = "begin" })',
+         "악용 차단: storyCleared 의 info.final(10-5 최종 클리어)일 때만 ticket 발급 + 엔딩 시작"),
+        ('if (ticket[player] or 0) < os.clock() then return reply(false, "스토리를 끝낸 뒤에 남길 수 있습니다") end',
+         "악용 차단: 리모트로 바로 보내도 서버가 발급한 ticket(900초) 없으면 거절"),
+        ("if busy[player] then return end", "동시 전송 방지 busy"),
+        ('if type(payload) ~= "table" or payload.action ~= "cheer" then return end', "payload 타입·action 검증"),
+        ('if type(raw) ~= "string" or #raw > CFG.LEN * 8 then return nil end', "원문 타입·대용량(>1600바이트) 거절"),
+        ('local n = utf8.len(raw)', "잘못된 UTF-8 거절 (utf8.len)"),
+        ('local text = raw:gsub("%c+", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")', "제어문자→공백 · 공백 정리 · 앞뒤 trim"),
+        ('return n and n > 0 and n <= CFG.LEN and text or nil', "빈 글 거절 · 200자(CFG.LEN) 이하"),
+        ('if CheerFilter.blocked(text) then return reply(false, "욕설이나 수위 높은 표현은 쓸 수 없어요. 고운 말로 바꿔 주세요") end',
+         "저장 전 CheerFilter.blocked 검사"),
+        ('local Community = Kernel.waitFor("Community", 5)', "Community.filterText 사용 (최대 5초 대기)"),
+        ("if Community then ok, filtered = Community.filterText(text, player.UserId) end", "Roblox TextService 필터 호출 (Community.filterText = pcall)"),
+        ('if not ok or not filtered then reply(false, "지금은 글을 확인할 수 없습니다. 잠시 뒤 다시 눌러 주세요")', "Roblox 필터 실패 → 저장 안 함 · 재시도 안내"),
+        ('elseif filtered ~= text and filtered:find("#", 1, true) then reply(false, "안전 필터에 걸린 표현이 있습니다. 조금 바꿔서 적어 주세요")', "필터가 # 로 가린 글은 거절"),
+        ('else save({ u = player.UserId, n = player.Name, t = filtered }) ticket[player] = nil reply(true, filtered) end',
+         "통과한 글만 저장 · ticket 소모(1회) · 필터된 글 반환"),
+        ("task.delay(1, function() busy[player] = nil end)", "busy 1초 뒤 해제 (연타 방지)"),
+        ("local ok, data = pcall(function() return store:GetAsync(KEY) end)", "load: GetAsync pcall"),
+        ("return store:UpdateAsync(KEY, function(old) local now = old == nil and table.clone(list) or valid(old) put(now, entry) return now end)",
+         "save: UpdateAsync 로 병합 (다른 서버 글 보존)"),
+        ("if ok then list = valid(data) return end", "save 성공 시 서버 list 갱신"),
+        ("while #target > CFG.KEEP do table.remove(target, 2) end", "KEEP(150) 초과 시 두 번째로 오래된 글부터 삭제 (첫 글 유지)"),
+        ("if e.u == entry.u then e.n, e.t = entry.n, entry.t return end", "같은 사람은 자리 유지 · 덮어쓰기 (한 사람에 하나)"),
+        ("elseif (i == 1 or i > #list - CFG.SHOW) and not CheerFilter.blocked(e.t) then", "보여 주기 전 저장된 글 재검수 · 첫 글 + 최근 SHOW(24)개"),
+        ("if e.u == player.UserId then mine = e.t", "자기 글은 따로 (mine) — 목록에서 제외"),
+        ("Players.PlayerRemoving:Connect(function(player) ticket[player] = nil busy[player] = nil end)", "퇴장 시 ticket·busy 정리"),
+        ("if not store then return end", "DataStore 없을 때 메모리 폴백 (store=nil)"),
+    ]:
+        check(lit in tang, "EndingService", label)
+    check("endEclipse" not in tang and "RemoteFunction" not in tang and "loadstring" not in tang, "EndingService", "불필요한 원격·동적 코드 없음 (RemoteEvent 하나)")
+    check("warn(\"[EndingService] 응원 메시지를 읽지 못했습니다" in tang and "warn(\"[EndingService] 응원 메시지 저장 실패" in tang,
+          "EndingService", "DataStore 읽기·쓰기 실패 시 warn + 이 서버 기록 폴백")
+
+    # ── 4. EndingScene.luau — 카메라/HUD/연결/파츠 정리 · MouseFree · 누수 ──
+    cly_raw = read(os.path.join(ROOT, "src/client/EndingScene.luau")) if os.path.isfile(os.path.join(ROOT, "src/client/EndingScene.luau")) else ""
+    check(os.path.isfile(os.path.join(ROOT, "src/client/EndingScene.luau")), "EndingScene", "새 모듈 존재: src/client/EndingScene.luau")
+    check("RichText" not in cly_raw, "EndingScene", "RichText 미사용 — 저장된 메시지는 TextLabel.Text 로만 표시 (태그 주입 불가)")
+    for lit, label in [
+        ("function Scene.handle(ev)", "Scene.handle(ev) 공개"),
+        ('if ev.kind == "begin" then begin() elseif run and ev.kind == "messages" then', "handle begin / run 살아 있을 때만 messages"),
+        ("elseif run and ev.kind == \"result\" then run.result = ev", "handle result (run 있을 때만)"),
+        ("if run then return end", "begin 중복 방지 (이미 장면이 있으면 새로 만들지 않음)"),
+        ('Name = "SpaceFPS_Ending", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 80', "ScreenGui: ResetOnSpawn=false · 최상단 80 (리스폰에도 유지)"),
+        ('Name = "MouseFree", Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 1), Modal = true', "MouseFree Modal 버튼 — 장면 동안 마우스 해제 (gui Destroy 로 복귀)"),
+        ("local before = character.Archivable character.Archivable = true local ok, copy = pcall(function() return character:Clone() end) character.Archivable = before", "캐릭터 복제: Archivable 잠시 켜고 pcall Clone 후 원복"),
+        ('if d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("ForceField") then d:Destroy() end', "복제본에서 스크립트·이름표·사운드·파티클·포스필드 제거"),
+        ("for _, j in ipairs(links) do j.j:Destroy() end", "복제본의 모든 관절(Joint/Weld/AnimationConstraint) 제거 후 CFrame 직접 계산"),
+        ("r.conn = RunService.RenderStepped:Connect(function()", "RenderStepped 연결 1개 (r.conn 저장)"),
+        ("local function finish(r) if not alive(r) then return end run = nil r.conn:Disconnect()", "finish: run=nil · RenderStepped 해제"),
+        ("if c ~= r.veil then c:Destroy() end end", "finish: gui 자식 전부 Destroy (카드·본체 복제·MouseFree·Skip 포함)"),
+        ("tween(r.veil, 1.1, { BackgroundTransparency = 1 }) task.delay(1.2, r.gui.Destroy, r.gui)", "베일 페이드 → 1.2초 뒤 ScreenGui Destroy"),
+        ('Sfx.hold("ending")', "엔딩 음악 hold('ending')"),
+        ('StoryScreen.openEpilogue(function() Sfx.hold(nil) end)', "에필로그 책 열고 닫히면 Sfx.hold(nil) 로 음악 복귀"),
+        ('skip.Activated:Connect(function() Sfx.play("click") r.skip = true end)', "건너뛰기 버튼 → r.skip (rest·say·wait1 루프 즉시 탈출)"),
+        ("local function rest(r, sec) -- 건너뛰기를 누르면 바로 끝난다 local to = os.clock() + sec while alive(r) and not r.skip and os.clock() < to do task.wait() end end", "rest: skip·다른 장면 시작 시 즉시 종료"),
+        ("line(tostring(msg.text), Enum.Font.GothamMedium, LOW and 14 or 17, INK, 1)", "응원 카드: msg.text 를 TextLabel 로 표시"),
+        ("local n = utf8.len(input.Text) or 0 if n > CFG.LEN then input.Text = input.Text:sub(1, utf8.offset(input.Text, CFG.LEN + 1) - 1) return end", "입력 200자 제한 (utf8 경계 보존)"),
+        ('ReplicatedStorage:WaitForChild(Remotes.FOLDER):WaitForChild(Remotes.Ending):FireServer({ action = "cheer", text = input.Text })', "작성 전송: { action = cheer, text }"),
+        ("local to = os.clock() + 12 while alive(r) and not r.result and os.clock() < to do task.wait() end", "응답 12초 대기 → 없으면 재시도 안내"),
+        ("input:ReleaseFocus() panel:Destroy()", "작성 패널 종료: 포커스 해제 + Destroy"),
+        ('if not ok then warn("[EndingScene] " .. tostring(err)) end', "본문 오류는 pcall 로 잡고 warn 후에도 베일·에필로그로 진행"),
+        ('note.Text = r.result and tostring(r.result.text) or "응답이 없습니다. 다시 눌러 주세요"', "서버 거절 문구 표시 / 무응답 안내"),
+        ('pass.Activated:Connect(function() Sfx.play("click") done = true end)', "'남기지 않기' 버튼 → 바로 넘어감"),
+    ]:
+        check(lit in cly, "EndingScene", label)
+    check('r.veil = make("Frame", { Name = "Veil", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 40 }, gui)' in cly,
+          "EndingScene", "Veil 은 fill 위 ZIndex 40 (finish 뒤 남아 페이드 아웃)")
+    check("Sfx.hold" in sc and 'ending = { id = 9042192082, vol = 0.6 }' in sc and "function Sfx.hold(track) held = nil if track then Sfx.music(track) end held = track end" in sc and "function Sfx.music(track) if held then return end" in sc,
+          "SoundController", "ending 곡 id 9042192082 + Sfx.hold(track) / Sfx.music 이 hold 중 무시")
+
+    # 사운드 ID=0 방어 — SoundController 의 DEFS·MUSIC 모든 id > 0 (0 이면 잘못된 에셋 요청)
+    sc_raw = read(os.path.join(ROOT, "src/client/SoundController.luau"))
+    sdefs = sc_raw.split("local DEFS = {")[1].split("local WEAPON")[0] if "local DEFS = {" in sc_raw else ""
+    sids = [int(x) for x in re.findall(r"id = (\d+)", sdefs)]
+    check(len(sids) >= 20 and all(i > 0 for i in sids), "SoundController", f"DEFS·MUSIC 사운드 id {len(sids)}개 모두 > 0 (0 이면 재생 방지)")
+    check("if not def then return end" in sc and "if not def or not pos then return end" in sc, "SoundController", "없는 소리 이름은 조용히 return")
+
+    # ── 5. 스토리 Lv.10 잠금 — StoryData.UNLOCK_LEVEL · 서버 ModeService · 클라 UI/포탈 ──
+    check("StoryData.UNLOCK_LEVEL = 10" in sd, "StoryLock", "StoryData.UNLOCK_LEVEL = 10")
+    check(os.path.isfile(os.path.join(ROOT, "src/client/StoryLock.luau")), "StoryLock", "새 모듈 존재: src/client/StoryLock.luau")
+    for lit, label in [
+        ('local NEED = require(Shared:WaitForChild("StoryData")).UNLOCK_LEVEL', "StoryLock: NEED = StoryData.UNLOCK_LEVEL"),
+        ("local AT = C(0, 2.35, -30.86) -- 포털 앞면 (미터)", "포털 앞면 좌표 AT (0, 2.35, -30.86)"),
+        ("local NEAR = 7", "다가오면 글씨 표시 거리 7m"),
+        ("function StoryLock.init(partFn, scene, swirl)", "StoryLock.init(partFn, scene, swirl)"),
+        ('holder.Name = "StoryLock"', "잠금 파츠 폴더 StoryLock"),
+        ('lock.Name = "Padlock"', "자물쇠 Padlock 모델"),
+        ('label("Need", "Lv." .. NEED .. " 필요", 0, 0.66, Color3.fromRGB(255, 48, 62))', "빨간 글씨 'Lv.10 필요'"),
+        ('levelText = label("Now", "", 0.68, 0.26, Color3.fromRGB(255, 150, 156))', "둘째 줄 지금 Lv 표시"),
+        ("conn = RunService.Heartbeat:Connect(function(dt)", "Heartbeat 연결 1개"),
+        ("if not holder.Parent or not holder:IsDescendantOf(workspace) then sign.Enabled = false return end", "로비 밖/파츠 없으면 글씨 끔"),
+        ("if d.Magnitude > 32 then sign.Enabled = false return end", "32m 밖이면 글씨 끔 (성능)"),
+        ("if p.Z <= 0 then sign.Enabled = false", "카메라 뒤면 글씨 끔"),
+        ('Sfx.playAt("dry", AT.Position * S, 1, 0.55)', "다가오면 자물쇠 덜컹 소리"),
+        ("local function clear() if conn then conn:Disconnect() end conn = nil if holder then holder:Destroy() end holder = nil if sign then sign:Destroy() end", "clear: 연결 해제 + 파츠·GUI Destroy"),
+        ("local function open() if conn then conn:Disconnect() end conn = nil", "open: 레벨 도달 시 연결 해제"),
+        ("task.delay(1.3, gone.Destroy, gone)", "open: 1.3초 뒤 잠금 파츠 Destroy (누수 없음)"),
+        ('if b:IsA("Beam") then b.Enabled = level >= NEED end', "포털 소용돌이 Beam 은 레벨 도달 전까지 끔"),
+        ('if level >= NEED then if holder then if holder:IsDescendantOf(workspace) then open() else clear() end end else if not holder then make() end levelText.Text = "지금 Lv." .. level end',
+         "update(level): NEED 이상 open/clear · 미만 make + '지금 Lv.N'"),
+    ]:
+        check(lit in sl, "StoryLock", label)
+    for lit, label in [
+        ('if profile.level < StoryData.UNLOCK_LEVEL then toast(player, "스토리는 Lv." .. tostring(StoryData.UNLOCK_LEVEL) .. " 부터 열립니다", "bad") return end',
+         "서버 ModeService.enter: 스토리 입장 시 profile.level < UNLOCK_LEVEL 차단 + 토스트"),
+    ]:
+        check(lit in mo, "StoryLock", label)
+    i_lock = mo.find("if profile.level < StoryData.UNLOCK_LEVEL then")
+    i_start = mo.find("local ok, reason = startSession(player, playDef")
+    check(i_lock >= 0 and i_start >= 0 and i_lock < i_start, "StoryLock", "Lv.10 검사가 startSession 보다 앞 — 리모트 우회·어드민 면제 없음")
+    check("isAdmin" not in mo[i_lock - 120:i_lock + 60], "StoryLock", "스토리 잠금 조건에 isAdmin 면제 없음 (일반 규칙)")
+    check(mo.count("local ok, reason = startSession(player, playDef") == 1 and "local function startSession(player, playDef, opts)" in mo, "StoryLock", "startSession 호출은 enter 한 곳뿐")
+    for lit, label in [
+        ('local function storyLocked() return profile == nil or (profile.level or 1) < StoryData.UNLOCK_LEVEL end', "UIController.storyLocked()"),
+        ('if def.id == "story" then if storyLocked() then shakeStoryLock() return end closePanels() openPanel("story") return end', "게임 선택 카드에서 잠기면 흔들기만"),
+        ('if id == "story" and storyLocked() then -- 포털 발판 · 메뉴에서도 잠겨 있다', "openPanel('story') 도 잠금 (포털 발판 우회 UI 차단)"),
+        ('if def.id == "story" then buildStoryLock(card) end', "스토리 카드에 자물쇠·사슬 오버레이"),
+        ('gsSub.Text = "⚠ 스토리는 Lv." .. StoryData.UNLOCK_LEVEL .. " 이상부터 열립니다"', "잠금 안내 문구"),
+        ('storyLock.Now.Text = "지금 Lv." .. tostring(profile and profile.level or 1)', "지금 Lv 표시"),
+        ("profile = snap refreshStoryLock()", "ProfileSync 때마다 잠금 갱신"),
+        ('if pm.id == "story" and (profile == nil or (profile.level or 1) < StoryData.UNLOCK_LEVEL) then locked = true end', "모드 목록 카드 잠금 표시"),
+    ]:
+        check(lit in ui, "StoryLock", label)
+    for lit, label in [
+        ("local levelOk = (prof().level or 1) >= StoryData.UNLOCK_LEVEL", "StoryScreen: levelOk = level >= UNLOCK_LEVEL"),
+        ('levelOk and "▶ 출격" or ("Lv." .. StoryData.UNLOCK_LEVEL .. " 필요")', "출격 버튼 잠금 문구"),
+        ('warnFoot("스토리는 Lv." .. StoryData.UNLOCK_LEVEL .. " 부터 출격할 수 있습니다 · 지금 Lv." .. (prof().level or 1))', "출격 시도 시 안내"),
+    ]:
+        check(lit in ss, "StoryLock", label)
+    for lit, label in [
+        ('require(script.Parent:WaitForChild("StoryLock")).init(part, scene, swirl)', "LobbyDecor: 스토리 포털 소용돌이에 StoryLock.init"),
+        ("if profile then require(script.Parent.StoryLock).update(profile.level or 1) end", "LobbyDecor: 첫 ProfileSync 반영"),
+        ('profile = snap refreshCards() require(script.Parent:WaitForChild("StoryLock")).update(snap.level or 1)', "LobbyDecor: ProfileSync 마다 StoryLock.update"),
+    ]:
+        check(lit in ld, "StoryLock", label)
+
+    # ── 6. T23 — 커뮤니티 방 가운데(z=2.5) 기둥·주두·점광원·아치 제거, HallPillar1/3 좌우 4개 유지 ──
+    for lit, label in [
+        ("for i, pz in ipairs({ -6, 11 }) do -- 가운데(z = 2.5)는 순위표와 문을 가려서 세우지 않는다 for _, sx in ipairs({ -7.5, 7.5 }) do boxM(folder, \"HallPillar\" .. i .. (sx < 0 and \"L\" or \"R\"), { cx + sx, h / 2, pz }, { 0.8, h, 0.8 }",
+         "T23: 기둥 행 = z -6 · 11 두 줄뿐 (가운데 z=2.5 줄 삭제) · 좌우 2개씩"),
+        ("addPointLight(cap, accent2, 2.2, 22)", "주두 점광원 accent2 (i==2 gold 분기 제거)"),
+        ("for s = 0, 6 do local t = (s / 6 - 0.5) * math.pi rotBoxM(folder, \"HallArch\" .. i .. \"_\" .. s", "아치: 남은 두 행 각각 s 0..6 반원 전체 (i==2 반쪽 분기 제거)"),
+    ]:
+        check(lit in mb, "T23", label)
+    for bad, label in [
+        ("{ -6, 2.5, 11 }", "옛 기둥 행 3개(z=2.5 포함) 없음"),
+        ("i == 2 and { 7.5 }", "T20 의 i==2 동쪽 기둥만 남긴 분기 없음"),
+        ("i == 2 and gold", "i==2 점광원 gold 분기 없음"),
+        ("HallPillar2", "HallPillar2* 없음"),
+        ("HallPillarCap2", "HallPillarCap2* 없음"),
+        ("HallArch2_", "HallArch2_* 없음"),
+        ("for s = i == 2 and 2 or 0, 6 do", "T20 의 i==2 반쪽 아치 시작 없는"),
+    ]:
+        check(bad not in mb, "T23", label)
+    m_pil = re.search(r"for i, pz in ipairs\(\{ (-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?) \}\) do -- 가운데\(z = 2\.5\)는 순위표와 문을 가려서 세우지 않는다 for _, sx in ipairs\(\{ (-?[\d.]+), (-?[\d.]+) \}\) do", mb)
+    check(m_pil is not None and "2.5" not in (m_pil.group(1), m_pil.group(2)) and m_pil.group(3) != m_pil.group(4),
+          "T23", "기둥 좌표 정적 확인: 행 2개(z -6 · 11) × 좌우 2개(x -7.5 · +7.5) = 기둥 4개 · 주두 4개 (z=2.5 행 0개)")
+
+    # ── 6-1. 기본 아바타 노출 확인 (첫 접속 기본 장착 상태 · adminDressed) ──
+    data_f = flat("src/server/DataService.server.luau")
+    oaf = flat("src/server/OutfitApplier.server.luau")
+    check("equipped = { hat = \"\", top = \"\", bottom = \"\" }" in data_f and "ownedOutfits = {}," in data_f,
+          "default-avatar", "일반 신규 유저 defaultProfile: equipped 3칸 모두 빈 문자열 · ownedOutfits {} → 인게임 의상 0벌")
+    check("if not profile.adminDressed and profile.equipped.hat == \"\" and profile.equipped.top == \"\" and profile.equipped.bottom == \"\" then profile.equipped.hat = \"adm_helm\" profile.equipped.top = Outfits.ADMIN_ARMOR_CHEST profile.equipped.bottom = \"adm_greaves\" end profile.adminDressed = true" in data_f,
+          "default-avatar", "어드민(406246487): 첫 접속 adminDressed 로 어드민 갑옷 3종 자동 착용 · adminDressed=true 후 다시 입히지 않음")
+    check("return def and (not def.adminOnly or isAdmin) and def or nil" in oaf, "default-avatar", "OutfitApplier: adminOnly 갑옷은 어드민만 wearing() (비어드민은 미착용 취급)")
+    check("if top or bottom then for name, value in pairs(BLOCK_SCALES) do desc[name] = value end end for _, name in ipairs({ \"HeightScale\", \"WidthScale\", \"DepthScale\", \"HeadScale\" }) do desc[name] *= GameConfig.BODY_SCALE end" in oaf,
+          "default-avatar", "OutfitApplier.shapeBody: 안 입은 부위는 원래 아바타 체형 그대로 + 키·너비·두께·머리만 1.1배 (BODY_SCALE)")
+
+    # ── 7. 기본 보안 불변식 — 어드민 단일 · 안전 구역 · REVIVE_PVE · 멱등성 · 사운드 id>0 (334b44b 무변경 확인) ──
+    adm_block = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    m_adm = re.search(r"GameConfig\.ADMIN_USER_IDS = \{([^}]*)\}", adm_block)
+    adm_code = re.sub(r"--[^\n]*", "", m_adm.group(1)) if m_adm else ""
+    adm_ids = re.findall(r"\[(\d+)\] = true", adm_code)
+    combat_f = flat("src/server/CombatService.server.luau")
+    shopbm = flat("src/shared/ShopBM.luau")
+    monet = flat("src/server/MonetizationService.server.luau")
+    safe_ok = "if isSafeZonePlayer(player) then return false end" in combat_f
+    revive_ok = re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None
+    receipt_ok = "receiptIds" in monet and "ProcessReceipt" in monet
+    sound_ok = len(sids) >= 20 and all(i > 0 for i in sids)
+    check(adm_ids == ["406246487"], "security", f"ADMIN_USER_IDS = {{ [406246487] = true }} 단일 (주석 제외) {adm_ids}")
+    check(safe_ok, "security", "안전 구역 사격 차단 (CombatService.canShoot)")
+    check(revive_ok, "security", "REVIVE_PVE 차단 모드 4종 (battle · lot_public · lot_private · range) 유지")
+    check(receipt_ok, "security", "ProcessReceipt 멱등성(receiptIds) 유지")
+    check(adm_ids == ["406246487"] and safe_ok and revive_ok and receipt_ok and sound_ok, "security",
+          "기본 보안 불변식 5종(어드민 단일 · 안전 구역 사격 차단 · REVIVE_PVE 차단 · ProcessReceipt 멱등성 · 사운드 id>0) 모두 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -2174,6 +2495,7 @@ def main():
     check_boss_phase2()
     check_final_cine()
     check_final_climb()
+    check_ending_and_locks()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
