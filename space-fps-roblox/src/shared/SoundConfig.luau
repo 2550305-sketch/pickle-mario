@@ -30,6 +30,7 @@ SoundConfig.SFX = {
     bossIn    = { id = 9126102254, vol = 0.8, pitch = 0.5, start = 0.2, len = 3.2 },    -- 보스 등장: 낮게 깔리는 울림
     levelUp   = { id = 9119816710, vol = 0.6, pitch = 1.1, start = 0.34, len = 2.2 },
     result    = { id = 9126073302, vol = 0.7, pitch = 0.9, start = 0.1, len = 1.6 },
+    gameOver  = { id = 9126073302, vol = 0.75, pitch = 0.55, start = 0.1, len = 2.0 },  -- 쓰러질 때 GAME OVER: result 를 낮게
     click     = { id = 9119717523, vol = 0.35, pitch = 1.25, len = 0.2 },
     hover     = { id = 9119717529, vol = 0.1, pitch = 2.2, len = 0.12 },
 }

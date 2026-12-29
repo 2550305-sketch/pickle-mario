@@ -257,17 +257,41 @@ function ReloadRig.attach(vm, def)
 end
 
 -- ── 이번 프레임의 자세 ──────────────────────────────────────────────────────────
-local STAGES = { { 0.2, "reloadOut" }, { 0.5, "reloadIn" }, { 0.62, "magSeat" }, { 0.76, "boltRack" } }
 
--- 재장전 소리 단계. 총이 안 보이는 3인칭에서도 소리는 나야 해서 자세 계산과 따로 부른다
+-- 재장전 시계. 누른 순간(predict) 바로 시작하고, 서버의 끝 시각이 오면 거기에 맞춰 끝난다
+--   서버가 혼자 시작한 재장전(마지막 탄)은 소식이 온 순간부터 0 에서 시작한다. 답이 없으면(거절) 되돌린다
+function ReloadRig.predict(vm, len, now)
+    if not vm.rl then vm.rl = { from = now, len = math.max(0.05, len), till = now + 0.6 } end
+end
+function ReloadRig.clock(vm, on, endT, now) -- 진행도 0~1, 재장전 중이 아니면 nil
+    local r = vm.rl
+    if on then
+        if not r or (r.endT and r.endT ~= endT) then
+            r = { from = now, len = 1 }
+            vm.rl = r
+        end
+        if not r.endT then
+            if endT <= now then return math.clamp((now - r.from) / r.len, 0, 1) end -- 끝 시각이 아직 지난번 값이다
+            r.endT = endT
+        end
+        return math.clamp((now - r.from) / math.max(0.05, r.endT - r.from), 0, 1)
+    end
+    if r and not r.endT and now < (r.till or 0) then return math.clamp((now - r.from) / r.len, 0, 1) end
+    vm.rl = nil
+    return nil
+end
+
+-- 재장전 소리 단계(총마다 다르다 — ReloadMotions.stages). 총이 안 보이는 3인칭에서도 소리는 나야 해서 자세 계산과 따로 부른다
 function ReloadRig.sound(vm, k, onStage)
     if not k then vm.stageK = nil return end
-    if vm.stageK == nil or k < vm.stageK then vm.stage = 0 end
+    if vm.stageK == nil or k < vm.stageK - 0.25 then -- 서버 시각에 맞추며 조금 되돌아간 것은 새 재장전이 아니다
+        vm.stage, vm.stages = 0, Motions.stages(vm.weaponId)
+    end
     vm.stageK = k
-    local nextStage = STAGES[(vm.stage or 0) + 1]
-    if nextStage and k >= nextStage[1] then
-        vm.stage = (vm.stage or 0) + 1
-        onStage(nextStage[2])
+    while vm.stages[vm.stage + 1] and k >= vm.stages[vm.stage + 1][1] do
+        vm.stage += 1
+        local s = vm.stages[vm.stage]
+        if k - s[1] <= 0.12 then onStage(s[2]) end -- 한참 지난 소리는 버린다
     end
 end
 

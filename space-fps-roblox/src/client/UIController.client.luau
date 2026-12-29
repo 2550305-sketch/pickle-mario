@@ -681,7 +681,7 @@ end
 -- ════════════════════════════════════════════════════════════════════════════
 --  첫 접속 튜토리얼 — 먼저 묻고, 훈련장에서 직접 해 본다 (화면·판정은 TutorialGuide)
 --    · 첫 접속자(tutorialDone ~= true)는 ProfileSync 를 받으면 묻는 창이 뜬다.
---    · 완료 보상은 서버(ModeService)가 웨이브를 다 잡은 것을 보고 준다. 건너뛰기는 완료 표시만 한다.
+--    · 보상은 서버가 한 번만 준다: 끝까지 하면 ModeService, 전체 건너뛰기는 CompleteTutorial 을 받은 EconomyService.
 -- ════════════════════════════════════════════════════════════════════════════
 local tutorialSeenThisSession = false -- 이번 접속에서 이미 시작했는지 (자동 시작 1회)
 local function openTutorial(ask)
@@ -1839,7 +1839,7 @@ if touchMode then -- 왼쪽 위 배지 아래 (이동 조작 자리를 피한다
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 end
 local function refreshUpgradeBar()
-    local active = modeState and modeState.active
+    local active = modeState and modeState.active and modeState.state == "active" -- 쓰러짐 · 결과 화면을 가리지 않게
     local base = modeState and modeState.base or ""
     local canUse = active and (base == "battle" or base == "survival" or base == "story" or base == "practice")
     upgradeBar.Visible = canUse == true

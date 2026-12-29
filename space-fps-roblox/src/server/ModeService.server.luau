@@ -1707,10 +1707,14 @@ function ModeService.endRun(sess, reason, extra)
     local victory = reason == "win" or reason == "clear"
 
     local function addLine(label, value) lines[#lines + 1] = { label = label, value = tostring(value) } end
+    local function clock(sec) return string.format("%d:%02d", math.floor(sec / 60), math.floor(sec % 60)) end
 
+    -- 플레이 시간: 서버 시계로 준비 카운트다운이 끝난 뒤부터. 부활을 기다린 시간은 뺀다
+    addLine("플레이 시간", clock(math.max(0, (sess.deadAt > 0 and sess.deadAt or os.clock()) - sess.startedAt)))
     if sess.base == "range" then
         addLine("점수", sess.score)
         addLine("명중", sess.hits)
+        addLine("획득 코인", sess.runMoney)
         Economy.bumpQuest(player, "matches", 1)
         Economy.bumpQuest(player, "rangeRuns", 1)
         Economy.bumpQuest(player, "rangeHits", sess.hits)
@@ -1757,7 +1761,8 @@ function ModeService.endRun(sess, reason, extra)
         title = "서바이벌 종료"
     elseif sess.base == "bot_duel" then
         local won = reason == "win"
-        addLine("내 킬", sess.duelKills)
+        addLine("처치", sess.duelKills)
+        addLine("획득 코인", sess.runMoney)
         addLine("남은 시간", string.format("%d:%02d", math.floor(math.max(0, sess.timeLeft) / 60), math.floor(math.max(0, sess.timeLeft) % 60)))
         Economy.bumpQuest(player, "matches", 1)
         Economy.bumpQuest(player, "duelRuns", 1)
@@ -1779,10 +1784,11 @@ function ModeService.endRun(sess, reason, extra)
         title = won and "AI 대전 승리!" or "AI 대전 종료"
     elseif sess.base == "story" then
         local ex = extra or {}
-        addLine("스테이지", ex.storyKey or "?")
+        addLine("스테이지", string.format("%d-%d", (sess.pIdx or 0) + 1, sess.stage or 1))
         addLine("처치", sess.kills)
         addLine("획득 코인", sess.runMoney)
-        title = ex.first and "스테이지 클리어 · 첫 클리어!" or "스테이지 클리어!"
+        if ex.penalty then addLine("쓰러짐", tostring(ex.penalty) .. "₵") end
+        title = not victory and "스테이지 실패" or (ex.first and "스테이지 클리어 · 첫 클리어!" or "스테이지 클리어!")
         if ex.final then
             title = "오버로드 격퇴!"
             Economy.addTrophies(player, 3)
@@ -1793,8 +1799,8 @@ function ModeService.endRun(sess, reason, extra)
         if st then st.plays = (st.plays or 0) + 1 end
         xpGain = 0 -- 스토리 XP 는 clearStoryStage 에서 이미 지급
     elseif sess.base == "practice" then
-        addLine("킬", sess.kills)
-        addLine("보상", 0)
+        addLine("처치", sess.kills)
+        addLine("획득 코인", 0)
         title = "빈 공터 종료"
     end
 
@@ -1954,6 +1960,7 @@ function ModeService.applyRevive(player)
     -- 부활 확정: 대기 상태 해제 → 체력 100% · 아레나 스폰 · 짧은 무적 · 부활 VFX
     sess.state = "active"
     sess.revives = (sess.revives or 0) + 1
+    if sess.deadAt > 0 then sess.startedAt, sess.deadAt = sess.startedAt + os.clock() - sess.deadAt, 0 end -- 기다린 시간은 플레이 시간이 아니다
     player:SetAttribute(ATTRS.PendingRevive, false)
 
     local function doRevive()
@@ -2728,6 +2735,16 @@ evEnterMode.OnServerEvent:Connect(function(player, opts)
                 sess.pendingSpawns[i] = { t = 0.25 + i * 0.55, type = "scout", at = { x = sess.arena.cx + (i - (GameConfig.TUTORIAL.ENEMIES + 1) / 2) * 5, z = sess.arena.cz - sess.arena.halfZ + 4 } }
             end
             bigMsg(sess, "적 " .. GameConfig.TUTORIAL.ENEMIES .. "마리를 처치하세요!")
+            pushState(sess)
+        end
+        return
+    end
+    if opts.action == "tutorialSkipWave" then -- 실전 단계 건너뛰기: 남은 적을 치우고 다 잡았을 때와 같은 길로 보낸다
+        local sess = sessions[player]
+        if sess and sess.base == "tutorial" and sess.state == "active" and sess.waveState ~= "done" then
+            sess.pendingSpawns = {}
+            clearSessionEntities(sess)
+            sess.waveState, sess.waveTimer = "done", 1.2
             pushState(sess)
         end
         return

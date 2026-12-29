@@ -501,6 +501,7 @@ local camState = {
     crossGap = 7,
     baseFov = GameConfig.CAMERA.BASE_FOV,
     look = require(script.Parent:WaitForChild("TouchLook")), -- 빈 화면을 끌어 시점 돌리기 보조
+    death = require(script.Parent:WaitForChild("DeathScene")), -- 쓰러지는 장면 (카메라 · 글리치 · GAME OVER)
     dragPitch = 0, dragYaw = 0, -- 터치 버튼을 누른 채 끌어서 돌린 시점 (한 프레임에 한 번 쓰고 비운다)
     appliedPitch = 0, appliedYaw = 0, -- 이미 카메라에 더해 둔 반동 (다음 프레임에 차이만 더한다)
 }
@@ -523,6 +524,7 @@ local function buildViewModel(def)
     VM.folder.Parent = cameraNow
     VM.specials = {}
     VM.weaponId = def.id
+    VM.rl, VM.stageK = nil, nil -- 하던 재장전은 새 총으로 이어지지 않는다
     VM.burstLeft = 0
     VM.muzzles = {}
     VM.side = def.id == "twin" and 1 or nil
@@ -573,9 +575,19 @@ local function onRender(dt)
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     local alive = localHumanoid ~= nil and localHumanoid.Health > 0
     local sliding = player:GetAttribute(ATTRS.Sliding) == true
+    if camState.slideAsk then -- 방금 누른 슬라이드 · 캔슬: 서버 답이 올 때까지 소리와 같은 프레임에 자세부터 시작
+        if sliding == camState.slideAsk.want or os.clock() > camState.slideAsk.till then
+            camState.slideAsk = nil
+        else
+            sliding = camState.slideAsk.want
+        end
+    end
     local safeZoneNow = inSafeZone() -- 안전 구역(대기실·커뮤니티): 뷰모델 숨김 · ADS 금지
     local S_CFG = GameConfig.SLIDE
-    local reloading = player:GetAttribute(ATTRS.Reloading) == true
+    -- 재장전 진행도 (누른 즉시 시작 · 끝은 서버가 정한 시각)
+    local reloadK = ReloadRig.clock(vm, player:GetAttribute(ATTRS.Reloading) == true, player:GetAttribute(ATTRS.ReloadEnd) or 0, Workspace:GetServerTimeNow())
+    vm.reloadK = reloadK
+    local reloading = reloadK ~= nil
     local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow and not reloading -- 재장전하는 동안은 조준을 푼다
 
     -- 조준(ADS): 1인칭에서만 확대 + 총을 화면 가운데로
@@ -650,16 +662,9 @@ local function onRender(dt)
     camState.look.done(cameraNow)
 
     if not vm.folder then return end
-    -- 재장전 진행도 (서버가 정한 시작·끝 시각을 그대로 따른다)
-    local reloadK = nil
-    if reloading and def then
-        local startT = player:GetAttribute(ATTRS.ReloadStart) or 0
-        local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0
-        reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1)
-    end
     ReloadRig.sound(vm, alive and not pendingDead and not safeZoneNow and reloadK or nil, Sfx.play)
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
-    if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then
+    if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped or camState.death.active() then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
         ReloadRig.hide(vm)
         vm.shown = false
@@ -885,7 +890,26 @@ local function buildDrawer()
     updateDrawerHighlight()
 end
 
+-- 무기 목록을 열 수 있는 때: 모드 중에는 사격장만, 모드 밖에서는 안전 구역과 훈련장. 결과 화면에서는 못 연다
+function camState.drawerAllowed()
+    if modeState and modeState.state == "ended" then return false end
+    if player:GetAttribute(ATTRS.InMode) == true then return player:GetAttribute(ATTRS.ModeId) == "range" end
+    return inSafeZone() or currentZoneId() == "Training"
+end
+function camState.refreshDrawer()
+    local ok = camState.drawerAllowed()
+    weaponBtn.Visible = ok
+    if not ok then drawer.Visible = false end
+end
+player:GetAttributeChangedSignal(ATTRS.InMode):Connect(camState.refreshDrawer)
+player:GetAttributeChangedSignal(ATTRS.ModeId):Connect(camState.refreshDrawer)
+
 local function toggleDrawer()
+    if not camState.drawerAllowed() then
+        camState.refreshDrawer()
+        setToast("전투 중에는 무기 목록을 열 수 없어요", "info")
+        return
+    end
     drawer.Visible = not drawer.Visible
     if drawer.Visible then require(script.Parent:WaitForChild("ItemPreview")).buildIcons() end
 end
@@ -985,6 +1009,7 @@ local function onZoneChanged(first)
         setToast("→ " .. Z.label, "info")
     end
     applySafeZoneUi(zoneId)
+    camState.refreshDrawer()
     if not first then
         buildDrawer() -- 사격장에 들어가고 나갈 때 체험 표시가 바뀐다
         if zoneId == "Training" then setToast("사격장 — 모든 총을 써 볼 수 있어요 [B]", "good") end
@@ -994,13 +1019,20 @@ local function onZoneChanged(first)
 end
 
 local function requestReload()
-    if player:GetAttribute(ATTRS.Reloading) == true then return end
+    if VM.rl or player:GetAttribute(ATTRS.Reloading) == true then return end
     local zoneId = currentZoneId()
     if isSafeZoneId(zoneId) then
         setToast(safeZoneNotice(zoneId), "info")
         return
     end
     remotes[Remotes.Reload]:FireServer()
+    -- 서버가 받아 줄 요청이면 답을 기다리지 않고 모션과 소리를 시작한다 (ReloadRig.clock 이 끝 시각을 맞춘다)
+    local def = currentWeaponId and Weapons.get(currentWeaponId)
+    if def and localHumanoid and localHumanoid.Health > 0 and not pendingDead and (player:GetAttribute(ATTRS.PrepUntil) or 0) <= 0
+        and (player:GetAttribute(ATTRS.Ammo) or 0) < (player:GetAttribute(ATTRS.MagSize) or def.mag) then
+        VM.burstLeft = 0
+        ReloadRig.predict(VM, def.reload, Workspace:GetServerTimeNow())
+    end
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -1063,7 +1095,7 @@ local function pressFire()
     local def = currentWeaponId and Weapons.get(currentWeaponId) or nil
     if not def then return end
     if localHumanoid == nil or localHumanoid.Health <= 0 then return end
-    if player:GetAttribute(ATTRS.Reloading) == true then return end
+    if VM.rl or player:GetAttribute(ATTRS.Reloading) == true then return end
     if (player:GetAttribute(ATTRS.Ammo) or 0) <= 0 then Sfx.play("dry") end
     local now = os.clock()
     if def.mode == "burst" then
@@ -1096,7 +1128,7 @@ local function clientFireLoop(dt)
         return
     end
     if localHumanoid == nil or localHumanoid.Health <= 0 then return end
-    if player:GetAttribute(ATTRS.Reloading) == true then return end
+    if VM.rl or player:GetAttribute(ATTRS.Reloading) == true then return end
     local now = os.clock()
     -- 3점사: 버튼을 한 번 눌러도 남은 2발은 자동으로 이어서 나간다 (누르고 있는지와 무관)
     if VM.burstLeft > 0 then
@@ -1317,11 +1349,15 @@ local function onLocalCharacter(character)
     localHumanoid = humanoid
     if humanoid then
         humanoid.Died:Connect(function()
-            deathOverlay.Visible = true
             input.fire = false
+            camState.death.start(VM.shown and VM.folder or nil)
+            camState.death.after(function() -- 리스폰을 기다리는 죽음에만 안내 문구를 띄운다 (끝나는 판은 부활 창 · 결과 화면)
+                local ended = pendingDead or (modeState ~= nil and modeState.state == "ended")
+                deathOverlay.Visible = not ended and localHumanoid == humanoid and humanoid.Health <= 0
+            end)
         end)
     end
-    deathOverlay.Visible = pendingDead
+    deathOverlay.Visible = false
     task.spawn(applyView)
 end
 
@@ -1367,6 +1403,7 @@ local function requestSlide()
             VFX.slideDust(localCharacter, Color3.fromRGB(120, 220, 255), GameConfig.SLIDE.DURATION + 0.15)
         end
     end
+    camState.slideAsk = { want = not sliding, till = os.clock() + 0.35 } -- 소리 · FOV · 자세가 같은 프레임에 출발한다
     Sfx.play("slide")
     remotes[Remotes.Slide]:FireServer()
 end
@@ -1504,13 +1541,9 @@ RunService.Heartbeat:Connect(function(dt)
     crosshair.update(dt, { gap = camState.crossGap, ads = VM.adsT, hot = VM.aimHot, scoped = VM.scoped })
 
     -- 재장전 막대
-    local reloading = player:GetAttribute(ATTRS.Reloading) == true
-    if reloading then
-        local a = player:GetAttribute(ATTRS.ReloadStart) or 0
-        local b = player:GetAttribute(ATTRS.ReloadEnd) or 0
-        local k = math.clamp((Workspace:GetServerTimeNow() - a) / math.max(0.05, b - a), 0, 1)
+    if VM.reloadK then
         reloadBarBg.Visible = true
-        reloadBarFill.Size = UDim2.fromScale(k, 1)
+        reloadBarFill.Size = UDim2.fromScale(VM.reloadK, 1)
         reloadText.Text = "재장전 중…"
     else
         reloadBarBg.Visible = false
@@ -1693,44 +1726,8 @@ local bigLabel = makeLabel(screenGui, "ModeBig", "", {
 bigLabel.TextTransparency = 1
 local bigUntil = 0
 
-local resultPanel = Instance.new("Frame")
-resultPanel.Name = "ResultPanel"
-resultPanel.AnchorPoint = Vector2.new(0.5, 0.5)
-resultPanel.Position = UDim2.fromScale(0.5, 0.5)
-resultPanel.Size = UDim2.fromOffset(420, 360)
-resultPanel.BackgroundColor3 = Color3.fromRGB(8, 16, 26)
-resultPanel.BackgroundTransparency = 0.08
-resultPanel.BorderSizePixel = 0
-resultPanel.Visible = false
-resultPanel.ZIndex = 20
-resultPanel.Parent = screenGui
-local rpCorner = Instance.new("UICorner")
-rpCorner.CornerRadius = UDim.new(0, 14)
-rpCorner.Parent = resultPanel
-local rpTitle = makeLabel(resultPanel, "RpTitle", "결과", { size = 24, font = Enum.Font.GothamBlack, sz = UDim2.new(1, -30, 0, 34), pos = UDim2.fromOffset(15, 14), xAlign = Enum.TextXAlignment.Center, zindex = 21 })
-local rpBody = makeLabel(resultPanel, "RpBody", "", { size = 17, font = Enum.Font.GothamBold, sz = UDim2.new(1, -30, 0, 190), pos = UDim2.fromOffset(15, 56), xAlign = Enum.TextXAlignment.Left, yAlign = Enum.TextYAlignment.Top, zindex = 21, color = Color3.fromRGB(210, 232, 245) })
-rpBody.TextWrapped = true
-local function makeRpButton(name, text, posX, color)
-    local b = Instance.new("TextButton")
-    b.Name = name
-    b.Text = text
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 17
-    b.TextColor3 = Color3.fromRGB(240, 248, 255)
-    b.BackgroundColor3 = color
-    b.BorderSizePixel = 0
-    b.Position = UDim2.fromOffset(posX, 300)
-    b.Size = UDim2.fromOffset(180, 44)
-    b.ZIndex = 21
-    b.Parent = resultPanel
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 10)
-    c.Parent = b
-    require(script.Parent.ButtonStyle).action(b, Color3.fromRGB(200, 232, 255), 10)
-    return b
-end
-local rpLeave = makeRpButton("RpLeave", "대기실로", 15, Color3.fromRGB(255, 70, 100))
-local rpAgain = makeRpButton("RpAgain", "다시 하기", 225, Color3.fromRGB(24, 110, 150))
+-- 결과 화면 (졌을 때 빨간 뼈 · 두개골 / 이겼을 때 파란 날개 → 결과 목록) — 그림은 ResultScene
+local resultPanel, rpLeave, rpAgain = require(script.Parent:WaitForChild("ResultScene")).build(screenGui)
 
 -- ── v7.52 퀄리티 업그레이드 HUD: 히트 플래시 · 콤보 배지 · 슬라이드 쿨다운 · VIP 태그 · PvE 9 R$ 부활 창 ──
 hitFlashOverlay = Instance.new("Frame")
@@ -1999,20 +1996,26 @@ remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     if type(st) ~= "table" then return end
     if st.active == false then
         modeState = nil
+        camState.refreshDrawer()
         modeHud.Visible = false
         pendingDead = false
         deathOverlay.Visible = false
         revivePanel.Visible = false
+        resultPanel.Visible = false
+        camState.death.setOver(false)
         comboCount = 0
         comboBadge.Visible = false
         return
     end
     modeState = st
+    camState.refreshDrawer()
+    if st.dead == true and not pendingDead then camState.death.expect(VM.shown and VM.folder or nil) end
     pendingDead = st.dead == true
     if pendingDead then
-        deathOverlay.Visible = true
+        deathOverlay.Visible = false
+        camState.death.setOver(true)
         if st.canRevive == true then
-            revivePanel.Visible = true
+            camState.death.after(function() revivePanel.Visible = pendingDead end) -- 다 쓰러진 뒤에 묻는다
             local price = tonumber(st.revivePrice) or ShopBM.REVIVE_PRICE_ROBUX
             reviveBtn.Text = string.format("%d R$ 즉시 부활 (체력 100%% + 무적)", price)
             reviveSub.Text = "PvE 전용 부활 — AI 대전 · 솔로/다인 서바이벌 · 스토리에서만 사용 가능\n(배틀 · 공용/개인 공터 · 사격장에서는 차단)"
@@ -2021,6 +2024,7 @@ remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
         end
     else
         revivePanel.Visible = false
+        if st.state ~= "ended" then camState.death.setOver(false) end -- 부활했거나 새 판이 시작됐다
         if localHumanoid and localHumanoid.Health > 0 then
             deathOverlay.Visible = false
         end
@@ -2054,17 +2058,15 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
     elseif ev.kind == "result" then
         require(script.Parent:WaitForChild("FinalCineFX")).clear()
         revivePanel.Visible = false
+        if ev.reason == "died" and not pendingDead then camState.death.expect(VM.shown and VM.folder or nil) end
+        if ev.reason == "died" or pendingDead then camState.death.setOver(true) end
         pendingDead = false
         deathOverlay.Visible = false
-        Sfx.play("result")
-        rpTitle.Text = tostring(ev.title or "결과")
-        local rows = {}
-        for _, ln in ipairs(ev.lines or {}) do
-            rows[#rows + 1] = string.format("%s:   %s", tostring(ln.label or ""), tostring(ln.value or ""))
-        end
-        rpBody.Text = table.concat(rows, "\n")
-        resultPanel.Visible = true
-        rpAgain.Visible = ev.reason ~= "clear" and ev.mode ~= "public_lot" and ev.mode ~= "private_lot" or ev.reason == "clear"
+        camState.death.after(function() -- 다 쓰러진 뒤에 결과가 펼쳐진다. 그 사이에 나갔으면 띄우지 않는다
+            if not modeState then return end
+            deathOverlay.Visible = false
+            require(script.Parent.ResultScene).play(ev, ev.reason == "clear" or (ev.mode ~= "public_lot" and ev.mode ~= "private_lot"))
+        end)
     end
 end)
 

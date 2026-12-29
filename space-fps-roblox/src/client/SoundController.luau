@@ -53,35 +53,51 @@ local function start(def, host, volMul, pitchMul)
     s.RollOffMode = Enum.RollOffMode.InverseTapered
     s.RollOffMinDistance = 18
     s.RollOffMaxDistance = 320
+    s.TimePosition = def.start or 0 -- 재생하기 전에 정해야 앞머리 무음이 새어 나오지 않는다
     s.Parent = host or SoundService
     s:Play()
-    if def.start then s.TimePosition = def.start end
-    local len = def.len or 1
-    TweenService:Create(s, TweenInfo.new(0.12, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, math.max(0, len - 0.12)), { Volume = 0 }):Play()
-    Debris:AddItem(s, len + 0.1)
+    local len, begun = def.len or 1, false
+    local function fade() -- 길이는 실제로 소리가 나기 시작한 때부터 잰다
+        if begun then return end
+        begun = true
+        TweenService:Create(s, TweenInfo.new(0.12, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, math.max(0, len - 0.12)), { Volume = 0 }):Play()
+        Debris:AddItem(s, len + 0.1)
+    end
+    if s.IsLoaded then
+        fade()
+    else -- 접속 직후: 곧 불러오면 내고, 늦으면 엉뚱한 때 울리지 않게 버린다
+        s.Loaded:Once(fade)
+        task.delay(0.35, function()
+            if begun then return end
+            if s.IsLoaded then fade() else s:Destroy() end
+        end)
+    end
     return s
+end
+
+local function tooSoon(key)
+    local now = os.clock()
+    if lastPlayed[key] and now - lastPlayed[key] < 0.045 then return true end
+    lastPlayed[key] = now
+    return false
 end
 
 function Sfx.play(name, volMul, pitchMul)
     local def = DEFS[name]
-    if not usable(def) then return end
-    local now = os.clock()
-    if lastPlayed[name] and now - lastPlayed[name] < 0.045 then return end
-    lastPlayed[name] = now
+    if not usable(def) or tooSoon(name) then return end
     start(def, nil, volMul, pitchMul)
 end
 
 function Sfx.playAt(name, pos, volMul, pitchMul)
     local def = DEFS[name]
     if not usable(def) or not pos then return end
-    local now = os.clock()
-    if lastPlayed[name] and now - lastPlayed[name] < 0.045 then return end
-    lastPlayed[name] = now
+    -- 자리(24 studs 칸)마다 따로 센다: 떨어진 곳의 폭발이나 컷신 소리와 겹쳐도 사라지지 않는다
+    if tooSoon(string.format("%s@%d,%d,%d", name, pos.X // 24, pos.Y // 24, pos.Z // 24)) then return end
     local at = Instance.new("Attachment")
     at.Parent = Workspace.Terrain
     at.WorldPosition = Vector3.new(pos.X, pos.Y, pos.Z)
     start(def, at, volMul, pitchMul)
-    Debris:AddItem(at, (def.len or 1) + 0.2)
+    Debris:AddItem(at, (def.len or 1) + 0.6) -- 불러오기를 기다린 시간까지
 end
 
 function Sfx.shot(def)
@@ -131,12 +147,17 @@ Sfx.setVolumes(70, 85)
 
 task.spawn(function()
     -- Preload through Sound instances: bare id strings are requested as images and log errors
+    -- 불러온 소리를 지우지 않고 들고 있는다: 지우면 메모리에서 내려가서 재생할 때마다 0.1~0.4초씩 다시 불러온다 (동작과 소리가 어긋나던 원인)
+    local keep = Instance.new("Folder")
+    keep.Name = "SF_SoundCache"
+    keep.Parent = SoundService
     local sounds = {}
     for _, list in ipairs({ DEFS, MUSIC }) do
         for _, def in pairs(list) do
             if usable(def) then
                 local s = Instance.new("Sound")
                 s.SoundId = "rbxassetid://" .. def.id
+                s.Parent = keep
                 sounds[#sounds + 1] = s
             end
         end
@@ -148,7 +169,6 @@ task.spawn(function()
             end
         end)
     end)
-    for _, s in ipairs(sounds) do s:Destroy() end
 end)
 
 -- 내 점프 · 착지 (우주 유영 중에는 LobbyFloat 의 분사 소리가 대신 난다)

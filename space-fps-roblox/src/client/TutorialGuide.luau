@@ -4,6 +4,7 @@
 --  첫 접속 튜토리얼 (원본 tutAskShow · TUT_STEPS · tutGameTick)
 --    ① 할지 말지 먼저 묻는다 → ② 훈련장으로 이동 → ③ STEPS 표의 조작을 하나씩 직접 해 본다
 --    → ④ 쉬운 웨이브(적 3마리)가 저절로 시작 → ⑤ 다 잡으면 서버가 로비로 보내고 코인을 준다 → ⑥ 대기실에서 우주 유영 → ⑦ 메인 화면 버튼 안내
+--    진행 카드: [이 단계 건너뛰기](K) 는 지금 단계만, [전체 건너뛰기] 는 튜토리얼을 끝낸다. 어느 쪽이든 보너스는 서버가 한 번만 준다
 --    TutorialGuide.ask(parent, touch, onSkip)   — 처음 접속: 묻는 창
 --    TutorialGuide.start(parent, touch, onSkip) — 묻지 않고 바로 (설정의 다시 보기)
 -- ============================================================================
@@ -121,9 +122,10 @@ local function buildCard(parent, touch)
     local base = (touch and math.min(vp.X, vp.Y) <= 500) and 1.3 or 1
     scale.Scale = base
     local step = make("TextLabel", {
-        Name = "Step", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 9), Size = UDim2.fromOffset(300, 18),
-        Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5,
+        Name = "Step", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 9), Size = UDim2.fromOffset(264, 18),
+        Font = Enum.Font.GothamBold, TextSize = 14, TextScaled = true, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5,
     }, card)
+    make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 8 }, step)
     local goal = make("TextLabel", {
         Name = "Goal", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 29), Size = UDim2.new(1, -40, 0, 30),
         Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = Color3.new(1, 1, 1), TextScaled = true,
@@ -137,15 +139,19 @@ local function buildCard(parent, touch)
     make("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
     local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BorderSizePixel = 0, BackgroundColor3 = CYAN, ZIndex = 6 }, track)
     make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-    local skip = make("TextButton", {
-        Name = "Skip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(112, 26),
-        BackgroundColor3 = Color3.fromRGB(42, 52, 70), BackgroundTransparency = 0.2, BorderSizePixel = 0,
-        Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.fromRGB(215, 228, 242),
-        Text = touch and "건너뛰기" or "건너뛰기 [K]", ZIndex = 6,
-    }, card)
-    make("UICorner", { CornerRadius = UDim.new(0, 10) }, skip)
-    ButtonStyle.action(skip, Color3.fromRGB(150, 180, 210), 10)
-    return { card = card, edge = edge, scale = scale, base = base, step = step, goal = goal, fill = fill, skip = skip }
+    local function skipButton(name, text, x, w, color)
+        local b = make("TextButton", {
+            Name = name, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 6), Size = UDim2.fromOffset(w, 26),
+            BackgroundColor3 = color, BackgroundTransparency = 0.2, BorderSizePixel = 0,
+            Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.fromRGB(215, 228, 242), Text = text, ZIndex = 6,
+        }, card)
+        make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
+        ButtonStyle.action(b, Color3.fromRGB(150, 180, 210), 10)
+        return b
+    end
+    local skip = skipButton("Skip", touch and "이 단계 건너뛰기" or "이 단계 건너뛰기 [K]", -122, 148, Color3.fromRGB(30, 84, 112))
+    local skipAll = skipButton("SkipAll", "전체 건너뛰기", -12, 104, Color3.fromRGB(42, 52, 70))
+    return { card = card, edge = edge, scale = scale, base = base, step = step, goal = goal, fill = fill, skip = skip, skipAll = skipAll }
 end
 
 local function cleanup(r)
@@ -197,6 +203,17 @@ local function advance(r)
     end)
 end
 
+-- 지금 단계만 건너뛴다. 실전은 서버가 남은 적을 치우고 로비로 보낸다 (그다음은 다 잡았을 때와 같다)
+local function skipStep(r)
+    if r.over or r.waiting or r.fightSkipped then return end
+    if not r.list[r.step].fight then return advance(r) end
+    r.fightSkipped = true
+    Sfx.play("click")
+    r.ui.skip.Visible, r.ui.skipAll.Visible = false, false
+    r.ui.goal.Text = "실전을 건너뛰었어요. 로비로 돌아갑니다"
+    enterMode({ action = "tutorialSkipWave" })
+end
+
 local function step(r, dt)
     if r.tour then
         if attr(ATTRS.InMode) == true then cleanup(r) end
@@ -208,10 +225,11 @@ local function step(r, dt)
         r.entered = true
     elseif r.entered and not st.float then
         -- 다 잡고 로비로 왔으면 대기실 단계로, 도중에 나갔으면 끝낸다
-        if not (st.fight and r.kills >= CFG.ENEMIES) then return cleanup(r) end
+        if not (st.fight and (r.fightSkipped or r.kills >= CFG.ENEMIES)) then return cleanup(r) end
         if r.step == #r.list then return tour(r) end
         r.step += 1
-        r.ui.skip.Visible = true
+        r.fightSkipped = false
+        r.ui.skip.Visible, r.ui.skipAll.Visible = true, true
         r.ui.edge.Color = CYAN
         showStep(r)
         return
@@ -223,7 +241,7 @@ local function step(r, dt)
     local hum = character and character:FindFirstChildOfClass("Humanoid")
     local ready = (inside or (st.float and r.entered)) and (player:GetAttribute(ATTRS.PrepUntil) or 0) <= 0 and root ~= nil and hum ~= nil and hum.Health > 0
     r.ui.card.Visible = ready
-    if not ready or r.waiting then return end
+    if not ready or r.waiting or (r.fightSkipped and st.fight) then return end
 
     local done = st.check({ root = root, hum = hum, dt = dt }, r)
     local k = done / st.goal
@@ -237,7 +255,7 @@ local function step(r, dt)
     if st.fight then
         r.ui.goal.Text = "훌륭해요! 로비로 돌아갑니다"
         r.ui.fill.BackgroundColor3, r.ui.edge.Color = GREEN, GREEN
-        r.ui.skip.Visible = false
+        r.ui.skip.Visible, r.ui.skipAll.Visible = false, false
     else
         advance(r)
     end
@@ -249,9 +267,10 @@ local function begin(r)
     showStep(r)
     enterMode({ mode = "tutorial" })
     r.conns[#r.conns + 1] = RunService.Heartbeat:Connect(function(dt) step(r, dt) end)
-    r.conns[#r.conns + 1] = r.ui.skip.Activated:Connect(function() skip(r) end)
+    r.conns[#r.conns + 1] = r.ui.skip.Activated:Connect(function() skipStep(r) end)
+    r.conns[#r.conns + 1] = r.ui.skipAll.Activated:Connect(function() skip(r) end)
     r.conns[#r.conns + 1] = UserInputService.InputBegan:Connect(function(inp, typed)
-        if not typed and inp.KeyCode == Enum.KeyCode.K and r.ui.card.Visible and r.ui.skip.Visible then skip(r) end
+        if not typed and inp.KeyCode == Enum.KeyCode.K and r.ui.card.Visible and r.ui.skip.Visible then skipStep(r) end
     end)
     local state = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(RemotesDef.ModeState)
     r.conns[#r.conns + 1] = state.OnClientEvent:Connect(function(st)
@@ -300,7 +319,7 @@ function TutorialGuide.ask(parent, touch, onSkip)
     end
     label("TUTORIAL", 20, 18, 14, Enum.Font.GothamBold, CYAN)
     label("튜토리얼을 진행할까요?", 44, 34, 27, Enum.Font.GothamBlack, Color3.new(1, 1, 1))
-    label("훈련장에서 이동 · 달리기 · 사격을 익히고, 쉬운 전투를 한 번 해 봐요.\n(약 3분 · 완료 보너스 +" .. CFG.COMPLETE_COIN .. "₵)", 88, 56, 16, Enum.Font.GothamMedium, Color3.fromRGB(190, 210, 232))
+    label("훈련장에서 이동 · 달리기 · 사격을 익히고, 쉬운 전투를 한 번 해 봐요.\n(약 3분 · 보너스 +" .. CFG.COMPLETE_COIN .. "₵ · 건너뛰어도 받아요)", 88, 56, 16, Enum.Font.GothamMedium, Color3.fromRGB(190, 210, 232))
     local function button(name, text, x, w, color, textColor)
         local b = make("TextButton", {
             Name = name, Text = text, Position = UDim2.new(0.5, x, 1, -76), Size = UDim2.fromOffset(w, 50), BackgroundColor3 = color, BorderSizePixel = 0,

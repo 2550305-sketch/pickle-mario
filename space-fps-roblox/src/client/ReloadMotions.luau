@@ -538,4 +538,53 @@ def("singularity", "특이점 코어 폭주 → 셀 교체 → 충격파", funct
     P.lmVis = k > 0.38 and k < 0.54
 end, { glow = { { at = { 0.04, 0.99 }, anc = "core", col = 0xff3d7f, size = 0.78, op = 0.52 } }, ring = { { at = 0.78, anc = "core", col = 0xff2d55, size = 2.0, life = 0.42, op = 0.62 } }, bits = { { at = { 0.14, 0.34 }, anc = "core", col = 0xff3d7f, rate = 0.045, n = 3, spd = 0.8, life = 0.3, size = 0.024, dir = { 0, 0.15, 0 } } }, steam = { { at = { 0.06, 0.4 }, anc = "core", col = 0xff2d55, size = 0.34, rate = 0.055, life = 0.4, op = 0.26 } } })
 
+-- ── 총별 소리 단계 { { 시각, 소리 이름 }, ... } ──────────────────────────────────
+-- 위 모션을 0~1 로 훑어, 탄창이 빠지고 · 보이고 · 걸리고 · 노리쇠를 당기기 시작하는 순간을 그대로 쓴다.
+-- FIXED = 모션이 다른 곳에 있거나 탄창 · 노리쇠가 없는 총 / EXTRA = 뽑아낸 것에 더할 순간
+local FIXED = {
+    twin = { { 0.06, "reloadOut" }, { 0.5, "reloadIn" }, { 0.64, "magSeat" } }, -- 자세는 ReloadRig.step
+    sovereign = { { 0.03, "reloadOut" }, { 0.22, "reloadIn" }, { 0.7, "magSeat" }, { 0.82, "boltRack" } },
+}
+local EXTRA = {
+    shotgun = { { 0.32, "magSeat" }, { 0.52, "magSeat" }, { 0.7, "magSeat" } }, -- 셸을 밀어 넣는 세 번
+    revolver = { { 0.24, "reloadIn" } }, -- 열린 실린더가 돌기 시작
+    rocket = { { 0.12, "reloadOut" }, { 0.42, "reloadIn" }, { 0.54, "magSeat" } }, -- 브리치 열림 · 포탄
+    flame = { { 0.67, "boltRack" } }, -- 점화 손잡이
+    acid = { { 0.71, "boltRack" } }, -- 잠금 손잡이
+}
+local stageCache = {}
+function ReloadMotions.stages(id)
+    if FIXED[id] then return FIXED[id] end
+    if stageCache[id] then return stageCache[id] end
+    local list = {}
+    local function add(k, name) list[#list + 1] = { k, name } end
+    for _, e in ipairs(EXTRA[id] or {}) do add(e[1], e[2]) end
+    local wasOut, wasVis, arrowOut, arrowBack, pulled, lifted = false, true, false, false, false, false
+    for i = 0, 400 do
+        local k = i / 400
+        local P = { k = k, magVis = true, arrowVis = true, rig = { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 }, lh = { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 } }
+        ReloadMotions.run(id, k, P)
+        if P.mag then
+            local out = math.abs(P.mag[1]) + math.abs(P.mag[2]) + math.abs(P.mag[3]) > 0.012
+            if out and not wasOut then add(k, "reloadOut") end
+            if P.magVis and not wasVis then add(k, "reloadIn") end
+            if wasOut and not out then add(k, "magSeat") end
+            wasOut, wasVis = out, P.magVis
+        end
+        if P.arrow then
+            local away = math.abs(P.arrow[1]) + math.abs(P.arrow[2]) > 0.012
+            if away and not arrowOut then arrowOut = true add(k, "reloadOut") end
+            if P.arrowVis and not wasVis then arrowBack = true add(k, "reloadIn") end
+            if arrowBack and not away then arrowBack = false add(k, "magSeat") end
+            wasVis = P.arrowVis
+        end
+        local pull, lift = (P.charge or 0) > 0.012, (P.bolt or 0) > 0.15
+        if pull and not pulled or lift and not lifted then add(k, "boltRack") end
+        pulled, lifted = pull, lift
+    end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    stageCache[id] = list
+    return list
+end
+
 return ReloadMotions
