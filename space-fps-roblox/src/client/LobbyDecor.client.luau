@@ -439,6 +439,17 @@ task.spawn(function()
         task.wait()
     end
     applyZone()
+    -- 느린 기기(PerfGuard): 먼지 입자를 줄이거나 끈다
+    local rates = {}
+    for _, e in ipairs(scene:GetDescendants()) do
+        if e:IsA("ParticleEmitter") then rates[e] = e.Rate end
+    end
+    local function thin()
+        local level = player:GetAttribute("PerfLevel") or 0
+        for e, rate in pairs(rates) do e.Rate = level >= 2 and 0 or (level == 1 and rate * 0.4 or rate) end
+    end
+    player:GetAttributeChangedSignal("PerfLevel"):Connect(thin)
+    thin()
 end)
 
 local remoteFolder = ReplicatedStorage:WaitForChild(Remotes.FOLDER, 30)
