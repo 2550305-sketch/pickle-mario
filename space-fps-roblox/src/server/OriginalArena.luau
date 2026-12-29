@@ -20,7 +20,7 @@ local MATERIAL = {
     ice = M.Ice, concrete = M.Concrete, rock = M.Rock, lava = M.Basalt, violet = M.Slate, bio = M.Slate,
 }
 local FLOOR = {
-    neon = M.SmoothPlastic, stone = M.Cobblestone, sand = M.Sand, ice = M.Snow, concrete = M.Concrete, mars = M.SmoothPlastic, rock = M.SmoothPlastic, glacier = M.SmoothPlastic,
+    neon = M.SmoothPlastic, stone = M.Cobblestone, sand = M.Sand, ice = M.Snow, concrete = M.Concrete, mars = M.Ground, rock = M.SmoothPlastic, glacier = M.SmoothPlastic,
     orbit = M.SmoothPlastic, fortress = M.SmoothPlastic, ember = M.Basalt, steel = M.DiamondPlate, violet = M.Slate, bio = M.Slate, cyber = M.SmoothPlastic,
 }
 local GRID = { neon = true, cyber = true, orbit = true, steel = true, mars = true, rock = true, glacier = true, fortress = true } -- 바닥에 빛나는 줄눈이 있는 스타일
@@ -141,8 +141,13 @@ function OriginalArena.build(folder, id, cx, cz, signAnchor)
         floor.Size = Vector3.new(fw, 1, fd) * S
         floor.CFrame = origin * CFrame.new(0, -0.5 * S, 0)
     end
-    local navy = data.style == "mars" or data.style == "glacier" -- 낮 조명 맵의 남색 바닥은 원본 색 그대로 둔다
-    floor.Color = navy and color(data.floor[3]) or visible(color(data.floor[3]))
+    if data.style == "mars" then
+        floor.Color = color(0x7A3320) -- 사용자 요청: 원본에 그려져 있지만 쓰이지 않던 붉은 화성 바닥(#5c2416 + 밝은 얼룩)
+    elseif data.style == "glacier" then
+        floor.Color = color(data.floor[3]) -- 낮 조명 맵의 남색 바닥은 원본 색 그대로 둔다
+    else
+        floor.Color = visible(color(data.floor[3]))
+    end
     floor.Material = FLOOR[data.style] or M.Concrete
     floor.TopSurface, floor.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
     floor.Parent = folder

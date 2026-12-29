@@ -86,6 +86,7 @@ local function decorate(f)
     coin(f, UDim2.new(1, -300, 0, 20), 18, 14, true)
     coin(f, UDim2.new(1, -262, 0, 74), 24, 14, true)
 end
+RewardViews.kit = { make = make, round = round, vec = vec, card = card, coin = coin, gauge = gauge, decorate = decorate } -- PanelViews 도 같은 부품을 쓴다
 local function hero(ui, title, sub, ratio, color)
     local f = card(ui.body, "Hero", UDim2.new(1, 0, 0, 96), nil, Color3.fromRGB(38, 40, 66), color, -5)
     decorate(f)

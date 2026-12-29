@@ -105,11 +105,7 @@ do
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, 12)
     c.Parent = skip
-    local st = Instance.new("UIStroke")
-    st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    st.Color = Color3.fromRGB(130, 220, 255)
-    st.Transparency = 0.4
-    st.Parent = skip
+    require(script.Parent:WaitForChild("ButtonStyle")).action(skip, Color3.fromRGB(130, 220, 255), 12)
 end
 
 local function pop(str, color)

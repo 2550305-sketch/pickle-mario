@@ -45,6 +45,7 @@ local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
 local TutorialGuide = require(script.Parent:WaitForChild("TutorialGuide"))
 local UpgradeCards = require(script.Parent:WaitForChild("UpgradeCards"))
 local RewardViews = require(script.Parent:WaitForChild("RewardViews"))
+local PanelViews = require(script.Parent:WaitForChild("PanelViews"))
 local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local remotes = Remotes.client()
 
@@ -117,7 +118,7 @@ local function updateScale()
     -- lay everything out below the Roblox top bar, which takes clicks
     local top = 50
     local availH = vp.Y - top
-    uiScale.Scale = math.clamp(math.min(vp.X / 1000, availH / 690), 0.45, 1)
+    uiScale.Scale = math.clamp(math.min(vp.X / 1000, availH / 690), 0.28, 1)
     root.Position = UDim2.new(0.5, 0, 0, top + availH / 2)
     -- "게임 선택" 전체 화면(1160×660)도 화면 크기에 맞춰 반응형 축소 (모바일에서도 안 잘림)
     if gsScale then
@@ -282,7 +283,7 @@ do
             dock.AnchorPoint = Vector2.new(0.5, 0)
             dock.Position = UDim2.new(0.5, 0, 0, small and 52 or 58)
         else
-            local k = math.clamp(math.min(vp.X / 1000, vp.Y / 720), 0.7, 1)
+            local k = math.min(math.clamp(math.min(vp.X / 1000, vp.Y / 720), 0.7, 1), math.max(0.4, (vp.X - 16) / 588)) -- 좁은 창에서도 양 끝 버튼이 잘리지 않게
             dockScale.Scale = k
             dock.AnchorPoint = Vector2.new(0.5, 1)
             -- 창이 좁으면 왼쪽 아래 체력 판 위로 올린다
@@ -1242,11 +1243,10 @@ openPanel = function(id)
     panel.Visible = true
     -- 부드러운 패널 열기 (TweenService: 살짝 작게 → 1.0 스프링)
     panel.Size = UDim2.fromOffset(780, 600)
-    uiScale.Scale = uiScale.Scale * 0.94
-    task.defer(function()
-        updateScale()
-        tweenTo(uiScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-    end)
+    updateScale()
+    local full = uiScale.Scale -- 화면 크기에 맞춘 배율 (작은 화면에서 1 로 커졌다 줄지 않게)
+    uiScale.Scale = full * 0.94
+    tweenTo(uiScale, { Scale = full }, 0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
     renderPanel()
 end
 
@@ -1312,6 +1312,9 @@ local function renderCatalog(listId, items)
         catalog.stroke.Color = it.color
         catalog.title.Text, catalog.title.TextColor3 = it.name, it.color
         catalog.detail.Text = it.detail
+        if catalog.bars then catalog.bars:Destroy() end
+        catalog.bars = it.bars and PanelViews.weaponBars({ label = makeLabel }, catalogSide, it.def, 276) or nil
+        if it.note then panelFooter.Text = it.note end
         catalog.price.Text, catalog.price.TextColor3 = it.price, it.priceColor
         -- 버튼은 물건마다 새로 만든다 (makeButton 의 마우스 효과가 처음 색을 기억하기 때문)
         if catalog.button then catalog.button:Destroy() end
@@ -1364,8 +1367,7 @@ local function renderShopWeapons()
         local dps = def.dmg * (def.pellets or 1) * (def.rpm / 60)
         items[#items + 1] = {
             def = def, name = def.name, color = RARITY_COLOR[rar] or Color3.fromRGB(235, 245, 252), equipped = equipped,
-            detail = string.format("%s · %s\n피해 %s%s · 연사 %d\n탄창 %d · 재장전 %.2f초\n초당 피해 %s%s", RARITY_KO[rar] or rar, tostring(def.tag or ""), tostring(def.dmg),
-                (def.pellets or 1) > 1 and (" ×" .. def.pellets) or "", def.rpm, def.mag, def.reload, shortNum(dps), def.desc and ("\n" .. def.desc) or ""),
+            detail = string.format("%s · %s · 초당 %s", RARITY_KO[rar] or rar, tostring(def.tag or ""), shortNum(dps)), bars = true, note = def.desc,
             price = equipped and "장착 중" or (owned and "보유") or (def.price <= 0 and "기본 지급") or ("₵ " .. shortNum(def.price)),
             priceColor = equipped and GREEN or (owned and ACCENT or GOLD),
             action = equipped and "장착됨" or (owned and "장착" or "구매"),
@@ -1376,7 +1378,6 @@ local function renderShopWeapons()
         }
     end
     renderCatalog("weapon", items)
-    panelFooter.Text = string.format("총 %d종 · 카드를 누르면 왼쪽에서 크게 돌려 볼 수 있어요 · 테두리 색 = 등급 (일반 · 희귀 · 영웅 · 전설 · 신화)", #items)
 end
 
 -- 의상 목록 (상점 탭 · 옷장 공통) ──────────────────────────────────────────────
@@ -1427,9 +1428,32 @@ local function renderOutfits(slotFilter)
     return #items
 end
 
+-- PanelViews(설정 · 훈련 · Robux)에 넘기는 값과 동작
+local function panelCtx()
+    return {
+        profile = profile, settings = profile and profile.settings or {}, touch = touchMode, player = player, admin = GameConfig.isAdmin(player), num = shortNum,
+        passes = passesInfo, slots = math.max(1, tonumber(passesInfo.loadoutSlots) or 1), loadouts = profile and profile.loadouts or {},
+        rerender = function() renderPanel() end,
+        openTutorial = function() closePanels() openTutorial() end,
+        set = function(key, v)
+            if profile and profile.settings then profile.settings[key] = v end
+            remotes[Remotes.SetSettings]:FireServer({ [key] = v })
+        end,
+        loadout = function(action, slot) remotes[Remotes.Loadout]:FireServer({ action = action, slot = slot }) end,
+        train = function(id) remotes[Remotes.TrainWeapon]:FireServer(id) end,
+        refresh = function() remotes[Remotes.RefreshPasses]:FireServer() end,
+        community = function(payload) remotes[Remotes.Community]:FireServer(payload) end,
+        message = function(text) panelFooter.Text = text end,
+        buy = function(isPass, id)
+            pcall(function()
+                if isPass then MarketplaceService:PromptGamePassPurchase(player, id) else MarketplaceService:PromptProductPurchase(player, id) end
+            end)
+        end,
+    }
+end
+
 -- 총 훈련 ─────────────────────────────────────────────────────────────────────
 local function renderTraining()
-    local profileW = profile and profile.wlv or {}
     local ownedWeapons = profile and profile.ownedWeapons or {}
     local list = {}
     for _, id in ipairs(Weapons.Order) do
@@ -1444,30 +1468,7 @@ local function renderTraining()
             end
         end
     end
-    local hdr = makeLabel(panelBody, "보유 무기를 코인 + 강화 파편으로 단련합니다 · 훈련 Lv.0~10 (50+40Lv₵ · 파편 1+⌊Lv/3⌋) → Lv.10 이후 한계돌파 (600+250(b-1)+60(b-1)²₵ · 파편 4+b) · 피해 +6%/Lv·연사 +2%·탄창 +5%·재장전 -2.5%·확산 -1.5%", {
-        size = 13, color = Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 40), wrap = true, order = -5,
-    })
-    for _, def in ipairs(list) do
-        local lv = profileW[def.id] or 0
-        local tier = Weapons.wupTier(lv)
-        local mul = Weapons.wupMul(lv)
-        local costC = Weapons.wupCostCoins(lv)
-        local costF = Weapons.wupCostFrag(lv)
-        local r = row(nil, 64)
-        ItemPreview.thumb(def, r, UDim2.fromOffset(100, 56), UDim2.fromOffset(4, 4), 14)
-        makeLabel(r, string.format("%s  ·  Lv.%d %s", def.name, lv, tier.ko), { size = 16, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(112, 8), zindex = 14 })
-        makeLabel(r, string.format("피해 ×%.3f · 연사 ×%.3f · 탄창 ×%.3f · 재장전 ×%.3f · 확산 ×%.3f", mul.dmg, mul.rpm, mul.mag, mul.reload, mul.spread), {
-            size = 13, color = Color3.fromRGB(165, 200, 225), sz = UDim2.new(1, -250, 0, 18), pos = UDim2.fromOffset(112, 36), zindex = 14,
-        }).TextTruncate = Enum.TextTruncate.AtEnd
-        makeLabel(r, string.format("다음: ₵ %s · 파편 %d", shortNum(costC), costF), { size = 15, color = GOLD, sz = UDim2.fromOffset(170, 22), pos = UDim2.new(1, -308, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        local btn = makeButton(r, lv >= Weapons.WUP_MAX and "한계돌파" or "훈련", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 16), color = Color3.fromRGB(22, 96, 130), zindex = 14 })
-        btn.Activated:Connect(function()
-            remotes[Remotes.TrainWeapon]:FireServer(def.id)
-        end)
-    end
-    local hdr2 = makeLabel(panelBody, "※ 인게임 업그레이드(◆ 에너지): 웨이브 모드·공터에서 단가 50+⌊레벨/25⌋×25 — 총(피해 +18%/Lv)·체력(최대 HP +30·회복 45) · 모드 HUD 아래 [총 강화]·[체력 강화] 버튼은 모드 안에서 UIController 가 보여 줍니다", {
-        size = 12, color = Color3.fromRGB(150, 185, 210), sz = UDim2.new(1, 0, 0, 36), wrap = true,
-    })
+    panelFooter.Text = PanelViews.training({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), list)
 end
 
 -- 미션(출석 · 일일 · 주간) ────────────────────────────────────────────────────
@@ -1642,158 +1643,14 @@ local function renderModes()
 end
 
 -- 설정 ─────────────────────────────────────────────────────────────────────────
-local function stepper(label, key, minV, maxV, step, isInt, unit)
-    local s = profile and profile.settings or {}
-    local value = s[key] or 0
-    local r = row(nil, 46)
-    makeLabel(r, label, { size = 16, sz = UDim2.new(0.45, 0, 0, 30), pos = UDim2.fromOffset(12, 8), zindex = 14 })
-    local minus = makeButton(r, "−", { sz = UDim2.fromOffset(38, 32), pos = UDim2.new(1, -300, 0, 7), zindex = 14 })
-    local val = makeLabel(r, (isInt and tostring(math.floor(value + 0.5)) or string.format("%.2f", value)) .. (unit or ""), { size = 16, sz = UDim2.fromOffset(130, 30), pos = UDim2.new(1, -255, 0, 8), xAlign = Enum.TextXAlignment.Center, color = ACCENT, zindex = 14 })
-    local plus = makeButton(r, "+", { sz = UDim2.fromOffset(38, 32), pos = UDim2.new(1, -118, 0, 7), zindex = 14 })
-    local function apply(delta)
-        local v = math.clamp(value + delta, minV, maxV)
-        value = v
-        val.Text = (isInt and tostring(math.floor(v + 0.5)) or string.format("%.2f", v)) .. (unit or "")
-        if profile and profile.settings then profile.settings[key] = v end
-        remotes[Remotes.SetSettings]:FireServer({ [key] = v })
-    end
-    minus.Activated:Connect(function() apply(-step) end)
-    plus.Activated:Connect(function() apply(step) end)
-end
-
--- 켬 / 끔 스위치 한 줄
-local function toggle(label, note, key)
-    local value = profile and profile.settings and profile.settings[key]
-    local on = value == true or (value == nil and key == "lobbyFloat")
-    local r = row(nil, 52)
-    makeLabel(r, label, { size = 16, sz = UDim2.new(0.7, 0, 0, 22), pos = UDim2.fromOffset(12, 6), zindex = 14 })
-    makeLabel(r, note, { size = 12, color = Color3.fromRGB(150, 185, 210), sz = UDim2.new(0.75, 0, 0, 18), pos = UDim2.fromOffset(12, 29), zindex = 14 })
-    local b = makeButton(r, on and "켬" or "끔", { name = "Toggle_" .. key, sz = UDim2.fromOffset(92, 36), pos = UDim2.new(1, -106, 0, 8), radius = 18, size = 15, zindex = 14,
-        color = on and Color3.fromRGB(18, 128, 112) or Color3.fromRGB(44, 52, 66), textColor = on and Color3.new(1, 1, 1) or Color3.fromRGB(160, 176, 194) })
-    b.TextXAlignment = on and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 18), UDim.new(0, 18)
-    pad.Parent = b
-    local knob = Instance.new("Frame")
-    knob.Name, knob.AnchorPoint, knob.Size = "Knob", Vector2.new(0.5, 0.5), UDim2.fromOffset(26, 26)
-    knob.Position = UDim2.new(on and 1 or 0, on and 0 or 0, 0.5, 0)
-    knob.BackgroundColor3 = on and Color3.fromRGB(214, 255, 244) or Color3.fromRGB(128, 142, 160)
-    knob.BorderSizePixel, knob.ZIndex = 0, 16
-    knob.Parent = b
-    corner(knob, 13)
-    b.Activated:Connect(function()
-        if profile and profile.settings then profile.settings[key] = not on end
-        remotes[Remotes.SetSettings]:FireServer({ [key] = not on })
-        renderPanel()
-    end)
-end
-
 local function renderSettings()
-    toggle("우주 유영 모드", "점프 길게 = 떠오르기 · 떠 있을 때는 보는 쪽으로 비행 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")
-    toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")
-    stepper("마우스·터치 감도 (0.30~3.00)", "sens", 0.3, 3, 0.05, false, "×")
-    stepper("배경 음량", "bgm", 0, 100, 5, true, "")
-    stepper("효과 음량", "sfx", 0, 100, 5, true, "")
-    stepper("화면 흔들림 (반동 연출)", "shake", 0, 2, 0.1, false, "×")
-    makeLabel(panelBody, "그래픽 품질·해상도 설정은 없습니다 — Roblox ESC 메뉴의 기본 그래픽 설정을 사용합니다 (모바일은 자동)", {
-        size = 13, color = Color3.fromRGB(140, 175, 200), sz = UDim2.new(1, 0, 0, 20), wrap = true,
-    })
-
-    -- 장비 프리셋 (FAST_LOADOUT 게임패스: 슬롯 4칸 · 기본 1칸)
-    local slots = math.max(1, tonumber(passesInfo.loadoutSlots) or 1)
-    local loadouts = (profile and profile.loadouts) or {}
-    makeLabel(panelBody, string.format("장비 프리셋 %d / 4칸 — 현재 무기·의상을 저장하고 원터치로 불러옵니다 (2~4칸: FAST_LOADOUT 패스 · %s)", slots, passesInfo.passes and passesInfo.passes.FAST_LOADOUT and "보유 ✓" or "미보유"), {
-        size = 15, font = Enum.Font.GothamBold, color = ACCENT, sz = UDim2.new(1, 0, 0, 24), wrap = true,
-    })
-    for slot = 1, 4 do
-        local unlocked = slot <= slots
-        local snap = loadouts[tostring(slot)] or loadouts[slot]
-        local r = row(nil, 44)
-        if not unlocked then
-            r.BackgroundTransparency = 0.55
-        end
-        local desc = "비어 있음"
-        if snap then
-            local wdef = Weapons.get(snap.weaponId or "")
-            desc = string.format("%s · 모자 %s · 상의 %s · 바지 %s", wdef and wdef.name or tostring(snap.weaponId or "-"),
-                tostring(snap.hat or "-"), tostring(snap.top or "-"), tostring(snap.bottom or "-"))
-        end
-        makeLabel(r, string.format("프리셋 %d%s", slot, unlocked and "" or "  🔒 (FAST_LOADOUT)"), { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.3, 0, 0, 22), pos = UDim2.fromOffset(12, 10), zindex = 14, color = unlocked and Color3.fromRGB(230, 242, 250) or Color3.fromRGB(120, 130, 145) })
-        makeLabel(r, desc, { size = 12, color = Color3.fromRGB(160, 195, 220), sz = UDim2.new(0.44, 0, 0, 22), pos = UDim2.fromOffset(230, 11), zindex = 14 })
-        local saveBtn = makeButton(r, "저장", { sz = UDim2.fromOffset(70, 30), pos = UDim2.new(1, -156, 0, 7), color = unlocked and Color3.fromRGB(24, 86, 110) or Color3.fromRGB(40, 44, 54), size = 13, zindex = 14 })
-        saveBtn.Activated:Connect(function()
-            remotes[Remotes.Loadout]:FireServer({ action = "save", slot = slot })
-        end)
-        local loadBtn = makeButton(r, "불러오기", { sz = UDim2.fromOffset(78, 30), pos = UDim2.new(1, -82, 0, 7), color = (unlocked and snap) and Color3.fromRGB(100, 78, 20) or Color3.fromRGB(40, 44, 54), size = 13, zindex = 14 })
-        loadBtn.Activated:Connect(function()
-            remotes[Remotes.Loadout]:FireServer({ action = "load", slot = slot })
-        end)
-    end
-
-    -- 첫 접속 튜토리얼 다시 보기 (v7.53)
-    local tutRow = row(nil, 46)
-    makeLabel(tutRow, "튜토리얼 (훈련장 · 조작 6가지 + 적 3마리)", { size = 15, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 26), pos = UDim2.fromOffset(12, 10), zindex = 14, color = ACCENT })
-    local tutReplayBtn = makeButton(tutRow, "튜토리얼 다시 보기", { sz = UDim2.fromOffset(170, 32), pos = UDim2.new(1, -182, 0, 7), color = Color3.fromRGB(24, 86, 110), size = 14, zindex = 14 })
-    tutReplayBtn.Activated:Connect(function()
-        closePanels()
-        openTutorial()
-    end)
-
-    makeLabel(panelBody, "계정 — 로블록스 계정으로 자동 로그인됩니다 (로그인 UI 없음)\n표시 이름: " .. player.DisplayName .. " · @" .. player.Name .. " · UserId " .. tostring(player.UserId)
-        .. (GameConfig.isAdmin(player) and "  ·  어드민 (ADMIN 배지 · sovereign · 어드민 갑옷 최대 HP +120 · 공용 제한 면제)" or ""), {
-        size = 14, color = GameConfig.isAdmin(player) and GOLD or Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 56), wrap = true,
-    })
-    makeLabel(panelBody, "PC 키 안내 — 좌클릭 사격 · 우클릭 조준(ADS) · R 재장전 · C / LeftCtrl 슬라이드(재입력 = 캔슬 · 점프 = 슬라이드 점프) · X 빠른 무기 교체 · 1/2 무기 교체 · B 무기 목록 · M 게임 선택\n이동 WASD · 달리기 Shift(톡 = 고정) · 점프 Space · 카메라 마우스 · 줌 마우스휠 — 모두 로블록스 기본 조작 (전투는 1인칭 · V 로 3인칭 전환 · 휠 줌은 대기실에서)\n터치 — 로블록스 기본 엄지스틱·점프·핀치 줌 + 오른쪽 FPS 버튼 5개(발사·슬라이드·조준·재장전·무기 교체) · 왼쪽 메뉴 버튼", {
-        size = 13, color = Color3.fromRGB(200, 222, 238), sz = UDim2.new(1, 0, 0, 92), wrap = true,
-    })
+    setTabs(PanelViews.SETTINGS_TABS, PanelViews.settingsTab, function(id) PanelViews.settingsTab = id; renderPanel() end)
+    panelFooter.Text = PanelViews.settings({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx())
 end
 
 -- ── 상점 · Robux 탭 (게임패스 5종 · 개발자 상품 6종 — ShopBM) ────────────────────────
 local function renderRobux()
-    local passes = passesInfo.passes or {}
-    makeLabel(panelBody, string.format("Robux 상품 — 게임패스 5종(영구) · 개발자 상품 6종(소모품) · 배수 코인 ×%.2f · XP ×%.2f%s", tonumber(passesInfo.coinMult) or 1, tonumber(passesInfo.xpMult) or 1,
-        (passesInfo.reviveCredits or 0) > 0 and ("  ·  보유 부활권 " .. tostring(passesInfo.reviveCredits) .. "장") or ""), {
-        size = 14, color = GOLD, sz = UDim2.new(1, 0, 0, 24), wrap = true, order = -5,
-    })
-    local refBtn = makeButton(panelBody, "보유 패스 · 상품 새로고침", { sz = UDim2.fromOffset(220, 32), color = Color3.fromRGB(24, 86, 110), size = 14 })
-    refBtn.Activated:Connect(function()
-        remotes[Remotes.RefreshPasses]:FireServer()
-    end)
-    for _, ps in ipairs(ShopBM.GAMEPASSES) do
-        local owned = passes[ps.key] == true
-        local r = row(nil, 48)
-        addStroke(r, owned and Color3.fromRGB(77, 255, 158) or Color3.fromRGB(120, 150, 190), 1.2, owned and 0.2 or 0.55)
-        makeLabel(r, ps.name, { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(12, 3), color = owned and GREEN or Color3.fromRGB(235, 245, 252), zindex = 14 })
-        makeLabel(r, ps.desc, { size = 12, color = Color3.fromRGB(160, 195, 220), sz = UDim2.new(0.56, 0, 0, 30), pos = UDim2.fromOffset(12, 24), zindex = 14, wrap = true })
-        makeLabel(r, string.format("%d R$", ps.priceRobux or 0), { size = 15, color = GOLD, sz = UDim2.fromOffset(90, 30), pos = UDim2.new(1, -232, 0, 9), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        local pid = tonumber(ps.gamePassId) or 0
-        local buy = makeButton(r, owned and "보유 ✓" or (pid > 0 and "구매" or "출시 전"), { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 8), color = owned and Color3.fromRGB(24, 70, 50) or Color3.fromRGB(88, 60, 120), zindex = 14 })
-        buy.Activated:Connect(function()
-            if owned then return end
-            if pid <= 0 then
-                panelFooter.Text = ShopBM.unlinkedText(ps)
-                return
-            end
-            pcall(function() MarketplaceService:PromptGamePassPurchase(player, pid) end)
-        end)
-    end
-    for _, pr in ipairs(ShopBM.PRODUCTS) do
-        local r = row(nil, 48)
-        addStroke(r, pr.kind == "revive" and Color3.fromRGB(120, 235, 255) or Color3.fromRGB(255, 176, 72), 1.2, 0.5)
-        makeLabel(r, pr.name, { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(12, 3), color = pr.kind == "revive" and Color3.fromRGB(120, 235, 255) or Color3.fromRGB(255, 226, 170), zindex = 14 })
-        makeLabel(r, pr.desc, { size = 12, color = Color3.fromRGB(160, 195, 220), sz = UDim2.new(0.56, 0, 0, 30), pos = UDim2.fromOffset(12, 24), zindex = 14, wrap = true })
-        makeLabel(r, string.format("%d R$", pr.priceRobux or 0), { size = 15, color = GOLD, sz = UDim2.fromOffset(90, 30), pos = UDim2.new(1, -232, 0, 9), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        local prodId = tonumber(pr.productId) or 0
-        local buy = makeButton(r, prodId > 0 and "구매" or "출시 전", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 8), color = Color3.fromRGB(30, 96, 110), zindex = 14 })
-        buy.Activated:Connect(function()
-            if prodId <= 0 then
-                panelFooter.Text = ShopBM.unlinkedText(pr)
-                return
-            end
-            pcall(function() MarketplaceService:PromptProductPurchase(player, prodId) end)
-        end)
-    end
-    panelFooter.Text = "게임패스 5종(영구): VIP · 코인 2배 · XP 2배 · 장비 프리셋 4칸 · 스타터 팩(1회) / 개발자 상품 6종: 9 R$ 즉시 부활(PvE 전용 — AI 대전 · 솔로/다인 서바이벌 · 스토리에서만, 배틀·공터·사격장 차단) · 코인 1,000/3,500/10,000 · 파편 15/50 — ID 는 출시 전 0으로 연결 대기 중"
+    panelFooter.Text = PanelViews.robux({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), function(text) panelFooter.Text = text end)
 end
 
 -- 패널 렌더 ───────────────────────────────────────────────────────────────────
@@ -1871,141 +1728,16 @@ end
 
 -- ── 커뮤니티 & 명예의 전당 패널 (별도 방의 SurfaceGui 보드와 같은 데이터 · Remotes.CommunityData) ──
 renderCommunity = function()
-    local isAdmin = GameConfig.isAdmin(player)
     setTabs({
         { id = "announcements", label = "📢 공지 · 패치노트", width = 150 },
         { id = "posts", label = "💬 자유 · 피드백", width = 130 },
         { id = "leaderboards", label = "🏆 명예의 전당", width = 128 },
     }, communityTab, function(id) communityTab = id; renderPanel() end)
-    local refreshBtn = makeButton(panelBody, "🔄 새로고침", { sz = UDim2.fromOffset(120, 30), color = Color3.fromRGB(24, 86, 110), size = 13 })
-    refreshBtn.Activated:Connect(function()
+    makeButton(panelTabs, "새로고침", { name = "Refresh", sz = UDim2.fromOffset(100, 34), size = 14, zindex = 13, color = Color3.fromRGB(24, 86, 110) }).Activated:Connect(function()
         remotes[Remotes.Community]:FireServer({ action = "refresh" })
     end)
-
-    if communityTab == "leaderboards" then
-        local keys = { "Level", "TotalKills", "BattleWins", "BestWave", "StoryClears", "Coins" }
-        local rankCol = { Color3.fromRGB(255, 207, 92), Color3.fromRGB(206, 216, 228), Color3.fromRGB(214, 144, 92) }
-        for _, key in ipairs(keys) do
-            local meta = (communityData.lbMeta and communityData.lbMeta[key]) or { title = key, en = key, unit = "" }
-            local rows = (communityData.leaderboards and communityData.leaderboards[key]) or {}
-            makeLabel(panelBody, string.format("🏆 %s  ·  %s  —  TOP 10%s", tostring(meta.title), tostring(meta.en), (communityData.fallback and "  (현재 서버 기준 폴백)" or "")), {
-                size = 15, font = Enum.Font.GothamBold, color = GOLD, sz = UDim2.new(1, 0, 0, 24), wrap = true,
-            })
-            for r = 1, 10 do
-                local e = rows[r]
-                local rr = row(nil, 34)
-                if not e then
-                    rr.BackgroundTransparency = 0.55
-                elseif r <= 3 then
-                    addStroke(rr, rankCol[r], 1.4, 0.25)
-                end
-                makeLabel(rr, string.format("#%d", r), { size = 14, font = Enum.Font.GothamBlack, sz = UDim2.fromOffset(40, 24), pos = UDim2.fromOffset(10, 5), color = rankCol[r] or Color3.fromRGB(170, 190, 210), zindex = 14 })
-                makeLabel(rr, e and tostring(e.name) or "—", { size = 14, sz = UDim2.new(0.6, 0, 0, 24), pos = UDim2.fromOffset(52, 5), color = e and Color3.fromRGB(232, 242, 252) or Color3.fromRGB(110, 122, 136), zindex = 14 })
-                makeLabel(rr, e and (tostring(e.value) .. (meta.unit ~= "" and (" " .. meta.unit) or "")) or "", { size = 14, font = Enum.Font.GothamBold, sz = UDim2.fromOffset(160, 24), pos = UDim2.new(1, -170, 0, 5), xAlign = Enum.TextXAlignment.Right, color = rankCol[r] or ACCENT, zindex = 14 })
-            end
-        end
-        panelFooter.Text = "항목별 글로벌 리더보드 6종 — 레벨 · 총 킬/전투 · 배틀 승리 · 서바이벌 최고 웨이브 · 스토리 클리어 · 보유 코인 (OrderedDataStore · 90초마다 갱신 · API Services 꺼짐 시 현재 서버 플레이어 기준 폴백)"
-        return
-    end
-
-    if communityTab == "announcements" then
-        if isAdmin then
-            local input = Instance.new("TextBox")
-            input.Name = "AnnounceInput"
-            input.PlaceholderText = "공지 · 패치노트 작성 (어드민 si9maz 전용 · 최대 240자)"
-            input.Text = ""
-            input.ClearTextOnFocus = false
-            input.Font = Enum.Font.Gotham
-            input.TextSize = 14
-            input.TextColor3 = Color3.fromRGB(240, 246, 252)
-            input.PlaceholderColor3 = Color3.fromRGB(130, 150, 170)
-            input.BackgroundColor3 = Color3.fromRGB(16, 28, 44)
-            input.BorderSizePixel = 0
-            input.Size = UDim2.new(1, -150, 0, 40)
-            input.ZIndex = 14
-            input.Parent = panelBody
-            corner(input, 8)
-            local sendBtn = makeButton(panelBody, "공지 등록", { sz = UDim2.fromOffset(120, 40), color = Color3.fromRGB(120, 84, 16), size = 14 })
-            sendBtn.Activated:Connect(function()
-                local text = tostring(input.Text or "")
-                if #text > 240 then text = string.sub(text, 1, 240) end
-                remotes[Remotes.Community]:FireServer({ action = "announce", text = text })
-                input.Text = ""
-            end)
-        else
-            makeLabel(panelBody, "📢 공지 · 패치노트는 어드민 si9maz (UserId 406246487) 만 작성·수정할 수 있습니다 — 일반 유저는 열람만", {
-                size = 13, color = Color3.fromRGB(150, 180, 205), sz = UDim2.new(1, 0, 0, 20), wrap = true,
-            })
-        end
-        local anns = communityData.announcements or {}
-        if #anns == 0 then
-            makeLabel(panelBody, "아직 공지가 없습니다", { size = 15, color = Color3.fromRGB(150, 170, 190), sz = UDim2.new(1, 0, 0, 24) })
-        end
-        for i = #anns, math.max(1, #anns - 11), -1 do
-            local a = anns[i]
-            local rr = row(nil, 62)
-            addStroke(rr, Color3.fromRGB(255, 207, 92), 1.2, 0.45)
-            makeLabel(rr, "📢 " .. tostring(a.by or "운영자"), { size = 13, font = Enum.Font.GothamBold, sz = UDim2.new(0.7, 0, 0, 20), pos = UDim2.fromOffset(12, 4), color = GOLD, zindex = 14 })
-            makeLabel(rr, tostring(a.text or ""), { size = 13, sz = UDim2.new(1, -24, 0, 34), pos = UDim2.fromOffset(12, 24), wrap = true, color = Color3.fromRGB(228, 238, 248), zindex = 14 })
-            if isAdmin then
-                local del = makeButton(rr, "삭제", { sz = UDim2.fromOffset(54, 26), pos = UDim2.new(1, -62, 0, 4), color = Color3.fromRGB(110, 30, 42), size = 12, zindex = 15 })
-                del.Activated:Connect(function()
-                    remotes[Remotes.Community]:FireServer({ action = "delete_announce", id = a.id })
-                end)
-            end
-        end
-        panelFooter.Text = "공지는 방 북쪽 벽면 SurfaceGui 보드에도 최신 5개가 표시됩니다 · 모든 텍스트는 TextService:FilterStringAsync 필터를 거칩니다"
-        return
-    end
-
-    -- 자유 / 피드백 게시판 (모든 유저 · 120자 · 30초 쿨타임 · Roblox 안전 필터)
-    local input = Instance.new("TextBox")
-    input.Name = "PostInput"
-    input.PlaceholderText = "피드백 · 아이디어 · 버그 제보 (최대 120자 · 30초에 1번)"
-    input.Text = ""
-    input.ClearTextOnFocus = false
-    input.Font = Enum.Font.Gotham
-    input.TextSize = 14
-    input.TextColor3 = Color3.fromRGB(240, 246, 252)
-    input.PlaceholderColor3 = Color3.fromRGB(130, 150, 170)
-    input.BackgroundColor3 = Color3.fromRGB(16, 28, 44)
-    input.BorderSizePixel = 0
-    input.Size = UDim2.new(1, -150, 0, 40)
-    input.ZIndex = 14
-    input.Parent = panelBody
-    corner(input, 8)
-    local sendBtn = makeButton(panelBody, "등록", { sz = UDim2.fromOffset(120, 40), color = Color3.fromRGB(24, 110, 80), size = 15 })
-    sendBtn.Activated:Connect(function()
-        local text = tostring(input.Text or "")
-        if #text == 0 then
-            panelFooter.Text = "⚠ 내용을 입력하세요"
-            return
-        end
-        if #text > 120 then text = string.sub(text, 1, 120) end
-        remotes[Remotes.Community]:FireServer({ action = "post", text = text })
-        input.Text = ""
-    end)
-    local posts = communityData.posts or {}
-    if #posts == 0 then
-        makeLabel(panelBody, "아직 글이 없습니다 — 첫 피드백을 남겨 보세요!", { size = 15, color = Color3.fromRGB(150, 170, 190), sz = UDim2.new(1, 0, 0, 24) })
-    end
-    for i = #posts, math.max(1, #posts - 15), -1 do
-        local post = posts[i]
-        local rr = row(nil, 50)
-        local mine = post.userId == player.UserId
-        addStroke(rr, mine and Color3.fromRGB(120, 235, 255) or Color3.fromRGB(90, 110, 140), 1.2, mine and 0.3 or 0.6)
-        makeLabel(rr, "💬 " .. tostring(post.by or "익명") .. (mine and "  (나)" or ""), { size = 13, font = Enum.Font.GothamBold, sz = UDim2.new(0.6, 0, 0, 20), pos = UDim2.fromOffset(12, 4), color = mine and Color3.fromRGB(120, 235, 255) or GOLD, zindex = 14 })
-        makeLabel(rr, tostring(post.text or ""), { size = 13, sz = UDim2.new(1, -90, 0, 22), pos = UDim2.fromOffset(12, 24), color = Color3.fromRGB(228, 238, 248), zindex = 14 })
-        if mine or isAdmin then
-            local del = makeButton(rr, "삭제", { sz = UDim2.fromOffset(54, 26), pos = UDim2.new(1, -62, 0, 12), color = Color3.fromRGB(110, 30, 42), size = 12, zindex = 15 })
-            del.Activated:Connect(function()
-                remotes[Remotes.Community]:FireServer({ action = "delete_post", id = post.id })
-            end)
-        end
-    end
-    panelFooter.Text = "자유 · 피드백 게시판 — 모든 글이 Roblox TextService:FilterStringAsync 안전 필터를 통과한 뒤 저장·표시됩니다 · 120자 제한 · 도배 방지 30초 쿨타임 · 방 남쪽 벽면 보드에도 최신 6개가 표시됩니다"
+    panelFooter.Text = PanelViews.community({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), communityTab, communityData)
 end
-
 -- PLAY / menu buttons would draw on top of an open panel, so hide them while one is open
 local function refreshLobbyButtons()
     local inMode = modeState ~= nil and modeState.active == true

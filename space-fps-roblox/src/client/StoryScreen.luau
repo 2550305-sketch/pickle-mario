@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StoryData = require(Shared:WaitForChild("StoryData"))
 local UIImages = require(Shared:WaitForChild("UIImages"))
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
+local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 
 local player = Players.LocalPlayer
 local StoryScreen = {}
@@ -112,7 +113,7 @@ local function button(parent, name, str, x, y, w, h, color, fn, o)
     b.Font = o.font or B
     b.TextSize = o.size or 15
     b.TextColor3 = o.textColor or Color3.fromRGB(230, 240, 255)
-    stroke(b, o.line or WHITE, 1, o.lineTr or 0.75)
+    ButtonStyle.action(b, o.line or color:Lerp(WHITE, 0.45), o.r or 11)
     b.Activated:Connect(function()
         Sfx.play("click")
         fn()

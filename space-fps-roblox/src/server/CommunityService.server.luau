@@ -222,7 +222,9 @@ local function cleanText(raw, maxLen)
     -- 앞뒤 공백 제거 · 연속 공백/줄바꿈 정리
     local t = raw:gsub("[\r\n\t]+", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if #t == 0 then return nil, "empty" end
-    if #t > maxLen then return nil, "too_long" end
+    local count = utf8.len(t) -- 한글도 한 글자로 센다
+    if not count then return nil, "bad_text" end
+    if count > maxLen then return nil, "too_long" end
     return t, nil
 end
 
@@ -287,6 +289,11 @@ end
 Community.findBoardLabel = findBoardLabel
 
 local RANK_COLORS = { Color3.fromRGB(255, 207, 92), Color3.fromRGB(206, 216, 228), Color3.fromRGB(214, 144, 92) }
+local function clip(s, n) -- 글자 단위로 자른다 (바이트로 자르면 한글이 깨진다)
+    local cut = utf8.offset(s, n + 1)
+    return cut and cut <= #s and string.sub(s, 1, cut - 1) .. "…" or s
+end
+
 local function refreshBoards(snapshot)
     -- 리더보드 6열 × TOP 10
     for _, d in ipairs(LB_KEYS) do
@@ -317,7 +324,7 @@ local function refreshBoards(snapshot)
         end
         if body then
             local txt = ann and tostring(ann.text or "") or ""
-            if #txt > 96 then txt = string.sub(txt, 1, 96) .. "…" end
+            txt = clip(txt, 60)
             body.Text = ann and txt or (i == 1 and "아직 공지가 없습니다" or "")
         end
     end
@@ -328,7 +335,7 @@ local function refreshBoards(snapshot)
         if lbl then
             if post then
                 local txt = tostring(post.text or "")
-                if #txt > 44 then txt = string.sub(txt, 1, 44) .. "…" end
+                txt = clip(txt, 26)
                 lbl.Text = string.format("💬 %s : %s", tostring(post.by or "익명"), txt)
             else
                 lbl.Text = i == 1 and "아직 글이 없습니다 — 첫 글을 남겨 보세요!" or ""
