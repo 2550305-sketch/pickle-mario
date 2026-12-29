@@ -27,6 +27,10 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
      TutorialGuide 새 키 13단계(PC · 연습량 15m/4rad/2.5초/3번/2번/20발/8발/5마리) · 메인 화면 버튼 안내 SpotlightTour · 기본 보안 불변식
  15. cedf48d(+80231fa) — 원본 맵 31종(전투 7+스토리 24) 자료 파싱·구조/경계 검사 · OriginalArena · ArenaNav · RewardViews ·
      ModeService 원본 스폰·과녁 고리·벽 가림(canSee)·경사로 추격 · MapBuilder 260m 배치·liftDark · BossPhase2 clamp · 밝기·겹친 면
+ 16. ba1ae6b — T25 PanelViews(설정 4탭·훈련·Robux·커뮤니티) · 한글 글자 수(utf8) 버그 · 화성 붉은 바닥
+ 17. ca6234b — Phase 1: T32 사격장 전 총 체험(서버 체험·복원·도크 숨김·서랍 그림) · 과녁 homeY 지면/발판 보정(31맵 계산) ·
+     T31 보스 체력(BOSS_HP_K) 1탄창 30발 비율 계산 · CheerFilter 보완 4건(딸치고·혼합 자모·혼성기·시 발 표·씹다/변태)
+ 18. f4d387c — T34 갑옷 숨기기(시각만, 체력 보너스 유지) · T33 로켓 점프(자기 피해 0)·적/상대 넉백(서버 권위·안전 구역 제외)
 """
 import json
 import math
@@ -1273,7 +1277,12 @@ def check_quality_upgrade():
           "UIController", "상단에서 모드 개별 바로가기·리더보드·커뮤니티 버튼 제거")
     check('{ id = "training", label = "🔧 훈련"' in ui and '{ id = "missions", label = "📋 미션 · 배지"' in ui and '{ id = "robux", label = "💎 Robux"' in ui,
           "UIController", "훈련·미션/배지·로벅스 BM 은 상점 탭으로 묶음")
-    check("menuBar.Visible = not inMode" in ui and "playBtn.Visible = not inMode" in ui, "UIController", "전투 중 상단 로비 버튼 · PLAY 자동 숨김")
+    uif_ = _flat(ui)
+    check("menuBar.Visible = not busy" in uif_ and "if playBtn then playBtn.Visible = not busy end" in uif_
+          and 'local busy = (modeState ~= nil and modeState.active == true) or not GameConfig.isSafeZone(player:GetAttribute(GameConfig.ATTRS.Zone) or "Lobby") or (drawer ~= nil and drawer.Visible) or panel.Visible or gameSelect.Visible' in uif_
+          and 'player:GetAttributeChangedSignal(GameConfig.ATTRS.Zone):Connect(refreshLobbyButtons)' in uif_
+          and "menuBar.Visible = not inMode" not in uif_,
+          "UIController", "로비 버튼(Dock) 자동 숨김 — 전투 · 비안전 구역(사격장) · 무기 목록 열림 · 패널 · 게임 선택")
     check('menuBar.Parent = dock' in ui and 'dock.Parent = gui' in ui
           and 'dock.AnchorPoint = Vector2.new(0.5, 0)\n            dock.Position = UDim2.new(0.5, 0, 0, small and 52 or 58)' in ui
           and 'dock.AnchorPoint = Vector2.new(0.5, 1)' in ui
@@ -2288,7 +2297,7 @@ def check_ending_and_locks():
         ("fuck fuk shit bitch", "ENGLISH — 부분 일치 영어 욕(4글자 이상)"),
         ("ass dick dicks cock cocks cunt cunts sex sexy sexual", "ENGLISH_WORD — 낱말 전체가 같을 때만 막는 짧은 영어 욕"),
         ("for _ = 1, n >= 3 and 1 or n do", "3번 넘게 늘인 글자(시이이발)는 하나로 줄여 검사"),
-        ("return many and badWord(joined)", "한 글자씩 띄어 쓴 말(시 발 · f u c k)은 이어서 검사"),
+        ('return many and badWord((joined:gsub("시발표", " ")))', "한 글자씩 띄어 쓴 말(시 발 · f u c k)은 이어서 검사 · 시 발 표 는 예외(ca6234b)"),
         ('for _, w in ipairs(SAFE) do kor = kor:gsub(w, " ") end', "SAFE 평범한 말을 뺀 뒤 KOREAN 재검사"),
         ('if jamo ~= "" and (has(jamo, CONSONANTS) or has(jamo, SPELLED) or word:gsub("ㅗ", "") == "") then return true end', "자모(ㅅㅂ·ㅅㅣㅂㅏㄹ) 욕 + ㅗ 단독 차단"),
         ('if badEnglish(eng) or (eng ~= "" and badEnglish(leet)) then return true end', "영어 원문·리트(leet) 모두 검사 (f*ck · sh1t)"),
@@ -3465,7 +3474,7 @@ def check_cedf48d():
         ('nav:step(rec, dx / dist, dz / dist, math.min(dist - stopDist, speed * dt) / S, rec.radius * rec.scale, dt)', "추격 이동 = nav:step (경사로·벽 우회)"),
         ('if dist > 0.01 and speed > 0 and dist > stopDist then', "정지 거리 안이면 안 움직임"),
         ('GameConfig.SPAWN_ROOT_Y + (sp.y or 0) * S', "아레나 시작 자리 y 반영"),
-        ('rec.homeX, rec.homeZ = targetSpot(arena)', "과녁 리스폰도 원본 자리"),
+        ('rec.homeX, rec.homeZ, rec.homeY = targetSpot(arena)', "과녁 리스폰도 원본 자리 + 높이(homeY)까지 재계산(ca6234b)"),
     ]:
         check(lit in mo, "ModeService(cedf48d)", label)
     check(mo.count("and sees then") >= 1 and mo.count("and canSee(sess, rec, ppos) then") >= 2, "ModeService(cedf48d)",
@@ -3595,9 +3604,9 @@ def check_ba1ae6b():
         ('local function toggleCard(ui, ctx, y, h, icon, title, note, key)', "toggleCard (스위치 카드)"),
         ('local function sliderCard(ui, ctx, order, h, icon, color, title, note, key, minV, maxV, step, fmt)', "sliderCard (끌어서 맞추는 막대 + −/+ 미세 조절)"),
         ('sliderCard(ui, ctx, 3, 110, "◎", CYAN, "마우스 · 터치 감도", "시점이 도는 빠르기", "sens", 0.3, 3, 0.05, "%.2f×")', "감도 막대 0.3~3 · 0.05 · %.2f×"),
-        ('sliderCard(ui, ctx, 1, 134, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")', "배경 음량 막대 0~100 · 5"),
-        ('sliderCard(ui, ctx, 2, 134, "♬", CYAN, "효과음", "총소리 · 발소리 · 버튼 소리의 크기", "sfx", 0, 100, 5, "%d")', "효과 음량 막대 0~100 · 5"),
-        ('sliderCard(ui, ctx, 3, 134, "!", GOLD, "화면 흔들림", "반동과 폭발 때 화면이 흔들리는 정도 · 0 = 끄기", "shake", 0, 2, 0.1, "%.1f×")', "화면 흔들림 막대 0~2 · 0.1 · %.1f×"),
+        ('sliderCard(ui, ctx, 1, 106, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")', "배경 음량 막대 0~100 · 5"),
+        ('sliderCard(ui, ctx, 2, 106, "♬", CYAN, "효과음", "총소리 · 발소리 · 버튼 소리의 크기", "sfx", 0, 100, 5, "%d")', "효과 음량 막대 0~100 · 5"),
+        ('sliderCard(ui, ctx, 3, 106, "!", GOLD, "화면 흔들림", "반동과 폭발 때 화면이 흔들리는 정도 · 0 = 끄기", "shake", 0, 2, 0.1, "%.1f×")', "화면 흔들림 막대 0~2 · 0.1 · %.1f×"),
         ('if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end', "감도 막대 — 마우스 왼쪽·터치만 받음"),
         ('local function put(v) value = math.clamp(math.floor(v / step + 0.5) * step, minV, maxV) show() end', "put — step 양자화 + min~max clamp"),
         ('local function finish() move:Disconnect() done:Disconnect() ctx.set(key, value) end', "막대는 손을 뗄 때 연결 해제 + ctx.set 1회 저장 (끄는 동안 전송 0)"),
@@ -3623,8 +3632,8 @@ def check_ba1ae6b():
         return int(m.group(1)) if m else None
     c_ctl = [num(r'toggleCard\(ui, ctx, 1, (\d+)'), num(r'toggleCard\(ui, ctx, 2, (\d+)'), num(r'sliderCard\(ui, ctx, 3, (\d+), "◎"'), num(r'card\(ui\.body, "Tutorial", UDim2\.new\(1, 0, 0, (\d+)\)')]
     check(None not in c_ctl and sum(c_ctl) + 6 * 3 == 414, "ba1ae6b(T25 여백)", f"조작 탭 카드 {'+'.join(str(x) for x in c_ctl)} + 간격 18 = 414")
-    c_snd = [num(r'sliderCard\(ui, ctx, 1, (\d+), "♪"'), num(r'sliderCard\(ui, ctx, 2, (\d+), "♬"'), num(r'sliderCard\(ui, ctx, 3, (\d+), "!"')]
-    check(None not in c_snd and sum(c_snd) + 6 * 2 == 414, "ba1ae6b(T25 여백)", f"소리·화면 탭 카드 {'+'.join(str(x) for x in c_snd)} + 간격 12 = 414")
+    c_snd = [num(r'sliderCard\(ui, ctx, 1, (\d+), "♪"'), num(r'sliderCard\(ui, ctx, 2, (\d+), "♬"'), num(r'sliderCard\(ui, ctx, 3, (\d+), "!"'), num(r'toggleCard\(ui, ctx, 4, (\d+), "◆"')]
+    check(None not in c_snd and sum(c_snd) + 6 * 3 == 414, "ba1ae6b(T25 여백)", f"소리·화면 탭 카드 {'+'.join(str(x) for x in c_snd)} + 간격 18 = 414 (f4d387c 갑옷 숨기기 추가)")
     c_lo = [num(r'"Preset" \.\. slot, UDim2\.new\(0\.5, -4, 0, (\d+)\)'), num(r'slot > 2 and (\d+) or 0')]
     check(None not in c_lo and c_lo[0] + c_lo[1] == 414 and num(r'"Loadouts", BackgroundTransparency = 1, Size = UDim2\.new\(1, 0, 0, (\d+)\)') == 414,
           "ba1ae6b(T25 여백)", f"장비 프리셋 2×2 카드 {c_lo[0]} + 2행 시작 {c_lo[1]} = 414")
@@ -3763,6 +3772,367 @@ def check_ba1ae6b():
     check("receiptIds" in monet and "ProcessReceipt" in monet, "ba1ae6b(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 17. ca6234b — Phase 1: T32 사격장 전 총 체험 · 과녁 homeY(지면/발판 보정) · T31 보스 체력 · CheerFilter 보완 4건
+# ────────────────────────────────────────────────────────────────────────────
+def check_ca6234b():
+    cs = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    csf = _flat(cs)
+    fs = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    fsf = _flat(fs)
+    ip = read(os.path.join(ROOT, "src/client/ItemPreview.luau"))
+    ipf = _flat(ip)
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    uif = _flat(ui)
+    ms = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    msf = _flat(ms)
+    oa = read(os.path.join(ROOT, "src/server/OriginalArena.luau"))
+    oaf = _flat(oa)
+    mo = read(os.path.join(ROOT, "src/shared/Modes.luau"))
+    mof = _flat(mo)
+    cf = read(os.path.join(ROOT, "src/server/CheerFilter.luau"))
+    cff = _flat(cf)
+    sd = _flat(read(os.path.join(ROOT, "src/shared/StoryData.luau")))
+    wp = _flat(read(os.path.join(ROOT, "src/shared/Weapons.luau")))
+
+    # ── T32 ① 사격장 전 총기 체험 — 서버 권위 (임시 장착 · 프로필 저장 X · 구역/모드 이탈 시 원래 총 복원) ──
+    for lit, label in [
+        ('local function inTrialZone(player) if player:GetAttribute(ATTRS.InMode) == true then return player:GetAttribute(ATTRS.ModeId) == "range" end return currentZone(player) == "Training" end',
+         "체험 구역 = 연습장(Training) + 60초 사격 모드(range) — InMode 면 ModeId 기준"),
+        ('if inTrialZone(player) then return true, nil, true end', "canEquipWeapon — 체험 구역에서만 미보유 일반 총 허용 (세 번째 값 trial)"),
+        ('if not trial and Economy and Economy.setEquippedWeapon then Economy.setEquippedWeapon(player, weaponId) -- 장착 무기 프로필 저장 + ProfileSync end',
+         "체험 장착은 프로필 weaponId 에 저장하지 않는다 (setEquippedWeapon 은 소유 총만)"),
+        ('if st.ownWeapon and not inTrialZone(player) then -- 사격장을 나가면 체험하던 총을 돌려주고 원래 총을 든다 local Svc = Kernel.get("Combat") if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end end',
+         "Zone 이탈 → 원래 총(ownWeapon) forceEquip 복원"),
+        ('st.weaponId = st.ownWeapon or PLAYER_CFG.DEFAULT_WEAPON st.ownWeapon = nil', "리스폰 시 잠긴 총이면 ownWeapon(또는 기본 ar)로 되돌림"),
+        ('local allowed, reason, trial = canEquipWeapon(player, st, weaponId)', "onEquipRequest — trial 반환값 수신"),
+        ('local allowed, _, trial = canEquipWeapon(player, st, weaponId)', "forceEquip — trial 반환값 수신"),
+    ]:
+        check(lit in csf, "ca6234b(T32 서버)", label)
+    check(csf.count("if trial then st.ownWeapon = st.ownWeapon or st.weaponId else st.ownWeapon = nil end") == 2,
+          "ca6234b(T32 서버)", "원래 총 보관 st.ownWeapon = ownWeapon or weaponId — onEquipRequest·forceEquip 두 곳 (첫 체험 총만 보관)")
+    i_admin = csf.find('if def.adminOnly or def.storyOnly then return true, nil end')
+    i_trial = csf.find('if inTrialZone(player) then return true, nil, true end')
+    check(0 <= i_admin < i_trial, "ca6234b(T32 서버)", "어드민 전용(sovereign)·스토리 전용(singularity)은 체험 허용보다 앞에서 처리 → 체험 제외")
+    check('if def.adminOnly and not isAdmin then return false, "admin_only" end' in wp and 'if def.storyOnly and not storyUnlocked then return false, "story_locked" end' in wp,
+          "ca6234b(T32 서버)", "Weapons.canUse — 어드민·스토리 전용은 소유와 무관하게 canEquipWeapon 첫 검사에서 거절")
+    check(csf.count("setEquippedWeapon(player, weaponId)") == 1 and "ownedWeapons[weaponId] = true" not in csf and "ownedWeapons[weaponId] = true" not in fsf,
+          "ca6234b(T32 서버)", "체험으로 영구 소유(ownedWeapons) 지급 없음 · 무료 구매 경로 없음")
+    check(csf.count("inTrialZone(player)") == 3 and "ownedWeapons[def.id] = true" not in cs and "ownedWeapons[def.id] = true" not in fs,
+          "ca6234b(T32 서버)", "inTrialZone 사용처 = 정의·canEquipWeapon·Zone 복원 3곳뿐 · 체험으로 ownedWeapons 쓰기 없음")
+
+    # ── T32 클라 — 체험 표시·3D 그림·드로어·사격장 토스트 ──
+    for lit, label in [
+        ('local range = player:GetAttribute(ATTRS.Zone) == "Training" if player:GetAttribute(ATTRS.InMode) == true then range = player:GetAttribute(ATTRS.ModeId) == "range" end if range then return true, "체험" end',
+         "canUseClient — 서버 inTrialZone 과 같은 규칙 (Training · range 모드)"),
+        ('ok and (lockText and "사격장 체험" or "사용 가능") or ("잠금: " .. tostring(lockText))', "드로어 문구 — 체험 / 사용 가능 / 잠금 2줄 표시"),
+        ('Preview.icon(def, b, UDim2.fromOffset(76, 44), UDim2.new(0, -82, 0.5, -22), 9)', "드로어 줄에 총 3D 그림 (ItemPreview.icon 76×44)"),
+        ('pad.PaddingLeft = UDim.new(0, 86)', "드로어 줄 패딩 86 → 그림 자리 확보 (UIPadding 이 자식 위치도 민다: −82 + 86 = +4)"),
+        ('b.Size = UDim2.new(1, -10, 0, 48)', "드로어 줄 높이 34 → 48 (2줄 + 그림)"),
+        ('if drawer.Visible then require(script.Parent:WaitForChild("ItemPreview")).buildIcons() end', "드로어를 열 때만 그림을 한 프레임 2개씩 만든다"),
+        ('if not first then buildDrawer() -- 사격장에 들어가고 나갈 때 체험 표시가 바뀐다 if zoneId == "Training" then setToast("사격장 — 모든 총을 써 볼 수 있어요 [B]", "good") end end',
+         "구역 변경 시 드로어 다시 그림 · Training 진입 토스트"),
+        ('if def and (isAdmin or not def.adminOnly) then -- 어드민 전용 무기는 다른 사람에게 줄 자체를 만들지 않는다', "비어드민은 어드민 전용 무기 줄 자체를 만들지 않음 (유지)"),
+        ('Preview.releaseIcons()', "다시 그리기 전 그림 떼어 냄 (버튼 Destroy 에 ViewportFrame 이 함께 지워지지 않게)"),
+    ]:
+        check(lit in fsf, "ca6234b(T32 클라)", label)
+    check('screenGui.Name = "SpaceFPS_HUD"' in fs and 'drawer.Name = "WeaponDrawer"' in fs and 'drawer.Parent = screenGui' in fs,
+          "ca6234b(T32 클라)", "HUD 이름 SpaceFPS_HUD · 서랍 이름 WeaponDrawer — UIController 가 찾는 이름과 일치")
+    for lit, label in [
+        ('function ItemPreview.icon(def, parent, size, pos, z)', "ItemPreview.icon — 서랍 전용 그림 캐시(icons)"),
+        ('function ItemPreview.releaseIcons()', "ItemPreview.releaseIcons — 부모만 떼기"),
+        ('function ItemPreview.buildIcons()', "ItemPreview.buildIcons — task.spawn 으로 미생성 그림만 생성"),
+        ('for _, e in pairs(icons) do if not e.built then buildThumb(e) n += 1 if n % 2 == 0 then task.wait() end end end', "한 프레임에 2개씩 buildThumb (기존 카드 그림과 같은 빌더 재사용)"),
+    ]:
+        check(lit in ipf, "ca6234b(T32 클라)", label)
+
+    # ── T32 ③ Dock 겹침 — 로비 버튼을 전투 · 비안전 구역 · 드로어 열림에서 숨김 ──
+    for lit, label in [
+        ('local hud = playerGui:FindFirstChild("SpaceFPS_HUD") local drawer = hud and hud:FindFirstChild("WeaponDrawer") local busy = (modeState ~= nil and modeState.active == true) or not GameConfig.isSafeZone(player:GetAttribute(GameConfig.ATTRS.Zone) or "Lobby") or (drawer ~= nil and drawer.Visible) or panel.Visible or gameSelect.Visible menuBar.Visible = not busy if playBtn then playBtn.Visible = not busy end',
+         "refreshLobbyButtons — busy = 모드 · 비안전 구역 · WeaponDrawer 열림 · 패널 · 게임 선택 → Dock 메뉴·PLAY 숨김"),
+        ('player:GetAttributeChangedSignal(GameConfig.ATTRS.Zone):Connect(refreshLobbyButtons)', "Zone 속성 변경(사격장 출입) → 즉시 갱신"),
+        ('local drawer = hud and hud:WaitForChild("WeaponDrawer", 30) if drawer then drawer:GetPropertyChangedSignal("Visible"):Connect(refreshLobbyButtons) end', "드로어 Visible 변경 → 즉시 갱신"),
+    ]:
+        check(lit in uif, "ca6234b(T32 Dock)", label)
+    check("menuBar.Visible = not inMode" not in ui, "ca6234b(T32 Dock)", "옛 inMode-only 숨김 제거")
+    check("drawer != nil and drawer.Visible" not in uif and "(drawer ~= nil and drawer.Visible)" in uif, "ca6234b(T32 Dock)", "드로어 열림 조건 포함 확인")
+
+    # ── 과녁 homeY — 지면·발판 높이 기반 (2a419f4 지적) ──
+    for lit, label in [
+        ('return p.x, p.z, (p.y or 0) + 1.15 + math.random() * (p.room or 2.2)', "targetSpot — 원본 맵 자리 높이 = 발판 y + 1.15 + 무작위(room)"),
+        ('local x, z, y = targetSpot(arena)', "사격장 과녁 생성 — targetSpot 세 번째 값 y 사용"),
+        ('scale = rd.scale, color = 0xC81F2E, glow = 0xF4F6F8, homeY = y,', "생성 시 homeY = y (옛 절대 높이 1.15+rand 제거)"),
+        ('rec.homeX, rec.homeZ, rec.homeY = targetSpot(arena)', "리스폰도 targetSpot 반환값 3개(y 포함)로 homeY 재계산"),
+    ]:
+        check(lit in msf, "ca6234b(과녁)", label)
+    check("homeY = 1.15 + math.random() * 2.2" not in ms, "ca6234b(과녁)", "옛 절대 높이(1.15~3.35m) 제거")
+    for lit, label in [
+        ('local y, room = nav:ground(p[1], p[2], 3), 2.2 -- y = 발판 높이 · room = 과녁이 오르내릴 수 있는 폭', "OriginalArena — 과녁 자리마다 nav:ground(로컬 좌표, feet 3) 로 발판 높이 y 계산"),
+        ('if dx * dx + dz * dz < 0.7 and c[5] > y + 1.7 then room = math.clamp(c[5] - y - 1.85, 0, room) end', "머리 위 구조물(밑면 c[5]) 이 가까우면 오르내리는 폭 room 제한"),
+        ('targets[i] = { x = cx + p[1], z = cz + p[2], y = y, room = room }', "targets 에 y · room 저장"),
+        ('local nav = ArenaNav.new(data, cx, cz) local spawns, targets = {}, {}', "nav 를 과녁 계산 전에 한 번만 만들어 재사용 (중복 생성 없음)"),
+    ]:
+        check(lit in oaf, "ca6234b(과녁)", label)
+
+    # 수치 검증 — 31맵 279과녁: 옛 절대 높이면 발판 위 41개가 반경 일부 지하로 묻힘 → 새 높이면 0개 (hard 만 기존 4.9cm 딥)
+    maps_dir = os.path.join(ROOT, "src/server/OriginalMaps")
+    def _cl(v, a, b):
+        return max(a, min(b, v))
+    def _ground(d, x, z, feet=3.0):
+        h = 0.0
+        for r in d.get("ramps") or []:
+            if r[0] <= x <= r[1] and r[2] <= z <= r[3]:
+                a, lo, hi = (x, r[0], r[1]) if r[4] else (z, r[2], r[3])
+                if r[5] > 0:
+                    hi -= 0.55
+                else:
+                    lo += 0.55
+                t = _cl(((a - lo) if r[5] > 0 else (hi - a)) / max(1e-4, hi - lo), 0.0, 1.0)
+                y = r[6] + (r[7] - r[6]) * t
+                if y <= feet + 0.58 + 0.16 and y > h:
+                    h = y
+        for c in d.get("solids") or []:
+            step = 1.35 if (c[5] - c[4] <= 0.5 and c[5] <= 1.25) else 0.58
+            if c[5] > h and c[5] <= feet + step + 0.16 and c[0] <= x <= c[1] and c[2] <= z <= c[3]:
+                h = c[5]
+        return h
+    dmaps = {}
+    for mf_ in sorted(f[:-5] for f in os.listdir(maps_dir) if f.endswith(".luau")):
+        try:
+            dmaps[mf_] = _parse_luau_table_file(os.path.join(maps_dir, mf_ + ".luau"))
+        except Exception:  # noqa: BLE001
+            pass
+    if len(dmaps) == 31:
+        raised = old_buried = new_buried = 0
+        worst_dip, worst_at = 0.0, ""
+        for mid, d in dmaps.items():
+            for i, t in enumerate(d.get("targets") or []):
+                x, z = t[0], t[1]
+                y = _ground(d, x, z, 3.0)
+                if y > 0.01:
+                    raised += 1
+                for scale, amp in ((1.25, 0.7 * 0.7), (1.0, 0.7 * 1.0), (0.72, 0.7 * 1.55)):
+                    Rr, swing = 0.61 * scale, amp * 0.7
+                    if 1.15 - swing - Rr < y - 0.01:  # 옛 절대 homeY 최저값 기준
+                        old_buried += 1
+                    dip = y - (y + 1.15 - swing - Rr)
+                    if dip > 0.0005:  # 새 높이에서도 반경이 지면 아래로 내려가는 깊이
+                        if scale == 0.72 or abs(scale - 1.0) < 1e-6 or abs(scale - 1.25) < 1e-6:
+                            new_buried += 1
+                        if dip > worst_dip:
+                            worst_dip, worst_at = dip, f"{mid}#{i + 1}"
+        check(raised == 42, "ca6234b(과녁)", f"발판·경사로 위(y>0) 과녁 = 42/279 (25개 맵) — 계산값 일치")
+        # 옛 높이: easy/normal 에서도 발판 위 41개가 지면 침범. 새 높이: easy·normal 0개, hard 만 기존 4.9cm 딥
+        hard_all = sum(1 for d in dmaps.values() for _ in d.get("targets") or [])
+        check(old_buried // 3 >= 41 and new_buried == hard_all and worst_dip <= 0.06,
+              "ca6234b(과녁)", f"옛 절대 높이면 easy/normal 침범 41과녁 · 새 높이 easy/normal 0 · hard 만 매 과녁 4.9cm 딥(최대 {worst_dip*100:.2f}cm @ {worst_at}) — 기존과 동일")
+        core = dmaps.get("core")
+        if core:
+            cy = [_ground(core, core["targets"][i][0], core["targets"][i][1], 3.0) for i in (7, 8)]
+            check(cy == [3.0, 3.0], "ca6234b(과녁)", f"core 과녁 #8·#9 지면 y = {cy} (3.0m 발판 위)")
+            bottom_n = 3.0 + 1.15 - 0.49 - 0.61
+            check(bottom_n > 3.0 and (1.15 - 0.49 - 0.61) < 3.0,
+                  "ca6234b(과녁)", f"core 3.0m 발판: 옛 중심 1.15~3.35m 링이 발판에 파묻힘 → 새 최저 중심 4.15m · 반경 하단 {bottom_n:.2f}m > 3.0m (보통 기준)")
+            check(3.0 + 1.15 - 0.7595 - 0.439 > 2.94, "ca6234b(과녁)", "core hard 최저 반경 하단 ≈ 2.95m (발판 아래 4.9cm 딥은 기존 hard 공통)")
+        roof = dmaps.get("rooftop")
+        if roof:
+            px, pz = roof["targets"][6]
+            ry = _ground(roof, px, pz, 3.0)
+            rroom = 2.2
+            for c in roof.get("solids") or []:
+                dx = px - _cl(px, c[0], c[1])
+                dz = pz - _cl(pz, c[2], c[3])
+                if dx * dx + dz * dz < 0.7 and c[4] > ry + 1.7:  # 파싱 표는 0-기반: c[4]=밑면, c[5]=윗면
+                    rroom = _cl(c[4] - ry - 1.85, 0.0, rroom)
+            old_pen = (3.35 + 0.49 + 0.61) - 2.0
+            new_pen = (ry + 1.15 + rroom + 0.49 + 0.61) - 2.0
+            check(ry == 0.0 and abs(rroom - 0.15) < 0.01 and new_pen < old_pen * 0.25,
+                  "ca6234b(과녁)", f"rooftop #7 머리 위 구조물(밑면 2.0m): room 2.2→{rroom:.2f}m 로 상승폭 제한 — 보통 기준 겹침 {old_pen:.2f}m→{new_pen:.2f}m (완전 분리는 아님, 참고)")
+
+    # ── T31 보스 체력 — BOSS_HP_K (스토리 3.2 · 부 마지막 4.3 · 그 외 1.6) ──
+    check('Modes.BOSS_HP_K = { story = 3.2, storyLast = 4.3, other = 1.6 }' in mof, "ca6234b(T31)", "Modes.BOSS_HP_K = story 3.2 · storyLast 4.3 · other 1.6")
+    for lit, label in [
+        ('if sess.base ~= "story" then hp *= Modes.BOSS_HP_K.other end', "스토리 외(배틀·서바이벌) 보스 ×1.6"),
+        ('hp = math.max(1, math.floor(hp * nerf.hp * (nerf == StoryData.BOSS_NERF_FINAL and Modes.BOSS_HP_K.storyLast or Modes.BOSS_HP_K.story) + 0.5))', "스토리 보스 = 기존 nerf(0.9 / 마지막 행성 0.6) × (3.2 / 4.3) 반올림"),
+        ('if sess.base == "story" and final then hp = StoryData.FINAL_P1_HP', "10-5 최종 보스는 그대로 FINAL_P1_HP (배율 미적용)"),
+    ]:
+        check(lit in msf, "ca6234b(T31)", label)
+    check("BOSS_NERF_FINAL = { hp = 0.6" in sd and "BOSS_NERF_BOSS = { hp = 0.9" in sd and "FINAL_P1_HP = 5880" in sd and "FINAL_HP = 25200" in sd,
+          "ca6234b(T31)", "StoryData nerf(0.9 · 마지막 행성 0.6) · FINAL_P1_HP 5880 · FINAL_HP 25200 그대로")
+    am = re.search(r'id = "ar".*?dmg = (\d+), rpm = \d+, pellets = \d+, spread = [\d.]+, mag = (\d+)', wp)
+    bm = re.search(r'boss = \{ hp = (\d+),', mof)
+    km = re.search(r'BOSS_HP_K = \{ story = ([\d.]+), storyLast = ([\d.]+), other = ([\d.]+) \}', mof)
+    nm = re.search(r'BOSS_NERF_BOSS = \{ hp = ([\d.]+)', sd)
+    fm = re.search(r'BOSS_NERF_FINAL = \{ hp = ([\d.]+)', sd)
+    check(am is not None and bm is not None and km is not None and nm is not None and fm is not None,
+          "ca6234b(T31)", "수치 파싱 — ar dmg/mag · boss.hp 620 · BOSS_HP_K · nerf")
+    if am and bm and km and nm and fm:
+        ar_dmg, ar_mag = int(am.group(1)), int(am.group(2))
+        mag_hit = ar_dmg * ar_mag  # 570
+        boss_hp, ks, kl, ko, nb, nf = int(bm.group(1)), float(km.group(1)), float(km.group(2)), float(km.group(3)), float(nm.group(1)), float(fm.group(1))
+        hp_story = math.floor(boss_hp * nb * ks + 0.5)            # 1786
+        hp_last = math.floor(boss_hp * nf * kl + 0.5)             # 1600
+        hp_w5n = boss_hp * 1.8 * 1.0 * ko                          # 1785.6
+        hp_w5e = boss_hp * 1.8 * 0.78 * ko                         # 1392.8
+        hp_w5h = boss_hp * 1.8 * 1.3 * ko                          # 2321.3
+        r_story, r_last = mag_hit / hp_story, mag_hit / hp_last
+        r_w5n, r_w5e, r_w5h = mag_hit / hp_w5n, mag_hit / hp_w5e, mag_hit / hp_w5h
+        check(ar_dmg == 19 and ar_mag == 30 and boss_hp == 620 and mag_hit == 570, "ca6234b(T31)",
+              f"기본 총 ar dmg {ar_dmg} · mag {ar_mag} · 1탄창 몸통 = {mag_hit} 피해 (기본 총·일반 몹 무변경)")
+        check(hp_story == 1786 and hp_last == 1600, "ca6234b(T31)",
+              f"보스 HP: 스토리 일반 {hp_story} (옛 558) · 스토리 마지막 행성/5-5 {hp_last} (옛 372)")
+        check(abs(r_story - 0.319) < 0.002 and abs(r_last - 0.356) < 0.002 and 0.20 <= r_w5e <= 0.42 and abs(r_w5n - 0.319) < 0.002 and abs(r_w5h - 0.246) < 0.003,
+              "ca6234b(T31)", f"1탄창(570) 명중 비율 — 스토리 일반 {r_story*100:.1f}% · 5-5 {r_last*100:.1f}% · 웨이브5 easy {r_w5e*100:.1f}% / normal {r_w5n*100:.1f}% / hard {r_w5h*100:.1f}% (사용자 목표 25~35%대)")
+        check(r_story < 0.4 and r_last < 0.45 and r_w5n < 0.4 and (mag_hit / 1116.0) > 0.5,
+              "ca6234b(T31)", f"옛 웨이브5 normal 은 {mag_hit/1116.0*100:.1f}%(절반 초과) → 새로 {r_w5n*100:.1f}% · 스토리 일반 옛 {mag_hit/558.0*100:.0f}%(1탄창 처치) → 새 {r_story*100:.1f}%")
+        check(570 / 5880 < 0.10 and 570 / 25200 < 0.03, "ca6234b(T31)", "10-5 최종 보스 P1 5880 → 9.7% · P2 25200 → 2.3% 그대로 (변경 불필요 확인)")
+
+    # ── CheerFilter 보완 4건 ──
+    for lit, label in [
+        ('local MIXED = words("ㅅ발 ㅆ발 ㅅ팔 ㅆ팔 시ㅂ 씨ㅂ ㅂ신 병ㅅ 븅ㅅ ㅈ랄 지ㄹ ㅈ나 존ㄴ ㅈ같 ㅈ까 개ㅅㄲ 개ㅅ끼 개새ㄲ 새ㄲ 미친ㄴ ㄴ미럴 닥ㅊ ㅅ스 섹ㅅ")',
+         "MIXED — 완성 글자+자모 혼합 욕 (ㅅ발 · 시ㅂ 등)"),
+        ('local function compose(word: string): string', "compose — 흩어진 자모를 글자로 되돌림 (ㅅㅣ발 → 시발)"),
+        ('if t > 0 and ch[i + 3] and VOWEL_AT[ch[i + 3]] then t = 0 end -- 뒤에 모음이 오면 다음 글자의 첫소리', "compose 겹받침 처리 — 뒤에 모음 오면 받침 아님"),
+        ('if jamo ~= "" and kor ~= "" then local mixed = compose(word) for _, w in ipairs(SAFE) do mixed = mixed:gsub(w, " ") end if has(mixed, KOREAN) or has(mixed, MIXED) then return true end end',
+         "혼합 표기 검사 — 완성+자모가 섞였을 때만 compose 후 KOREAN·MIXED 검사 (SAFE 먼저 제거)"),
+        ('word = word:gsub("%d+시발표", " ") -- "3시발표"', "badWord — 숫자+시발표(3시발표) 예외"),
+        ('return many and badWord((joined:gsub("시발표", " "))) -- "시 발 표" 는 시간표 이야기', "한 글자씩 띄어 쓴 말 결합 시 시발표 예외 (시 발 표 통과)"),
+    ]:
+        check(lit in cff, "ca6234b(CheerFilter)", label)
+    sm_ = re.search(r"local SAFE = words\(\[\[(.*?)\]\]\)", cf, re.S)
+    km_ = re.search(r"local KOREAN = words\(\[\[(.*?)\]\]\)", cf, re.S)
+    safe_s, kor_s = (sm_.group(1) if sm_ else ""), (km_.group(1) if km_ else "")
+    check("딸치고" not in safe_s and "딸치" in kor_s, "ca6234b(CheerFilter)", "SAFE 에서 딸치고 제거 · KOREAN 딸치 유지 → 딸치고 차단")
+    check(all(w in safe_s for w in ("혼성기", "세시발표", "씹다", "씹으", "씹히", "씹힌", "씹혀", "완전변태", "변태과정", "변태동물")), "ca6234b(CheerFilter)",
+          "SAFE 추가 — 혼성기 · 세시발표 · 씹다/씹으/씹히/씹힌/씹혀 · 완전변태/변태과정/변태동물")
+    check("변태" in kor_s and "변태" not in safe_s.split(), "ca6234b(CheerFilter)", "KOREAN 변태 유지 · SAFE 에 단독 변태 없음 → 낱말 변태 하나만 쓰면 차단(의도)")
+    check("씹어 씹는 씹던 씹고 곱씹 졸라게임 알몸무게" in cff and "누드김밥" in safe_s, "ca6234b(CheerFilter)", "기존 SAFE(씹어·곱씹·졸라게임·알몸무게·누드김밥) 유지")
+    check("local CONSONANTS = words(" in cff and 'local ENGLISH = words("fuck' in cff and "local function badEnglish(w: string): boolean" in cff,
+          "ca6234b(CheerFilter)", "기존 초성·영어·리트 검사 유지")
+
+    # ── 기본 보안 불변식 (ca6234b 에서 변경 없음) ──
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    check("[406246487] = true" in cfg, "ca6234b(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "ca6234b(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "ca6234b(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "ca6234b(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 18. f4d387c — T34 갑옷 숨기기(시각만) · T33 로켓 점프(자기 피해 0) + 적/상대 넉백
+# ────────────────────────────────────────────────────────────────────────────
+def check_f4d387c():
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    cfgf = _flat(cfg)
+    cs = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    csf = _flat(cs)
+    ms = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    msf = _flat(ms)
+    ds = read(os.path.join(ROOT, "src/server/DataService.server.luau"))
+    dsf = _flat(ds)
+    es = read(os.path.join(ROOT, "src/server/EconomyService.server.luau"))
+    esf = _flat(es)
+    oa = read(os.path.join(ROOT, "src/server/OutfitApplier.server.luau"))
+    oaf = _flat(oa)
+    pv = read(os.path.join(ROOT, "src/client/PanelViews.luau"))
+    pvf = _flat(pv)
+    bj_path = os.path.join(ROOT, "src/client/BlastJump.client.luau")
+    check(os.path.isfile(bj_path), "f4d387c(T33)", "새 LocalScript 존재: src/client/BlastJump.client.luau")
+    bj = read(bj_path) if os.path.isfile(bj_path) else ""
+    bjf = _flat(bj)
+
+    # ── T34 갑옷 숨기기 — 설정 토글 · 프로필 저장 · OutfitApplier 시각만 ──
+    for lit, label in [
+        ('toggleCard(ui, ctx, 4, 78, "◆", "갑옷 숨기기", "내 원래 아바타로 보입니다 · 갑옷 체력은 그대로", "hideOutfit")', "설정 소리·화면 탭에 갑옷 숨기기 토글 (order 4 · 높이 78)"),
+        ('local on = value == true or (value == nil and key == "lobbyFloat")', "토글 기본값 — hideOutfit 은 nil/거짓 = 끔 (lobbyFloat 만 기본 켬)"),
+        ('sliderCard(ui, ctx, 1, 106, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")', "소리·화면 탭 카드 높이 134→106 (토글 자리 확보 · 합 414)"),
+    ]:
+        check(lit in pvf, "f4d387c(T34)", label)
+    for lit, label in [
+        ('sens = 1, bgm = 70, sfx = 85, shake = 1, lobbyFloat = true, sprintLock = false, hideOutfit = false,', "DataService 기본값 hideOutfit = false"),
+        ('settings.hideOutfit = settings.hideOutfit == true', "normalize — 불리언만 허용 (문자열 등은 false)"),
+    ]:
+        check(lit in dsf, "f4d387c(T34)", label)
+    check('if type(payload.hideOutfit) == "boolean" then s.hideOutfit = payload.hideOutfit end' in esf, "f4d387c(T34)", "Economy.setSettings — hideOutfit 불리언만 저장 (다른 설정 검증 그대로)")
+    for lit, label in [
+        ('local function wearing(slot) if profile.settings and profile.settings.hideOutfit then return nil end -- 설정 "갑옷 숨기기": 모습만 원래 아바타로, 체력 보너스는 그대로', "OutfitApplier — hideOutfit 이면 wearing() 이 nil → 옷·갑옷 파츠 없음(원래 아바타)"),
+        ('local bonus = Outfits.hpBonus(isAdmin, equipped)', "체력 보너스는 equipped(장착 기준) 그대로 계산 → 숨겨도 어드민 갑옷 HP +120 유지"),
+        ('local hatDef, topDef, bottomDef = wearing("hat"), wearing("top"), wearing("bottom") showAll(character)', "showAll 로 원래 아바타 부품 복원 후 빈 옷차림으로 dress"),
+        ('Kernel.on("profileChanged", function(player) task.defer(function() OutfitApplier.apply(player) end) end)', "설정 저장(profileChanged) → 즉시 외형 다시 적용"),
+    ]:
+        check(lit in oaf, "f4d387c(T34)", label)
+    check("hideOutfit" not in cs and "hideOutfit" not in ms, "f4d387c(T34)", "전투·모드 서버 코드에 hideOutfit 참조 0 — 히트박스·체력·판정에 영향 없음")
+    check(oa.count("hideOutfit") == 1, "f4d387c(T34)", "OutfitApplier 안 hideOutfit 사용처는 wearing() 한 곳뿐")
+    check("Outfits.hpBonus" in oa and "wearing(\"top\")" in oa and "OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)" in oa,
+          "f4d387c(T34)", "dress 는 nil 옷차림이면 아무것도 안 만든다 (OutfitBuilder.dress 의 if nil 생략)")
+
+    # ── T33 로켓 점프 — 자기 피해 0 + 서버가 VFX launch 로만 속도 전달 ──
+    check('GameConfig.BLAST = { REACH = 6, SELF_UP = 96, SELF_OUT = 44, HIT_UP = 42, HIT_OUT = 62, ENEMY_OUT = 62, BOSS_MULT = 0.2, MAX_HEIGHT = 14 }' in cfgf,
+          "f4d387c(T33)", "GameConfig.BLAST — REACH 6m · SELF_UP 96 · SELF_OUT 44 · HIT_UP 42 · HIT_OUT 62 · ENEMY_OUT 62 · BOSS 20% · MAX_HEIGHT 14m")
+    for lit, label in [
+        ('local function blastPush(def, point, pos) local rel, reach = pos - point, GameConfig.BLAST.REACH * S if rel.Magnitude >= reach then return nil end local flat = Vector3.new(rel.X, 0, rel.Z) return flat.Magnitude > 0.5 and flat.Unit or Vector3.zero, (1 - 0.45 * rel.Magnitude / reach) * math.clamp((def.splash or 0) / 14, 0.55, 1.1) end',
+         "blastPush — 6m 안만 · 발밑이면 수직(dir 0) · 거리·폭발 크기(0.55~1.1) 계수"),
+        ('local function launchPlayer(player, def, point, up, out) local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") if not root or root.Anchored or root.Position.Y > GameConfig.BLAST.MAX_HEIGHT * S or isSafeZonePlayer(player) then return end local ModesSvc = Kernel.get("Modes") if ModesSvc and ModesSvc.inCine(player) then return end',
+         "launchPlayer — Anchored · Y>14m · 안전 구역 · 연출 중이면 안 띄움"),
+        ('evVfx:FireClient(player, { kind = "launch", vel = dir * out * k + Vector3.new(0, up * k, 0) })', "속도는 VFX launch 이벤트로 그 플레이어에게만 전달 (서버 판정 뒤 클라가 자기 캐릭터에 적용)"),
+        ('local BLAST = GameConfig.BLAST launchPlayer(sender, def, point, BLAST.SELF_UP, BLAST.SELF_OUT) -- 로켓 점프: 내 폭발은 아프지 않고 나를 띄운다',
+         "applySplash — 발사자 자신은 launchPlayer(자기 피해 없음 · SELF_UP/SELF_OUT)"),
+        ('if victim ~= sender and states[victim] and currentZone(victim) == "PublicLot" then', "PvP 피해 루프 — victim ~= sender (자기 자신 제외 → 자기 피해 0) · 공용 공터만"),
+        ('local safe = (states[victim].invulnUntil or 0) > os.clock() -- 부활 직후 무적일 때는 밀리지도 않는다', "부활 직후 무적(invulnUntil)이면 넉백도 없음"),
+        ('if not safe and currentZone(sender) == "PublicLot" then launchPlayer(victim, def, point, BLAST.HIT_UP, BLAST.HIT_OUT) end', "공용 공터 상대 — 피해 + launch(약한 HIT_UP·HIT_OUT)"),
+        ('if isSafeZonePlayer(sender) then return end -- 안전 구역: 폭발 피해 금지', "applySplash 첫 줄 — 안전 구역 발사자면 폭발·점프·넉백 전부 차단 (유지)"),
+        ('ModesSvc.knock(ep.rec, dir * BLAST.ENEMY_OUT * k)', "몬스터·보스 — damageEntity 뒤 knock(ENEMY_OUT·k)"),
+        ('local function nudgeDummy(rec, dir, k) if rec.nudging or not rec.alive then return end rec.nudging = true', "인형 — nudgeDummy (0.55초 밀렸다 제자리 · 중복 방지)"),
+    ]:
+        check(lit in csf, "f4d387c(T33 서버)", label)
+    ia = csf.find("if isSafeZonePlayer(sender) then return end -- 안전 구역: 폭발 피해 금지")
+    il = csf.find("launchPlayer(sender, def, point, BLAST.SELF_UP, BLAST.SELF_OUT)")
+    check(0 <= ia < il, "f4d387c(T33 서버)", "안전 구역 조기 return 이 launchPlayer 보다 먼저 — 로비·커뮤니티에서 로켓 점프 불가")
+    check("damagePlayer(sender, sender" not in csf and "launchPlayer(sender, def, point, BLAST.HIT_UP" not in csf,
+          "f4d387c(T33 서버)", "자기 자신에게 damagePlayer/상대용 launch 호출 없음")
+    check("local function launchPlayer(player, def, point, up, out)" in csf and csf.count("evVfx:FireClient(player, { kind = \"launch\"") == 1,
+          "f4d387c(T33 서버)", "launch 는 launchPlayer 한 곳에서만 전송")
+    for lit, label in [
+        ('function ModeService.inCine(player) -- 등반 · 처형 같은 연출 중인가 local sess = sessions[player] return sess ~= nil and sess.cine ~= nil end', "ModeService.inCine — sess.cine (FinalBoss 연출) 중 판정"),
+        ('function ModeService.knock(rec, vel) if rec.alive and not rec.destroyed and not rec.final and not rec.perch then rec.push = vel * (rec.boss and GameConfig.BLAST.BOSS_MULT or 1) end end',
+         "knock — 살아 있는 대상만 · 최종 보스(final)·perch 제외 · 보스는 ×0.2"),
+        ('if rec.push then -- 폭발에 밀리는 중: 벽과 맵 끝에서 멈춘다 local arena, r = sess.arena, rec.radius * rec.scale local x, z = rec.pos.X + rec.push.X * dt, rec.pos.Z + rec.push.Z * dt x = math.clamp(x, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S) z = math.clamp(z, (arena.cz - arena.halfZ + 2) * S, (arena.cz + arena.halfZ - 2) * S)',
+         "updateEntity — push 이동을 아레나 안(가장자리 2m 여유)으로 clamp"),
+        ('if arena.nav then x, z = arena.nav:resolve(x / S - arena.nav.cx, z / S - arena.nav.cz, r, rec.pos.Y / S + 0.26) x, z = (x + arena.nav.cx) * S, (z + arena.nav.cz) * S end', "원본 맵은 nav:resolve 로 벽 밖으로 밀림 (OOB 없음)"),
+        ('rec.push *= math.exp(-6 * dt) if rec.push.Magnitude < 3 then rec.push = nil end', "push 지수 감쇠(6/s) · 3 studs/s 아래면 정지"),
+    ]:
+        check(lit in msf, "f4d387c(T33 서버)", label)
+    check("if rec.kind == \"target\" then" in msf and msf.find('if rec.kind == "target" then') < msf.find("if rec.push then"), "f4d387c(T33 서버)",
+          "push 블록은 target 처리 return 뒤 — 사격장 과녁은 밀리지 않음")
+    check("rec.kind ~= \"target\"" in msf, "f4d387c(T33 서버)", "entityPositions 가 target 제외 (기존 유지)")
+
+    # ── T33 클라 BlastJump — VFX launch 만 수신, 발사·판정 없음 ──
+    for lit, label in [
+        ('if type(ev) ~= "table" or ev.kind ~= "launch" or typeof(ev.vel) ~= "Vector3" then return end', "VFX launch + Vector3 만 수신"),
+        ('if not root or not hum or hum.Health <= 0 or root.Anchored then return end', "죽었거나 Anchored 면 무시"),
+        ('push = age < 0.12 and push.Magnitude > out.Magnitude and push or out -- 산탄 폭발이 한꺼번에 와도 겹쳐 세지지 않게', "0.12초 안 중복 launch 는 큰 쪽만 (산탄 폭발 누적 방지)"),
+        ('hum:ChangeState(Enum.HumanoidStateType.Freefall)', "Freefall 로 전환해 띄움"),
+        ('root.AssemblyLinearVelocity = Vector3.new(push.X, math.max(v.Y, ev.vel.Y), push.Z)', "수평 push · 수직은 max(현재, 서버 vel) — 내려가는 중에도 최소 서버 속도"),
+        ('if not root or not hum or root.Anchored or (age > 0.2 and hum.FloorMaterial ~= Enum.Material.Air) then age = 99 return end', "0.2초 뒤 착지(FloorMaterial ~= Air)면 추진 종료"),
+        ('push *= math.exp(-1.6 * dt)', "공중 추진 감쇠 1.6/s"),
+        ('local move = hum.MoveDirection * hum.WalkSpeed * 0.7', "공중 이동 보조 0.7×WalkSpeed"),
+        ('if age > 1.6 then return end', "1.6초 뒤 Heartbeat 종료 (idle 비용 0)"),
+    ]:
+        check(lit in bjf, "f4d387c(T33 클라)", label)
+    check("FireServer" not in bj and "FireAllClients" not in bj and bj.count("OnClientEvent:Connect") == 1 and "Remotes.VFX" in bj,
+          "f4d387c(T33 클라)", "BlastJump 는 Remotes.VFX 수신 1곳뿐 · 서버로 보내는 요청 0 (속도 주입은 서버 VFX 만)")
+
+    # ── 기본 보안 불변식 (f4d387c 에서 변경 없음) ──
+    check("[406246487] = true" in cfg, "f4d387c(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "f4d387c(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "f4d387c(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "f4d387c(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -3795,6 +4165,8 @@ def main():
     check_t28()
     check_cedf48d()
     check_ba1ae6b()
+    check_ca6234b()
+    check_f4d387c()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
