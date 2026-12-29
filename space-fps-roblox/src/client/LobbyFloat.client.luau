@@ -25,7 +25,6 @@ local SWIM = GameConfig.LOBBY_SWIM
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
 local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local me = Players.LocalPlayer
-local Sfx = require(script.Parent:WaitForChild("SoundController"))
 
 local rad, sin, clamp = math.rad, math.sin, math.clamp
 local JOINTS = {

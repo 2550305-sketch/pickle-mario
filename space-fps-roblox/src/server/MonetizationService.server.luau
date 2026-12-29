@@ -22,6 +22,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
@@ -198,6 +199,18 @@ local function trimReceipts(receipts)
     end
 end
 
+-- 지급은 했지만 아직 저장하지 못한 영수증. 저장될 때까지 "처리 완료"라고 답하지 않는다
+-- (완료라고 답하면 로블록스가 다시 묻지 않아, 저장 전에 서버가 꺼졌을 때 산 물건이 사라진다)
+local unsaved = {}
+local function confirmSaved(player, receiptKey, result)
+    unsaved[receiptKey] = true -- 저장하는 사이에 같은 영수증이 또 와도 아직 완료가 아니다
+    if Data.saveNow(player) or RunService:IsStudio() then
+        unsaved[receiptKey] = nil
+        return result
+    end
+    return "not_saved"
+end
+
 local function grantProduct(player, receiptInfo)
     if type(receiptInfo) ~= "table" then return "bad_receipt" end
     local profile = Data.get(player)
@@ -207,6 +220,7 @@ local function grantProduct(player, receiptInfo)
     -- 중복 지급 방지: PurchaseId(영수증 ID) 를 프로필에 기록해 두고, 이미 있으면 다시 지급하지 않는다
     local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "")
     if receiptKey ~= "" and purchases.receiptIds[receiptKey] ~= nil then
+        if unsaved[receiptKey] then return confirmSaved(player, receiptKey, "duplicate") end -- 다시 물어 온 영수증: 지급은 끝났고 저장만 다시
         return "duplicate"
     end
     local product = ShopBM.getProductByProductId(receiptInfo.ProductId)
@@ -227,10 +241,8 @@ local function grantProduct(player, receiptInfo)
     end
 
     Data.touch(player)
-    Data.saveNow(player)
-    Monet.sync(player)
-    evToast:FireClient(player, { text = tostring(product.name) .. " 지급 완료!", kind = "good" })
-    return "granted"
+    local result = confirmSaved(player, receiptKey, "granted")    evToast:FireClient(player, { text = tostring(product.name) .. " 지급 완료!", kind = "good" })
+    return result
 end
 
 MarketplaceService.ProcessReceipt = function(receiptInfo)

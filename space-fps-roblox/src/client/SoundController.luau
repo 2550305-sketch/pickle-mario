@@ -11,51 +11,13 @@ local Workspace = game:GetService("Workspace")
 
 local Sfx = {}
 
--- start = seconds of leading silence to skip, len = seconds before fading out
-local DEFS = {
-    rifle     = { id = 9117396996, vol = 0.42, pitch = 1.35, start = 0.03, len = 0.28 },
-    pistol    = { id = 9117402631, vol = 0.55, pitch = 1.0, len = 0.6 },
-    shotgun   = { id = 9112912106, vol = 0.7, pitch = 1.0, start = 0.2, len = 0.6 },
-    sniper    = { id = 9118173739, vol = 0.75, pitch = 1.05, len = 1.3 },
-    laser     = { id = 9116226332, vol = 0.5, pitch = 1.5, start = 0.22, len = 0.45 },
-    laserLow  = { id = 9116225257, vol = 0.55, pitch = 0.9, start = 0.22, len = 0.9 },
-    zap       = { id = 9114277757, vol = 0.3, pitch = 1.5, start = 0.45, len = 0.14 },
-    launch    = { id = 9117885276, vol = 0.7, pitch = 1.25, len = 0.7 },
-    explosion = { id = 9126102254, vol = 0.6, pitch = 1.15, start = 0.2, len = 2.2 },
-    reloadOut = { id = 9112913564, vol = 0.5, pitch = 1.2, len = 0.6 },
-    reloadIn  = { id = 9112913483, vol = 0.6, pitch = 1.0, len = 0.7 },
-    magSeat   = { id = 9119717529, vol = 0.5, pitch = 1.05, len = 0.2 },  -- 탄창이 딱 걸리는 소리
-    boltRack  = { id = 9112913483, vol = 0.55, pitch = 1.45, len = 0.45 }, -- 노리쇠를 당겼다 놓는 소리
-    dry       = { id = 9119717529, vol = 0.45, pitch = 1.7, len = 0.2 },
-    hit       = { id = 9119717523, vol = 0.45, pitch = 2.1, len = 0.12 },
-    head      = { id = 9113880475, vol = 1.2, pitch = 1.9, len = 0.2 },
-    kill      = { id = 9126073001, vol = 0.6, pitch = 1.25, start = 0.1, len = 0.7 },
-    hurt      = { id = 9117885276, vol = 0.4, pitch = 1.7, len = 0.25 },
-    slide     = { id = 9120711836, vol = 0.35, pitch = 1.35, start = 0.2, len = 0.55 },
-    levelUp   = { id = 9119816710, vol = 0.6, pitch = 1.1, start = 0.34, len = 2.2 },
-    result    = { id = 9126073302, vol = 0.7, pitch = 0.9, start = 0.1, len = 1.6 },
-    click     = { id = 9119717523, vol = 0.35, pitch = 1.25, len = 0.2 },
-    hover     = { id = 9119717529, vol = 0.1, pitch = 2.2, len = 0.12 },
-}
+local SoundConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoundConfig"))
+local DEFS, MUSIC, WEAPON = SoundConfig.SFX, SoundConfig.MUSIC, SoundConfig.WEAPON
 
-local MUSIC = {
-    lobby  = { id = 9044722002, vol = 0.32 },
-    battle = { id = 9040214529, vol = 0.34 },
-    story  = { id = 9042593925, vol = 0.36 },
-    boss   = { id = 9045942872, vol = 0.42 },
-    ending = { id = 9042192082, vol = 0.6 }, -- Bright New Dawn: 희망이 차오르는 현악 오케스트라
-}
-
--- weapon id -> effect (anything missing uses "rifle")
-local WEAPON = {
-    shotgun = "shotgun", flak = "shotgun",
-    sniper = "sniper", dmr = "sniper",
-    revolver = "pistol", harpoon = "pistol", crossbow = "slide",
-    plasma = "laser", twin = "laser", cryo = "laser", disc = "laser", seeker = "laser",
-    rail = "laserLow", sonic = "laserLow", voidc = "laserLow", singularity = "laserLow", sovereign = "laser",
-    arc = "zap", flame = "zap", acid = "zap",
-    rocket = "launch", grenade = "launch", swarm = "launch",
-}
+local failed = {} -- [id] = true: 불러오지 못한 소리
+local function usable(def)
+    return def ~= nil and (tonumber(def.id) or 0) > 0 and not failed[def.id]
+end
 
 local function group(name)
     local g = Instance.new("SoundGroup")
@@ -102,7 +64,7 @@ end
 
 function Sfx.play(name, volMul, pitchMul)
     local def = DEFS[name]
-    if not def then return end
+    if not usable(def) then return end
     local now = os.clock()
     if lastPlayed[name] and now - lastPlayed[name] < 0.045 then return end
     lastPlayed[name] = now
@@ -111,7 +73,7 @@ end
 
 function Sfx.playAt(name, pos, volMul, pitchMul)
     local def = DEFS[name]
-    if not def or not pos then return end
+    if not usable(def) or not pos then return end
     local now = os.clock()
     if lastPlayed[name] and now - lastPlayed[name] < 0.045 then return end
     lastPlayed[name] = now
@@ -146,7 +108,8 @@ function Sfx.music(track)
         Debris:AddItem(old, 1.3)
     end
     local def = track and MUSIC[track]
-    if not def then return end
+    if not usable(def) then return end
+    if track == "boss" then Sfx.play("bossIn") end -- 보스가 나타나 음악이 바뀌는 순간
     local s = Instance.new("Sound")
     s.Name = "SF_Music_" .. track
     s.SoundId = "rbxassetid://" .. def.id
@@ -169,13 +132,47 @@ Sfx.setVolumes(70, 85)
 task.spawn(function()
     -- Preload through Sound instances: bare id strings are requested as images and log errors
     local sounds = {}
-    for _, def in pairs(DEFS) do
-        local s = Instance.new("Sound")
-        s.SoundId = "rbxassetid://" .. def.id
-        sounds[#sounds + 1] = s
+    for _, list in ipairs({ DEFS, MUSIC }) do
+        for _, def in pairs(list) do
+            if usable(def) then
+                local s = Instance.new("Sound")
+                s.SoundId = "rbxassetid://" .. def.id
+                sounds[#sounds + 1] = s
+            end
+        end
     end
-    pcall(function() ContentProvider:PreloadAsync(sounds) end)
+    pcall(function()
+        ContentProvider:PreloadAsync(sounds, function(content, status)
+            if status == Enum.AssetFetchStatus.Failure then
+                failed[tonumber(tostring(content):match("(%d+)$")) or 0] = true
+            end
+        end)
+    end)
     for _, s in ipairs(sounds) do s:Destroy() end
 end)
+
+-- 내 점프 · 착지 (우주 유영 중에는 LobbyFloat 의 분사 소리가 대신 난다)
+local GameConfig = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("GameConfig"))
+local me = game:GetService("Players").LocalPlayer
+local ATTRS = GameConfig.ATTRS
+local function hookJump(character)
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    if not humanoid then return end
+    local since = nil
+    humanoid.StateChanged:Connect(function(_, new)
+        local floating = GameConfig.isSafeZone(me:GetAttribute(ATTRS.Zone)) and me:GetAttribute(ATTRS.InMode) ~= true and me:GetAttribute(ATTRS.FloatOff) ~= true
+        if new == Enum.HumanoidStateType.Jumping then
+            since = os.clock()
+            if not floating then Sfx.play("jump") end
+        elseif new == Enum.HumanoidStateType.Freefall then
+            since = since or os.clock()
+        elseif new == Enum.HumanoidStateType.Landed then
+            if since and os.clock() - since > 0.3 and not floating then Sfx.play("land") end
+            since = nil
+        end
+    end)
+end
+me.CharacterAdded:Connect(hookJump)
+if me.Character then task.spawn(hookJump, me.Character) end
 
 return Sfx

@@ -34,6 +34,30 @@ local Data = Kernel.waitFor("Data")
 
 local BadgeSvc = {}
 
+-- 로블록스 배지 지급 (id 가 있을 때만). 실패해도 게임 안 기록은 남고, 다음 접속 때 syncEarned 가 다시 준다
+local function giveRobloxBadge(player, key, def)
+    if (def.id or 0) <= 0 then return end
+    local ok, given, reason = pcall(function()
+        return BadgeServiceApi:AwardBadge(player.UserId, def.id)
+    end)
+    if not ok or given == false then
+        warn("[BadgeService] AwardBadge 실패 (" .. tostring(key) .. ", id " .. tostring(def.id) .. "): " .. tostring(ok and reason or given))
+    end
+end
+
+-- 접속할 때: 게임에서는 이미 땄는데 로블록스 배지는 없는 것을 채운다 (배지 번호를 나중에 넣었거나 지급이 실패했던 경우)
+local function syncEarned(player)
+    local profile = Data.get(player)
+    if not profile then return end
+    for key in pairs(profile.earnedBadges) do
+        local def = Badges.get(key)
+        if def and (def.id or 0) > 0 and player.Parent then
+            local ok, has = pcall(function() return BadgeServiceApi:UserHasBadgeAsync(player.UserId, def.id) end)
+            if ok and not has then giveRobloxBadge(player, key, def) end
+        end
+    end
+end
+
 -- 배지 1종 수여 — id > 0 이면 Roblox BadgeService:AwardBadge(pcall), id == 0 이어도 프로필 저장 + 토스트
 function BadgeSvc.award(player, key, opts)
     if not player or player.Parent == nil then return false end
@@ -44,14 +68,7 @@ function BadgeSvc.award(player, key, opts)
     if Badges.earned(profile, key) then return false end
     profile.earnedBadges[key] = true
 
-    if (def.id or 0) > 0 then
-        local ok, err = pcall(function()
-            BadgeServiceApi:AwardBadge(player.UserId, def.id)
-        end)
-        if not ok then
-            warn("[BadgeService] AwardBadge 실패 (" .. tostring(key) .. ", id " .. tostring(def.id) .. "): " .. tostring(err))
-        end
-    end
+    giveRobloxBadge(player, key, def)
 
     Kernel.emit("profileChanged", player)
     Data.touch(player)
@@ -105,6 +122,8 @@ end
 -- ── 이벤트 연결 ────────────────────────────────────────────────────────────────
 Kernel.on("profileReady", function(player)
     task.spawn(function()
+        if not player.Parent then return end
+        syncEarned(player)
         if not player.Parent then return end
         meetAdminCheck(player)
         BadgeSvc.checkAll(player)
