@@ -213,8 +213,9 @@ function RUN.tornado(c) -- 보스 두 배 높이의 회오리가 30초 동안 �
     local rB = math.clamp(H * 0.072, 3, 9)
     local limX, limZ = a.halfX - 12, a.halfZ - 12
     local wander = math.max(30, math.min(48, a.halfX - 18, a.halfZ - 18))
-    local mx = math.clamp((c.e.X + c.p.X) / 2 - a.cx, wander - a.halfX, a.halfX - wander)
-    local mz = math.clamp((c.e.Z + c.p.Z) / 2 - a.cz, wander - a.halfZ, a.halfZ - wander)
+    local roomX, roomZ = math.max(0, a.halfX - wander), math.max(0, a.halfZ - wander) -- 좁은 맵에서는 가운데 고정
+    local mx = math.clamp((c.e.X + c.p.X) / 2 - a.cx, -roomX, roomX)
+    local mz = math.clamp((c.e.Z + c.p.Z) / 2 - a.cz, -roomZ, roomZ)
     local function spot(cx, cz, near, far)
         local ang, d = rand(0, math.pi * 2), rand(near, far)
         return a.cx + math.clamp(cx + math.sin(ang) * d, -limX, limX), a.cz + math.clamp(cz + math.cos(ang) * d, -limZ, limZ)

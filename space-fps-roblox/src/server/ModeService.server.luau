@@ -443,8 +443,17 @@ end
 -- ── 스폰 ──────────────────────────────────────────────────────────────────────
 local function arenaSpawnPoint(sess, minDistFromPlayer, ringM)
     local arena = sess.arena
-    local c = Vector3.new(arena.cx * S, 0, arena.cz * S)
     local ppos = playerPos(sess.player)
+    if arena.spawns then -- 원본 맵: 정해진 14자리 중 플레이어에게서 떨어진 곳
+        local far, pool = nil, {}
+        for _, p in ipairs(arena.spawns) do
+            local d = ppos and flatDist(Vector3.new(p.x * S, 0, p.z * S), ppos) / S or 99
+            if d >= (minDistFromPlayer or 12) then pool[#pool + 1] = p end
+            if not far or d > far.d then far = { d = d, p = p } end
+        end
+        return #pool > 0 and pool[math.random(#pool)] or far.p
+    end
+    local c = Vector3.new(arena.cx * S, 0, arena.cz * S)
     local radius = math.min(ringM or 20, math.min(arena.halfX, arena.halfZ) - 4)
     local best = nil
     for _ = 1, 12 do
@@ -460,6 +469,45 @@ local function arenaSpawnPoint(sess, minDistFromPlayer, ringM)
         best = best or { x = x, z = z }
     end
     return best
+end
+
+-- 과녁 모양 (원본 buildTarget): 청록 고리 · 분홍 고리 · 노란 중심. 겹친 원판의 두께를 달리해 앞뒤 어디서나 고리로 보인다
+local function buildTargetRings(rec, scale)
+    rec.rings = {}
+    for i, d in ipairs({ { 0.61, 0x38E8FF, true }, { 0.51, 0x081826 }, { 0.345, 0xFF3D7F, true }, { 0.275, 0x081826 }, { 0.1, 0xFFE6A3, true } }) do
+        local p = Instance.new("Part")
+        p.Name = "TargetRing"
+        p.Shape = Enum.PartType.Cylinder
+        p.Size = Vector3.new(0.05 + i * 0.02, d[1] * 2 * scale, d[1] * 2 * scale) * S
+        p.Material = d[3] and Enum.Material.Neon or Enum.Material.SmoothPlastic
+        p.Color = C3(d[2])
+        p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+        p.Parent = rec.body
+        rec.rings[i] = { part = p, alpha = 0 }
+    end
+end
+
+-- 사격장 과녁 자리: 북쪽 띠에서 벽과 겹치지 않는 곳
+local function targetSpot(arena)
+    if arena.targets and #arena.targets > 0 then -- 원본 맵: 정해진 자리 중 비어 있는 곳
+        local free = {}
+        for _, p in ipairs(arena.targets) do
+            local used = false
+            for _, o in ipairs(allEntities) do
+                if o.kind == "target" and o.alive and o.owner.arena == arena and math.abs(o.homeX - p.x) + math.abs(o.homeZ - p.z) < 0.5 then used = true; break end
+            end
+            if not used then free[#free + 1] = p end
+        end
+        local p = #free > 0 and free[math.random(#free)] or arena.targets[math.random(#arena.targets)]
+        return p.x, p.z
+    end
+    local x, z
+    for _ = 1, 20 do
+        x = arena.cx + (math.random() * 2 - 1) * (arena.halfX - 6)
+        z = arena.cz - (arena.halfZ - 6) + math.random() * 10
+        if not arena.nav or arena.nav:clear(x, z, 0.9) then break end
+    end
+    return x, z
 end
 
 local function spawnMonster(sess, etype, at) -- at = { x, z } (m) · 없으면 플레이어에게서 떨어진 곳
@@ -1402,7 +1450,7 @@ local function teleportToArena(sess)
     local arena = sess.arena
     if not ch or not arena then return end
     local sp = arena.spawn or { x = arena.cx, z = arena.cz + arena.halfZ - 5, yaw = 0 }
-    local cf = CFrame.new(sp.x * S, GameConfig.SPAWN_ROOT_Y, sp.z * S) * CFrame.Angles(0, math.rad(sp.yaw or 0), 0)
+    local cf = CFrame.new(sp.x * S, GameConfig.SPAWN_ROOT_Y + (sp.y or 0) * S, sp.z * S) * CFrame.Angles(0, math.rad(sp.yaw or 0), 0)
     ch:PivotTo(cf)
     local root = ch:FindFirstChild("HumanoidRootPart")
     if root then
@@ -1531,11 +1579,10 @@ local function startSession(player, playDef, opts)
         sess.waves = 1
         local rd = Modes.RANGE_DIFFS[sess.diff] or Modes.RANGE_DIFFS.normal
         sess.rangeDiff = rd
-        local count = 10
+        local count = arena.targets and #arena.targets or 10 -- 원본: 자리마다 하나씩 9개
         for i = 1, count do
             local moving = (math.random() * 100) < rd.movePct
-            local x = arena.cx + (math.random() * 2 - 1) * (arena.halfX - 6)
-            local z = arena.cz - (arena.halfZ - 6) + math.random() * 10
+            local x, z = targetSpot(arena)
             local rec = createEntity(sess, "target", "target", { x = x, z = z }, {
                 hp = 1, maxHp = 1, radius = 0.62, headHeight = 1.0, headR = 0.4, hitY = 0.8,
                 scale = rd.scale, color = 0xC81F2E, glow = 0xF4F6F8, homeY = 1.15 + math.random() * 2.2,
@@ -1544,6 +1591,7 @@ local function startSession(player, playDef, opts)
             rec.head.Size = Vector3.new(0.62 * 2 * rd.scale * S, 0.62 * 2 * rd.scale * S, 0.62 * 2 * rd.scale * S)
             rec.body.Size = Vector3.new(0.62 * 1.6 * rd.scale * S, 0.62 * 1.6 * rd.scale * S, 0.2 * S)
             rec.moveSpeed = 0.65 * rd.speed
+            buildTargetRings(rec, rd.scale)
             ModeService.placeTarget(rec)
         end
         beginPrep(sess, { kick = "사격장 · " .. tostring((Modes.DIFFS[sess.diff] or Modes.DIFFS.normal).label), title = "60초 사격 도전", line = "과녁을 최대한 많이 맞히세요" })
@@ -1622,6 +1670,14 @@ function ModeService.placeTarget(rec)
     rec.pos = center
     rec.body.CFrame = CFrame.new(center)
     rec.head.CFrame = CFrame.new(center)
+    if rec.rings then
+        rec.body.Transparency, rec.head.Transparency = 1, 1 -- 몸통은 맞는 판정만 하고 고리가 보인다
+        local cf = CFrame.new(center) * CFrame.Angles(math.sin(t * 0.5) * 0.15, os.clock() * 0.9 % (math.pi * 2), 0) * CFrame.Angles(0, math.pi / 2, 0)
+        for _, r in ipairs(rec.rings) do
+            r.part.CFrame = cf
+            r.part.Transparency = rec.alive and r.alpha or 1
+        end
+    end
 end
 
 -- 매치 종료 — 보상 정산·결과 이벤트. sess.state = "ended" (플레이어가 대기실로 누르면 LeaveMode)
@@ -1944,6 +2000,15 @@ local function moveEntityToward(rec, targetPos, speed, dt, stopDist)
     local dx = targetPos.X - pos.X
     local dz = targetPos.Z - pos.Z
     local dist = math.sqrt(dx * dx + dz * dz)
+    local nav = rec.owner.arena.nav
+    if nav then
+        if dist > 0.01 then rec.yaw = math.atan2(-dx, -dz) end
+        if dist > 0.01 and speed > 0 and dist > stopDist then
+            nav:step(rec, dx / dist, dz / dist, math.min(dist - stopDist, speed * dt) / S, rec.radius * rec.scale, dt)
+        end
+        nav:settle(rec, rec.radius * rec.scale, dt)
+        return dist
+    end
     if dist > 0.01 then
         rec.yaw = math.atan2(-dx, -dz)
         if speed > 0 and dist > stopDist then
@@ -1960,6 +2025,18 @@ local function moveEntityToward(rec, targetPos, speed, dt, stopDist)
     pos = Vector3.new(math.clamp(pos.X, minX, maxX), 0, math.clamp(pos.Z, minZ, maxZ))
     rec.pos = pos
     return dist
+end
+
+-- 적과 플레이어 사이에 벽이 있으면 때리지 못한다 (0.15초마다 다시 본다)
+local function canSee(sess, rec, ppos)
+    if not sess.arena.nav then return true end
+    local now = os.clock()
+    if now >= (rec.seeAt or 0) then
+        rec.seeAt = now + 0.15
+        local from = rec.pos + Vector3.new(0, rec.hitY * rec.scale * S, 0)
+        rec.sees = Workspace:Raycast(from, ppos + Vector3.new(0, 1, 0) - from, BossPhase2.api.rayParams(sess)) == nil
+    end
+    return rec.sees
 end
 
 local function nearestEnemyForAlly(sess, ally)
@@ -2008,8 +2085,7 @@ local function updateEntity(sess, rec, dt)
                 rec.body.CanQuery = true
                 rec.head.CanQuery = true
                 local arena = sess.arena
-                rec.homeX = arena.cx + (math.random() * 2 - 1) * (arena.halfX - 6)
-                rec.homeZ = arena.cz - (arena.halfZ - 6) + math.random() * 10
+                rec.homeX, rec.homeZ = targetSpot(arena)
                 rec.homeY = 1.15 + math.random() * 2.2
                 rec.amp = (math.random() * 100 < (sess.rangeDiff and sess.rangeDiff.movePct or 34)) and 0.7 * (sess.rangeDiff and sess.rangeDiff.amp or 1) or 0
                 ModeService.placeTarget(rec)
@@ -2067,31 +2143,35 @@ local function updateEntity(sess, rec, dt)
             rec.strafeT = 1.2 + math.random() * 1.4
             rec.strafeDir = -rec.strafeDir
         end
-        local desired = rec.rangeM * 0.55 * S
+        local sees = canSee(sess, rec, ppos)
+        local desired = sees and rec.rangeM * 0.55 * S or 2 * S -- 벽에 가리면 보일 때까지 다가온다
         local speed = rec.speed * S
         if dist > desired then
             moveEntityToward(rec, ppos, speed, dt, desired)
+        elseif not sees then
+            moveEntityToward(rec, ppos, 0, dt, desired)
         elseif dist < desired * 0.6 then
             -- 물러난다
             local away = rec.pos + (rec.pos - ppos).Unit * speed * dt
-            rec.pos = Vector3.new(away.X, 0, away.Z)
+            rec.pos = Vector3.new(away.X, rec.pos.Y, away.Z)
             local arena = sess.arena
             rec.pos = Vector3.new(
-                math.clamp(rec.pos.X, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S), 0,
+                math.clamp(rec.pos.X, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S), rec.pos.Y,
                 math.clamp(rec.pos.Z, (arena.cz - arena.halfZ + 2) * S, (arena.cz + arena.halfZ - 2) * S))
         else
             -- 옆으로 스트레이프
             local side = Vector3.new(-(ppos.Z - rec.pos.Z), 0, (ppos.X - rec.pos.X)).Unit * rec.strafeDir * speed * 0.6 * dt
             local arena = sess.arena
             rec.pos = Vector3.new(
-                math.clamp(rec.pos.X + side.X, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S), 0,
+                math.clamp(rec.pos.X + side.X, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S), rec.pos.Y,
                 math.clamp(rec.pos.Z + side.Z, (arena.cz - arena.halfZ + 2) * S, (arena.cz + arena.halfZ - 2) * S))
         end
+        if sess.arena.nav then sess.arena.nav:settle(rec, rec.radius * rec.scale, dt) end
         local dx = ppos.X - rec.pos.X
         local dz = ppos.Z - rec.pos.Z
         rec.yaw = math.atan2(-dx, -dz)
         ModeService.placeEntity(rec)
-        if rec.attackT <= 0 and dist <= rec.rangeM * S then
+        if rec.attackT <= 0 and dist <= rec.rangeM * S and sees then
             rec.attackT = rec.atkCd
             if math.random() < 0.5 then
                 damagePlayerFromMonster(sess, rec.dmg, rec.name)
@@ -2104,7 +2184,9 @@ local function updateEntity(sess, rec, dt)
     local dist = flatDist(rec.pos, ppos)
     local speed = rec.speed * S
     local stopDist
-    if rec.ranged then
+    if rec.ranged and not canSee(sess, rec, ppos) then
+        stopDist = 2 * S
+    elseif rec.ranged then
         stopDist = rec.rangeM * 0.6 * S
     else
         stopDist = math.max(0.5, rec.rangeM * 0.9) * S -- 1인칭 화면을 덮지 않도록 공격 거리 끝에서 멈춘다
@@ -2117,7 +2199,11 @@ local function updateEntity(sess, rec, dt)
     if rec.boss then
         -- 보스는 느리게 다가오며 특수 패턴을 쓴다. 페이즈 2 포효 중에는 제자리에서 공격하지 않는다
         local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil
-        if not roaring and dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) end
+        if not roaring and dist > stopDist then
+            moveEntityToward(rec, ppos, speed, dt, stopDist)
+        elseif sess.arena.nav then
+            sess.arena.nav:settle(rec, rec.radius * rec.scale, dt)
+        end
         local dx = ppos.X - rec.pos.X
         local dz = ppos.Z - rec.pos.Z
         rec.yaw = math.atan2(-dx, -dz)
@@ -2132,7 +2218,7 @@ local function updateEntity(sess, rec, dt)
                 bossSpecial(sess, rec)
             end
         end
-        if rec.attackT <= 0 and dist <= rec.rangeM * S then
+        if rec.attackT <= 0 and dist <= rec.rangeM * S and canSee(sess, rec, ppos) then
             rec.attackT = rec.atkCd
             if dist <= 5 * S then
                 damagePlayerFromMonster(sess, rec.dmg, rec.name)
@@ -2165,7 +2251,7 @@ local function updateEntity(sess, rec, dt)
     rec.yaw = math.atan2(-dx, -dz)
     ModeService.placeEntity(rec)
 
-    if rec.attackT <= 0 and dist <= rec.rangeM * S then
+    if rec.attackT <= 0 and dist <= rec.rangeM * S and canSee(sess, rec, ppos) then
         rec.attackT = rec.atkCd
         if rec.explode then
             -- 디토네이터: 자폭 (광역 피해)

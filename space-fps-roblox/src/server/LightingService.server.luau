@@ -192,7 +192,7 @@ PRESETS.private_lot = PRESETS.public_lot
 PRESETS.neon = preset({ -- 네온 사이버 아레나 — 한밤중 보랏빛 네온
     brightness = 2.4, clockTime = 0.6,
     ambient = Color3.fromRGB(110, 114, 158), outdoorAmbient = Color3.fromRGB(124, 130, 178),
-    exposure = 0.4, diffuse = 0.3, specular = 0.5,
+    exposure = 0.7, diffuse = 0.3, specular = 0.5,
     fogColor = C(0x070d18), fogStart = 26 * S, fogEnd = 96 * S,
     shiftTop = Color3.fromRGB(10, 14, 40), shiftBottom = Color3.fromRGB(16, 8, 40),
     atm = { density = 0.3, offset = 0.15, color = C(0x8a7ad8), decay = C(0x3a3a90), glare = 0.25, haze = 2.2 },
@@ -219,7 +219,7 @@ PRESETS.yard = preset({ -- 컨테이너 야드 — 노을빛 항만
 PRESETS.core = preset({ -- 스페이스 코어 — 심우주 정거장
     brightness = 1.45, clockTime = 0.25,
     ambient = Color3.fromRGB(98, 126, 138), outdoorAmbient = Color3.fromRGB(114, 148, 160),
-    exposure = 0.36, diffuse = 0.3, specular = 0.55,
+    exposure = 0.4, diffuse = 0.3, specular = 0.55,
     fogColor = C(0x03121a), fogStart = 24 * S, fogEnd = 100 * S,
     shiftTop = Color3.fromRGB(4, 20, 28), shiftBottom = Color3.fromRGB(8, 6, 26),
     atm = { density = 0.26, offset = 0.14, color = C(0x4dffd0), decay = C(0x143a4a), glare = 0.22, haze = 2.0 },
@@ -233,7 +233,7 @@ PRESETS.core = preset({ -- 스페이스 코어 — 심우주 정거장
 PRESETS.castle = preset({ -- 중세 성 — 황혼
     brightness = 1.95, clockTime = 18.3,
     ambient = Color3.fromRGB(78, 68, 104), outdoorAmbient = Color3.fromRGB(150, 118, 138),
-    exposure = 0.03, diffuse = 0.45, specular = 0.25,
+    exposure = 0.33, diffuse = 0.45, specular = 0.25,
     fogColor = C(0x2b2740), fogStart = 22 * S, fogEnd = 96 * S,
     shiftTop = Color3.fromRGB(40, 28, 60), shiftBottom = Color3.fromRGB(20, 14, 30),
     atm = { density = 0.28, offset = 0.12, color = C(0xb08ad0), decay = C(0x4a3660), glare = 0.28, haze = 2.3 },
@@ -272,7 +272,7 @@ PRESETS.snow = preset({ -- 설원 기지 — 눈보라
 PRESETS.rooftop = preset({ -- 빌딩 옥상 — 야경 스카이라인
     brightness = 1.8, clockTime = 21.5,
     ambient = Color3.fromRGB(100, 110, 138), outdoorAmbient = Color3.fromRGB(120, 134, 166),
-    exposure = 0.32, diffuse = 0.35, specular = 0.45,
+    exposure = 0.62, diffuse = 0.35, specular = 0.45,
     fogColor = C(0x141a28), fogStart = 26 * S, fogEnd = 108 * S,
     shiftTop = Color3.fromRGB(10, 14, 30), shiftBottom = Color3.fromRGB(20, 12, 26),
     atm = { density = 0.22, offset = 0.12, color = C(0x6a80b0), decay = C(0x1e2a44), glare = 0.2, haze = 2.0 },
@@ -351,7 +351,7 @@ local function storyPreset(arenaId)
         P = preset({
             brightness = 1.7, clockTime = 19.5,
             ambient = Color3.fromRGB(104, 90, 112), outdoorAmbient = Color3.fromRGB(140, 116, 146),
-            exposure = 0.2, diffuse = 0.35, specular = 0.4,
+            exposure = 0.55, diffuse = 0.35, specular = 0.4,
             fogColor = C(fogHex), fogStart = fogNear * S, fogEnd = fogFar * S,
             shiftTop = Color3.fromRGB(34, 16, 30), shiftBottom = Color3.fromRGB(14, 8, 16),
             atm = { density = 0.34, offset = 0.14, color = C(accent), decay = C(wall), glare = 0.24, haze = 2.5 },
@@ -366,7 +366,7 @@ local function storyPreset(arenaId)
         P = preset({
             brightness = 1.8, clockTime = 12.0,
             ambient = Color3.fromRGB(40, 86, 104), outdoorAmbient = Color3.fromRGB(70, 140, 164),
-            exposure = 0.03, diffuse = 0.35, specular = 0.45,
+            exposure = 0.25, diffuse = 0.35, specular = 0.45,
             fogColor = C(fogHex), fogStart = fogNear * S, fogEnd = fogFar * S,
             shiftTop = Color3.fromRGB(8, 40, 56), shiftBottom = Color3.fromRGB(4, 20, 32),
             atm = { density = 0.4, offset = 0.16, color = C(accent), decay = C(0x0e4a5a), glare = 0.2, haze = 3.0 },
@@ -380,7 +380,7 @@ local function storyPreset(arenaId)
         P = preset({
             brightness = 1.5, clockTime = 1.0,
             ambient = Color3.fromRGB(104, 106, 146), outdoorAmbient = Color3.fromRGB(122, 126, 174),
-            exposure = 0.34, diffuse = 0.3, specular = 0.5,
+            exposure = 0.6, diffuse = 0.3, specular = 0.5,
             fogColor = C(fogHex), fogStart = fogNear * S, fogEnd = fogFar * S,
             shiftTop = Color3.fromRGB(14, 12, 40), shiftBottom = Color3.fromRGB(20, 6, 22),
             atm = { density = 0.3, offset = 0.14, color = C(accent), decay = C(wall), glare = 0.26, haze = 2.2 },

@@ -27,6 +27,7 @@ local Modes = require(Shared:WaitForChild("Modes"))
 local StoryData = require(Shared:WaitForChild("StoryData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Kernel = require(script.Parent:WaitForChild("ServerKernel"))
+local OriginalArena = require(script.Parent:WaitForChild("OriginalArena"))
 local LobbyBuilder = require(script.Parent:WaitForChild("LobbyBuilder"))
 local EnemyModels = require(script.Parent:WaitForChild("EnemyModels"))
 
@@ -64,9 +65,9 @@ local arenasRoot = nil    -- Workspace.SFWorld.Arenas 폴더
 local builtWorldFolder = nil -- Workspace.SFWorld (buildWorld 직후 채워진다)
 
 -- 아레나 배치(미터): 기존 대기실·연습장·공터(z -16~160) 북쪽에 8열 그리드로 떨어뜨린다
-local ARENA_ROW_Z = -120
-local ARENA_COL_X = -280
-local ARENA_SPACING = 80
+local ARENA_ROW_Z = -1000 -- 원경(반경 약 110m)끼리, 또 10-5 광장(z -560)과 겹치지 않게 넓게 벌린다
+local ARENA_COL_X = -910
+local ARENA_SPACING = 260
 local function arenaCenter(index)
     local col = index % 8
     local row = math.floor(index / 8)
@@ -199,13 +200,24 @@ local function rampM(parent, name, xLow, zLow, widthM, lengthM, heightM, yawDeg,
     return makePart(parent, name, Vector3.new(widthM * S, 0.4 * S, len * S), cf, color, o)
 end
 
+-- 어두운 색 부품은 조명을 받아도 새까만 덩어리로 보인다 → 명도에 바닥값을 준다 (밝은 색과 네온은 그대로)
+local function liftDark(folder, base, slope)
+    for _, p in ipairs(folder:GetChildren()) do
+        if p:IsA("BasePart") and p.Material ~= Enum.Material.Neon and p.Transparency < 0.5 then
+            local h, s, v = p.Color:ToHSV()
+            local lifted = (base or 0.4) + (slope or 0.45) * v
+            if lifted > v then p.Color = Color3.fromHSV(h, s * 0.85, lifted) end
+        end
+    end
+end
+
 -- 계단: 낮은 끝(xLow, zLow)에서 yaw 방향으로 depthM 만큼 오르며 heightM 도달
 local function stairsM(parent, name, xLow, zLow, widthM, depthM, heightM, steps, yawDeg, color, opts)
     steps = math.max(1, steps)
     local stepH = heightM / steps
     local stepD = depthM / steps
     for i = 1, steps do
-        local cf = CFrame.new(xLow * S, (stepH * (i - 0.5)) * S, zLow * S)
+        local cf = CFrame.new(xLow * S, (stepH * (i - 0.5) - 0.015) * S, zLow * S) -- 발판 윗면과 겹쳐 깜빡이지 않게 살짝 낮춘다
             * CFrame.Angles(0, math.rad(yawDeg or 0), 0)
             * CFrame.new(0, 0, -(stepD * (i - 0.5)) * S)
         makePart(parent, name .. "_" .. i, Vector3.new(widthM * S, stepH * S, stepD * S), cf, color, opts or { material = Enum.Material.Metal })
@@ -466,8 +478,8 @@ local function dressTraining(folder, Z, cx, cz, w, d)
         return boxM(folder, name, { x, y or 0.008, z }, { sx, 0.016, sz }, color, flat)
     end
     -- 빨강·흰 사격선 + 뒤쪽 안전 빗금
-    mark("FireLine", 28 - 4.4, cz, 0.7, d - 0.8, Color3.fromRGB(226, 59, 46), 0.012)
-    mark("FireLineWhite", 28 - 3.85, cz, 0.24, d - 0.8, Color3.fromRGB(244, 246, 248), 0.012)
+    mark("FireLine", 28 - 4.4, cz, 0.7, d - 0.8, Color3.fromRGB(226, 59, 46), 0.018)
+    mark("FireLineWhite", 28 - 3.85, cz, 0.24, d - 0.8, Color3.fromRGB(244, 246, 248), 0.018)
     for i = 0, 23 do
         mark("Hazard", 19.9, -7.5 + i, 0.5, 1.0, i % 2 == 0 and Color3.fromRGB(240, 194, 42) or Color3.fromRGB(42, 47, 54), 0.01)
     end
@@ -478,7 +490,7 @@ local function dressTraining(folder, Z, cx, cz, w, d)
     end
     -- 거리선: 벽의 10M~40M 표지와 같은 자리
     for i, sg in ipairs(Z.distanceSigns) do
-        mark("RangeLine", sg.x, cz, 0.14, d - 0.8, LINE, 0.01)
+        mark("RangeLine", sg.x, cz, 0.14, d - 0.8, LINE, 0.015)
         for _, z in ipairs({ -3.9, 13.5 }) do
             wallText(folder, "RangeText" .. i, { sg.x - 1.0, 0.03, z }, { 3.2, 1.3 }, 90, string.lower(sg.text), Color3.fromRGB(52, 62, 74), { floor = true, tr = 0.2 })
         end
@@ -597,11 +609,11 @@ local function buildTraining(world)
     -- 대기실 ↔ 연습장 연결 통로 (x 15..16, z 0..4)
     boxM(folder, "CorridorFloor", { 15.5, -0.48, 2 }, { 1.4, 1.0, 4.4 }, Z.floorColor, { material = Enum.Material.Concrete })
     boxM(folder, "CorridorCeil", { 15.5, dr.h + 0.2, 2 }, { 1.0, 0.4, 4.4 }, Color3.fromRGB(20, 26, 34))
-    boxM(folder, "CorridorWallN", { 15.5, dr.h / 2, dr.z0 - 0.1 }, { 1.0, dr.h, 0.2 }, ZONES.Lobby.wallColor, { material = Enum.Material.Metal })
-    boxM(folder, "CorridorWallS", { 15.5, dr.h / 2, dr.z1 + 0.1 }, { 1.0, dr.h, 0.2 }, ZONES.Lobby.wallColor, { material = Enum.Material.Metal })
-    boxM(folder, "DoorFrameN", { Z.x0, dr.h / 2, dr.z0 - 0.12 }, { 0.7, dr.h, 0.24 }, Z.accent,
+    boxM(folder, "CorridorWallN", { 15.5, dr.h / 2, dr.z0 - 0.09 }, { 1.0, dr.h, 0.2 }, ZONES.Lobby.wallColor, { material = Enum.Material.Metal })
+    boxM(folder, "CorridorWallS", { 15.5, dr.h / 2, dr.z1 + 0.09 }, { 1.0, dr.h, 0.2 }, ZONES.Lobby.wallColor, { material = Enum.Material.Metal })
+    boxM(folder, "DoorFrameN", { Z.x0, dr.h / 2, dr.z0 - 0.095 }, { 0.7, dr.h, 0.24 }, Z.accent,
         { material = Enum.Material.Neon, canCollide = false, canQuery = false })
-    boxM(folder, "DoorFrameS", { Z.x0, dr.h / 2, dr.z1 + 0.12 }, { 0.7, dr.h, 0.24 }, Z.accent,
+    boxM(folder, "DoorFrameS", { Z.x0, dr.h / 2, dr.z1 + 0.095 }, { 0.7, dr.h, 0.24 }, Z.accent,
         { material = Enum.Material.Neon, canCollide = false, canQuery = false })
     boxM(folder, "DoorFrameT", { Z.x0, dr.h, 2 }, { 0.7, 0.24, dr.z1 - dr.z0 + 0.48 }, Z.accent,
         { material = Enum.Material.Neon, canCollide = false, canQuery = false })
@@ -717,6 +729,7 @@ local function buildTraining(world)
         cylYM(holder, "Stand", { dd.x, 0.03, dd.z }, stats.radius * 3.2, 0.06, Color3.fromRGB(57, 66, 77), { material = Enum.Material.Metal, canCollide = false, canQuery = false })
         dummyAttributes(holder, idx, "Training", hp)
         holder.Parent = dummiesFolder    end
+    liftDark(folder, 0.3, 0.5)
 end
 
 -- ────────────────────────────────────────────────────────────────────────────
@@ -1213,6 +1226,20 @@ end
 -- ── 전투 아레나 7개 + 스토리 행성 아레나 24개 + 10-5 최종 보스 광장 1개 ────────────────────
 local function buildArena(arenasFolder, index, id, title, pal, boundsX, boundsZ, mapId, pIdx, planet)
     local cx, cz = arenaCenter(index)
+    local shell = Instance.new("Folder")
+    shell.Name = id
+    shell.Parent = arenasFolder
+    local original = OriginalArena.build(shell, mapId or planet and planet.id or "", cx, cz, signAnchor) -- 원본 맵 그대로
+    if original then
+        local b = original.bounds
+        local zone = { id = id, x0 = cx - b.x - 2, x1 = cx + b.x + 2, z0 = cz - b.z - 2, z1 = cz + b.z + 2, h = 40 }
+        arenaZones[id] = zone
+        arenaZoneList[#arenaZoneList + 1] = zone
+        arenas[id] = { id = id, zone = id, cx = cx, cz = cz, halfX = b.x, halfZ = b.z, height = 40, spawn = original.start, title = title,
+            spawnRing = math.min(b.x, b.z) - 6, mapId = mapId, nav = original.nav, spawns = original.spawns, targets = original.targets }
+        return
+    end
+    shell:Destroy()
     local halfX = math.min(boundsX or 30, 30)
     local halfZ = math.min(boundsZ or 30, 30)
     local height = 12
@@ -1248,7 +1275,7 @@ local function buildArena(arenasFolder, index, id, title, pal, boundsX, boundsZ,
     boxM(folder, "StripS", { cx, wallH - 1.2, cz + halfZ + 0.85 }, { w - 2, 0.16, 0.12 }, accent2, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
     for i, sgn in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
         local lx, lz = cx + sgn[1] * (halfX + 0.4), cz + sgn[2] * (halfZ + 0.4)
-        boxM(folder, "CornerPost" .. i, { lx, wallH / 2, lz }, { 1.4, wallH, 1.4 }, Color3.fromRGB(28, 36, 48), { material = Enum.Material.Metal })
+        boxM(folder, "CornerPost" .. i, { lx, wallH / 2 + 0.05, lz }, { 1.4, wallH + 0.1, 1.4 }, Color3.fromRGB(28, 36, 48), { material = Enum.Material.Metal })
         local lamp = boxM(folder, "ArenaLamp" .. i, { cx + sgn[1] * (halfX - 3), wallH - 2.2, cz + sgn[2] * (halfZ - 3) }, { 0.8, 0.2, 0.8 }, accent, { material = Enum.Material.Neon, canCollide = false, canQuery = false, castShadow = false })
         addPointLight(lamp, accent, 2.0, 48)
     end
@@ -1263,6 +1290,7 @@ local function buildArena(arenasFolder, index, id, title, pal, boundsX, boundsZ,
     elseif planet then
         decorateStoryArena(folder, planet, pIdx or 0, cx, cz, halfX, halfZ, height, accent, accent2, crateColor)
     end
+    liftDark(folder)
     task.wait()
 
     local spawn = { x = cx, z = cz + halfZ - 5, yaw = 0 }
@@ -1399,6 +1427,7 @@ local function buildFinalArena(arenasFolder, planet)
         spawn = spawn, title = planet.nameKo, spawnRing = 30, final = true,
         widthM = halfX * 2, depthM = halfZ * 2,
     }
+    liftDark(folder, 0.18, 0.7)
     return arenas[id]
 end
 

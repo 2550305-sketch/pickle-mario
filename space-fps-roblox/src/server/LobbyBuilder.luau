@@ -172,11 +172,11 @@ local function wall(axis, atPos, a, b, h, strip, y0, plain)
     if plain then return end
     put("WallStrip", mid, h - 0.4, len * 0.995, 0.1, 1.0, strip, M.Neon)
     if y0 == 0 then
-        put("WallBase", mid, 0.17, len, 0.34, 1.04, BASE, M.DiamondPlate)
+        put("WallBase", mid, 0.17, len - 0.03, 0.34, 1.04, BASE, M.DiamondPlate)
         put("WallBaseGlow", mid, 0.37, len * 0.995, 0.04, 1.02, strip, M.Neon, { tr = 0.35 })
     end
     for y = 2.3, h - 1, 2.3 do
-        if y > y0 + 0.3 then put("WallGroove", mid, y, len, 0.07, 0.94, WALL_DARK, M.Metal) end
+        if y > y0 + 0.3 then put("WallGroove", mid, y, len - 0.03, 0.07, 0.94, WALL_DARK, M.Metal) end
     end
     local n = math.max(1, math.floor(len / 3.2 + 0.5))
     for i = 0, n do
@@ -677,7 +677,8 @@ local function padBooth(x, z, halfW, back, front, color)
 end
 local function duelsHall()
     local x0, x1, z0, z1, h = -20, 20, -34, -15, 10
-    floor("DuelsFloor", x0 - 0.5, z0 - 0.5, x1 + 0.5, -14, hex(0x1b1a2e), M.SmoothPlastic, 0)
+    local duelsFloor = floor("DuelsFloor", x0 - 0.5, z0 - 0.5, x1 + 0.5, -14, hex(0x1b1a2e), M.SmoothPlastic, 0)
+    duelsFloor.Position -= Vector3.new(0, 0.03, 0) -- 메인 홀 바닥과 겹치는 문턱이 번쩍이지 않게
     ceiling(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5, h, nil, true)
     solid("RoofLip", 0, 9.8, -14.05, 41, 0.9, 1.3, WALL, M.Metal)
     -- 북쪽: 가운데 간판 벽 + 양옆 통유리 (바깥 우주)
@@ -704,10 +705,10 @@ local function duelsHall()
         strip(0, h - 1.16, z, 30, 0.2, hex(0xd8e8ff))
     end
     -- 바닥 회로 무늬 + 활주로
-    for _, x in ipairs({ -0.75, 0.75 }) do neon("Runway", x, 0.012, -24, 0.16, 0.02, 17.6, CYAN, 0.1) end
-    for i = 0, 5 do neon("RunwayStep", 0, 0.012, -17.2 - i * 2.6, 1.2, 0.02, 0.1, CYAN, 0.35) end
+    for _, x in ipairs({ -0.75, 0.75 }) do neon("Runway", x, 0.017, -24, 0.16, 0.02, 17.6, CYAN, 0.1) end
+    for i = 0, 5 do neon("RunwayStep", 0, 0.022, -17.2 - i * 2.6, 1.2, 0.02, 0.1, CYAN, 0.35) end
     for _, x in ipairs({ -2.6, 2.6, -10, 10, -17.6, 17.6 }) do neon("CircuitLine", x, 0.011, -24.4, 0.06, 0.02, 18, VIOLET, 0.3) end
-    for _, z in ipairs({ -16.6, -21.4, -23.6, -26.2, -31.6 }) do neon("CircuitLine", 0, 0.011, z, 38, 0.02, 0.06, z == -23.6 and CYAN or VIOLET, 0.35) end
+    for _, z in ipairs({ -16.6, -21.4, -23.6, -26.2, -31.6 }) do neon("CircuitLine", 0, 0.005, z, 38, 0.02, 0.06, z == -23.6 and CYAN or VIOLET, 0.35) end
     -- 간판
     neonSign("SignDuelsBig", "DUELS", VIOLET, frameAt(0, 7.6, z0 + 0.6), 10, { bright = 3, range = 40 })
     neonSign("SignMatchPads", "MATCH PADS", CYAN, frameAt(0, 7.3, z1 - 0.6, 180), 5.2)
@@ -751,7 +752,7 @@ local function duelsHall()
     for _, sx in ipairs({ -1, 1 }) do
         solid("GatePillar", sx * 2.5, 2.4, gz, 0.6, 4.8, 0.9, hex(0x2a3244), M.Metal)
         for _, y in ipairs({ 0.35, 2.4, 4.5 }) do box("GateBand", sx * 2.5, y, gz, 0.72, 0.18, 1.02, hex(0xb9924a), M.Metal, { reflect = 0.15 }) end
-        neon("GateNeon", sx * 2.17, 2.4, gz, 0.06, 4.4, 0.3, RED)
+        neon("GateNeon", sx * 2.155, 2.4, gz, 0.06, 4.4, 0.3, RED)
     end
     solid("GateTop", 0, 5.0, gz, 5.9, 0.5, 1.0, hex(0x2a3244), M.Metal)
     neon("GateNeonTop", 0, 4.72, gz, 4.3, 0.06, 0.3, RED)

@@ -44,6 +44,7 @@ local UIImages = require(Shared:WaitForChild("UIImages"))
 local StoryScreen = require(script.Parent:WaitForChild("StoryScreen"))
 local TutorialGuide = require(script.Parent:WaitForChild("TutorialGuide"))
 local UpgradeCards = require(script.Parent:WaitForChild("UpgradeCards"))
+local RewardViews = require(script.Parent:WaitForChild("RewardViews"))
 local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))
 local remotes = Remotes.client()
 
@@ -1471,105 +1472,15 @@ end
 
 -- 미션(출석 · 일일 · 주간) ────────────────────────────────────────────────────
 local function renderMissions()
+    local ui = { body = panelBody, label = makeLabel, button = makeButton }
     if missionsTab == "badges" then
-        -- 업적 배지 8종 (Badges.LIST) — 달성/미달성 + 진행도
-        local earned = (profile and profile.earnedBadges) or {}
-        local got = 0
-        for _, bd in ipairs(Badges.LIST) do if earned[bd.key] then got += 1 end end
-        makeLabel(panelBody, string.format("업적 배지 %d / %d 획득 — 조건을 달성하면 자동으로 지급됩니다 (Roblox 배지 ID 연결 시 계정 배지로도 지급)", got, Badges.COUNT), {
-            size = 15, color = GOLD, sz = UDim2.new(1, 0, 0, 26), order = -5,
-        })
-        for _, bd in ipairs(Badges.LIST) do
-            local have = earned[bd.key] == true
-            local okP, pText = pcall(function() return Badges.progressText(profile, bd.key) end)
-            if not okP then pText = "" end
-            local r = row(nil, 52)
-            addStroke(r, have and Color3.fromRGB(255, 207, 92) or Color3.fromRGB(70, 90, 110), 1.2, have and 0.25 or 0.6)
-            local icon = makeLabel(r, have and "🏆" or "🔒", { size = 24, sz = UDim2.fromOffset(40, 34), pos = UDim2.fromOffset(10, 9), xAlign = Enum.TextXAlignment.Center, zindex = 14 })
-            makeLabel(r, bd.name, { size = 16, font = Enum.Font.GothamBold, sz = UDim2.new(0.4, 0, 0, 22), pos = UDim2.fromOffset(56, 4), color = have and Color3.fromRGB(255, 224, 140) or Color3.fromRGB(210, 226, 240), zindex = 14 })
-            makeLabel(r, string.format("%s  ·  %s", bd.desc, tostring(pText or "")), { size = 13, color = have and GREEN or Color3.fromRGB(150, 185, 210), sz = UDim2.new(0.56, 0, 0, 20), pos = UDim2.fromOffset(56, 27), zindex = 14 })
-            makeLabel(r, have and "획득 완료 ✓" or "미획득", { size = 15, font = Enum.Font.GothamBold, color = have and GREEN or Color3.fromRGB(140, 152, 168), sz = UDim2.fromOffset(120, 30), pos = UDim2.new(1, -134, 0, 11), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-        end
-        panelFooter.Text = "배지 8종: 스토리 25 / 50 / 75 / 125 클리어 · 서바이벌 5웨이브 돌파 · Lv.15 베테랑 · 총 10종 수집 · 어드민 si9maz 만남(어드민 접속 중 한 번) · badgeId 는 출시 전 준비 중(0) — 달성 시 프로필에 저장됩니다"
-        return
-    end
-    if missionsTab == "attendance" then
-        local streak = profile and profile.attendance and profile.attendance.streak or 0
-        local day = profile and profile.attendanceDay
-        local waitSec = profile and profile.attendanceWait or 0
-        local r = row(nil, 120)
-        for i = 1, 7 do
-            local reward = Missions.ATT_REWARDS[i]
-            local got = (streak >= i) or (streak == 0 and day and day > i)
-            local box = Instance.new("Frame")
-            box.Name = "Day" .. i
-            local today = day == i
-            box.BackgroundColor3 = got and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(112, 80, 18) or Color3.fromRGB(18, 28, 42)
-            box.BackgroundTransparency = (got or today) and 0 or 0.35
-            box.BorderSizePixel = 0
-            box.Size = UDim2.new(1 / 7, -8, 0, 104)
-            box.Position = UDim2.new((i - 1) / 7, 4, 0, 8)
-            box.ZIndex = 14
-            box.Parent = r
-            corner(box, 12)
-            local edge = addStroke(box, got and GREEN or (today or reward.special) and GOLD or Color3.fromRGB(70, 96, 124), today and 2.4 or 1.4, got and 0.2 or today and 0 or 0.5)
-            ButtonStyle.rich(box, edge, 12)
-            if today then
-                TweenService:Create(edge, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play()
-            end
-            makeLabel(box, "DAY " .. i, { size = 16, font = Enum.Font.GothamBlack, sz = UDim2.new(1, 0, 0, 24), pos = UDim2.fromOffset(0, 6), xAlign = Enum.TextXAlignment.Center, zindex = 15, color = reward.special and GOLD or ACCENT })
-            makeLabel(box, string.format("₵ %d%s", reward.coin, (reward.xp or 0) > 0 and ("\n+" .. reward.xp .. " XP") or ""), { size = 14, sz = UDim2.new(1, 0, 0, 44), pos = UDim2.fromOffset(0, 32), xAlign = Enum.TextXAlignment.Center, zindex = 15, wrap = true })
-            makeLabel(box, got and "✓ 완료" or (day == i and "받을 수 있음" or "잠금"), { size = 12, sz = UDim2.new(1, 0, 0, 18), pos = UDim2.fromOffset(0, 80), xAlign = Enum.TextXAlignment.Center, zindex = 15, color = got and GREEN or (day == i and GOLD or Color3.fromRGB(140, 150, 165)) })
-        end
-        local info = makeLabel(panelBody, day and string.format("지금 수령 가능: %d일차 — 보상 ₵ %d%s", day, Missions.ATT_REWARDS[day].coin, (Missions.ATT_REWARDS[day].xp or 0) > 0 and (" · " .. Missions.ATT_REWARDS[day].xp .. " XP") or "")
-            or string.format("다음 출석까지 %s 남았습니다 (마지막 수령 +24시간 · 48시간 넘기면 Day 1 로 초기화)", fmtTime(waitSec)), {
-            size = 17, color = GOLD, sz = UDim2.new(1, 0, 0, 30), order = 0,
-        })
-        local btn = makeButton(panelBody, day and ("출석 수령 (DAY " .. day .. ")") or "아직 수령할 수 없습니다", { sz = UDim2.fromOffset(260, 44), color = day and Color3.fromRGB(120, 84, 16) or Color3.fromRGB(40, 44, 54), size = 17 })
-        btn.Activated:Connect(function()
-            if day then remotes[Remotes.ClaimAttendance]:FireServer() end
-        end)
+        panelFooter.Text = RewardViews.badges(ui, profile)
+    elseif missionsTab == "attendance" then
+        panelFooter.Text = RewardViews.attendance(ui, profile, fmtTime, function() remotes[Remotes.ClaimAttendance]:FireServer() end)
     else
-        local isDaily = missionsTab == "daily"
-        local ids = profile and profile.quests and (isDaily and profile.quests.daily or profile.quests.weekly) or {}
-        local progress = profile and profile.quests and profile.quests.progress or {}
-        local claimed = profile and profile.quests and profile.quests.claimed or {}
-        local key = isDaily and profile and profile.quests.day or profile and profile.quests.week
-        makeLabel(panelBody, string.format("%s 미션 (풀 %d종 중 %d개 선택) · 기준 %s — %s", isDaily and "일일" or "주간", isDaily and #Missions.POOL.d or #Missions.POOL.w, isDaily and Missions.DAILY_COUNT or Missions.WEEKLY_COUNT, tostring(key or ""), isDaily and "매일 0시(KST) 갱신" or "매주 월요일 0시(KST) 갱신"), {
-            size = 14, color = Color3.fromRGB(170, 205, 230), sz = UDim2.new(1, 0, 0, 26), order = -5,
-        })
-        if #ids == 0 then
-            makeLabel(panelBody, "미션을 불러오는 중입니다… (서버가 날짜·주차를 확인해 뽑습니다)", { size = 16, sz = UDim2.new(1, 0, 0, 30) })
-        end
-        for _, id in ipairs(ids) do
-            local def = Missions.get(id)
-            if def then
-                local p = math.min(def.target, progress[id] or 0)
-                local done = p >= def.target
-                local got = claimed[id] == true
-                local r = row(nil, 46)
-                makeLabel(r, def.ko, { size = 16, sz = UDim2.new(0.5, 0, 0, 22), pos = UDim2.fromOffset(12, 2), zindex = 14 })
-                makeLabel(r, string.format("%s  ·  %d / %d%s", def.en, p, def.target, done and "  ✓" or ""), { size = 13, color = done and GREEN or Color3.fromRGB(165, 200, 225), sz = UDim2.new(0.5, 0, 0, 18), pos = UDim2.fromOffset(12, 24), zindex = 14 })
-                makeLabel(r, string.format("₵ %d · +%d XP", def.coin, def.xp), { size = 15, color = GOLD, sz = UDim2.fromOffset(150, 30), pos = UDim2.new(1, -280, 0, 8), xAlign = Enum.TextXAlignment.Right, zindex = 14 })
-                local btn
-                if got then
-                    btn = makeButton(r, "수령 완료", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = Color3.fromRGB(28, 60, 44), zindex = 14 })
-                elseif done then
-                    btn = makeButton(r, "수령", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = Color3.fromRGB(120, 84, 16), zindex = 14 })
-                else
-                    btn = makeButton(r, "진행 중", { sz = UDim2.fromOffset(118, 32), pos = UDim2.new(1, -128, 0, 7), color = Color3.fromRGB(34, 44, 58), zindex = 14 })
-                end
-                btn.Activated:Connect(function()
-                    if done and not got then
-                        remotes[Remotes.ClaimQuest]:FireServer(id)
-                    end
-                end)
-            end
-        end
-        panelFooter.Text = "미션 진행도는 실제 플레이와 연결됩니다 (처치·보스·웨이브·사격장·배틀·생존·대전·코인·XP·업그레이드·의상·무기·맵 등) · 슬라이드 킬 · 공중(점프) 킬도 실제 슬라이드/점프 상태와 연동됩니다"
+        panelFooter.Text = RewardViews.quests(ui, profile, missionsTab == "daily", function(id) remotes[Remotes.ClaimQuest]:FireServer(id) end)
     end
 end
-
 -- 스토리 4부작 125스테이지 ────────────────────────────────────────────────────
 StoryScreen.setup({
     profile = function() return profile end,
