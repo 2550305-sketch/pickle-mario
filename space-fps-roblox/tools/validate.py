@@ -2858,7 +2858,10 @@ def check_t28():
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
     data = read(os.path.join(ROOT, "src/server/DataService.server.luau"))
     econ = read(os.path.join(ROOT, "src/server/EconomyService.server.luau"))
+    rig_path = os.path.join(ROOT, "src/client/ReloadRig.luau")
+    rig = read(rig_path) if os.path.isfile(rig_path) else ""
     wdf, chf, svf, fpsf, lff, sfxf, tgf, wmf = _flat(wd), _flat(ch), _flat(sv), _flat(fps), _flat(lf), _flat(sfx), _flat(tg), _flat(wm)
+    rigf = _flat(rig)
 
     wl_list = weapons[weapons.index("local LIST = {"):weapons.index("\n}\n", weapons.index("local LIST = {"))]
     w_ids = re.findall(r'id = "([a-z]+)"', wl_list)
@@ -2897,14 +2900,14 @@ def check_t28():
         ('local p = Instance.new(part.shape == "wedge" and "WedgePart" or "Part")', "wedge 형상 → WedgePart"),
         ('p.Transparency = (opts.preview and part.special == "fx") and 1 or part.tr or 0 -- 미리보기에서는 총구 불꽃을 켜지 않는다', "미리보기에서는 총구 불꽃(fx) 투명 · 부품 tr 반영"),
         ('base = localCF, baseSize = baseSize, baseTr = part.tr or 0', "entries 에 baseTr 기록 (뷰모델 매 프레임 tr)"),
-        ('{ n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90, special = "mag" }', "에너지 총 탱크 가로(ryDeg 90)로 바로잡음"),
+        ('{ n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90 }', "에너지 총 탱크 가로(ryDeg 90)로 바로잡음 (ce97138: 재장전 탄창은 계열별 Cell 로 분리)"),
         ('{ n = "Limbs", size = { 1.0, 0.12, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" }', "석궁 활(Limbs) 가로 방향 바로잡음"),
-        ('{ n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" }', "석궁 시위(String) 가로 방향"),
+        ('{ n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark", special = "charge" }', "석궁 시위(String) 가로 방향 (ce97138: 재장전 시 당기는 charge 파츠)"),
         ('{ n = "LimbL", size = { 0.55, 0.07, 0.12 }, pos = { -0.62, 0, -1.12 }, role = "accent", ryDeg = 38 }', "석궁 활대 LimbL (ryDeg 38)"),
         ('{ n = "Canister", shape = "cyl", size = { 0.5, 0.16 }, pos = { 0.2, -0.1, 0.7 }, role = "glowDim", ryDeg = 90 }', "플라즈마 Canister 가로"),
         ('{ n = "CryoTankL", shape = "cyl", size = { 0.8, 0.2 }, pos = { -0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 }', "냉기총 CryoTankL 가로"),
-        ('{ n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.26, 0.45 }, role = "glowDim", ryDeg = 90 }', "화염방사기 FuelTank 가로"),
-        ('{ n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90 }', "리코셰 디스크 Disc1 rzDeg 90"),
+        ('{ n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.34, -0.2 }, role = "glowDim", ryDeg = 90, special = "mag" }', "화염방사기 FuelTank 가로 (ce97138: 탄창 파츠로 이동)"),
+        ('{ n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90, special = "mag" }', "리코셰 디스크 Disc1 rzDeg 90 (ce97138: 탄창 파츠)"),
         ('{ n = "Barrels", shape = "cyl", size = { 1.7, 0.2 }, pos = { 0, 0, -1.75 }, role = "dark", ryDeg = 90, special = "spin" }', "미니건 Barrels 가는 축 (회전 총열 6개는 WeaponDetail)"),
     ]:
         check(lit in wmf, "T28(무기)", label)
@@ -3085,11 +3088,19 @@ def check_t28():
         ("* CFrame.Angles(breath * 0.6, 0, math.sin(vm.bobT) * 0.018 * moving * calm)", "보행 갸웃거림 (bob 위상 기울기)"),
         ("vm.spinV = (vm.spinV or 0) + ((nowT - vm.lastShotAt < 0.2 and 26 or 0) - (vm.spinV or 0)) * math.min(1, dt * (nowT - vm.lastShotAt < 0.2 and 7 or 1.6))", "미니건 총열 회전 가속·감속 (연사 중 26rad/s)"),
         ("vm.spinA = ((vm.spinA or 0) + vm.spinV * dt) % (2 * math.pi)", "총열 회전각 누적"),
-        ("extra = CFrame.new(0, 0, (r.boltZ or 0) + math.min(0.26, kick * 0.42)) -- 쏠 때마다 노리쇠가 뒤로 밀린다", "사격 노리쇠 왕복 (kick × 0.42 · 최대 0.26)"),
-        ("elseif sp == \"spin\" then rig = gunCF * CFrame.Angles(0, 0, vm.spinA + (r.spinRad or 0))", "spin 파츠는 rig 회전으로 (spinA + 재장전 spinRad)"),
-        ("local tr = e.baseTr or 0", "파츠별 baseTr(유리 tr · fx) 반영"),
-        ("local rig = gunCF", "파츠별 기준 CFrame (기본 gunCF · spin 은 회전 rig)"),
-        ("e.part.CFrame = rig * e.base * extra", "최종 파츠 CFrame = rig × base × extra"),
+    ]:
+        check(lit in fpsf, "T28(모션)", label)
+    # ce97138: 파츠 배치를 ReloadRig.place 로 옮김 — 같은 동작을 새 위치에서 확인
+    for lit, label in [
+        ("(P.charge or 0) * MAG + (sp == \"bolt\" and math.min(0.26, kick * 0.42) or 0)", "사격 노리쇠 왕복 (kick × 0.42 · 최대 0.26) — ReloadRig.place"),
+        ("elseif sp == \"spin\" then base = CFrame.Angles(0, 0, vm.spinA + (P.spin or 0)) * base", "spin 파츠 회전 (spinA + 재장전 P.spin) — ReloadRig.place"),
+        ("local base, tr, sp = e.base, e.baseTr or 0, e.special", "파츠별 baseTr(유리 tr · fx) 반영 — ReloadRig.place"),
+        ("return gun * P.mdl * base, tr", "파츠별 기준 CFrame — gun × P.mdl × base (ReloadRig.place)"),
+    ]:
+        check(lit in rigf, "T28(모션)", label)
+    for lit, label in [
+        ("local cf, tr = ReloadRig.place(vm, e, r, gunCF, kick)", "최종 파츠 자리 — ReloadRig.place 결과 cf (FPSController)"),
+        ("e.part.CFrame = cf", "e.part.CFrame = cf 대입 (옛 rig × base × extra 대체)"),
     ]:
         check(lit in fpsf, "T28(모션)", label)
 
@@ -4133,6 +4144,168 @@ def check_f4d387c():
     check("receiptIds" in monet and "ProcessReceipt" in monet, "f4d387c(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 19. ce97138 — 원본 무기별 재장전 모션(ReloadMotions) · 1인칭 양손(ReloadRig) · 트윈 탤론 쌍권총
+# ────────────────────────────────────────────────────────────────────────────
+def check_ce97138():
+    rm_path = os.path.join(ROOT, "src/client/ReloadMotions.luau")
+    rr_path = os.path.join(ROOT, "src/client/ReloadRig.luau")
+    check(os.path.isfile(rm_path), "ce97138(모션)", "새 모듈 존재: src/client/ReloadMotions.luau")
+    check(os.path.isfile(rr_path), "ce97138(모션)", "새 모듈 존재: src/client/ReloadRig.luau")
+    rm = read(rm_path) if os.path.isfile(rm_path) else ""
+    rr = read(rr_path) if os.path.isfile(rr_path) else ""
+    rmf, rrf = _flat(rm), _flat(rr)
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
+    fpsf = _flat(fps)
+    wm = read(os.path.join(ROOT, "src/shared/WeaponModels.luau"))
+    wmf = _flat(wm)
+    wd = read(os.path.join(ROOT, "src/shared/WeaponDetail.luau"))
+    wdf = _flat(wd)
+    sfx = read(os.path.join(ROOT, "src/client/SoundController.luau"))
+    sfxf = _flat(sfx)
+    weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
+    cs = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    csf = _flat(cs)
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    cfgf = _flat(cfg)
+
+    # ── 1. ReloadMotions — 원본 rbDef 26종 이식, 28종 전부 커버 ──
+    wl = weapons[weapons.index("local LIST = {"):weapons.index("\n}\n", weapons.index("local LIST = {"))]
+    w_ids = re.findall(r'id = "([a-z]+)"', wl)
+    def_ids = re.findall(r'^def\("([a-z]+)",', rm, re.M)
+    check(len(def_ids) == 26 and len(set(def_ids)) == 26, "ce97138(모션)", f"ReloadMotions 무기별 모션 26종 (실측 {len(def_ids)})")
+    miss_def = sorted(set(w_ids) - set(def_ids) - {"twin", "sovereign"})
+    check(len(w_ids) == 28 and miss_def == [], "ce97138(모션)", f"28종 전부 커버 — twin · sovereign 은 ReloadRig 전용 분기 · 누락 {miss_def}")
+    check("local run = RUN[id] or RUN.ar" in rmf, "ce97138(모션)", "모르는 id 는 ar 모션으로 폴백")
+    check("local function smoothstep(a, b, x) local t = math.clamp((x - a) / (b - a), 0, 1) return t * t * (3 - 2 * t) end" in rmf,
+          "ce97138(모션)", "kf 보간 = smoothstep (원본처럼 부드럽게)")
+    check("P.rig.rz = kf(k, { { 0, 0 }, { 0.12, -0.5 }, { 0.3, -0.64 }, { 0.6, -0.58 }, { 0.82, -0.14 }, { 1, 0 } })" in rmf,
+          "ce97138(모션)", "ar 기울임 키프레임 — 원본 rbDef 값 그대로")
+    check("P.rig.rz = kf(k, { { 0, 0 }, { 0.08, 0.64 }, { 0.24, 0.74 }, { 0.46, 0.68 }, { 0.7, 0.24 }, { 0.88, 0 }, { 1, 0 } })" in rmf,
+          "ce97138(모션)", "carbine 캔트(0.74rad) 키프레임 — 원본 그대로")
+    check("charge(P, { { 0.58, 0 }, { 0.61, 0.1 }, { 0.64, 0 }, { 0.67, 0.1 }, { 0.7, 0 }, { 0.73, 0.1 }, { 0.77, 0 }, { 1, 0 } })" in rmf,
+          "ce97138(모션)", "burst 노리쇠 3연 타격 키프레임")
+    check("P.magSpin, P.magAxis = (o.spin or 0) * math.pi * 2 * p, o.axis or \"z\"" in rmf, "ce97138(모션)", "mag() — k1~g1 사이 숨김 · spin 회전축")
+    check("def(\"sniper\", \"볼트 액션 열기 → 탄창 교체 → 볼트 닫기\"" in rmf and "bolt(P, { { 0.06, 0 }, { 0.14, 1.55 }" in rmf,
+          "ce97138(모션)", "sniper 볼트 열고 닫기(P.bolt 0~1.55) · 탄창은 0.28~0.7")
+    check("def(\"revolver\", \"손목 플립 → 실린더 스윙·회전 → 스냅\"" in rmf and "cylinder(P, { { 0, 0 }, { 0.1, 0 }, { 0.22, 1 }, { 0.58, 1 }, { 0.72, 0 }, { 1, 0 } }" in rmf,
+          "ce97138(모션)", "revolver 실린더 스윙 · 회전 (cylinder)")
+    check("local ReloadMotions = { FX = {}, NAME = {} }" in rmf and "ReloadMotions.FX[id]" in rmf, "ce97138(모션)", "ReloadMotions.FX 효과 표 공개")
+    check("steam = { { at = { 0.68, 0.84 }, anc = \"rear\", col = 0xbfe6ff, size = 0.22, rate = 0.05, life = 0.28, op = 0.22 } }" in rmf,
+          "ce97138(모션)", "ar 효과(김) 시각 · 색 원본과 일치")
+
+    # ── 2. ReloadRig — 1인칭 양손 · 부품 배치 · 효과 · 정리 ──
+    for lit, label in [
+        ("local RIG = 3", "RIG = 3 (총 전체 움직임 m→studs)"),
+        ("local MAG = 2.7", "MAG = 2.7 (탄창 · 노리쇠 이동 배율)"),
+        ("local REACH = 3.2", "REACH = 3.2 (왼손 이동 폭)"),
+        ("local HAND = 2", "HAND = 2 (손 크기)"),
+        ("local DUAL_X = 0.62", "DUAL_X = 0.62 (쌍권총 좌우 간격)"),
+        ("local STAGES = { { 0.2, \"reloadOut\" }, { 0.5, \"reloadIn\" }, { 0.62, \"magSeat\" }, { 0.76, \"boltRack\" } }", "소리 4단계 0.2 / 0.5 / 0.62 / 0.76"),
+        ("function ReloadRig.attach(vm, def)", "ReloadRig.attach 진입점"),
+        ("function ReloadRig.step(vm, def, k, dt, onStage)", "ReloadRig.step 진입점"),
+        ("local size = spec.dual and 1.62 or HAND", "쌍권총은 손을 1.62배로 (한 손에 권총 한 자루)"),
+        ("addHand(vm, \"R\", size) addHand(vm, \"L\", size)", "오른손 · 왼손 두 벌 생성"),
+        ("e.base = CFrame.new(e.group == \"R\" and -0.36 or 0.36, 0, 0) * e.base end", "쌍권총 파츠를 권총 한 자루 좌표로 되돌림"),
+        ("elseif mags[1] and def.id ~= \"revolver\" and def.id ~= \"crossbow\" then held = mags[1].part:Clone()", "왼손에 드는 새 탄창 — 탄창 파츠 복제 (revolver · crossbow 제외)"),
+        ("if def.id == \"rocket\" or def.id == \"harpoon\" then", "로켓 · 작살은 포탄 · 작살 파츠를 따로 만든다"),
+        ("local dip = kf(k, { { 0, 0 }, { 0.1, 0.08 }, { 0.28, 0.15 }, { 0.62, 0.14 }, { 0.84, 0.05 }, { 1, 0 } })", "twin dip 키프레임 (원본 twinReloadPose)"),
+        ("P.magVis = not (k > 0.26 and k < 0.5)", "twin 탄창 두 개 0.26~0.5 숨김"),
+        ("local rise = kf(k, { { 0, 0 }, { 0.03, 0.16 }, { 0.14, 1 }, { 0.70, 1 }, { 0.82, 0.99 }, { 0.92, 0.64 }, { 0.98, 0.06 }, { 1, 0 } })", "sovereign 공중 부양 rise 키프레임 (원본)"),
+        ("vm.handR = vm.handR:Lerp(SOV_R, P.hands)", "sovereign 양손이 총 아래를 받치도록 보간"),
+        ("for _, g in ipairs({ { \"R\", 1 }, { \"L\", -1 } }) do", "쌍권총 R/L 두 자루 — 좌우 대칭"),
+        ("local up = (vm.side == (sg == 1 and 1 or 2) and vm.flick or 0) * 0.2", "방금 쏜 쪽 권총만 튀어 오른다 (side 1=R · 2=L)"),
+        ("elseif sp == \"arm\" then -- 저격총 볼트: 손잡이를 들어 올리고 뒤로 당긴다 local open = (P.bolt or 0) / 1.55", "저격총 볼트 손잡이 열기 (arm)"),
+        ("if sp == \"mag\" then if not P.magVis then tr = 1 end if P.magCF then base = P.magCF * base end", "탄창 파츠 — magVis 로 숨김 · P.magCF 이동"),
+        ("if e.group then return gun * (e.group == \"R\" and vm.gunR or vm.gunL) * base, tr end", "쌍권총 파츠는 자기 권총(gunR · gunL) 기준"),
+        ("function ReloadRig.hide(vm)", "ReloadRig.hide — 숨을 때 효과 끔"),
+    ]:
+        check(lit in rrf, "ce97138(Rig)", label)
+    check(":Connect(" not in rr and "Heartbeat" not in rr and "RenderStepped" not in rr and "BindToRenderStep" not in rr,
+          "ce97138(Rig)", "ReloadRig 안 연결 · 렌더 루프 없음 (FPSController 가 부르는 순수 함수)")
+    step_body = rr[rr.index("function ReloadRig.step(vm, def, k, dt, onStage)"):rr.index("function ReloadRig.place(vm, e, P, gun, kick)")]
+    place_body = rr[rr.index("function ReloadRig.place(vm, e, P, gun, kick)"):rr.index("function ReloadRig.fx(vm, P, gun)")]
+    fx_body = rr[rr.index("function ReloadRig.fx(vm, P, gun)"):rr.index("function ReloadRig.hide(vm)")]
+    check("Instance.new" not in step_body and "Instance.new" not in place_body and "Instance.new" not in fx_body,
+          "ce97138(Rig)", "매 프레임 부르는 step · place · fx 안 Instance.new 0 (생성은 attach · buildFx 한 번뿐)")
+    check(rr.index("function ReloadRig.attach(vm, def)") > rr.rindex("Instance.new") and rr.count("Instance.new") == 7,
+          "ce97138(Rig)", "Instance.new 7곳 모두 attach 앞쪽 도우미(newPart · emitter · buildFx)뿐 — step · place · fx 에 없음")
+    check("local e = Instance.new(\"ParticleEmitter\") e.Enabled = false" in rrf, "ce97138(Rig)", "파티클 방출기는 꺼진 채 생성 (평소 비용 0)")
+
+    # ── 3. FPSController 연결 — 서버 재장전 시각 동기화 · 조준 해제 · 서버 권위 유지 ──
+    for lit, label in [
+        ("local ReloadRig = require(script.Parent:WaitForChild(\"ReloadRig\")) -- 양손 · 총별 재장전 모션", "FPSController 가 ReloadRig 를 require"),
+        ("VM.side = def.id == \"twin\" and 1 or nil", "교체 때 쌍권총이면 side=1 (오른손 먼저)"),
+        ("ReloadRig.attach(VM, def)", "교체할 때만 attach (손 · 탄창 · 효과 생성)"),
+        ("local reloading = player:GetAttribute(ATTRS.Reloading) == true", "재장전 중 판정 = 서버 ATTRS.Reloading"),
+        ("local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow and not reloading -- 재장전하는 동안은 조준을 푼다", "재장전 중에는 조준을 푼다"),
+        ("local reloadK = nil if reloading and def then local startT = player:GetAttribute(ATTRS.ReloadStart) or 0 local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0 reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1) end", "진행도 k = 서버 ReloadStart · ReloadEnd 시각 기준 (무기별 재장전 시간 자동 동기화)"),
+        ("local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)", "ReloadRig.step — 진행도 k · dt · 소리 단계"),
+        ("local rigBase = (vm.weaponId == \"twin\" and vm.dualOffset or vm.baseOffset):Lerp(vm.adsOffset, vm.adsT)", "쌍권총은 화면 가운데 기준 dualOffset"),
+        ("ReloadRig.hide(vm)", "사망 · 3인칭 · 안전 구역에서 효과 끔"),
+        ("if def.id == \"twin\" then VM.side, VM.flick = VM.side == 1 and 2 or 1, 1 end -- 쌍권총은 오른손 · 왼손이 번갈아 쏜다", "쌍권총 한 발마다 쏘는 손 번갈아"),
+        ("if flashOn and (e.group == nil or (e.group == \"R\") == (vm.side == 1)) then", "총구 불꽃은 방금 쏜 쪽 권총만"),
+        ("local mz = (VM.muzzles and #VM.muzzles > 0) and (VM.muzzles[VM.side] or VM.muzzles[#VM.muzzles]).part or nil", "총구 화염 · 탄피도 그 손의 총구에서"),
+        ("local mz = VM.muzzles[VM.side] or VM.muzzles[#VM.muzzles]", "예광탄 시작점도 그 손의 총구"),
+    ]:
+        check(lit in fpsf, "ce97138(연결)", label)
+    check("computeReloadAnim" not in fps and "VM.motion" not in fps and "EMPTY_ANIM" not in fps,
+          "ce97138(연결)", "옛 computeReloadAnim · VM.motion · EMPTY_ANIM 삭제 확인")
+    check("if VM.folder then VM.folder:Destroy() end" in fpsf, "ce97138(연결)", "무기 교체 시 옛 뷰모델 폴더 Destroy — 손 · 효과 부품까지 정리 (누수 없음)")
+
+    # ── 4. 소리 · 무기 모델 부품 (탄창 없는 총에 탄창 추가) ──
+    check("magSeat = { id = 9119717529, vol = 0.5, pitch = 1.05, len = 0.2 }" in sfxf and "boltRack = { id = 9112913483, vol = 0.55, pitch = 1.45, len = 0.45 }" in sfxf,
+          "ce97138(소리)", "SoundController — magSeat · boltRack 정의 (id > 0)")
+    for lit, label in [
+        ('{ n = "Cell", size = { 0.2, 0.5, 0.3 }, pos = { 0, -0.42, -0.12 }, role = "glow", special = "mag", rxDeg = -7 }', "plasma Cell 탄창"),
+        ('{ n = "CryoCell", shape = "cyl", size = { 1.1, 0.34 }, pos = { 0, -0.36, -0.3 }, role = "accent", ryDeg = 90, special = "mag" }', "cryo CryoCell 탄창"),
+        ('{ n = "AcidCell", shape = "cyl", size = { 1.0, 0.38 }, pos = { 0, -0.38, -0.3 }, role = "glowDim", ryDeg = 90, special = "mag" }', "acid AcidCell 탄창"),
+        ('{ n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.34, -0.2 }, role = "glowDim", ryDeg = 90, special = "mag" }', "flame FuelTank 탄창"),
+        ('{ n = "FlakDrum", shape = "cyl", size = { 0.3, 0.44 }, pos = { 0, -0.3, -0.35 }, role = "glowDim", ryDeg = 90, special = "mag" }', "flak FlakDrum 탄창"),
+        ('{ n = "GrenadeDrum", shape = "cyl", size = { 0.5, 0.46 }, pos = { 0, -0.34, -0.1 }, role = "glowDim", ryDeg = 90, special = "mag" }', "grenade GrenadeDrum 탄창"),
+        ('{ n = "VoidCell", size = { 0.26, 0.46, 0.36 }, pos = { 0, -0.42, -0.15 }, role = "glowDim", special = "mag" }', "voidc VoidCell 탄창"),
+        ('{ n = "GasCell", size = { 0.18, 0.4, 0.3 }, pos = { 0, -0.4, -0.1 }, role = "glowDim", special = "mag" }', "harpoon GasCell 탄창"),
+        ('{ n = "SwarmMag", size = { 0.3, 0.5, 0.42 }, pos = { 0, -0.44, -0.15 }, role = "glowDim", special = "mag" }', "swarm SwarmMag 탄창"),
+        ('{ n = "SideMag", size = { 0.26, 0.46, 0.44 }, pos = { 0.32, -0.1, 0 }, role = "glowDim", special = "mag" }', "seeker SideMag 탄창"),
+        ('{ n = "EmberCell", size = { 0.28, 0.5, 0.4 }, pos = { 0, -0.44, -0.15 }, role = "glow", special = "mag" }', "singularity EmberCell 탄창"),
+        ('{ n = "VoidOrb", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.42 }, role = "glow", special = "core" }', "voidc VoidOrb 코어"),
+        ('{ n = "BlackCore", shape = "ball", size = { 0.5 }, pos = { 0, 0.03, -2.44 }, role = "glowDim", special = "core" }', "singularity BlackCore 코어"),
+        ('{ n = "OmegaCore", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.36 }, role = "glow", special = "core" }', "sovereign OmegaCore 코어"),
+        ('{ n = "HaloRing", shape = "cyl", size = { 0.07, 0.9 }, pos = { 0, 0.03, -2.0 }, role = "accent", ryDeg = 90, special = "ring" }', "sovereign HaloRing"),
+        ('{ n = "GoldRing", shape = "cyl", size = { 0.06, 0.2 }, pos = { 0, 0.06, -1.0 }, role = "glow", ryDeg = 90, special = "ring" }', "disc GoldRing"),
+        ('{ n = "Bolt", size = { 0.36, 0.1, 0.16 }, pos = { 0.2, 0.13, 0.2 }, role = "dark", special = "arm" }', "저격총 Bolt → arm"),
+        ('{ n = "Pump", size = { 0.22, 0.22, 0.62 }, pos = { 0, -0.14, -1.25 }, role = "glowDim", special = "bolt" }', "샷건 Pump → bolt (랙킹)"),
+    ]:
+        check(lit in wmf, "ce97138(부품)", label)
+    check('box("Selector", { 0.03, 0.035, 0.11 }, { -bx / 2 - 0.035, -0.06, bz * 0.2 }, "accent", { special = "sel", rxDeg = 24 })' in wdf,
+          "ce97138(부품)", "WeaponDetail — 긴 총에 Selector(sel) 조정간 추가")
+    check('if arch == "energy" or arch == "minigun" then box("Charger", { 0.2, 0.09, 0.16 }, { bx / 2 + 0.05, 0.12, 0.35 }, "steel", { special = "bolt" }) end' in wdf,
+          "ce97138(부품)", "WeaponDetail — energy · minigun 에 Charger(bolt) 장전 손잡이 추가")
+
+    # ── 5. 서버 권위 — 재장전 · 연사 · 탄약 · 트윈 탤론 정의 ──
+    for lit, label in [
+        ('player:SetAttribute(ATTRS.ReloadEnd, nowSync + def.reload)', "서버가 재장전 끝 시각을 정한다 (무기별 def.reload)"),
+        ('if st.weaponId ~= weaponAtStart or not st.reloading then return end -- 재장전 중에 무기를 바꿨으면 취소', "재장전 중 무기 교체 시 취소 — 완료 보상 없음"),
+        ('if st.reloading then evFireResult:FireClient(player, { ok = false, action = "fire", reason = "reloading" }) return end', "재장전 중 발사 요청 거절 (조기 사격 불가)"),
+        ('if st.ammo >= def.mag then return false, "full" end', "가득 찬 탄창 재장전 거절"),
+        ('local interval = Weapons.fireInterval(def) if now + interval * (1 - COMBAT.FIRE_RATE_TOLERANCE) >= st.nextShotAt then st.nextShotAt = now + interval okShot = true end', "연사 간격 서버 검증 (fireInterval × 허용 오차)"),
+        ('st.ammo -= 1 player:SetAttribute(ATTRS.Ammo, st.ammo)', "한 발마다 서버가 탄약 1 감소"),
+        ('local pellets = def.pellets or 1 for _ = 1, pellets do', "산탄 · 쌍권총 pellets 만큼 서버가 판정"),
+        ('if st.ammo <= 0 then beginReload(player, st) -- 마지막 탄을 쏘면 자동 재장전 (index.html:27694) end', "마지막 탄 뒤 자동 재장전도 서버"),
+    ]:
+        check(lit in csf, "ce97138(서버)", label)
+    check('id = "twin", name = "트윈 탤론", enName = "Twin Talon", tag = "쌍권총", price = 2700, dmg = 21, rpm = 430, pellets = 2, spread = 0.017, mag = 24, reload = 1.55,' in _flat(weapons),
+          "ce97138(서버)", "Twin Talon 정의 — dmg 21 · rpm 430 · pellets 2 · mag 24 · reload 1.55 (서버 판정 그대로)")
+
+    # ── 6. 기본 보안 불변식 (ce97138 은 클라 · 모델 · 소리만 바꿈) ──
+    check("[406246487] = true" in cfgf, "ce97138(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "ce97138(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "ce97138(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "ce97138(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -4167,6 +4340,7 @@ def main():
     check_ba1ae6b()
     check_ca6234b()
     check_f4d387c()
+    check_ce97138()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
