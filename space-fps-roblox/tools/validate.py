@@ -36,6 +36,7 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  21. 64eecdd — T8 원본 의상 지오메트리(OutfitGeo 45벌 410파츠 원본 OUTFITS 1:1 · OutfitBuilder 조립 · R6 표) · 세트 장착(Outfits.setPieces · Economy.equipSet 서버 권위·원자적)
  22. fea7f62 — T4 ProcessReceipt 저장 확인 뒤 PurchaseGranted(unsaved·receiptIds 멱등성 · 시나리오 추적) · T1 SoundConfig 분리(id > 0 · usable) · 배지 백필(syncEarned · pcall)
  23. 1993435 — T5 PerfGuard(6초 평균 40/28 fps · 히스테리시스 · 장식만: 조명 그림자·해 그림자·햇살 번짐·대기실 먼지 입자)
+ 24. 3f8d4c2 — T30 대각선 맵 사진 7장 교체(UIImages.MAPS 양수 rbxassetid · 맵 키 1:1 · 옛 탑다운 ID 제거 · 2단계 UI 참조 무손상)
 """
 import json
 import math
@@ -5102,6 +5103,96 @@ def check_1993435():
           "1993435(문서)", "T5 상태 — 검수 통과 · 실기기(저사양 · 터치) 확인 대기")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 24. 3f8d4c2 — T30 마무리: 대각선(쿼터뷰) 맵 사진 7장 교체 (UIImages.MAPS) · TASKS 상태
+# ────────────────────────────────────────────────────────────────────────────
+def check_3f8d4c2():
+    uiimg_p = os.path.join(ROOT, "src/shared/UIImages.luau")
+    if not check(os.path.isfile(uiimg_p), "3f8d4c2(UIImages)", "src/shared/UIImages.luau 존재"):
+        return
+    img = read(uiimg_p)
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    story = read(os.path.join(ROOT, "src/client/StoryScreen.luau"))
+    modes = read(os.path.join(ROOT, "src/shared/Modes.luau"))
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+
+    def block(name):
+        m = re.search(r"UIImages\." + name + r"\s*=\s*\{(.*?)\}", img, re.S)
+        return re.findall(r'(\w+)\s*=\s*"([^"]*)"', m.group(1)) if m else []
+
+    mode_items = block("MODES")
+    map_items = block("MAPS")
+    mode_ids = [k for k, _ in mode_items]
+    map_ids = [k for k, _ in map_items]
+    map_dict = dict(map_items)
+
+    # ── 1. 키 구성 — MODES 8키 · MAPS 7키 = Modes.MAPS 와 1:1 (누락·중복 없음) ──
+    check(set(mode_ids) == {"battle", "survival_multi", "survival_solo", "story", "bot_duel", "range", "public_lot", "private_lot"} and len(mode_items) == 8,
+          "3f8d4c2(UIImages)", f"MODES 8키 그대로 = {sorted(mode_ids)} (중복 0)")
+    check(set(map_ids) == {"neon", "yard", "core", "castle", "desert", "snow", "rooftop"} and len(map_items) == 7,
+          "3f8d4c2(UIImages)", f"MAPS 7키 — 누락·중복·extra 없음 = {sorted(map_ids)}")
+    mm_blk = modes[modes.index("Modes.MAPS = {"):modes.index("Modes.LOT = {")]
+    modes_map_ids = re.findall(r'\{ id = "([a-z]+)"', mm_blk)
+    check(len(modes_map_ids) == 7 and set(modes_map_ids) == set(map_ids),
+          "3f8d4c2(UIImages)", f"Modes.MAPS {len(modes_map_ids)}개 id 와 UIImages.MAPS 키 1:1 = {sorted(modes_map_ids)}")
+
+    # ── 2. 자산 ID 형식 — 모두 양수 rbxassetid:// · 맵 7장 서로 다름 · MODES 와 안 겹침 ──
+    bad_mode = [(k, v) for k, v in mode_items if not re.fullmatch(r"rbxassetid://[1-9]\d*", v)]
+    check(len(mode_items) == 8 and not bad_mode, "3f8d4c2(UIImages)",
+          f"MODES 자산 ID 8개 모두 양수 rbxassetid:// 숫자 (잘못된 값 {bad_mode})")
+    bad_map = [(k, v) for k, v in map_items if not re.fullmatch(r"rbxassetid://[1-9]\d*", v)]
+    check(len(map_items) == 7 and not bad_map, "3f8d4c2(UIImages)",
+          f"MAPS 자산 ID 7개 모두 양수 rbxassetid:// 숫자 (잘못된 값 {bad_map})")
+    nums = [v.split("//")[1] for v in map_dict.values()] if map_dict else []
+    check(len(map_dict) == 7 and len(set(nums)) == 7, "3f8d4c2(UIImages)",
+          f"맵 사진 ID 7개 전부 서로 다름 — 중복 0 (고유 {len(set(nums))}개)")
+    check(bool(map_items) and not (set(v for _, v in map_items) & set(v for _, v in mode_items)),
+          "3f8d4c2(UIImages)", "MAPS ID 가 MODES 그림 ID 와 겹치지 않음")
+
+    # ── 3. 3f8d4c2 교체 결과 — 새 대각선 사진 7개 · 옛 탑다운 사진 7개 제거 · 주석 갱신 ──
+    expect_new = {
+        "neon": "rbxassetid://95716034611290",
+        "yard": "rbxassetid://139202288054175",
+        "core": "rbxassetid://112147452781709",
+        "castle": "rbxassetid://120309507457357",
+        "desert": "rbxassetid://108032798232580",
+        "snow": "rbxassetid://91235077923419",
+        "rooftop": "rbxassetid://83495201312380",
+    }
+    check(map_dict == expect_new, "3f8d4c2(UIImages)",
+          "새 대각선 맵 사진 ID 7개 맵별 교체 — neon 95716034611290 · yard 139202288054175 · core 112147452781709 · castle 120309507457357 · desert 108032798232580 · snow 91235077923419 · rooftop 83495201312380")
+    old_ids = ["79416413803767", "106896613165066", "129401982789035", "73652865435509", "92830383404211", "101715052353840", "110078321229416"]
+    old_left = [o for o in old_ids if o in img]
+    check(not old_left, "3f8d4c2(UIImages)", f"옛 탑다운 사진 ID 7개 모두 제거 (남은 것 {old_left})")
+    check("비스듬히 위에서 찍은 Studio 사진 (1024×768)" in img and "MAPS: 각 맵을 위에서 찍은 Studio 사진" not in img,
+          "3f8d4c2(UIImages)", "주석 — '비스듬히 위에서 찍은 Studio 사진 (1024×768)' 로 갱신 · 옛 '위에서 찍은' 설명 제거")
+
+    # ── 4. 모드→맵 2단계 UI 참조 — 깨진 참조 없음 ──
+    check(ui.count("UIImages.MAPS") == 2 and 'refs.preview.Image = UIImages.MAPS[mp.id] or ""' in ui
+          and 'UIImages.MAPS[mp.id] or "", 44)' in ui,
+          "3f8d4c2(UI참조)", "UIImages.MAPS 사용 2곳뿐 — MapPreview 큰 사진(refreshOptionCard) · 맵 카드 7장(124×93 Crop)")
+    check("UIImages.MAPS[" in ui and "rbxassetid://" not in ui,
+          "3f8d4c2(UI참조)", "UIController 에 맵 사진 자산 ID 직접 박기 0 — 전부 UIImages.MAPS 경유")
+    game_cards = ui[ui.index("local GAME_CARDS = {"):ui.index("-- 카드 3D 씬:")]
+    card_ids = set(re.findall(r'\{ id = "([a-z_]+)"', game_cards))
+    check(card_ids == set(mode_ids) and 'art.Image = UIImages.MODES[def.id] or ""' in ui,
+          "3f8d4c2(UI참조)", f"GAME_CARDS {len(card_ids)}장 id = UIImages.MODES 8키 1:1 · 모드 그림은 UIImages.MODES[def.id]")
+    check("im.Image = UIImages.MODES.story" in story and "story" in mode_ids,
+          "3f8d4c2(UI참조)", "StoryScreen 의 UIImages.MODES.story 참조 유효")
+    check('picture("ImageLabel", "MapPreview"' in ui and 'picture("ImageButton", "Map_" .. mp.id' in ui and "Modes.MAPS" in ui,
+          "3f8d4c2(UI참조)", "2단계 맵 화면 — MapPreview · Map_<id> 7장을 Modes.MAPS 로 생성 (이름·키 그대로)")
+    check(ui.count('UIImages.MODES[') == 1 and ui.count("UIImages.MODES.") == 0,
+          "3f8d4c2(UI참조)", "UIController 의 모드 그림 참조는 UIImages.MODES[def.id] 1곳뿐")
+
+    # ── 5. TASKS.md — T30 상태 · Claude 마무리 행 · Pickle AI 리뷰 행 ──
+    check("### T30 [완료 · 검수 통과 — 게시 게임의 사진 표시 확인 남음] [UI·선택 화면] 모드 선택 → 맵 선택 2단계 분리 + 맵 사진 대각선(쿼터뷰) 재촬영" in tasks,
+          "3f8d4c2(문서)", "T30 상태 — 검수 통과 · 게시 게임의 사진 표시 확인 대기")
+    check("| 2026-12-29 | Claude | (이 커밋) | **T30 마무리**" in tasks and "비스듬히 위에서 찍은 맵 사진 7장(1024×768)" in tasks,
+          "3f8d4c2(문서)", "Claude T30 마무리 보고 행 — 대각선 사진 7장(1024×768) 업로드 · Studio 7/7 로드 기록")
+    check("| 2026-12-29 | Pickle AI | `3f8d4c2`" in tasks,
+          "3f8d4c2(문서)", "Pickle AI 리뷰 행 — 3f8d4c2 T30 검수 통과 기록")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -5141,6 +5232,7 @@ def main():
     check_64eecdd(html)
     check_fea7f62()
     check_1993435()
+    check_3f8d4c2()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
