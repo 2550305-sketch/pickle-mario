@@ -623,11 +623,47 @@ local function damagePlayer(attacker, victim, rawDmg, isHead, def)
     end
 end
 
+-- 폭발에서 바깥으로 미는 방향과 세기(0~1). 닿지 않으면 nil
+local function blastPush(def, point, pos)
+    local rel, reach = pos - point, GameConfig.BLAST.REACH * S
+    if rel.Magnitude >= reach then return nil end
+    local flat = Vector3.new(rel.X, 0, rel.Z)
+    return flat.Magnitude > 0.5 and flat.Unit or Vector3.zero, (1 - 0.45 * rel.Magnitude / reach) * math.clamp((def.splash or 0) / 14, 0.55, 1.1)
+end
+-- 플레이어를 띄운다. 자기 캐릭터는 클라이언트가 움직이므로 속도만 알려 준다 (client/BlastJump)
+local function launchPlayer(player, def, point, up, out)
+    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root or root.Anchored or root.Position.Y > GameConfig.BLAST.MAX_HEIGHT * S or isSafeZonePlayer(player) then return end
+    local ModesSvc = Kernel.get("Modes")
+    if ModesSvc and ModesSvc.inCine(player) then return end
+    local dir, k = blastPush(def, point, root.Position)
+    if dir then evVfx:FireClient(player, { kind = "launch", vel = dir * out * k + Vector3.new(0, up * k, 0) }) end
+end
+-- 인형은 밀렸다가 제자리로 돌아온다
+local function nudgeDummy(rec, dir, k)
+    if rec.nudging or not rec.alive then return end
+    rec.nudging = true
+    local base = {}
+    for _, p in ipairs(rec.parts) do base[p] = p.CFrame end
+    task.spawn(function()
+        local t = 0
+        while t < 0.55 do
+            t += RunService.Heartbeat:Wait()
+            local off = (dir * 4.5 + Vector3.new(0, 1.2, 0)) * k * math.sin(math.min(1, t / 0.55) ^ 0.6 * math.pi)
+            for p, cf in pairs(base) do p.CFrame = cf + off end
+        end
+        for p, cf in pairs(base) do p.CFrame = cf end
+        rec.nudging = nil
+    end)
+end
+
 local function applySplash(sender, def, _zone, point, hitKind)
     if isSafeZonePlayer(sender) then return end -- 안전 구역: 폭발 피해 금지
     local splashM = def.splash or 0
     if splashM <= 0 then return end
     local radius = splashM * S
+    local BLAST = GameConfig.BLAST
+    launchPlayer(sender, def, point, BLAST.SELF_UP, BLAST.SELF_OUT) -- 로켓 점프: 내 폭발은 아프지 않고 나를 띄운다
     local base = def.dmg * ((hitKind == "wall" and COMBAT.SPLASH_MULT_WALL) or COMBAT.SPLASH_MULT_HIT)
 
     -- 인형 (공용/개인 공터 회색 인형 · 연습장 더미): 반경 안이면 dmg×(1-d/r)+4, 헤드샷 배율 없음
@@ -638,6 +674,8 @@ local function applySplash(sender, def, _zone, point, hitKind)
             local dist = math.sqrt(dx * dx + dz * dz)
             if dist < radius then
                 damageDummy(sender, rec, base * (1 - dist / radius) + COMBAT.SPLASH_FLAT, false, def)
+                local dir, k = blastPush(def, point, rec.pos)
+                if dir then nudgeDummy(rec, dir, k) end
             end
         end
     end
@@ -650,6 +688,8 @@ local function applySplash(sender, def, _zone, point, hitKind)
             local dist = math.sqrt(dx * dx + dz * dz)
             if dist < radius then
                 ModesSvc.damageEntity(sender, ep.rec, base * (1 - dist / radius) + COMBAT.SPLASH_FLAT, false, def, ep.pos)
+                local dir, k = blastPush(def, point, ep.pos)
+                if dir then ModesSvc.knock(ep.rec, dir * BLAST.ENEMY_OUT * k) end
             end
         end
     end
@@ -663,7 +703,9 @@ local function applySplash(sender, def, _zone, point, hitKind)
                 local dz = root.Position.Z - point.Z
                 local dist = math.sqrt(dx * dx + dz * dz)
                 if dist < radius then
+                    local safe = (states[victim].invulnUntil or 0) > os.clock() -- 부활 직후 무적일 때는 밀리지도 않는다
                     damagePlayer(sender, victim, base * (1 - dist / radius) + COMBAT.SPLASH_FLAT, false, def)
+                    if not safe and currentZone(sender) == "PublicLot" then launchPlayer(victim, def, point, BLAST.HIT_UP, BLAST.HIT_OUT) end
                 end
             end
         end

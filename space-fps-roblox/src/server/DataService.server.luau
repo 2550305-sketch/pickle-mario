@@ -89,7 +89,7 @@ local function defaultProfile()
         quests = { day = "", week = "", daily = {}, weekly = {}, progress = {}, claimed = {} },
         story = { cleared = {}, last = "", secretWeapon = false },
         settings = {
-            sens = 1, bgm = 70, sfx = 85, shake = 1, lobbyFloat = true, sprintLock = false,
+            sens = 1, bgm = 70, sfx = 85, shake = 1, lobbyFloat = true, sprintLock = false, hideOutfit = false,
             shopSort = { weapon = "default", outfit = "default" },
         },
         stats = {
@@ -197,6 +197,7 @@ local function normalize(profile)
     settings.quality = nil
     settings.lobbyFloat = settings.lobbyFloat ~= false
     settings.sprintLock = settings.sprintLock == true
+    settings.hideOutfit = settings.hideOutfit == true
     settings.shopSort = type(settings.shopSort) == "table" and settings.shopSort or {}
     if type(settings.shopSort.weapon) ~= "string" then settings.shopSort.weapon = "default" end
     if type(settings.shopSort.outfit) ~= "string" then settings.shopSort.outfit = "default" end

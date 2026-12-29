@@ -556,6 +556,7 @@ function Economy.setSettings(player, payload)
     -- 그래픽 품질(해상도) 설정은 없다 (로블록스 기본 메뉴에서 조절)
     if type(payload.lobbyFloat) == "boolean" then s.lobbyFloat = payload.lobbyFloat end
     if type(payload.sprintLock) == "boolean" then s.sprintLock = payload.sprintLock end
+    if type(payload.hideOutfit) == "boolean" then s.hideOutfit = payload.hideOutfit end
     if type(payload.shopSortWeapon) == "string" then s.shopSort.weapon = payload.shopSortWeapon end
     if type(payload.shopSortOutfit) == "string" then s.shopSort.outfit = payload.shopSortOutfit end
     changed(player)

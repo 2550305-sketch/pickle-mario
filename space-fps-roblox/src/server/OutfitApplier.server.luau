@@ -183,6 +183,7 @@ function OutfitApplier.apply(player)
 
     local isAdmin = GameConfig.isAdmin(player)
     local function wearing(slot)
+        if profile.settings and profile.settings.hideOutfit then return nil end -- 설정 "갑옷 숨기기": 모습만 원래 아바타로, 체력 보너스는 그대로
         local def = Outfits.get((profile.equipped or {})[slot])
         return def and (not def.adminOnly or isAdmin) and def or nil
     end

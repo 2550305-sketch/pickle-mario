@@ -1295,6 +1295,17 @@ function ModeService.damageEntity(sender, rec, rawDmg, isHead, def, hitPos)
     return false
 end
 
+function ModeService.inCine(player) -- 등반 · 처형 같은 연출 중인가
+    local sess = sessions[player]
+    return sess ~= nil and sess.cine ~= nil
+end
+-- 폭발에 밀려난다 (속도 studs/s). 최종 보스는 버티고 다른 보스는 조금만 밀린다
+function ModeService.knock(rec, vel)
+    if rec.alive and not rec.destroyed and not rec.final and not rec.perch then
+        rec.push = vel * (rec.boss and GameConfig.BLAST.BOSS_MULT or 1)
+    end
+end
+
 -- 폭발(splash)용 엔티티 위치 목록
 function ModeService.entityPositions(sender)
     local out = {}
@@ -2108,6 +2119,20 @@ local function updateEntity(sess, rec, dt)
             end
         end
         return
+    end
+
+    if rec.push then -- 폭발에 밀리는 중: 벽과 맵 끝에서 멈춘다
+        local arena, r = sess.arena, rec.radius * rec.scale
+        local x, z = rec.pos.X + rec.push.X * dt, rec.pos.Z + rec.push.Z * dt
+        x = math.clamp(x, (arena.cx - arena.halfX + 2) * S, (arena.cx + arena.halfX - 2) * S)
+        z = math.clamp(z, (arena.cz - arena.halfZ + 2) * S, (arena.cz + arena.halfZ - 2) * S)
+        if arena.nav then
+            x, z = arena.nav:resolve(x / S - arena.nav.cx, z / S - arena.nav.cz, r, rec.pos.Y / S + 0.26)
+            x, z = (x + arena.nav.cx) * S, (z + arena.nav.cz) * S
+        end
+        rec.pos = Vector3.new(x, rec.pos.Y, z)
+        rec.push *= math.exp(-6 * dt)
+        if rec.push.Magnitude < 3 then rec.push = nil end
     end
 
     if rec.kind == "ally" then

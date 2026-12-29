@@ -126,9 +126,10 @@ function PanelViews.settings(ui, ctx)
         ui.button(f, "시작하기", { name = "TutorialAgain", sz = vec(150, 46), pos = UDim2.new(1, -168, 0.5, -23), size = 16, color = Color3.fromRGB(150, 100, 16), zindex = 15 }).Activated:Connect(ctx.openTutorial)
         return "바꾼 설정은 바로 저장됩니다"
     elseif tab == "sound" then
-        sliderCard(ui, ctx, 1, 134, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")
-        sliderCard(ui, ctx, 2, 134, "♬", CYAN, "효과음", "총소리 · 발소리 · 버튼 소리의 크기", "sfx", 0, 100, 5, "%d")
-        sliderCard(ui, ctx, 3, 134, "!", GOLD, "화면 흔들림", "반동과 폭발 때 화면이 흔들리는 정도 · 0 = 끄기", "shake", 0, 2, 0.1, "%.1f×")
+        sliderCard(ui, ctx, 1, 106, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")
+        sliderCard(ui, ctx, 2, 106, "♬", CYAN, "효과음", "총소리 · 발소리 · 버튼 소리의 크기", "sfx", 0, 100, 5, "%d")
+        sliderCard(ui, ctx, 3, 106, "!", GOLD, "화면 흔들림", "반동과 폭발 때 화면이 흔들리는 정도 · 0 = 끄기", "shake", 0, 2, 0.1, "%.1f×")
+        toggleCard(ui, ctx, 4, 78, "◆", "갑옷 숨기기", "내 원래 아바타로 보입니다 · 갑옷 체력은 그대로", "hideOutfit")
         return "그래픽 품질은 ESC 메뉴의 로블록스 설정에서 바꿀 수 있어요"
     elseif tab == "loadout" then
         local grid = make("Frame", { Name = "Loadouts", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 414), ZIndex = 13 }, ui.body)
