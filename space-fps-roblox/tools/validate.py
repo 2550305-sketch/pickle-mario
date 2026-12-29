@@ -37,6 +37,7 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  22. fea7f62 — T4 ProcessReceipt 저장 확인 뒤 PurchaseGranted(unsaved·receiptIds 멱등성 · 시나리오 추적) · T1 SoundConfig 분리(id > 0 · usable) · 배지 백필(syncEarned · pcall)
  23. 1993435 — T5 PerfGuard(6초 평균 40/28 fps · 히스테리시스 · 장식만: 조명 그림자·해 그림자·햇살 번짐·대기실 먼지 입자)
  24. 3f8d4c2 — T30 대각선 맵 사진 7장 교체(UIImages.MAPS 양수 rbxassetid · 맵 키 1:1 · 옛 탑다운 ID 제거 · 2단계 UI 참조 무손상)
+ 25. 1589697 — T35 버그 헌팅 수정 검수(재장전 소리 3인칭 ReloadRig.sound · 초안 유지 accepted · 도배 쿨타임 선점·롤백 · ChargeHandle rail/revolver/disc · PerfGuard hitches · 빈 영수증 키)
 """
 import json
 import math
@@ -1224,7 +1225,7 @@ def check_quality_upgrade():
         (r"폴백: 현재 서버 플레이어 기준 정렬", "API Services 꺼짐 → 현재 서버 플레이어 폴백"),
         (r"TextService:FilterStringAsync", "TextService:FilterStringAsync 필터"),
         (r"GetNonChatStringForBroadcastAsync", "필터 결과 브로드캐스트"),
-        (r"local function filterText", "pcall 가드 필터 함수"), (r"if not okF then return false, \"filter_failed\" end", "필터 실패 시 게시 거부"),
+        (r"local function filterText", "pcall 가드 필터 함수"), (r'if not okF then (lastPostAt|lastAnnounceAt)\[player\.UserId\] = before return false, "filter_failed" end', "필터 실패 시 게시 거부 (1589697 — 선점한 쿨타임 기록을 되돌린 뒤 거부)"),
         (r"MAX_POST_LEN = 120", "글자 수 제한 120자"), (r"MAX_ANNOUNCE_LEN = 240", "공지 글자 수 제한 240자"),
         (r"POST_COOLDOWN = 30", "도배 방지 쿨타임 30초"),
         (r"if not isAdminPlayer\(player\) then return false, \"admin_only\" end", "공지·패치노트 어드민 전용 작성"),
@@ -3077,7 +3078,7 @@ def check_t28():
     base_fov = int(m_fov.group(1)) if m_fov else 70
     mag = math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(18 / 2))
     check(round(mag, 1) == 4.4, "T28(스코프)", f"정밀 조준 배율 — 기본 FOV {base_fov}° → 18° = ×{mag:.1f} (dmr 26° = ×{math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(26 / 2)):.1f})")
-    check(fps.index("scope.update(") < fps.index("if not vm.folder then return end\n    -- 사망"), "T28(스코프)", "scope.update 는 onRender 앞쪽(뷰모델 early return 전)에서 매 프레임 무조건 호출 → 해제·사망·무기 교체·안전 구역 순간 k=0 으로 즉시 정리")
+    check(fps.index("scope.update(") < fps.index("if not vm.folder then return end\n    -- "), "T28(스코프)", "scope.update 는 onRender 앞쪽(뷰모델 early return 전)에서 매 프레임 무조건 호출 → 해제·사망·무기 교체·안전 구역 순간 k=0 으로 즉시 정리")
 
     # sens 연결
     for lit, label in [
@@ -3471,7 +3472,7 @@ def check_cedf48d():
 
     # ── ModeService (원본 맵 스폰·과녁·벽 가림·경사로 추격) ──
     for lit, label in [
-        ('if arena.spawns then', "원본 맵은 정해진 스폰 14자리 사용"),
+        ('if arena.spawns and #arena.spawns > 0 then', "원본 맵은 정해진 스폰 14자리 사용 (1589697 — 빈 spawns 는 기본 자리 계산으로 폴백)"),
         ('if d >= (minDistFromPlayer or 12) then pool[#pool + 1] = p end', "플레이어 12m+ 떨어진 자리 중 무작위"),
         ('return #pool > 0 and pool[math.random(#pool)] or far.p', "전부 가까우면 가장 먼 자리"),
         ('local count = arena.targets and #arena.targets or 10', "사격장 과녁 수 = 원본 9자리 (옛 맵은 10)"),
@@ -3693,7 +3694,7 @@ def check_ba1ae6b():
         ('local input = make("TextBox", { Name = kind == "post" and "PostInput" or "AnnounceInput", PlaceholderText = hint, Text = draft[kind], ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,', "TextBox PostInput/AnnounceInput — 여러 줄 · Text=draft"),
         ('local function show() local n = utf8.len(input.Text) or 0 if n > limit then input.Text = string.sub(input.Text, 1, utf8.offset(input.Text, limit + 1) - 1) return end draft[kind] = input.Text count.Text = n .. " / " .. limit count.TextColor3 = n >= limit and PINK or MUTED end', "글자 수 = utf8.len · 넘으면 글자 경계(utf8.offset)에서 자름 · n / limit 표시"),
         ('input:GetPropertyChangedSignal("Text"):Connect(show)', "입력할 때마다 글자 수 갱신"),
-        ('if string.match(input.Text, "^%s*$") then ctx.message("내용을 입력하세요") return end ctx.community({ action = kind, text = input.Text }) input.Text = ""', "빈 글 차단 → ctx.community({ action = kind, text }) → 입력 비움"),
+        ('if string.match(input.Text, "^%s*$") then ctx.message("내용을 입력하세요") return end sent[kind] = input.Text ctx.community({ action = kind, text = input.Text })', "빈 글 차단 → 보낸 글 sent[kind] 기록 → ctx.community({ action = kind, text }) (1589697 — 입력칸은 서버 accepted 때만 PanelViews.clearDraft 로 비움)"),
         ('composer(ui, ctx, news and "announce" or "post", news and 240 or 120, news and "공지 · 패치노트를 적어 주세요" or "의견 · 아이디어 · 버그를 알려 주세요", news and GOLD or CYAN)', "글자 한도 — 공지 240 · 게시글 120 (서버 MAX_ANNOUNCE_LEN·MAX_POST_LEN 과 일치)"),
         ('local write = not news or ctx.admin', "공지 작성 칸은 어드민만 (ctx.admin)"),
         ('(ctx.admin or mine) and function() ctx.community({ action = news and "delete_announce" or "delete_post", id = id }) end or nil', "삭제 버튼 — 본인 글 또는 어드민만 · delete_announce/delete_post"),
@@ -3755,7 +3756,7 @@ def check_ba1ae6b():
         ('txt = clip(txt, 26)', "게시판 벽면 보드 26자"),
         ('bad_text = "잘못된 입력입니다"', "REASON_TEXT 에 bad_text 안내"),
         ('if now - (lastPostAt[player.UserId] or -999) < POST_COOLDOWN then return false, "cooldown" end', "게시글 쿨타임 POST_COOLDOWN 유지"),
-        ('local okF, filtered = filterText(text, player.UserId) if not okF then return false, "filter_failed" end', "TextService 안전 필터 실패 시 거부 유지"),
+        ('local okF, filtered = filterText(text, player.UserId) if not okF then lastPostAt[player.UserId] = before return false, "filter_failed" end', "TextService 안전 필터 실패 시 거부 유지 (1589697 — 선점 기록 롤백 포함)"),
         ('if not isAdminPlayer(player) then return false, "admin_only" end -- 공지·패치노트는 어드민 si9maz 만 작성/수정', "공지 어드민 전용 유지"),
         ('if not (isAdminPlayer(player) or post.userId == player.UserId) then return false, "not_owner" end', "삭제 — 본인 또는 어드민만 유지"),
     ]:
@@ -4214,7 +4215,8 @@ def check_ce97138():
         ("local DUAL_X = 0.62", "DUAL_X = 0.62 (쌍권총 좌우 간격)"),
         ("local STAGES = { { 0.2, \"reloadOut\" }, { 0.5, \"reloadIn\" }, { 0.62, \"magSeat\" }, { 0.76, \"boltRack\" } }", "소리 4단계 0.2 / 0.5 / 0.62 / 0.76"),
         ("function ReloadRig.attach(vm, def)", "ReloadRig.attach 진입점"),
-        ("function ReloadRig.step(vm, def, k, dt, onStage)", "ReloadRig.step 진입점"),
+        ("function ReloadRig.step(vm, def, k, dt)", "ReloadRig.step 진입점 (1589697 — 소리 단계는 ReloadRig.sound 로 분리, step 은 자세만)"),
+        ("function ReloadRig.sound(vm, k, onStage)", "ReloadRig.sound 진입점 — 재장전 소리 단계 (3인칭에서도 부름)"),
         ("local size = spec.dual and 1.62 or HAND", "쌍권총은 손을 1.62배로 (한 손에 권총 한 자루)"),
         ("addHand(vm, \"R\", size) addHand(vm, \"L\", size)", "오른손 · 왼손 두 벌 생성"),
         ("e.base = CFrame.new(e.group == \"R\" and -0.36 or 0.36, 0, 0) * e.base end", "쌍권총 파츠를 권총 한 자루 좌표로 되돌림"),
@@ -4234,7 +4236,7 @@ def check_ce97138():
         check(lit in rrf, "ce97138(Rig)", label)
     check(":Connect(" not in rr and "Heartbeat" not in rr and "RenderStepped" not in rr and "BindToRenderStep" not in rr,
           "ce97138(Rig)", "ReloadRig 안 연결 · 렌더 루프 없음 (FPSController 가 부르는 순수 함수)")
-    step_body = rr[rr.index("function ReloadRig.step(vm, def, k, dt, onStage)"):rr.index("function ReloadRig.place(vm, e, P, gun, kick)")]
+    step_body = rr[rr.index("function ReloadRig.step(vm, def, k, dt)"):rr.index("function ReloadRig.place(vm, e, P, gun, kick)")]
     place_body = rr[rr.index("function ReloadRig.place(vm, e, P, gun, kick)"):rr.index("function ReloadRig.fx(vm, P, gun)")]
     fx_body = rr[rr.index("function ReloadRig.fx(vm, P, gun)"):rr.index("function ReloadRig.hide(vm)")]
     check("Instance.new" not in step_body and "Instance.new" not in place_body and "Instance.new" not in fx_body,
@@ -4251,7 +4253,7 @@ def check_ce97138():
         ("local reloading = player:GetAttribute(ATTRS.Reloading) == true", "재장전 중 판정 = 서버 ATTRS.Reloading"),
         ("local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow and not reloading -- 재장전하는 동안은 조준을 푼다", "재장전 중에는 조준을 푼다"),
         ("local reloadK = nil if reloading and def then local startT = player:GetAttribute(ATTRS.ReloadStart) or 0 local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0 reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1) end", "진행도 k = 서버 ReloadStart · ReloadEnd 시각 기준 (무기별 재장전 시간 자동 동기화)"),
-        ("local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)", "ReloadRig.step — 진행도 k · dt · 소리 단계"),
+        ("local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt)", "ReloadRig.step — 진행도 k · dt (1589697 — 소리 인자 Sfx.play 제거, sound 가 따로)"),
         ("local rigBase = (vm.weaponId == \"twin\" and vm.dualOffset or vm.baseOffset):Lerp(vm.adsOffset, vm.adsT)", "쌍권총은 화면 가운데 기준 dualOffset"),
         ("ReloadRig.hide(vm)", "사망 · 3인칭 · 안전 구역에서 효과 끔"),
         ("if def.id == \"twin\" then VM.side, VM.flick = VM.side == 1 and 2 or 1, 1 end -- 쌍권총은 오른손 · 왼손이 번갈아 쏜다", "쌍권총 한 발마다 쏘는 손 번갈아"),
@@ -4356,8 +4358,8 @@ def check_900a818():
 
     # ── 2. ModeService 속성 쓰기 순서 — 같은 맵 전환은 ModeId 만 바뀐다 (Zone 값이 같아 신호 없음) ──
     for lit, label in [
-        ('player:SetAttribute(ATTRS.InMode, true) player:SetAttribute(ATTRS.PendingRevive, false) player:SetAttribute(ATTRS.ModeId, playDef.id)',
-         "startSession — InMode=true 뒤 ModeId=playDef.id (leave 없이 새 세션 시작)"),
+        ('player:SetAttribute(ATTRS.ModeId, playDef.id) -- InMode 보다 먼저: 사격장인지 보고 체험 총을 거두기 때문 player:SetAttribute(ATTRS.InMode, true) player:SetAttribute(ATTRS.PendingRevive, false)',
+         "startSession — ModeId=playDef.id 를 InMode=true 보다 먼저 (1589697 — returnTrial 이 사격장 진입 순간 체험 총을 거두지 않게)"),
         ('player:SetAttribute(ATTRS.InMode, false) player:SetAttribute(ATTRS.ModeId, "") player:SetAttribute(ATTRS.ArenaId, "")',
          "leave — InMode=false · ModeId='' · ArenaId='' (모드 종료 시 신호)"),
         ('player:SetAttribute(ATTRS.Zone, arena.zone)',
@@ -4839,11 +4841,11 @@ def check_fea7f62():
         ('if not ok then warn("[MonetizationService] 영수증 처리 오류: " .. tostring(result)) return Enum.ProductPurchaseDecision.NotProcessedYet end', "처리 중 오류도 NotProcessedYet (지급 안 됐으면 다시 시도)"),
         ('if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end', "플레이어 없음 → NotProcessedYet"),
         ('if Data.canSave and not Data.canSave(player) then return "profile_not_saveable" end', "프로필을 저장할 수 없으면(읽기 실패) 지급 전에 거절 → NotProcessedYet"),
-        ('local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "")', "영수증 키 = PurchaseId (없으면 ReceiptId)"),
-        ('if receiptKey ~= "" and purchases.receiptIds[receiptKey] ~= nil then if unsaved[receiptKey] then return confirmSaved(player, receiptKey, "duplicate") end return "duplicate" end',
+        ('local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "") if receiptKey == "" then return "bad_receipt" end', "영수증 키 = PurchaseId (없으면 ReceiptId) · 빈 키는 지급 전에 거절 (1589697 — 두 번 주는 것을 막을 수 없다)"),
+        ('if purchases.receiptIds[receiptKey] ~= nil then if unsaved[receiptKey] then return confirmSaved(player, receiptKey, "duplicate") end return "duplicate" end',
          "이미 지급한 영수증 — unsaved 면 저장만 재시도(지급 없음), 아니면 duplicate"),
-        ('if receiptKey ~= "" then purchases.receiptIds[receiptKey] = { product = product.key, productId = receiptInfo.ProductId, at = os.time() } trimReceipts(purchases.receiptIds) end',
-         "지급 전에 receiptIds 기록 (재시도 때 중복 지급 차단)"),
+        ('purchases.receiptIds[receiptKey] = { product = product.key, productId = receiptInfo.ProductId, at = os.time() } trimReceipts(purchases.receiptIds)',
+         "지급 전에 receiptIds 기록 (재시도 때 중복 지급 차단 · 1589697 — 빈 키 조기 반환 뒤라 조건 없이 기록)"),
         ('if product.kind == "revive" then Monet.onRevivePurchased(player)', "9 R$ 부활 지급 경로 그대로"),
         ('Data.touch(player) local result = confirmSaved(player, receiptKey, "granted")', "Data.touch 뒤 저장 확인"),
     ]:
@@ -4871,14 +4873,15 @@ def check_fea7f62():
                 return result
             return "not_saved"
         def grant(self, rk, product):
-            if rk != "" and rk in self.receiptIds:
+            if rk == "":
+                return "bad_receipt"
+            if rk in self.receiptIds:
                 if self.unsaved.get(rk):
                     return self.confirmSaved(rk, "duplicate")
                 return "duplicate"
             if product == "unknown":
                 return "unknown_product"
-            if rk != "":
-                self.receiptIds[rk] = True
+            self.receiptIds[rk] = True
             if product == "coins1000":
                 self.coins += 1000
             return self.confirmSaved(rk, "granted")
@@ -4919,8 +4922,8 @@ def check_fea7f62():
     st.saves = [False]
     st_res = st.process("R-S", "coins1000")
     check(st_res == ("PurchaseGranted", "granted") and st.coins == 1000, "fea7f62(결제 시나리오)", "Studio 허용 — 저장 불가 환경에서도 1회 지급 뒤 PurchaseGranted")
-    check("if receiptKey ~= \"\" and purchases.receiptIds[receiptKey] ~= nil then" in monetf and "trimReceipts(purchases.receiptIds)" in monetf,
-          "fea7f62(결제)", "빈 영수증 키는 기록하지 않음 (로블록스 실제 영수증은 항상 PurchaseId 포함) · 최근 200개만 유지")
+    check("if receiptKey == \"\" then return \"bad_receipt\" end" in monetf and "trimReceipts(purchases.receiptIds)" in monetf and "if receiptKey ~= \"\"" not in monetf,
+          "fea7f62(결제)", "빈 영수증 키는 지급 전에 거절 (1589697 — bad_receipt → NotProcessedYet, 이중 지급 차단) · 최근 200개만 유지")
 
     # ── 2. T1 SoundConfig 분리 ──
     check(os.path.isfile(sconf_p), "fea7f62(소리)", "새 모듈 존재: src/shared/SoundConfig.luau")
@@ -5042,7 +5045,10 @@ def check_1993435():
         ("local WINDOW = 6", "판정 창 6초 평균"),
         ("local GRACE = 15", "처음 15초는 불러오기로 보고 재지 않음"),
         ("local HITCH = 0.4", "0.4초 넘는 멈춤 프레임은 측정에서 제외"),
-        ("if level >= #LIMIT or not focused or dt > HITCH then return end", "2단계 도달 · 창 비활성 · 긴 멈춤 프레임이면 이번 프레임 안 셈"),
+        ("if level >= #LIMIT or not focused then return end", "2단계 도달 · 창 비활성 프레임이면 안 셈 (1589697 — 긴 멈춤은 아래에서 따로 셈)"),
+        ("if dt > HITCH then if wait > 0 then wait -= dt return end hitches += 1", "0.4초 넘는 멈춤 프레임은 측정 창에 안 넣고 hitches 로 따로 셈"),
+        ("if hitches >= MAX_HITCHES then while level < #LIMIT do lower() end end", "연속 멈춤 20회(MAX_HITCHES) → 기기가 버거운 것으로 보고 2단계까지 강등 (2.5fps 미만 안전장치)"),
+        ("hitches = 0", "정상 프레임이 오면 연속 멈춤 횟수 초기화"),
         ("if wait > 0 then wait -= dt return end", "대기(처음 15초 · 강등 뒤 3초 · 복귀 뒤 2초) 동안은 안 셈"),
         ("time += dt frames += 1", "창 안에서 시간·프레임 누적"),
         ("if time < WINDOW then return end", "6초가 차기 전에는 판정 안 함"),
@@ -5068,7 +5074,7 @@ def check_1993435():
           "1993435(PerfGuard)", "내 속성은 PerfLevel 하나만 (서버·다른 사람에게 영향 없음)")
 
     # ── 3. 장식(데코)만 낮춤 — 게임플레이 요소는 손대지 않음 ──
-    check('if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then d.Shadows = false end' in pgf,
+    check('if d:IsA("Light") then d.Shadows = false end' in pgf and "PointLight" not in pgf and "SpotLight" not in pgf and "SurfaceLight" not in pgf,
           "1993435(PerfGuard)", "1단계: 조명 파츠의 그림자(Shadows)만 끔 — 밝기·범위·파츠·충돌판정 변경 없음")
     check("if Lighting.GlobalShadows then Lighting.GlobalShadows = false end for _, e in ipairs(Lighting:GetChildren()) do if e:IsA(\"SunRaysEffect\") then e.Enabled = false end end" in pgf,
           "1993435(PerfGuard)", "2단계: 해 그림자(GlobalShadows) · 햇살 번짐(SunRaysEffect)만 끔")
@@ -5193,6 +5199,186 @@ def check_3f8d4c2():
           "3f8d4c2(문서)", "Pickle AI 리뷰 행 — 3f8d4c2 T30 검수 통과 기록")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 25. 1589697 — T35 버그 헌팅 수정 검수 (재장전 소리 3인칭 · 초안 유지 · 도배 쿨타임 경쟁 · ChargeHandle · PerfGuard · 빈 영수증 키)
+# ────────────────────────────────────────────────────────────────────────────
+def check_1589697():
+    fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau")); fpsf = _flat(fps)
+    pv = read(os.path.join(ROOT, "src/client/PanelViews.luau")); pvf = _flat(pv)
+    pg = read(os.path.join(ROOT, "src/client/PerfGuard.client.luau")); pgf = _flat(re.sub(r"--[^\n]*", "", pg))
+    rr = read(os.path.join(ROOT, "src/client/ReloadRig.luau")); rrf = _flat(rr)
+    rm_raw = read(os.path.join(ROOT, "src/client/ReloadMotions.luau"))
+    sc = read(os.path.join(ROOT, "src/client/SoundController.luau")); scf = _flat(sc)
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau")); uif = _flat(ui)
+    cs = read(os.path.join(ROOT, "src/server/CommunityService.server.luau")); csf = _flat(cs)
+    econ = read(os.path.join(ROOT, "src/server/EconomyService.server.luau")); econf = _flat(econ)
+    mode = read(os.path.join(ROOT, "src/server/ModeService.server.luau")); modef = _flat(mode)
+    monet = read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")); monetf = _flat(monet)
+    wm = read(os.path.join(ROOT, "src/shared/WeaponModels.luau")); wmf = _flat(wm)
+    wd = read(os.path.join(ROOT, "src/shared/WeaponDetail.luau"))
+    mb = _flat(read(os.path.join(ROOT, "src/server/MapBuilder.server.luau")))
+    ob = read(os.path.join(ROOT, "src/shared/OutfitBuilder.luau"))
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+
+    # ── 1. 높음 1 — SoundController:155 Shared 직접 인덱싱 제거 ──
+    check('local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GameConfig"))' in scf,
+          "1589697(높음1)", "SoundController:155 GameConfig — ReplicatedStorage:WaitForChild(\"Shared\"):WaitForChild(\"GameConfig\")")
+    check('ReplicatedStorage").Shared:WaitForChild("GameConfig")' not in sc and sc.count('WaitForChild("Shared")') == 2,
+          "1589697(높음1)", "Shared 직접 인덱싱 0 — SoundConfig · GameConfig 두 require 모두 WaitForChild(\"Shared\") (같은 파일 15줄이 이미 기다리므로 원래 재현 조건도 없었음)")
+
+    # ── 2. 중간 2 — UIController and-or 함정 ──
+    check("if st.active == false then modeState = nil else modeState = st end" in uif and "st.active == false and nil or st" not in ui,
+          "1589697(중간2)", "ModeState — active == false 면 modeState = nil, 아니면 st (and-or 함정 제거)")
+
+    # ── 3. 중간 4 — 재장전 소리: ReloadRig.sound 로 분리 (3인칭 · 스코프에서도) ──
+    check("ReloadRig.sound(vm, alive and not pendingDead and not safeZoneNow and reloadK or nil, Sfx.play)" in fpsf,
+          "1589697(중간4)", "FPSController — ReloadRig.sound(vm, 생존 · 부활 대기 아님 · 안전 구역 아님 · reloadK, Sfx.play)")
+    check(fps.index("ReloadRig.sound(vm,") < fps.index("if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then")
+          and fps.index("ReloadRig.sound(vm,") < fps.index("local r = ReloadRig.step("),
+          "1589697(중간4)", "sound 호출은 뷰모델 숨김 분기 · step 보다 앞 — 3인칭 · 스코프에서도 서버 reloadK 로 같은 박자")
+    check("function ReloadRig.sound(vm, k, onStage) if not k then vm.stageK = nil return end" in rrf
+          and "if vm.stageK == nil or k < vm.stageK then vm.stage = 0 end vm.stageK = k local nextStage = STAGES[(vm.stage or 0) + 1] if nextStage and k >= nextStage[1] then vm.stage = (vm.stage or 0) + 1 onStage(nextStage[2]) end" in rrf,
+          "1589697(중간4)", "ReloadRig.sound — 단계 판정(0.2 / 0.5 / 0.62 / 0.76)이 한 곳으로, k = nil 이면 stageK 리셋")
+    step_body = rr[rr.index("function ReloadRig.step(vm, def, k, dt)"):rr.index("function ReloadRig.place(vm, e, P, gun, kick)")]
+    check("onStage" not in step_body and "Sfx" not in rr and rr.count("onStage(nextStage[2])") == 1,
+          "1589697(중간4)", "step 은 자세만 — 소리 단계 호출은 sound 1곳뿐 (1인칭 · 3인칭 중복 재생 0)")
+    check("ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)" not in fpsf,
+          "1589697(중간4)", "옛 step(…, Sfx.play) 호출 제거 — 1인칭 소리도 sound 가 같은 reloadK 로 울림")
+
+    # ── 4. 중간 5 · 6 — PanelViews 입력 유지 · 글 카드 자동 높이 ──
+    check("sent[kind] = input.Text ctx.community({ action = kind, text = input.Text })" in pvf
+          and 'ctx.community({ action = kind, text = input.Text }) input.Text = ""' not in pvf,
+          "1589697(중간5)", "등록 버튼 — 보낸 글을 sent[kind] 에 남기고 서버 응답 전에는 입력칸을 비우지 않음")
+    check('function PanelViews.clearDraft(kind) if draft[kind] == sent[kind] then draft[kind] = "" end -- 기다리는 사이에 고쳐 쓴 글은 지우지 않는다 sent[kind] = nil end' in pvf
+          and 'if type(snap.accepted) == "string" then PanelViews.clearDraft(snap.accepted) end' in uif,
+          "1589697(중간5)", "UIController — snap.accepted 가 있을 때만 PanelViews.clearDraft (기다리는 사이 고쳐 쓴 글은 보존)")
+    check('if ok and (action == "post" or action == "announce") then snap.accepted = action end' in csf,
+          "1589697(중간5)", "CommunityService — 게시 · 공지 성공일 때만 그 사람 스냅샷에 accepted = action (거절이면 입력 유지)")
+    check('local f = card(ui.body, "Entry", UDim2.new(1, 0, 0, 78), nil, NAVY, color, order) f.AutomaticSize = Enum.AutomaticSize.Y' in pvf
+          and 'local text = ui.label(f, body, { size = 14, sz = UDim2.new(1, onDelete and -152 or -84, 0, 42), pos = vec(70, 29), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 15 }) text.AutomaticSize = Enum.AutomaticSize.Y make("UIPadding", { PaddingBottom = UDim.new(0, 8) }, text)' in pvf,
+          "1589697(중간6)", "entry — 카드 · 본문 라벨 AutomaticSize.Y + 아래 여백 8 (120자 글도 잘리지 않음)")
+    check('ui.label(f, body, { size = 14, sz = UDim2.new(1, onDelete and -152 or -84, 0, 42), pos = vec(70, 29), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 15 }).TextTruncate' not in pvf,
+          "1589697(중간6)", "본문 라벨의 옛 TextTruncate.AtEnd 제거")
+
+    # ── 5. 중간 7 — ModeService 봇-플레이어 겹침 NaN ──
+    check("local off = rec.pos - ppos local away = rec.pos + (off.Magnitude > 0.05 and off.Unit or Vector3.xAxis) * speed * dt" in modef
+          and "(rec.pos - ppos).Unit" not in mode,
+          "1589697(중간7)", "updateEntity 봇 물러나기 — 거리 0.05 이하면 Vector3.xAxis 고정 방향 (Unit() NaN 제거) · 스트레이프 Unit 은 dist ≥ 0.6·desired 로 0 불가")
+
+    # ── 6. 중간 8 — CommunityService 도배 쿨타임 경쟁 상태 ──
+    check('local before = lastPostAt[player.UserId] lastPostAt[player.UserId] = now -- 필터를 기다리는 사이에 한 번 더 누른 글이 통과하지 않게 먼저 적는다 local okF, filtered = filterText(text, player.UserId) if not okF then lastPostAt[player.UserId] = before return false, "filter_failed" end' in csf,
+          "1589697(중간8)", "addPost — filterText 전에 lastPostAt 선점, 필터 실패 시 before 로 롤백")
+    check('local before = lastAnnounceAt[player.UserId] lastAnnounceAt[player.UserId] = now local okF, filtered = filterText(text, player.UserId) if not okF then lastAnnounceAt[player.UserId] = before return false, "filter_failed" end' in csf,
+          "1589697(중간8)", "addAnnouncement — 같은 방식으로 선점 + 실패 시 롤백")
+
+    # 경쟁 상태 모델 — 필터가 yield 하는 사이 두 번째 요청이 와도 1건만 통과 · 필터 실패는 기록 롤백
+    last_post = {}
+
+    def attempt(uid, now, filter_ok=True, during=None):
+        if now - last_post.get(uid, -999) < 30:
+            return "cooldown"
+        before = last_post.get(uid)
+        last_post[uid] = now
+        if during:
+            during()
+        if not filter_ok:
+            if before is None:
+                last_post.pop(uid, None)
+            else:
+                last_post[uid] = before
+            return "filter_failed"
+        return "posted"
+
+    second = {}
+    first_res = attempt(1, 100.0, True, lambda: second.setdefault("r", attempt(1, 100.0)))
+    check(first_res == "posted" and second.get("r") == "cooldown",
+          "1589697(중간8)", "시뮬레이션 — 필터 대기 중 동시 2건: 첫 요청만 posted · 둘째는 cooldown (도배 우회 불가)")
+    last_post.clear()
+    r_fail = attempt(2, 200.0, filter_ok=False)
+    r_retry = attempt(2, 201.0, filter_ok=True)
+    check(r_fail == "filter_failed" and r_retry == "posted" and last_post.get(2) == 201.0,
+          "1589697(중간8)", "시뮬레이션 — 필터 실패는 선점 기록을 되돌려 30초 잠김 없음 · 다음 요청은 통과")
+
+    # ── 7. 낮음 9 — EconomyService storyOnly reason ──
+    check('if def.storyOnly then if storyUnlocked then return true, nil end return false, "story_locked" end' in econf and 'storyUnlocked and nil or "story_locked"' not in econ,
+          "1589697(낮음9)", "canEquip storyOnly — 해금 시 true, nil · 잠김 시 false, \"story_locked\"")
+
+    # ── 8. 낮음 10 · 11 — PerfGuard 2.5fps 미만 강등 · IsA(\"Light\") ──
+    check("local hitches = 0 local MAX_HITCHES = 20" in pgf
+          and "if dt > HITCH then if wait > 0 then wait -= dt return end hitches += 1 if hitches >= MAX_HITCHES then while level < #LIMIT do lower() end end return end hitches = 0" in pgf,
+          "1589697(낮음10)", "PerfGuard — 0.4초 초과 프레임 20번 연속이면 2단계까지 강등 · 정상 프레임에서 hitches = 0")
+    check('if d:IsA("Light") then d.Shadows = false end' in pgf and pgf.count('IsA("Light")') == 1,
+          "1589697(낮음11)", "soften — IsA(\"Light\") 한 번으로 PointLight · SpotLight · SurfaceLight 그림자 끔")
+
+    # ── 9. 낮음 12ⓐⓑ — 빈 영수증 키 거절 · 저장 보류 토스트 ──
+    check('if receiptKey == "" then return "bad_receipt" end' in monetf and 'if receiptKey ~= ""' not in monet,
+          "1589697(낮음12)", "grantProduct — 빈 영수증 키는 지급 전에 bad_receipt (ProcessReceipt 가 NotProcessedYet 로 답함)")
+    check('evToast:FireClient(player, { text = tostring(product.name) .. (result == "granted" and " 지급 완료!" or " 지급됨 · 저장을 다시 시도하고 있어요"), kind = "good" })' in monetf,
+          "1589697(낮음12)", "토스트 — confirmSaved 가 granted 일 때만 '지급 완료!' · not_saved 면 재시도 안내")
+
+    # ── 10. 낮음 13 — ModeService ModeId → InMode 순서 ──
+    check(mode.index("player:SetAttribute(ATTRS.ModeId, playDef.id)") < mode.index("player:SetAttribute(ATTRS.InMode, true)")
+          and 'player:SetAttribute(ATTRS.InMode, true) player:SetAttribute(ATTRS.PendingRevive, false) player:SetAttribute(ATTRS.ModeId, playDef.id)' not in modef,
+          "1589697(낮음13)", "startSession — ModeId 를 InMode 보다 먼저 설정 (returnTrial 이 사격장 진입 순간 체험 총을 거두지 않음)")
+
+    # ── 11. 낮음 15 — 빈 spawns 방어 (targets 는 기존 가드) ──
+    check("if arena.spawns and #arena.spawns > 0 then" in modef and "local count = arena.targets and #arena.targets or 10" in modef
+          and "if arena.targets and #arena.targets > 0 then" in modef,
+          "1589697(낮음15)", "arenaSpawnPoint — 빈 spawns 면 기본 자리 계산으로 폴백 · targetSpot 은 #arena.targets > 0 가드 유지")
+
+    # ── 12. 낮음 14 — ReloadRig ChargeHandle (노리쇠 없는 총: rail · revolver · disc) ──
+    check('local moving = spec.dual or def.id == "sovereign" or def.id == "sniper" for _, e in ipairs(vm.list) do moving = moving or e.special == "bolt" or e.special == "charge" end' in rrf
+          and 'if not moving then local w, h = spec.body.size[1], spec.body.size[2]' in rrf
+          and 'newPart(vm.folder, "ChargeHandle", q[1], q[3], false)' in rrf
+          and 'special = "charge" }' in rrf
+          and 'bolt = bolt or { pos = { 0, 0, bodyZ * 0.45 } }' in rrf,
+          "1589697(낮음14)", "attach — 움직일 노리쇠(bolt/charge) 파츠가 없는 총에 ChargeHandle 2파츠(special=\"charge\") 추가 · 왼손 목표점도 그 자리로")
+    arch_blk = wm[wm.index("local ARCHETYPES = {"):wm.index("-- ── 무기 28종")]
+    blocks = re.split(r"\n    (\w+) = \{", arch_blk)
+    arches = {blocks[i]: blocks[i + 1] for i in range(1, len(blocks), 2)}
+    spec_ids = re.findall(r'\n    (\w+) = \{ arch = "(\w+)"', wm[wm.index("local SPEC_CFG = {"):wm.index("-- ViewportFrame")])
+    handle_ids = []
+    for wid, arch in spec_ids:
+        blk = arches.get(arch, "")
+        m = re.search(r"body = \{ size = \{ [\d.]+, [\d.]+, ([\d.]+) \}", blk)
+        long_body = bool(m) and float(m.group(1)) > 1
+        has_moving_part = ('special = "bolt"' in blk) or ('special = "charge"' in blk) or (long_body and arch in ("energy", "minigun") and 'box("Charger"' in wd)
+        if not (("dual = true" in blk) or wid in ("sovereign", "sniper") or has_moving_part):
+            handle_ids.append(wid)
+    check(len(spec_ids) == 28 and handle_ids == ["rail", "revolver", "disc"],
+          "1589697(낮음14)", f"무기 28종 데이터로 계산 — ChargeHandle 이 붙는 총 = rail · revolver · disc 뿐 (결과 {handle_ids}) · 나머지는 기존 bolt/charge 파츠 · dual · sovereign · sniper 제외")
+
+    # ── 13. 수정 안 함 5건 — 사유 유효 확인 ──
+    check("lmScale" not in rr and rm_raw.count("P.lmScale") == 2
+          and 'held = newPart(vm.folder, "HeldMag", long and Vector3.new(1.5, 0.09, 0.09) or Vector3.new(0.95, 0.26, 0.26)' in rrf,
+          "1589697(중간3)", "수정 안 함(사유 확인) — 원본 lmScale 은 공용 왼손 탄창 상자를 늘리는 값 · 이식판은 rocket/harpoon 전용 포탄·작살 HeldMag 를 이미 그 모양으로 따로 만든다")
+    check("RunService:IsStudio()" in monet, "1589697(낮음12ⓒ)", "수정 안 함(사유 확인) — Studio 는 DataStore 가 없어 저장 실패 경로를 통과시키는 예외 그대로")
+    check("FRAME_R6" in ob, "1589697(낮음16)", "수정 안 함 — FRAME_R6 R6 체형 실측은 Studio 미확인 항목으로 남음")
+    check('{ n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.34, -0.2 }, role = "glowDim", ryDeg = 90, special = "mag" }' in wmf,
+          "1589697(낮음17)", "수정 안 함 — flame FuelTank/body 경계 맞닿음(시각만) 그대로")
+    check('Players.PlayerAdded:Connect(function(player) player.CharacterAdded:Connect(function(character) onCharacter(player, character) end) if player.Character then onCharacter(player, player.Character) end end) for _, player in ipairs(Players:GetPlayers()) do' in mb,
+          "1589697(낮음19)", "수정 안 함(사유 확인) — MapBuilder PlayerAdded 연결 바로 뒤 GetPlayers() 루프 · 사이에 양보 없음 (Deferred 신호의 이론적 경합은 낮음으로 남김)")
+
+    # ── 14. 보안 불변식 — 이 커밋이 건드리지 않았는지 ──
+    cfgf = _flat(read(os.path.join(ROOT, "src/shared/GameConfig.luau")))
+    combatf = _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau")))
+    shopbmf = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    check("[406246487] = true" in cfgf and cfgf.count("[406246487] = true") == 1, "1589697(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in combatf, "1589697(보안)", "안전 구역 사격 차단 유지")
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbmf) is not None, "1589697(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check('if receiptKey == "" then return "bad_receipt" end' in monetf and "receiptIds" in monetf
+          and 'if result == "granted" or result == "duplicate" then return Enum.ProductPurchaseDecision.PurchaseGranted end' in monetf,
+          "1589697(보안)", "ProcessReceipt 멱등성 — granted · duplicate 만 PurchaseGranted, 빈 키 · not_saved 는 NotProcessedYet")
+
+    # ── 15. TASKS.md — T35 상태 · Claude 보고 · Pickle AI 검수 행 ──
+    check("### T35 [완료 · 검수 통과 — 수정 안 함 5건(3 · 12ⓒ · 16 · 17 · 19) · Studio 미확인 남음]" in tasks,
+          "1589697(문서)", "T35 상태 — 검수 통과 · 수정 안 함 5건 · Studio 미확인 남음 구분")
+    check("| 2026-12-29 | Claude | (이 커밋) | **T35 감사 19건 답변 + Studio 점검, v29 게시**" in tasks,
+          "1589697(문서)", "Claude T35 보고 행 — 수정함 · 수정 안 함 · Studio 확인 · 하지 못함 구분 기록")
+    check("| 2026-12-29 | Pickle AI | `1589697`" in tasks and "1589697 검수 통과" in tasks,
+          "1589697(문서)", "Pickle AI 리뷰 행 — 1589697 T35 검수 통과 기록")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -5233,6 +5419,7 @@ def main():
     check_fea7f62()
     check_1993435()
     check_3f8d4c2()
+    check_1589697()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
