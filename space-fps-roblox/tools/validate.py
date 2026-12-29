@@ -31,6 +31,8 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  17. ca6234b — Phase 1: T32 사격장 전 총 체험(서버 체험·복원·도크 숨김·서랍 그림) · 과녁 homeY 지면/발판 보정(31맵 계산) ·
      T31 보스 체력(BOSS_HP_K) 1탄창 30발 비율 계산 · CheerFilter 보완 4건(딸치고·혼합 자모·혼성기·시 발 표·씹다/변태)
  18. f4d387c — T34 갑옷 숨기기(시각만, 체력 보너스 유지) · T33 로켓 점프(자기 피해 0)·적/상대 넉백(서버 권위·안전 구역 제외)
+ 19. ce97138 — 원본 무기별 재장전 모션(ReloadMotions) · 1인칭 양손(ReloadRig) · 트윈 탤론 쌍권총
+ 20. 900a818 + c5c452a — T32 같은 맵 모드 전환 시 체험 총기 회수(returnTrial · Zone·ModeId·InMode 3신호) · T10 로비 원본 대조 문서 확인
 """
 import json
 import math
@@ -3813,8 +3815,8 @@ def check_ca6234b():
         ('if inTrialZone(player) then return true, nil, true end', "canEquipWeapon — 체험 구역에서만 미보유 일반 총 허용 (세 번째 값 trial)"),
         ('if not trial and Economy and Economy.setEquippedWeapon then Economy.setEquippedWeapon(player, weaponId) -- 장착 무기 프로필 저장 + ProfileSync end',
          "체험 장착은 프로필 weaponId 에 저장하지 않는다 (setEquippedWeapon 은 소유 총만)"),
-        ('if st.ownWeapon and not inTrialZone(player) then -- 사격장을 나가면 체험하던 총을 돌려주고 원래 총을 든다 local Svc = Kernel.get("Combat") if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end end',
-         "Zone 이탈 → 원래 총(ownWeapon) forceEquip 복원"),
+        ('local function returnTrial() if not st.ownWeapon or inTrialZone(player) then return end local Svc = Kernel.get("Combat") if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end end',
+         "Zone 이탈 → 원래 총(ownWeapon) forceEquip 복원 (900a818 에서 returnTrial 로 이동)"),
         ('st.weaponId = st.ownWeapon or PLAYER_CFG.DEFAULT_WEAPON st.ownWeapon = nil', "리스폰 시 잠긴 총이면 ownWeapon(또는 기본 ar)로 되돌림"),
         ('local allowed, reason, trial = canEquipWeapon(player, st, weaponId)', "onEquipRequest — trial 반환값 수신"),
         ('local allowed, _, trial = canEquipWeapon(player, st, weaponId)', "forceEquip — trial 반환값 수신"),
@@ -4306,6 +4308,137 @@ def check_ce97138():
     check("receiptIds" in monet and "ProcessReceipt" in monet, "ce97138(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
 
 
+# 20. 900a818 — T32 같은 맵 모드 전환 시 체험 총기 회수 (+ c5c452a T10 로비 문서 대조)
+# ────────────────────────────────────────────────────────────────────────────
+def check_900a818():
+    cs = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
+    csf = _flat(cs)
+    ms = read(os.path.join(ROOT, "src/server/ModeService.server.luau"))
+    msf = _flat(ms)
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    cfgf = _flat(cfg)
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+    lb = read(os.path.join(ROOT, "src/server/LobbyBuilder.luau"))
+    lbf = _flat(lb)
+    lbd = read(os.path.join(ROOT, "src/client/LobbyDecor.client.luau"))
+
+    # ── 1. returnTrial — Zone · ModeId · InMode 세 신호에 연결 (같은 맵 모드 전환 회수) ──
+    for lit, label in [
+        ('local function returnTrial() if not st.ownWeapon or inTrialZone(player) then return end local Svc = Kernel.get("Combat") if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end end',
+         "returnTrial — ownWeapon 보관 중이고 체험 구역 밖이면 forceEquip(ownWeapon), 실패 시 기본 총"),
+        ('player:GetAttributeChangedSignal(ATTRS.ModeId):Connect(returnTrial)',
+         "ATTRS.ModeId 변경 → returnTrial (같은 맵 모드 전환 range→survival_solo·bot_duel·story·lot·tutorial)"),
+        ('player:GetAttributeChangedSignal(ATTRS.InMode):Connect(returnTrial)',
+         "ATTRS.InMode 변경 → returnTrial (모드 종료 · 나가기)"),
+        ('player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function() applySpeed(player) returnTrial()',
+         "ATTRS.Zone 변경 → applySpeed · returnTrial() (Training 이탈 · 구역 이동)"),
+        ('local function inTrialZone(player) if player:GetAttribute(ATTRS.InMode) == true then return player:GetAttribute(ATTRS.ModeId) == "range" end return currentZone(player) == "Training" end',
+         "inTrialZone 규칙 그대로 — InMode 중에는 ModeId=='range' 일 때만 체험 구역"),
+    ]:
+        check(lit in csf, "900a818(T32 회수)", label)
+    check('if st.ownWeapon and not inTrialZone(player) then' not in csf,
+          "900a818(T32 회수)", "옛 Zone 전용 인라인 복원 제거 — 모드 속성 변경에도 반응")
+    check(csf.count("inTrialZone(player)") == 3,
+          "900a818(T32 회수)", "inTrialZone 사용처 = 정의 · canEquipWeapon · returnTrial 3곳뿐 (다른 체험 허용 경로 없음)")
+    check(csf.count('GetAttributeChangedSignal(ATTRS.ModeId)') == 1 and csf.count('GetAttributeChangedSignal(ATTRS.InMode)') == 1,
+          "900a818(T32 회수)", "ModeId · InMode 신호 각각 1개 연결 (중복 연결 없음)")
+    check(cs.count('player:GetAttributeChangedSignal(ATTRS.ModeId):Connect(returnTrial)') == 1 and cs.count('player:GetAttributeChangedSignal(ATTRS.InMode):Connect(returnTrial)') == 1,
+          "900a818(T32 회수)", "두 신호 모두 정확히 returnTrial 에 연결")
+
+    # ── 2. ModeService 속성 쓰기 순서 — 같은 맵 전환은 ModeId 만 바뀐다 (Zone 값이 같아 신호 없음) ──
+    for lit, label in [
+        ('player:SetAttribute(ATTRS.InMode, true) player:SetAttribute(ATTRS.PendingRevive, false) player:SetAttribute(ATTRS.ModeId, playDef.id)',
+         "startSession — InMode=true 뒤 ModeId=playDef.id (leave 없이 새 세션 시작)"),
+        ('player:SetAttribute(ATTRS.InMode, false) player:SetAttribute(ATTRS.ModeId, "") player:SetAttribute(ATTRS.ArenaId, "")',
+         "leave — InMode=false · ModeId='' · ArenaId='' (모드 종료 시 신호)"),
+        ('player:SetAttribute(ATTRS.Zone, arena.zone)',
+         "teleportToArena — Zone=arena.zone (같은 맵이면 같은 문자열 → Zone 신호 없음 · ModeId 신호가 잡는다)"),
+        ('if sessions[player] and sessions[player].state == "active" then return end',
+         "handleMatchmake — 활성 세션 중 매칭 모드(battle·survival_multi) 큐 진입 차단 (직접 전환은 survival_solo·bot_duel 등 EnterMode 경로)"),
+    ]:
+        check(lit in msf, "900a818(모드 전환)", label)
+    check(len(re.findall(r'SetAttribute\(ATTRS\.ModeId,', ms)) == 2,
+          "900a818(모드 전환)", "ModeId 속성 쓰기 = leave('') · startSession(playDef.id) 2곳뿐 (숨은 모드 변경 없음)")
+    check(len(re.findall(r'SetAttribute\(ATTRS\.InMode,', ms)) == 2,
+          "900a818(모드 전환)", "InMode 속성 쓰기 = leave(false) · startSession(true) 2곳뿐")
+    check('local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage })' in msf,
+          "900a818(모드 전환)", "ModeService.enter → startSession 직접 호출 (모드 중 새 모드 시작 시 leave 없이 ModeId만 바뀌는 경로)")
+
+    # ── 3. 시나리오 추적 — inTrialZone 규칙으로 각 전환에서 복원 여부 확인 ──
+    def _keep_trial(in_mode, mode_id, zone):
+        # 체험 총을 계속 들 수 있는지 (returnTrial 이 조기 return 하는 조건 = inTrialZone)
+        if in_mode:
+            return mode_id == "range"
+        return zone == "Training"
+
+    scenarios = [
+        # (설명, in_mode, mode_id, zone, 체험 유지?)
+        ("range(desert) 체험 중", True, "range", "arena_desert", True),
+        ("range→survival_solo 같은 맵 (ModeId 변경)", True, "survival_solo", "arena_desert", False),
+        ("range→bot_duel 같은 맵 (ModeId 변경)", True, "bot_duel", "arena_desert", False),
+        ("range→story (ModeId·Zone 변경)", True, "story", "story_1-1", False),
+        ("range→tutorial (ModeId 변경)", True, "tutorial", "arena_tutorial", False),
+        ("range→private_lot (ModeId·Zone 변경)", True, "private_lot", "PrivateLot", False),
+        ("range→range 다른 맵 재시작 (ModeId 그대로 · Zone 변경)", True, "range", "arena_neon", True),
+        ("range 나가기 (InMode=false · Zone=Lobby)", False, "", "Lobby", False),
+        ("Training 구역 체험 중 (모드 밖)", False, "", "Training", True),
+        ("Training→battle 진입 첫 신호 (InMode=true · ModeId='' 직전값)", True, "", "Training", False),
+        ("battle 안정 상태 (ModeId=battle)", True, "battle", "arena_desert", False),
+        ("battle→range 진입 (ModeId=range)", True, "range", "arena_desert", True),
+    ]
+    bad = [s[0] for s in scenarios if _keep_trial(s[1], s[2], s[3]) != s[4]]
+    check(not bad, "900a818(시나리오)", f"12개 전환 추적 일치 — 같은 맵 range→survival_solo·bot_duel 등 복원 · range 재시작 · Training 유지 (불일치 {bad})")
+    check(_keep_trial(True, "battle", "arena_desert") is False and _keep_trial(True, "range", "arena_desert") is True,
+          "900a818(시나리오)", "range→battle 같은 맵에서 inTrialZone=false → returnTrial 이 forceEquip(ownWeapon) 실행")
+
+    # ── 4. 복원 뒤 상태 — forceEquip 이 ownWeapon 비우고 owned 총으로 저장 · 체험 장착은 프로필 저장 X 유지 ──
+    check(csf.count("if trial then st.ownWeapon = st.ownWeapon or st.weaponId else st.ownWeapon = nil end") == 2,
+          "900a818(복원)", "forceEquip · onEquipRequest — 비체험 장착 시 ownWeapon=nil (복원 후 상태 정리)")
+    check(csf.count("setEquippedWeapon(player, weaponId)") == 1 and 'if not trial and Economy and Economy.setEquippedWeapon then' in csf,
+          "900a818(복원)", "체험 장착은 프로필 weaponId 저장 X — 재접속해도 체험 총 남지 않음")
+    check('local allowed, _, trial = canEquipWeapon(player, st, weaponId)' in csf and 'if not allowed then return false end' in csf,
+          "900a818(복원)", "forceEquip 은 canEquipWeapon 재검사 — 미보유 총이면 거절 → DEFAULT_WEAPON 폴백")
+
+    # ── 5. 기본 보안 불변식 ──
+    check("[406246487] = true" in cfgf, "900a818(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "900a818(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "900a818(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "900a818(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+    # ── 6. c5c452a — T10 메인 로비 원본 대조 문서 (코드 변경 없음 · TASKS.md 기록이 현재 코드와 맞는지) ──
+    for lit, label in [
+        ("### T10 [완료 · 검수 통과 — 실기기 확인 대기] [리빌드] 메인 로비 원본 1:1 복원", "T10 상태 — 검수 통과 · 실기기 확인 대기"),
+        ("**T10 확인**: 메인 로비는 앞서 만든 `server/LobbyBuilder.luau` + `client/LobbyDecor` 에 이미 원본 좌표로 옮겨져 있어",
+         "T10 확인 행 — 코드 변경 없음 · 게시판 대조 기록"),
+    ]:
+        check(lit in tasks, "c5c452a(T10 문서)", label)
+    for lit, label in [
+        ('for i = 0, 10 do local x = -12.5 + i * 2.5 solid("Locker"', "사물함 11개 (i=0..10)"),
+        ('for k = 0, 2 do neon("LockerLine"', "사물함 네온 3줄씩 (11×3=33)"),
+        ('for i = -12, 12 do part("HazardStripe"', "위험 표시 띠 25조각 (i=-12..12)"),
+        ('for _, x in ipairs({ -8.5, 8.5 }) do solid("HallBench"', "벤치 2개"),
+        ('for _, dx in ipairs({ -1.5, 1.5 }) do box("HallBenchLeg"', "벤치 다리 2×2=4"),
+        ('for _, x in ipairs({ -13.7, 13.7 }) do local c = x < 0 and CYAN or hex(0xff3d7f) solid("Vending"', "자판기 2개"),
+        ('neonSign("SignDuels", "DUELS"', "간판 DUELS"),
+        ('neonSign("SignWeapons", "WEAPONS"', "간판 WEAPONS"),
+        ('neonSign("SignTraining", "TRAINING"', "간판 TRAINING"),
+        ('neonSign("SignSpaceFPS", "SPACE FPS"', "간판 SPACE FPS (간판 4)"),
+        ('for i = 0, 5 do local z = -13 + 2.5 + i * 5 beam(0, h - 0.35, z, 29.4, 0.7, 0.55)', "천장 빔 6"),
+        ('for _, x in ipairs({ -7, 7 }) do beam(x, h - 0.1, 2, 0.5, 0.5, 29', "세로 빔 2"),
+        ('{ -11.5, -10.5, 1.7 }, { -9.6, -10.9, 1.2 }, { 11.2, -10.4, 1.6 }, { 11.9, 14.6, 1.4 }', "상자 4곳"),
+        ('for i = 0, 11 do local x, z = -19.6 - (i % 6) * 4.1, i < 6 and -4.3 or 4.9', "무기 진열대 12"),
+        ('for row, y in ipairs({ 3.95, 2.0 }) do', "벽걸이 랙 2줄"),
+        ('put("WallStrip", mid, h - 0.4, len * 0.995, 0.1, 1.0, strip, M.Neon)', "벽 네온 띠 · 걸레받이 (벽 구간 17 + 창 4 = 21)"),
+        ('put("WallBase", mid, 0.17, len - 0.03, 0.34, 1.04, BASE, M.DiamondPlate)', "걸레받이"),
+    ]:
+        check(lit in lb or lit in lbf, "c5c452a(T10 코드)", label)
+    check('ring(pivot(0, 3.4, 2.5, 0.2), 3.4' in lbd and 'ring(pivot(0, 5.0, 2.5, -0.15), 4.4' in lbd,
+          "c5c452a(T10 코드)", "공중 링 2 (3.4m 시안 · 4.4m 핑크) — LobbyDecor")
+    check("adminShrine" in lbd or "어드민" in lbd, "c5c452a(T10 코드)", "어드민 성소 코드 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -4341,6 +4474,7 @@ def main():
     check_ca6234b()
     check_f4d387c()
     check_ce97138()
+    check_900a818()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
