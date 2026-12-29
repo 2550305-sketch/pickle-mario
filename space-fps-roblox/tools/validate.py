@@ -33,6 +33,9 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  18. f4d387c — T34 갑옷 숨기기(시각만, 체력 보너스 유지) · T33 로켓 점프(자기 피해 0)·적/상대 넉백(서버 권위·안전 구역 제외)
  19. ce97138 — 원본 무기별 재장전 모션(ReloadMotions) · 1인칭 양손(ReloadRig) · 트윈 탤론 쌍권총
  20. 900a818 + c5c452a — T32 같은 맵 모드 전환 시 체험 총기 회수(returnTrial · Zone·ModeId·InMode 3신호) · T10 로비 원본 대조 문서 확인
+ 21. 64eecdd — T8 원본 의상 지오메트리(OutfitGeo 45벌 410파츠 원본 OUTFITS 1:1 · OutfitBuilder 조립 · R6 표) · 세트 장착(Outfits.setPieces · Economy.equipSet 서버 권위·원자적)
+ 22. fea7f62 — T4 ProcessReceipt 저장 확인 뒤 PurchaseGranted(unsaved·receiptIds 멱등성 · 시나리오 추적) · T1 SoundConfig 분리(id > 0 · usable) · 배지 백필(syncEarned · pcall)
+ 23. 1993435 — T5 PerfGuard(6초 평균 40/28 fps · 히스테리시스 · 장식만: 조명 그림자·해 그림자·햇살 번짐·대기실 먼지 입자)
 """
 import json
 import math
@@ -1855,10 +1858,11 @@ def check_boss_phase2():
     check(fx.count(":Connect(") == 2, "BossPhase2FX", f"연결(:Connect)은 정확히 2개뿐 ({fx.count(':Connect(')}) — 매 공격마다 새 연결 없음")
     for nm3 in ["zap", "explosion", "laserLow", "laser", "slide", "launch"]:
         check(('"' + nm3 + '"') in fx, "BossPhase2FX", f"소리 이름 '{nm3}' 사용")
-    sdefs = sc[sc.index("local DEFS = {"):sc.index("local MUSIC = {")] if "local DEFS = {" in sc and "local MUSIC = {" in sc else ""
+    sconf = read(os.path.join(ROOT, "src/shared/SoundConfig.luau")) if os.path.isfile(os.path.join(ROOT, "src/shared/SoundConfig.luau")) else ""
+    sdefs = sconf[sconf.index("SoundConfig.SFX = {"):sconf.index("SoundConfig.MUSIC = {")] if "SoundConfig.SFX = {" in sconf and "SoundConfig.MUSIC = {" in sconf else ""
     skeys = set(part.split("=")[0].strip() for part in sdefs.splitlines() if "=" in part)
     check(all(k in skeys for k in ["zap", "explosion", "laserLow", "laser", "slide", "launch"]), "BossPhase2FX",
-          f"쓰는 소리 6종이 SoundController DEFS 에 있음 (없음: {[k for k in ['zap', 'explosion', 'laserLow', 'laser', 'slide', 'launch'] if k not in skeys]})")
+          f"쓰는 소리 6종이 SoundConfig SFX 에 있음 (없음: {[k for k in ['zap', 'explosion', 'laserLow', 'laser', 'slide', 'launch'] if k not in skeys]})")
 
     # ── FPSController — ModeEvent kind "p2" ──
     for lit, label in [
@@ -2037,10 +2041,11 @@ def check_final_cine():
         check(lit in fxf, "FinalCineFX", label)
     check(fxf.count('BindToRenderStep("SF_FinalCine"') == 1, "FinalCineFX", "RenderStep bind 는 한 곳뿐")
     check(fxf.count(":Connect(") == 1 and "UserInputService.InputBegan:Connect" in fxf, "FinalCineFX", f"연결(:Connect)은 InputBegan 하나뿐 ({fxf.count(':Connect(')}) — 모듈 로드 때 1회")
-    sdefs = sc[sc.index("local DEFS = {"):sc.index("local MUSIC = {")] if "local DEFS = {" in sc and "local MUSIC = {" in sc else ""
+    sconf = read(os.path.join(ROOT, "src/shared/SoundConfig.luau")) if os.path.isfile(os.path.join(ROOT, "src/shared/SoundConfig.luau")) else ""
+    sdefs = sconf[sconf.index("SoundConfig.SFX = {"):sconf.index("SoundConfig.MUSIC = {")] if "SoundConfig.SFX = {" in sconf and "SoundConfig.MUSIC = {" in sconf else ""
     used = ["explosion", "hit", "slide", "levelUp", "result"]
     missing = [n for n in used if not re.search(r"\b" + n + r"\s*=", sdefs)]
-    check(not missing, "FinalCineFX", f"쓰는 소리 5종이 SoundController DEFS 에 있음 (없음: {missing})")
+    check(not missing, "FinalCineFX", f"쓰는 소리 5종이 SoundConfig SFX 에 있음 (없음: {missing})")
 
     # ── MapBuilder — 최종 광장 번호(pIdx - 1) · 고리 인레이 ──
     for lit, label in [
@@ -2381,15 +2386,16 @@ def check_ending_and_locks():
         check(lit in cly, "EndingScene", label)
     check('r.veil = make("Frame", { Name = "Veil", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 40 }, gui)' in cly,
           "EndingScene", "Veil 은 fill 위 ZIndex 40 (finish 뒤 남아 페이드 아웃)")
-    check("Sfx.hold" in sc and 'ending = { id = 9042192082, vol = 0.6 }' in sc and "function Sfx.hold(track) held = nil if track then Sfx.music(track) end held = track end" in sc and "function Sfx.music(track) if held then return end" in sc,
-          "SoundController", "ending 곡 id 9042192082 + Sfx.hold(track) / Sfx.music 이 hold 중 무시")
+    sconf_flat = flat("src/shared/SoundConfig.luau") if os.path.isfile(os.path.join(ROOT, "src/shared/SoundConfig.luau")) else ""
+    check("Sfx.hold" in sc and 'ending = { id = 9042192082, vol = 0.6 }' in sconf_flat and "function Sfx.hold(track) held = nil if track then Sfx.music(track) end held = track end" in sc and "function Sfx.music(track) if held then return end" in sc,
+          "SoundController", "ending 곡 id 9042192082 (SoundConfig) + Sfx.hold(track) / Sfx.music 이 hold 중 무시")
 
-    # 사운드 ID=0 방어 — SoundController 의 DEFS·MUSIC 모든 id > 0 (0 이면 잘못된 에셋 요청)
-    sc_raw = read(os.path.join(ROOT, "src/client/SoundController.luau"))
-    sdefs = sc_raw.split("local DEFS = {")[1].split("local WEAPON")[0] if "local DEFS = {" in sc_raw else ""
-    sids = [int(x) for x in re.findall(r"id = (\d+)", sdefs)]
-    check(len(sids) >= 20 and all(i > 0 for i in sids), "SoundController", f"DEFS·MUSIC 사운드 id {len(sids)}개 모두 > 0 (0 이면 재생 방지)")
-    check("if not def then return end" in sc and "if not def or not pos then return end" in sc, "SoundController", "없는 소리 이름은 조용히 return")
+    # 사운드 ID=0 방어 — SoundConfig(SFX·MUSIC) 모든 id > 0 (0 이면 잘못된 에셋 요청) + SoundController 가 없는 이름·id 0·로드 실패를 조용히 넘김
+    sconf_raw = read(os.path.join(ROOT, "src/shared/SoundConfig.luau")) if os.path.isfile(os.path.join(ROOT, "src/shared/SoundConfig.luau")) else ""
+    sconf_tbl = sconf_raw[sconf_raw.index("SoundConfig.SFX = {"):] if "SoundConfig.SFX = {" in sconf_raw else ""
+    sids = [int(x) for x in re.findall(r"id = (\d+)", sconf_tbl)]
+    check(len(sids) >= 20 and all(i > 0 for i in sids), "SoundController", f"SoundConfig SFX·MUSIC 사운드 id {len(sids)}개 모두 > 0 (0 이면 재생 방지)")
+    check("local function usable(def)" in sc and "if not usable(def) then return end" in sc and "if not usable(def) or not pos then return end" in sc, "SoundController", "없는 소리 이름 · id 0 · 로드 실패 소리는 조용히 return (usable)")
 
     # ── 5. 스토리 Lv.10 잠금 — StoryData.UNLOCK_LEVEL · 서버 ModeService · 클라 UI/포탈 ──
     check("StoryData.UNLOCK_LEVEL = 10" in sd, "StoryLock", "StoryData.UNLOCK_LEVEL = 10")
@@ -4165,6 +4171,8 @@ def check_ce97138():
     wdf = _flat(wd)
     sfx = read(os.path.join(ROOT, "src/client/SoundController.luau"))
     sfxf = _flat(sfx)
+    sconf_path = os.path.join(ROOT, "src/shared/SoundConfig.luau")
+    sconfxf = _flat(read(sconf_path)) if os.path.isfile(sconf_path) else ""
     weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
     cs = read(os.path.join(ROOT, "src/server/CombatService.server.luau"))
     csf = _flat(cs)
@@ -4256,8 +4264,8 @@ def check_ce97138():
     check("if VM.folder then VM.folder:Destroy() end" in fpsf, "ce97138(연결)", "무기 교체 시 옛 뷰모델 폴더 Destroy — 손 · 효과 부품까지 정리 (누수 없음)")
 
     # ── 4. 소리 · 무기 모델 부품 (탄창 없는 총에 탄창 추가) ──
-    check("magSeat = { id = 9119717529, vol = 0.5, pitch = 1.05, len = 0.2 }" in sfxf and "boltRack = { id = 9112913483, vol = 0.55, pitch = 1.45, len = 0.45 }" in sfxf,
-          "ce97138(소리)", "SoundController — magSeat · boltRack 정의 (id > 0)")
+    check("magSeat = { id = 9119717529, vol = 0.5, pitch = 1.05, len = 0.2 }" in sconfxf and "boltRack = { id = 9112913483, vol = 0.55, pitch = 1.45, len = 0.45 }" in sconfxf,
+          "ce97138(소리)", "SoundConfig — magSeat · boltRack 정의 (id > 0)")
     for lit, label in [
         ('{ n = "Cell", size = { 0.2, 0.5, 0.3 }, pos = { 0, -0.42, -0.12 }, role = "glow", special = "mag", rxDeg = -7 }', "plasma Cell 탄창"),
         ('{ n = "CryoCell", shape = "cyl", size = { 1.1, 0.34 }, pos = { 0, -0.36, -0.3 }, role = "accent", ryDeg = 90, special = "mag" }', "cryo CryoCell 탄창"),
@@ -4439,6 +4447,661 @@ def check_900a818():
     check("adminShrine" in lbd or "어드민" in lbd, "c5c452a(T10 코드)", "어드민 성소 코드 유지")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 21. 64eecdd — T8 원본 의상 지오메트리(OutfitGeo) · 세트 장착(equipSet, 서버 권위)
+# ────────────────────────────────────────────────────────────────────────────
+def _parse_source_outfit_lists(html):
+    """원본 OUTFITS 의 top/bottom geo · arms · hip 좌표 목록 (한 줄로 쓰인 hip 포함)."""
+    s = html.index("const OUTFITS = [")
+    e = html.index("\n];\n", s)
+    objs = re.split(r"\n  \{\n", html[s:e])[1:]
+
+    def pval(v):
+        v = v.strip()
+        if v.startswith("0x"):
+            return int(v, 16)
+        if v.startswith("'"):
+            return v[1:-1]
+        if v.startswith("["):
+            out = []
+            for x in v.replace("Math.PI", "3.141592653589793")[1:-1].split(","):
+                x = x.strip()
+                if "/" in x:
+                    a, b = x.split("/")
+                    out.append(float(a) / float(b))
+                elif any(c in x for c in ".eE"):
+                    out.append(float(x))
+                else:
+                    out.append(int(x))
+            return out
+        return float(v) if any(c in v for c in ".eE") else int(v)
+
+    def entries(txt):
+        out = []
+        for line in txt.split("\n"):
+            for m in re.finditer(r"\{[^{}]*\}", line):
+                seg = m.group(0)
+                ent = {}
+                for k in ("t", "p", "s", "c", "g", "r", "o"):
+                    mm = re.search(r"\b" + k + r": ('[^']*'|\[[^\]]*\]|0x[0-9a-fA-F]+|-?[\d.]+)", seg)
+                    if mm:
+                        ent[k] = pval(mm.group(1))
+                out.append(ent)
+        return out
+
+    src = {}
+    for ob in objs:
+        m = re.search(r"id: '([a-z0-9_]+)', slot: '([a-z]+)'", ob)
+        if not m:
+            continue
+        oid, slot = m.groups()
+        parts = {}
+        for part in ("geo", "arms", "hip"):
+            mi = re.search(r"\n    " + part + r": \[(.*)\],\n", ob)
+            if mi and "\n" not in mi.group(1):
+                parts[part] = entries(mi.group(1))
+                continue
+            mm = re.search(r"\n    " + part + r": \[\n(.*?)\n    \]", ob, re.S)
+            if mm:
+                parts[part] = entries(mm.group(1))
+        src[oid] = (slot, parts)
+    return src
+
+
+def _parse_outfit_geo_luau():
+    src = read(os.path.join(ROOT, "src/shared/OutfitGeo.luau"))
+    src = re.sub(r"math\.pi\s*/\s*2", "1.5707963267948966", src)
+    toks = _lua_tokens(src)
+    val, _ = _parse_lua_value(toks, toks.index("return") + 1)
+    return val
+
+
+def _parse_outfits_list_rows():
+    """Outfits.luau 의 LIST 에서 (id, slot, set, name) 목록."""
+    src = read(os.path.join(ROOT, "src/shared/Outfits.luau"))
+    blk = src[src.index("Outfits.LIST = {"):src.index("\n}\n", src.index("Outfits.LIST = {"))]
+    rows = []
+    for ln in blk.split("\n"):
+        m = re.search(r'\{ id = "([a-z0-9_]+)", slot = "([a-z]+)", name = "([^"]+)"', ln)
+        if not m:
+            continue
+        sm = re.search(r'set = "([a-z]+)"', ln)
+        rows.append((m.group(1), m.group(2), sm.group(1) if sm else None, m.group(3)))
+    return rows
+
+
+def check_64eecdd(html=None):
+    geo_p = os.path.join(ROOT, "src/shared/OutfitGeo.luau")
+    ob_p = os.path.join(ROOT, "src/shared/OutfitBuilder.luau")
+    outf_p = os.path.join(ROOT, "src/shared/Outfits.luau")
+    econ_p = os.path.join(ROOT, "src/server/EconomyService.server.luau")
+    ui_p = os.path.join(ROOT, "src/client/UIController.client.luau")
+    oa_p = os.path.join(ROOT, "src/server/OutfitApplier.server.luau")
+    check(os.path.isfile(geo_p), "64eecdd(OutfitGeo)", "새 모듈 존재: src/shared/OutfitGeo.luau")
+    geo = _parse_outfit_geo_luau() if os.path.isfile(geo_p) else {}
+    ob = read(ob_p) if os.path.isfile(ob_p) else ""
+    obf = _flat(ob)
+    outf = read(outf_p) if os.path.isfile(outf_p) else ""
+    outf_f = _flat(outf)
+    econ = read(econ_p) if os.path.isfile(econ_p) else ""
+    econ_f = _flat(econ)
+    ui = read(ui_p) if os.path.isfile(ui_p) else ""
+    ui_f = _flat(ui)
+    oa = read(oa_p) if os.path.isfile(oa_p) else ""
+    oa_f = _flat(oa)
+
+    # ── 1. OutfitGeo — 상의·바지 45벌 410파츠, 원본 OUTFITS 와 값 1:1 ──
+    n_entries = sum(len(v) for d in geo.values() for v in d.values())
+    check(len(geo) == 45 and n_entries == 410, "64eecdd(OutfitGeo)",
+          f"OutfitGeo = 상의·바지 45벌 410파츠 (실제 {len(geo)}벌 {n_entries}파츠)")
+    check(all(k.startswith("top_") or k.startswith("bottom_") for k in geo), "64eecdd(OutfitGeo)",
+          "OutfitGeo 키는 전부 top_ · bottom_ (상의·바지만)")
+    armor_missing = [a for a in ("adm_chest", "adm_greaves", "dmk_chest", "dmk_greaves") if a in geo]
+    check(not armor_missing, "64eecdd(OutfitGeo)",
+          f"어드민·대마왕 갑옷 4종은 OutfitGeo 에 없음 — 기존 전용 모양(armored 경로) 유지 (들어 있음: {armor_missing})")
+    if html:
+        src = _parse_source_outfit_lists(html)
+        src_tb = {k: v for k, v in src.items() if v[0] in ("top", "bottom")}
+        check(len(src_tb) == 49, "64eecdd(OutfitGeo)", f"원본 OUTFITS 상의·바지 49벌 (실제 {len(src_tb)})")
+
+        def same_ent(a, b):
+            if set(a.keys()) != set(b.keys()):
+                return False
+            for k in a:
+                if k == "t":
+                    if a[k] != b[k]:
+                        return False
+                elif k in ("p", "s", "r"):
+                    if len(a[k]) != len(b[k]) or any(abs(x - y) > 1e-9 for x, y in zip(a[k], b[k])):
+                        return False
+                elif k == "c":
+                    if str(a[k]).lower() != str(b[k]).lower():
+                        return False
+                else:
+                    if abs(float(a[k]) - float(b[k])) > 1e-9:
+                        return False
+            return True
+
+        mism, listmism, checked = [], [], 0
+        skip = ("adm_chest", "adm_greaves", "dmk_chest", "dmk_greaves")
+        for oid, (slot, parts) in src_tb.items():
+            if oid in skip:
+                if oid in geo:
+                    listmism.append(oid + ": 갑옷인데 OutfitGeo 에 있음")
+                continue
+            if oid not in geo:
+                listmism.append(oid + ": OutfitGeo 에 없음")
+                continue
+            want = ["geo", "arms"] if slot == "top" else ["hip", "geo"]
+            extra = [k for k in geo[oid] if k not in want]
+            if extra:
+                listmism.append(oid + ": 여분 키 " + ",".join(extra))
+            for part in want:
+                a_list, b_list = parts.get(part, []), geo[oid].get(part, [])
+                if len(a_list) != len(b_list):
+                    listmism.append(f"{oid}.{part}: 원본 {len(a_list)} vs 로블록스 {len(b_list)}")
+                    continue
+                for i, (a, b) in enumerate(zip(a_list, b_list)):
+                    checked += 1
+                    if not same_ent(a, b):
+                        mism.append(f"{oid}.{part}[{i}]")
+        check(not listmism and not mism, "64eecdd(OutfitGeo)",
+              f"원본 OUTFITS 상의·바지 45벌 {checked}파츠 t·p·s·c·g·r·o 1:1 일치 (값 불일치 {len(mism)} {mism[:3]} · 목록 {len(listmism)} {listmism[:3]})")
+        # 원본 파츠의 종류 분포 — 이식이 빠뜨린 모양 없음
+        kinds = {}
+        for oid, (slot, parts) in src_tb.items():
+            if oid in skip:
+                continue
+            for lst in parts.values():
+                for ent in lst:
+                    kinds[ent.get("t")] = kinds.get(ent.get("t", ""), 0) + 1
+        check(set(kinds) == {"b", "c", "k", "o", "r"} and kinds.get("b") == 364 and kinds.get("o") == 27 and kinds.get("c") == 15
+              and kinds.get("k") == 3 and kinds.get("r") == 1,
+              "64eecdd(OutfitGeo)",
+              f"원본 파츠 모양 5종(b 상자·c 원기둥·k 원뿔·o 구·r 고리) 분포 1:1 — {dict(sorted(kinds.items()))}")
+    else:
+        check(True, "64eecdd(OutfitGeo)", "원본 html 없음 — OutfitGeo 원본 대조는 생략")
+
+    # ── 2. OutfitBuilder — OutfitGeo 조립 · R6 표 · 원통(CylinderMesh) · 어두운 색 보정 · 민소매/반바지 맨살 ──
+    for lit, label in [
+        ('local OutfitGeo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("OutfitGeo"))', "OutfitGeo require"),
+        ('local function buildGeo(folder, body, def) local geo = OutfitGeo[def.id] if not geo then return false end', "buildGeo — OutfitGeo 에 있으면 조립, 없으면 false"),
+        ('function OutfitBuilder.top(folder, body, def) if buildGeo(folder, body, def) then return end', "top: buildGeo 먼저 (없으면 기존 전용 모양)"),
+        ('function OutfitBuilder.bottom(folder, body, def) if buildGeo(folder, body, def) then return end', "bottom: buildGeo 먼저 (없으면 기존 전용 모양)"),
+        ('elseif shape == "tube" then -- 세운 원기둥 (가로 · 세로 굵기를 따로 줄 수 있다) Instance.new("CylinderMesh").Parent = p', "tube = CylinderMesh 세운 원기둥 (로컬 Y축 — 원본 원기둥 반지름×높이 대응)"),
+        ('local FRAME_R6 = {', "R6 한 덩어리 부위용 FRAME_R6 표"),
+        ('local r6 = target.Name == "Torso" or target.Name:find(" ") ~= nil', "R6 판별 — Torso·이름에 공백(Left Arm)"),
+        ('local k = target.Size / f.size', "부위 실제 크기 / FRAME 비율 k 로 크기·위치 환산"),
+        ('local pos = V(cf.X, cf.Y - f.y, cf.Z) * k', "위치도 k 배 — FRAME 중심(y) 기준 상대 좌표"),
+        ('else limbs["upper" .. kind .. side], limbs["lower" .. kind .. side] = p, p end', "R6 팔다리: 한 파츠를 upper·lower 양쪽 키에 (FRAME_R6 로 맞춤)"),
+        ('local r, thick = s[1] * 3.2, s[2] * 2 * 3.2 for k = 0, 11 do local a = k / 12 * math.pi * 2 put(fr, name, "block", V(r * 0.54, thick, thick), at * A(0, 0, a) * CF(0, r, 0), color, o) end', "고리(r) = 12토막 원형 배치 (반지름 r = s[1]·굵기 = s[2])"),
+        ('for k = 0, 3 do local f = bottom + (top - bottom) * (k + 0.5) / 4', "원뿔·나팔꼴 = 4토막 원통 근사 (top/bottom 비율)"),
+        ('if 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B >= 0.105 then return c end return c:Lerp(Color3.fromRGB(150, 150, 150), 0.26)', "원본 outfitMat 처럼 아주 어두운 색만 150회색으로 26% 밝힘 (발광 파츠 제외)"),
+        ('local flip = (m == nil and side == -1) and -1 or 1', "미러(왼팔·왼다리) 회전 Y·Z 반전 — 어깨(몸통 목록) 파츠는 그대로"),
+        ('local BARE_LEGS = { bottom_shorts = true, bottom_pharaoh = true }', "반바지·킬트는 종아리 맨살 (BARE_LEGS)"),
+        ('p.Color = topDef.id == "top_tank" and body.head.Color or main', "민소매 탱크탑은 맨팔 (head 색 = 피부색)"),
+        ('if (zone == "leg" or zone == "arm") and side == -1 then x = -x end', "왼쪽 팔·다리는 x 반전 (원본 mirror 와 같음)"),
+        ('o = { neon = spec.g ~= nil and spec.g ~= 0, tr = spec.o and 1 - spec.o or 0 }', "발광 g → Neon · 불투명도 o → Transparency(1-o)"),
+    ]:
+        check(lit in obf, "64eecdd(OutfitBuilder)", label)
+    check("body.head.Color =" not in obf, "64eecdd(OutfitBuilder)", "T18 유지 — 머리 색·모양은 건드리지 않음 (head.Color 는 읽기만)")
+    check("top_knight = 0.14, top_samurai = 0.1, top_pharaoh = 0.16, bottom_knight = 0.14, bottom_samurai = 0.1, bottom_pharaoh = 0.16," in obf
+          and "top_leather = 0.08, bottom_leather = 0.08," in obf, "64eecdd(OutfitBuilder)", "SHINY — 쇠·금·가죽 반사도 (기사·사무라이·파라오·가죽)")
+    check(obf.count("if buildGeo(folder, body, def) then return end") == 2 and obf.count("def = OutfitGeo[def.id]") == 0,
+          "64eecdd(OutfitBuilder)", "buildGeo 호출은 top·bottom 2곳뿐")
+    check('if def.slot == "top" then each(geo.geo, "torso", 0) for _, side in ipairs({ -1, 1 }) do each(geo.arms, "arm", side) end else each(geo.hip, "hip", 0) for _, side in ipairs({ -1, 1 }) do each(geo.geo, "leg", side) end end' in obf,
+          "64eecdd(OutfitBuilder)", "상의 = geo(몸통)+arms(양팔) · 바지 = hip(허리)+geo(양다리) 조립")
+
+    # ── 3. Outfits.setPieces — 세트 부위 고르기 (고른 옷 → 입은 옷 → 보유 → 목록 순) ──
+    for lit, label in [
+        ("function Outfits.setPieces(o, owns, equipped)", "Outfits.setPieces(o, owns, equipped)"),
+        ("if not o or not o.set then return ids, have, total, missing end", "세트 없는 옷은 빈 결과"),
+        ("if p.set == o.set then", "같은 set 의 옷만 후보"),
+        ("local score = owns(p.id) and (p.id == o.id and 4 or (equipped and equipped[slot.id] == p.id and 3) or 2) or (p.id == o.id and 1 or 0)",
+         "점수 순서 — 고른 옷(4) > 입은 옷(3) > 보유(2) > 고른 미보유(1) > 0"),
+        ("if bestScore >= 2 then ids[slot.id] = best.id have += 1 else missing[#missing + 1] = best.name end",
+         "보유(bestScore>=2)만 ids 에 담고 나머지는 missing 이름"),
+    ]:
+        check(lit in outf_f, "64eecdd(세트 장착)", label)
+
+    rows = _parse_outfits_list_rows()
+    byslot = {"hat": [], "top": [], "bottom": []}
+    info = {}
+    for oid, slot, st, nm in rows:
+        info[oid] = (slot, st, nm)
+        if slot in byslot:
+            byslot[slot].append(oid)
+
+    def model_set_pieces(oid, owns_set, equipped):
+        slot_o, st_o, _ = info[oid]
+        ids, have, total, missing = {}, 0, 0, []
+        for slot in ("hat", "top", "bottom"):
+            best, best_score = None, -1
+            for pid in byslot[slot]:
+                if info[pid][1] == st_o:
+                    owned = pid in owns_set
+                    eq = equipped.get(slot) == pid
+                    if owned:
+                        sc = 4 if pid == oid else (3 if eq else 2)
+                    else:
+                        sc = 1 if pid == oid else 0
+                    if sc > best_score:
+                        best, best_score = pid, sc
+            if best:
+                total += 1
+                if best_score >= 2:
+                    ids[slot] = best
+                    have += 1
+                else:
+                    missing.append(info[best][2])
+        return ids, have, total, missing
+
+    geo_ids = [k for k in geo]
+    set_ids = sorted(set(info[k][1] for k in geo_ids if info[k][1]))
+    bad = []
+    singleton = []
+    for oid in geo_ids:
+        st = info[oid][1]
+        set_items = [p for p in rows if p[2] == st]
+        all_owned = set(x[0] for x in set_items)
+        # 1) 아무것도 없음 — 보유 0 · ids 없음 · missing 이름 수 = total
+        ids, have, total, missing = model_set_pieces(oid, set(), {})
+        if total < 2:
+            singleton.append(st)
+        if have != 0 or ids or len(missing) != total:
+            bad.append(oid + ":0")
+        # 2) 전부 보유 — 부위마다 한 벌, 모두 같은 세트·같은 부위
+        ids, have, total, missing = model_set_pieces(oid, all_owned, {})
+        if have != total or missing or any(info[v][1] != st or info[v][0] != k for k, v in ids.items()):
+            bad.append(oid + ":all")
+        # 3) 고른 옷만 보유 — 그 부위는 고른 옷
+        ids, have, total, missing = model_set_pieces(oid, {oid}, {})
+        if have != 1 or ids.get(info[oid][0]) != oid:
+            bad.append(oid + ":one")
+        # 4) 전부 보유·전부 착용 → worn(클라 판정) true
+        ids, _, _, _ = model_set_pieces(oid, all_owned, {})
+        ids2, have, total, missing = model_set_pieces(oid, all_owned, dict(ids))
+        worn = have > 0 and all(ids.get(k) == v for k, v in ids2.items())
+        if not worn:
+            bad.append(oid + ":worn")
+    check(not bad, "64eecdd(세트 장착)",
+          f"세트 {len(set_ids)}종 · 세트 옷 {len(geo_ids)}벌 시나리오 추적 — 0벌/전부/고른 옷만/전부 착용(worn) 모두 일치 (불일치 {bad[:5]})")
+    check(sorted(set(singleton)) == ["school", "science"], "64eecdd(세트 장착)",
+          f"1부위뿐인 세트({sorted(set(singleton))})는 total < 2 → 세트 버튼 없음 · 나머지 세트는 모두 2부위 이상")
+    multi = {st: [p[0] for p in rows if p[2] == st] for st in set_ids}
+    multi_slot = [st for st, its in multi.items() if len(its) > len(set(info[x][0] for x in its))]
+    check(len(multi_slot) >= 3, "64eecdd(세트 장착)", f"한 부위에 여러 벌인 세트 {len(multi_slot)}종(예: tactical·cyber·funny) — 고른 옷·입은 옷 우선순위가 의미 있음")
+
+    # ── 4. 서버 권위 — Economy.equipSet ──
+    es = econ[econ.index("function Economy.equipSet(player, ids)"):] if "function Economy.equipSet(player, ids)" in econ else ""
+    es = es[:es.index("\nend\n") + 5] if es else ""
+    esf = _flat(es)
+    check(es != "", "64eecdd(세트 장착 서버)", "Economy.equipSet(player, ids) 정의")
+    for lit, label in [
+        ('for _, slot in ipairs({ "hat", "top", "bottom" }) do local id = ids[slot]', "부위는 hat·top·bottom 만 읽음 (pose·임의 키 무시)"),
+        ('if type(id) ~= "string" then return false, "bad_outfit" end', "문자열이 아니면 거절"),
+        ('if id ~= "" then local o = Outfits.get(id) if not o or o.slot ~= slot then return false, "bad_outfit" end',
+         "빈 문자열 = 벗기 / 없는 옷·부위가 틀린 옷은 거절"),
+        ('if not Outfits.owned(id, isAdmin, profile.ownedOutfits, function(camp) return StoryData.campAllClear(profile, camp) end) then return false, "not_owned" end',
+         "보유 검증 — Outfits.owned(어드민 전용은 어드민만 · 스토리 보상은 캠프 올클리어 · 나머지 ownedOutfits)"),
+        ('if count == 0 then return false, "bad_outfit" end', "아무 부위도 없으면 거절"),
+        ('for slot, id in pairs(want) do profile.equipped[slot] = id end', "모두 통과한 뒤에만 한 번에 적용"),
+    ]:
+        check(lit in esf, "64eecdd(세트 장착 서버)", label)
+    if esf:
+        i_chk = esf.index('if count == 0 then return false, "bad_outfit" end')
+        i_apply = esf.index("for slot, id in pairs(want) do profile.equipped[slot] = id end")
+        check(i_chk < i_apply and esf.count("profile.equipped[") == 1,
+              "64eecdd(세트 장착 서버)", "원자성 — equipped 를 바꾸는 곳은 검증 루프 뒤 1곳뿐 (하나라도 틀리면 아무것도 안 바뀜)")
+        check("return true, nil" in esf and "changed(player)" in esf, "64eecdd(세트 장착 서버)", "적용 뒤 changed(player) → OutfitApplier 재적용")
+    check('if type(payload.set) == "table" then return Economy.equipSet(player, payload.set) end' in econ_f
+          and 'return Economy.equipOutfit(player, payload.slot, payload.id) end) end)' in econ_f,
+          "64eecdd(세트 장착 서버)", "EquipOutfit Remote — payload.set 이 표면 equipSet, 아니면 기존 equipOutfit 그대로")
+    check('evEquipOutfit.OnServerEvent:Connect(function(player, payload) if type(payload) ~= "table" then return end handle(player, "equipOutfit"' in econ_f,
+          "64eecdd(세트 장착 서버)", "payload 가 표가 아니면 무시 (기존 검증 유지)")
+    # 보유 규칙 (Outfits.owned) — 어드민 전용은 어드민만, 스토리 보상은 캠프 클리어, 나머지는 구매 기록
+    for lit, label in [
+        ("if o.adminOnly then return isAdmin == true end", "Outfits.owned: adminOnly → isAdmin 만 true"),
+        ("if o.storyOnly then local camp = Outfits.STORY_ONLY_CAMP[id] if camp == nil then return true end if ownedOutfits and ownedOutfits[id] then return true end return storyCampAllClear ~= nil and storyCampAllClear(camp) == true end",
+         "Outfits.owned: storyOnly → ownedOutfits 또는 캠프 올클리어"),
+        ("return ownedOutfits ~= nil and ownedOutfits[id] == true", "Outfits.owned: 일반 옷 → ownedOutfits[id] == true 만"),
+    ]:
+        check(lit in outf_f, "64eecdd(세트 장착 서버)", label)
+
+    # ── 5. 클라이언트 UI — 세트 장착/벗기 버튼 ──
+    for lit, label in [
+        ("local ids, have, total, missing = Outfits.setPieces(o, ownsOutfit, equipped)", "옷 카드마다 setPieces 로 세트 부위 계산 (ownsOutfit = 서버와 같은 owned 규칙)"),
+        ('if total >= 2 and (not special or have > 0) then', "2부위 이상 세트만 버튼 · 어드민·스토리 특수 세트는 1벌 이상 보유 때만"),
+        ('label = worn and "세트 벗기" or string.format("세트 장착\\n%d / %d벌", have, total)', "버튼 문구 — 세트 벗기 / 세트 장착 n / m벌"),
+        ('for slot, id in pairs(ids) do send[slot] = worn and "" or id end', "벗기는 빈 문자열 · 장착은 부위별 id"),
+        ("remotes[Remotes.EquipOutfit]:FireServer({ set = send })", "EquipOutfit Remote 로 { set = ... } 전송"),
+        ('if have == 0 then panelFooter.Text = "이 세트는 아직 가진 옷이 없습니다 — " .. table.concat(missing, " · ") return end', "가진 옷 0벌이면 전송하지 않고 안내만"),
+        ('if not worn and #missing > 0 then panelFooter.Text = "가진 옷만 입었습니다 · 없는 옷: " .. table.concat(missing, " · ") end', "일부만 가졌으면 가진 옷만 입힌다고 안내"),
+        ('if catalog.setButton then catalog.setButton:Destroy() catalog.setButton = nil end', "다른 물건을 고르면 세트 버튼 Destroy (중복·누수 없음)"),
+        ('catalog.button.Size = UDim2.new(0.5, -13, 0, 42)', "세트 버튼이 있으면 기존 버튼을 왼쪽 절반으로"),
+    ]:
+        check(lit in ui_f, "64eecdd(세트 UI)", label)
+    check("FireServer({ set = send })" in ui and "FireServer({ set =" in ui and ui.count("FireServer({ set =") == 1,
+          "64eecdd(세트 UI)", "세트 전송 경로 1곳뿐")
+
+    # ── 6. T18(머리 원래 아바타) · T34(hideOutfit 시각 전용) · 리스폰·벗기 정리 ──
+    check('local old = character:FindFirstChild("SFOutfit") if old then old:Destroy() end' in oa_f,
+          "64eecdd(정리)", "적용할 때마다 옛 SFOutfit 폴더 Destroy — 리스폰·벗기·재장착 시 파츠 중복·누수 없음")
+    check('folder.Name = "SFOutfit"' in oa_f, "64eecdd(정리)", "파츠는 캐릭터 아래 SFOutfit 폴더 하나에 (부위 파츠는 WeldConstraint 로 용접)")
+    check("if profile.settings and profile.settings.hideOutfit then return nil end" in oa_f,
+          "64eecdd(T34)", "T34 유지 — hideOutfit 이면 wearing 이 nil (모습만 원래 아바타)")
+    check("local bonus = Outfits.hpBonus(isAdmin, equipped)" in oa_f and "if Combat and Combat.setArmorBonus then Combat.setArmorBonus(player, bonus) end" in oa_f,
+          "64eecdd(T34)", "T34 유지 — 체력 보너스는 equipped 원본으로 계산 (hideOutfit·세트 장착과 무관)")
+    check("if isAdmin and equipped and equipped.top == Outfits.ADMIN_ARMOR_CHEST then return Outfits.ADMIN_ARMOR_HP_BONUS end" in outf_f,
+          "64eecdd(T34)", "hpBonus — 어드민이 adm_chest 를 입었을 때만 +120")
+    check("if isAdmin and equipped and equipped.top == Outfits.ADMIN_ARMOR_CHEST" in outf_f and "if o.adminOnly then return isAdmin == true end" in outf_f,
+          "64eecdd(보안)", "어드민 전용 갑옷 — 비어드민은 owned 도 wearing 도 거짓 (set 장착으로도 못 입음)")
+    check("setArmorBonus" in oa and "hpBonus(isAdmin, equipped)" in oa, "64eecdd(보안)", "체력 보너스는 서버 OutfitApplier 만 (클라이언트 값 신뢰 없음)")
+    check("receiptIds" in _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau"))), "64eecdd(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+    cfgf = _flat(read(os.path.join(ROOT, "src/shared/GameConfig.luau")))
+    csf = _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau")))
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    check("[406246487] = true" in cfgf, "64eecdd(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "64eecdd(보안)", "안전 구역 사격 차단 유지")
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None,
+          "64eecdd(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 22. fea7f62 — T4 ProcessReceipt 저장 확인 뒤 PurchaseGranted · T1 SoundConfig · 배지 백필(syncEarned)
+# ────────────────────────────────────────────────────────────────────────────
+def check_fea7f62():
+    def _nc(txt):
+        return _flat(re.sub(r"--[^\n]*", "", txt))
+    monet = read(os.path.join(ROOT, "src/server/MonetizationService.server.luau"))
+    monetf = _nc(monet)
+    sc_p = os.path.join(ROOT, "src/client/SoundController.luau")
+    sc_raw = read(sc_p) if os.path.isfile(sc_p) else ""
+    scf = _nc(sc_raw)
+    sconf_p = os.path.join(ROOT, "src/shared/SoundConfig.luau")
+    sconf_raw = read(sconf_p) if os.path.isfile(sconf_p) else ""
+    sconf_f = _nc(sconf_raw)
+    badge_p = os.path.join(ROOT, "src/server/BadgeService.server.luau")
+    badge_raw = read(badge_p) if os.path.isfile(badge_p) else ""
+    badgef = _nc(badge_raw)
+    lf = read(os.path.join(ROOT, "src/client/LobbyFloat.client.luau"))
+    lff = _flat(lf)
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+
+    # ── 1. T4 결제: 지급은 즉시, PurchaseGranted 는 저장 성공 뒤에만 ──
+    for lit, label in [
+        ('local RunService = game:GetService("RunService")', "RunService require (Studio 판정)"),
+        ("local unsaved = {}", "unsaved — 지급했지만 아직 저장 못한 영수증 표"),
+        ('local result = confirmSaved(player, receiptKey, "granted")', "지급 뒤 confirmSaved(…, 'granted') 결과를 그대로 반환"),
+        ('if result == "granted" or result == "duplicate" then return Enum.ProductPurchaseDecision.PurchaseGranted end', "ProcessReceipt — granted·duplicate 만 PurchaseGranted"),
+        ('warn("[MonetizationService] 영수증 처리 보류 (" .. tostring(result) .. ")") return Enum.ProductPurchaseDecision.NotProcessedYet', "그 외(not_saved·unknown_product 등)는 NotProcessedYet (로블록스가 다시 물어봄)"),
+        ('if not ok then warn("[MonetizationService] 영수증 처리 오류: " .. tostring(result)) return Enum.ProductPurchaseDecision.NotProcessedYet end', "처리 중 오류도 NotProcessedYet (지급 안 됐으면 다시 시도)"),
+        ('if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end', "플레이어 없음 → NotProcessedYet"),
+        ('if Data.canSave and not Data.canSave(player) then return "profile_not_saveable" end', "프로필을 저장할 수 없으면(읽기 실패) 지급 전에 거절 → NotProcessedYet"),
+        ('local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "")', "영수증 키 = PurchaseId (없으면 ReceiptId)"),
+        ('if receiptKey ~= "" and purchases.receiptIds[receiptKey] ~= nil then if unsaved[receiptKey] then return confirmSaved(player, receiptKey, "duplicate") end return "duplicate" end',
+         "이미 지급한 영수증 — unsaved 면 저장만 재시도(지급 없음), 아니면 duplicate"),
+        ('if receiptKey ~= "" then purchases.receiptIds[receiptKey] = { product = product.key, productId = receiptInfo.ProductId, at = os.time() } trimReceipts(purchases.receiptIds) end',
+         "지급 전에 receiptIds 기록 (재시도 때 중복 지급 차단)"),
+        ('if product.kind == "revive" then Monet.onRevivePurchased(player)', "9 R$ 부활 지급 경로 그대로"),
+        ('Data.touch(player) local result = confirmSaved(player, receiptKey, "granted")', "Data.touch 뒤 저장 확인"),
+    ]:
+        check(lit in monetf, "fea7f62(결제)", label)
+    check('local function confirmSaved(player, receiptKey, result) unsaved[receiptKey] = true if Data.saveNow(player) or RunService:IsStudio() then unsaved[receiptKey] = nil return result end return "not_saved" end' in monetf,
+          "fea7f62(결제)", "confirmSaved — 저장(saveNow) 성공 또는 Studio 일 때만 완료 표시, 저장 실패면 'not_saved'")
+    check(monet.count('return "granted"') == 0 and "Data.saveNow(player) Monet.sync(player)" not in monetf,
+          "fea7f62(결제)", "옛 경로 제거 — saveNow 결과 무시하고 'granted' 반환하던 코드 없음")
+    check("local old" not in monet and "RunService:IsStudio()" in monet, "fea7f62(결제)", "Studio(메모리 폴백=저장 불가)에서는 결제 테스트가 막히지 않게 허용")
+
+    # 시나리오 추적 — 저장 실패 2회 → 성공 → 재요청 (영수증 1개 = 코인 1000 한 번)
+    class ReceiptModel:
+        def __init__(self, studio=False):
+            self.receiptIds, self.unsaved, self.coins, self.returns = {}, {}, 0, []
+            self.saves = []
+            self.studio = studio
+        def saveNow(self):
+            ok = self.saves.pop(0) if self.saves else False
+            self.returns.append(ok)
+            return ok
+        def confirmSaved(self, rk, result):
+            self.unsaved[rk] = True
+            if self.saveNow() or self.studio:
+                self.unsaved.pop(rk, None)
+                return result
+            return "not_saved"
+        def grant(self, rk, product):
+            if rk != "" and rk in self.receiptIds:
+                if self.unsaved.get(rk):
+                    return self.confirmSaved(rk, "duplicate")
+                return "duplicate"
+            if product == "unknown":
+                return "unknown_product"
+            if rk != "":
+                self.receiptIds[rk] = True
+            if product == "coins1000":
+                self.coins += 1000
+            return self.confirmSaved(rk, "granted")
+        def process(self, rk, product):
+            r = self.grant(rk, product)
+            return ("PurchaseGranted" if r in ("granted", "duplicate") else "NotProcessedYet"), r
+
+    m = ReceiptModel()
+    seq = []
+    m.saves = [False, False, True]
+    for _ in range(4):
+        seq.append(m.process("R-1", "coins1000"))
+    ok1 = (seq[0] == ("NotProcessedYet", "not_saved") and seq[1] == ("NotProcessedYet", "not_saved")
+           and seq[2] == ("PurchaseGranted", "duplicate") and seq[3] == ("PurchaseGranted", "duplicate")
+           and m.coins == 1000 and m.unsaved == {})
+    check(ok1, "fea7f62(결제 시나리오)", f"저장 실패 2회 → 성공 → 재요청: 1000₵ 정확히 1회 · 3번째에만 PurchaseGranted (코인 {m.coins} · 상태 {seq})")
+    m.saves = [True]
+    nxt = m.process("R-2", "coins1000")
+    check(nxt == ("PurchaseGranted", "granted") and m.coins == 2000, "fea7f62(결제 시나리오)", f"새 영수증 +1000₵ 즉시 저장 성공 → PurchaseGranted (코인 {m.coins})")
+    unk = m.process("R-3", "unknown")
+    check(unk[0] == "NotProcessedYet" and m.coins == 2000, "fea7f62(결제 시나리오)", "모르는 상품 → 지급 없음 · NotProcessedYet")
+    # 서버가 저장 전에 꺼진 경우: 새 서버(영수증 기록 없음)에서 같은 영수증이 다시 오면 그때 한 번 지급
+    crash = ReceiptModel()
+    crash.saves = [False]
+    first = crash.process("R-9", "coins1000")
+    m2 = ReceiptModel()
+    m2.saves = [True]
+    replay = m2.process("R-9", "coins1000")
+    check(first[0] == "NotProcessedYet" and crash.coins == 1000 and replay == ("PurchaseGranted", "granted") and m2.coins == 1000,
+          "fea7f62(결제 시나리오)", "저장 전 서버 종료 → 새 서버 재시도: 그 서버에서 딱 1회 지급 후 저장 → PurchaseGranted")
+    # 저장 뒤 응답 유실: 새 서버가 저장된 receiptIds 를 읽으면 지급 없이 duplicate → PurchaseGranted
+    m3 = ReceiptModel()
+    m3.receiptIds = {"R-9": True}
+    m3.saves = [True]
+    replay2 = m3.process("R-9", "coins1000")
+    check(replay2 == ("PurchaseGranted", "duplicate") and m3.coins == 0, "fea7f62(결제 시나리오)", "저장 뒤 응답 유실 → 재요청은 duplicate(지급 없음) → PurchaseGranted")
+    st = ReceiptModel(studio=True)
+    st.saves = [False]
+    st_res = st.process("R-S", "coins1000")
+    check(st_res == ("PurchaseGranted", "granted") and st.coins == 1000, "fea7f62(결제 시나리오)", "Studio 허용 — 저장 불가 환경에서도 1회 지급 뒤 PurchaseGranted")
+    check("if receiptKey ~= \"\" and purchases.receiptIds[receiptKey] ~= nil then" in monetf and "trimReceipts(purchases.receiptIds)" in monetf,
+          "fea7f62(결제)", "빈 영수증 키는 기록하지 않음 (로블록스 실제 영수증은 항상 PurchaseId 포함) · 최근 200개만 유지")
+
+    # ── 2. T1 SoundConfig 분리 ──
+    check(os.path.isfile(sconf_p), "fea7f62(소리)", "새 모듈 존재: src/shared/SoundConfig.luau")
+    check("SoundConfig.SFX = {" in sconf_raw and "SoundConfig.MUSIC = {" in sconf_raw and "SoundConfig.WEAPON = {" in sconf_raw and "return SoundConfig" in sconf_raw,
+          "fea7f62(소리)", "SoundConfig — SFX · MUSIC · WEAPON 표 + return SoundConfig")
+    sfx_blk = sconf_raw[sconf_raw.index("SoundConfig.SFX = {"):sconf_raw.index("SoundConfig.MUSIC = {")] if "SoundConfig.SFX = {" in sconf_raw else ""
+    music_blk = sconf_raw[sconf_raw.index("SoundConfig.MUSIC = {"):sconf_raw.index("SoundConfig.WEAPON = {")] if "SoundConfig.MUSIC = {" in sconf_raw else ""
+    weapon_blk = sconf_raw[sconf_raw.index("SoundConfig.WEAPON = {"):] if "SoundConfig.WEAPON = {" in sconf_raw else ""
+    sfx_ids = re.findall(r"id = (\d+)", sfx_blk)
+    music_ids = re.findall(r"id = (\d+)", music_blk)
+    check(len(sfx_ids) == 26 and len(music_ids) == 5 and all(int(x) > 0 for x in sfx_ids + music_ids),
+          "fea7f62(소리)", f"SFX {len(sfx_ids)}종 · MUSIC {len(music_ids)}종 · 모든 id > 0 (합 {len(sfx_ids) + len(music_ids)})")
+    check(all(re.search(r"\b" + k + r"\s*=\s*\{\s*id = \d+,\s*vol = [\d.]+,\s*pitch = [\d.]+", sfx_blk) for k in ("jump", "land", "bossIn")),
+          "fea7f62(소리)", "새 소리 3종 jump · land · bossIn (id·vol·pitch 정의)")
+    sfx_keys = set(re.findall(r"^\s+([A-Za-z]+)\s*=\s*\{", sfx_blk, re.M))
+    music_keys = set(re.findall(r"^\s+([A-Za-z]+)\s*=\s*\{", music_blk, re.M))
+    wmap = dict(re.findall(r"(\w+)\s*=\s*\"(\w+)\"", weapon_blk))
+    check(all(v in sfx_keys for v in wmap.values()) and len(wmap) == 23,
+          "fea7f62(소리)", f"WEAPON 총 계열 표 {len(wmap)}개 → 모두 SFX 키 (없는 키 {[v for v in wmap.values() if v not in sfx_keys]})")
+    # 코드가 부르는 소리 이름 전부가 SoundConfig 에 있음
+    used_sfx, used_tracks = set(), set()
+    for root, _, files in os.walk(os.path.join(ROOT, "src")):
+        for fn in files:
+            if not fn.endswith(".luau"):
+                continue
+            t = read(os.path.join(root, fn))
+            used_sfx |= set(re.findall(r'Sfx\.play(?:At)?\(\s*"([A-Za-z]+)"', t))
+            used_tracks |= set(re.findall(r'Sfx\.(?:music|hold)\(\s*"([A-Za-z]+)"', t))
+    miss_sfx, miss_tr = sorted(used_sfx - sfx_keys), sorted(used_tracks - music_keys)
+    check(not miss_sfx and not miss_tr, "fea7f62(소리)",
+          f"소스 전체에서 부르는 소리 이름 모두 SoundConfig 에 존재 (SFX {len(used_sfx)} · 곡 {len(used_tracks)} · 없음 {miss_sfx} {miss_tr})")
+    # SoundController — SoundConfig 를 쓰고 id 0 · 로드 실패 · 없는 이름을 조용히 넘김
+    for lit, label in [
+        ('local SoundConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoundConfig"))', "SoundController → SoundConfig require"),
+        ("local DEFS, MUSIC, WEAPON = SoundConfig.SFX, SoundConfig.MUSIC, SoundConfig.WEAPON", "DEFS · MUSIC · WEAPON 을 SoundConfig 에서"),
+        ("local function usable(def) return def ~= nil and (tonumber(def.id) or 0) > 0 and not failed[def.id] end",
+         "usable(def) — nil · id 0 · 로드 실패(failed[id]) 소리는 재생 안 함 (에러 없음)"),
+        ('if not usable(def) then return end', "Sfx.play: usable 아니면 조용히 return"),
+        ('if not usable(def) or not pos then return end', "Sfx.playAt: usable 아니면 조용히 return"),
+        ('for _, list in ipairs({ DEFS, MUSIC }) do for _, def in pairs(list) do if usable(def) then local s = Instance.new("Sound") s.SoundId = "rbxassetid://" .. def.id sounds[#sounds + 1] = s end end end',
+         "PreloadAsync — SFX·MUSIC 전부 (id 0 은 건너뜀)"),
+        ('if status == Enum.AssetFetchStatus.Failure then failed[tonumber(tostring(content):match("(%d+)$")) or 0] = true end',
+         "로드 실패 콜백 → failed[id] = true (이후 재생 안 함)"),
+        ('if track == "boss" then Sfx.play("bossIn") end', "보스 음악으로 바뀌는 순간 보스 등장음 (bossIn)"),
+        ('local function hookJump(character)', "점프 · 착지 소리 hookJump(character)"),
+        ("humanoid.StateChanged:Connect(function(_, new)", "Humanoid.StateChanged 로 점프·착지 감지"),
+        ('if new == Enum.HumanoidStateType.Jumping then since = os.clock() if not floating then Sfx.play("jump") end', "Jumping → 우주 유영 중이 아니면 jump"),
+        ('if since and os.clock() - since > 0.3 and not floating then Sfx.play("land") end', "Landed → 0.3초 이상 공중이었고 유영 중이 아니면 land"),
+        ('local floating = GameConfig.isSafeZone(me:GetAttribute(ATTRS.Zone)) and me:GetAttribute(ATTRS.InMode) ~= true and me:GetAttribute(ATTRS.FloatOff) ~= true',
+         "유영 중(안전 구역 · 경기 아님 · FloatOff 아님) 판정 = LobbyFloat.floats 와 같은 식"),
+    ]:
+        check(lit in (scf if " " in lit.strip() else sc_raw) or lit in scf, "fea7f62(소리)", label)
+    check("local DEFS = {" not in sc_raw and "local MUSIC = {" not in sc_raw, "fea7f62(소리)", "SoundController 에서 옛 DEFS·MUSIC 표 제거 (SoundConfig 로 이동)")
+    check(lf.count('local Sfx = require(script.Parent:WaitForChild("SoundController"))') == 1, "fea7f62(소리)",
+          "LobbyFloat 의 중복 Sfx require 제거 (1개만)")
+    check("function Sfx.shot(def) Sfx.play(WEAPON[def.id] or \"rifle\"" in scf, "fea7f62(소리)", "Sfx.shot — WEAPON 표로 총 계열 소리 (없으면 rifle)")
+    check("Sfx.hold" in scf and "function Sfx.music(track) if held then return end" in scf, "fea7f62(소리)", "Sfx.hold · music hold 규칙 유지")
+
+    # ── 3. 배지 백필(syncEarned) ──
+    for lit, label in [
+        ("local function giveRobloxBadge(player, key, def) if (def.id or 0) <= 0 then return end", "giveRobloxBadge — id 0 이면 아무것도 안 함"),
+        ("local ok, given, reason = pcall(function() return BadgeServiceApi:AwardBadge(player.UserId, def.id) end)", "AwardBadge 는 pcall"),
+        ('if not ok or given == false then warn("[BadgeService] AwardBadge 실패 (" .. tostring(key) .. ", id " .. tostring(def.id) .. "): " .. tostring(ok and reason or given)) end',
+         "AwardBadge 실패(오류·false)는 warn 만 — 게임 기록은 남음"),
+        ("local function syncEarned(player) local profile = Data.get(player) if not profile then return end for key in pairs(profile.earnedBadges) do",
+         "syncEarned — 접속 때 profile.earnedBadges 전부 훑음"),
+        ("local def = Badges.get(key) if def and (def.id or 0) > 0 and player.Parent then", "id 있는 정의만 · 접속 중일 때만"),
+        ("local ok, has = pcall(function() return BadgeServiceApi:UserHasBadgeAsync(player.UserId, def.id) end) if ok and not has then giveRobloxBadge(player, key, def) end",
+         "UserHasBadgeAsync(pcall) — 이미 있으면 지급 안 함 · 조회 실패면 건너뜀 (오류 없음)"),
+        ("if not player.Parent then return end syncEarned(player) if not player.Parent then return end meetAdminCheck(player) BadgeSvc.checkAll(player)",
+         "profileReady: syncEarned → meetAdminCheck → checkAll 순서 (접속 중 확인 2회)"),
+        ("if Badges.earned(profile, key) then return false end profile.earnedBadges[key] = true giveRobloxBadge(player, key, def)",
+         "award — 이미 얻은 배지는 return false · 기록 먼저 → giveRobloxBadge"),
+    ]:
+        check(lit in badgef, "fea7f62(배지)", label)
+    check(badgef.count("AwardBadge(") == 1 and badgef.count("UserHasBadgeAsync(") == 1,
+          "fea7f62(배지)", "AwardBadge · UserHasBadgeAsync 호출은 각각 1곳뿐 (중복 지급 경로 없음)")
+    b_ids = re.findall(r"\{ key = \"[a-z0-9_]+\", id = (\d+)", read(os.path.join(ROOT, "src/shared/Badges.luau")))
+    check(len(b_ids) == 8 and all(int(x) == 0 for x in b_ids), "fea7f62(배지)",
+          f"배지 8종 id 는 아직 전부 0 — syncEarned 는 번호를 넣은 뒤부터 실제 지급 (현재 지급 호출 0회 · 오류 없음)")
+
+    # ── 4. 기본 보안 불변식 ──
+    cfgf = _flat(read(os.path.join(ROOT, "src/shared/GameConfig.luau")))
+    csf = _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau")))
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    check("[406246487] = true" in cfgf, "fea7f62(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "fea7f62(보안)", "안전 구역 사격 차단 유지")
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None,
+          "fea7f62(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet and "unsaved[receiptKey]" in monet, "fea7f62(보안)", "ProcessReceipt 멱등성(receiptIds + unsaved) 유지")
+
+    # ── 5. TASKS.md — 두 커밋 검수 기록 ──
+    for lit, label in [
+        ("### T8 [완료 · 검수 통과 — 실기기 확인 대기] 의상·옷장 시스템 전면 보강", "T8 상태 — 검수 통과 · 실기기 확인 대기"),
+        ("### T1 [완료 · 검수 통과 — 실기기 확인 대기] 사운드 시스템", "T1 상태 — 검수 통과"),
+        ("### T2 [완료 · 검수 통과 — 실기기 확인 대기] Studio 실플레이 점검", "T2 상태 — 검수 통과 · 실기기 확인 대기"),
+        ("### T3 [완료 · 검수 통과 — 실기기 확인 대기] 하이퍼샷급 타격감·조작 쾌감 강화", "T3 상태 — 검수 통과"),
+        ("### T4 [완료 · 검수 통과 — 실제 결제 · 배지 실기기 확인 대기] 배지 8종 & BM", "T4 상태 — 검수 통과 · 실제 결제·배지 확인 대기"),
+        ("| 2026-12-29 | Pickle AI | `64eecdd` + `fea7f62`", "Pickle AI 리뷰 행 — 64eecdd + fea7f62 통합 기록"),
+    ]:
+        check(lit in tasks, "64eecdd+fea7f62(문서)", label)
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 23. 1993435 — T5 PerfGuard: 느린 기기에서만 장식(데코) 화질 한 단계씩 낮춤
+# ────────────────────────────────────────────────────────────────────────────
+def check_1993435():
+    pg_p = os.path.join(ROOT, "src/client/PerfGuard.client.luau")
+    check(os.path.isfile(pg_p), "1993435(PerfGuard)", "새 LocalScript 존재: src/client/PerfGuard.client.luau (Rojo 로 StarterPlayerScripts.Client 에 자동 탑재)")
+    pg = read(pg_p) if os.path.isfile(pg_p) else ""
+    pgf = _flat(re.sub(r"--[^\n]*", "", pg))
+    ld = read(os.path.join(ROOT, "src/client/LobbyDecor.client.luau"))
+    ldf = _flat(re.sub(r"--[^\n]*", "", ld))
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+
+    # ── 1. 감지 기준 — 6초 평균 · 40 / 28 fps · 처음 15초 · 0.4초 초과 멈춤 제외 · 창 뒤로 가면 정지 ──
+    for lit, label in [
+        ("local LIMIT = { 40, 28 }", "감지 기준 1단계 40 fps 미만 · 2단계 28 fps 미만"),
+        ("local WINDOW = 6", "판정 창 6초 평균"),
+        ("local GRACE = 15", "처음 15초는 불러오기로 보고 재지 않음"),
+        ("local HITCH = 0.4", "0.4초 넘는 멈춤 프레임은 측정에서 제외"),
+        ("if level >= #LIMIT or not focused or dt > HITCH then return end", "2단계 도달 · 창 비활성 · 긴 멈춤 프레임이면 이번 프레임 안 셈"),
+        ("if wait > 0 then wait -= dt return end", "대기(처음 15초 · 강등 뒤 3초 · 복귀 뒤 2초) 동안은 안 셈"),
+        ("time += dt frames += 1", "창 안에서 시간·프레임 누적"),
+        ("if time < WINDOW then return end", "6초가 차기 전에는 판정 안 함"),
+        ("local slow = frames / time < LIMIT[level + 1]", "framee/time = 실제 평균 fps < 다음 단계 기준"),
+        ("reset(slow and 3 or 0)", "느리면 3초 쉬고 다음 단계 재측정 · 아니면 바로 새 창"),
+        ("if slow then lower() end", "느릴 때만 lower()"),
+        ("UserInputService.WindowFocusReleased:Connect(function() focused = false end)", "창이 뒤로 가면 측정 중지 (로블록스가 일부러 느려지므로)"),
+        ("UserInputService.WindowFocused:Connect(function() focused = true reset(2) end)", "다시 앞으로 오면 2초 쉰 뒤 새 창"),
+        ("RunService.Heartbeat:Connect(function(dt)", "Heartbeat 에서만 측정 (RenderStepped 없음)"),
+    ]:
+        check(lit in pgf, "1993435(PerfGuard)", label)
+
+    # ── 2. 히스테리시스 — 한 번 낮추면 나갈 때까지 유지 (되돌리기·핑퐁 없음) ──
+    check("local function lower() level += 1 me:SetAttribute(\"PerfLevel\", level)" in pgf, "1993435(PerfGuard)",
+          "lower() — level += 1 뒤 PerfLevel 속성으로 LobbyDecor 에 알림 (내 화면에만)")
+    check("level -= 1" not in pgf and pgf.count("level += 1") == 1 and pgf.count("level = ") == 1 and "local level = 0" in pgf,
+          "1993435(PerfGuard)", "level 은 오르기만 함 — 되돌리기·반복 강등(핑퐁) 경로 없음")
+    check("if level == 1 then" in pgf and "else noSun()" in pgf and "level >= #LIMIT" in pgf,
+          "1993435(PerfGuard)", "1단계 → 조명 그림자, 2단계 → 햇빛 그림자·햇살 번짐, 2단계에서 멈춤")
+    check("reset(slow and 3 or 0)" in pgf and "reset(2)" in pgf and "level += 1" in pgf,
+          "1993435(PerfGuard)", "강등 뒤 3초 · 창 복귀 뒤 2초 대기 — 연속 강등 방지")
+    check(pg.count("SetAttribute(") == 1 and 'me:SetAttribute("PerfLevel", level)' in pgf,
+          "1993435(PerfGuard)", "내 속성은 PerfLevel 하나만 (서버·다른 사람에게 영향 없음)")
+
+    # ── 3. 장식(데코)만 낮춤 — 게임플레이 요소는 손대지 않음 ──
+    check('if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then d.Shadows = false end' in pgf,
+          "1993435(PerfGuard)", "1단계: 조명 파츠의 그림자(Shadows)만 끔 — 밝기·범위·파츠·충돌판정 변경 없음")
+    check("if Lighting.GlobalShadows then Lighting.GlobalShadows = false end for _, e in ipairs(Lighting:GetChildren()) do if e:IsA(\"SunRaysEffect\") then e.Enabled = false end end" in pgf,
+          "1993435(PerfGuard)", "2단계: 해 그림자(GlobalShadows) · 햇살 번짐(SunRaysEffect)만 끔")
+    forbidden = [k for k in ("Transparency", "CanCollide", "CanQuery", "CanTouch", "Destroy(", "Humanoid", "ProximityPrompt", "BillboardGui", "SurfaceGui", "ScreenGui", "Crosshair", "Target", "Dummy", "Monster", "Entity", "Spawn", "CollisionGroup", "Anchored", "Massless") if k in pgf]
+    check(not forbidden, "1993435(PerfGuard)", f"게임플레이 요소를 건드리는 코드 없음 (적·과녁·히트박스·총알·발판·체크포인트·UI·투명도·충돌 — 발견 {forbidden})")
+    check("Workspace.DescendantAdded:Connect(soften)" in pgf and "Lighting:GetPropertyChangedSignal(\"GlobalShadows\"):Connect(noSun)" in pgf and "Lighting.ChildAdded:Connect(noSun)" in pgf,
+          "1993435(PerfGuard)", "나중에 생기는 조명 파츠·다른 맵 프리셋이 되돌리면 다시 적용")
+    check(pg.count(":Connect(") == 6, "1993435(PerfGuard)",
+          f"연결은 6개뿐 — Focus 2 · Heartbeat 1 · 1단계 DescendantAdded 1 · 2단계 속성/ChildAdded 2 (실제 {pg.count(':Connect(')}) · level 이 오르기만 해서 중복 연결 없음")
+    check(":Connect(" in pgf and "while true do" not in pgf, "1993435(PerfGuard)", "무한 루프 없음 (Heartbeat 안에서만 누적)")
+    check("Shader" not in pg and "Material =" not in pg, "1993435(PerfGuard)", "재질·텍스처 문자열 교체 없음")
+
+    # ── 4. LobbyDecor — 대기실 먼지 입자(ParticleEmitter)만 40% / 0% ──
+    for lit, label in [
+        ("local player = Players.LocalPlayer", "LobbyDecor 의 player = LocalPlayer (PerfGuard 가 속성을 넣는 그 player)"),
+        ("local rates = {} for _, e in ipairs(scene:GetDescendants()) do if e:IsA(\"ParticleEmitter\") then rates[e] = e.Rate end end",
+         "장식 완성 뒤 scene 의 ParticleEmitter(대기실 먼지 motes 3개) 원래 Rate 기억"),
+        ("local function thin() local level = player:GetAttribute(\"PerfLevel\") or 0 for e, rate in pairs(rates) do e.Rate = level >= 2 and 0 or (level == 1 and rate * 0.4 or rate) end end",
+         "1단계 = 먼지 Rate 40% · 2단계 = 0 · 0단계 = 원래대로"),
+        ("player:GetAttributeChangedSignal(\"PerfLevel\"):Connect(thin) thin()", "PerfLevel 이 바뀔 때마다 · 시작할 때 한 번 (속성이 먼저 와도 맞춤)"),
+    ]:
+        check(lit in ldf, "1993435(LobbyDecor)", label)
+    check(ld.count('GetAttributeChangedSignal("PerfLevel"):Connect(thin)') == 1, "1993435(LobbyDecor)", "PerfLevel 연결 1개뿐")
+    pe_creators = re.findall(r"Instance\.new\(\"ParticleEmitter\"\)", ld)
+    check(len(pe_creators) == 1 and "local function motes(" in ldf, "1993435(LobbyDecor)",
+          f"LobbyDecor 의 ParticleEmitter 생성은 motes() 1곳뿐 — 먼지 입자만 조절")
+    check("scene.Parent = (player:GetAttribute(ZONE_ATTR) or \"Lobby\") == \"Lobby\" and Workspace or nil" in ld,
+          "1993435(LobbyDecor)", "applyZone 동작 그대로 (로비 밖에서는 scene 숨김 — PerfGuard 와 무관)")
+
+    # ── 5. TASKS.md T5 상태 ──
+    check("### T5 [완료 · 검수 통과 — 실기기(저사양 · 터치) 확인 대기] 모바일·저사양 60fps 최적화" in tasks,
+          "1993435(문서)", "T5 상태 — 검수 통과 · 실기기(저사양 · 터치) 확인 대기")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -4475,6 +5138,9 @@ def main():
     check_f4d387c()
     check_ce97138()
     check_900a818()
+    check_64eecdd(html)
+    check_fea7f62()
+    check_1993435()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
