@@ -25,6 +25,8 @@ Space FPS · Roblox 전체 이식(v7.52) — 정적 검증 스크립트
  14. T28(829950e · 214ab27) — WeaponDetail 무기 28종 디테일(최대 76파츠 · 파츠 수 시뮬레이션) · Crosshair 계열 10종/적 조준/히트마커 ·
      ScopeView 저격 조준경 · 숨쉬기/스웨이/노리쇠/회전총열 · sens 연결 · LobbyFloat 보는 방향 비행/유영 기계음 ·
      TutorialGuide 새 키 13단계(PC · 연습량 15m/4rad/2.5초/3번/2번/20발/8발/5마리) · 메인 화면 버튼 안내 SpotlightTour · 기본 보안 불변식
+ 15. cedf48d(+80231fa) — 원본 맵 31종(전투 7+스토리 24) 자료 파싱·구조/경계 검사 · OriginalArena · ArenaNav · RewardViews ·
+     ModeService 원본 스폰·과녁 고리·벽 가림(canSee)·경사로 추격 · MapBuilder 260m 배치·liftDark · BossPhase2 clamp · 밝기·겹친 면
 """
 import json
 import math
@@ -57,9 +59,11 @@ def all_luau():
     for base in ("src/shared", "src/server", "src/client"):
         d = os.path.join(ROOT, base)
         if os.path.isdir(d):
-            for f in sorted(os.listdir(d)):
-                if f.endswith(".luau"):
-                    out.append(os.path.join(d, f))
+            for dirpath, dirnames, filenames in os.walk(d):
+                dirnames.sort()
+                for f in sorted(filenames):
+                    if f.endswith(".luau"):
+                        out.append(os.path.join(dirpath, f))
     return out
 
 
@@ -899,6 +903,9 @@ def check_quality_upgrade():
     mb = read(os.path.join(ROOT, "src/server/MapBuilder.server.luau"))
     fps = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    rv_path = os.path.join(ROOT, "src/client/RewardViews.luau")
+    rv_ui = read(rv_path) if os.path.isfile(rv_path) else ""
+    ui_views = ui + "\n" + rv_ui  # T25 보상 화면은 RewardViews.luau 로 분리 (cedf48d)
     shopbm = read(os.path.join(ROOT, "src/shared/ShopBM.luau"))
     badges = read(os.path.join(ROOT, "src/shared/Badges.luau"))
     weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
@@ -1031,7 +1038,7 @@ def check_quality_upgrade():
         (r"ShopBM\.GAMEPASSES", "게임패스 5종 목록"), (r"ShopBM\.PRODUCTS", "개발자 상품 6종 목록"),
         (r"unknown_product", "알 수 없는 상품(ProductId 0) → 지급 없이 안전 반환"),
     ]:
-        check(re.search(pat, ui) is not None, "UIController", label)
+        check(re.search(pat, ui_views) is not None, "UIController", label)
 
     # ── T19 상점 3D 미리보기 — client/ItemPreview.luau ──
     ip_path = os.path.join(ROOT, "src/client/ItemPreview.luau")
@@ -1717,7 +1724,7 @@ def check_boss_phase2():
         ("if rec.p2s then BossPhase2.clear(rec.owner, rec) end", "destroyEntity(보스 처치·판 종료): 남은 장판 clear"),
         ('sess.state = "dead" if sess.boss and sess.boss.p2s then BossPhase2.clear(sess, sess.boss) end', "쓰러지면 sess.boss 장판 clear"),
         ("local roaring = rec.invulnUntil ~= nil and os.clock() < rec.invulnUntil", "포효(1.9초 무적) 중인지 판정"),
-        ("if not roaring and dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) end", "포효 중 이동 정지"),
+        ("if not roaring and dist > stopDist then moveEntityToward(rec, ppos, speed, dt, stopDist) elseif sess.arena.nav then sess.arena.nav:settle(rec, rec.radius * rec.scale, dt) end", "포효 중 이동 정지 (원본 맵은 nav:settle 로 지면·벽만 맞춘다)"),
         ("ModeService.placeEntity(rec) if roaring then return end if rec.p2s then BossPhase2.step(sess, rec, dt)", "포효가 끝나면 BossPhase2.step — 기본 특수 패턴 대신 전용 5종"),
         ('if sess.state ~= "active" then return end', "판정 피해로 상태가 바뀌면 즉시 반환"),
         ("else rec.specialCd -= dt * (rec.cdK or 1) if rec.specialCd <= 0 then bossSpecial(sess, rec) end", "p2s 없는 보스(최종 보스 포함)는 기존 bossSpecial 유지"),
@@ -2499,6 +2506,7 @@ def check_polish_8f56ddb():
     sp = flat("src/client/SprintController.client.luau") if os.path.isfile(os.path.join(ROOT, "src/client/SprintController.client.luau")) else ""
     uc = flat("src/client/UpgradeCards.luau") if os.path.isfile(os.path.join(ROOT, "src/client/UpgradeCards.luau")) else ""
     bs = flat("src/client/ButtonStyle.luau")
+    rv = flat("src/client/RewardViews.luau") if os.path.isfile(os.path.join(ROOT, "src/client/RewardViews.luau")) else ""
     combat = flat("src/server/CombatService.server.luau")
     data = flat("src/server/DataService.server.luau")
     econ = flat("src/server/EconomyService.server.luau")
@@ -2796,13 +2804,15 @@ def check_polish_8f56ddb():
     ]:
         check(lit in fps, "T25", label)
     for lit, label in [
-        ('local today = day == i box.BackgroundColor3 = got and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(112, 80, 18) or Color3.fromRGB(18, 28, 42)', "출석 DAY 카드 — 완료 에메랄드 · 오늘 골드 · 잠금 다크"),
-        ('box.Size = UDim2.new(1 / 7, -8, 0, 104) box.Position = UDim2.new((i - 1) / 7, 4, 0, 8)', "출석 DAY 카드 7칸 균등 분할 (1/7 폭 · 104 높이)"),
-        ('local edge = addStroke(box, got and GREEN or (today or reward.special) and GOLD or Color3.fromRGB(70, 96, 124), today and 2.4 or 1.4, got and 0.2 or today and 0 or 0.5) ButtonStyle.rich(box, edge, 12)', "출석 카드 테두리 + ButtonStyle.rich"),
-        ('if today then TweenService:Create(edge, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play() end', "오늘 카드 테두리 맥동"),
-        ('got and "✓ 완료" or (day == i and "받을 수 있음" or "잠금")', "출석 카드 완료 표시 ✓ 완료"),
+        ('local tint = got[i] and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(132, 92, 20) or r.special and Color3.fromRGB(72, 48, 96) or Color3.fromRGB(28, 42, 62)', "출석 DAY 카드 — 완료 에메랄드 · 오늘 골드 · 특별 보라 · 잠금 다크 (RewardViews)"),
+        ('local box, stroke = card(grid, "Day" .. i, UDim2.new(wide and 0.5 or 0.25, wide and -2 or -5, 0, rowH), UDim2.new(col * 0.25, col * 1.6, 0, line * (rowH + GAP)), tint, edge)', "출석 DAY 카드 7칸 = 4열 × 2행 (1~6일 1/4 폭 · 7일 반 폭 wide)"),
+        ('local edge = got[i] and GREEN or (today or r.special) and GOLD or Color3.fromRGB(84, 116, 150)', "출석 카드 테두리 — 완료 초록 · 오늘/특별 골드 · 잠금 청회색"),
+        ('TweenService:Create(stroke, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.7 }):Play()', "오늘 카드 테두리 맥동 (pulse)"),
+        ('ui.label(box, got[i] and "완료" or today and "오늘" or "잠김", { size = 13, font = BOLD, sz = UDim2.new(1, -24, 0, 22), pos = vec(12, 8), xAlign = Enum.TextXAlignment.Right, color = got[i] and GREEN or today and GOLD or MUTED, zindex = 15 })', "출석 카드 상태 표시 완료 · 오늘 · 잠김"),
+        ('if got[i] then stamp(box, UDim2.new(1, -32, 1, -30), 44) end', "출석 카드 완료 ✓ 체크 도장 (stamp)"),
+        ('local rowH = 124 local grid = make("Frame", { Name = "Days", Size = UDim2.new(1, 0, 0, rowH * 2 + GAP), BackgroundTransparency = 1, ZIndex = 13, LayoutOrder = 0 }, ui.body)', "출석 DAY 그리드 높이 = 2행 × 124 + 6 (본문 414 에 맞음)"),
     ]:
-        check(lit in ui, "T25", label)
+        check(lit in rv, "T25", label)
 
     # ── 공터 복귀 발판 버그 수정 (MapBuilder.teleportByPad → ModeService.leave) ──
     check('local ModeSvc = Kernel.get("Modes") -- 공터 모드에서 복귀 발판을 밟으면 모드도 함께 끝낸다 if ModeSvc and ModeSvc.inMode(player) then ModeSvc.leave(player) end local sp = destinationFor(cfg) pivotToSpawn(character, sp) player:SetAttribute(ATTRS.Zone, cfg.target)' in mb,
@@ -3210,6 +3220,314 @@ print("----", len(results), "checks, fails", len(fails))
 
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 17. cedf48d (+80231fa) — 원본 맵 31종·OriginalArena·ArenaNav·RewardViews·겹친 면·밝기
+# ────────────────────────────────────────────────────────────────────────────
+ORIGINAL_MAP_IDS = [
+    "neon", "yard", "core", "castle", "desert", "snow", "rooftop",
+    "mars", "asteroid", "cryo", "orbit", "nebula",
+    "ash", "ironhold", "eclipse", "throne", "imperial",
+    "reef", "trench", "vent", "ruins", "atlantis",
+    "neoncity", "factory", "datacore", "skyway", "undergrid", "reactor", "orbital", "quantum", "singularity",
+]
+
+
+def _lua_tokens(src):
+    src = re.sub(r"--[^\n]*", "", src)
+    pat = re.compile(r'0[xX][0-9a-fA-F]+|-?\d+\.?\d*(?:[eE][+-]?\d+)?|"[^"]*"|[A-Za-z_][A-Za-z0-9_]*|[{}[\],=;]')
+    toks, i = [], 0
+    while i < len(src):
+        if src[i].isspace():
+            i += 1
+            continue
+        m = pat.match(src, i)
+        if not m:
+            raise ValueError(f"token? {src[i:i + 20]!r}")
+        toks.append(m.group(0))
+        i = m.end()
+    return toks
+
+
+def _parse_lua_value(toks, i):
+    t = toks[i]
+    if t == "{":
+        i += 1
+        arr, obj = [], {}
+        while toks[i] != "}":
+            if i + 1 < len(toks) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", toks[i]) and toks[i + 1] == "=":
+                k = toks[i]
+                v, i = _parse_lua_value(toks, i + 2)
+                obj[k] = v
+            else:
+                v, i = _parse_lua_value(toks, i)
+                arr.append(v)
+            if toks[i] in (",", ";"):
+                i += 1
+        return (obj if obj else arr), i + 1
+    if t == "true":
+        return True, i + 1
+    if t == "false":
+        return False, i + 1
+    if t == "nil":
+        return None, i + 1
+    if t.startswith('"'):
+        return t[1:-1], i + 1
+    if t.startswith("0x") or t.startswith("0X"):
+        return int(t, 16), i + 1
+    return (float(t) if any(c in t for c in ".eE") else int(t)), i + 1
+
+
+def _parse_luau_table_file(path):
+    toks = _lua_tokens(read(path))
+    i = toks.index("return") + 1
+    val, _ = _parse_lua_value(toks, i)
+    return val
+
+
+def check_cedf48d():
+    oa_path = os.path.join(ROOT, "src/server/OriginalArena.luau")
+    an_path = os.path.join(ROOT, "src/server/ArenaNav.luau")
+    rv_path = os.path.join(ROOT, "src/client/RewardViews.luau")
+    maps_dir = os.path.join(ROOT, "src/server/OriginalMaps")
+    for p, label in [(oa_path, "src/server/OriginalArena.luau"), (an_path, "src/server/ArenaNav.luau"),
+                     (rv_path, "src/client/RewardViews.luau"), (maps_dir, "src/server/OriginalMaps/")]:
+        check(os.path.exists(p), "cedf48d", f"신설 {'폴더' if p.endswith(os.sep) else '모듈'} 존재: {label}")
+    oa = _flat(read(oa_path)) if os.path.isfile(oa_path) else ""
+    an = _flat(read(an_path)) if os.path.isfile(an_path) else ""
+    rv = _flat(read(rv_path)) if os.path.isfile(rv_path) else ""
+    mb = _flat(read(os.path.join(ROOT, "src/server/MapBuilder.server.luau")))
+    mo = _flat(read(os.path.join(ROOT, "src/server/ModeService.server.luau")))
+    ui = _flat(read(os.path.join(ROOT, "src/client/UIController.client.luau")))
+    bp = _flat(read(os.path.join(ROOT, "src/server/BossPhase2.luau")))
+    li = _flat(read(os.path.join(ROOT, "src/server/LightingService.server.luau")))
+    lb = _flat(read(os.path.join(ROOT, "src/server/LobbyBuilder.luau")))
+
+    # ── OriginalMaps 31종 자료 (값을 파싱해 수치로 확인) ──
+    files = sorted(f[:-5] for f in os.listdir(maps_dir) if f.endswith(".luau")) if os.path.isdir(maps_dir) else []
+    check(files == sorted(ORIGINAL_MAP_IDS), "OriginalMaps", f"원본 맵 31종 = 전투 7 + 스토리 24 (실제 {len(files)}종)")
+    data, parse_err = {}, []
+    for mid in files:
+        try:
+            data[mid] = _parse_luau_table_file(os.path.join(maps_dir, mid + ".luau"))
+        except Exception as e:  # noqa: BLE001
+            parse_err.append(f"{mid}: {e}")
+    check(not parse_err and len(data) == 31, "OriginalMaps", "31종 Lua 표 파싱 성공" if not parse_err else f"파싱 실패: {parse_err[:4]}")
+    if len(data) == 31:
+        bad_shape, bad_bound, bad_num = [], [], []
+        rows = sim_parts = n_solids = n_ramps = n_lights = 0
+        shapes, mats = set(), set()
+        for mid, d in data.items():
+            b = d.get("bounds") or {}
+            bx, bz = (b.get("circle"), b.get("circle")) if "circle" in b else (b.get("x"), b.get("z"))
+            style = d.get("style")
+            if not (bx and bz and isinstance(d.get("floor"), list) and len(d["floor"]) == 3 and len(d.get("start") or []) == 3):
+                bad_shape.append(mid)
+            if len(d.get("spawns") or []) != 14:
+                bad_shape.append(mid + ":spawns")
+            if len(d.get("targets") or []) != 9:
+                bad_shape.append(mid + ":targets")
+            if not (len(d.get("ramps") or []) >= 2 and len(d.get("solids") or []) >= 20 and len(d.get("parts") or []) >= 80):
+                bad_shape.append(mid + ":size")
+            if not (2 <= len(d.get("lights") or []) <= 4 and d.get("sign")):
+                bad_shape.append(mid + ":lights/sign")
+            if len({(p[0], p[1]) for p in d.get("spawns") or []}) != 14 or len({(p[0], p[1]) for p in d.get("targets") or []}) != 9:
+                bad_shape.append(mid + ":dup")
+            n_solids += len(d.get("solids") or [])
+            n_ramps += len(d.get("ramps") or [])
+            n_lights += len(d.get("lights") or [])
+            pts = list(d.get("spawns") or []) + list(d.get("targets") or []) + [d.get("start") or [0, 0, 0]]
+            for x, z in [(p[0], p[1]) for p in pts]:
+                inside = (x * x + z * z <= (bx - 0.5) ** 2) if "circle" in b else (abs(x) <= bx - 0.5 and abs(z) <= bz - 0.5)
+                if not inside:
+                    bad_bound.append(f"{mid}:{x:.1f},{z:.1f}")
+            for r in d.get("parts") or []:
+                sh = r[0]
+                shapes.add(sh)
+                mats.add(r[8])
+                rows += 1
+                if sh == 1:
+                    sim_parts += 1
+                elif sh == 2:
+                    top, bot = r[4], r[5]
+                    sim_parts += 3 if abs(top - bot) > max(top, bot) * 0.12 else 1
+                elif sh == 3:
+                    sim_parts += 4
+                elif sh == 5:
+                    sim_parts += 1 if r[8] == "glow" else 2
+                elif sh == 6:
+                    sim_parts += 16
+                elif sh == 8:
+                    sim_parts += 5
+                else:
+                    sim_parts += 1
+                for v in r[1:15]:
+                    if isinstance(v, float) and (v != v or v in (float("inf"), float("-inf"))):
+                        bad_num.append(mid)
+        mblock = oa[oa.index("local MATERIAL = {"):] if "local MATERIAL = {" in oa else ""
+        mkeys = set(re.findall(r"(\w+) = M\.", mblock[:mblock.index("}") + 1])) if mblock else set()
+        check(not bad_shape, "OriginalMaps", f"31종 구조 — 14 스폰 · 9 과녁 · 2+ 경사로 · 20+ 충돌상자 · 80+ 물체 · 2~4 조명 · 간판 · 중복 없음 (문제 {bad_shape[:5]})")
+        check(not bad_bound, "OriginalMaps", f"스폰 14 · 과녁 9 · 시작 자리 모두 경계 안 (경계 밖 {bad_bound[:5]})")
+        check(shapes == set(range(1, 9)), "OriginalMaps", f"도형 종류 1~8 모두 사용 ({sorted(shapes)})")
+        check(mats <= mkeys and len(mkeys) >= 13 and not bad_num, "OriginalMaps", f"재질 {len(mats)}종 모두 OriginalArena.MATERIAL 에 정의 · NaN 없음")
+        check(4000 <= rows <= 6000 and 6000 <= sim_parts <= 9000, "OriginalMaps",
+              f"물체 {rows}개 → 실제 파츠 약 {sim_parts}개 (구·원통·고리 분할 포함) · 충돌상자 {n_solids} · 경사로 {n_ramps} · 조명 {n_lights}")
+        check("-- 원본 웹 게임의 buildMap" in read(os.path.join(maps_dir, "neon.luau")) and "손으로 고치지 않는다" in read(os.path.join(maps_dir, "neon.luau")),
+              "OriginalMaps", "자동 생성 자료 표기 (손으로 고치지 않는다)")
+
+    # ── OriginalArena ──
+    for lit, label in [
+        ('local ArenaNav = require(script.Parent:WaitForChild("ArenaNav"))', "ArenaNav 모듈 require"),
+        ('local Maps = script.Parent:WaitForChild("OriginalMaps")', "OriginalMaps 폴더 참조"),
+        ('if not module then return nil end', "자료 없는 맵(튜토리얼)은 nil → MapBuilder 옛 배치 폴백"),
+        ('local solid = not glow and not far and op >= 0.9', "충돌 = 불투명(0.9+) · 발광/원경 제외"),
+        ('p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = solid, solid, false, solid', "벽은 CanCollide·CanQuery 둘 다 solid"),
+        ('p.Transparency = glow and op >= 1 and 0 or math.clamp(1 - op, 0, 0.95)', "불투명도 → Transparency (glow 완전 불투명 = 0)"),
+        ('if i % 150 == 0 then task.wait() end', "150물체마다 프레임 양보 (Lazy 생성 중 멈춤 방지)"),
+        ('CollectionService:AddTag(floor, GameConfig.TAGS.ZoneFloor)', "바닥에 ZoneFloor 태그"),
+        ('p.CanQuery, p.CanTouch, p.CastShadow = false, false, false', "맵 경계 벽 — 총알은 통과 (CanQuery false)"),
+        ('local H = 40', "맵 경계 벽 높이 40m"),
+        ('box.LineThickness = 0.025', "SelectionBox 윤곽선 (원본 테두리)"),
+        ('light.Brightness = math.clamp(l[2] / 40, 0.4, 1.2)', "원본 조명 세기 → PointLight (개수 2~4)"),
+        ('nav = ArenaNav.new(data, cx, cz)', "반환값에 nav 포함"),
+        ('spawns = spawns, targets = targets', "반환값에 원본 스폰 14 · 과녁 9 포함"),
+    ]:
+        check(lit in oa, "OriginalArena", label)
+    shapes_built = set(re.findall(r"\[(\d)\] = function", oa))
+    check(shapes_built == {str(i) for i in range(1, 9)}, "OriginalArena", f"BUILD 도형 8종 전부 처리 ({sorted(shapes_built)})")
+
+    # ── ArenaNav ──
+    for lit, label in [
+        ('STEP_UP, BODY_H, LOW_DECK_TOP = 0.58, 1.72, 1.25', "발판 단차 0.58m · 몸 높이 1.72m · 낮은 발판 1.25m"),
+        ('local low = c[6] - c[5] <= 0.5 and c[6] <= LOW_DECK_TOP', "낮은 발판은 1.35m·벽은 0.58m 로 오르기 구분"),
+        ('if c[6] > feet + c[7] and c[5] <= feet + BODY_H then', "발보다 단차 이상 높고 머리보다 아래인 벽만 막음"),
+        ('if d2 > 1e-7 then', "상자 안 정중앙 나눗셈 0 방지 (가장 가까운 면으로 밀기)"),
+        ('function ArenaNav:ground(x, z, feet)', "경사로·발판 높이 판정"),
+        ('if r[6] > 0 then hi -= 0.55 else lo += 0.55 end', "경사로 위쪽 끝 0.55m 는 발판과 이어지는 평평한 부분"),
+        ('function ArenaNav:clear(x, z, r)', "자리 검사 (clear)"),
+        ('function ArenaNav:settle(rec, radius, dt)', "settle — 벽 밀어내기 + 지면 추종"),
+        ('y + (g - y) * (1 - math.exp(-14 * dt))', "지면으로 부드럽게 내려앉음 (0.02m 넘게 꺼지면 즉시 올림)"),
+        ('function ArenaNav:step(rec, dx, dz, dist, radius, dt)', "step — 직진 probe → 막히면 옆으로 우회"),
+        ('rec.detourT = 0.5', "우회 전환 0.5초 고정 (무한 루프 없음)"),
+    ]:
+        check(lit in an, "ArenaNav", label)
+    check(not re.search(r"\bwhile\b", an) and not re.search(r"\brepeat\b", an) and "Instance.new" not in an and "task." not in an and ":Connect(" not in an,
+          "ArenaNav", "반복문·인스턴스 생성·연결·task 없음 (매 프레임 순수 판정)")
+
+    # ── MapBuilder 연결 ──
+    for lit, label in [
+        ('local OriginalArena = require(script.Parent:WaitForChild("OriginalArena"))', "MapBuilder 가 OriginalArena require"),
+        ('local ARENA_ROW_Z = -1000', "아레나 행 z = -1000 (10-5 광장 z -560 과 분리)"),
+        ('local ARENA_COL_X = -910', "아레나 열 x = -910 (8열)"),
+        ('local ARENA_SPACING = 260', "아레나 간격 260m (원경 반경 약 110m 끼리 안 겹침)"),
+        ('local original = OriginalArena.build(shell, mapId or planet and planet.id or "", cx, cz, signAnchor)', "buildArena 가 OriginalArena.build 호출"),
+        ('shell:Destroy()', "자료 없는 맵은 빈 껍데기 정리 후 옛 배치"),
+        ('local zone = { id = id, x0 = cx - b.x - 2, x1 = cx + b.x + 2, z0 = cz - b.z - 2, z1 = cz + b.z + 2, h = 40 }', "구역 상자 — 경계 +2m · 높이 40m"),
+        ('spawnRing = math.min(b.x, b.z) - 6, mapId = mapId, nav = original.nav, spawns = original.spawns, targets = original.targets', "arenas[id] 에 nav · spawns · targets 등록"),
+        ('local function liftDark(folder, base, slope)', "어두운 부품 명도 바닥값 (liftDark)"),
+        ('liftDark(folder, 0.3, 0.5)', "연습장 liftDark"),
+        ('liftDark(folder, 0.18, 0.7)', "10-5 광장 liftDark"),
+        ('(stepH * (i - 0.5) - 0.015) * S', "계단 윗면 0.015m 낮춤 (발판과 겹침 제거)"),
+    ]:
+        check(lit in mb, "MapBuilder(cedf48d)", label)
+
+    # ── ModeService (원본 맵 스폰·과녁·벽 가림·경사로 추격) ──
+    for lit, label in [
+        ('if arena.spawns then', "원본 맵은 정해진 스폰 14자리 사용"),
+        ('if d >= (minDistFromPlayer or 12) then pool[#pool + 1] = p end', "플레이어 12m+ 떨어진 자리 중 무작위"),
+        ('return #pool > 0 and pool[math.random(#pool)] or far.p', "전부 가까우면 가장 먼 자리"),
+        ('local count = arena.targets and #arena.targets or 10', "사격장 과녁 수 = 원본 9자리 (옛 맵은 10)"),
+        ('local function targetSpot(arena)', "과녁 자리 고르기 (이미 쓴 자리 제외)"),
+        ('if o.kind == "target" and o.alive and o.owner.arena == arena', "사용 중 과녁 자리 판정"),
+        ('local function buildTargetRings(rec, scale)', "원본 고리 모양 과녁 (buildTargetRings)"),
+        ('{ 0.61, 0x38E8FF, true }, { 0.51, 0x081826 }, { 0.345, 0xFF3D7F, true }, { 0.275, 0x081826 }, { 0.1, 0xFFE6A3, true }', "고리 5단 — 청록 0.61 · 분홍 0.345 · 노랑 0.1 (원본 반지름)"),
+        ('p.Size = Vector3.new(0.05 + i * 0.02, d[1] * 2 * scale, d[1] * 2 * scale) * S', "안쪽 고리일수록 두껍게 → 앞뒤 어디서나 고리"),
+        ('rec.body.Transparency, rec.head.Transparency = 1, 1', "과녁 몸통·머리는 판정만 (투명)"),
+        ('r.part.Transparency = rec.alive and r.alpha or 1', "죽으면 고리 숨김"),
+    ]:
+        check(lit in mo, "ModeService(cedf48d)", label)
+    for lit, label in [
+        ('local function canSee(sess, rec, ppos)', "벽 가림 판정 canSee"),
+        ('if not sess.arena.nav then return true end', "옛 맵(터치 없음)은 기존처럼 항상 보임"),
+        ('rec.seeAt = now + 0.15', "가림 재검사 0.15초 간격 (매 프레임 레이캐스트 없음)"),
+        ('Workspace:Raycast(from, ppos + Vector3.new(0, 1, 0) - from, BossPhase2.api.rayParams(sess)) == nil', "엔티티·플레이어 제외, 맵만 막음"),
+        ('local desired = sees and rec.rangeM * 0.55 * S or 2 * S', "봇이 벽에 가리면 2m 앞까지 다가옴"),
+        ('local sees = canSee(sess, rec, ppos)', "AI 봇 sees 사용"),
+        ('nav:step(rec, dx / dist, dz / dist, math.min(dist - stopDist, speed * dt) / S, rec.radius * rec.scale, dt)', "추격 이동 = nav:step (경사로·벽 우회)"),
+        ('if dist > 0.01 and speed > 0 and dist > stopDist then', "정지 거리 안이면 안 움직임"),
+        ('GameConfig.SPAWN_ROOT_Y + (sp.y or 0) * S', "아레나 시작 자리 y 반영"),
+        ('rec.homeX, rec.homeZ = targetSpot(arena)', "과녁 리스폰도 원본 자리"),
+    ]:
+        check(lit in mo, "ModeService(cedf48d)", label)
+    check(mo.count("and sees then") >= 1 and mo.count("and canSee(sess, rec, ppos) then") >= 2, "ModeService(cedf48d)",
+          f"벽 뒤에서는 공격 못 함 — sees {mo.count('and sees then')}곳 · canSee {mo.count('and canSee(sess, rec, ppos) then')}곳")
+    check("elseif sess.arena.nav then sess.arena.nav:settle(rec, rec.radius * rec.scale, dt) end" in mo, "ModeService(cedf48d)",
+          "보스 포효 중에도 nav:settle 로 지면·벽만 맞춘다")
+
+    # ── RewardViews + UIController (T25 보상 화면) ──
+    for lit, label in [
+        ('function RewardViews.attendance(ui, profile, fmtTime, onClaim)', "RewardViews.attendance (7일 출석)"),
+        ('function RewardViews.quests(ui, profile, daily, onClaim)', "RewardViews.quests (일일·주간 미션)"),
+        ('function RewardViews.badges(ui, profile)', "RewardViews.badges (업적 배지 8종)"),
+        ('HEIGHT, GAP = 414, 6', "본문 높이 414 · 간격 6 (panelBody 430 - 패딩 16)"),
+        ('local function coin(parent, pos, px, z, dim)', "코인(₵) 장식"),
+        ('local function stamp(parent, pos, px, z)', "체크 도장 장식"),
+        ('local function gauge(parent, pos, size, ratio, color)', "달성 게이지"),
+        ('local function decorate(f)', "요약 칸 체크무늬·동전 장식"),
+        ('btn.Activated:Connect(function() if day then onClaim() end end)', "출석 버튼 — 받을 수 있을 때만 콜백 (서버 권위)"),
+        ('btn.Activated:Connect(function() if full and not got then onClaim(m.id) end end)', "미션 버튼 — 다 채우고 안 받았을 때만 콜백"),
+        ('local ok, text = pcall(Badges.progressText', "배지 진행도 pcall"),
+        ('local h = math.clamp(math.floor((HEIGHT - 96) / #list) - GAP, 72, 153)', "미션 카드 높이를 개수에 맞춰 키워 빈 여백 제거"),
+        ('local rows = math.ceil(#Badges.LIST / 2)', "배지 2열 격자 — 4행으로 본문 채움"),
+    ]:
+        check(lit in rv, "RewardViews", label)
+    check("FireServer" not in rv and ":FireServer(" not in rv, "RewardViews", "RewardViews 안에서 RemoteEvent 직접 호출 없음 (콜백만)")
+    for lit, label in [
+        ('local RewardViews = require(script.Parent:WaitForChild("RewardViews"))', "UIController 가 RewardViews require"),
+        ('panelFooter.Text = RewardViews.badges(ui, profile)', "배지 탭 → RewardViews.badges"),
+        ('panelFooter.Text = RewardViews.attendance(ui, profile, fmtTime, function() remotes[Remotes.ClaimAttendance]:FireServer() end)', "출석 탭 → 서버 ClaimAttendance 그대로"),
+        ('panelFooter.Text = RewardViews.quests(ui, profile, missionsTab == "daily", function(id) remotes[Remotes.ClaimQuest]:FireServer(id) end)', "미션 탭 → 서버 ClaimQuest 그대로"),
+    ]:
+        check(lit in ui, "RewardViews", label)
+    check("local r = row(nil, 120)" not in ui and "makeButton(panelBody, day and (\"출석 수령 (DAY \"" not in ui, "RewardViews",
+          "옛 UIController 출석·미션·배지 그리기 제거 (중복 연결 없음)")
+
+    # ── BossPhase2 clamp · LightingService · LobbyBuilder (겹친 면·밝기) ──
+    for lit, label in [
+        ('local roomX, roomZ = math.max(0, a.halfX - wander), math.max(0, a.halfZ - wander) -- 좁은 맵에서는 가운데 고정', "회오리 clamp 범위 — 좁은 맵에서도 min<=max"),
+        ('local mx = math.clamp((c.e.X + c.p.X) / 2 - a.cx, -roomX, roomX)', "회오리 x clamp -roomX..roomX"),
+        ('local mz = math.clamp((c.e.Z + c.p.Z) / 2 - a.cz, -roomZ, roomZ)', "회오리 z clamp -roomZ..roomZ"),
+    ]:
+        check(lit in bp, "BossPhase2(cedf48d)", label)
+    for lit, label in [
+        ('exposure = 0.7, diffuse = 0.3, specular = 0.5', "neon 노출 0.4 → 0.7"),
+        ('exposure = 0.4, diffuse = 0.3, specular = 0.55', "core 노출 0.36 → 0.4"),
+        ('exposure = 0.33, diffuse = 0.45, specular = 0.25', "castle 노출 0.03 → 0.33"),
+        ('exposure = 0.62, diffuse = 0.35, specular = 0.45', "rooftop 노출 0.32 → 0.62"),
+        ('exposure = 0.55, diffuse = 0.35, specular = 0.4', "스토리 등따뜻한 프리셋 노출 0.2 → 0.55"),
+        ('exposure = 0.25, diffuse = 0.35, specular = 0.45', "스토리 심해 프리셋 노출 0.03 → 0.25"),
+        ('exposure = 0.6, diffuse = 0.3, specular = 0.5', "스토리 어두운 프리셋 노출 0.34 → 0.6"),
+    ]:
+        check(lit in li, "Lighting(cedf48d)", label)
+    for lit, label in [
+        ('len - 0.03, 0.34, 1.04, BASE, M.DiamondPlate', "WallBase 길이 -0.03m (모서리 겹침 제거)"),
+        ('len - 0.03, 0.07, 0.94, WALL_DARK, M.Metal', "WallGroove 길이 -0.03m"),
+        ('duelsFloor.Position -= Vector3.new(0, 0.03, 0) -- 메인 홀 바닥과 겹치는 문턱이 번쩍이지 않게', "대전 홀 바닥 0.03m 낮춤 (메인 홀 바닥과 겹침 제거)"),
+        ('neon("Runway", x, 0.017, -24, 0.16, 0.02, 17.6, CYAN, 0.1)', "Runway y 0.012 → 0.017"),
+        ('neon("RunwayStep", 0, 0.022, -17.2 - i * 2.6, 1.2, 0.02, 0.1, CYAN, 0.35)', "RunwayStep y 0.012 → 0.022"),
+        ('neon("CircuitLine", 0, 0.005, z, 38, 0.02, 0.06, z == -23.6 and CYAN or VIOLET, 0.35)', "가로 CircuitLine y 0.005 (Runway·RunwayStep 과 층 분리)"),
+        ('neon("GateNeon", sx * 2.155, 2.4, gz, 0.06, 4.4, 0.3, RED)', "GateNeon x 2.17 → 2.155 (문설주와 겹침 제거)"),
+    ]:
+        check(lit in lb, "LobbyBuilder(cedf48d)", label)
+
+    # ── 기본 보안 불변식 (cedf48d 에서 변경 없음) ──
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    check("[406246487] = true" in cfg, "cedf48d(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau"))), "cedf48d(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "cedf48d(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "cedf48d(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -3240,6 +3558,7 @@ def main():
     check_ending_and_locks()
     check_polish_8f56ddb()
     check_t28()
+    check_cedf48d()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
