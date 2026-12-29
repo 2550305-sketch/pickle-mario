@@ -9,7 +9,7 @@
 --      위에 무기별 전용 파츠(EXTRA)를 얹어 28종이 서로 다른 실루엣을 가진다.
 --    · 색·재질은 Weapons 의 무기 정의(color · glow)를 따른다 (역할: body · dark · accent · glowDim · glow).
 --    · 파츠 스펙: { n = 이름, shape = "box"|"cyl"|"ball", size = {..}, pos = {x,y,z}, role = ..,
---                   rxDeg/ryDeg/rzDeg, special = "mag"|"bolt"|"muzzle"|"fx"|"spin"|"core" }
+--                   rxDeg/ryDeg/rzDeg, special = "mag"|"bolt"|"arm"|"arrow"|"charge"|"sel"|"muzzle"|"fx"|"spin"|"core"|"ring" }
 --      special 은 뷰모델 애니메이션(재장전 모션 28종 · 반동 · 총구 화염)이 붙는 파츠다.
 -- ============================================================================
 
@@ -56,7 +56,7 @@ local ARCHETYPES = {
             { n = "Stock", size = { 0.22, 0.28, 0.95 }, pos = { 0, -0.05, 1.4 }, role = "body" },
             { n = "Grip", size = { 0.17, 0.4, 0.24 }, pos = { 0, -0.36, 0.5 }, role = "dark", rxDeg = 17 },
             { n = "Strip", size = { 0.1, 0.05, 1.4 }, pos = { 0, 0.15, -0.2 }, role = "accent" },
-            { n = "Pump", size = { 0.22, 0.22, 0.62 }, pos = { 0, -0.14, -1.25 }, role = "glowDim", special = "mag" },
+            { n = "Pump", size = { 0.22, 0.22, 0.62 }, pos = { 0, -0.14, -1.25 }, role = "glowDim", special = "bolt" },
             { n = "Muzzle", size = { 0.2, 0.2, 0.2 }, pos = { 0, 0.07, -2.72 }, role = "glow", special = "muzzle" },
             { n = "Fx", shape = "ball", size = { 0.62 }, pos = { 0, 0.07, -2.68 }, role = "glow", special = "fx" },
         },
@@ -71,7 +71,7 @@ local ARCHETYPES = {
             { n = "Grip", size = { 0.17, 0.42, 0.24 }, pos = { 0, -0.4, 0.5 }, role = "dark", rxDeg = 17 },
             { n = "Strip", size = { 0.09, 0.05, 1.6 }, pos = { 0, 0.14, -0.5 }, role = "accent" },
             { n = "Mag", size = { 0.16, 0.42, 0.32 }, pos = { 0, -0.38, -0.05 }, role = "glowDim", special = "mag" },
-            { n = "Bolt", size = { 0.36, 0.1, 0.16 }, pos = { 0.2, 0.13, 0.2 }, role = "dark", special = "bolt" },
+            { n = "Bolt", size = { 0.36, 0.1, 0.16 }, pos = { 0.2, 0.13, 0.2 }, role = "dark", special = "arm" },
             { n = "Muzzle", size = { 0.16, 0.16, 0.16 }, pos = { 0, 0.06, -3.22 }, role = "glow", special = "muzzle" },
             { n = "Fx", shape = "ball", size = { 0.5 }, pos = { 0, 0.06, -3.18 }, role = "glow", special = "fx" },
         },
@@ -94,7 +94,7 @@ local ARCHETYPES = {
             { n = "Stock", size = { 0.24, 0.32, 0.9 }, pos = { 0, -0.04, 1.35 }, role = "body" },
             { n = "Grip", size = { 0.18, 0.42, 0.24 }, pos = { 0, -0.38, 0.5 }, role = "dark", rxDeg = 17 },
             { n = "Strip", size = { 0.1, 0.06, 1.2 }, pos = { 0, 0.17, -0.4 }, role = "accent" },
-            { n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90, special = "mag" },
+            { n = "Tank", shape = "cyl", size = { 0.8, 0.24 }, pos = { 0, 0.32, 0.42 }, role = "glowDim", ryDeg = 90 },
             { n = "Core", shape = "ball", size = { 0.26 }, pos = { 0, 0.05, -0.95 }, role = "glow", special = "core" },
             { n = "Muzzle", size = { 0.18, 0.18, 0.18 }, pos = { 0, 0.04, -2.25 }, role = "glow", special = "muzzle" },
             { n = "Fx", shape = "ball", size = { 0.55 }, pos = { 0, 0.04, -2.32 }, role = "glow", special = "fx" },
@@ -128,10 +128,10 @@ local ARCHETYPES = {
         body = { size = { 0.18, 0.26, 1.8 }, pos = { 0, 0, 0 } },
         parts = {
             { n = "Limbs", size = { 1.0, 0.12, 0.2 }, pos = { 0, 0, -1.3 }, role = "body" },
-            { n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark" },
+            { n = "String", size = { 1.5, 0.03, 0.03 }, pos = { 0, 0, -0.85 }, role = "dark", special = "charge" },
             { n = "Stock", size = { 0.18, 0.26, 1.0 }, pos = { 0, -0.03, 1.35 }, role = "body" },
             { n = "Strip", size = { 0.09, 0.05, 1.3 }, pos = { 0, 0.14, -0.6 }, role = "accent" },
-            { n = "Bolt", size = { 0.08, 0.08, 1.3 }, pos = { 0, 0.16, -1.45 }, role = "glowDim", special = "mag" },
+            { n = "Bolt", size = { 0.08, 0.08, 1.3 }, pos = { 0, 0.16, -1.45 }, role = "glowDim", special = "arrow" },
             { n = "Muzzle", size = { 0.14, 0.14, 0.14 }, pos = { 0, 0.16, -2.2 }, role = "glow", special = "muzzle" },
             { n = "Fx", shape = "ball", size = { 0.4 }, pos = { 0, 0.16, -2.25 }, role = "glow", special = "fx" },
         },
@@ -196,7 +196,7 @@ local SPEC_CFG = {
         { n = "Bead", shape = "ball", size = { 0.07 }, pos = { 0, 0.19, -2.55 }, role = "glow" },
     } },
     flak = { arch = "shotgun", extras = {
-        { n = "FlakDrum", shape = "cyl", size = { 0.3, 0.44 }, pos = { 0, -0.2, -1.1 }, role = "glowDim", ryDeg = 90 },
+        { n = "FlakDrum", shape = "cyl", size = { 0.3, 0.44 }, pos = { 0, -0.3, -0.35 }, role = "glowDim", ryDeg = 90, special = "mag" },
         { n = "Brake", size = { 0.28, 0.22, 0.3 }, pos = { 0, 0.07, -2.72 }, role = "dark" },
         { n = "FinL", size = { 0.06, 0.26, 0.5 }, pos = { -0.18, 0.07, -2.2 }, role = "accent" },
         { n = "FinR", size = { 0.06, 0.26, 0.5 }, pos = { 0.18, 0.07, -2.2 }, role = "accent" },
@@ -221,33 +221,36 @@ local SPEC_CFG = {
         { n = "SightRail", size = { 0.06, 0.04, 0.5 }, pos = { 0, 0.19, -0.2 }, role = "accent" },
     } },
     disc = { arch = "pistol", extras = {
-        { n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90 },
-        { n = "Disc2", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.28, -0.1 }, role = "glow", rzDeg = 90 },
+        { n = "Disc1", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.2, -0.1 }, role = "accent", rzDeg = 90, special = "mag" },
+        { n = "Disc2", shape = "cyl", size = { 0.05, 0.34 }, pos = { 0, 0.28, -0.1 }, role = "glow", rzDeg = 90, special = "mag" },
         { n = "ForkL", size = { 0.05, 0.1, 0.34 }, pos = { -0.12, 0.06, -0.82 }, role = "dark" },
         { n = "ForkR", size = { 0.05, 0.1, 0.34 }, pos = { 0.12, 0.06, -0.82 }, role = "dark" },
-        { n = "GoldRing", shape = "cyl", size = { 0.06, 0.2 }, pos = { 0, 0.06, -1.0 }, role = "glow", ryDeg = 90 },
+        { n = "GoldRing", shape = "cyl", size = { 0.06, 0.2 }, pos = { 0, 0.06, -1.0 }, role = "glow", ryDeg = 90, special = "ring" },
     } },
     -- 에너지 / 화염 / 냉기 / 산성
     plasma = { arch = "energy", extras = {
         { n = "PlasmaCore", shape = "ball", size = { 0.34 }, pos = { 0, 0.08, -1.9 }, role = "glow" },
         { n = "Fin1", size = { 0.08, 0.2, 0.3 }, pos = { 0.2, 0.16, -0.7 }, role = "accent" },
         { n = "Fin2", size = { 0.08, 0.2, 0.3 }, pos = { -0.2, 0.16, -0.7 }, role = "accent" },
+        { n = "Cell", size = { 0.2, 0.5, 0.3 }, pos = { 0, -0.42, -0.12 }, role = "glow", special = "mag", rxDeg = -7 },
         { n = "Canister", shape = "cyl", size = { 0.5, 0.16 }, pos = { 0.2, -0.1, 0.7 }, role = "glowDim", ryDeg = 90 },
     } },
     cryo = { arch = "energy", extras = {
         { n = "CryoTankL", shape = "cyl", size = { 0.8, 0.2 }, pos = { -0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 },
         { n = "CryoTankR", shape = "cyl", size = { 0.8, 0.2 }, pos = { 0.22, 0.28, 0.35 }, role = "glowDim", ryDeg = 90 },
+        { n = "CryoCell", shape = "cyl", size = { 1.1, 0.34 }, pos = { 0, -0.36, -0.3 }, role = "accent", ryDeg = 90, special = "mag" },
         { n = "FrostTip", shape = "ball", size = { 0.3 }, pos = { 0, 0.04, -2.28 }, role = "glow" },
         { n = "Vent", size = { 0.12, 0.1, 0.4 }, pos = { 0, 0.26, -1.1 }, role = "accent" },
     } },
     acid = { arch = "energy", extras = {
         { n = "AcidTank", shape = "ball", size = { 0.5 }, pos = { 0, 0.42, 0.2 }, role = "glowDim" },
+        { n = "AcidCell", shape = "cyl", size = { 1.0, 0.38 }, pos = { 0, -0.38, -0.3 }, role = "glowDim", ryDeg = 90, special = "mag" },
         { n = "Nozzle", shape = "cyl", size = { 0.4, 0.12 }, pos = { 0, 0.04, -2.25 }, role = "accent", ryDeg = 90 },
         { n = "DripPipe", size = { 0.1, 0.26, 0.12 }, pos = { 0, -0.22, -1.8 }, role = "dark" },
         { n = "AcidDrop", shape = "ball", size = { 0.12 }, pos = { 0, -0.38, -1.8 }, role = "glow" },
     } },
     flame = { arch = "energy", extras = {
-        { n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.26, 0.45 }, role = "glowDim", ryDeg = 90 },
+        { n = "FuelTank", shape = "cyl", size = { 0.9, 0.3 }, pos = { 0, -0.34, -0.2 }, role = "glowDim", ryDeg = 90, special = "mag" },
         { n = "PilotLight", shape = "ball", size = { 0.18 }, pos = { 0, 0.04, -2.34 }, role = "glow" },
         { n = "HeatShield", size = { 0.36, 0.1, 0.7 }, pos = { 0, 0.2, -1.5 }, role = "accent" },
         { n = "FuelLine", size = { 0.06, 0.34, 0.06 }, pos = { 0.16, -0.14, 0.1 }, role = "dark" },
@@ -260,12 +263,13 @@ local SPEC_CFG = {
         { n = "Warhead", shape = "ball", size = { 0.22 }, pos = { 0, 0.03, -2.36 }, role = "glow" },
     } },
     grenade = { arch = "launcher", extras = {
-        { n = "GrenadeDrum", shape = "cyl", size = { 0.5, 0.46 }, pos = { 0, -0.26, 0.1 }, role = "glowDim", ryDeg = 90 },
+        { n = "GrenadeDrum", shape = "cyl", size = { 0.5, 0.46 }, pos = { 0, -0.34, -0.1 }, role = "glowDim", ryDeg = 90, special = "mag" },
         { n = "ArcSight", size = { 0.16, 0.2, 0.3 }, pos = { 0, 0.32, -0.2 }, role = "accent" },
         { n = "RingSight", shape = "cyl", size = { 0.06, 0.24 }, pos = { 0, 0.36, -0.9 }, role = "glow", ryDeg = 90 },
     } },
     voidc = { arch = "launcher", extras = {
-        { n = "VoidOrb", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.42 }, role = "glow" },
+        { n = "VoidOrb", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.42 }, role = "glow", special = "core" },
+        { n = "VoidCell", size = { 0.26, 0.46, 0.36 }, pos = { 0, -0.42, -0.15 }, role = "glowDim", special = "mag" },
         { n = "GravRing1", shape = "cyl", size = { 0.06, 0.6 }, pos = { 0, 0.03, -2.3 }, role = "accent", ryDeg = 90 },
         { n = "GravRing2", shape = "cyl", size = { 0.06, 0.74 }, pos = { 0, 0.03, -2.7 }, role = "accent", ryDeg = 90 },
         { n = "ShardL", size = { 0.08, 0.42, 0.4 }, pos = { -0.26, 0.1, -0.6 }, role = "dark" },
@@ -276,9 +280,11 @@ local SPEC_CFG = {
         { n = "WinchDrum", shape = "cyl", size = { 0.34, 0.4 }, pos = { 0.26, 0.02, 0.5 }, role = "glowDim", ryDeg = 90 },
         { n = "BarbTip", size = { 0.16, 0.16, 0.34 }, pos = { 0, 0.3, -2.9 }, role = "glow" },
         { n = "HarpoonShaft", size = { 0.06, 0.06, 1.2 }, pos = { 0, 0.3, -2.1 }, role = "dark" },
+        { n = "GasCell", size = { 0.18, 0.4, 0.3 }, pos = { 0, -0.4, -0.1 }, role = "glowDim", special = "mag" },
     } },
     swarm = { arch = "launcher", extras = {
         { n = "SwarmPod", size = { 0.4, 0.34, 1.0 }, pos = { 0, 0.34, -0.6 }, role = "glowDim" },
+        { n = "SwarmMag", size = { 0.3, 0.5, 0.42 }, pos = { 0, -0.44, -0.15 }, role = "glowDim", special = "mag" },
         { n = "Tube1", shape = "ball", size = { 0.14 }, pos = { -0.12, 0.34, -1.16 }, role = "glow" },
         { n = "Tube2", shape = "ball", size = { 0.14 }, pos = { 0.12, 0.34, -1.16 }, role = "glow" },
         { n = "FinL", size = { 0.06, 0.3, 0.5 }, pos = { -0.24, 0.03, 1.2 }, role = "accent" },
@@ -287,12 +293,14 @@ local SPEC_CFG = {
     -- 유도 / 특수
     seeker = { arch = "launcher", extras = {
         { n = "TwinBarrel", shape = "cyl", size = { 1.0, 0.2 }, pos = { 0.2, 0.03, -1.75 }, role = "dark", ryDeg = 90 },
+        { n = "SideMag", size = { 0.26, 0.46, 0.44 }, pos = { 0.32, -0.1, 0 }, role = "glowDim", special = "mag" },
         { n = "RadarDish", shape = "cyl", size = { 0.08, 0.44 }, pos = { 0, 0.36, 0.2 }, role = "accent", ryDeg = 90 },
         { n = "Fin1", size = { 0.36, 0.06, 0.3 }, pos = { 0, 0.03, -2.0 }, role = "accent" },
         { n = "Fin2", size = { 0.06, 0.36, 0.3 }, pos = { 0, 0.03, -2.0 }, role = "accent" },
     } },
     singularity = { arch = "launcher", extras = {
-        { n = "BlackCore", shape = "ball", size = { 0.5 }, pos = { 0, 0.03, -2.44 }, role = "glowDim" },
+        { n = "BlackCore", shape = "ball", size = { 0.5 }, pos = { 0, 0.03, -2.44 }, role = "glowDim", special = "core" },
+        { n = "EmberCell", size = { 0.28, 0.5, 0.4 }, pos = { 0, -0.44, -0.15 }, role = "glow", special = "mag" },
         { n = "Accretion1", shape = "cyl", size = { 0.06, 0.8 }, pos = { 0, 0.03, -2.36 }, role = "accent", ryDeg = 90 },
         { n = "Accretion2", shape = "cyl", size = { 0.06, 0.96 }, pos = { 0, 0.03, -2.78 }, role = "glow", ryDeg = 90 },
         { n = "StabilizerL", size = { 0.08, 0.4, 0.5 }, pos = { -0.28, 0.12, -0.8 }, role = "dark" },
@@ -301,8 +309,8 @@ local SPEC_CFG = {
     } },
     -- 어드민 (sovereign) · 미니건 · 석궁 · 쌍권총
     sovereign = { arch = "launcher", extras = {
-        { n = "OmegaCore", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.36 }, role = "glow" },
-        { n = "HaloRing", shape = "cyl", size = { 0.07, 0.9 }, pos = { 0, 0.03, -2.0 }, role = "accent", ryDeg = 90 },
+        { n = "OmegaCore", shape = "ball", size = { 0.44 }, pos = { 0, 0.03, -2.36 }, role = "glow", special = "core" },
+        { n = "HaloRing", shape = "cyl", size = { 0.07, 0.9 }, pos = { 0, 0.03, -2.0 }, role = "accent", ryDeg = 90, special = "ring" },
         { n = "CrestL", size = { 0.08, 0.5, 0.9 }, pos = { -0.32, 0.22, 0.3 }, role = "accent", rzDeg = -24 },
         { n = "CrestR", size = { 0.08, 0.5, 0.9 }, pos = { 0.32, 0.22, 0.3 }, role = "accent", rzDeg = 24 },
         { n = "Crown1", size = { 0.08, 0.26, 0.08 }, pos = { 0, 0.42, -0.4 }, role = "glow" },

@@ -31,6 +31,7 @@ local Weapons = require(Shared:WaitForChild("Weapons"))
 local Modes = require(Shared:WaitForChild("Modes"))
 local StoryData = require(Shared:WaitForChild("StoryData"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
+local ReloadRig = require(script.Parent:WaitForChild("ReloadRig")) -- 양손 · 총별 재장전 모션
 local ShopBM = require(Shared:WaitForChild("ShopBM"))
 local VFX = require(script.Parent:WaitForChild("VFXController"))
 local Sfx = require(script.Parent:WaitForChild("SoundController"))
@@ -470,9 +471,9 @@ local VM = {
     folder = nil,
     list = {},
     specials = {}, -- [specialName] = { entries... }
-    motion = nil,
     weaponId = nil,
     baseOffset = CFrame.new(0.82, -0.78, -1.7),
+    dualOffset = CFrame.new(0, -0.74, -1.85), -- 쌍권총은 화면 가운데를 기준으로 양쪽에 든다
     adsOffset = CFrame.new(0.0, -0.52, -1.45),
     kick = 0,
     kickSide = 0,
@@ -522,9 +523,9 @@ local function buildViewModel(def)
     VM.folder.Parent = cameraNow
     VM.specials = {}
     VM.weaponId = def.id
-    VM.motion = def.reloadMotion
     VM.burstLeft = 0
     VM.muzzles = {}
+    VM.side = def.id == "twin" and 1 or nil
     -- 공용 빌더(WeaponModels)로 28종 모델을 조립 — 상점 미리보기와 완전히 같은 파츠
     VM.list = WeaponModels.build(def, VM.folder, { preview = false })
     for i = 1, #VM.list do
@@ -536,137 +537,10 @@ local function buildViewModel(def)
             if e.special == "muzzle" then VM.muzzles[#VM.muzzles + 1] = e end
         end
     end
+    ReloadRig.attach(VM, def)
     crosshair.setStyle(VIEW_BY_ID[def.id], def.glow or def.color)
     VM.swapT = 1 -- 무기 교체 스프링 (아래에서 가볍게 올라오는 스왑 손맛)
 end
-
--- 재장전 모션 타임라인 계산 (원본 kf 보간 · rbDef 키프레임에서 뽑은 최대 진폭 사용)
-local function kf(k, pts)
-    if k <= pts[1][1] then return pts[1][2] end
-    for i = 2, #pts do
-        local a, b = pts[i - 1], pts[i]
-        if k <= b[1] then
-            local u = (k - a[1]) / math.max(1e-6, b[1] - a[1])
-            return a[2] + (b[2] - a[2]) * u
-        end
-    end
-    return pts[#pts][2]
-end
-
-local function computeReloadAnim(motion, k)
-    local out = {
-        rx = 0, ry = 0, rz = 0, px = 0, py = 0, pz = 0,
-        magVis = true, magOff = Vector3.zero, magRot = Vector3.zero, magSpin = 0,
-        boltZ = 0, spinRad = 0, coreScale = 1, coreSpin = 0,
-        fxOp = 0, fxScale = 1, dualSpread = 0,
-    }
-    local kind = motion.kind
-    local env = kf(k, { { 0, 0 }, { 0.12, 1 }, { 0.64, 1 }, { 0.86, 0 }, { 1, 0 } })
-    out.rx = (motion.pitch or 0) * env
-    out.rz = (motion.tilt or 0) * env
-    out.ry = (motion.yaw or 0) * kf(k, { { 0, 0 }, { 0.14, 1 }, { 0.64, 0.9 }, { 0.86, 0 }, { 1, 0 } })
-    out.py = (motion.dip or 0) * S * env
-    out.pz = (motion.push or 0) * S * env
-
-    local U = 1.8 -- 탄창 이동 배율(m → studs)
-
-    if kind == "mag" or kind == "tank" or kind == "drum" or kind == "bolt" or kind == "shell" or kind == "single" or kind == "core" then
-        local k0, k1, g1, i1 = 0.08, 0.24, 0.44, 0.60
-        if kind == "tank" or kind == "drum" or kind == "core" then
-            k0, k1, g1, i1 = 0.14, 0.30, 0.48, 0.66
-        elseif kind == "bolt" then
-            k0, k1, g1, i1 = 0.28, 0.42, 0.56, 0.70
-        end
-        local dropK = kf(k, { { 0, 0 }, { k0, 0 }, { k1, 1 }, { g1, 1 }, { i1, 0 }, { 1, 0 } })
-        local hidden = k > k1 and k < g1
-        if kind == "shell" or kind == "single" then
-            dropK = 0
-        end
-        out.magVis = not hidden
-        out.magOff = Vector3.new((motion.dropX or 0) * U * dropK, (motion.drop or 0) * U * dropK, (motion.dropZ or 0) * U * dropK)
-        if kind == "drum" then
-            out.magSpin = (motion.spin or 1) * math.pi * 2 * dropK
-        elseif kind == "tank" or kind == "core" then
-            out.magRot = Vector3.new(0, (motion.spin or 1) * math.pi * 2 * dropK, 0)
-        else
-            out.magRot = Vector3.new(0, 0, (motion.spin or 0) * math.pi * 2 * dropK)
-        end
-
-        if kind == "bolt" then
-            local rack = math.clamp(motion.rack or 0.1, 0.1, 1.6)
-            local b = kf(k, { { 0, 0 }, { 0.06, 0 }, { 0.14, 1 }, { 0.34, 1 }, { 0.42, 0 }, { 0.70, 0 }, { 0.78, 1 }, { 0.90, 1 }, { 0.97, 0 }, { 1, 0 } })
-            out.boltZ = b * (0.35 + rack * 0.45)
-        else
-            local charge = kf(k, { { 0, 0 }, { 0.64, 0 }, { 0.70, 1 }, { 0.77, 1 }, { 0.81, 0 }, { 1, 0 } })
-            out.boltZ = charge * math.clamp((motion.rack or 0.1) * 2.0, 0.1, 0.8)
-        end
-
-        if kind == "shell" then
-            -- 펌프: 셸 장전 3박자 뒤(0.74~0.9) 앞뒤로 당겼다 미는 랙킹
-            out.magOff = Vector3.new(0, 0, kf(k, { { 0, 0 }, { 0.06, 0.4 }, { 0.64, 0.4 }, { 0.70, 0 }, { 0.74, 0 }, { 0.78, 0.45 }, { 0.86, 0.5 }, { 0.92, 0 }, { 1, 0 } }) * 0.9)
-            out.boltZ = 0
-        elseif kind == "single" then
-            out.boltZ = kf(k, { { 0, 0 }, { 0.56, 0 }, { 0.62, 1 }, { 0.68, 1 }, { 0.74, 0 }, { 1, 0 } }) * 0.7
-        elseif kind == "core" then
-            out.coreScale = kf(k, { { 0, 1 }, { 0.12, 0.8 }, { 0.3, 0.5 }, { 0.46, 0.6 }, { 0.64, 1.5 }, { 0.76, 1.2 }, { 0.86, 1 }, { 1, 1 } })
-            out.coreSpin = kf(k, { { 0, 0 }, { 0.3, 1.2 }, { 0.64, 2.6 }, { 0.86, 3.4 }, { 1, 3.4 } }) * math.pi * 2
-        end
-    elseif kind == "revolver" then
-        -- 손목 플립 + 실린더 스윙·회전 (rbDef revolver: index.html:27141)
-        local sw = kf(k, { { 0, 0 }, { 0.1, 0 }, { 0.22, 1 }, { 0.58, 1 }, { 0.72, 0 }, { 1, 0 } })
-        out.magOff = Vector3.new((motion.dropX or -0.15) * 2.4 * sw, (motion.drop or -0.07) * 1.4 * sw, (motion.dropZ or 0.06) * 1.6 * sw)
-        out.magRot = Vector3.new(0.16 * sw, 0, 0.35 * sw)
-        out.magSpin = kf(k, { { 0, 0 }, { 0.22, 0 }, { 0.58, 1 }, { 0.7, 1 }, { 1, 1 } }) * math.pi * 2
-        out.boltZ = kf(k, { { 0, 0 }, { 0.74, 0 }, { 0.8, 1 }, { 0.86, 0 }, { 1, 0 } }) * 0.25
-    elseif kind == "dual" then
-        -- 쌍권총: 두 총을 내려 양옆으로 벌리고 두 탄창을 함께 교체 (twinReloadPose: index.html:27450)
-        out.dualSpread = kf(k, { { 0, 0 }, { 0.14, 1 }, { 0.6, 1 }, { 0.86, 0.15 }, { 1, 0 } })
-        local dip = kf(k, { { 0, 0 }, { 0.1, 0.08 }, { 0.28, 0.15 }, { 0.62, 0.14 }, { 0.84, 0.05 }, { 1, 0 } })
-        out.rx = 0
-        out.ry = 0
-        out.rz = 0
-        out.py = -dip * S
-        out.pz = kf(k, { { 0, 0 }, { 0.1, 1 }, { 0.7, 1 }, { 0.9, 0.2 }, { 1, 0 } }) * 0.12
-        out.magVis = not (k > 0.26 and k < 0.5)
-        out.magOff = Vector3.new(0, -kf(k, { { 0, 0 }, { 0.06, 0 }, { 0.26, 1 }, { 0.5, 1 }, { 0.64, 0 }, { 1, 0 } }) * 1.2, 0)
-    elseif kind == "sovereign" then
-        -- 공중 부양: 총이 떠오르며 느린 사인으로 흔들린다 (updateSovereignReloadPose: index.html:26604)
-        local rise = kf(k, { { 0, 0 }, { 0.03, 0.16 }, { 0.14, 1 }, { 0.70, 1 }, { 0.82, 0.99 }, { 0.92, 0.64 }, { 0.98, 0.06 }, { 1, 0 } })
-        local t = os.clock()
-        out.px = 0.35 * rise
-        out.py = 0.62 * rise + math.sin(t * 2.55) * 0.07 * rise
-        out.pz = -0.25 * rise
-        out.rx = math.sin(t * 2.1) * 0.05 * rise
-        out.ry = 0.05 * rise + math.sin(t * 1.6 + 0.7) * 0.07 * rise
-        out.rz = math.sin(t * 2.8 + 0.4) * 0.09 * rise
-        out.coreScale = 1 + 0.3 * rise
-        out.coreSpin = t * 3 * rise
-    end
-
-    -- 재장전 효과 (원본 김·스파크·글로우·링을 짧은 발광으로 표현)
-    local fx = motion.fx or "none"
-    if fx == "steam" then
-        out.fxOp = 0.4 * kf(k, { { 0, 0 }, { 0.04, 1 }, { 0.34, 0.9 }, { 0.6, 0 }, { 1, 0 } })
-        out.fxScale = 1.1 + 0.5 * k
-    elseif fx == "glow" then
-        out.fxOp = 0.62 * kf(k, { { 0, 0 }, { 0.46, 0 }, { 0.56, 1 }, { 0.86, 0.9 }, { 0.98, 0 }, { 1, 0 } })
-        out.fxScale = 1.5
-    elseif fx == "spark" or fx == "bits" then
-        out.fxOp = 0.55 * kf(k, { { 0, 0 }, { 0.36, 0 }, { 0.44, 1 }, { 0.62, 0.8 }, { 0.76, 0 }, { 1, 0 } })
-        out.fxScale = 1.2
-    elseif fx == "ring" then
-        out.fxOp = 0.75 * kf(k, { { 0, 0 }, { 0.74, 0 }, { 0.8, 1 }, { 0.92, 0.7 }, { 0.99, 0 }, { 1, 0 } })
-        out.fxScale = 2.2
-    end
-    return out
-end
-
-local EMPTY_ANIM = {
-    rx = 0, ry = 0, rz = 0, px = 0, py = 0, pz = 0,
-    magVis = true, magOff = Vector3.zero, magRot = Vector3.zero, magSpin = 0,
-    boltZ = 0, spinRad = 0, coreScale = 1, coreSpin = 0,
-    fxOp = 0, fxScale = 1, dualSpread = 0,
-}
 
 local function onRender(dt)
     local cameraNow = Workspace.CurrentCamera
@@ -701,7 +575,8 @@ local function onRender(dt)
     local sliding = player:GetAttribute(ATTRS.Sliding) == true
     local safeZoneNow = inSafeZone() -- 안전 구역(대기실·커뮤니티): 뷰모델 숨김 · ADS 금지
     local S_CFG = GameConfig.SLIDE
-    local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow
+    local reloading = player:GetAttribute(ATTRS.Reloading) == true
+    local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow and not reloading -- 재장전하는 동안은 조준을 푼다
 
     -- 조준(ADS): 1인칭에서만 확대 + 총을 화면 가운데로
     vm.adsT = math.clamp(vm.adsT + (wantAds and 1 or -1) * 10 * dt, 0, 1)
@@ -778,6 +653,7 @@ local function onRender(dt)
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
     if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
+        ReloadRig.hide(vm)
         vm.shown = false
         vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8)) -- 조준경을 보는 동안에도 반동은 가라앉는다
         VFX.updateFlameJet(false, nil, nil, nil, dt)
@@ -819,23 +695,20 @@ local function onRender(dt)
     local recoilRoll = vm.kickSide * 0.05
 
     -- 재장전 진행도 (서버가 정한 시작·끝 시각을 그대로 따른다)
-    local r = EMPTY_ANIM
-    if player:GetAttribute(ATTRS.Reloading) == true and vm.motion then
+    local reloadK = nil
+    if reloading and def then
         local startT = player:GetAttribute(ATTRS.ReloadStart) or 0
         local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0
-        local syncNow = Workspace:GetServerTimeNow()
-        local dur = math.max(0.05, endT - startT)
-        local k = math.clamp((syncNow - startT) / dur, 0, 1)
-        r = computeReloadAnim(vm.motion, k)
+        reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1)
     end
-
+    local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)
     -- 숨쉬기 + 걸음에 맞춘 갸웃거림 + 착지할 때 눌림
     local calm = 1 - vm.adsT * 0.85
     local breath = math.sin(nowT * 1.7) * 0.014 * calm
     -- 연사하면 미니건 총열이 빨라지고, 멈추면 천천히 선다
     vm.spinV = (vm.spinV or 0) + ((nowT - vm.lastShotAt < 0.2 and 26 or 0) - (vm.spinV or 0)) * math.min(1, dt * (nowT - vm.lastShotAt < 0.2 and 7 or 1.6))
     vm.spinA = ((vm.spinA or 0) + vm.spinV * dt) % (2 * math.pi)
-    local rigBase = vm.baseOffset:Lerp(vm.adsOffset, vm.adsT)
+    local rigBase = (vm.weaponId == "twin" and vm.dualOffset or vm.baseOffset):Lerp(vm.adsOffset, vm.adsT)
         * CFrame.new(-camState.swayX * 0.9 + math.sin(nowT * 0.85) * 0.008 * calm, -camState.swayY * 0.7 - swapDrop + breath + camState.landingDip * 0.35 * calm, 0)
         * CFrame.Angles(breath * 0.6, 0, math.sin(vm.bobT) * 0.018 * moving * calm)
     local sprintTilt = camState.sprintT * -0.16 * (1 - vm.adsT)
@@ -845,46 +718,21 @@ local function onRender(dt)
             recoilRoll + r.rz + sprintTilt + slideK * 0.05)
 
     local flashOn = nowT < vm.flashUntil
-    local fxOp = r.fxOp or 0
-    local fxScale = r.fxScale or 1
 
     for i = 1, #vm.list do
         local e = vm.list[i]
-        local extra = CFrame.identity
-        local tr = e.baseTr or 0
-        local rig = gunCF
-        local sp = e.special
-        if sp == "mag" then
-            if not r.magVis then tr = 1 end
-            extra = CFrame.new(r.magOff) * CFrame.Angles(r.magRot.X, r.magRot.Y + (r.magSpin or 0), r.magRot.Z)
-        elseif sp == "bolt" then
-            extra = CFrame.new(0, 0, (r.boltZ or 0) + math.min(0.26, kick * 0.42)) -- 쏠 때마다 노리쇠가 뒤로 밀린다
-        elseif sp == "spin" then
-            rig = gunCF * CFrame.Angles(0, 0, vm.spinA + (r.spinRad or 0))
-        elseif sp == "core" then
-            local sc = r.coreScale or 1
-            e.part.Size = e.baseSize * sc
-            extra = CFrame.Angles(0, r.coreSpin or 0, 0)
-        elseif sp == "fx" then
-            if flashOn then
+        local cf, tr = ReloadRig.place(vm, e, r, gunCF, kick)
+        if e.special == "fx" then -- 총구 불꽃 (쌍권총은 방금 쏜 쪽만)
+            tr = 1
+            if flashOn and (e.group == nil or (e.group == "R") == (vm.side == 1)) then
                 tr = 0
                 e.part.Size = Vector3.new(0.55 * vm.flashScale, 0.55 * vm.flashScale, 0.55 * vm.flashScale)
-            elseif fxOp > 0.02 then
-                tr = 1 - fxOp
-                e.part.Size = Vector3.new(0.5 * fxScale, 0.5 * fxScale, 0.5 * fxScale)
-            else
-                tr = 1
             end
         end
-        if e.group == "R" or e.group == "L" then
-            local sign = e.group == "R" and 1 or -1
-            local spread = r.dualSpread or 0
-            extra = CFrame.new(sign * spread * 0.3, 0, 0) * CFrame.Angles(spread * 0.6, 0, sign * spread * 0.45) * extra
-        end
-        e.part.CFrame = rig * e.base * extra
+        e.part.CFrame = cf
         e.part.Transparency = tr
     end
-
+    ReloadRig.fx(vm, r, gunCF)
     -- 화염방사기(flame · acid): 연속 화염 제트 — 발사 중이면 은은한 주황 광원 + 연속 화염,
     -- 멈추면 부드럽게 fade out. 매 발사마다 깜빡이는 화면 플래시·총구 점멸 없음.
     local isFlameWeapon = def ~= nil and (Weapons.hasBurn(def) or Weapons.hasAcidPool(def))
@@ -1172,6 +1020,7 @@ local function sendShot(def)
     local dir = cameraNow.CFrame.LookVector
     remotes[Remotes.Fire]:FireServer({ dx = dir.X, dy = dir.Y, dz = dir.Z })
     VM.lastShotAt = os.clock()
+    if def.id == "twin" then VM.side, VM.flick = VM.side == 1 and 2 or 1, 1 end -- 쌍권총은 오른손 · 왼손이 번갈아 쏜다
     Sfx.shot(def)
 
     local isFlame = Weapons.hasBurn(def) or Weapons.hasAcidPool(def)
@@ -1187,7 +1036,7 @@ local function sendShot(def)
         camState.recoilYaw = math.clamp(camState.recoilYaw + (math.random() - 0.5) * rec * 0.9 * shake, -0.035, 0.035)
         camState.recoilRoll = math.clamp(camState.recoilRoll + (math.random() - 0.5) * rec * 0.5 * shake, -0.02, 0.02)
         camState.fovKick = math.min(5, camState.fovKick + rec * 22)
-        local mz = (VM.muzzles and #VM.muzzles > 0) and VM.muzzles[#VM.muzzles].part or nil
+        local mz = (VM.muzzles and #VM.muzzles > 0) and (VM.muzzles[VM.side] or VM.muzzles[#VM.muzzles]).part or nil
         if mz and not VM.scoped then
             -- 초고연사 무기(미니건·소버린 등)도 0.09초 최소 간격 + 감쇠광 → 눈이 아픈 깜빡임 없음
             VFX.muzzleFlash(mz.Position, def.color, def.glow, def.id == "shotgun" and 1.5 or 1.0, "mz_" .. def.id, 0.09)
@@ -1437,10 +1286,7 @@ player:GetAttributeChangedSignal(ATTRS.MaxHp):Connect(updateHpHud)
 player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function() onZoneChanged(false) end)
 player:GetAttributeChangedSignal(ATTRS.Reloading):Connect(function()
     if player:GetAttribute(ATTRS.Reloading) == true then
-        VM.burstLeft = 0 -- 재장전이 시작되면 남은 점사 예약은 버린다
-        if not inSafeZone() then Sfx.play("reloadOut") end
-    elseif not inSafeZone() then
-        Sfx.play("reloadIn")
+        VM.burstLeft = 0 -- 재장전이 시작되면 남은 점사 예약은 버린다 (소리는 ReloadRig 가 동작에 맞춰 낸다)
     end
 end)
 player:GetAttributeChangedSignal(ATTRS.Kills):Connect(refreshZoneSub)
@@ -2037,7 +1883,7 @@ remotes[Remotes.VFX].OnClientEvent:Connect(function(ev)
         camState.fovKick = 6
     elseif ev.kind == "tracer" then
         -- 판정은 서버가 눈 위치에서 하고, 보이는 궤적만 총구(3인칭은 오른손)에서 시작한다
-        local mz = VM.muzzles[#VM.muzzles]
+        local mz = VM.muzzles[VM.side] or VM.muzzles[#VM.muzzles]
         local hand = localCharacter and (localCharacter:FindFirstChild("RightHand") or localCharacter:FindFirstChild("Right Arm"))
         if VM.shown and mz and mz.part.Parent then
             ev.from = mz.part.Position

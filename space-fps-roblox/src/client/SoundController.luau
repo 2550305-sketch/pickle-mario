@@ -24,6 +24,8 @@ local DEFS = {
     explosion = { id = 9126102254, vol = 0.6, pitch = 1.15, start = 0.2, len = 2.2 },
     reloadOut = { id = 9112913564, vol = 0.5, pitch = 1.2, len = 0.6 },
     reloadIn  = { id = 9112913483, vol = 0.6, pitch = 1.0, len = 0.7 },
+    magSeat   = { id = 9119717529, vol = 0.5, pitch = 1.05, len = 0.2 },  -- 탄창이 딱 걸리는 소리
+    boltRack  = { id = 9112913483, vol = 0.55, pitch = 1.45, len = 0.45 }, -- 노리쇠를 당겼다 놓는 소리
     dry       = { id = 9119717529, vol = 0.45, pitch = 1.7, len = 0.2 },
     hit       = { id = 9119717523, vol = 0.45, pitch = 2.1, len = 0.12 },
     head      = { id = 9113880475, vol = 1.2, pitch = 1.9, len = 0.2 },

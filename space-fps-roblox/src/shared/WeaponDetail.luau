@@ -44,6 +44,11 @@ function WeaponDetail.parts(arch, spec, zoom)
     end
     box("Belly", { bx * 0.72, 0.07, bz * 0.62 }, { 0, -by / 2 - 0.025, -bz * 0.05 }, "dark")
 
+    if long then
+        box("Selector", { 0.03, 0.035, 0.11 }, { -bx / 2 - 0.035, -0.06, bz * 0.2 }, "accent", { special = "sel", rxDeg = 24 }) -- 조정간
+        if arch == "energy" or arch == "minigun" then box("Charger", { 0.2, 0.09, 0.16 }, { bx / 2 + 0.05, 0.12, 0.35 }, "steel", { special = "bolt" }) end -- 장전 손잡이
+    end
+
     -- 총열: 덮개 · 고리 · 소염기
     local b = find.Barrel
     if b then
