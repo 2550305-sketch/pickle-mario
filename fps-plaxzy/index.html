@@ -3210,6 +3210,17 @@ body.touch .upCost{font-size:11px;}
   /* ===== Plaxzy build — guest only: no sign-in / sign-up / cloud account UI ===== */
   #homeLoginBtn, #homeSignupRow, #homePlayHint, #accEmpty, #home .cloudRow,
   .accActs, .accDel, .accChip .sw, #cloudAcc { display:none !important; }
+
+  /* ===== Plaxzy v2 — one clear action on the start screen: Play -> the fight =====
+     The big Play button is the only thing to press. The extra home cards
+     (story · daily · community · leaderboard · training) stay in the lobby,
+     reachable from the in-game PAUSE menu -> "Back to lobby". */
+  html body #home .storyHero, html body #home .questHero, html body #home .duoRow { display:none !important; }
+  html body #home .controls2 .kPcOnly:nth-child(3), html body #home .controls2 .kMobOnly:nth-child(4) { display:none !important; }
+  /* no low-spec popup bubble over the start screen or the battle HUD (settings has quality options) */
+  html body #lowSpecTip { display:none !important; }
+  /* keep the first-fight HUD clean: the two upgrade cards only appear when one can be bought */
+  html body #upgradeBar.plxUpOff { display:none !important; }
 </style>
 </head>
 <body>
@@ -3443,7 +3454,7 @@ body.touch .upCost{font-size:11px;}
     <button class="playBtn" id="homePlayBtn" disabled>
       <span class="pbIco" aria-hidden="true">▶</span>
       <span class="pbMain">게임 시작</span>
-      <span class="pbSub">ENTER LOBBY</span>
+      <span class="pbSub">즉시 전투 시작</span>
     </button>
     <div id="homePlayHint">로그인하면 바로 게임을 시작할 수 있어요</div>
     <button class="storyHero" id="homeStoryBtn" aria-label="스토리 모드">
@@ -4975,7 +4986,8 @@ const I18N = (() => {
     '서버 순위 · 내 기록': 'Server ranks · My stats',
     '총 훈련': 'Weapon Training',
     '코인·파편으로 강화': 'Upgrade with coins & shards',
-    '이름이 겹쳐 새 게스트 이름으로 다시 접속합니다': 'That name was taken — reconnecting with a new guest name.'
+    '이름이 겹쳐 새 게스트 이름으로 다시 접속합니다': 'That name was taken — reconnecting with a new guest name.',
+    '즉시 전투 시작': 'JUMP RIGHT INTO THE FIGHT'
   });
 
   /* ---------------- 사전: 화면 문구 ---------------- */
@@ -25273,6 +25285,50 @@ const GATE = {
   }
 };
 window.__GATE = GATE;
+/* ============================================================
+   Plaxzy v2 — Play jumps straight into a 3D battle (no lobby, no panels)
+   · One click on Play skips the lobby, the match-setup wizard, the warp
+     cutscene and the 3·2·1 drop-in intro: the player spawns on the
+     battlefield and can move and shoot on the very first frame.
+   · The lobby (shop · story · missions · …) and settings stay reachable
+     from the in-game PAUSE menu / gear (see #quitBtn -> enterLobby()).
+   ============================================================ */
+var PLX = { instant: false, match: false };
+function plxInstantStart(opts) {
+  const acc = currentAccount();
+  if (!acc) return false;
+  opts = opts || {};
+  try { closeConfirm(); } catch (e) {}
+  try { closeLobbyPanels(); } catch (e) {}
+  try { closeWardrobe(); } catch (e) {}
+  try { if (typeof MS !== 'undefined' && MS.open) closeMatchSetup(); } catch (e) {}
+  try { warpAbort(); } catch (e) {}
+  try { clearIntroState(); } catch (e) {}
+  try { lobbyPresenceLeave(); } catch (e) {}
+  if (!opts.keepMode) {
+    /* the first fight: neon arena · battle (wave defense) · normal */
+    G.mode = 'battle';
+    G.mapId = 'neon';
+    G.diff = 'normal';
+    G.duelOpt = '1v1';
+    G.survMatesWanted = 0;
+    G.padMode = 'solo';
+  }
+  G.tutCombat = false;
+  PLX.instant = true; PLX.match = true;
+  try {
+    startGame({ nowarp: true });
+  } finally {
+    PLX.instant = false;
+  }
+  return true;
+}
+function plxInstantReplay() {
+  /* Again / Restart on solo modes — straight back into the same fight, no cutscenes */
+  if (['battle', 'survival', 'range', 'bot_duel', 'practice'].indexOf(G.mode) < 0) return false;
+  if (!currentAccount()) return false;
+  return plxInstantStart({ keepMode: true });
+}
 function playFromHome() {
   const acc = currentAccount();
   if (!acc) {
@@ -25282,12 +25338,8 @@ function playFromHome() {
     return false;
   }
   try { Sound.init(); Sound.ui(); } catch (e) {}
-  if (GATE.enabled && GATE.start()) {
-    enterLobby();
-  } else {
-    enterLobby();
-  }
-  return true;
+  /* Plaxzy v2 — one click on Play: straight into the first battle */
+  return plxInstantStart();
 }
 
 function updateLobbyAnim(dt, t) {
@@ -25877,6 +25929,7 @@ function enterHome() {
   try { resetTouch36('enter-home'); } catch (e) {}
   try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 홈으로 나가도 오버레이가 남지 않게 */
   G.phase = 'home';
+  try { PLX.match = false; } catch (e) {}
   /* 홈으로 나가도 다른 사람 대기장에 내 아바타가 남지 않게 */
   try { lobbyPresenceLeave(); } catch (e) {}
   physWorldRef = lobbyWorld;
@@ -25916,6 +25969,7 @@ function enterLobby() {
   try { if (!tutNeeded()) tutAskHide(); } catch (e) {}
   try { warpAbort(); } catch (e) {}   /* v7.31 — 컷신 중 대기장으로 나가도 오버레이·타이머가 남지 않게 */
   G.phase = 'lobby';
+  try { PLX.match = false; } catch (e) {}
   /* 게임에서 나올 때 마우스 포인터 락이 남아 있으면 대기장 버튼이 눌리지 않는다 */
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   const acc = currentAccount();
@@ -28086,8 +28140,25 @@ function spawnEnemy(typeName, atPos) {
   let sp = atPos;
   if (!sp) {
     const pts = world.spawnPoints.filter((p) => Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z) > 13);
-    const pool = pts.length ? pts : world.spawnPoints;
-    sp = pool[randi(0, pool.length - 1)] || { x: 0, z: -20 };
+    /* Plaxzy v2 — in the first instant fight, the first enemies come from ahead of the
+       player and a little closer, so there is something to shoot at right away */
+    if (PLX.match && G.wave <= 1) {
+      const fx0 = -Math.sin(G.player.yaw), fz0 = -Math.cos(G.player.yaw);
+      const front = pts.filter((p) => (p.x - G.player.pos.x) * fx0 + (p.z - G.player.pos.z) * fz0 > 6);
+      if (front.length) {
+        const base = front[randi(0, front.length - 1)];
+        let cand = { x: base.x, z: base.z };
+        try {
+          const near = findSpawnIn(world, base.x + (G.player.pos.x - base.x) * 0.52, base.z + (G.player.pos.z - base.z) * 0.52, 0.9);
+          if (Math.hypot(near.x - G.player.pos.x, near.z - G.player.pos.z) > 9) cand = near;
+        } catch (e) {}
+        sp = cand;
+      }
+    }
+    if (!sp) {
+      const pool = pts.length ? pts : world.spawnPoints;
+      sp = pool[randi(0, pool.length - 1)] || { x: 0, z: -20 };
+    }
   }
   const gy = getGroundHeightAt(sp.x, sp.z, 0.6);
   const d = diffNow();
@@ -29328,7 +29399,7 @@ function beginWave(n) {
     bigMsg('거대 보스가 몰려온다!', 1700);
   } else {
     showBanner('웨이브 ' + n);
-    bigMsg('생존하라!', 1100);
+    if (!(PLX.match && n === 1)) bigMsg('생존하라!', 1100);   /* Plaxzy v2 — keep the first instant fight screen clean */
   }
   Sound.waveStart();
   if (n % 3 === 0) spawnMedkit();
@@ -37945,6 +38016,24 @@ function prepareArena(mapId) {
   updateAmmoHUD(); updateHpHUD(); updateWalletHUD(); updateBossHUD(true);
   /* v7.31 — 워프 컷신이 화면을 덮고 있는 동안에는 인트로를 보류해 두고, 컷신이 끝나면 3·2·1 을 시작한다 */
   if (WARP.open) WARP.pendingIntro = startMatchIntro;
+  else if (PLX.instant) {
+    /* Plaxzy v2 — no drop-in cutscene, no 3·2·1 hold: the fight is live on the first frame */
+    INTRO.active = false; INTRO.hold = false; INTRO.t = 0; INTRO.shown = -1;
+    document.body.classList.remove('introOn');
+    const ovI = $('#introOverlay'); if (ovI) ovI.classList.remove('show', 'bright');
+    if (weaponRig) weaponRig.visible = true;
+    $('#hud').classList.add('show');
+    $('#touchUI').classList.toggle('show', TOUCH);
+    if (!TOUCH && !NO_LOCK) { try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {} }
+    if (!window.__exitTipShown) {
+      window.__exitTipShown = true;
+      setTimeout(() => {
+        if (G.phase !== 'playing') return;
+        toast(TOUCH ? I18N.L('나가려면 오른쪽 위 일시정지 버튼을 누르세요', 'To leave: tap the pause button at the top right')
+                    : I18N.L('메뉴·설정은 오른쪽 위 PAUSE 버튼 (PC는 Esc)', 'Pause · menu · settings: PAUSE at the top right (Esc on PC)'), 'info');
+      }, 1800);
+    }
+  }
   else startMatchIntro();
 }
 function startGame(opts) {
@@ -38018,9 +38107,9 @@ function startGameNow() {
     Sound.start();
   } else {
     G.waveState = 'break';
-    G.waveTimer = 1.2;
+    G.waveTimer = PLX.instant ? 0.6 : 1.2;
     updateHUD();
-    bigMsg(mapById(G.mapId).name, 1500);
+    if (!PLX.instant) bigMsg(mapById(G.mapId).name, 1500);   /* Plaxzy v2 — no opening banner: the fight begins at once */
     Sound.start();
   }
   updateHUD();
@@ -38195,6 +38284,9 @@ function updateUpgradeHUD() {
   setCls(hudE('upGun'), 'cant', G.gold < gc);
   setCls(hudE('upHp'), 'can', G.gold >= hc);
   setCls(hudE('upHp'), 'cant', G.gold < hc);
+  /* Plaxzy v2 — keep the first-fight HUD clean: upgrade cards appear once one can be bought */
+  const ubPlx = document.getElementById('upgradeBar');
+  if (ubPlx) ubPlx.classList.toggle('plxUpOff', G.gold < Math.min(gc, hc));
 }
 function updateHUD() {
   PERF23.hud++;
@@ -39081,6 +39173,8 @@ function bindInput() {
   $('#restartBtn').addEventListener('click', () => {
     $('#pause').classList.add('hidden');
     if (LOT.active) { lotRestart(); return; }
+    /* Plaxzy v2 — instant replay (no warp cutscene / countdown) */
+    try { if (plxInstantReplay()) return; } catch (e) {}
     startGame();
   });
   $('#quitBtn').addEventListener('click', () => {
@@ -39093,6 +39187,8 @@ function bindInput() {
     $('#result').classList.add('hidden');
     /* 온라인 대전은 버튼 라벨('대기실로')대로 3D 대기장으로 돌아간다 */
     if (G.mode === 'online_duel') { enterLobby(); toast('3D 대기장으로 돌아왔어요', 'good'); return; }
+    /* Plaxzy v2 — instant replay (no warp cutscene / countdown) */
+    try { if (plxInstantReplay()) return; } catch (e) {}
     startGame();
   });
   $('#resultLobbyBtn').addEventListener('click', () => { $('#result').classList.add('hidden'); enterLobby(); });
@@ -40280,6 +40376,7 @@ function lobbySlide() {
 /* ---------------- 저사양 모드 안내 말풍선 ---------------- */
 const LOWTIP = { off: false, hidden: false, loaded: false };
 function lowTipVisible() {
+  return false;   /* Plaxzy v2 — no popup bubble over the start screen / HUD (settings holds quality options) */
   if (LOWTIP.off || LOWTIP.hidden) return false;
   /* Plaxzy build — in a short player window this tip sits on top of the
      start menu's SPACE FPS title, so it waits until the lobby. */
