@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>Space FPS — 3D Arena FPS</title>
-<script>(function(){try{var l=localStorage.getItem("spacefps.lang");if(l!=="ko")l="en";document.documentElement.lang=l;document.documentElement.setAttribute("data-lang",l);document.title=l==="ko"?"Space FPS — 3D 아레나 FPS":"Space FPS — 3D Arena FPS";}catch(e){}})();</script>
+<script>(function(){try{var l="en";try{localStorage.setItem("spacefps.lang","en");}catch(e){}document.documentElement.lang="en";document.documentElement.setAttribute("data-lang","en");document.title="Space FPS — 3D Arena FPS";}catch(e){}})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d18'/%3E%3Cpath d='M6 20h20M9 20l2-9h10l2 9' stroke='%23ffc04d' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link rel="preload" href="fonts/dancing-script-700-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="fonts/great-vibes-400-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -3221,6 +3221,13 @@ body.touch .upCost{font-size:11px;}
   html body #lowSpecTip { display:none !important; }
   /* keep the first-fight HUD clean: the two upgrade cards only appear when one can be bought */
   html body #upgradeBar.plxUpOff { display:none !important; }
+
+  /* ===== Plaxzy v3 — English only: no language switch, no version banner, no pad-guide arrow ===== */
+  html body #setLangRow, html body #verBanner, html body #padArrow42 { display:none !important; }
+
+  /* ===== Plaxzy v3 — no public forum / community board anywhere (kids-safe):
+     every entry (lobby chip, home card) and the dialog itself are hidden ===== */
+  html body #commBtn, html body #homeCommBtn, html body #comm { display:none !important; }
 </style>
 </head>
 <body>
@@ -4065,7 +4072,7 @@ body.touch .upCost{font-size:11px;}
       </div>
       <div id="setKeyPanel" class="setKeyPanel hidden"></div>
 
-      <div class="setRow">
+      <div class="setRow" id="setLangRow">
         <div class="setLbl"><b id="setLangLbl">언어</b><small id="setLangSub">Language</small></div>
         <div class="setCtl">
           <div class="setSeg" id="setLangSeg" role="group" aria-label="언어">
@@ -4806,7 +4813,7 @@ const I18N = (() => {
   const rules = [];
   const nodeSrc = new WeakMap();     // textNode -> { src, out }
   const attrSrc = new WeakMap();     // element -> { [attr]: { src, out } }
-  let lang = LS.get(LANG_KEY, 'en') === 'ko' ? 'ko' : 'en';
+  let lang = 'en';   /* Plaxzy v3 — English only (ignores any stored "ko") */
   let applying = false;
   let observer = null;
 
@@ -4944,7 +4951,7 @@ const I18N = (() => {
   }
 
   function setLang(next, opts) {
-    const target = next === 'ko' ? 'ko' : 'en';
+    const target = 'en';   /* Plaxzy v3 — English only: Korean can never be selected */
     const changed = target !== lang;
     lang = target;
     LS.set(LANG_KEY, lang);
@@ -4958,7 +4965,7 @@ const I18N = (() => {
     }
   }
 
-  function toggle() { setLang(lang === 'en' ? 'ko' : 'en'); }
+  function toggle() { /* Plaxzy v3 — English only */ }
 
   function init() {
     document.title = lang === 'ko' ? 'Space FPS — 3D 아레나 FPS' : 'Space FPS — 3D Arena FPS';
@@ -4987,7 +4994,12 @@ const I18N = (() => {
     '총 훈련': 'Weapon Training',
     '코인·파편으로 강화': 'Upgrade with coins & shards',
     '이름이 겹쳐 새 게스트 이름으로 다시 접속합니다': 'That name was taken — reconnecting with a new guest name.',
-    '즉시 전투 시작': 'JUMP RIGHT INTO THE FIGHT'
+    '즉시 전투 시작': 'JUMP RIGHT INTO THE FIGHT',
+    /* Plaxzy v3 — lobby top-bar labels / aria / title that were still Korean */
+    '출석 보상과 미션': 'Rewards & Missions',
+    '출석 보상 · 미션 (Rewards & Missions)': 'Rewards · Missions',
+    '커뮤니티': 'Community',
+    '커뮤니티 게시판': 'Community board'
   });
 
   /* ---------------- 사전: 화면 문구 ---------------- */
@@ -9922,7 +9934,7 @@ function settingsDefaults() {
     sfx: 85,
     lowSpec: false,
     muted: false,
-    lang: LS.get(LANG_KEY, 'en') === 'ko' ? 'ko' : 'en',
+    lang: 'en',   /* Plaxzy v3 — English only */
     /* v7.35 — 화면 흔들림·피격 빨간 테두리 강도(0~100) */
     shake: 100,
     dmgVig: 100,
@@ -25293,7 +25305,7 @@ window.__GATE = GATE;
    · The lobby (shop · story · missions · …) and settings stay reachable
      from the in-game PAUSE menu / gear (see #quitBtn -> enterLobby()).
    ============================================================ */
-var PLX = { instant: false, match: false };
+var PLX = { instant: false, match: false, grace: 0, w1i: 0 };
 function plxInstantStart(opts) {
   const acc = currentAccount();
   if (!acc) return false;
@@ -25316,6 +25328,8 @@ function plxInstantStart(opts) {
   }
   G.tutCombat = false;
   PLX.instant = true; PLX.match = true;
+  /* Plaxzy v3 — gentle first wave: 3 s spawn grace + wave-1 spawn/tuning (see damagePlayer / spawnEnemy / beginWave) */
+  PLX.grace = 3.0; PLX.w1i = 0;
   try {
     startGame({ nowarp: true });
   } finally {
@@ -28140,20 +28154,18 @@ function spawnEnemy(typeName, atPos) {
   let sp = atPos;
   if (!sp) {
     const pts = world.spawnPoints.filter((p) => Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z) > 13);
-    /* Plaxzy v2 — in the first instant fight, the first enemies come from ahead of the
-       player and a little closer, so there is something to shoot at right away */
-    if (PLX.match && G.wave <= 1) {
+    /* Plaxzy v3 — the first wave of the instant fight: 3 scouts at a comfortable
+       mid-range (about 10–11 m) straight ahead — left / centre / right, in plain
+       sight, not right in the player's face. */
+    if (PLX.match && G.mode === 'battle' && G.wave <= 1) {
       const fx0 = -Math.sin(G.player.yaw), fz0 = -Math.cos(G.player.yaw);
-      const front = pts.filter((p) => (p.x - G.player.pos.x) * fx0 + (p.z - G.player.pos.z) * fz0 > 6);
-      if (front.length) {
-        const base = front[randi(0, front.length - 1)];
-        let cand = { x: base.x, z: base.z };
-        try {
-          const near = findSpawnIn(world, base.x + (G.player.pos.x - base.x) * 0.52, base.z + (G.player.pos.z - base.z) * 0.52, 0.9);
-          if (Math.hypot(near.x - G.player.pos.x, near.z - G.player.pos.z) > 9) cand = near;
-        } catch (e) {}
-        sp = cand;
-      }
+      const rx0 = -fz0, rz0 = fx0;
+      const idx = (PLX.w1i || 0) % 3; PLX.w1i = idx + 1;
+      const dist = [11.3, 10.2, 11.3][idx];
+      const side = [-2.3, 0, 2.3][idx];
+      let cand = { x: G.player.pos.x + fx0 * dist + rx0 * side, z: G.player.pos.z + fz0 * dist + rz0 * side };
+      try { cand = findSpawnIn(world, cand.x, cand.z, 0.9); } catch (e) {}
+      sp = cand;
     }
     if (!sp) {
       const pool = pts.length ? pts : world.spawnPoints;
@@ -28162,14 +28174,17 @@ function spawnEnemy(typeName, atPos) {
   }
   const gy = getGroundHeightAt(sp.x, sp.z, 0.6);
   const d = diffNow();
-  const hpScale = (1 + Math.max(0, G.wave - 1) * 0.16) * d.hp;
+  /* Plaxzy v3 — first wave of the instant fight is a gentle intro:
+     0.75× HP (a scout dies to 2 Pulse Rifle shots), 0.42× damage, 0.72× speed */
+  const plxEasy = PLX.match && G.mode === 'battle' && G.wave <= 1;
+  const hpScale = (1 + Math.max(0, G.wave - 1) * 0.16) * d.hp * (plxEasy ? 0.75 : 1);
   /* v7.33 — 드론은 눈높이 부근에 낮게 등장한다 */
   const flyY = type.flying ? gy + (type.hover || 1.9) + rand(0.15, 0.85) : gy;
   const e = {
     type: typeName, pos: new THREE.Vector3(sp.x, flyY, sp.z), hp: type.hp * hpScale, maxHp: type.hp * hpScale,
     flying: !!type.flying, orbitA: rand(0, 6.28),
-    speed: type.speed * d.speed * (1 + Math.max(0, G.wave - 1) * 0.012), radius: type.radius, hitY: type.hitY,
-    headHeight: type.headHeight, headR: type.headR, dmg: type.dmg * d.dmg, attackCd: rand(0.4, 1.3),
+    speed: type.speed * d.speed * (1 + Math.max(0, G.wave - 1) * 0.012) * (plxEasy ? 0.72 : 1), radius: type.radius, hitY: type.hitY,
+    headHeight: type.headHeight, headR: type.headR, dmg: type.dmg * d.dmg * (plxEasy ? 0.42 : 1), attackCd: plxEasy ? rand(1.0, 1.6) : rand(0.4, 1.3),
     ranged: !!type.ranged, alive: true, dielectric: rand(0, 6.28), strafeDir: Math.random() > 0.5 ? 1 : -1,
     strafeT: rand(0.6, 2), model: null, bar: null, telegraph: 0, hitFlash: 0,
     walkT: rand(0, 6.28), walkAmp: 0, attackT: 0, _px: sp.x, _pz: sp.z
@@ -29377,7 +29392,7 @@ function hitTarget(tg, point, w, off) {
 /* v7.5 — 웨이브마다 기본 몬스터 6종(스카우트·스토커·스피터·디토네이터·거너·브루트)을 섞어 낸다 */
 function basicEnemyFor(wave, i) {
   const roll = (i * 37 + wave * 11 + 7) % 100;
-  if (wave <= 1) return roll < 62 ? 'scout' : 'stalker';
+  if (wave <= 1) return (PLX.match && G.mode === 'battle') ? 'scout' : (roll < 62 ? 'scout' : 'stalker');   /* Plaxzy v3 — wave 1 of the instant fight: scouts only */
   if (wave === 2) return roll < 34 ? 'scout' : roll < 58 ? 'stalker' : roll < 78 ? 'spitter' : roll < 92 ? 'detonator' : 'drone';
   if (wave === 3) return roll < 24 ? 'scout' : roll < 42 ? 'stalker' : roll < 58 ? 'spitter' : roll < 72 ? 'detonator' : roll < 88 ? 'gunner' : roll < 96 ? 'drone' : 'brute';
   return roll < 18 ? 'scout' : roll < 34 ? 'stalker' : roll < 50 ? 'spitter' : roll < 64 ? 'detonator' : roll < 78 ? 'gunner' : roll < 90 ? 'drone' : 'brute';
@@ -29388,10 +29403,15 @@ function beginWave(n) {
   G.killsThisWave = 0;
   try { QK.lastMs = 0; QK.waveKills = 0; QK.w15 = false; G.waveHit = false; } catch (e) {}
   const bossWave = n % 5 === 0;
-  const total = bossWave ? Math.min(12, 4 + Math.round(n * 0.7)) : Math.min(24, 3 + Math.round(n * 1.7));
+  /* Plaxzy v3 — the very first wave of the instant fight is a gentle intro: 3 scouts,
+     spaced out, so a brand-new player has time to look around and land the first kill */
+  const plxFirst = PLX.match && G.mode === 'battle' && n === 1;
+  const total = bossWave ? Math.min(12, 4 + Math.round(n * 0.7)) : (plxFirst ? 3 : Math.min(24, 3 + Math.round(n * 1.7)));
   G.pendingSpawns = [];
+  if (plxFirst) PLX.w1i = 0;
+  const gapT = plxFirst ? 0.55 : 0.34;
   for (let i = 0; i < total; i++) {
-    G.pendingSpawns.push({ t: 0.15 + i * 0.34 * (1 / diffNow().spawn), type: basicEnemyFor(n, i) });
+    G.pendingSpawns.push({ t: 0.15 + i * gapT * (1 / diffNow().spawn), type: basicEnemyFor(n, i) });
   }
   if (bossWave) G.pendingSpawns.push({ t: 1.6, type: 'boss' });
   if (bossWave) {
@@ -29408,6 +29428,7 @@ function beginWave(n) {
 function addPendingSpawn(type) { G.pendingSpawns.push({ t: 0.1, type }); }
 function updateWave(dt) {
   if (G.mode !== 'battle') return;
+  if (PLX.grace > 0) PLX.grace = Math.max(0, PLX.grace - dt);   /* Plaxzy v3 — 3 s safe start timer */
   if (G.tutCombat) {
     /* 튜토리얼 웨이브는 tutGameTick 이 직접 관리한다 */
     for (let i = G.pendingSpawns.length - 1; i >= 0; i--) {
@@ -35202,6 +35223,7 @@ function updateHealthRegen(dt) {
 /* ---------------- PLAYER DAMAGE / DEATH ---------------- */
 function damagePlayer(n, by) {
   if (G.phase !== 'playing' || G.god) return;
+  if (PLX.match && PLX.grace > 0) return;   /* Plaxzy v3 — 3 s safe start in the instant fight */
   /* 최종 보스 연출·QTE·피니시 중에는 무적 */
   if (FINAL.on && (FINAL.phase === 'cine' || FINAL.phase === 'roar' || FINAL.phase === 'qte' || FINAL.phase === 'finish')) return;
   if (by) G.lastHitBy = by;
@@ -40156,9 +40178,6 @@ function tutUiStops48() {
   stops.push({ id: 'lead', el: '#leadBtn', ko: '순위표', en: 'Leaderboard',
     dko: (TOUCH ? '트로피 아이콘 — ' : '') + '서버 계정들의 스토리·레벨·처치·한계돌파 순위와 내 기록을 봐요.',
     den: (TOUCH ? 'Trophy icon — ' : '') + 'server rankings for story, level, kills and Limit Break, plus my own record.' });
-  stops.push({ id: 'comm', el: '#commBtn', ko: '커뮤니티', en: 'Community',
-    dko: (TOUCH ? '말풍선 아이콘 — ' : '') + 'Q&A·공략글·자유게시판에서 질문하고 답해요.',
-    den: (TOUCH ? 'Speech-bubble icon — ' : '') + 'Q&A, guides and free board: ask questions and share tips.' });
   stops.push({ id: 'wup', el: '#wupBtn', ko: '총 훈련', en: 'Weapon Training',
     dko: (TOUCH ? '번개 아이콘 — ' : '') + '코인과 강화 파편으로 내 무기를 강화해요. Lv.10부터는 한계돌파로 계속 올려요.',
     den: (TOUCH ? 'Bolt icon — ' : '') + 'spend coins and upgrade shards to train your weapons. Lv.10 and beyond is Limit Break.' });
@@ -40170,7 +40189,7 @@ function tutUiStops48() {
     den: (TOUCH ? 'Book icon — ' : '') + 'the 4-part, 25-planet, 125-stage Story Mode, unlocked at LV.10.' });
   stops.push({ id: 'settings', el: '#settingsLobbyBtn', ko: '설정', en: 'Settings',
     dko: (TOUCH ? '톱니 아이콘 — ' : '') + '언어(한국어/English)·음량·화질·조작(키 설정·버튼 배치)·업데이트 로그를 여는 곳이에요.',
-    den: (TOUCH ? 'Gear icon — ' : '') + 'language (한국어/English), volume, quality, controls (keybinds, button layout) and the update log.' });
+    den: (TOUCH ? 'Gear icon — ' : '') + 'volume, quality, controls (keybinds, button layout) and the update log.' });
   stops.push({ id: 'closet', el: '#closetBtn', ko: '옷장', en: 'Wardrobe',
     dko: '내가 산 옷과 승리 포즈·폭파 모션을 확인하고 바로 입어 보는 곳이에요.',
     den: 'Check and wear everything you own — outfits, victory poses and blast motions.' });
@@ -40663,7 +40682,7 @@ const UPDATE_LOG = [
       '대기실 3D 투어에 시점 조절(두 손가락 핀치 · PC 마우스 휠)과 미션보드 안내를 추가하고, E 키 / 모바일 E 버튼 안내를 실제 버튼 이름에 맞췄어요'
     ] },
     en: { t: 'Tutorial matches the real buttons', b: [
-      'The tutorial now follows the buttons actually on screen — the lobby tour highlights 메뉴 · 상점 · 옷 상점 · 순위표 · 커뮤니티 · 훈련 · 미션 · 스토리 · 설정 in top-bar order, then the wardrobe; on PC only the buttons that stay visible are highlighted',
+      'The tutorial now follows the buttons actually on screen — the lobby tour highlights the top-bar buttons in order, then the wardrobe; on PC only the buttons that stay visible are highlighted',
       'Added a Slide step to combat training and split the hints per device: PC (WASD · mouse · Space · Shift · left-click · R) and mobile (joystick · Jump · Slide · Fire · R buttons)',
       'The 3D lobby tour now explains camera zoom (two-finger pinch / mouse wheel) and the mission board, and names the real interact control: E key on PC, the E button on mobile'
     ] } },
@@ -40704,7 +40723,7 @@ const UPDATE_LOG = [
       'Removed the 2.1m invisible boxes above crates and pillars — tops you cannot stand on are simply unstandable',
       'Fallen training dummies, rotated benches and sofas, trophy cases, weapon stands and stacked crates now collide as they actually look',
       'Hidden scenery (low spec or lower quality) no longer leaves collision behind',
-      'The leaderboard training tab becomes 한돌 (Limit Break), ranked by limit break steps with training as the tiebreak'
+      'The leaderboard training tab becomes Limit Break, ranked by limit break steps with training as the tiebreak'
     ] } },
   { v: '7.44', date: '2026-12-16',
     ko: { t: '트로피 · 한계돌파 · 커뮤니티 게시판', b: [
@@ -40729,6 +40748,7 @@ function renderUpdateLog() {
   let html = '';
   for (let i = 0; i < UPDATE_LOG.length; i++) {
     const e = UPDATE_LOG[i], loc = ko ? e.ko : e.en;
+    if (String(e.v) === '7.44') continue;   /* Plaxzy v3 — no community board in this build */
     html += '<div class="updCard' + (e.tag === 'NEW' ? ' latest' : '') + '">';
     html += '<div class="updTop"><span class="updV">v' + e.v + '</span>';
     if (e.tag === 'NEW') html += '<span class="updTag">NEW</span>';
@@ -41862,6 +41882,9 @@ function commShow(view) {
   }
 }
 function openCommunity(board) {
+  /* Plaxzy v3 — the public community board is not part of the Plaxzy build (kids-safe):
+     it can never open. */
+  return false;
   const el = $('#comm');
   if (!el) return false;
   if (board && COMM_BOARDS.some((b) => b.id === board)) COMM.board = board;
@@ -41886,6 +41909,7 @@ function closeCommunity() {
   return true;
 }
 async function commFetch(reset) {
+  return;   /* Plaxzy v3 — community board disabled: never fetch */
   if (COMM.loading) return;
   if (reset) { COMM.offset = 0; COMM.items = []; }
   COMM.loading = true;
@@ -41977,6 +42001,7 @@ function commRenderList() {
   if (more) more.classList.toggle('hidden', COMM.loading || COMM.items.length >= COMM.total || !COMM.items.length);
 }
 async function commOpenPost(id) {
+  return false;   /* Plaxzy v3 — community board disabled */
   const pid = Number(id) || 0;
   if (!pid) return false;
   COMM.postId = pid;
@@ -42058,6 +42083,7 @@ function commAccountNick() {
   return acc ? String(acc.nick || '') : '';
 }
 async function commPost(path, body) {
+  return { ok: false, error: 'disabled' };   /* Plaxzy v3 — community board disabled: never post */
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
   try {
