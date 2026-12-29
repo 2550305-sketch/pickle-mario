@@ -1320,6 +1320,13 @@ local function renderCatalog(listId, items)
         if catalog.button then catalog.button:Destroy() end
         catalog.button = makeButton(catalogSide, it.action, { name = "ItemAction", sz = UDim2.new(1, -20, 0, 42), pos = UDim2.new(0, 10, 1, -52), color = it.actionColor, size = 17, zindex = 14 })
         if it.act then catalog.button.Activated:Connect(it.act) end
+        -- 의상: 오른쪽 절반은 세트 장착
+        if catalog.setButton then catalog.setButton:Destroy() catalog.setButton = nil end
+        if it.set then
+            catalog.button.Size = UDim2.new(0.5, -13, 0, 42)
+            catalog.setButton = makeButton(catalogSide, it.set.label, { name = "SetAction", sz = UDim2.new(0.5, -13, 0, 42), pos = UDim2.new(0.5, 3, 1, -52), color = it.set.color, size = 14, wrap = true, zindex = 14 })
+            catalog.setButton.Activated:Connect(it.set.act)
+        end
     end
 
     local first = nil
@@ -1393,6 +1400,9 @@ local function renderOutfits(slotFilter)
     end
     local sortMode = profile and profile.settings and profile.settings.shopSort and profile.settings.shopSort.outfit or "default"
     local SLOT_KO = { hat = "모자", top = "상의", bottom = "바지" }
+    local function ownsOutfit(id)
+        return Outfits.owned(id, isAdmin, owned, function(camp) return profile ~= nil and profile.story ~= nil and StoryData.campAllClear(profile, camp) end)
+    end
     local items = {}
     for _, o in ipairs(sortItems(list, sortMode, function(o) return owned[o.id] == true end, "price")) do
         local isOwned = owned[o.id] == true
@@ -1421,6 +1431,27 @@ local function renderOutfits(slotFilter)
         else
             it.action, it.actionColor = "구매", BTN_BUY
             it.act = function() remotes[Remotes.BuyOutfit]:FireServer(o.id) end
+        end
+        local ids, have, total, missing = Outfits.setPieces(o, ownsOutfit, equipped)
+        if total >= 2 and (not special or have > 0) then
+            local worn = have > 0
+            for slot, id in pairs(ids) do
+                if equipped[slot] ~= id then worn = false end
+            end
+            it.set = {
+                label = worn and "세트 벗기" or string.format("세트 장착\n%d / %d벌", have, total),
+                color = worn and Color3.fromRGB(110, 40, 54) or (have > 0 and Color3.fromRGB(92, 58, 150) or Color3.fromRGB(34, 38, 46)),
+                act = function()
+                    if have == 0 then
+                        panelFooter.Text = "이 세트는 아직 가진 옷이 없습니다 — " .. table.concat(missing, " · ")
+                        return
+                    end
+                    local send = {}
+                    for slot, id in pairs(ids) do send[slot] = worn and "" or id end
+                    remotes[Remotes.EquipOutfit]:FireServer({ set = send })
+                    if not worn and #missing > 0 then panelFooter.Text = "가진 옷만 입었습니다 · 없는 옷: " .. table.concat(missing, " · ") end
+                end,
+            }
         end
         items[#items + 1] = it
     end

@@ -392,6 +392,33 @@ function Economy.equipOutfit(player, slot, outfitId)
     return true, nil
 end
 
+-- 세트 장착: 부위별 옷을 모두 확인한 뒤 한 번에 입힌다 (하나라도 틀리면 아무것도 바꾸지 않는다). "" = 벗기
+function Economy.equipSet(player, ids)
+    local profile = Data.get(player)
+    if not profile then return false, "no_profile" end
+    local isAdmin = GameConfig.isAdmin(player)
+    local want, count = {}, 0
+    for _, slot in ipairs({ "hat", "top", "bottom" }) do
+        local id = ids[slot]
+        if id ~= nil then
+            if type(id) ~= "string" then return false, "bad_outfit" end
+            if id ~= "" then
+                local o = Outfits.get(id)
+                if not o or o.slot ~= slot then return false, "bad_outfit" end
+                if not Outfits.owned(id, isAdmin, profile.ownedOutfits, function(camp) return StoryData.campAllClear(profile, camp) end) then
+                    return false, "not_owned"
+                end
+            end
+            want[slot] = id
+            count += 1
+        end
+    end
+    if count == 0 then return false, "bad_outfit" end
+    for slot, id in pairs(want) do profile.equipped[slot] = id end
+    changed(player)
+    return true, nil
+end
+
 -- ── 총 훈련/강화/한계돌파 ─────────────────────────────────────────────────────
 function Economy.trainWeapon(player, weaponId)
     local profile = Data.get(player)
@@ -599,6 +626,7 @@ end)
 evEquipOutfit.OnServerEvent:Connect(function(player, payload)
     if type(payload) ~= "table" then return end
     handle(player, "equipOutfit", function()
+        if type(payload.set) == "table" then return Economy.equipSet(player, payload.set) end
         return Economy.equipOutfit(player, payload.slot, payload.id)
     end)
 end)

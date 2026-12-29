@@ -9,8 +9,7 @@
 --    · 바지(bottom): 다리를 주 색(a)으로 칠하고 무릎 포인트
 --    · 어드민 갑옷(adm_helm · adm_chest · adm_greaves)을 입은 어드민(UserId)은
 --      adm_chest 를 입으면 최대 HP +120 (Outfits.hpBonus ↔ Combat.setArmorBonus)
---  원본의 3D 파츠 좌표(geo)는 그대로 옮기지 않고, 의상 색상(c)·부위·cover·adminOnly 만으로
---  Roblox 캐릭터 부품을 만든다 (README '의도한 근사치' 참고).
+--  상의 · 바지는 원본의 3D 파츠 좌표(shared/OutfitGeo), 모자와 어드민 · 대마왕 갑옷은 OutfitBuilder 의 전용 모양을 쓴다.
 --
 --  다른 스크립트와의 연결 (Kernel)
 --    Kernel.on("profileChanged", player) → 다시 적용

@@ -9,6 +9,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Outfits = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Outfits"))
 
+local OutfitGeo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("OutfitGeo"))
+
 local OutfitBuilder = {}
 
 local V, CF, A, rad = Vector3.new, CFrame.new, CFrame.Angles, math.rad
@@ -32,6 +34,8 @@ local function maker(folder, target, k)
             local m = Instance.new("SpecialMesh")
             m.MeshType = Enum.MeshType.Sphere
             m.Parent = p
+        elseif shape == "tube" then -- 세운 원기둥 (가로 · 세로 굵기를 따로 줄 수 있다)
+            Instance.new("CylinderMesh").Parent = p
         elseif shape == "cyl" then
             p.Shape = Enum.PartType.Cylinder
         elseif shape == "wedge" then
@@ -240,9 +244,165 @@ function OutfitBuilder.hat(folder, body, def)
     end
 end
 
+-- ── 원본 좌표(OutfitGeo) 조립 — 상의 · 바지 ──────────────────────────────────────
+-- 원본 사람 모형(m)을 블록 몸(마네킹 좌표 · 발바닥 y = 0)에 맞춘다. 몸을 감싸는 큰 상자는 몸보다 조금 크게, 작은 장식은 비율 그대로.
+local SHINY = { -- 쇠 · 금 · 광택 가죽: 살짝 비친다
+    top_knight = 0.14, top_samurai = 0.1, top_pharaoh = 0.16, bottom_knight = 0.14, bottom_samurai = 0.1, bottom_pharaoh = 0.16,
+    top_leather = 0.08, bottom_leather = 0.08,
+}
+-- 원본 outfitMat: 아주 어두운 색은 살짝 밝혀 모양이 보이게
+local function lift(c)
+    if 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B >= 0.105 then return c end
+    return c:Lerp(Color3.fromRGB(150, 150, 150), 0.26)
+end-- 부위: 마네킹에서의 가운데 높이와 크기 · R6 한 덩어리 부위는 아래 R6 표로 바꾼다
+local FRAME = {
+    torso = { y = 3.5, size = V(2, 1.6, 1) }, hip = { y = 2.55, size = V(2, 0.4, 1) },
+    upperArm = { x = 1.5, y = 3.72, size = V(0.98, 1.15, 0.98) }, lowerArm = { x = 1.5, y = 2.68, size = V(0.96, 1.1, 0.96) },
+    upperLeg = { x = 0.5, y = 1.86, size = V(0.98, 1.15, 0.98) }, lowerLeg = { x = 0.5, y = 0.82, size = V(0.96, 1.1, 0.96) },
+}
+local FRAME_R6 = {
+    torso = { y = 3.325, size = V(2, 1.95, 1) }, hip = { y = 3.325, size = V(2, 1.95, 1) },
+    upperArm = { x = 1.5, y = 3.07, size = V(1, 2.46, 1) }, lowerArm = { x = 1.5, y = 3.07, size = V(1, 2.46, 1) },
+    upperLeg = { x = 0.5, y = 1.2, size = V(1, 2.4, 1) }, lowerLeg = { x = 0.5, y = 1.2, size = V(1, 2.4, 1) },
+}
+-- 원본 높이(m) → 마네킹 높이
+local function torsoY(y) return 2.35 + (y + 0.06) * 2.766 end
+local function hipY(y) return y > 0.06 and 2.59 + (y - 0.06) * 2 or 2.59 + (y - 0.06) * 2.7 end
+local function legY(y) return 2.4 + y * 2.61 end
+local function armY(y) return 4.3 + y * 3.6 end
+-- 몸 겉면 바깥쪽으로 얼마나 나왔는지를 지키는 자리 변환
+local function outward(v, half, edge, k)
+    local m = math.abs(v)
+    return (v < 0 and -1 or 1) * (m > half * 0.6 and edge + (m - half) * k or m * edge / half)
+end
+
+-- zone: "torso" | "hip" | "arm" | "leg" · side: 오른쪽 1, 왼쪽 -1 (팔 · 다리)
+local function placeSpec(put, def, spec, zone, side, i)
+    local p, s, t = spec.p or { 0, 0, 0 }, spec.s, spec.t
+    local sx, sy, sz
+    if t == "c" then sx, sy, sz = s[1] * 2, s[2], s[1] * 2
+    elseif t == "k" then sx, sy, sz = s[1] * 2, s[2], s[1] * 2
+    elseif t == "o" then sx, sy, sz = s[1] * 2, s[1] * 2, s[1] * 2
+    elseif t == "r" then sx, sy, sz = (s[1] + s[2]) * 2, (s[1] + s[2]) * 2, s[2] * 2
+    else sx, sy, sz = s[1], s[2], s[3] end
+    local wide = t == "c" and math.max(sx, (s[3] or s[1]) * 2) or sx
+
+    local mapY, frame, x, z, w, d = nil, zone, nil, nil, nil, nil
+    if zone == "leg" then
+        mapY, frame = legY, p[2] > -0.375 and "upperLeg" or "lowerLeg"
+        x, z = p[1] * 4.56, outward(p[3], 0.117, 0.49, 3)
+        w = wide >= 0.17 and math.max(1.01, 0.98 + (wide - 0.205) * 3) or sx * 3.4
+        d = sz >= 0.17 and math.max(1.01, 0.98 + (sz - 0.22) * 3) or sz * 3.2
+    elseif zone == "arm" then
+        mapY, frame = armY, p[2] > -0.32 and "upperArm" or "lowerArm"
+        x, z = p[1] * 5.2, outward(p[3], 0.1, 0.49, 3)
+        w = wide >= 0.14 and math.max(1.01, 0.98 + (wide - 0.165) * 3) or sx * 3.4
+        d = sz >= 0.14 and math.max(1.01, 0.98 + (sz - 0.18) * 3) or sz * 3.2
+    elseif math.abs(p[1]) >= 0.24 and p[2] > 0.3 and zone == "torso" then -- 어깨 · 소매: 팔에 붙인다
+        mapY, frame = torsoY, "upperArm"
+        side = p[1] < 0 and -1 or 1
+        x = (math.abs(p[1]) - 0.3) * 5 * side
+        z = outward(p[3], 0.12, 0.49, 3)
+        w = sx >= 0.09 and math.max(1.03, 1.02 + (sx - 0.12) * 4) or sx * 3.4
+        d = sz >= 0.17 and math.max(1.03, 1.02 + (sz - 0.24) * 2.6) or sz * 3.2
+    else
+        mapY = zone == "hip" and hipY or torsoY
+        x, z = p[1] * 4.5, outward(p[3], 0.145, 0.5, 3)
+        w = wide >= 0.36 and math.max(2.02, 2 + (wide - 0.44) * 3) or (wide >= 0.2 and sx * 4.2 or sx * 3.4)
+        d = sz >= 0.22 and math.max(1.02, 1 + (sz - 0.29) * 2.6) or sz * 3.2
+    end
+
+    local h, y
+    local rot = nil
+    if spec.r then -- 기울인 파츠: 늘어나 보이지 않게 한 비율로
+        local m = zone == "torso" and frame == "upperArm" and -1 or nil
+        local flip = (m == nil and side == -1) and -1 or 1
+        rot = A(spec.r[1] or 0, (spec.r[2] or 0) * flip, (spec.r[3] or 0) * flip)
+        h, y = sy * 3.2, mapY(p[2])
+        if t ~= "b" then w, d = sx * 3.2, sz * 3.2 end
+    else
+        local hi, lo = mapY(p[2] + sy / 2), mapY(p[2] - sy / 2)
+        h, y = hi - lo, (hi + lo) / 2
+        if t == "o" or t == "r" then w, h, d = sx * 3.2, sy * 3.2, sz * 3.2 end
+    end
+    if (zone == "leg" or zone == "arm") and side == -1 then x = -x end
+
+    local color = type(spec.c) == "number" and Outfits.color3(spec.c) or Outfits.partColor(def, spec.c, Color3.fromRGB(204, 204, 204))
+    local o = { neon = spec.g ~= nil and spec.g ~= 0, tr = spec.o and 1 - spec.o or 0 }
+    local name = (def.slot == "top" and "Top" or "Leg") .. i
+    local at = CF(x, y, z) * (rot or CFrame.identity)
+    local fr = { frame, frame:find("Arm") and side or (frame:find("Leg") and side or 0) }
+    if t == "r" then
+        local r, thick = s[1] * 3.2, s[2] * 2 * 3.2
+        for k = 0, 11 do
+            local a = k / 12 * math.pi * 2
+            put(fr, name, "block", V(r * 0.54, thick, thick), at * A(0, 0, a) * CF(0, r, 0), color, o)
+        end
+    elseif t == "k" or (t == "c" and math.abs((s[3] or s[1]) / s[1] - 1) > 0.12) then -- 위아래 굵기가 다르면 네 토막으로 좁힌다
+        local top, bottom = t == "k" and 0.08 or 1, t == "k" and 1 or s[3] / s[1]
+        if t == "c" and wide >= 0.36 then -- w · d 는 넓은 쪽 기준
+            top, bottom = s[1] * 2 / wide, s[3] * 2 / wide
+            d = 1 + (wide - 0.29) * 2.6
+        end
+        for k = 0, 3 do
+            local f = bottom + (top - bottom) * (k + 0.5) / 4
+            put(fr, name, "tube", V(math.max(w * f, 0.05), h / 4 + 0.01, math.max(d * f, 0.05)), at * CF(0, -h / 2 + h * (k + 0.5) / 4, 0), color, o)
+        end
+    else
+        put(fr, name, t == "c" and "tube" or (t == "o" and "ell" or "block"), V(math.max(w, 0.05), math.max(h, 0.05), math.max(d, 0.05)), at, color, o)
+    end
+end
+
+-- 원본 좌표가 있는 의상이면 조립하고 true
+local function buildGeo(folder, body, def)
+    local geo = OutfitGeo[def.id]
+    if not geo then return false end
+    local limbs = {}
+    for _, list in ipairs({ body.arms, body.legs }) do
+        for _, p in ipairs(list) do
+            local side = p.Name:find("Left") and -1 or 1
+            local kind = p.Name:find("Arm") and "Arm" or "Leg"
+            if p.Name:find("Upper") then limbs["upper" .. kind .. side] = p
+            elseif p.Name:find("Lower") then limbs["lower" .. kind .. side] = p
+            else limbs["upper" .. kind .. side], limbs["lower" .. kind .. side] = p, p end
+        end
+    end
+    local torso = body.torsos[1]
+    local makers = {}
+    local function put(fr, name, shape, size, cf, color, o)
+        local frame, side = fr[1], fr[2]
+        local target
+        if frame == "torso" then target = torso elseif frame == "hip" then target = body.hip or torso else target = limbs[frame .. side] end
+        if not target then return end
+        local r6 = target.Name == "Torso" or target.Name:find(" ") ~= nil
+        local f = (r6 and FRAME_R6 or FRAME)[frame]
+        local k = target.Size / f.size
+        makers[target] = makers[target] or maker(folder, target, 1)
+        -- 팔 · 다리의 x 는 이미 그 부위 가운데 기준
+        local pos = V(cf.X, cf.Y - f.y, cf.Z) * k
+        makers[target](name, shape, size * k, pos, o.neon and color or lift(color), { neon = o.neon, tr = o.tr, rot = cf.Rotation, reflect = SHINY[def.id] or 0.02 })
+    end
+    local n = 0
+    local function each(list, zone, side)
+        for _, spec in ipairs(list or {}) do
+            n += 1
+            placeSpec(put, def, spec, zone, side, n)
+        end
+    end
+    if def.slot == "top" then
+        each(geo.geo, "torso", 0)
+        for _, side in ipairs({ -1, 1 }) do each(geo.arms, "arm", side) end
+    else
+        each(geo.hip, "hip", 0)
+        for _, side in ipairs({ -1, 1 }) do each(geo.geo, "leg", side) end
+    end
+    return true
+end
+
 local ARMORED = { overlord = true, knight = true, samurai = true, tactical = true, cyber = true, winter = true }
 
 function OutfitBuilder.top(folder, body, def)
+    if buildGeo(folder, body, def) then return end
     local a, c = Outfits.mainColor(def), Outfits.accentColor(def)
     local b, d = Outfits.partColor(def, "b", a:Lerp(Color3.new(), 0.35)), Outfits.partColor(def, "d", c)
     local torso = body.torsos[1]
@@ -293,6 +453,7 @@ function OutfitBuilder.top(folder, body, def)
 end
 
 function OutfitBuilder.bottom(folder, body, def)
+    if buildGeo(folder, body, def) then return end
     local a, c = Outfits.mainColor(def), Outfits.accentColor(def)
     local b = Outfits.partColor(def, "b", a:Lerp(Color3.new(), 0.35))
     local armored = def.adminOnly or ARMORED[def.set]
@@ -323,6 +484,8 @@ function OutfitBuilder.bottom(folder, body, def)
     end
 end
 
+local BARE_LEGS = { bottom_shorts = true, bottom_pharaoh = true } -- 종아리가 드러나는 바지
+
 -- 몸 색 + 파츠 한 번에 (안 입은 부위는 nil)
 function OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)
     if hatDef then OutfitBuilder.hat(folder, body, hatDef) end
@@ -330,12 +493,12 @@ function OutfitBuilder.dress(folder, body, hatDef, topDef, bottomDef)
         local main = Outfits.mainColor(topDef)
         for _, p in ipairs(body.torsos) do p.Color = main end
         if body.hip then body.hip.Color = main end -- R15 허리: 바지를 입으면 아래에서 바지 색으로 덮는다
-        for _, p in ipairs(body.arms) do p.Color = main end
+        for _, p in ipairs(body.arms) do p.Color = topDef.id == "top_tank" and body.head.Color or main end -- 민소매는 맨팔
         OutfitBuilder.top(folder, body, topDef)
     end
     if bottomDef then
         local main = Outfits.mainColor(bottomDef)
-        for _, p in ipairs(body.legs) do p.Color = main end
+        for _, p in ipairs(body.legs) do p.Color = BARE_LEGS[bottomDef.id] and p.Name:find("Lower") and body.head.Color or main end
         if body.hip then body.hip.Color = main end
         OutfitBuilder.bottom(folder, body, bottomDef)
     end

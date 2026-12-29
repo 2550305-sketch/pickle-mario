@@ -7,7 +7,7 @@
 --        — 어드민(UserId)만 보이며 adm_chest(어드민 흉갑)를 입으면 최대 HP +120 (armorHpBonusFor, index.html:8487)
 --    · 스토리 보상 세트 dmk_helm / dmk_chest / dmk_greaves (대마왕 세트, 캠페인 1·2·3 올클리어 보상)
 --  이름·가격·설명·세트·색상(c)·파츠 수(geo 길이)는 원본 OUTFITS 배열에서 그대로 추출했다.
---  원본의 3D 파츠 좌표(geo)는 Roblox 캐릭터 적용용 요약(partCount·glowParts·색상)만 남겼다 (README 참고).
+--  상의 · 바지의 3D 파츠 좌표(geo)는 OutfitGeo 에 따로 있다.
 -- ============================================================================
 
 local Outfits = {}
@@ -163,6 +163,33 @@ function Outfits.owned(id, isAdmin, ownedOutfits, storyCampAllClear)
         return storyCampAllClear ~= nil and storyCampAllClear(camp) == true
     end
     return ownedOutfits ~= nil and ownedOutfits[id] == true
+end
+
+-- 같은 세트의 부위별 옷 한 벌씩. 고른 옷 → 입고 있는 옷 → 보유한 옷 → 목록 순서로 고른다.
+--   owns(id): 보유 여부 · equipped: { hat, top, bottom }
+--   돌려주는 값: 보유한 것 { [slot] = id }, 보유 수, 세트 부위 수, 없는 옷 이름 목록
+function Outfits.setPieces(o, owns, equipped)
+    local ids, have, total, missing = {}, 0, 0, {}
+    if not o or not o.set then return ids, have, total, missing end
+    for _, slot in ipairs(Outfits.SLOTS) do
+        local best, bestScore = nil, -1
+        for _, p in ipairs(Outfits.ofSlot(slot.id)) do
+            if p.set == o.set then
+                local score = owns(p.id) and (p.id == o.id and 4 or (equipped and equipped[slot.id] == p.id and 3) or 2) or (p.id == o.id and 1 or 0)
+                if score > bestScore then best, bestScore = p, score end
+            end
+        end
+        if best then
+            total += 1
+            if bestScore >= 2 then
+                ids[slot.id] = best.id
+                have += 1
+            else
+                missing[#missing + 1] = best.name
+            end
+        end
+    end
+    return ids, have, total, missing
 end
 
 return Outfits
