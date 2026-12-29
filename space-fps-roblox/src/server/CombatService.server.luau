@@ -546,12 +546,18 @@ local function setupPlayer(player)
     player.CharacterAdded:Connect(function(character)
         onCharacterAdded(player, character)
     end)
+    -- 사격장을 나가면 체험하던 총을 돌려주고 원래 총을 든다.
+    -- 같은 맵에서 모드만 바뀌면 구역 이름이 그대로라서 모드 속성도 함께 본다.
+    local function returnTrial()
+        if not st.ownWeapon or inTrialZone(player) then return end
+        local Svc = Kernel.get("Combat")
+        if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end
+    end
+    player:GetAttributeChangedSignal(ATTRS.ModeId):Connect(returnTrial)
+    player:GetAttributeChangedSignal(ATTRS.InMode):Connect(returnTrial)
     player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function()
         applySpeed(player)
-        if st.ownWeapon and not inTrialZone(player) then -- 사격장을 나가면 체험하던 총을 돌려주고 원래 총을 든다
-            local Svc = Kernel.get("Combat")
-            if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end
-        end
+        returnTrial()
         -- 안전 구역(대기실·커뮤니티)으로 들어오는 순간 내 지속 효과(산성 장판·유도 미사일·화상)를 모두 정리
         if isSafeZone(currentZone(player)) and clearOwnerEffects then
             clearOwnerEffects(player)
