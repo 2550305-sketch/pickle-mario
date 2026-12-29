@@ -253,6 +253,11 @@ end
 -- ── 커뮤니티 ─────────────────────────────────────────────────────────────────
 PanelViews.board = "Level" -- 순위표에서 고른 항목
 local draft = { post = "", announce = "" } -- 새 소식이 와서 다시 그려도 쓰던 글을 지킨다
+local sent = {} -- 등록을 누른 글. 서버가 받아 준 뒤에만 입력칸을 비운다 (거절되면 쓴 글이 남는다)
+function PanelViews.clearDraft(kind)
+    if draft[kind] == sent[kind] then draft[kind] = "" end -- 기다리는 사이에 고쳐 쓴 글은 지우지 않는다
+    sent[kind] = nil
+end
 local BOARDS = { { "Level", "레벨" }, { "TotalKills", "킬" }, { "BattleWins", "배틀 승리" }, { "BestWave", "최고 웨이브" }, { "StoryClears", "스토리" }, { "Coins", "코인" } }
 
 local function composer(ui, ctx, kind, limit, hint, color)
@@ -274,16 +279,19 @@ local function composer(ui, ctx, kind, limit, hint, color)
     show()
     ui.button(f, "등록", { name = "Send", sz = vec(130, 52), pos = UDim2.new(1, -140, 0, 40), size = 18, color = kind == "post" and Color3.fromRGB(24, 110, 80) or Color3.fromRGB(150, 100, 16), zindex = 15 }).Activated:Connect(function()
         if string.match(input.Text, "^%s*$") then ctx.message("내용을 입력하세요") return end
+        sent[kind] = input.Text
         ctx.community({ action = kind, text = input.Text })
-        input.Text = ""
     end)
 end
 
 local function entry(ui, order, who, body, color, onDelete)
     local f = card(ui.body, "Entry", UDim2.new(1, 0, 0, 78), nil, NAVY, color, order)
+    f.AutomaticSize = Enum.AutomaticSize.Y -- 긴 글은 잘리지 않게 카드가 늘어난다
     disc(f, utf8.char(utf8.codepoint(who == "" and "?" or who, 1)), color, 36, 39, 44)
     ui.label(f, who, { size = 15, font = BLACK, color = color, sz = UDim2.new(1, -160, 0, 20), pos = vec(70, 8), zindex = 15 }).TextTruncate = Enum.TextTruncate.AtEnd
-    ui.label(f, body, { size = 14, sz = UDim2.new(1, onDelete and -152 or -84, 0, 42), pos = vec(70, 29), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 15 }).TextTruncate = Enum.TextTruncate.AtEnd
+    local text = ui.label(f, body, { size = 14, sz = UDim2.new(1, onDelete and -152 or -84, 0, 42), pos = vec(70, 29), wrap = true, yAlign = Enum.TextYAlignment.Top, zindex = 15 })
+    text.AutomaticSize = Enum.AutomaticSize.Y
+    make("UIPadding", { PaddingBottom = UDim.new(0, 8) }, text)
     if onDelete then ui.button(f, "삭제", { name = "Delete", sz = vec(62, 32), pos = UDim2.new(1, -72, 0.5, -16), size = 13, color = Color3.fromRGB(110, 30, 42), zindex = 15 }).Activated:Connect(onDelete) end
 end
 local function empty(ui, h, icon, title, sub, color)

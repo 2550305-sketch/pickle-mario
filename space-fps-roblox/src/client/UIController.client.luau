@@ -1870,7 +1870,7 @@ end)
 remotes[Remotes.ModeState].OnClientEvent:Connect(function(st)
     if type(st) ~= "table" then return end
     if st.active and not (modeState and modeState.active) then StoryScreen.close() end -- 매칭이 잡혀 전투가 시작되면 스토리 화면을 치운다
-    modeState = st.active == false and nil or st
+    if st.active == false then modeState = nil else modeState = st end
     buildMenu()
     refreshUpgradeBar()
 end)
@@ -1992,6 +1992,7 @@ remotes[Remotes.CommunityData].OnClientEvent:Connect(function(snap)
         lbMeta = type(snap.lbMeta) == "table" and snap.lbMeta or {},
         fallback = snap.fallback == true,
     }
+    if type(snap.accepted) == "string" then PanelViews.clearDraft(snap.accepted) end -- 등록된 글만 입력칸에서 지운다
     if currentPanel == "community" and panel.Visible then
         local ok = pcall(renderPanel)
         if not ok then end

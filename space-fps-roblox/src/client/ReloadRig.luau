@@ -4,6 +4,7 @@
 --  1인칭 총에 양손을 달고, ReloadMotions(원본의 총별 재장전 모션)를 화면의 부품에 옮긴다.
 --    ReloadRig.attach(vm, def)            : 총을 새로 들 때 — 손 · 왼손의 새 탄창 · 효과를 붙인다
 --    ReloadRig.step(vm, def, k, dt)       : 이번 프레임의 자세 P (k = 재장전 진행도, 쉬는 중이면 nil)
+--    ReloadRig.sound(vm, k, play)         : 재장전 소리 단계 (3인칭에서도 부른다)
 --    ReloadRig.place(vm, e, P, gun, rig)  : 부품 하나의 자리와 투명도
 --    ReloadRig.fx(vm, P, gun, dt)         : 김 · 불꽃 조각 · 빛 · 고리
 --    ReloadRig.hide(vm)                   : 총이 안 보일 때 효과를 끈다
@@ -191,6 +192,18 @@ function ReloadRig.attach(vm, def)
     local barrel, pump, bolt = find.Barrel, find.Pump, find.Bolt or find.Breech or find.Charger
     local muzzle = find.Muzzle.pos
     local coreP = find.VoidOrb or find.BlackCore or find.GoldRing or find.OmegaCore or find.Core
+    -- 당길 노리쇠가 없는 총: 원본처럼 몸통 왼쪽 뒤에 장전 손잡이를 단다
+    local moving = spec.dual or def.id == "sovereign" or def.id == "sniper"
+    for _, e in ipairs(vm.list) do moving = moving or e.special == "bolt" or e.special == "charge" end
+    if not moving then
+        local w, h = spec.body.size[1], spec.body.size[2]
+        local at = CFrame.new(-w / 2 - 0.03, h * 0.22, bodyZ * 0.45)
+        for _, q in ipairs({ { Vector3.new(0.07, 0.08, 0.24), CFrame.identity, Color3.fromRGB(58, 68, 84) }, { Vector3.new(0.15, 0.055, 0.09), CFrame.new(-0.05, 0, 0.1) * CFrame.Angles(0, 0, 0.2), def.glow or def.color } }) do
+            local part = newPart(vm.folder, "ChargeHandle", q[1], q[3], false)
+            vm.list[#vm.list + 1] = { part = part, base = at * q[2], baseSize = q[1], baseTr = 0, special = "charge" }
+        end
+        bolt = bolt or { pos = { 0, 0, bodyZ * 0.45 } } -- 왼손이 이 손잡이까지 간다
+    end
     vm.anchor = {
         muzzle = CFrame.new(muzzle[1], muzzle[2], muzzle[3]), mag = CFrame.new(vm.pivot.mag),
         rear = CFrame.new(0, 0.12, bodyZ * 0.5), breech = CFrame.new(0, 0.12, bodyZ * 0.5),
@@ -246,7 +259,19 @@ end
 -- ── 이번 프레임의 자세 ──────────────────────────────────────────────────────────
 local STAGES = { { 0.2, "reloadOut" }, { 0.5, "reloadIn" }, { 0.62, "magSeat" }, { 0.76, "boltRack" } }
 
-function ReloadRig.step(vm, def, k, dt, onStage)
+-- 재장전 소리 단계. 총이 안 보이는 3인칭에서도 소리는 나야 해서 자세 계산과 따로 부른다
+function ReloadRig.sound(vm, k, onStage)
+    if not k then vm.stageK = nil return end
+    if vm.stageK == nil or k < vm.stageK then vm.stage = 0 end
+    vm.stageK = k
+    local nextStage = STAGES[(vm.stage or 0) + 1]
+    if nextStage and k >= nextStage[1] then
+        vm.stage = (vm.stage or 0) + 1
+        onStage(nextStage[2])
+    end
+end
+
+function ReloadRig.step(vm, def, k, dt)
     local P = {
         k = k, magVis = true, arrowVis = true,
         rig = { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 }, lh = { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 },
@@ -284,15 +309,6 @@ function ReloadRig.step(vm, def, k, dt, onStage)
             P.rig.y += 0.17 * show
             P.rig.z -= 0.34 * show
         end
-        if vm.stageK == nil or k < vm.stageK then vm.stage = 0 end
-        vm.stageK = k
-        local nextStage = STAGES[(vm.stage or 0) + 1]
-        if nextStage and k >= nextStage[1] then
-            vm.stage = (vm.stage or 0) + 1
-            onStage(nextStage[2])
-        end
-    else
-        vm.stageK = nil
     end
 
     local r = P.rig

@@ -22,13 +22,15 @@ local me = Players.LocalPlayer
 local level = 0
 local focused = true -- 창이 뒤로 가면 로블록스가 일부러 느려지므로 재지 않는다
 local time, frames, wait = 0, 0, GRACE
+local hitches = 0 -- 연달아 멈춘 횟수
+local MAX_HITCHES = 20 -- 멈춤이 이만큼 이어지면 불러오기가 아니라 기기가 버거운 것이다
 
 local function reset(pause)
     time, frames, wait = 0, 0, pause
 end
 
 local function soften(d)
-    if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
+    if d:IsA("Light") then
         d.Shadows = false
     end
 end
@@ -60,7 +62,16 @@ UserInputService.WindowFocused:Connect(function()
 end)
 
 RunService.Heartbeat:Connect(function(dt)
-    if level >= #LIMIT or not focused or dt > HITCH then return end
+    if level >= #LIMIT or not focused then return end
+    if dt > HITCH then
+        if wait > 0 then wait -= dt return end
+        hitches += 1
+        if hitches >= MAX_HITCHES then
+            while level < #LIMIT do lower() end
+        end
+        return
+    end
+    hitches = 0
     if wait > 0 then
         wait -= dt
         return

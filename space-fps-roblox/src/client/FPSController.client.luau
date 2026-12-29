@@ -650,6 +650,14 @@ local function onRender(dt)
     camState.look.done(cameraNow)
 
     if not vm.folder then return end
+    -- 재장전 진행도 (서버가 정한 시작·끝 시각을 그대로 따른다)
+    local reloadK = nil
+    if reloading and def then
+        local startT = player:GetAttribute(ATTRS.ReloadStart) or 0
+        local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0
+        reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1)
+    end
+    ReloadRig.sound(vm, alive and not pendingDead and not safeZoneNow and reloadK or nil, Sfx.play)
     -- 사망 · 3인칭 · 부활 대기 중 · 안전 구역(대기실·커뮤니티)에는 뷰모델을 숨긴다 (3인칭에서는 캐릭터 의상이 잘 보인다)
     if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then
         for i = 1, #vm.list do vm.list[i].part.Transparency = 1 end
@@ -694,14 +702,7 @@ local function onRender(dt)
     local recoilPitch = -kick * 0.10
     local recoilRoll = vm.kickSide * 0.05
 
-    -- 재장전 진행도 (서버가 정한 시작·끝 시각을 그대로 따른다)
-    local reloadK = nil
-    if reloading and def then
-        local startT = player:GetAttribute(ATTRS.ReloadStart) or 0
-        local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0
-        reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1)
-    end
-    local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)
+    local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt)
     -- 숨쉬기 + 걸음에 맞춘 갸웃거림 + 착지할 때 눌림
     local calm = 1 - vm.adsT * 0.85
     local breath = math.sin(nowT * 1.7) * 0.014 * calm

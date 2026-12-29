@@ -444,7 +444,7 @@ end
 local function arenaSpawnPoint(sess, minDistFromPlayer, ringM)
     local arena = sess.arena
     local ppos = playerPos(sess.player)
-    if arena.spawns then -- 원본 맵: 정해진 14자리 중 플레이어에게서 떨어진 곳
+    if arena.spawns and #arena.spawns > 0 then -- 원본 맵: 정해진 14자리 중 플레이어에게서 떨어진 곳
         local far, pool = nil, {}
         for _, p in ipairs(arena.spawns) do
             local d = ppos and flatDist(Vector3.new(p.x * S, 0, p.z * S), ppos) / S or 99
@@ -1551,9 +1551,9 @@ local function startSession(player, playDef, opts)
         revives = 0, finalP2 = false, deadReason = nil, deadAt = 0,
     }
     sessions[player] = sess
+    player:SetAttribute(ATTRS.ModeId, playDef.id) -- InMode 보다 먼저: 사격장인지 보고 체험 총을 거두기 때문
     player:SetAttribute(ATTRS.InMode, true)
     player:SetAttribute(ATTRS.PendingRevive, false)
-    player:SetAttribute(ATTRS.ModeId, playDef.id)
     Kernel.emit("matchStart", player, playDef)
     if Combat.resetRun then Combat.resetRun(player) end
     -- 지금 캐릭터의 Humanoid.Died 에도 연결 (세션 시작 전에 스폰된 캐릭터)
@@ -2177,7 +2177,8 @@ local function updateEntity(sess, rec, dt)
             moveEntityToward(rec, ppos, 0, dt, desired)
         elseif dist < desired * 0.6 then
             -- 물러난다
-            local away = rec.pos + (rec.pos - ppos).Unit * speed * dt
+            local off = rec.pos - ppos
+            local away = rec.pos + (off.Magnitude > 0.05 and off.Unit or Vector3.xAxis) * speed * dt -- 완전히 겹치면 방향이 없어 자리가 깨진다
             rec.pos = Vector3.new(away.X, rec.pos.Y, away.Z)
             local arena = sess.arena
             rec.pos = Vector3.new(

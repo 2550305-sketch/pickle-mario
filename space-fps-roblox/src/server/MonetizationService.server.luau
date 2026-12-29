@@ -219,16 +219,15 @@ local function grantProduct(player, receiptInfo)
     local purchases = profile.purchases
     -- 중복 지급 방지: PurchaseId(영수증 ID) 를 프로필에 기록해 두고, 이미 있으면 다시 지급하지 않는다
     local receiptKey = tostring(receiptInfo.PurchaseId or receiptInfo.ReceiptId or "")
-    if receiptKey ~= "" and purchases.receiptIds[receiptKey] ~= nil then
+    if receiptKey == "" then return "bad_receipt" end -- 번호가 없으면 두 번 주는 것을 막을 수 없다
+    if purchases.receiptIds[receiptKey] ~= nil then
         if unsaved[receiptKey] then return confirmSaved(player, receiptKey, "duplicate") end -- 다시 물어 온 영수증: 지급은 끝났고 저장만 다시
         return "duplicate"
     end
     local product = ShopBM.getProductByProductId(receiptInfo.ProductId)
     if not product then return "unknown_product" end
-    if receiptKey ~= "" then
-        purchases.receiptIds[receiptKey] = { product = product.key, productId = receiptInfo.ProductId, at = os.time() }
-        trimReceipts(purchases.receiptIds)
-    end
+    purchases.receiptIds[receiptKey] = { product = product.key, productId = receiptInfo.ProductId, at = os.time() }
+    trimReceipts(purchases.receiptIds)
 
     if product.kind == "revive" then
         Monet.onRevivePurchased(player)
@@ -241,7 +240,8 @@ local function grantProduct(player, receiptInfo)
     end
 
     Data.touch(player)
-    local result = confirmSaved(player, receiptKey, "granted")    evToast:FireClient(player, { text = tostring(product.name) .. " 지급 완료!", kind = "good" })
+    local result = confirmSaved(player, receiptKey, "granted")
+    evToast:FireClient(player, { text = tostring(product.name) .. (result == "granted" and " 지급 완료!" or " 지급됨 · 저장을 다시 시도하고 있어요"), kind = "good" })
     return result
 end
 

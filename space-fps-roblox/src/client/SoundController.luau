@@ -152,7 +152,7 @@ task.spawn(function()
 end)
 
 -- 내 점프 · 착지 (우주 유영 중에는 LobbyFloat 의 분사 소리가 대신 난다)
-local GameConfig = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("GameConfig"))
+local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GameConfig"))
 local me = game:GetService("Players").LocalPlayer
 local ATTRS = GameConfig.ATTRS
 local function hookJump(character)

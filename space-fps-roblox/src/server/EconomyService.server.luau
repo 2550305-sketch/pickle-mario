@@ -324,7 +324,10 @@ function Economy.canEquip(player, weaponId)
     local ok, reason = Weapons.canUse(def, isAdmin, storyUnlocked)
     if not ok then return false, reason end
     if def.adminOnly then return true, nil end
-    if def.storyOnly then return storyUnlocked, (storyUnlocked and nil or "story_locked") end
+    if def.storyOnly then
+        if storyUnlocked then return true, nil end
+        return false, "story_locked"
+    end
     if profile.ownedWeapons[weaponId] then return true, nil end
     return false, "not_owned"
 end

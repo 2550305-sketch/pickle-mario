@@ -481,9 +481,10 @@ function Community.addPost(player, rawText)
         return false, "cooldown"
     end
     -- Roblox 필수 안전 규정: 유저가 쓴 모든 텍스트는 TextService:FilterStringAsync 로 필터링 (pcall 가드)
+    local before = lastPostAt[player.UserId]
+    lastPostAt[player.UserId] = now -- 필터를 기다리는 사이에 한 번 더 누른 글이 통과하지 않게 먼저 적는다
     local okF, filtered = filterText(text, player.UserId)
-    if not okF then return false, "filter_failed" end
-    lastPostAt[player.UserId] = now
+    if not okF then lastPostAt[player.UserId] = before return false, "filter_failed" end
     changeBoards(function(b)
         b.nextPostId += 1
         b.posts[#b.posts + 1] = {
@@ -502,9 +503,10 @@ function Community.addAnnouncement(player, rawText)
     if not text then return false, err end
     local now = os.clock()
     if now - (lastAnnounceAt[player.UserId] or -999) < 3 then return false, "cooldown" end
-    local okF, filtered = filterText(text, player.UserId)
-    if not okF then return false, "filter_failed" end
+    local before = lastAnnounceAt[player.UserId]
     lastAnnounceAt[player.UserId] = now
+    local okF, filtered = filterText(text, player.UserId)
+    if not okF then lastAnnounceAt[player.UserId] = before return false, "filter_failed" end
     changeBoards(function(b)
         b.nextAnnId += 1
         b.announcements[#b.announcements + 1] = {
@@ -585,7 +587,11 @@ evCommunity.OnServerEvent:Connect(function(player, payload)
         ok, code = false, "bad_action"
     end
     evToast:FireClient(player, { text = ok and (OK_TEXT[code] or "완료") or (REASON_TEXT[code] or tostring(code)), kind = ok and "good" or "bad" })
-    if player.Parent then evCommunityData:FireClient(player, buildSnapshot()) end
+    if player.Parent then
+        local snap = buildSnapshot()
+        if ok and (action == "post" or action == "announce") then snap.accepted = action end -- 쓴 사람의 입력칸을 비우라는 표시
+        evCommunityData:FireClient(player, snap)
+    end
 end)
 
 -- ── ProximityPrompt: 보드 가까이 가면 게시판 / 공지 / 리더보드 UI 열기 ──────────────────
