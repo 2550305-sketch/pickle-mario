@@ -138,7 +138,13 @@ local function storyUnlockedFor(player)
     return (profile.story and profile.story.secretWeapon == true) or (profile.ownedWeapons and profile.ownedWeapons[Weapons.STORY_ID] == true)
 end
 
--- 이 플레이어가 지금 장착할 수 있는 무기인가 (어드민 전용·스토리 전용·구매한 무기)
+-- 사격장(연습장 · 60초 사격 모드)에서는 사지 않은 일반 총도 써 볼 수 있다
+local function inTrialZone(player)
+    if player:GetAttribute(ATTRS.InMode) == true then return player:GetAttribute(ATTRS.ModeId) == "range" end
+    return currentZone(player) == "Training"
+end
+
+-- 이 플레이어가 지금 장착할 수 있는 무기인가 (어드민 전용·스토리 전용·구매한 무기). 세 번째 값 = 체험으로만 드는 총
 local function canEquipWeapon(player, st, weaponId)
     local def = Weapons.get(weaponId)
     if not def then return false, "unknown" end
@@ -147,6 +153,7 @@ local function canEquipWeapon(player, st, weaponId)
     if def.adminOnly or def.storyOnly then return true, nil end
     local profile = Data.get(player)
     if profile and profile.ownedWeapons and profile.ownedWeapons[weaponId] then return true, nil end
+    if inTrialZone(player) then return true, nil, true end
     return false, "not_owned"
 end
 
@@ -463,7 +470,8 @@ local function onCharacterAdded(player, character)
     -- 무기: 장착한 무기는 유지, 잠긴 무기면 기본 무기로 되돌린다
     local okEq = canEquipWeapon(player, st, st.weaponId)
     if not okEq then
-        st.weaponId = PLAYER_CFG.DEFAULT_WEAPON
+        st.weaponId = st.ownWeapon or PLAYER_CFG.DEFAULT_WEAPON
+        st.ownWeapon = nil
     end
     local def = effDef(st)
     st.ammo = def.mag
@@ -540,6 +548,10 @@ local function setupPlayer(player)
     end)
     player:GetAttributeChangedSignal(ATTRS.Zone):Connect(function()
         applySpeed(player)
+        if st.ownWeapon and not inTrialZone(player) then -- 사격장을 나가면 체험하던 총을 돌려주고 원래 총을 든다
+            local Svc = Kernel.get("Combat")
+            if Svc and not Svc.forceEquip(player, st.ownWeapon) then Svc.forceEquip(player, PLAYER_CFG.DEFAULT_WEAPON) end
+        end
         -- 안전 구역(대기실·커뮤니티)으로 들어오는 순간 내 지속 효과(산성 장판·유도 미사일·화상)를 모두 정리
         if isSafeZone(currentZone(player)) and clearOwnerEffects then
             clearOwnerEffects(player)
@@ -1541,11 +1553,12 @@ local function onEquipRequest(player, weaponId)
     local st = states[player]
     if not st or type(weaponId) ~= "string" then return end
     if not Weapons.get(weaponId) then return end
-    local allowed, reason = canEquipWeapon(player, st, weaponId)
+    local allowed, reason, trial = canEquipWeapon(player, st, weaponId)
     if not allowed then
         evFireResult:FireClient(player, { ok = false, action = "equip", reason = reason, weaponId = weaponId })
         return
     end
+    if trial then st.ownWeapon = st.ownWeapon or st.weaponId else st.ownWeapon = nil end
     st.weaponId = weaponId
     local def = effDef(st)
     st.ammo = def.mag
@@ -1554,7 +1567,7 @@ local function onEquipRequest(player, weaponId)
     st.nextShotAt = 0
     player:SetAttribute(ATTRS.Reloading, false)
     pushWeaponAttributes(player, st)
-    if Economy and Economy.setEquippedWeapon then
+    if not trial and Economy and Economy.setEquippedWeapon then
         Economy.setEquippedWeapon(player, weaponId) -- 장착 무기 프로필 저장 + ProfileSync
     end
     evFireResult:FireClient(player, { ok = true, action = "equip", weaponId = weaponId, ammo = st.ammo })
@@ -1725,8 +1738,9 @@ end
 function CombatSvc.forceEquip(player, weaponId)
     local st = states[player]
     if not st or not Weapons.get(weaponId) then return false end
-    local allowed = canEquipWeapon(player, st, weaponId)
+    local allowed, _, trial = canEquipWeapon(player, st, weaponId)
     if not allowed then return false end
+    if trial then st.ownWeapon = st.ownWeapon or st.weaponId else st.ownWeapon = nil end
     st.weaponId = weaponId
     local def = effDef(st)
     st.ammo = def and def.mag or st.ammo

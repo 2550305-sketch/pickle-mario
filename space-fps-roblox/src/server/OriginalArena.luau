@@ -202,11 +202,19 @@ function OriginalArena.build(folder, id, cx, cz, signAnchor)
         signAnchor(folder, "ArenaTitle", { cx + data.sign[3], data.sign[4], cz + data.sign[5] }, data.sign[1] .. "\n" .. data.sign[2], accent, { width = 520, height = 130, maxDistance = 320 })
     end
 
+    local nav = ArenaNav.new(data, cx, cz)
     local spawns, targets = {}, {}
     for i, p in ipairs(data.spawns) do spawns[i] = { x = cx + p[1], z = cz + p[2], y = p[3] } end
-    for i, p in ipairs(data.targets) do targets[i] = { x = cx + p[1], z = cz + p[2] } end
+    for i, p in ipairs(data.targets) do
+        local y, room = nav:ground(p[1], p[2], 3), 2.2 -- y = 발판 높이 · room = 과녁이 오르내릴 수 있는 폭
+        for _, c in ipairs(data.solids) do -- 머리 위 구조물에 파묻히지 않게
+            local dx, dz = p[1] - math.clamp(p[1], c[1], c[2]), p[2] - math.clamp(p[2], c[3], c[4])
+            if dx * dx + dz * dz < 0.7 and c[5] > y + 1.7 then room = math.clamp(c[5] - y - 1.85, 0, room) end
+        end
+        targets[i] = { x = cx + p[1], z = cz + p[2], y = y, room = room }
+    end
     return {
-        nav = ArenaNav.new(data, cx, cz), bounds = bounds, spawns = spawns, targets = targets,
+        nav = nav, bounds = bounds, spawns = spawns, targets = targets,
         start = { x = cx + data.start[1], z = cz + data.start[2], y = data.start[3], yaw = 0 },
     }
 end

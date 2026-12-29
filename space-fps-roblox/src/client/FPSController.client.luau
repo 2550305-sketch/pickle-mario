@@ -934,6 +934,9 @@ local function canUseClient(def)
     if profile.ownedWeapons and profile.ownedWeapons[def.id] then
         return true, nil
     end
+    local range = player:GetAttribute(ATTRS.Zone) == "Training"
+    if player:GetAttribute(ATTRS.InMode) == true then range = player:GetAttribute(ATTRS.ModeId) == "range" end
+    if range then return true, "체험" end -- 사격장에서는 사지 않은 총도 써 본다 (서버 inTrialZone 과 같은 규칙)
     return false, "미구매 — 상점에서 구매"
 end
 
@@ -985,6 +988,8 @@ end
 local equipWeapon -- forward
 
 local function buildDrawer()
+    local Preview = require(script.Parent:WaitForChild("ItemPreview"))
+    Preview.releaseIcons()
     for _, ch in ipairs(drawerScroll:GetChildren()) do
         if ch:IsA("TextButton") then
             ch:Destroy()
@@ -997,7 +1002,7 @@ local function buildDrawer()
         if def and (isAdmin or not def.adminOnly) then -- 어드민 전용 무기는 다른 사람에게 줄 자체를 만들지 않는다
             local ok, lockText = canUseClient(def)
             local priceText = (def.price and def.price > 0) and ("  " .. tostring(def.price) .. "₵") or ""
-            local text = string.format("%s · %s%s%s", def.name, def.tag, priceText, ok and "" or ("  [잠금: " .. tostring(lockText) .. "]"))
+            local text = string.format("%s · %s\n%s%s", def.name, def.tag, ok and (lockText and "사격장 체험" or "사용 가능") or ("잠금: " .. tostring(lockText)), priceText)
             local b = Instance.new("TextButton")
             b.Name = "Row_" .. id
             b.Text = text
@@ -1008,7 +1013,8 @@ local function buildDrawer()
             b.TextSize = 14
             b.TextXAlignment = Enum.TextXAlignment.Left
             b.BorderSizePixel = 0
-            b.Size = UDim2.new(1, -10, 0, 34)
+            b.Size = UDim2.new(1, -10, 0, 48)
+            b.TextTruncate = Enum.TextTruncate.AtEnd
             b.LayoutOrder = order
             b.ZIndex = 8
             b.Parent = drawerScroll
@@ -1016,8 +1022,9 @@ local function buildDrawer()
             c.CornerRadius = UDim.new(0, 6)
             c.Parent = b
             local pad = Instance.new("UIPadding")
-            pad.PaddingLeft = UDim.new(0, 10)
+            pad.PaddingLeft = UDim.new(0, 86)
             pad.Parent = b
+            Preview.icon(def, b, UDim2.fromOffset(76, 44), UDim2.new(0, -82, 0.5, -22), 9)
             b.Activated:Connect(function()
                 equipWeapon(id)
             end)
@@ -1031,6 +1038,7 @@ end
 
 local function toggleDrawer()
     drawer.Visible = not drawer.Visible
+    if drawer.Visible then require(script.Parent:WaitForChild("ItemPreview")).buildIcons() end
 end
 
 equipWeapon = function(id: string)
@@ -1128,6 +1136,10 @@ local function onZoneChanged(first)
         setToast("→ " .. Z.label, "info")
     end
     applySafeZoneUi(zoneId)
+    if not first then
+        buildDrawer() -- 사격장에 들어가고 나갈 때 체험 표시가 바뀐다
+        if zoneId == "Training" then setToast("사격장 — 모든 총을 써 볼 수 있어요 [B]", "good") end
+    end
     camState.third = false
     task.spawn(applyView)
 end

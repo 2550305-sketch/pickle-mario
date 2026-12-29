@@ -27,10 +27,12 @@ local KOREAN = words([[
 local SAFE = words([[
 시발점 시발역 다시발 출시발 동시발 임시발 즉시발 혹시발 역시발 잠시발 몹시발 표시발 도시발 실시발 전시발 등신대 등신불 빙신전 발정도 발정책
 완성기 형성기 생성기 작성기 편성기 전성기 결성기 합성기 음성기 감성기 달성기 구성기 각성기 여성기 남성기 성기사 성기술 성기능 성기반 성기후 성기록 성기원 성기다 혜성기 행성기 위성기 변성기 성기게
-딸치고 누드김밥 씹어 씹는 씹던 씹고 곱씹 졸라게임 알몸무게
+누드김밥 혼성기 세시발표 씹다 씹으 씹히 씹힌 씹혀 완전변태 변태과정 변태동물 씹어 씹는 씹던 씹고 곱씹 졸라게임 알몸무게
 ]])
 -- 초성으로 쓴 욕 (자음만 이어진 덩어리에서 찾는다)
 local CONSONANTS = words("ㅅㅂ ㅆㅂ ㅅㅍㄹ ㅄ ㅂㅅ ㅈㄴ ㅈㄹ ㅅㄲ ㅁㅊㄴ ㄴㄱㅁ ㅈㄲ ㄲㅈ ㄷㅊ ㅈㅅㄲ")
+-- 완성 글자와 자음을 섞어 쓴 욕: ㅅ발 · 시ㅂ (compose 로 합친 뒤에 찾는다)
+local MIXED = words("ㅅ발 ㅆ발 ㅅ팔 ㅆ팔 시ㅂ 씨ㅂ ㅂ신 병ㅅ 븅ㅅ ㅈ랄 지ㄹ ㅈ나 존ㄴ ㅈ같 ㅈ까 개ㅅㄲ 개ㅅ끼 개새ㄲ 새ㄲ 미친ㄴ ㄴ미럴 닥ㅊ ㅅ스 섹ㅅ")
 -- 영어: 어디에 들어 있어도 막는 말 / 낱말이 똑같을 때만 막는 말
 local ENGLISH = words("fuck fuk shit bitch nigger nigga faggot pussy penis vagina porn whore slut asshole bastard dildo hentai blowjob boobs orgasm retard ssibal tlqkf qudtls wlfkf rotorl motherf jerkoff masturbat")
 local ENGLISH_WORD = {}
@@ -67,6 +69,32 @@ local function has(s: string, list: { string }): boolean
         if s:find(w, 1, true) then return true end
     end
     return false
+end
+
+-- 흩어 쓴 자모를 글자로 모은다: ㅅㅣ발 → 시발 · 시ㅂㅏㄹ → 시발. 짝이 없는 자음은 그대로 둔다
+local LEAD_AT, VOWEL_AT, TAIL_AT = {}, {}, {}
+for i, c in ipairs(LEAD) do LEAD_AT[c] = i - 1 end
+for i, c in ipairs(VOWEL) do VOWEL_AT[c] = i - 1 end
+for i, c in ipairs(TAIL) do TAIL_AT[c] = i - 1 end
+local function compose(word: string): string
+    local ch, out = {}, {}
+    for _, c in utf8.codes(word) do
+        if isHangul(c) or isJamo(c) then ch[#ch + 1] = utf8.char(c) end
+    end
+    local i = 1
+    while i <= #ch do
+        local l, v = LEAD_AT[ch[i]], ch[i + 1] and VOWEL_AT[ch[i + 1]]
+        if l and v then
+            local t = ch[i + 2] and TAIL_AT[ch[i + 2]] or 0
+            if t > 0 and ch[i + 3] and VOWEL_AT[ch[i + 3]] then t = 0 end -- 뒤에 모음이 오면 다음 글자의 첫소리
+            out[#out + 1] = utf8.char(0xAC00 + l * 588 + v * 28 + t)
+            i += t > 0 and 3 or 2
+        else
+            out[#out + 1] = ch[i]
+            i += 1
+        end
+    end
+    return table.concat(out)
 end
 
 -- 낱말을 한글 · 자모 · 영어로 나눠 담는다. 사이에 낀 숫자와 기호는 버리고, 세 번 넘게 늘인 글자는 하나로 줄인다
@@ -108,10 +136,16 @@ local function badEnglish(w: string): boolean
 end
 
 local function badWord(word: string): boolean
+    word = word:gsub("%d+시발표", " ") -- "3시발표"
     local kor, jamo, eng, leet = split(word)
     if has(kor, KOREAN) then
         for _, w in ipairs(SAFE) do kor = kor:gsub(w, " ") end
         if has(kor, KOREAN) then return true end
+    end
+    if jamo ~= "" and kor ~= "" then
+        local mixed = compose(word)
+        for _, w in ipairs(SAFE) do mixed = mixed:gsub(w, " ") end
+        if has(mixed, KOREAN) or has(mixed, MIXED) then return true end
     end
     if jamo ~= "" and (has(jamo, CONSONANTS) or has(jamo, SPELLED) or word:gsub("ㅗ", "") == "") then return true end
     if badEnglish(eng) or (eng ~= "" and badEnglish(leet)) then return true end
@@ -130,7 +164,7 @@ function CheerFilter.blocked(text: string): boolean
         local joined = table.concat(run)
         local many = #run > 1
         table.clear(run)
-        return many and badWord(joined)
+        return many and badWord((joined:gsub("시발표", " "))) -- "시 발 표" 는 시간표 이야기
     end
     for _, word in ipairs(words(table.concat(chars):lower())) do
         if badWord(word) then return true end

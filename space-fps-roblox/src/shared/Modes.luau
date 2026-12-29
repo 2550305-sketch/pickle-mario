@@ -82,6 +82,8 @@ Modes.ENEMIES = {
     drone = { hp = 66, speed = 3.4, dmg = 10, atkCd = 1.9, range = 34, radius = 0.62, hitY = 1.15, headHeight = 1.5, headR = 0.34, color = 0xffd166, glow = 0x7df9ff, ranged = true, flying = true, hover = 1.9, hoverAbove = 1.5, keep = 10.5, projColor = 0xffd166, projSpeed = 24, gold = 16, money = 15 },
     boss = { hp = 620, speed = 2, dmg = 20, atkCd = 2.4, range = 42, radius = 1.5, hitY = 2.7, headHeight = 4.3, headR = 0.55, color = 0xff2d55, ranged = true, gold = 150, money = 280 },
 }
+-- 보스 체력 배율 (사용자 요청: 기본 총 한 탄창 570 피해에 절반 넘게 깎이지 않게). 10-5 최종 보스는 따로 정한 체력을 쓴다
+Modes.BOSS_HP_K = { story = 3.2, storyLast = 4.3, other = 1.6 }
 Modes.ENEMY_ORDER = { "scout", "stalker", "spitter", "detonator", "gunner", "drone", "brute", "boss" }
 function Modes.enemy(name)
     return Modes.ENEMIES[name] or Modes.ENEMIES.scout

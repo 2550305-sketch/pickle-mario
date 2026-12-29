@@ -146,6 +146,33 @@ local function buildThumb(e)
     end
 end
 
+-- ── 무기 목록 서랍의 그림 (전투 화면) — 서랍을 처음 열 때 한 프레임에 2개씩 만들고 계속 다시 쓴다 ──
+local icons = {}
+function ItemPreview.icon(def, parent, size, pos, z)
+    local e = icons[def.id]
+    if not e then
+        local vp, cam = newViewport(parent, { size = size, pos = pos, z = z })
+        e = { vp = vp, cam = cam, def = def }
+        icons[def.id] = e
+    end
+    e.vp.Parent = parent
+end
+function ItemPreview.releaseIcons()
+    for _, e in pairs(icons) do e.vp.Parent = nil end
+end
+function ItemPreview.buildIcons()
+    task.spawn(function()
+        local n = 0
+        for _, e in pairs(icons) do
+            if not e.built then
+                buildThumb(e)
+                n += 1
+                if n % 2 == 0 then task.wait() end
+            end
+        end
+    end)
+end
+
 -- ── 큰 그림 ────────────────────────────────────────────────────────────────────
 local stages = {}
 function ItemPreview.newStage(parent, size, pos, z)

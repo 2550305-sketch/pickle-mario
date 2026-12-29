@@ -487,7 +487,7 @@ local function buildTargetRings(rec, scale)
     end
 end
 
--- 사격장 과녁 자리: 북쪽 띠에서 벽과 겹치지 않는 곳
+-- 사격장 과녁 자리: 북쪽 띠에서 벽과 겹치지 않는 곳. 돌려주는 값 = x, z, 과녁 높이 (발판 위에 있으면 그만큼 올린다)
 local function targetSpot(arena)
     if arena.targets and #arena.targets > 0 then -- 원본 맵: 정해진 자리 중 비어 있는 곳
         local free = {}
@@ -499,7 +499,7 @@ local function targetSpot(arena)
             if not used then free[#free + 1] = p end
         end
         local p = #free > 0 and free[math.random(#free)] or arena.targets[math.random(#arena.targets)]
-        return p.x, p.z
+        return p.x, p.z, (p.y or 0) + 1.15 + math.random() * (p.room or 2.2)
     end
     local x, z
     for _ = 1, 20 do
@@ -507,7 +507,7 @@ local function targetSpot(arena)
         z = arena.cz - (arena.halfZ - 6) + math.random() * 10
         if not arena.nav or arena.nav:clear(x, z, 0.9) then break end
     end
-    return x, z
+    return x, z, 1.15 + math.random() * 2.2
 end
 
 local function spawnMonster(sess, etype, at) -- at = { x, z } (m) · 없으면 플레이어에게서 떨어진 곳
@@ -544,9 +544,10 @@ local function spawnBoss(sess)
     local final = sess.base == "story" and sess.stage == StoryData.STAGE_COUNT and StoryData.isFinalPlanet(sess.pIdx)
     local p2 = false
     local cdK = 1
+    if sess.base ~= "story" then hp *= Modes.BOSS_HP_K.other end
     if sess.base == "story" and not final then
         local nerf = StoryData.bossNerf(sess.pIdx)
-        hp = math.max(1, math.floor(hp * nerf.hp + 0.5))
+        hp = math.max(1, math.floor(hp * nerf.hp * (nerf == StoryData.BOSS_NERF_FINAL and Modes.BOSS_HP_K.storyLast or Modes.BOSS_HP_K.story) + 0.5))
         dmg = math.max(1, dmg * nerf.dmg)
         cdK = 1 / math.max(0.2, nerf.cd)
     end
@@ -1582,10 +1583,10 @@ local function startSession(player, playDef, opts)
         local count = arena.targets and #arena.targets or 10 -- 원본: 자리마다 하나씩 9개
         for i = 1, count do
             local moving = (math.random() * 100) < rd.movePct
-            local x, z = targetSpot(arena)
+            local x, z, y = targetSpot(arena)
             local rec = createEntity(sess, "target", "target", { x = x, z = z }, {
                 hp = 1, maxHp = 1, radius = 0.62, headHeight = 1.0, headR = 0.4, hitY = 0.8,
-                scale = rd.scale, color = 0xC81F2E, glow = 0xF4F6F8, homeY = 1.15 + math.random() * 2.2,
+                scale = rd.scale, color = 0xC81F2E, glow = 0xF4F6F8, homeY = y,
                 amp = moving and 0.7 * rd.amp or 0, speed = rd.speed,
             })
             rec.head.Size = Vector3.new(0.62 * 2 * rd.scale * S, 0.62 * 2 * rd.scale * S, 0.62 * 2 * rd.scale * S)
@@ -2085,8 +2086,7 @@ local function updateEntity(sess, rec, dt)
                 rec.body.CanQuery = true
                 rec.head.CanQuery = true
                 local arena = sess.arena
-                rec.homeX, rec.homeZ = targetSpot(arena)
-                rec.homeY = 1.15 + math.random() * 2.2
+                rec.homeX, rec.homeZ, rec.homeY = targetSpot(arena)
                 rec.amp = (math.random() * 100 < (sess.rangeDiff and sess.rangeDiff.movePct or 34)) and 0.7 * (sess.rangeDiff and sess.rangeDiff.amp or 1) or 0
                 ModeService.placeTarget(rec)
             end

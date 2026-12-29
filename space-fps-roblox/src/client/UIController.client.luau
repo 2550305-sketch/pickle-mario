@@ -1740,10 +1740,20 @@ renderCommunity = function()
 end
 -- PLAY / menu buttons would draw on top of an open panel, so hide them while one is open
 local function refreshLobbyButtons()
-    local inMode = modeState ~= nil and modeState.active == true
-    menuBar.Visible = not inMode and not panel.Visible and not gameSelect.Visible
-    if playBtn then playBtn.Visible = not inMode and not panel.Visible and not gameSelect.Visible end
+    -- 전투 · 사격장과 무기 목록이 열린 동안에는 로비 버튼을 숨긴다 (겹침 방지)
+    local hud = playerGui:FindFirstChild("SpaceFPS_HUD")
+    local drawer = hud and hud:FindFirstChild("WeaponDrawer")
+    local busy = (modeState ~= nil and modeState.active == true) or not GameConfig.isSafeZone(player:GetAttribute(GameConfig.ATTRS.Zone) or "Lobby")
+        or (drawer ~= nil and drawer.Visible) or panel.Visible or gameSelect.Visible
+    menuBar.Visible = not busy
+    if playBtn then playBtn.Visible = not busy end
 end
+player:GetAttributeChangedSignal(GameConfig.ATTRS.Zone):Connect(refreshLobbyButtons)
+task.spawn(function()
+    local hud = playerGui:WaitForChild("SpaceFPS_HUD", 30)
+    local drawer = hud and hud:WaitForChild("WeaponDrawer", 30)
+    if drawer then drawer:GetPropertyChangedSignal("Visible"):Connect(refreshLobbyButtons) end
+end)
 panel:GetPropertyChangedSignal("Visible"):Connect(refreshLobbyButtons)
 gameSelect:GetPropertyChangedSignal("Visible"):Connect(function()
     refreshLobbyButtons()
