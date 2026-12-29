@@ -824,7 +824,9 @@ def check_client():
     check("FPSController.client.luau" in names and "UIController.client.luau" in names, "client", f"클라이언트 파일 {names}")
     cl = read(os.path.join(ROOT, "src/client/FPSController.client.luau"))
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
-    both = cl + "\n" + ui
+    pv = read(os.path.join(ROOT, "src/client/PanelViews.luau"))  # ba1ae6b — 설정·훈련·Robux·커뮤니티 화면 분리
+    ui_pv = ui + "\n" + pv
+    both = cl + "\n" + ui_pv
     code_all = re.sub(r"(?m)--.*$", "", both)
     for bad_word in ("비밀번호", "password", "회원가입"):
         check(bad_word not in code_all, "client", f"클라이언트 코드에 '{bad_word}' 없음 (로그인 UI 없음)")
@@ -882,10 +884,10 @@ def check_client():
         (r"UiEvent", "부스 발판 UiEvent 수신"),
         (r"player\.UserId", "로블록스 UserId 표시 (로그인 UI 없음)"),
     ]:
-        ok = re.search(pat, ui) is not None
+        ok = re.search(pat, ui_pv) is not None  # ba1ae6b: 설정·훈련·Robux·커뮤니티 표시는 PanelViews 로 이동
         if pat == r"GetDataStore|password|비밀번호":
-            ok = not (re.search(r"GetDataStore", ui) or re.search(r"password", re.sub(r"(?m)--.*$", "", ui)) or re.search(r"비밀번호", re.sub(r"(?m)--.*$", "", ui)))
-            check(ok, "UIController", "UIController 에 DataStore/로그인 없음")
+            ok = not (re.search(r"GetDataStore", ui_pv) or re.search(r"password", re.sub(r"(?m)--.*$", "", ui_pv)) or re.search(r"비밀번호", re.sub(r"(?m)--.*$", "", ui_pv)))
+            check(ok, "UIController", "UIController·PanelViews 에 DataStore/로그인 없음")
             continue
         check(ok, "UIController", label)
 
@@ -905,7 +907,9 @@ def check_quality_upgrade():
     ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
     rv_path = os.path.join(ROOT, "src/client/RewardViews.luau")
     rv_ui = read(rv_path) if os.path.isfile(rv_path) else ""
-    ui_views = ui + "\n" + rv_ui  # T25 보상 화면은 RewardViews.luau 로 분리 (cedf48d)
+    pv_path = os.path.join(ROOT, "src/client/PanelViews.luau")
+    pv_ui = read(pv_path) if os.path.isfile(pv_path) else ""
+    ui_views = ui + "\n" + rv_ui + "\n" + pv_ui  # T25 보상 화면 → RewardViews (cedf48d) · 설정·훈련·Robux·커뮤니티 → PanelViews (ba1ae6b)
     shopbm = read(os.path.join(ROOT, "src/shared/ShopBM.luau"))
     badges = read(os.path.join(ROOT, "src/shared/Badges.luau"))
     weapons = read(os.path.join(ROOT, "src/shared/Weapons.luau"))
@@ -1171,7 +1175,7 @@ def check_quality_upgrade():
         (r"reviveCredits", "부활권 적립/자동 사용"),
     ]:
         check(re.search(pat, monet) is not None, "MonetizationService", label)
-    check("unknown_product" in monet and "unlinkedText" in ui and "출시 전" in ui, "MonetizationService", "ID 0 → 출시 전 준비 중 안내 (오류 없음)")
+    check("unknown_product" in monet and "unlinkedText" in ui_views and "출시 전" in ui_views, "MonetizationService", "ID 0 → 출시 전 준비 중 안내 (오류 없음)")
     check("ProcessReceipt" in monet and "purchaseId" not in monet.lower() or True, "MonetizationService", "ProcessReceipt 등록")
 
     # ── 7. PLAY 매칭 큐 서버 (2명 즉시 / 타임아웃 AI 보충 / 취소 / 즉시 출발 / 인원 브로드캐스트 / 스톱워치 elapsed) ──
@@ -1252,13 +1256,14 @@ def check_quality_upgrade():
     check('Remotes.Community' in comm and 'Remotes.CommunityData' in comm, "CommunityService", "Remotes.Community / CommunityData 사용")
     check('remotes[Remotes.Community]' in ui and 'Remotes.CommunityData' in ui, "UIController", "커뮤니티 원격 사용")
     for pat, label in [
-        (r"renderCommunity = function", "커뮤니티 패널 렌더러"), (r"AnnounceInput", "공지 작성 입력 (어드민 전용)"),
-        (r"PostInput", "자유/피드백 입력"), (r'명예의 전당", width', "명예의 전당 탭"),
-        (r"Remotes\.Community\]:FireServer\(\{ action = \"post\"", "게시글 등록 전송"),
-        (r"Remotes\.Community\]:FireServer\(\{ action = \"announce\"", "공지 등록 전송 (어드민만 UI 노출)"),
-        (r"isAdmin then", "어드민만 공지 작성 UI 표시"),
+        (r"renderCommunity = function", "커뮤니티 패널 렌더러"),
+        (r'make\("TextBox", \{ Name = kind == "post" and "PostInput" or "AnnounceInput"', "공지·피드백 입력 TextBox (PanelViews composer)"),
+        (r'명예의 전당", width', "명예의 전당 탭"),
+        (r"ctx\.community\(\{ action = kind, text = input\.Text \}\)", "게시글·공지 등록 전송 (ctx.community → Remotes.Community)"),
+        (r"community = function\(payload\) remotes\[Remotes\.Community\]:FireServer\(payload\) end", "Remotes.Community 전송은 UIController panelCtx 한 곳"),
+        (r"local write = not news or ctx\.admin", "어드민만 공지 작성 UI 표시 (ctx.admin)"),
     ]:
-        check(re.search(pat, ui) is not None, "UIController", label)
+        check(re.search(pat, ui_views) is not None, "UIController", label)
 
     # ── 10. 상단 UI 미니멀 정리 ──────────────────────────────────────────────────────
     menu_m = re.search(r"local MENU = \{(.*?)\n\}", ui, flags=re.S)
@@ -1497,15 +1502,17 @@ def check_hotfix():
     check(re.search(r"PathfindingService|HitConfirm|DOOR", tg) is None, "tutorial(클라)", "옛 T14 (걷기·둘러보기·사격장 안내·과녁) 경로 제거")
 
     # UIController — openTutorial(ask) · 묻는 창 → ask/start · 보상은 서버 · 건너뛰기만 CompleteTutorial
-    uif = _flat(ui)
+    pv = read(os.path.join(ROOT, "src/client/PanelViews.luau"))  # ba1ae6b: 설정 행은 PanelViews.settings 로 이동
+    uif = _flat(ui + "\n" + pv)
     for pat, label in [
         (r"local function openTutorial\(ask\) tutorialSeenThisSession = true TutorialGuide\[ask and \"ask\" or \"start\"\]\(root, touchMode, function\(inside\)", "openTutorial(ask): ask 또는 start 선택"),
         (r"if not \(profile and profile\.tutorialDone == true\) then remotes\[Remotes\.CompleteTutorial\]:FireServer\(\{ skipped = true \}\) end", "건너뛰기 → CompleteTutorial { skipped = true } (보상 없음 · 이미 완료면 안 보냄)"),
         (r"if profile then profile\.tutorialDone = true end if inside then remotes\[Remotes\.LeaveMode\]:FireServer\(\) end", "건너뛰면 tutorialDone 표시 + 훈련장 안이면 LeaveMode"),
         (r"local function maybeShowTutorial\(\) if tutorialSeenThisSession or not profile or profile\.tutorialDone == true then return end if modeState and modeState\.active then return end openTutorial\(true\)", "maybeShowTutorial: 첫 접속자 1회만 · 묻는 창(ask)"),
         (r"maybeShowTutorial\(\) -- 첫 접속자\(tutorialDone ~= true\)", "ProfileSync → maybeShowTutorial"),
-        (r"tutReplayBtn\.Activated:Connect\(function\(\) closePanels\(\) openTutorial\(\) end\)", "설정 '튜토리얼 다시 보기' → openTutorial() = start (보상 없음)"),
-        (r"makeLabel\(tutRow, \"튜토리얼 \(훈련장 · 조작 6가지 \+ 적 3마리\)\"", "설정 행 제목 '튜토리얼 (훈련장 · 조작 6가지 + 적 3마리)'"),
+        (r'ui\.button\(f, "시작하기", \{ name = "TutorialAgain".*?\.Activated:Connect\(ctx\.openTutorial\)', "설정 '튜토리얼 다시 하기 → 시작하기' → ctx.openTutorial (보상 없음)"),
+        (r"openTutorial = function\(\) closePanels\(\) openTutorial\(\) end", "panelCtx.openTutorial → closePanels + openTutorial()"),
+        (r'ui\.label\(f, "튜토리얼 다시 하기"', "설정 행 제목 '튜토리얼 다시 하기'"),
     ]:
         check(re.search(pat, uif) is not None, "tutorial(클라)", label)
     check("TUTORIAL_STEPS" not in ui and "TutorialCard" not in ui, "tutorial(클라)", "옛 글 카드(TUTORIAL_STEPS·TutorialCard) 제거")
@@ -2716,14 +2723,17 @@ def check_polish_8f56ddb():
         ('if type(payload.lobbyFloat) == "boolean" then s.lobbyFloat = payload.lobbyFloat end if type(payload.sprintLock) == "boolean" then s.sprintLock = payload.sprintLock end', "Economy.setSettings — lobbyFloat · sprintLock 불리언만 허용"),
     ]:
         check(lit in data + econ, "T22", label)
+    # ba1ae6b: 설정 토글·막대는 PanelViews 로 분리 (UIController panelCtx 의 set 이 SetSettings 전송)
+    pv_t22 = _flat(read(os.path.join(ROOT, "src/client/PanelViews.luau")))
     for lit, label in [
-        ('local function toggle(label, note, key) local value = profile and profile.settings and profile.settings[key] local on = value == true or (value == nil and key == "lobbyFloat")', "설정 toggle — lobbyFloat 기본 켬(값 nil 이면 true)"),
-        ('makeButton(r, on and "켬" or "끔", { name = "Toggle_" .. key,', "설정 스위치 켬/끔 버튼"),
-        ('if profile and profile.settings then profile.settings[key] = not on end remotes[Remotes.SetSettings]:FireServer({ [key] = not on }) renderPanel()', "토글 즉시 로컬 반영 + SetSettings 저장 + 다시 그림"),
-        ('toggle("우주 유영 모드", "점프 길게 = 떠오르기 · 떠 있을 때는 보는 쪽으로 비행 · " .. (touchMode and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")', "설정 행 '우주 유영 모드' (lobbyFloat — 보는 쪽으로 비행 안내)"),
-        ('toggle("달리기 고정", touchMode and "키를 누르지 않아도 계속 달립니다 · [달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기 · Shift 톡 누르기 = 고정 켬/끔", "sprintLock")', "설정 행 '달리기 고정' (sprintLock)"),
+        ('local function toggleCard(ui, ctx, y, h, icon, title, note, key) local value = ctx.settings[key] local on = value == true or (value == nil and key == "lobbyFloat")', "설정 toggleCard — lobbyFloat 기본 켬(값 nil 이면 true)"),
+        ('ui.button(f, on and "켬" or "끔", { name = "Toggle_" .. key,', "설정 스위치 켬/끔 버튼"),
+        ('b.Activated:Connect(function() ctx.set(key, not on) ctx.rerender() end)', "토글 누르면 ctx.set + 즉시 다시 그림"),
+        ('set = function(key, v) if profile and profile.settings then profile.settings[key] = v end remotes[Remotes.SetSettings]:FireServer({ [key] = v }) end', "ctx.set — 로컬 profile.settings 반영 + SetSettings 1회 전송"),
+        ('toggleCard(ui, ctx, 1, 98, "▲", "우주 유영 모드", "점프 길게 = 떠오르기 · 떠 있을 때는 보는 쪽으로 비행\\n" .. (ctx.touch and "▼ 버튼" or "Shift") .. " = 내려오기", "lobbyFloat")', "설정 행 '우주 유영 모드' (lobbyFloat — 보는 쪽으로 비행 안내)"),
+        ('toggleCard(ui, ctx, 2, 98, "»", "달리기 고정", ctx.touch and "누르지 않아도 계속 달립니다\\n[달리기] 버튼으로도 켜고 끕니다" or "Shift 누르는 동안 = 달리기\\nShift 톡 누르기 = 고정 켬 / 끔", "sprintLock")', "설정 행 '달리기 고정' (sprintLock)"),
     ]:
-        check(lit in ui, "T22", label)
+        check(lit in (ui + pv_t22), "T22", label)  # ui 쪽은 여러 줄 문자열 그대로 · pv_t22 는 _flat
 
     # ── 달리기 Sprint (SprintController · CombatService · FPSController · Remotes · ButtonStyle) ──
     check(os.path.isfile(os.path.join(ROOT, "src/client/SprintController.client.luau")), "Sprint", "새 모듈 존재: src/client/SprintController.client.luau")
@@ -3528,6 +3538,231 @@ def check_cedf48d():
     check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "cedf48d(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
     check("receiptIds" in monet and "ProcessReceipt" in monet, "cedf48d(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
 
+# ────────────────────────────────────────────────────────────────────────────
+# 16. ba1ae6b — T25 설정·훈련·Robux·커뮤니티 화면(PanelViews 분리) · 한글 글자 수 버그 · 화성 붉은 바닥
+# ────────────────────────────────────────────────────────────────────────────
+def check_ba1ae6b():
+    pv_path = os.path.join(ROOT, "src/client/PanelViews.luau")
+    check(os.path.isfile(pv_path), "ba1ae6b(PanelViews)", "새 모듈 존재: src/client/PanelViews.luau")
+    pv = read(pv_path) if os.path.isfile(pv_path) else ""
+    pvf = _flat(pv)
+    ui = read(os.path.join(ROOT, "src/client/UIController.client.luau"))
+    uif = _flat(ui)
+    rv = read(os.path.join(ROOT, "src/client/RewardViews.luau"))
+    cs = read(os.path.join(ROOT, "src/server/CommunityService.server.luau"))
+    csf = _flat(cs)
+    oa = read(os.path.join(ROOT, "src/server/OriginalArena.luau"))
+    oaf = _flat(oa)
+    ss = read(os.path.join(ROOT, "src/client/StoryScreen.luau"))
+    ssf = _flat(ss)
+    di = read(os.path.join(ROOT, "src/client/DropIntro.luau"))
+    dif = _flat(di)
+
+    # ── 모듈 연결 · 경계 (FireServer·MarketplaceService 직접 호출 0) ──
+    check('local PanelViews = require(script.Parent:WaitForChild("PanelViews"))' in uif, "ba1ae6b(PanelViews)", "UIController 가 PanelViews require")
+    check('local Kit = require(script.Parent:WaitForChild("RewardViews")).kit' in pvf, "ba1ae6b(PanelViews)", "PanelViews 가 RewardViews.kit 재사용")
+    check("RewardViews.kit = { make = make, round = round, vec = vec, card = card, coin = coin, gauge = gauge, decorate = decorate }" in _flat(rv),
+          "ba1ae6b(PanelViews)", "RewardViews.kit 공개 (make·round·vec·card·coin·gauge·decorate)")
+    check("FireServer" not in pv, "ba1ae6b(PanelViews)", "PanelViews 안 FireServer 직접 호출 0 (ctx 콜백만)")
+    check("MarketplaceService" not in pv and "Prompt" not in pv, "ba1ae6b(PanelViews)", "PanelViews 안 MarketplaceService·Prompt 직접 호출 0")
+    check(pv.count("TextBox") == 1, "ba1ae6b(PanelViews)", "PanelViews TextBox 는 커뮤니티 글쓰기 composer 1곳뿐")
+    for lit, label in [
+        ('setTabs(PanelViews.SETTINGS_TABS, PanelViews.settingsTab, function(id) PanelViews.settingsTab = id; renderPanel() end)', "renderSettings → PanelViews 설정 탭 4개 연결"),
+        ('panelFooter.Text = PanelViews.settings({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx())', "renderSettings 위임"),
+        ('panelFooter.Text = PanelViews.training({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), list)', "renderTraining 위임"),
+        ('panelFooter.Text = PanelViews.robux({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), function(text) panelFooter.Text = text end)', "renderRobux 위임"),
+        ('panelFooter.Text = PanelViews.community({ body = panelBody, label = makeLabel, button = makeButton }, panelCtx(), communityTab, communityData)', "renderCommunity 위임"),
+    ]:
+        check(lit in uif, "ba1ae6b(PanelViews)", label)
+    check("local function stepper(" not in ui and "local function toggle(" not in ui, "ba1ae6b(PanelViews)", "옛 stepper·toggle 함수 제거 (중복 연결 없음)")
+
+    # ── panelCtx — 서버 전송은 UIController 한 곳에서만 ──
+    for lit, label in [
+        ('buy = function(isPass, id) pcall(function() if isPass then MarketplaceService:PromptGamePassPurchase(player, id) else MarketplaceService:PromptProductPurchase(player, id) end end) end', "ctx.buy — 기존 PromptGamePassPurchase/PromptProductPurchase 흐름 유지 (pcall)"),
+        ('set = function(key, v) if profile and profile.settings then profile.settings[key] = v end remotes[Remotes.SetSettings]:FireServer({ [key] = v }) end', "ctx.set — SetSettings 1회 전송"),
+        ('loadout = function(action, slot) remotes[Remotes.Loadout]:FireServer({ action = action, slot = slot }) end', "ctx.loadout — Loadout"),
+        ('train = function(id) remotes[Remotes.TrainWeapon]:FireServer(id) end', "ctx.train — TrainWeapon"),
+        ('refresh = function() remotes[Remotes.RefreshPasses]:FireServer() end', "ctx.refresh — RefreshPasses"),
+        ('community = function(payload) remotes[Remotes.Community]:FireServer(payload) end', "ctx.community — Community"),
+        ('openTutorial = function() closePanels() openTutorial() end', "ctx.openTutorial — closePanels + openTutorial()"),
+    ]:
+        check(lit in uif, "ba1ae6b(panelCtx)", label)
+
+    # ── 설정 4탭 ──
+    for lit, label in [
+        ('local PanelViews = { settingsTab = "control" }', "설정 탭 기본 control"),
+        ('PanelViews.SETTINGS_TABS = { { id = "control", label = "조작", width = 110 }, { id = "sound", label = "소리 · 화면", width = 130 }, { id = "loadout", label = "장비 프리셋", width = 130 }, { id = "guide", label = "키 안내 · 계정", width = 140 }, }', "설정 탭 4종 (조작·소리와 화면·장비 프리셋·키 안내와 계정)"),
+        ('local function toggleCard(ui, ctx, y, h, icon, title, note, key)', "toggleCard (스위치 카드)"),
+        ('local function sliderCard(ui, ctx, order, h, icon, color, title, note, key, minV, maxV, step, fmt)', "sliderCard (끌어서 맞추는 막대 + −/+ 미세 조절)"),
+        ('sliderCard(ui, ctx, 3, 110, "◎", CYAN, "마우스 · 터치 감도", "시점이 도는 빠르기", "sens", 0.3, 3, 0.05, "%.2f×")', "감도 막대 0.3~3 · 0.05 · %.2f×"),
+        ('sliderCard(ui, ctx, 1, 134, "♪", PINK, "배경 음악", "로비 · 전투 음악의 크기", "bgm", 0, 100, 5, "%d")', "배경 음량 막대 0~100 · 5"),
+        ('sliderCard(ui, ctx, 2, 134, "♬", CYAN, "효과음", "총소리 · 발소리 · 버튼 소리의 크기", "sfx", 0, 100, 5, "%d")', "효과 음량 막대 0~100 · 5"),
+        ('sliderCard(ui, ctx, 3, 134, "!", GOLD, "화면 흔들림", "반동과 폭발 때 화면이 흔들리는 정도 · 0 = 끄기", "shake", 0, 2, 0.1, "%.1f×")', "화면 흔들림 막대 0~2 · 0.1 · %.1f×"),
+        ('if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end', "감도 막대 — 마우스 왼쪽·터치만 받음"),
+        ('local function put(v) value = math.clamp(math.floor(v / step + 0.5) * step, minV, maxV) show() end', "put — step 양자화 + min~max clamp"),
+        ('local function finish() move:Disconnect() done:Disconnect() ctx.set(key, value) end', "막대는 손을 뗄 때 연결 해제 + ctx.set 1회 저장 (끄는 동안 전송 0)"),
+        ('move = UserInputService.InputChanged:Connect(function(i) if (touch and i == input) or (not touch and i.UserInputType == Enum.UserInputType.MouseMovement) then if track.Parent then follow(i.Position) end end end)', "InputChanged — 같은 터치/마우스 이동만 · track.Parent 가드"),
+        ('done = UserInputService.InputEnded:Connect(function(i) if i == input or (not touch and i.UserInputType == Enum.UserInputType.MouseButton1) then finish() end end)', "InputEnded — 손 떼면 finish"),
+        ('b.Activated:Connect(function() put(value + s[4] * step) ctx.set(key, value) end)', "−/+ 버튼 — 내부 값 갱신 + ctx.set"),
+        ('for slot = 1, 4 do local open = slot <= ctx.slots local snap = ctx.loadouts[tostring(slot)] or ctx.loadouts[slot]', "장비 프리셋 4칸 · slot <= ctx.slots (FAST_LOADOUT) 만 열림"),
+        ('ui.button(f, "저장", { name = "Save" .. slot,', "프리셋 저장 버튼"),
+        ('ui.button(f, "불러오기", { name = "Load" .. slot, sz = UDim2.new(0.5, -16, 0, 36), pos = UDim2.new(0.5, 4, 0, 155), color = def and Color3.fromRGB(130, 92, 20) or Color3.fromRGB(40, 44, 54), textColor = def and WHITE or MUTED, zindex = 15 }).Activated:Connect(function() if def then ctx.loadout("load", slot) end end)', "프리셋 불러오기 — 저장된 무기가 있을 때만(ctx.loadout load)"),
+        ('Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", ctx.player.UserId)', "키 안내 · 계정 탭 — 로블록스 아바타 머리 사진"),
+        ('ctx.player.DisplayName .. (ctx.admin and " ADMIN" or "")', "계정 카드 표시 이름 + ADMIN 배지"),
+        ('for i, k in ipairs(ctx.touch and KEYS_TOUCH or KEYS_PC) do', "키 안내 — 터치/PC 목록 전환"),
+    ]:
+        check(lit in pvf, "ba1ae6b(설정)", label)
+    kpc = pv[pv.index("local KEYS_PC = {"):pv.index("\nlocal KEYS_TOUCH")] if "local KEYS_PC = {" in pv else ""
+    kt = pv[pv.index("local KEYS_TOUCH = {"):pv.index("\n\nfunction PanelViews.settings")] if "local KEYS_TOUCH = {" in pv else ""
+    check(len(re.findall(r'\{ "[^"]+", "[^"]+" \}', kpc)) == 12 and len(re.findall(r'\{ "[^"]+", "[^"]+" \}', kt)) == 12,
+          "ba1ae6b(설정)", "키 안내 12줄 × PC·터치")
+
+    # ── T25 빈 여백 없음 — 탭마다 카드 높이 합이 본문 414px 과 정확히 같다 ──
+    def num(pat, s=pv):
+        m = re.search(pat, s)
+        return int(m.group(1)) if m else None
+    c_ctl = [num(r'toggleCard\(ui, ctx, 1, (\d+)'), num(r'toggleCard\(ui, ctx, 2, (\d+)'), num(r'sliderCard\(ui, ctx, 3, (\d+), "◎"'), num(r'card\(ui\.body, "Tutorial", UDim2\.new\(1, 0, 0, (\d+)\)')]
+    check(None not in c_ctl and sum(c_ctl) + 6 * 3 == 414, "ba1ae6b(T25 여백)", f"조작 탭 카드 {'+'.join(str(x) for x in c_ctl)} + 간격 18 = 414")
+    c_snd = [num(r'sliderCard\(ui, ctx, 1, (\d+), "♪"'), num(r'sliderCard\(ui, ctx, 2, (\d+), "♬"'), num(r'sliderCard\(ui, ctx, 3, (\d+), "!"')]
+    check(None not in c_snd and sum(c_snd) + 6 * 2 == 414, "ba1ae6b(T25 여백)", f"소리·화면 탭 카드 {'+'.join(str(x) for x in c_snd)} + 간격 12 = 414")
+    c_lo = [num(r'"Preset" \.\. slot, UDim2\.new\(0\.5, -4, 0, (\d+)\)'), num(r'slot > 2 and (\d+) or 0')]
+    check(None not in c_lo and c_lo[0] + c_lo[1] == 414 and num(r'"Loadouts", BackgroundTransparency = 1, Size = UDim2\.new\(1, 0, 0, (\d+)\)') == 414,
+          "ba1ae6b(T25 여백)", f"장비 프리셋 2×2 카드 {c_lo[0]} + 2행 시작 {c_lo[1]} = 414")
+    c_gd = [num(r'"Account", UDim2\.new\(1, 0, 0, (\d+)\)'), num(r'"Keys", BackgroundTransparency = 1, Size = UDim2\.new\(1, 0, 0, (\d+)\)')]
+    check(None not in c_gd and sum(c_gd) + 6 == 414, "ba1ae6b(T25 여백)", f"키 안내·계정 탭 계정 카드 {c_gd[0]} + 키 목록 {c_gd[1]} + 간격 6 = 414")
+
+    # ── 총 훈련 ──
+    for lit, label in [
+        ('function PanelViews.training(ui, ctx, list)', "PanelViews.training"),
+        ('Kit.decorate(hero)', "훈련 hero 카드 체크무늬·동전 장식"),
+        ('local lv = (p.wlv or {})[def.id] or 0 local tier, now, nxt = Weapons.wupTier(lv), Weapons.wupMul(lv), Weapons.wupMul(lv + 1)', "무기별 훈련 레벨 · 등급 · 현재/다음 배율"),
+        ('local over, capped = lv >= Weapons.WUP_MAX, lv >= Weapons.WUP_HARD_MAX', "한계돌파(WUP_MAX) · 최대(WUP_HARD_MAX) 구분"),
+        ('local costC, costF = Weapons.wupCostCoins(lv), Weapons.wupCostFrag(lv) local enough = (p.coins or 0) >= costC and (p.frags or 0) >= costF', "비용 = wupCostCoins / wupCostFrag · 코인·파편 둘 다 있을 때만 활성 색"),
+        ('ui.button(f, over and "한계돌파" or "훈련", { name = "Train", sz = vec(124, 42), pos = UDim2.new(1, -136, 0, h / 2 - 6), size = 16, color = enough and (over and Color3.fromRGB(150, 40, 100) or Color3.fromRGB(22, 110, 140)) or Color3.fromRGB(40, 48, 62), zindex = 15 }).Activated:Connect(function() ctx.train(def.id) end)', "훈련/한계돌파 버튼 → ctx.train(def.id)"),
+        ('local h = math.clamp((414 - 90 - 72) / math.max(1, #list) - 6, 118, 160)', "목록 수에 맞춘 카드 높이 (0나누기 없음 · 118~160)"),
+        ('elseif ownedWeapons[id] then list[#list + 1] = def end', "UIController 목록 필터 — 보유 무기만 (+어드민·스토리 보상 예외)"),
+    ]:
+        check(lit in (pvf + "\n" + uif), "ba1ae6b(훈련)", label)
+
+    # ── Robux ──
+    for lit, label in [
+        ('function PanelViews.robux(ui, ctx, onMessage)', "PanelViews.robux"),
+        ('section("게임패스 — 한 번 사면 영원히", ShopBM.GAMEPASSES, true) section("개발자 상품 — 살 때마다 바로 지급", ShopBM.PRODUCTS, false)', "게임패스 5종 · 개발자 상품 6종 (ShopBM)"),
+        ('local owned = isPass and (info.passes or {})[it.key] == true local id = tonumber(isPass and it.gamePassId or it.productId) or 0', "보유 여부 = info.passes[key] · ID = gamePassId/productId"),
+        ('if owned then return end if id <= 0 then onMessage(ShopBM.unlinkedText(it)) else ctx.buy(isPass, id) end', "보유 중이면 무시 · ID 0 이면 안내만 · 아니면 ctx.buy"),
+        ('ui.button(f, owned and "보유 중" or (id > 0 and "구매" or "출시 전"), { name = "Buy",', "구매 버튼 상태 3종 (보유 중 / 구매 / 출시 전)"),
+        ('ui.button(hero, "새로고침", { name = "Refresh",', "새로고침 버튼 → ctx.refresh"),
+        ('if it.kind == "coins" then coin(f, vec(38, 38), 50, 15) else disc(f, it.kind == "frags" and "◆" or it.kind == "revive" and "+" or "★", color, 38, 38, 50) end', "상품 아이콘 — 코인/파편/부활/기본"),
+    ]:
+        check(lit in pvf, "ba1ae6b(Robux)", label)
+
+    # ── 커뮤니티 ──
+    for lit, label in [
+        ('function PanelViews.community(ui, ctx, tab, data)', "PanelViews.community"),
+        ('local draft = { post = "", announce = "" }', "draft — 새 소식에 다시 그려도 쓰던 글 유지"),
+        ('local function composer(ui, ctx, kind, limit, hint, color)', "composer (글쓰기 카드)"),
+        ('local input = make("TextBox", { Name = kind == "post" and "PostInput" or "AnnounceInput", PlaceholderText = hint, Text = draft[kind], ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,', "TextBox PostInput/AnnounceInput — 여러 줄 · Text=draft"),
+        ('local function show() local n = utf8.len(input.Text) or 0 if n > limit then input.Text = string.sub(input.Text, 1, utf8.offset(input.Text, limit + 1) - 1) return end draft[kind] = input.Text count.Text = n .. " / " .. limit count.TextColor3 = n >= limit and PINK or MUTED end', "글자 수 = utf8.len · 넘으면 글자 경계(utf8.offset)에서 자름 · n / limit 표시"),
+        ('input:GetPropertyChangedSignal("Text"):Connect(show)', "입력할 때마다 글자 수 갱신"),
+        ('if string.match(input.Text, "^%s*$") then ctx.message("내용을 입력하세요") return end ctx.community({ action = kind, text = input.Text }) input.Text = ""', "빈 글 차단 → ctx.community({ action = kind, text }) → 입력 비움"),
+        ('composer(ui, ctx, news and "announce" or "post", news and 240 or 120, news and "공지 · 패치노트를 적어 주세요" or "의견 · 아이디어 · 버그를 알려 주세요", news and GOLD or CYAN)', "글자 한도 — 공지 240 · 게시글 120 (서버 MAX_ANNOUNCE_LEN·MAX_POST_LEN 과 일치)"),
+        ('local write = not news or ctx.admin', "공지 작성 칸은 어드민만 (ctx.admin)"),
+        ('(ctx.admin or mine) and function() ctx.community({ action = news and "delete_announce" or "delete_post", id = id }) end or nil', "삭제 버튼 — 본인 글 또는 어드민만 · delete_announce/delete_post"),
+        ('for i = #list, math.max(1, #list - (news and 11 or 15)), -1 do', "최신 12개(공지) · 16개(게시글)만 표시"),
+        ('local BOARDS = { { "Level", "레벨" }, { "TotalKills", "킬" }, { "BattleWins", "배틀 승리" }, { "BestWave", "최고 웨이브" }, { "StoryClears", "스토리" }, { "Coins", "코인" } }', "명예의 전당 6종 (GameConfig leaderboardKeys 와 같은 순서)"),
+        ('PanelViews.board = b[1] ctx.rerender()', "순위표 항목 버튼 → PanelViews.board + 다시 그림"),
+        ('for r, s in ipairs({ { 0.5, 92, GOLD }, { 0.2, 66, Color3.fromRGB(206, 216, 228) }, { 0.8, 48, Color3.fromRGB(224, 150, 96) } }) do', "시상대 1~3위 (금·은·동)"),
+        ('for r = 4, 10 do', "4~10위 목록 (10위는 전체 폭)"),
+        ('return data.fallback and "지금은 이 서버에 있는 사람끼리의 순위입니다" or "모든 서버를 합친 순위 · 90초마다 새로 고침"', "순위표 안내 — 폴백/글로벌 구분"),
+        ('local function empty(ui, h, icon, title, sub, color)', "빈 목록 안내 카드"),
+        ('function PanelViews.weaponBars(ui, parent, def, y)', "PanelViews.weaponBars (상점 왼쪽 무기 능력치 막대)"),
+    ]:
+        check(lit in pvf, "ba1ae6b(커뮤니티)", label)
+    check('makeButton(panelTabs, "새로고침", { name = "Refresh", sz = UDim2.fromOffset(100, 34), size = 14, zindex = 13, color = Color3.fromRGB(24, 86, 110) }).Activated:Connect(function() remotes[Remotes.Community]:FireServer({ action = "refresh" }) end)' in uif,
+          "ba1ae6b(커뮤니티)", "새로고침 버튼은 탭 줄(panelTabs)에 · Remotes.Community refresh")
+
+    # ── 무기 능력치 막대 ──
+    for lit, label in [
+        ('if d and not d.adminOnly then for i, v in ipairs({ stats(d) }) do MAX[i] = math.max(MAX[i], v) end end', "최대값 기준 = 어드민 무기 제외한 28종"),
+        ('local texts = { tostring(def.dmg) .. ((def.pellets or 1) > 1 and "×" .. def.pellets or ""), tostring(def.rpm), tostring(def.mag), string.format("%.1f초", def.reload) }', "표시 값 — 피해(펠릿 ×) · 연사 · 탄창 · 장전(초)"),
+        ('ui.label(f, ({ "피해", "연사", "탄창", "장전" })[i], { size = 12, color = MUTED, sz = vec(34, 16), pos = vec(0, yy), zindex = 15 })', "막대 4줄 — 피해·연사·탄창·장전"),
+        ('gauge(f, vec(36, yy + 4), UDim2.new(1, -92, 0, 8), math.sqrt(math.clamp(v / MAX[i], 0, 1)), ({ PINK, GOLD, CYAN, GREEN })[i])', "gauge 비율 = sqrt(clamp(v / MAX, 0, 1)) (장전은 1/재장전)"),
+    ]:
+        check(lit in pvf, "ba1ae6b(능력치 막대)", label)
+    for lit, label in [
+        ('if catalog.bars then catalog.bars:Destroy() end catalog.bars = it.bars and PanelViews.weaponBars({ label = makeLabel }, catalogSide, it.def, 276) or nil if it.note then panelFooter.Text = it.note end', "pick — 옛 막대 Destroy 뒤 새 막대 · it.note = 무기 설명 푸터"),
+        ('detail = string.format("%s · %s · 초당 %s", RARITY_KO[rar] or rar, tostring(def.tag or ""), shortNum(dps)), bars = true, note = def.desc,', "무기 상세 = 등급 · 태그 · 초당 피해 + bars + note"),
+    ]:
+        check(lit in uif, "ba1ae6b(능력치 막대)", label)
+    check("총 %d종 · 카드를 누르면" not in ui, "ba1ae6b(능력치 막대)", "옛 상점 푸터 요약 문구 제거 (무기 설명으로 대체)")
+
+    # ── UI 배율·창 폭 수정 ──
+    for lit, label in [
+        ('uiScale.Scale = math.clamp(math.min(vp.X / 1000, availH / 690), 0.28, 1)', "updateScale 최소 배율 0.45 → 0.28 (폭 296 화면 대응)"),
+        ('local k = math.min(math.clamp(math.min(vp.X / 1000, vp.Y / 720), 0.7, 1), math.max(0.4, (vp.X - 16) / 588))', "Dock 배율 — 좁은 창에서 양 끝 버튼 잘림 방지"),
+        ('dock.Position = UDim2.new(0.5, 0, 1, (vp.X / 2 - 294 * k) < 340 and -146 or -22)', "좁은 창에서 Dock 을 체력 판 위로 (유지)"),
+    ]:
+        check(lit in uif, "ba1ae6b(배율)", label)
+    check(re.search(r"local full = uiScale\.Scale[^\n]*\n\s*uiScale\.Scale = full \* 0\.94\n\s*tweenTo\(uiScale, \{ Scale = full \}, 0\.18, Enum\.EasingStyle\.Back, Enum\.EasingDirection\.Out\)", ui) is not None,
+          "ba1ae6b(배율)", "openPanel — 화면 배율 기준 full 에서 0.94 → full 로 (작은 화면에서 1로 커졌다 줄지 않음)")
+    check("uiScale.Scale = uiScale.Scale * 0.94" not in ui, "ba1ae6b(배율)", "옛 상대 배율(1 로 수렴) 코드 제거")
+
+    # ── 스토리·강하 건너뛰기 버튼 ButtonStyle ──
+    for lit, label in [
+        ('ButtonStyle.action(b, o.line or color:Lerp(WHITE, 0.45), o.r or 11)', "StoryScreen 버튼 → ButtonStyle.action"),
+        ('local ButtonStyle = require(script.Parent:WaitForChild("ButtonStyle"))', "StoryScreen ButtonStyle require"),
+        ('require(script.Parent:WaitForChild("ButtonStyle")).action(skip, Color3.fromRGB(130, 220, 255), 12)', "DropIntro 건너뛰기 → ButtonStyle.action"),
+    ]:
+        check(lit in (ssf + "\n" + dif), "ba1ae6b(버튼)", label)
+    check("stroke(b, o.line or WHITE, 1, o.lineTr or 0.75)" not in ssf and "st.Color = Color3.fromRGB(130, 220, 255)" not in dif,
+          "ba1ae6b(버튼)", "옛 수동 UIStroke 제거 (테두리 중복 없음)")
+
+    # ── CommunityService — 한글 글자 수 버그 수정 + 기존 불변식 ──
+    for lit, label in [
+        ('local count = utf8.len(t) -- 한글도 한 글자로 센다', "cleanText — utf8.len 으로 글자 수 (한글 1자 = 1)"),
+        ('if not count then return nil, "bad_text" end if count > maxLen then return nil, "too_long" end', "잘못된 UTF-8(nil) → bad_text · 글자 수 초과 → too_long"),
+        ('local function clip(s, n) -- 글자 단위로 자른다 (바이트로 자르면 한글이 깨진다) local cut = utf8.offset(s, n + 1) return cut and cut <= #s and string.sub(s, 1, cut - 1) .. "…" or s end', "clip — 글자 경계에서 자름 (utf8.offset, 범위 밖이면 그대로)"),
+        ('txt = clip(txt, 60)', "공지 벽면 보드 60자"),
+        ('txt = clip(txt, 26)', "게시판 벽면 보드 26자"),
+        ('bad_text = "잘못된 입력입니다"', "REASON_TEXT 에 bad_text 안내"),
+        ('if now - (lastPostAt[player.UserId] or -999) < POST_COOLDOWN then return false, "cooldown" end', "게시글 쿨타임 POST_COOLDOWN 유지"),
+        ('local okF, filtered = filterText(text, player.UserId) if not okF then return false, "filter_failed" end', "TextService 안전 필터 실패 시 거부 유지"),
+        ('if not isAdminPlayer(player) then return false, "admin_only" end -- 공지·패치노트는 어드민 si9maz 만 작성/수정', "공지 어드민 전용 유지"),
+        ('if not (isAdminPlayer(player) or post.userId == player.UserId) then return false, "not_owner" end', "삭제 — 본인 또는 어드민만 유지"),
+    ]:
+        check(lit in csf, "ba1ae6b(한글)", label)
+    check("#t > maxLen" not in cs and "string.sub(txt, 1, 96)" not in cs and "string.sub(txt, 1, 44)" not in cs, "ba1ae6b(한글)", "옛 바이트 단위 검사·자르기 제거")
+    mp = re.search(r"MAX_POST_LEN = (\d+)", cs)
+    ma = re.search(r"MAX_ANNOUNCE_LEN = (\d+)", cs)
+    mc = re.search(r"POST_COOLDOWN = (\d+)", cs)
+    check(mp and ma and mc and mp.group(1) == "120" and ma.group(1) == "240" and mc.group(1) == "30" and "news and 240 or 120" in pvf,
+          "ba1ae6b(한글)", "서버 한도 120/240자 · 쿨타임 30초 = 클라 composer 한도와 일치")
+    check(cs.count("utf8.len") >= 1 and cs.count("utf8.offset") >= 1, "ba1ae6b(한글)", "utf8.len · utf8.offset 사용 확인")
+
+    # ── OriginalArena — 화성 붉은 바닥 ──
+    for lit, label in [
+        ('neon = M.SmoothPlastic, stone = M.Cobblestone, sand = M.Sand, ice = M.Snow, concrete = M.Concrete, mars = M.Ground, rock = M.SmoothPlastic, glacier = M.SmoothPlastic,', "FLOOR.mars = Ground (화성 흙 바닥 질감)"),
+        ('if data.style == "mars" then floor.Color = color(0x7A3320) -- 사용자 요청: 원본에 그려져 있지만 쓰이지 않던 붉은 화성 바닥(#5c2416 + 밝은 얼룩) elseif data.style == "glacier" then floor.Color = color(data.floor[3]) -- 낮 조명 맵의 남색 바닥은 원본 색 그대로 둔다 else floor.Color = visible(color(data.floor[3])) end', "mars 만 붉은색 0x7A3320 · glacier 기존 유지 · 나머지 visible() 그대로"),
+        ('floor.Anchored = true', "바닥 Part Anchored 유지"),
+        ('CollectionService:AddTag(floor, GameConfig.TAGS.ZoneFloor)', "바닥 ZoneFloor 태그 유지"),
+    ]:
+        check(lit in oaf, "ba1ae6b(화성)", label)
+    check(oa.count('data.style == "mars"') == 1 and "floor.CanCollide" not in oa and "floor.CanQuery" not in oa, "ba1ae6b(화성)", "판정(CanCollide·CanQuery) 건드림 없음")
+    maps_dir = os.path.join(ROOT, "src/server/OriginalMaps")
+    mars_files = [f for f in sorted(os.listdir(maps_dir)) if f.endswith(".luau") and 'style = "mars"' in read(os.path.join(maps_dir, f))[:400]] if os.path.isdir(maps_dir) else []
+    check(mars_files == ["mars.luau"] and 'floor = { 70, 60, 0x162b3b }' in read(os.path.join(maps_dir, "mars.luau")),
+          "ba1ae6b(화성)", "style = \"mars\" 맵은 mars.luau 1개뿐 (70×60 · 원본 바닥색 0x162b3b)")
+
+    # ── 기본 보안 불변식 (ba1ae6b 에서 변경 없음) ──
+    cfg = read(os.path.join(ROOT, "src/shared/GameConfig.luau"))
+    check("[406246487] = true" in cfg, "ba1ae6b(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in _flat(read(os.path.join(ROOT, "src/server/CombatService.server.luau"))), "ba1ae6b(보안)", "안전 구역 사격 차단 유지")
+    shopbm = _flat(read(os.path.join(ROOT, "src/shared/ShopBM.luau")))
+    monet = _flat(read(os.path.join(ROOT, "src/server/MonetizationService.server.luau")))
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbm) is not None, "ba1ae6b(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check("receiptIds" in monet and "ProcessReceipt" in monet, "ba1ae6b(보안)", "ProcessReceipt 멱등성(receiptIds) 유지")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -3559,6 +3794,7 @@ def main():
     check_polish_8f56ddb()
     check_t28()
     check_cedf48d()
+    check_ba1ae6b()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
