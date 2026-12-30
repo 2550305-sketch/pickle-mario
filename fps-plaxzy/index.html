@@ -2632,6 +2632,21 @@ body.touch #closetBtn{padding:8px 12px}
   .warpTxt h3{margin:4px 0 2px;font-size:clamp(20px,4.6vw,38px);font-weight:900;color:#fff;letter-spacing:.04em;text-shadow:0 0 28px rgba(56,232,255,.6);}
   .warpTxt p{margin:0;font-size:clamp(11px,2vw,14px);font-weight:800;color:#cfe8ff;letter-spacing:.14em;}
   @media (max-height:420px){ .warpTxt h3{font-size:clamp(18px,5vw,26px);} .warpTxt .wk{font-size:8px;} }
+  /* ================= Plaxzy v4 — bottom-centre loading sign (spaceship warp · first load) ================= */
+  .plxLoad{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;opacity:1;transition:opacity .28s ease;}
+  .plxLoad.off{opacity:0;}
+  .plxLoadTxt{display:inline-flex;align-items:baseline;font-size:10px;font-weight:900;letter-spacing:.34em;padding-left:.34em;color:#dff6ff;text-shadow:0 0 12px rgba(56,232,255,.85),0 1px 2px rgba(0,0,0,.85);white-space:nowrap;}
+  .plxLoadDots{display:inline-flex;width:1.5em;margin-left:1px;letter-spacing:0;}
+  .plxLoadDots i{font-style:normal;opacity:.18;animation:plxDot 1.05s infinite both;will-change:opacity;}
+  .plxLoadDots i:nth-child(2){animation-delay:.15s;}
+  .plxLoadDots i:nth-child(3){animation-delay:.3s;}
+  @keyframes plxDot{0%,60%,100%{opacity:.18}30%{opacity:1}}
+  .plxLoadBar{position:relative;display:block;width:min(190px,44vw);height:3px;border-radius:99px;background:rgba(56,232,255,.16);overflow:hidden;box-shadow:0 0 12px rgba(56,232,255,.18);}
+  .plxLoadBar i{position:absolute;left:0;top:0;width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(56,232,255,0),#38e8ff 35%,#eaffff 55%,#38e8ff 75%,rgba(56,232,255,0));animation:plxBar 1.15s linear infinite;will-change:transform;}
+  @keyframes plxBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+  @media (max-height:600px){ .plxLoad{bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:5px;} .plxLoadBar{width:min(170px,40vw);height:2px;} }
+  @media (max-height:420px){ .plxLoad{bottom:calc(6px + env(safe-area-inset-bottom,0px));gap:4px;} .plxLoadTxt{font-size:8px;} .plxLoadBar{width:min(150px,40vw);height:2px;} }
+  #loading .plxLoad{bottom:calc(26px + env(safe-area-inset-bottom,0px));}
 
   /* 스토리 결과(GAME OVER / STAGE CLEAR) */
   #storyEnd .sheet{width:min(470px,100%);}
@@ -3949,6 +3964,10 @@ body.touch .upCost{font-size:11px;}
     <h3 id="warpTitle"></h3>
     <p id="warpSub"></p>
   </div>
+  <div class="plxLoad" id="warpLoad" role="status" aria-label="Loading">
+    <span class="plxLoadTxt">LOADING<span class="plxLoadDots"><i>.</i><i>.</i><i>.</i></span></span>
+    <span class="plxLoadBar"><i></i></span>
+  </div>
 </div>
 
 <!-- v7.14 신규 계정 튜토리얼 -->
@@ -4554,7 +4573,7 @@ body.touch .upCost{font-size:11px;}
     <button class="ssOk" id="ssOk" type="button">알겠어요</button>
   </div>
 </div>
-<div id="loading"><div class="spinner"></div><div>아레나를 불러오는 중…</div></div>
+<div id="loading"><div class="spinner"></div><div>Loading arena…</div><div class="plxLoad" id="bootLoad" role="status" aria-label="Loading"><span class="plxLoadTxt">LOADING<span class="plxLoadDots"><i>.</i><i>.</i><i>.</i></span></span><span class="plxLoadBar"><i></i></span></div></div>
 <div id="fatal"></div>
 
 <script type="module">
@@ -25305,7 +25324,7 @@ window.__GATE = GATE;
    · The lobby (shop · story · missions · …) and settings stay reachable
      from the in-game PAUSE menu / gear (see #quitBtn -> enterLobby()).
    ============================================================ */
-var PLX = { instant: false, match: false, grace: 0, w1i: 0 };
+var PLX = { instant: false, match: false, grace: 0, w1i: 0, warpLoad: false };
 function plxInstantStart(opts) {
   const acc = currentAccount();
   if (!acc) return false;
@@ -25327,14 +25346,26 @@ function plxInstantStart(opts) {
     G.padMode = 'solo';
   }
   G.tutCombat = false;
-  PLX.instant = true; PLX.match = true;
+  PLX.match = true;
   /* Plaxzy v3 — gentle first wave: 3 s spawn grace + wave-1 spawn/tuning (see damagePlayer / spawnEnemy / beginWave) */
   PLX.grace = 3.0; PLX.w1i = 0;
-  try {
-    startGame({ nowarp: true });
-  } finally {
-    PLX.instant = false;
-  }
+  /* Plaxzy v4 — Play answers at once: the spaceship warp opens immediately as the loading cover with the
+     bottom-centre LOADING sign, the arena is built behind it, and the warp lifts the moment the first
+     battle frame is ready. Still one press -> battle: no lobby, no setup, no 3-2-1 intro. */
+  if (!TOUCH && !NO_LOCK) { try { canvas.requestPointerLock && canvas.requestPointerLock(); } catch (e) {} }
+  playWarp(matchWarpCopy(G.mode, G.mapId, G.diff), () => {
+    PLX.instant = true; PLX.warpLoad = true;
+    try {
+      startGame({ nowarp: true });
+      /* let the first battle frame render under the cover, then lift it */
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (WARP.open) finishWarp(); }));
+    } catch (e) {
+      console.warn('[plx load]', e);
+      try { if (WARP.open) finishWarp(); } catch (_) {}
+    } finally {
+      PLX.instant = false; PLX.warpLoad = false;
+    }
+  }, 1.7, { goAt: 260, waitReady: true });
   return true;
 }
 function plxInstantReplay() {
@@ -36503,7 +36534,7 @@ function storyBookNext() {
 /* ============================================================
    v7.13 — 워프 출발 컷신 (별빛 · 성운 · 워프 터널)
    ============================================================ */
-const WARP = { open: false, raf: 0, timer: 0, goTimer: 0, launched: false, inCb: false, t0: 0, dur: 1.7, stars: [], cv: null, ctx: null, cb: null, w: 0, h: 0, pendingIntro: null };
+const WARP = { open: false, raf: 0, timer: 0, goTimer: 0, launched: false, inCb: false, t0: 0, dur: 1.7, wait: false, stars: [], cv: null, ctx: null, cb: null, w: 0, h: 0, pendingIntro: null };
 function warpInitStars(n, w, h) {
   const stars = [];
   const R = Math.max(w, h);
@@ -36681,9 +36712,13 @@ function warpFrame() {
   if (!WARP.open) return;
   const t = (performance.now() - WARP.t0) / 1000;
   warpDraw(t);
-  if (t > WARP.dur + 1.5) { finishWarp(); return; }   /* 백업 타이머 (rAF가 멈춘 경우) */
+  if (!WARP.wait && t > WARP.dur + 1.5) { finishWarp(); return; }   /* 백업 타이머 (rAF가 멈춘 경우) */
   WARP.raf = requestAnimationFrame(warpFrame);
 }
+/* Plaxzy v4 — the bottom LOADING sign inside the spaceship warp: shown while the warp covers the load,
+   faded out the moment the battlefield is ready (the warp callback has returned). */
+function plxWarpLoadShow() { const el = $('#warpLoad'); if (el) el.classList.remove('off'); }
+function plxWarpLoadDone() { const el = $('#warpLoad'); if (el) el.classList.add('off'); }
 function warpLaunchNow() {
   if (WARP.launched) return;
   WARP.launched = true;
@@ -36693,10 +36728,12 @@ function warpLaunchNow() {
     try { cb(); } catch (e) { console.warn('[warp]', e); }
     finally { WARP.inCb = false; }
   }
+  plxWarpLoadDone();
 }
 function finishWarp() {
   if (!WARP.open) return;
   WARP.open = false;
+  WARP.wait = false;
   if (WARP.raf) cancelAnimationFrame(WARP.raf);
   WARP.raf = 0;
   if (WARP.timer) { clearTimeout(WARP.timer); WARP.timer = 0; }
@@ -36716,6 +36753,7 @@ function warpAbort() {
   if (WARP.inCb) return false;   /* 컷신이 부르는 준비 동작 안에서는 취소하지 않는다 */
   if (!WARP.open) return false;
   WARP.open = false;
+  WARP.wait = false;
   WARP.launched = false;
   if (WARP.raf) cancelAnimationFrame(WARP.raf);
   WARP.raf = 0;
@@ -36728,7 +36766,8 @@ function warpAbort() {
 /* 워프를 건너뛰고 곷 시작한다(검증 도구·웹게임 포털 훅용) */
 function warpSkipNow() { if (WARP.open) finishWarp(); return WARP.open; }
 /* v7.31 — 워프 컷신 공통 함수. copy: { kicker, title, sub } 가 그대로 세 줄에 들어간다 */
-function playWarp(copy, cb, dur) {
+function playWarp(copy, cb, dur, opts) {
+  opts = opts || {};
   const el = $('#storyWarp'), cv = $('#warpCv');
   if (!el || !cv) { if (cb) cb(); return; }
   copy = copy || {};
@@ -36745,14 +36784,18 @@ function playWarp(copy, cb, dur) {
   WARP.stars = warpInitStars(190, WARP.w, WARP.h);
   WARP.open = true; WARP.cb = cb; WARP.pendingIntro = null; WARP.t0 = performance.now();
   el.classList.remove('hidden');
+  plxWarpLoadShow();   /* Plaxzy v4 — bottom LOADING sign rides with the spaceship warp */
   warpDraw(0);
   WARP.raf = requestAnimationFrame(warpFrame);
   if (WARP.timer) clearTimeout(WARP.timer);
   if (WARP.goTimer) clearTimeout(WARP.goTimer);
   WARP.launched = false;
+  /* Plaxzy v4 — waitReady: no fixed cutscene length; the arena is built after goAt ms and the warp
+     is lifted by its callback the moment the first battle frame is ready (10 s safety timer). */
+  WARP.wait = !!opts.waitReady;
   /* 맵 생성은 워프가 화면을 덮고 있는 동안 시작해, 연출이 끝나면 바로 매치로 들어간다 */
-  WARP.goTimer = setTimeout(warpLaunchNow, 850);
-  WARP.timer = setTimeout(finishWarp, Math.round(WARP.dur * 1000));
+  WARP.goTimer = setTimeout(warpLaunchNow, Number(opts.goAt) >= 0 ? Number(opts.goAt) : 850);
+  WARP.timer = setTimeout(finishWarp, WARP.wait ? 10000 : Math.round(WARP.dur * 1000));
   try { Sound.start(); } catch (e) {}
 }
 function playStoryWarp(pIdx, stage, cb, dur) {
@@ -38037,8 +38080,9 @@ function prepareArena(mapId) {
   $('#mapChipVal').textContent = mapById(G.mapId).short + ' · ' + diffLabelNow();
   updateAmmoHUD(); updateHpHUD(); updateWalletHUD(); updateBossHUD(true);
   /* v7.31 — 워프 컷신이 화면을 덮고 있는 동안에는 인트로를 보류해 두고, 컷신이 끝나면 3·2·1 을 시작한다 */
-  if (WARP.open) WARP.pendingIntro = startMatchIntro;
-  else if (PLX.instant) {
+  /* Plaxzy v4 — the instant Play uses the warp as its loading cover: still no 3·2·1, the fight is live under it */
+  if (WARP.open && !PLX.warpLoad) WARP.pendingIntro = startMatchIntro;
+  else if (PLX.instant || PLX.warpLoad) {
     /* Plaxzy v2 — no drop-in cutscene, no 3·2·1 hold: the fight is live on the first frame */
     INTRO.active = false; INTRO.hold = false; INTRO.t = 0; INTRO.shown = -1;
     document.body.classList.remove('introOn');
@@ -45097,6 +45141,7 @@ window.__fps = {
     return {
       open: WARP.open, dur: WARP.dur, raf: WARP.raf, timer: !!WARP.timer, goTimer: !!WARP.goTimer,
       shown: el ? !el.classList.contains('hidden') : false, z: el ? getComputedStyle(el).zIndex : '',
+      wait: WARP.wait, load: (() => { const e = $('#warpLoad'); return e ? !e.classList.contains('off') : null; })(),
       kicker: ($('#warpKicker') || {}).textContent || '', title: ($('#warpTitle') || {}).textContent || '', sub: ($('#warpSub') || {}).textContent || '',
       pendingIntro: !!WARP.pendingIntro, phase: G.phase, intro: INTRO.active, mode: G.mode, map: G.mapId, diff: G.diff
     };
