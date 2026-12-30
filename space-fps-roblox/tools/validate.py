@@ -1353,7 +1353,7 @@ def check_hotfix():
         (r"local function sendShot\(def\)\s*\n.*?if isSafeZoneId\(zoneId\) then", "sendShot: FireServer·반동·총구 화염·탄피 차단"),
         (r"local function clientFireLoop\(dt\)\s*\n.*?if inSafeZone\(\) then", "clientFireLoop: 연사·3점사 즉시 중단"),
         (r'if isSafeZoneId\(zoneId\) then\s*\n\s*setToast\(safeZoneNotice\(zoneId\), "info"\)\s*\n\s*return', "requestReload: 안전 구역 재장전 차단"),
-        (r"if not alive or not firstPerson or pendingDead or safeZoneNow or vm\.scoped then", "onRender: 안전 구역에서 뷰모델 숨김 (정밀 조준 스코프 중에도 숨김 — T28)"),
+        (r"if not alive or not firstPerson or pendingDead or safeZoneNow or vm\.scoped(?: or camState\.death\.active\(\))? then", "onRender: 안전 구역에서 뷰모델 숨김 (정밀 조준 스코프 · 쓰러짐 장면에서도 숨김 — T28 · ff49ffc)"),
         (r"crosshair\.frame\.Visible = not safe", "applySafeZoneUi: 크로스헤어 숨김 (Crosshair 모듈 frame — T28)"),
         (r"for _, b in pairs\(touchButtons\) do[^\n]*\n\s*b\.Visible = not safe", "applySafeZoneUi: 모바일 발사 버튼 숨김"),
         (r"and not sliding and not safeZoneNow", "안전 구역에서는 ADS 조준 불가"),
@@ -1416,8 +1416,8 @@ def check_hotfix():
     check("function Economy.completeTutorial(player, skipped)" in econ, "tutorial(서버)", "Economy.completeTutorial")
     check(re.search(r"if profile\.tutorialDone == true then\s*\n\s*return true, nil, \{ already = true, coin = 0 \}", econ) is not None,
           "tutorial(서버)", "튜토리얼 보상 1회 한정 (이미 완료면 지급 없음)")
-    check("local reward = skipped and 0 or GameConfig.TUTORIAL.COMPLETE_COIN" in econ,
-          "tutorial(서버)", "건너뛰면 0₵ · 끝까지 마쳤을 때만 COMPLETE_COIN 지급")
+    check("local reward = GameConfig.TUTORIAL.COMPLETE_COIN" in econ and "skipped and 0" not in econ,
+          "tutorial(서버)", "ff49ffc(T37): 건너뛰어도 완료와 같은 COMPLETE_COIN 지급 (서버 권위 · 1회 한도는 위 already 검사)")
     check("profile.tutorialDone = true" in econ and "profile.coins += reward" in econ, "tutorial(서버)", "tutorialDone = true 저장 + 완료 보상 지급")
     check(re.search(r"evCompleteTutorial\.OnServerEvent:Connect\(function\(player, payload\)[\s\S]{0,420}?Economy\.completeTutorial\(player, true\)", econ) is not None,
           "tutorial(서버)", "클라 CompleteTutorial 은 건너뛰기(true)만 — 완료 보상은 서버가 웨이브를 지켜본 뒤 준다")
@@ -1484,7 +1484,7 @@ def check_hotfix():
         ("\\{ name = \"우주 유영 · 위로\", goal = 0\\.8, float = true, pc = \"Space 를 길게 누르면 떠오릅니다\", touch = \"점프 버튼을 길게 누르면 떠오릅니다\", check = function\\(c, r\\) return swimming\\(c, r, 1\\) end \\}, \\{ name = \"우주 유영 · 보는 쪽으로\", goal = CFG\\.FLY, float = true, pc = \"떠 있는 채로 둘러보며 W — 보는 쪽으로 날아갑니다\", touch = \"떠 있는 채로 둘러보며 왼쪽 스틱을 앞으로 — 보는 쪽으로 날아갑니다\", check = function\\(c, r\\) if c\\.root:FindFirstChild\\(\"FloatSwim\"\\) and c\\.hum\\.MoveDirection\\.Magnitude > 0\\.1 then r\\.sum \\+= c\\.dt end return r\\.sum end \\}, \\{ name = \"우주 유영 · 아래로\", goal = 0\\.6, float = true, pc = \"떠 있는 동안 Shift 를 누르면 내려옵니다\", touch = \"떠 있는 동안 \\[▼\\] 버튼을 누르면 내려옵니다\", check = function\\(c, r\\) return swimming\\(c, r, -1\\) end \\},", "STEPS ⑪~⑬ 우주 유영 3단계 (float = true · 0.8초 / 2초 / 0.6초 — T28)"),
         ("function TutorialGuide\\.ask\\(parent, touch, onSkip\\) local r = new\\(parent, touch, onSkip\\)", "TutorialGuide.ask — 묻는 창 먼저"),
         ("label\\(\"튜토리얼을 진행할까요\\?\"", "ask: '튜토리얼을 진행할까요?'"),
-        ("약 3분 · 완료 보너스 \\+\" \\.\\. CFG\\.COMPLETE_COIN \\.\\. \"₵\\)", "ask: 완료 보너스 +150₵ 안내 (약 3분)"),
+        ('약\\ 3분\\ ·\\ 보너스\\ \\+"\\ \\.\\.\\ CFG\\.COMPLETE_COIN\\ \\.\\.\\ "₵\\ ·\\ 건너뛰어도\\ 받아요\\)', "ask: 보너스 +150₵ · 건너뛰어도 받아요 안내 (약 3분)"),
         ("Name = \"TutorialAsk\", Text = \"\", AutoButtonColor = false, Modal = true", "ask: Modal 배경 (마우스 해제)"),
         ("button\\(\"Start\", \"시작하기\"", "ask: 시작하기 버튼"),
         ("button\\(\"Skip\", \"건너뛰기\"", "ask: 건너뛰기 버튼"),
@@ -1493,7 +1493,7 @@ def check_hotfix():
         ("local inside = player:GetAttribute\\(ATTRS\\.ModeId\\) == \"tutorial\"", "step: ModeId == tutorial 감지"),
         ("local ready = \\(inside or \\(st\\.float and r\\.entered\\)\\) and \\(player:GetAttribute\\(ATTRS\\.PrepUntil\\) or 0\\) <= 0 and root ~= nil and hum ~= nil and hum\\.Health > 0", "ready: 훈련장 안(또는 대기실 유영 단계) · prep 끝 · 살아 있을 때만 카드 표시"),
         ("r\\.ui\\.card\\.Visible = ready", "카드 표시 = ready (훈련장 밖·준비 중·다른 구역 숨김)"),
-        ("elseif r\\.entered and not st\\.float then -- 다 잡고 로비로 왔으면 대기실 단계로, 도중에 나갔으면 끝낸다 if not \\(st\\.fight and r\\.kills >= CFG\\.ENEMIES\\) then return cleanup\\(r\\) end if r\\.step == #r\\.list then return tour\\(r\\) end r\\.step \\+= 1 r\\.ui\\.skip\\.Visible = true r\\.ui\\.edge\\.Color = CYAN showStep\\(r\\) return elseif r\\.entered and attr\\(ATTRS\\.InMode\\) == true then return cleanup\\(r\\) -- 대기실 단계 도중에 다른 모드를 시작했다 end", "훈련장을 나가면: 실전 완료 → 대기실 유영 단계(유영 끈 사람은 바로 버튼 안내) / 도중 이탈 → 정리 후 종료"),
+        ('elseif\\ r\\.entered\\ and\\ not\\ st\\.float\\ then\\ \\-\\-\\ 다\\ 잡고\\ 로비로\\ 왔으면\\ 대기실\\ 단계로,\\ 도중에\\ 나갔으면\\ 끝낸다\\ if\\ not\\ \\(st\\.fight\\ and\\ \\(r\\.fightSkipped\\ or\\ r\\.kills\\ >=\\ CFG\\.ENEMIES\\)\\)\\ then\\ return\\ cleanup\\(r\\)\\ end\\ if\\ r\\.step\\ ==\\ \\#r\\.list\\ then\\ return\\ tour\\(r\\)\\ end\\ r\\.step\\ \\+=\\ 1\\ r\\.fightSkipped\\ =\\ false\\ r\\.ui\\.skip\\.Visible,\\ r\\.ui\\.skipAll\\.Visible\\ =\\ true,\\ true\\ r\\.ui\\.edge\\.Color\\ =\\ CYAN\\ showStep\\(r\\)\\ return\\ elseif\\ r\\.entered\\ and\\ attr\\(ATTRS\\.InMode\\)\\ ==\\ true\\ then\\ return\\ cleanup\\(r\\)\\ \\-\\-\\ 대기실\\ 단계\\ 도중에\\ 다른\\ 모드를\\ 시작했다\\ end', "ff49ffc(T37): 훈련장을 나가면 — 실전 완료 또는 fightSkipped → 대기실 유영 단계(버튼 다시 표시) / 도중 이탈 → 정리 후 종료"),
         ("local pos = c\\.root\\.Position \\* Vector3\\.new\\(1, 0, 1\\) if r\\.pos then r\\.sum \\+= math\\.min\\(\\(pos - r\\.pos\\)\\.Magnitude / S, 1\\) end r\\.pos = pos return r\\.sum", "① 이동 감지 — 프레임당 1m 상한 누적 거리(m · goal CFG.MOVE 15)"),
         ("if r\\.look then r\\.sum \\+= math\\.acos\\(math\\.clamp\\(look:Dot\\(r\\.look\\), -1, 1\\)\\) end", "② 시선 감지 — 시선 회전 각도 누적"),
         ("r\\.look = look return r\\.sum end", "② 판정 — 각도 누적(rad · goal CFG.LOOK 4)"),
@@ -1502,12 +1502,12 @@ def check_hotfix():
         ("local ammo = attr\\(ATTRS\\.Ammo\\) or 0 if counted and r\\.ammo and ammo < r\\.ammo then r\\.sum \\+= r\\.ammo - ammo end r\\.ammo = ammo return r\\.sum", "⑦ 사격 발수 — 탄약 감소분만 누적 (재장전으로 늘어난 양은 안 셈 · SHOTS 20)"),
         ("return attr\\(ATTRS\\.Reloading\\) == true and 1 or 0 end", "⑧ 재장전 감지 (ATTRS.Reloading)"),
         ("return shots\\(r, Workspace\\.CurrentCamera\\.FieldOfView < 64\\)", "⑨ 조준 사격 감지 — FOV < 64 인 동안 탄약 감소분만 (AIM_SHOTS 8)"),
-        ("local done = st\\.check\\(\\{ root = root, hum = hum, dt = dt \\}, r\\) local k = done / st\\.goal local n = math\\.min\\(math\\.floor\\(done\\), st\\.goal\\) if st\\.unit and r\\.shown ~= n then r\\.shown = n r\\.ui\\.step\\.Text = string\\.format\\(\"튜토리얼 %d / %d · %s %d / %d%s\", r\\.step, #r\\.list, st\\.name, n, st\\.goal, st\\.unit\\) end r\\.ui\\.fill\\.Size = UDim2\\.fromScale\\(math\\.clamp\\(k, 0, 1\\), 1\\) if k < 1 then return end if st\\.fight then r\\.ui\\.goal\\.Text = \"훌륭해요! 로비로 돌아갑니다\" r\\.ui\\.fill\\.BackgroundColor3, r\\.ui\\.edge\\.Color = GREEN, GREEN r\\.ui\\.skip\\.Visible = false else advance\\(r\\) end", "⑩ 진행 — done / goal · 진행 숫자 n / goal + unit 표시 · 실전 완료 문구/초록 · 일반 단계 advance"),
-        ("r\\.ui\\.fill\\.BackgroundColor3, r\\.ui\\.edge\\.Color = GREEN, GREEN r\\.ui\\.skip\\.Visible = false", "⑩ 완료 시 초록 점등 · 건너뛰기 숨김"),
+        ('local\\ done\\ =\\ st\\.check\\(\\{\\ root\\ =\\ root,\\ hum\\ =\\ hum,\\ dt\\ =\\ dt\\ \\},\\ r\\)\\ local\\ k\\ =\\ done\\ /\\ st\\.goal\\ local\\ n\\ =\\ math\\.min\\(math\\.floor\\(done\\),\\ st\\.goal\\)\\ if\\ st\\.unit\\ and\\ r\\.shown\\ \\~=\\ n\\ then\\ r\\.shown\\ =\\ n\\ r\\.ui\\.step\\.Text\\ =\\ string\\.format\\("튜토리얼\\ %d\\ /\\ %d\\ ·\\ %s\\ %d\\ /\\ %d%s",\\ r\\.step,\\ \\#r\\.list,\\ st\\.name,\\ n,\\ st\\.goal,\\ st\\.unit\\)\\ end\\ r\\.ui\\.fill\\.Size\\ =\\ UDim2\\.fromScale\\(math\\.clamp\\(k,\\ 0,\\ 1\\),\\ 1\\)\\ if\\ k\\ <\\ 1\\ then\\ return\\ end\\ if\\ st\\.fight\\ then\\ r\\.ui\\.goal\\.Text\\ =\\ "훌륭해요!\\ 로비로\\ 돌아갑니다"\\ r\\.ui\\.fill\\.BackgroundColor3,\\ r\\.ui\\.edge\\.Color\\ =\\ GREEN,\\ GREEN\\ r\\.ui\\.skip\\.Visible,\\ r\\.ui\\.skipAll\\.Visible\\ =\\ false,\\ false\\ else\\ advance\\(r\\)\\ end', "⑩ 진행 — done / goal · 진행 숫자 n / goal + unit 표시 · 실전 완료 문구/초록 · skipAll 도 숨김 · 일반 단계 advance"),
+        ('r\\.ui\\.fill\\.BackgroundColor3,\\ r\\.ui\\.edge\\.Color\\ =\\ GREEN,\\ GREEN\\ r\\.ui\\.skip\\.Visible,\\ r\\.ui\\.skipAll\\.Visible\\ =\\ false,\\ false', "⑩ 완료 시 초록 점등 · 건너뛰기 두 버튼 숨김"),
         ("if r\\.step == #r\\.list then return tour\\(r\\) end r\\.step \\+= 1 showStep\\(r\\) if r\\.list\\[r\\.step\\]\\.fight then enterMode\\(\\{ action = \"tutorialWave\" \\}\\) end", "단계 넘김 — 마지막이면 tour(메인 버튼 안내) · 실전 단계에서 tutorialWave 요청"),
         ("if type\\(st\\) == \"table\" and st\\.base == \"tutorial\" then r\\.kills = st\\.kills or 0 end", "처치 수는 서버 ModeState 에서만"),
-        ("Text = touch and \"건너뛰기\" or \"건너뛰기 \\[K\\]\"", "모든 단계 건너뛰기 (터치 / [K])"),
-        ("if not typed and inp\\.KeyCode == Enum\\.KeyCode\\.K and r\\.ui\\.card\\.Visible and r\\.ui\\.skip\\.Visible then skip\\(r\\) end", "K 키 건너뛰기 (카드·버튼 보일 때만)"),
+        ('local\\ skip\\ =\\ skipButton\\("Skip",\\ touch\\ and\\ "이\\ 단계\\ 건너뛰기"\\ or\\ "이\\ 단계\\ 건너뛰기\\ \\[K\\]",\\ \\-122,\\ 148,\\ Color3\\.fromRGB\\(30,\\ 84,\\ 112\\)\\)\\ local\\ skipAll\\ =\\ skipButton\\("SkipAll",\\ "전체\\ 건너뛰기",\\ \\-12,\\ 104,\\ Color3\\.fromRGB\\(42,\\ 52,\\ 70\\)\\)', "ff49ffc(T37): 진행 카드에 [이 단계 건너뛰기](K) + [전체 건너뛰기] 두 버튼"),
+        ('if\\ not\\ typed\\ and\\ inp\\.KeyCode\\ ==\\ Enum\\.KeyCode\\.K\\ and\\ r\\.ui\\.card\\.Visible\\ and\\ r\\.ui\\.skip\\.Visible\\ then\\ skipStep\\(r\\)\\ end', "K 키 = 이 단계 건너뛰기 (카드·버튼 보일 때만 · ff49ffc T37)"),
         ("local function skip\\(r\\) if r\\.over then return end r\\.over = true Sfx\\.play\\(\"click\"\\) cleanup\\(r\\) r\\.onSkip\\(player:GetAttribute\\(ATTRS\\.ModeId\\) == \"tutorial\"\\) end", "skip: 정리 후 onSkip(지금 훈련장 안인지)"),
         ("local function cleanup\\(r\\) if run == r then run = nil end for _, c in ipairs\\(r\\.conns\\) do c:Disconnect\\(\\) end if r\\.ui then r\\.ui\\.card:Destroy\\(\\) end if r\\.ask then r\\.ask:Destroy\\(\\) end if r\\.tour then r\\.tour\\.stop\\(\\) end end", "cleanup: 연결 해제 + 카드·ask Destroy + 진행 중 tour.stop (누수 없음)"),
         ("local function new\\(parent, touch, onSkip\\) if run then cleanup\\(run\\) end", "new: 기존 안내가 있으면 먼저 정리 (중복 없음)"),
@@ -2826,12 +2826,13 @@ def check_polish_8f56ddb():
         ('addHoverFeedback(b, b.BackgroundColor3, b.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.14), edge) ButtonStyle.rich(b, edge, props.radius or 10)', "makeButton 공통 버튼에 ButtonStyle.rich 적용 (상단 탭·닫기·액션 버튼 전부)"),
     ]:
         check(lit in bs + ui, "T25", label)
+    rs = _flat(read(os.path.join(ROOT, "src/client/ResultScene.luau"))) if os.path.isfile(os.path.join(ROOT, "src/client/ResultScene.luau")) else ""
     for lit, label in [
-        ('local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 10) c.Parent = b require(script.Parent.ButtonStyle).action(b, Color3.fromRGB(200, 232, 255), 10)', "결과 창 버튼(대기실로·다시 하기) ButtonStyle.action"),
+        ('ButtonStyle.action(b, Color3.fromRGB(200, 232, 255), 12) return b end leaveBtn = button("RpLeave", "대기실로", Color3.fromRGB(196, 44, 72)) againBtn = button("RpAgain", "다시 하기", Color3.fromRGB(24, 110, 160))', "ff49ffc(T36): 결과 화면 버튼(대기실로 · 다시 하기) — ResultScene.button · ButtonStyle.action"),
         ('require(script.Parent.ButtonStyle).action(reviveBtn, Color3.fromRGB(140, 255, 190), 12) require(script.Parent.ButtonStyle).action(giveUpBtn, Color3.fromRGB(255, 140, 150), 8)', "부활 창 버튼 ButtonStyle.action (부활·포기)"),
         ('title = (Modes.playMode(st.mode) or { label = tostring(st.mode or "") }).label', "모드 HUD 제목 = Modes.playMode 라벨 (id 대신 한글 이름)"),
     ]:
-        check(lit in fps, "T25", label)
+        check(lit in fps + rs, "T25", label)
     for lit, label in [
         ('local tint = got[i] and Color3.fromRGB(20, 92, 66) or today and Color3.fromRGB(132, 92, 20) or r.special and Color3.fromRGB(72, 48, 96) or Color3.fromRGB(28, 42, 62)', "출석 DAY 카드 — 완료 에메랄드 · 오늘 골드 · 특별 보라 · 잠금 다크 (RewardViews)"),
         ('local box, stroke = card(grid, "Day" .. i, UDim2.new(wide and 0.5 or 0.25, wide and -2 or -5, 0, rowH), UDim2.new(col * 0.25, col * 1.6, 0, line * (rowH + GAP)), tint, edge)', "출석 DAY 카드 7칸 = 4열 × 2행 (1~6일 1/4 폭 · 7일 반 폭 wide)"),
@@ -3067,7 +3068,7 @@ def check_t28():
         ('local zoomFov = (def and def.zoom) and (def.id == "dmr" and 26 or 18) or 54', "조준 FOV — zoom 무기 18° (dmr 26°) · 일반 54° (기존 42/58 대비 강화)"),
         ('vm.scoped = def ~= nil and def.zoom == true and vm.adsT > 0.55 and alive and firstPerson and not pendingDead and not safeZoneNow', "vm.scoped — zoom 무기 · ADS 55% 초과 · 생존 · 1인칭 · 부활 대기 아님 · 안전 구역 아님"),
         ('scope.update(vm.scoped and (vm.adsT - 0.55) / 0.45 or 0, { color = def and (def.glow or def.color), kick = vm.kick, zoom = math.tan(math.rad(camState.baseFov / 2)) / math.tan(math.rad(fov / 2)), dist = vm.aimDist })', "scope.update — k 0~1 · 무기 색 · 반동 · 배율(tan 비) · 거리"),
-        ('if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then', "스코프 중 뷰모델 숨김 (해제·사망·3인칭·안전 구역과 같은 경로)"),
+        ('if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped or camState.death.active() then', "스코프 중 뷰모델 숨김 (해제·사망·3인칭·안전 구역·쓰러짐 장면과 같은 경로)"),
         ('vm.kick = math.max(0, vm.kick - dt * (7 + vm.kick * 8)) -- 조준경을 보는 동안에도 반동은 가라앉는다', "스코프 중에도 반동(kick)은 가라앉음"),
         ('if mz and not VM.scoped then', "스코프 중 총구 화염 숨김 (렌즈 가림)"),
         ('if not VM.scoped and VFX.canFlash("shell_" .. def.id, 0.085) then', "스코프 중 탄피 배출 숨김"),
@@ -3078,7 +3079,7 @@ def check_t28():
     base_fov = int(m_fov.group(1)) if m_fov else 70
     mag = math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(18 / 2))
     check(round(mag, 1) == 4.4, "T28(스코프)", f"정밀 조준 배율 — 기본 FOV {base_fov}° → 18° = ×{mag:.1f} (dmr 26° = ×{math.tan(math.radians(base_fov / 2)) / math.tan(math.radians(26 / 2)):.1f})")
-    check(fps.index("scope.update(") < fps.index("if not vm.folder then return end\n    -- "), "T28(스코프)", "scope.update 는 onRender 앞쪽(뷰모델 early return 전)에서 매 프레임 무조건 호출 → 해제·사망·무기 교체·안전 구역 순간 k=0 으로 즉시 정리")
+    check(fps.index("scope.update(") < fps.index("if not vm.folder then return end"), "T28(스코프)", "scope.update 는 onRender 앞쪽(뷰모델 early return 전)에서 매 프레임 무조건 호출 → 해제·사망·무기 교체·안전 구역 순간 k=0 으로 즉시 정리")
 
     # sens 연결
     for lit, label in [
@@ -3194,7 +3195,7 @@ def check_t28():
         ("if (touch and st.touch or not touch and st.pc) and not (st.float and attr(ATTRS.FloatOff) == true) then table.insert(run.list, st) end", "기기별 단계 목록 — 우주 유영 끈 사람은 float 단계 제외"),
         ("local SpotlightTour = require(script.Parent:WaitForChild(\"SpotlightTour\"))", "TutorialGuide — SpotlightTour 연결"),
         ("local ButtonStyle = require(script.Parent:WaitForChild(\"ButtonStyle\"))", "TutorialGuide — ButtonStyle 연결"),
-        ("ButtonStyle.action(skip, Color3.fromRGB(150, 180, 210), 10)", "건너뛰기 버튼 ButtonStyle.action"),
+        ("ButtonStyle.action(b, Color3.fromRGB(150, 180, 210), 10)", "ff49ffc(T37): 단계·전체 건너뛰기 버튼 공통 ButtonStyle.action (skipButton)"),
         ("ButtonStyle.action(b, Color3.fromRGB(200, 240, 255), 14)", "ask 시작하기·건너뛰기 버튼 ButtonStyle.action"),
     ]:
         check(lit in tgf, "T28(튜토리얼)", label)
@@ -3206,8 +3207,8 @@ def check_t28():
     check('b.Name = "Menu_" .. m.id' in uif_t and 'makeButton(screenGui, "WeaponBtn"' in fpsf and 'button.Name, button.AnchorPoint = "Run", Vector2.new(1, 1)' in sprintf_t and 'playBtn.Name = "PlayButton"' in uif_t,
           "T28(튜토리얼)", "BUTTONS 대상 버튼 이름이 실제 코드에 존재 — Menu_* · WeaponBtn · Run(터치) · PlayButton")
     check("COMPLETE_COIN = 150," in cfg, "T28(튜토리얼)", "GameConfig.TUTORIAL.COMPLETE_COIN = 150 유지 (서버 권위)")
-    check("if not (profile and profile.tutorialDone == true) then remotes[Remotes.CompleteTutorial]:FireServer({ skipped = true }) end" in uif_t, "T28(튜토리얼)", "건너뛰기 → CompleteTutorial { skipped = true } (0₵ 유지)")
-    check("local reward = skipped and 0 or GameConfig.TUTORIAL.COMPLETE_COIN" in _flat(econ) and "profile.tutorialDone = true" in _flat(econ), "T28(튜토리얼)", "완료 보상 150₵ 는 서버 권위 · tutorialDone 1회 한정 · 건너뛰면 0 (유지)")
+    check("if not (profile and profile.tutorialDone == true) then remotes[Remotes.CompleteTutorial]:FireServer({ skipped = true }) end" in uif_t, "T28(튜토리얼)", "건너뛰기 → CompleteTutorial { skipped = true } (+150₵ 1회 지급 · ff49ffc T37)")
+    check("local reward = GameConfig.TUTORIAL.COMPLETE_COIN" in _flat(econ) and "skipped and 0" not in _flat(econ) and "profile.tutorialDone = true" in _flat(econ), "T28(튜토리얼)", "ff49ffc(T37): 완료 보상 150₵ 서버 권위 · tutorialDone 1회 한정 · 건너뛰어도 같은 COMPLETE_COIN (skipped and 0 제거)")
 
     # ── 6b. SpotlightTour (214ab27) — 메인 화면 버튼 안내 ──
     tour_p = os.path.join(ROOT, "src/client/SpotlightTour.luau")
@@ -4213,7 +4214,7 @@ def check_ce97138():
         ("local REACH = 3.2", "REACH = 3.2 (왼손 이동 폭)"),
         ("local HAND = 2", "HAND = 2 (손 크기)"),
         ("local DUAL_X = 0.62", "DUAL_X = 0.62 (쌍권총 좌우 간격)"),
-        ("local STAGES = { { 0.2, \"reloadOut\" }, { 0.5, \"reloadIn\" }, { 0.62, \"magSeat\" }, { 0.76, \"boltRack\" } }", "소리 4단계 0.2 / 0.5 / 0.62 / 0.76"),
+        ("if vm.stageK == nil or k < vm.stageK - 0.25 then -- 서버 시각에 맞추며 조금 되돌아간 것은 새 재장전이 아니다", "ff49ffc(T39): 옛 공통 STAGES 4단계(0.2/0.5/0.62/0.76) 제거 — 총별 소리 단계표(ReloadMotions.stages) · 되돌아감 0.25 허용"),
         ("function ReloadRig.attach(vm, def)", "ReloadRig.attach 진입점"),
         ("function ReloadRig.step(vm, def, k, dt)", "ReloadRig.step 진입점 (1589697 — 소리 단계는 ReloadRig.sound 로 분리, step 은 자세만)"),
         ("function ReloadRig.sound(vm, k, onStage)", "ReloadRig.sound 진입점 — 재장전 소리 단계 (3인칭에서도 부름)"),
@@ -4250,9 +4251,9 @@ def check_ce97138():
         ("local ReloadRig = require(script.Parent:WaitForChild(\"ReloadRig\")) -- 양손 · 총별 재장전 모션", "FPSController 가 ReloadRig 를 require"),
         ("VM.side = def.id == \"twin\" and 1 or nil", "교체 때 쌍권총이면 side=1 (오른손 먼저)"),
         ("ReloadRig.attach(VM, def)", "교체할 때만 attach (손 · 탄창 · 효과 생성)"),
-        ("local reloading = player:GetAttribute(ATTRS.Reloading) == true", "재장전 중 판정 = 서버 ATTRS.Reloading"),
+        ("local reloadK = ReloadRig.clock(vm, player:GetAttribute(ATTRS.Reloading) == true, player:GetAttribute(ATTRS.ReloadEnd) or 0, Workspace:GetServerTimeNow())", "ff49ffc(T39): 재장전 진행도 = ReloadRig.clock(서버 Reloading · ReloadEnd · 로컬 예측)"),
         ("local wantAds = aiming and alive and def ~= nil and firstPerson and not sliding and not safeZoneNow and not reloading -- 재장전하는 동안은 조준을 푼다", "재장전 중에는 조준을 푼다"),
-        ("local reloadK = nil if reloading and def then local startT = player:GetAttribute(ATTRS.ReloadStart) or 0 local endT = player:GetAttribute(ATTRS.ReloadEnd) or 0 reloadK = math.clamp((Workspace:GetServerTimeNow() - startT) / math.max(0.05, endT - startT), 0, 1) end", "진행도 k = 서버 ReloadStart · ReloadEnd 시각 기준 (무기별 재장전 시간 자동 동기화)"),
+        ("vm.reloadK = reloadK local reloading = reloadK ~= nil", "ff49ffc(T39): reloading = reloadK ~= nil · VM.reloadK 로 HUD 막대 공유 (옛 ReloadStart 기준 계산 제거)"),
         ("local r = ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt)", "ReloadRig.step — 진행도 k · dt (1589697 — 소리 인자 Sfx.play 제거, sound 가 따로)"),
         ("local rigBase = (vm.weaponId == \"twin\" and vm.dualOffset or vm.baseOffset):Lerp(vm.adsOffset, vm.adsT)", "쌍권총은 화면 가운데 기준 dualOffset"),
         ("ReloadRig.hide(vm)", "사망 · 3인칭 · 안전 구역에서 효과 끔"),
@@ -4934,7 +4935,7 @@ def check_fea7f62():
     weapon_blk = sconf_raw[sconf_raw.index("SoundConfig.WEAPON = {"):] if "SoundConfig.WEAPON = {" in sconf_raw else ""
     sfx_ids = re.findall(r"id = (\d+)", sfx_blk)
     music_ids = re.findall(r"id = (\d+)", music_blk)
-    check(len(sfx_ids) == 26 and len(music_ids) == 5 and all(int(x) > 0 for x in sfx_ids + music_ids),
+    check(len(sfx_ids) == 27 and len(music_ids) == 5 and all(int(x) > 0 for x in sfx_ids + music_ids),
           "fea7f62(소리)", f"SFX {len(sfx_ids)}종 · MUSIC {len(music_ids)}종 · 모든 id > 0 (합 {len(sfx_ids) + len(music_ids)})")
     check(all(re.search(r"\b" + k + r"\s*=\s*\{\s*id = \d+,\s*vol = [\d.]+,\s*pitch = [\d.]+", sfx_blk) for k in ("jump", "land", "bossIn")),
           "fea7f62(소리)", "새 소리 3종 jump · land · bossIn (id·vol·pitch 정의)")
@@ -4963,8 +4964,8 @@ def check_fea7f62():
          "usable(def) — nil · id 0 · 로드 실패(failed[id]) 소리는 재생 안 함 (에러 없음)"),
         ('if not usable(def) then return end', "Sfx.play: usable 아니면 조용히 return"),
         ('if not usable(def) or not pos then return end', "Sfx.playAt: usable 아니면 조용히 return"),
-        ('for _, list in ipairs({ DEFS, MUSIC }) do for _, def in pairs(list) do if usable(def) then local s = Instance.new("Sound") s.SoundId = "rbxassetid://" .. def.id sounds[#sounds + 1] = s end end end',
-         "PreloadAsync — SFX·MUSIC 전부 (id 0 은 건너뜀)"),
+        ('for _, list in ipairs({ DEFS, MUSIC }) do for _, def in pairs(list) do if usable(def) then local s = Instance.new("Sound") s.SoundId = "rbxassetid://" .. def.id s.Parent = keep sounds[#sounds + 1] = s end end end',
+         "ff49ffc(T39): PreloadAsync — SFX·MUSIC 전부 (id 0 은 건너뜀) · 불러온 Sound 를 SF_SoundCache 에 보관 (지우지 않음)"),
         ('if status == Enum.AssetFetchStatus.Failure then failed[tonumber(tostring(content):match("(%d+)$")) or 0] = true end',
          "로드 실패 콜백 → failed[id] = true (이후 재생 안 함)"),
         ('if track == "boss" then Sfx.play("bossIn") end', "보스 음악으로 바뀌는 순간 보스 등장음 (bossIn)"),
@@ -5233,14 +5234,14 @@ def check_1589697():
     # ── 3. 중간 4 — 재장전 소리: ReloadRig.sound 로 분리 (3인칭 · 스코프에서도) ──
     check("ReloadRig.sound(vm, alive and not pendingDead and not safeZoneNow and reloadK or nil, Sfx.play)" in fpsf,
           "1589697(중간4)", "FPSController — ReloadRig.sound(vm, 생존 · 부활 대기 아님 · 안전 구역 아님 · reloadK, Sfx.play)")
-    check(fps.index("ReloadRig.sound(vm,") < fps.index("if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped then")
+    check(fps.index("ReloadRig.sound(vm,") < fps.index("if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped or camState.death.active() then")
           and fps.index("ReloadRig.sound(vm,") < fps.index("local r = ReloadRig.step("),
           "1589697(중간4)", "sound 호출은 뷰모델 숨김 분기 · step 보다 앞 — 3인칭 · 스코프에서도 서버 reloadK 로 같은 박자")
     check("function ReloadRig.sound(vm, k, onStage) if not k then vm.stageK = nil return end" in rrf
-          and "if vm.stageK == nil or k < vm.stageK then vm.stage = 0 end vm.stageK = k local nextStage = STAGES[(vm.stage or 0) + 1] if nextStage and k >= nextStage[1] then vm.stage = (vm.stage or 0) + 1 onStage(nextStage[2]) end" in rrf,
-          "1589697(중간4)", "ReloadRig.sound — 단계 판정(0.2 / 0.5 / 0.62 / 0.76)이 한 곳으로, k = nil 이면 stageK 리셋")
+          and 'while vm.stages[vm.stage + 1] and k >= vm.stages[vm.stage + 1][1] do vm.stage += 1 local s = vm.stages[vm.stage] if k - s[1] <= 0.12 then onStage(s[2]) end -- 한참 지난 소리는 버린다 end' in rrf,
+          "1589697(중간4) · ff49ffc(T39)", "ReloadRig.sound — 총별 vm.stages(ReloadMotions.stages) 로 단계 판정 · 한 프레임에 여러 단계 while 처리(0.12 넘게 지난 소리는 버림) · k = nil 이면 stageK 리셋")
     step_body = rr[rr.index("function ReloadRig.step(vm, def, k, dt)"):rr.index("function ReloadRig.place(vm, e, P, gun, kick)")]
-    check("onStage" not in step_body and "Sfx" not in rr and rr.count("onStage(nextStage[2])") == 1,
+    check("onStage" not in step_body and "Sfx" not in rr and rr.count("onStage(s[2])") == 1,
           "1589697(중간4)", "step 은 자세만 — 소리 단계 호출은 sound 1곳뿐 (1인칭 · 3인칭 중복 재생 0)")
     check("ReloadRig.step(vm, def or Weapons.get(vm.weaponId), reloadK, dt, Sfx.play)" not in fpsf,
           "1589697(중간4)", "옛 step(…, Sfx.play) 호출 제거 — 1인칭 소리도 sound 가 같은 reloadK 로 울림")
@@ -5379,6 +5380,251 @@ def check_1589697():
           "1589697(문서)", "Pickle AI 리뷰 행 — 1589697 T35 검수 통과 기록")
 
 
+def check_ff49ffc():
+    """ff49ffc — T36(사망·결과 연출) · T37(튜토리얼 스킵 보상·단계 스킵) · T38(전투 중 무기 목록 차단) · T39(모션·사운드 싱크)
+    + T40 등록 · 보안 불변식."""
+    def rd(rel):
+        q = os.path.join(ROOT, rel)
+        return read(q) if os.path.isfile(q) else ""
+    fps = rd("src/client/FPSController.client.luau"); fpsf = _flat(fps)
+    ds = rd("src/client/DeathScene.luau"); dsf = _flat(ds)
+    rs = rd("src/client/ResultScene.luau"); rsf = _flat(rs)
+    tg = rd("src/client/TutorialGuide.luau"); tgf = _flat(tg)
+    econ = rd("src/server/EconomyService.server.luau"); econf = _flat(econ)
+    mo = rd("src/server/ModeService.server.luau"); mof = _flat(mo)
+    cs = rd("src/server/CombatService.server.luau"); csf = _flat(cs)
+    rm = rd("src/client/ReloadMotions.luau"); rmf = _flat(rm)
+    rr = rd("src/client/ReloadRig.luau"); rrf = _flat(rr)
+    sc = rd("src/client/SoundController.luau"); scf = _flat(sc)
+    sconf = _flat(rd("src/shared/SoundConfig.luau"))
+    uif = _flat(rd("src/client/UIController.client.luau"))
+    cfgf = _flat(rd("src/shared/GameConfig.luau"))
+    remf = _flat(rd("src/shared/Remotes.luau"))
+    shopbf = _flat(rd("src/shared/ShopBM.luau"))
+    monetf = _flat(rd("src/server/MonetizationService.server.luau"))
+    tasks = rd("TASKS.md")
+
+    # ── 1. T36 — DeathScene (원본 startDeath · updateDeath 수치) ──
+    check(dsf and rsf, "ff49ffc(T36)", "새 모듈 존재: DeathScene.luau · ResultScene.luau")
+    for lit, label in [
+        ('local FALL, GLITCH_AT, DONE = 1.15, 0.3, 1.9 -- 원본의 시각 그대로', "쓰러짐 1.15초 · GAME OVER 0.3초 · 마침 1.9초 (원본 startDeath·updateDeath 시각)"),
+        ('Name = "SpaceFPS_Death", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 18, Enabled = false', "ScreenGui SpaceFPS_Death (DisplayOrder 18 · 처음 꺼짐)"),
+        ('local RED, CYAN = Color3.fromRGB(255, 30, 90), Color3.fromRGB(38, 230, 255)', "RGB 분리 글리치 색 — 빨강 · 청록"),
+        ('for i = 0, 89 do', "스캔라인 90줄"),
+        ('local TEAR = { { -0.07, 1 }, { 0.06, 2.6 }, { -0.03, 0.5 } } -- 원본 @keyframes tear (3단)', "찢김 막대 6개 · 원본 tear 3단 키프레임"),
+        ('for i, color in ipairs({ RED, CYAN, Color3.new(1, 1, 1) }) do', "GAME OVER 글자 3겹 (빨강 · 청록 · 흰색)"),
+        ('w.Visible, w.TextSize = true, math.min(100, size) -- TextSize 는 100 이 한도다', "GAME OVER 글자 크기 (로블록스 TextSize 한도 100)"),
+        ('side = math.random() < 0.5 and -1 or 1', "쓰러지는 방향 = 무작위 좌/우 (원본 deathRoll)"),
+        ('local k = math.clamp(t / FALL, 0, 1) local e = 1 - (1 - k) ^ 3', "진행 k · e = 1-(1-k)^3 (원본과 같은 이징)"),
+        ('r.pitch + (-0.62 - r.pitch) * e + math.sin(t * 31) * 0.03 * (1 - e)', "시선 pitch → -0.62 · 미세 흔들림"),
+        ('r.yaw + side * 0.55 * e', "yaw + side*0.55 (옆으로 돌아간다)"),
+        ('side * 1.22 * e + math.sin(t * 17) * 0.05 * (1 - e)', "roll ±1.22rad · 미세 흔들림"),
+        ('local floor = Workspace:Raycast(pos, Vector3.new(0, -14, 0), params)', "바닥 레이캐스트 → 0.36*S 높이로 내려간다 (원본 1.68→0.36m)"),
+        ('r.gy += (-1 - r.gy) * a', "무기 리그 y → -1.0 (손에서 미끄러짐)"),
+        ('r.gx += (0.5 * side - r.gx) * a', "무기 리그 x → ±0.5"),
+        ('r.grz += (side * 1.1 - r.grz) * b', "무기 리그 rz → ±1.1"),
+        ('r.grx += (0.8 - r.grx) * b', "무기 리그 rx → 0.8"),
+        ('if t > 1.5 then r.gun:Destroy() r.gun = nil end', "떨어진 총은 1.5초 뒤 제거 (누수 없음)"),
+        ('if over and not r.wordAt and t > GLITCH_AT then r.wordAt = t Sfx.play("gameOver") end', "0.3초 뒤 GAME OVER · gameOver 효과음 (판이 끝나는 죽음만)"),
+        ('if since < 0.42 then -- glitchPeak', "GAME OVER 뒤 420ms glitchPeak 카메라 흔들림"),
+        ('if not over and hum and hum.Health > 0 and (character ~= r.character or t > 0.4) then return stop() end', "다시 일어나면(리스폰) 쓰러짐 장면 종료"),
+        ('if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end', "쓰러진 내 몸이 화면을 가리지 않게"),
+        ('RunService:BindToRenderStep("SF_Death", Enum.RenderPriority.Camera.Value + 4, frame)', "RenderStep Camera+4 — onRender(Camera+1) 뒤에 카메라 고정"),
+        ('RunService:UnbindFromRenderStep("SF_Death")', "stop() 에서 RenderStep 해제"),
+        ('if r.gun then r.gun:Destroy() end', "stop() 에서 복제 총 제거"),
+        ('if r.fallen then return end', "endFall 1회만 · 대기 콜백은 한 번 실행"),
+        ('Name = "SF_Dying", Saturation = 0.25, Contrast = 0.12', "쓰러질 때 채도·대비(ColorCorrectionEffect)"),
+        ('function DeathScene.expect(gun) if not run and os.clock() - lastEnd > 1 then DeathScene.start(gun) end end', "DeathScene.expect — 서버 사망 소식이 먼저 오면 시작"),
+        ('function DeathScene.setOver(on) over = on == true if not over and run and run.fallen then stop() end end', "DeathScene.setOver — 판 종료 표시 · 끄면 누운 화면 해제"),
+        ('function DeathScene.after(fn) if run and not run.fallen then queue[#queue + 1] = fn else fn() end end', "DeathScene.after — 쓰러짐이 끝난 뒤 실행 (부활 창 · 결과 화면)"),
+    ]:
+        check(lit in dsf, "ff49ffc(T36)", label)
+
+    # ── 2. T36 — FPSController 연결 ──
+    for lit, label in [
+        ('death = require(script.Parent:WaitForChild("DeathScene")), -- 쓰러지는 장면 (카메라 · 글리치 · GAME OVER)', "FPSController — DeathScene require"),
+        ('humanoid.Died:Connect(function() input.fire = false camState.death.start(VM.shown and VM.folder or nil)', "humanoid.Died → DeathScene.start (보이는 1인칭 총 전달)"),
+        ('local ended = pendingDead or (modeState ~= nil and modeState.state == "ended") deathOverlay.Visible = not ended and localHumanoid == humanoid and humanoid.Health <= 0', "리스폰을 기다리는 죽음에만 기존 안내 문구 (끝나는 판은 부활 창 · 결과 화면)"),
+        ('if ev.reason == "died" and not pendingDead then camState.death.expect(VM.shown and VM.folder or nil) end', "결과 이벤트 reason=died — 클라 Died 보다 서버 소식이 먼저 와도 쓰러짐 시작"),
+        ('if ev.reason == "died" or pendingDead then camState.death.setOver(true) end', "결과 이벤트 — 포기(lose) 포함 판 종료 표시"),
+        ('pendingDead = false deathOverlay.Visible = false camState.death.after(function() -- 다 쓰러진 뒤에 결과가 펼쳐진다. 그 사이에 나갔으면 띄우지 않는다', "결과는 쓰러짐이 끝난 뒤 · 그 사이 나갔으면 안 띄움"),
+        ('require(script.Parent.ResultScene).play(ev, ev.reason == "clear" or (ev.mode ~= "public_lot" and ev.mode ~= "private_lot"))', "ResultScene.play(ev, canAgain) — 공터는 다시 하기 숨김"),
+        ('local resultPanel, rpLeave, rpAgain = require(script.Parent:WaitForChild("ResultScene")).build(screenGui)', "옛 인라인 결과 패널 → ResultScene.build"),
+        ('camState.death.after(function() revivePanel.Visible = pendingDead end) -- 다 쓰러진 뒤에 묻는다', "부활 창은 다 쓰러진 뒤에 (1.9초)"),
+        ('if st.state ~= "ended" then camState.death.setOver(false) end -- 부활했거나 새 판이 시작됐다', "부활 · 새 판 → 쓰러짐 화면 해제"),
+        ('resultPanel.Visible = false camState.death.setOver(false)', "대기실로 복귀(active=false) → 결과 닫고 쓰러짐 화면 해제"),
+        ('if not alive or not firstPerson or pendingDead or safeZoneNow or vm.scoped or camState.death.active() then', "쓰러짐 장면 중 뷰모델 숨김"),
+    ]:
+        check(lit in fpsf, "ff49ffc(T36)", label)
+    check("rpBody" not in fps and "rpTitle" not in fps, "ff49ffc(T36)", "옛 인라인 결과 패널(rpBody · rpTitle) 제거")
+    check(fpsf.count("camState.death.setOver(true)") == 2 and fpsf.count("camState.death.setOver(false)") == 2,
+          "ff49ffc(T36)", f"setOver(true) 2곳(dead 상태 · result) · setOver(false) 2곳(active false · 부활/새 판) — {fpsf.count('camState.death.setOver(true)')}/{fpsf.count('camState.death.setOver(false)')}")
+
+    # ── 3. T36 — ModeService 통계 (서버 권위) ──
+    for lit, label in [
+        ('local function clock(sec) return string.format("%d:%02d", math.floor(sec / 60), math.floor(sec % 60)) end', "endRun — 분:초 clock()"),
+        ('addLine("플레이 시간", clock(math.max(0, (sess.deadAt > 0 and sess.deadAt or os.clock()) - sess.startedAt)))', "모든 모드 — 플레이 시간 (서버 startedAt 기준 · 부활 대기 deadAt 까지)"),
+        ('sess.deadAt = os.clock()', "beginDeadState — 쓰러진 시각 deadAt"),
+        ('if sess.deadAt > 0 then sess.startedAt, sess.deadAt = sess.startedAt + os.clock() - sess.deadAt, 0 end -- 기다린 시간은 플레이 시간이 아니다', "applyRevive — 부활 대기 시간은 플레이 시간에서 제외"),
+        ('addLine("처치", sess.duelKills) addLine("획득 코인", sess.runMoney)', "AI 대전 — 처치 · 획득 코인 추가"),
+        ('title = not victory and "스테이지 실패" or (ex.first and "스테이지 클리어 · 첫 클리어!" or "스테이지 클리어!")', "스토리 — 죽으면 '스테이지 실패' (옛 '스테이지 클리어!' 오류 수정)"),
+        ('if ex.penalty then addLine("쓰러짐", tostring(ex.penalty) .. "₵") end', "스토리 사망 — 쓰러짐 페널티 줄"),
+        ('addLine("스테이지", string.format("%d-%d", (sess.pIdx or 0) + 1, sess.stage or 1))', "스토리 — 스테이지 n-m 표기 (HUD 와 같은 형식)"),
+        ('addLine("처치", sess.kills) addLine("획득 코인", 0)', "빈 공터 — 처치 · 획득 코인 0"),
+    ]:
+        check(lit in mof, "ff49ffc(T36)", label)
+    check(mof.count('addLine("획득 코인", sess.runMoney)') == 5, "ff49ffc(T36)",
+          f"획득 코인 줄 5곳 = 사격장 · 배틀 · 서바이벌 · AI 대전 · 스토리 ({mof.count('addLine(\"획득 코인\", sess.runMoney)')})")
+    check(mof.count('addLine("플레이 시간"') == 1 and "sess.startedAt = os.clock()" in mof, "ff49ffc(T36)",
+          "플레이 시간 줄 1곳 · startedAt 은 서버 시계 (클라 값 위조 불가)")
+    check("local reward = GameConfig.TUTORIAL.COMPLETE_COIN" in econf and 'evCompleteTutorial.OnServerEvent:Connect(function(player, payload)' in econf
+          and 'toast(player, "튜토리얼을 건너뛰었어요 · 보너스 +" .. info.coin .. "₵ (설정에서 다시 볼 수 있어요)", "good")' in econf,
+          "ff49ffc(T37)", "전체 건너뛰기 +150₵ 서버 지급 · 지급 토스트 (Economy.completeTutorial · already 면 0)")
+    check("sess.state, sess.deadAt" not in mof and "endRun" in mof, "ff49ffc(T36)", "보상 지급 구조 불변 — 클라는 숫자를 만들지 않는다")
+
+    # ── 4. T36 — ResultScene (패배 빨간 뼈 · 두개골 / 승리 파란 날개 · 별 → 목록) ──
+    for lit, label in [
+        ('local W, EMBLEM_H, ROW_H = 600, 190, 36', "패널 폭 600 · 엠블럼 190 · 줄 높이 36"),
+        ('LOSE = { main = Color3.fromRGB(232, 40, 56)', "패배 빨간 계열"),
+        ('WIN = { main = Color3.fromRGB(46, 150, 255)', "승리 파란 계열"),
+        ('local function buildBone(parent)', "빨간 뼈 도형"),
+        ('shape(b, 0, 0, 250 + g, 22 + g, color, 21 + pass, 12)', "뼈 몸통 (어두운 테두리 + 빨간 몸통)"),
+        ('for i, bone in ipairs({ a, b }) do -- 1 = 오른쪽 위에서, 2 = 왼쪽 위에서', "뼈 1 = 오른쪽 대각선 → 뼈 2 = 왼쪽 대각선"),
+        ('local side = i == 1 and 1 or -1', "뼈 방향 — 오른쪽(+) · 왼쪽(-)"),
+        ('local u = part(t, 0.1 + (i - 1) * 0.36, 0.34)', "뼈 시각 — 오른쪽 0.10~0.44초 → 왼쪽 0.46~0.80초"),
+        ('bone.Position = UDim2.new(0.5, side * 900 * far, 0.5, 14 - 620 * far)', "뼈가 화면 밖 오른쪽/왼쪽 위에서 대각선으로 내려온다"),
+        ('local u = part(t, 0.86, 0.3)', "두개골 시각 0.86~1.16초"),
+        ('s.Position = UDim2.new(0.5, 0, 0.5, -700 * (1 - u * u))', "두개골 위에서 아래로 하강"),
+        ('shape(s, sx * 27, -8, 36, 38, Color3.fromRGB(38, 2, 8), 27, 18)', "해골 눈구멍"),
+        ('local n = t > 1.16 and 3 or (t > 0.8 and 2 or (t > 0.44 and 1 or 0))', "부딪힘 3번 — 0.44 · 0.8 · 1.16초"),
+        ('Sfx.play("explosion", 0.55, 0.8)', "두개골 착지 폭발음"),
+        ('Sfx.play("land", 2.6, 1.1)', "뼈 착지 둔탁음"),
+        ('local function buildWin(root)', "승리 파란 날개 도형"),
+        ('for i = 1, 10 do', "승리 빛살 10줄기"),
+        ('for _, side in ipairs({ -1, 1 }) do', "날개 좌우 대칭 3겹 (7 · 6 · 5장)"),
+        ('Text = "★", TextSize = 52', "가운데 별"),
+        ('local ang = math.rad(80 + (w.ang + flap - 80) * open) -- 접힌 채 아래를 보다가 펼쳐진다', "날개가 접힌 채에서 양쪽 대각선으로 펼쳐진다"),
+        ('Sfx.play("levelUp", 0.9)', "승리 효과음"),
+        ('local lose = ev.victory ~= true and (ev.reason == "died" or ev.reason == "lose")', "패배 = victory 아님 + reason died/lose → 빨간 뼈 · 두개골"),
+        ('local draw, from = (lose and buildLose or buildWin)(art)', "패배/승리 그림 선택 · from = 뼈·날개가 끝나는 시각"),
+        ('rows[i] = { f = f, a = a, b = b, x = col / cols, px = col * 6, y = row * ROW_H, at = from + 0.35 + (i - 1) * 0.1, from = (i % 2 == 0 and 1 or -1) * 90 }', "결과 줄은 from+0.35초부터 0.1초 간격 스태거 · 좌우에서 날아든다"),
+        ('list.Size = UDim2.new(1, -40, 0, listH * outCubic(part(t, from + 0.25, #rows * 0.1 + 0.25)))', "리스트가 위에서 아래로 촤라락 펼쳐진다 (ClipsDescendants)"),
+        ('if t >= ready and not leaveBtn.Visible then leaveBtn.Visible, againBtn.Visible = true, canAgain == true end', "버튼은 리스트가 다 펼쳐진 뒤에만 보인다"),
+        ('local cols = vp.Y < 520 and 2 or 1 -- 낮은 휴대폰 화면에서는 두 줄로 나눈다', "모바일 가로 667×375 — 결과 줄 2열"),
+        ('scale.Scale = math.min(1.15, vp.X * 0.94 / W, vp.Y * 0.88 / height)', "화면 안에 들어오게 UIScale (모바일 잘림 방지)"),
+        ('panel:GetPropertyChangedSignal("Visible"):Connect(function() if not panel.Visible and conn then conn:Disconnect() conn = nil end end)', "결과 화면 숨기면 RenderStepped 연결 해제 (누수 없음)"),
+        ('if conn then conn:Disconnect() end if art then art:Destroy() end list:ClearAllChildren()', "다시 열 때 이전 그림 · 줄 정리"),
+        ('Sfx.play("click", 1, 0.9 + i * 0.08)', "줄 펼침 효과음 (줄마다 음 올라감)"),
+    ]:
+        check(lit in rsf, "ff49ffc(T36)", label)
+    check('Name = "RpList"' in rsf and "ClipsDescendants = true" in rsf, "ff49ffc(T36)", "RpList ClipsDescendants — 위에서 아래로 펼침")
+    check("local active = modeState and modeState.active and modeState.state == \"active\" -- 쓰러짐 · 결과 화면을 가리지 않게" in uif,
+          "ff49ffc(T36)", "강화 카드는 state == active 일 때만 (쓰러짐 · 결과 화면 위에 뜨지 않음)")
+
+    # ── 5. T37 — 튜토리얼 전체 스킵 +150₵ · 단계별 스킵 ──
+    for lit, label in [
+        ('local function skipStep(r) if r.over or r.waiting or r.fightSkipped then return end if not r.list[r.step].fight then return advance(r) end r.fightSkipped = true Sfx.play("click") r.ui.skip.Visible, r.ui.skipAll.Visible = false, false r.ui.goal.Text = "실전을 건너뛰었어요. 로비로 돌아갑니다" enterMode({ action = "tutorialSkipWave" }) end', "skipStep — 일반 단계는 advance, 실전은 tutorialSkipWave"),
+        ('r.conns[#r.conns + 1] = r.ui.skip.Activated:Connect(function() skipStep(r) end)', "진행 카드 [이 단계 건너뛰기] → skipStep"),
+        ('r.conns[#r.conns + 1] = r.ui.skipAll.Activated:Connect(function() skip(r) end)', "진행 카드 [전체 건너뛰기] → skip (전체 종료 · 보너스 1회)"),
+        ('r.step += 1 r.fightSkipped = false r.ui.skip.Visible, r.ui.skipAll.Visible = true, true', "실전 뒤 단계 — fightSkipped 해제 · 두 버튼 다시 표시"),
+        ('if not ready or r.waiting or (r.fightSkipped and st.fight) then return end', "실전 건너뛴 뒤 로비로 갈 때까지 판정 정지"),
+        ('if not (st.fight and (r.fightSkipped or r.kills >= CFG.ENEMIES)) then return cleanup(r) end', "실전 완료 = 처치 5 또는 건너뜀"),
+        ('button("Skip", "건너뛰기", 54, 152, Color3.fromRGB(44, 56, 76), Color3.fromRGB(214, 226, 240)).Activated:Connect(function() skip(r) end)', "첫 묻는 창의 건너뛰기 = 전체 건너뛰기 (시작 전)"),
+    ]:
+        check(lit in tgf, "ff49ffc(T37)", label)
+    check('r.onSkip(player:GetAttribute(ATTRS.ModeId) == "tutorial")' in tgf, "ff49ffc(T37)", "onSkip — 지금 훈련장 안인지 전달 (전체 스킵은 모드 밖)")
+    check("if opts.action == \"tutorialSkipWave\" then -- 실전 단계 건너뛰기: 남은 적을 치우고 다 잡았을 때와 같은 길로 보낸다 local sess = sessions[player] if sess and sess.base == \"tutorial\" and sess.state == \"active\" and sess.waveState ~= \"done\" then sess.pendingSpawns = {} clearSessionEntities(sess) sess.waveState, sess.waveTimer = \"done\", 1.2 pushState(sess) end return end" in mof,
+          "ff49ffc(T37)", "서버 tutorialSkipWave — pendingSpawns 비우고 적 정리 → waveState done (기존 완료 경로로 로비 · +150₵)")
+    check("-- 첫 완료 · 건너뛰기 보상 (계정당 1회)" in cfgf and "+150₵" in remf and "보너스 +" in tgf, "ff49ffc(T37)", "GameConfig · Remotes 주석 +150₵ · ask 문구 '건너뛰어도 받아요'")
+    check("profile.tutorialDone == true then return true, nil, { already = true, coin = 0 } end profile.tutorialDone = true local reward = GameConfig.TUTORIAL.COMPLETE_COIN" in econf,
+          "ff49ffc(T37)", "서버 1회 한정 불변식 — 이미 완료면 0 · tutorialDone 먼저 기록")
+    check(econf.count("profile.tutorialDone = true") == 1 and "profile.tutorialDone = true" in econf, "ff49ffc(T37)", "tutorialDone 기록은 완료 함수 한 곳뿐")
+
+    # ── 6. T38 — 전투 중 무기 목록 차단 ──
+    for lit, label in [
+        ('function camState.drawerAllowed() if modeState and modeState.state == "ended" then return false end if player:GetAttribute(ATTRS.InMode) == true then return player:GetAttribute(ATTRS.ModeId) == "range" end return inSafeZone() or currentZoneId() == "Training" end', "drawerAllowed — 결과 화면 · 모드 중(사격장만) · 로비 안전 구역 · Training 구역"),
+        ('function camState.refreshDrawer() local ok = camState.drawerAllowed() weaponBtn.Visible = ok if not ok then drawer.Visible = false end end', "refreshDrawer — 버튼 숨김 · 열린 서랍 닫힘"),
+        ('player:GetAttributeChangedSignal(ATTRS.InMode):Connect(camState.refreshDrawer)', "InMode 변경 → refreshDrawer"),
+        ('player:GetAttributeChangedSignal(ATTRS.ModeId):Connect(camState.refreshDrawer)', "ModeId 변경 → refreshDrawer"),
+        ('local function toggleDrawer() if not camState.drawerAllowed() then camState.refreshDrawer() setToast("전투 중에는 무기 목록을 열 수 없어요", "info") return end', "toggleDrawer — 전투 중이면 토스트만 · 안 열림"),
+        ('applySafeZoneUi(zoneId) camState.refreshDrawer()', "구역 변경(onZoneChanged) → refreshDrawer"),
+        ('camState.zone', "dummy") if False else ('if not ok then drawer.Visible = false end end', "서랍 자동 닫힘"),
+    ]:
+        check(lit in fpsf, "ff49ffc(T38)", label)
+    check(fpsf.count("camState.refreshDrawer()") >= 4 and "camState.refreshDrawer() modeHud.Visible = false" in fpsf, "ff49ffc(T38)",
+          f"refreshDrawer 호출 — 구역 · InMode · ModeId · ModeState({fpsf.count('camState.refreshDrawer()')}회)")
+    check("drawer.Visible = true" not in fpsf and "drawer.Visible = not drawer.Visible" in fpsf, "ff49ffc(T38)",
+          "서랍을 여는 곳은 toggleDrawer 한 곳뿐 (우회 경로 0)")
+    check("elseif inp.KeyCode == Enum.KeyCode.B then toggleDrawer() elseif" in fpsf and "weaponBtn.Activated:Connect(toggleDrawer)" in fpsf,
+          "ff49ffc(T38)", "B 키 · 무기 버튼 모두 toggleDrawer 경유 (같은 차단)")
+    check(csf.count("function CombatSvc.onEquipRequest") >= 0 and "evEquip.OnServerEvent:Connect" in csf and "canEquipWeapon(player, st" in csf,
+          "ff49ffc(T38)", "서버 Equip 거절은 넣지 않음 — 1/2/X 빠른 교체와 같은 경로(클라 의도 보고) · 기존 canEquipWeapon 검사 유지")
+
+    # ── 7. T39 — 모션 · 효과음 싱크 ──
+    for lit, label in [
+        ('local stageCache = {} function ReloadMotions.stages(id)', "ReloadMotions.stages — 총별 소리 단계표 (캐시)"),
+        ('local FIXED = { twin = { { 0.06, "reloadOut" }, { 0.5, "reloadIn" }, { 0.64, "magSeat" } }, -- 자세는 ReloadRig.step', "FIXED twin — ReloadRig 자체 모션에서 뽑은 단계"),
+        ('sovereign = { { 0.03, "reloadOut" }, { 0.22, "reloadIn" }, { 0.7, "magSeat" }, { 0.82, "boltRack" } },', "FIXED sovereign 4단계"),
+        ('shotgun = { { 0.32, "magSeat" }, { 0.52, "magSeat" }, { 0.7, "magSeat" } }, -- 셸을 밀어 넣는 세 번', "EXTRA shotgun — 셸 3번"),
+        ('revolver = { { 0.24, "reloadIn" } }, -- 열린 실린더가 돌기 시작', "EXTRA revolver"),
+        ('rocket = { { 0.12, "reloadOut" }, { 0.42, "reloadIn" }, { 0.54, "magSeat" } }, -- 브리치 열림 · 포탄', "EXTRA rocket"),
+        ('flame = { { 0.67, "boltRack" } }, -- 점화 손잡이', "EXTRA flame"),
+        ('acid = { { 0.71, "boltRack" } }, -- 잠금 손잡이', "EXTRA acid"),
+        ('for i = 0, 400 do', "모션 키프레임 401점 훑어 단계 추출"),
+        ('if out and not wasOut then add(k, "reloadOut") end', "탄창 빠짐 → reloadOut"),
+        ('if P.magVis and not wasVis then add(k, "reloadIn") end', "새 탄창 등장 → reloadIn"),
+        ('if wasOut and not out then add(k, "magSeat") end', "탄창 걸림 → magSeat"),
+        ('if pull and not pulled or lift and not lifted then add(k, "boltRack") end', "노리쇠/펌프/볼트 → boltRack"),
+        ('table.sort(list, function(a, b) return a[1] < b[1] end)', "시각 오름차순 정렬"),
+        ('function ReloadRig.predict(vm, len, now) if not vm.rl then vm.rl = { from = now, len = math.max(0.05, len), till = now + 0.6 } end end', "ReloadRig.predict — 누른 즉시 예측 시작 (거절 시 0.6초 뒤 되돌림)"),
+        ('function ReloadRig.clock(vm, on, endT, now)', "ReloadRig.clock — 서버 ReloadEnd 로 끝 시각 보정"),
+        ('if on then if not r or (r.endT and r.endT ~= endT) then r = { from = now, len = 1 } vm.rl = r end', "서버가 혼자 시작한 재장전(마지막 탄)은 소식이 온 순간부터 0"),
+        ('if endT <= now then return math.clamp((now - r.from) / r.len, 0, 1) end', "끝 시각이 아직 지난번 값이면 예측 진행도 사용"),
+        ('if r and not r.endT and now < (r.till or 0) then return math.clamp((now - r.from) / r.len, 0, 1) end', "서버 답이 없으면 till(0.6초) 동안 예측 → 이후 되돌림"),
+        ('if VM.rl or player:GetAttribute(ATTRS.Reloading) == true then return end', "requestReload · pressFire · clientFireLoop — 예측 중복 방지"),
+        ('ReloadRig.predict(VM, def.reload, Workspace:GetServerTimeNow())', "requestReload — 서버가 받아 줄 요청이면 답 전에 예측 시작"),
+        ('VM.rl, VM.stageK = nil, nil -- 하던 재장전은 새 총으로 이어지지 않는다', "무기 교체 때 예측 · 소리 단계 초기화"),
+        ('if camState.slideAsk then -- 방금 누른 슬라이드 · 캔슬: 서버 답이 올 때까지 소리와 같은 프레임에 자세부터 시작', "슬라이드 예측 — 소리 · FOV · 자세 같은 프레임 출발"),
+        ('camState.slideAsk = { want = not sliding, till = os.clock() + 0.35 } -- 소리 · FOV · 자세가 같은 프레임에 출발한다', "requestSlide — slideAsk 0.35초"),
+        ('s.TimePosition = def.start or 0 -- 재생하기 전에 정해야 앞머리 무음이 새어 나오지 않는다', "SoundController — Play() 전에 TimePosition 지정"),
+        ('if s.IsLoaded then fade() else -- 접속 직후: 곧 불러오면 내고, 늦으면 엉뚱한 때 울리지 않게 버린다', "IsLoaded 확인 — 늦게 로드되면 0.35초 뒤 버림"),
+        ('s.Loaded:Once(fade)', "Loaded:Once — 로드 완료 시점부터 길이 · 페이드 시작"),
+        ('local function tooSoon(key)', "tooSoon(key) — 중복 제거 키 분리"),
+        ('if tooSoon(string.format("%s@%d,%d,%d", name, pos.X // 24, pos.Y // 24, pos.Z // 24)) then return end', "playAt 중복 제거 키 = 이름 + 24 studs 칸 (play 와 분리)"),
+        ('keep.Name = "SF_SoundCache"', "프리로드 Sound 를 SF_SoundCache 에 보관 (지우지 않음)"),
+        ('s.Parent = keep', "프리로드 Sound 를 keep 에 붙여 유지"),
+        ('gameOver = { id = 9126073302, vol = 0.75, pitch = 0.55, start = 0.1, len = 2.0 }', "SoundConfig — gameOver (result 를 낮게 · 쓰러질 때)"),
+    ]:
+        check(lit in (rmf + rrf + fpsf + scf + sconf), "ff49ffc(T39)", label)
+    check(scf.index("s.TimePosition = def.start or 0") < scf.index("s:Play()", scf.index("s.TimePosition = def.start or 0")), "ff49ffc(T39)", "TimePosition 설정이 Play() 보다 앞")
+    check("for _, s in ipairs(sounds) do s:Destroy() end" not in scf and "s.Parent = keep" in scf, "ff49ffc(T39)", "프리로드 뒤 Sound 삭제하지 않음 (재생마다 다시 불러오던 원인 제거)")
+    check(rrf.count("Motions.stages(vm.weaponId)") == 1 and "local STAGES = {" not in rrf, "ff49ffc(T39)", "옛 공통 STAGES 제거 · 총별 stages 한 곳")
+    check('if not usable(def) or tooSoon(name) then return end' in scf, "ff49ffc(T39)", "Sfx.play — 이름 키 tooSoon")
+    check("function ReloadRig.clock(vm, on, endT, now)" in rrf and rrf.index("ReloadRig.clock") < rrf.index("function ReloadRig.sound") and "Motions.stages" in rrf,
+          "ff49ffc(T39)", "clock → sound → step 순서 (한 프레임에 같은 reloadK 로 자세 · 소리)")
+
+    # ── 8. 보안 불변식 (이 커밋이 건드리지 않았는지) ──
+    check("[406246487] = true" in cfgf and cfgf.count("[406246487] = true") == 1, "ff49ffc(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "ff49ffc(보안)", "안전 구역 사격 차단 유지")
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbf) is not None, "ff49ffc(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check('if receiptKey == "" then return "bad_receipt" end' in monetf
+          and 'if result == "granted" or result == "duplicate" then return Enum.ProductPurchaseDecision.PurchaseGranted end' in monetf,
+          "ff49ffc(보안)", "ProcessReceipt 멱등성 — granted · duplicate 만 PurchaseGranted")
+
+    # ── 9. TASKS.md — T36~T39 완료 · Pickle AI 리뷰 · T40 등록 ──
+    for hd in [
+        "### T36 [완료 · 검수 통과 — 실기기 확인 대기] [연출·UI·높은 우선순위]",
+        "### T37 [완료 · 검수 통과 — 실기기 확인 대기] [개선·튜토리얼]",
+        "### T38 [완료 · 검수 통과 — 실기기 확인 대기] [버그·UI]",
+        "### T39 [완료 · 검수 통과 — 실기기 확인 대기] [버그·사운드]",
+    ]:
+        check(hd in tasks, "ff49ffc(문서)", f"{hd[4:7]} 상태 — 검수 통과 · 실기기 확인 대기")
+    check("| 2026-12-30 | Claude | (이 커밋) | **T36 · T37 · T38 · T39 구현**" in tasks, "ff49ffc(문서)", "Claude 구현 보고 행 (ff49ffc)")
+    check("| 2026-12-30 | Pickle AI | `ff49ffc`" in tasks and "ff49ffc 검수 통과" in tasks, "ff49ffc(문서)", "Pickle AI 리뷰 행 — ff49ffc T36~T39 검수 통과")
+    check("### T40 [대기] [UI·연출] 우주선 모션(출격/드롭) 화면 아래쪽에 로딩 표시 추가" in tasks, "ff49ffc(문서)", "T40 신설 — 우주선 모션 아래쪽 로딩 표시")
+    check("DropIntro.luau" in tasks and "WarpArt.luau" in tasks and "그 로딩 표시 있잖아" in tasks, "ff49ffc(문서)", "T40 근거 — 사용자 원문 · DropIntro.luau · WarpArt.luau 줄 번호")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -5420,6 +5666,7 @@ def main():
     check_1993435()
     check_3f8d4c2()
     check_1589697()
+    check_ff49ffc()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
