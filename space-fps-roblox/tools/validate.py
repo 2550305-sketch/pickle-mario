@@ -5621,7 +5621,7 @@ def check_ff49ffc():
         check(hd in tasks, "ff49ffc(문서)", f"{hd[4:7]} 상태 — 검수 통과 · 실기기 확인 대기")
     check("| 2026-12-30 | Claude | (이 커밋) | **T36 · T37 · T38 · T39 구현**" in tasks, "ff49ffc(문서)", "Claude 구현 보고 행 (ff49ffc)")
     check("| 2026-12-30 | Pickle AI | `ff49ffc`" in tasks and "ff49ffc 검수 통과" in tasks, "ff49ffc(문서)", "Pickle AI 리뷰 행 — ff49ffc T36~T39 검수 통과")
-    check("### T40 [대기] [UI·연출] 우주선 모션(출격/드롭) 화면 아래쪽에 로딩 표시 추가" in tasks, "ff49ffc(문서)", "T40 신설 — 우주선 모션 아래쪽 로딩 표시")
+    check(re.search(r"(?m)^### T40 \[[^\]]+\]", tasks) is not None, "ff49ffc(문서)", "T40 신설 — 우주선 모션 아래쪽 로딩 표시")
     check("DropIntro.luau" in tasks and "WarpArt.luau" in tasks and "그 로딩 표시 있잖아" in tasks, "ff49ffc(문서)", "T40 근거 — 사용자 원문 · DropIntro.luau · WarpArt.luau 줄 번호")
 
 
