@@ -31,7 +31,7 @@ Remotes.FOLDER = "Remotes"
 --   Sprint          boolean                         달리기 키를 누르고 있는지 (고정은 SetSettings.sprintLock)
 --   RefreshPasses   (없음)                          게임패스 구매 창이 끝난 뒤 보유 패스 다시 확인
 --   Loadout         { action = "save"|"load", slot = 1..4 }  장비 프리셋 저장/불러오기 (FAST_LOADOUT 패스로 4칸)
---   Matchmake       { action = "join"|"cancel"|"start", mode, mapId?, diff? }  PLAY 버튼 매칭 큐 (배틀·다인 서바이벌)
+--   Matchmake       { action = "join"|"cancel"|"start", mode, mapId?, diff? }  PLAY 버튼 매칭 큐 (배틀·다인 서바이벌 · start = [봇이랑 하기], 2분 기다린 뒤에만)
 --   Community        { action = "post"|"announce"|"delete_post"|"delete_announce"|"refresh", text?, id? }  커뮤니티 게시판·공지(어드민)·리더보드 새로고침
 --   CompleteTutorial { skipped?: boolean }          첫 접속 튜토리얼 전체 건너뛰기 (서버: 1회 한정 tutorialDone=true · +150₵)
 --   CommunityData    { announcements = {{id, by, text, time, admin}}, posts = {{id, by, text, time}}, leaderboards = {{key, title, unit, entries = {{rank, name, value}}}} }  커뮤니티 & 명예의 전당 스냅샷

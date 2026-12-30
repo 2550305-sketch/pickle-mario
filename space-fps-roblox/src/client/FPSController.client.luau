@@ -2081,7 +2081,7 @@ end)
 rpAgain.Activated:Connect(function()
     if not modeState then return end
     resultPanel.Visible = false
-    local opts = { mode = modeState.mode, mapId = modeState.mapId, diff = modeState.diff, duelOpt = modeState.duelOpt, pIdx = modeState.pIdx, stage = modeState.stage }
+    local opts = { mode = modeState.mode, mapId = modeState.mapId, diff = modeState.diff, duelOpt = modeState.duelOpt, pIdx = modeState.pIdx, stage = modeState.stage, botFill = modeState.botFill }
     if modeState.base == "story" then
         -- 클리어했으면 다음 스테이지(같은 행성)로 — 아니면 같은 스테이지 재도전
         opts.stage = (modeState.stage or 1)

@@ -99,6 +99,7 @@ UserInputService.InputChanged:Connect(function(inp)
 end)
 
 local function busy()
+    if player:GetAttribute(ATTRS.MatchWait) == true then return true end -- 매칭을 기다리는 중: 매칭 창을 덮지 않는다
     if player:GetAttribute(ATTRS.InMode) == true or not CFG.ZONES[player:GetAttribute(ATTRS.Zone) or "Lobby"] then return true end
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")

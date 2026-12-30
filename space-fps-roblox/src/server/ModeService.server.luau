@@ -757,6 +757,7 @@ local function pushState(sess)
         revivePrice = ShopBM.REVIVE_PRICE_ROBUX,
         reviveProductId = (ShopBM.getProduct(ShopBM.REVIVE_KEY) or {}).productId or 0,
         revives = sess.revives or 0,
+        botFill = sess.botFill, -- [다시 하기] 에서 봇 동료를 그대로 데려간다
     }
     evModeState:FireClient(player, payload)
 end
@@ -1548,7 +1549,7 @@ local function startSession(player, playDef, opts)
         timeLeft = 0, survT = 0, risk = 1, lives = 0, livesSpent = 0, spawnCd = 0.6,
         target = 0, duelKills = 0, combo = 0, comboT = 0, boss = nil, respawnT = 0,
         lastKillAt = 0, waveKills15 = false, startedAt = os.clock(),
-        revives = 0, finalP2 = false, deadReason = nil, deadAt = 0,
+        revives = 0, finalP2 = false, deadReason = nil, deadAt = 0, botFill = opts.botFill == true,
     }
     sessions[player] = sess
     player:SetAttribute(ATTRS.ModeId, playDef.id) -- InMode 보다 먼저: 사격장인지 보고 체험 총을 거두기 때문
@@ -1612,6 +1613,12 @@ local function startSession(player, playDef, opts)
     elseif playDef.base == "battle" then
         sess.waveState = "break"
         sess.waveTimer = 1.2
+        if sess.botFill then -- [봇이랑 하기]: 빈 자리 하나를 봇 동료가 채운다
+            createEntity(sess, "ally", "ally", { x = arena.cx - 3, z = arena.cz + arena.halfZ - 6 }, {
+                hp = 100, maxHp = 100, dmg = 14, radius = 0.5, hitY = 1.1, headHeight = 1.6, headR = 0.28,
+                scale = 1, color = 0x4DFF9E, glow = 0x9DFFD0, name = Modes.DUEL.BOT_NAMES[1], atkCd = 1.25,
+            })
+        end
         beginPrep(sess, { kick = playDef.label, title = Modes.mapById(sess.mapId).name, line = "강하 지점 확보 — 전투 준비!" })
     elseif playDef.base == "survival" then
         sess.lives = Modes.SURVIVAL.LIVES
@@ -2503,8 +2510,10 @@ end
 
 -- ── PLAY 버튼 매칭 큐 (배틀 · 다인 서바이벌) — 배드워즈식 대기실 매칭 ──────────────
 local MATCH_QUEUE = {}        -- { { player = Player, opts = table, joinedAt = clock } }
-local MATCH_TIMEOUT = 6       -- 6초 안에 2명이 모이지 않으면 혼자서도 출발 (AI 동료·몬스터로 막히지 않음)
-local MATCH_NEED = 2
+local MATCH_NEED = 2          -- 같은 모드를 고른 사람이 이만큼 모이면 성사
+local MATCH_BOT_WAIT = 120    -- 이만큼(2분) 기다린 뒤에만 [봇이랑 하기] 를 받는다
+local MATCH_FOUND_TIME = 1.6  -- 성사를 알리는 초록 창을 보여 주는 시간 (그 뒤 출발)
+local matchFound = {}         -- [player] = 성사된 대기 항목 (출발 직전)
 
 local function queueEntryOf(player)
     for i, e in ipairs(MATCH_QUEUE) do
@@ -2518,14 +2527,21 @@ local function queueRemove(player)
     if i then table.remove(MATCH_QUEUE, i) end
 end
 
+local function queueCount(mode)
+    local n = 0
+    for _, e in ipairs(MATCH_QUEUE) do
+        if e.opts.mode == mode then n += 1 end
+    end
+    return n
+end
+
 local function queueBroadcast()
     local now = os.clock()
     for _, e in ipairs(MATCH_QUEUE) do
         if e.player.Parent then
             evModeEvent:FireClient(e.player, {
-                kind = "queue", active = true, mode = e.opts.mode, count = #MATCH_QUEUE, need = MATCH_NEED,
-                timeLeft = math.max(0, MATCH_TIMEOUT - (now - e.joinedAt)),
-                elapsed = now - e.joinedAt,
+                kind = "queue", active = true, mode = e.opts.mode, count = queueCount(e.opts.mode), need = MATCH_NEED,
+                elapsed = now - e.joinedAt, botWait = MATCH_BOT_WAIT, botReady = now - e.joinedAt >= MATCH_BOT_WAIT,
             })
         end
     end
@@ -2553,20 +2569,28 @@ local function broadcastModeCounts()
 end
 ModeService.broadcastCounts = broadcastModeCounts
 
+-- 매칭 성사: 창을 초록색으로 바꾸게 알리고 잠시 뒤 출발한다. botFill = [봇이랑 하기] 를 직접 누른 경우
 local function queueLaunch(entry, botFill)
     local player = entry.player
     queueRemove(player)
     if not player.Parent then return end
-    evModeEvent:FireClient(player, { kind = "queue", active = false, started = true, mode = entry.opts.mode, botFill = botFill == true })
-    local opts = table.clone(entry.opts)
-    opts.action = nil
-    opts.botFill = botFill == true
-    ModeService.enter(player, opts)
+    matchFound[player] = entry
+    evModeEvent:FireClient(player, { kind = "queue", active = true, found = true, mode = entry.opts.mode, count = MATCH_NEED, need = MATCH_NEED, botFill = botFill == true })
+    task.delay(MATCH_FOUND_TIME, function()
+        if matchFound[player] ~= entry then return end -- 그 사이에 나갔다
+        matchFound[player] = nil
+        if not player.Parent then return end
+        evModeEvent:FireClient(player, { kind = "queue", active = false, started = true, mode = entry.opts.mode, botFill = botFill == true })
+        if player:GetAttribute(ATTRS.InMode) == true then return end -- 그 사이에 다른 모드로 들어갔다
+        local opts = table.clone(entry.opts)
+        opts.botFill = botFill == true
+        ModeService.enter(player, opts)
+    end)
 end
 
+-- 같은 모드를 고른 사람이 모이면 성사. 혼자면 계속 기다린다 (봇은 2분이 지난 뒤 본인이 눌렀을 때만)
 local function processMatchQueue()
     if #MATCH_QUEUE == 0 then return end
-    local now = os.clock()
     -- 나간 플레이어·이미 모드에 들어간 플레이어 정리
     for i = #MATCH_QUEUE, 1, -1 do
         local e = MATCH_QUEUE[i]
@@ -2574,42 +2598,32 @@ local function processMatchQueue()
             table.remove(MATCH_QUEUE, i)
         end
     end
-    if #MATCH_QUEUE == 0 then return end
-    -- 2명 이상 모이면 즉시 출발 (각자 자기 아레나로), 아니면 타임아웃 후 AI 보충 출발
-    if #MATCH_QUEUE >= MATCH_NEED then
-        local ready = {}
-        for _, e in ipairs(MATCH_QUEUE) do ready[#ready + 1] = e end
-        for _, e in ipairs(ready) do
-            queueLaunch(e, false)
-        end
-        return
+    local ready = {}
+    for _, e in ipairs(MATCH_QUEUE) do
+        if queueCount(e.opts.mode) >= MATCH_NEED then ready[#ready + 1] = e end
     end
-    local e = MATCH_QUEUE[1]
-    if now - e.joinedAt >= MATCH_TIMEOUT then
-        queueLaunch(e, true)
-    else
-        queueBroadcast()
-    end
+    for _, e in ipairs(ready) do queueLaunch(e, false) end
 end
 
 local function handleMatchmake(player, payload)
     if type(payload) ~= "table" then return end
     local action = payload.action
     if action == "cancel" then
+        if matchFound[player] then return end -- 이미 성사되어 출발하는 중
         queueRemove(player)
         evModeEvent:FireClient(player, { kind = "queue", active = false, cancelled = true })
         return
     end
     if action == "start" then
         local e = queueEntryOf(player)
-        if e then queueLaunch(e, true) end
+        if e and os.clock() - e.joinedAt >= MATCH_BOT_WAIT then queueLaunch(e, true) end
         return
     end
     if action ~= "join" then return end
     local playDef = Modes.playMode(payload.mode)
     if not playDef then return end
     if sessions[player] and sessions[player].state == "active" then return end
-    if queueEntryOf(player) then return end
+    if queueEntryOf(player) or matchFound[player] then return end
     -- 기존 대기열이 비었으면 바로, 아니면 뒤에 붙는다
     MATCH_QUEUE[#MATCH_QUEUE + 1] = {
         player = player,
@@ -2619,7 +2633,6 @@ local function handleMatchmake(player, payload)
     queueBroadcast()
 end
 ModeService.queueSize = function() return #MATCH_QUEUE end
-ModeService.MATCH_TIMEOUT = MATCH_TIMEOUT
 
 -- ── 메인 루프 ─────────────────────────────────────────────────────────────────
 local accumHud = 0
@@ -2637,6 +2650,7 @@ RunService.Heartbeat:Connect(function(dt)
     accumCounts += dt
     if accumCounts >= 1.0 then
         accumCounts = 0
+        queueBroadcast()
         local cok, cerr = pcall(broadcastModeCounts)
         if not cok then warn("[ModeService] 인원 브로드캐스트 오류: " .. tostring(cerr)) end
     end
@@ -2718,7 +2732,7 @@ function ModeService.enter(player, opts)
         end
     end
 
-    local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage })
+    local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage, botFill = opts.botFill == true })
     if not ok then
         toast(player, "입장 실패: " .. tostring(reason), "bad")
     end
@@ -2761,6 +2775,7 @@ evLeaveMode.OnServerEvent:Connect(function(player, payload)
         return
     end
     queueRemove(player)
+    matchFound[player] = nil
     ModeService.leave(player)
 end)
 
@@ -2820,6 +2835,7 @@ Players.PlayerRemoving:Connect(function(player)
         diedHooks[player] = nil
     end
     queueRemove(player)
+    matchFound[player] = nil
     local sess = sessions[player]
     if sess then
         clearSessionEntities(sess)

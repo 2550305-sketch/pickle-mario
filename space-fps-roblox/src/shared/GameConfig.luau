@@ -442,6 +442,7 @@ GameConfig.AFK = {
 
 GameConfig.ATTRS = {
     AfkSeconds = "AfkSeconds",          -- Player 속성: 이번 보상까지 쌓인 AFK 초
+    MatchWait = "MatchWait",            -- 이 클라에서만 쓰는 표시: 매칭 창이 떠 있다 (AFK 화면이 덮지 않게)
     Built = "Built",                    -- SFWorld: 맵 생성 완료 표시
     PadId = "PadId",
     PadTarget = "PadTarget",            -- 목적지 구역 id
@@ -508,7 +509,7 @@ end
 
 -- ════════════════════════════════════════════════════════════════════════════
 --  6-2. 첫 접속 튜토리얼 (v7.53 온보딩)
---     묻는 창 → 훈련장에서 조작 6가지 → 적 3마리 → 로비 · 완료 보상은 처음 한 번만 (건너뛰면 보상 없음)
+--     묻는 창 → 훈련장에서 조작 6가지 → 적 3마리 → 로비 · 완료 보상은 처음 한 번만 (건너뛰어도 같은 보상)
 -- ════════════════════════════════════════════════════════════════════════════
 -- 폭발에 밀려나기 (T33): 닿는 거리(m) · 속도(studs/s) · 이 높이(m) 위에서는 더 띄우지 않는다
 GameConfig.BLAST = { REACH = 6, SELF_UP = 96, SELF_OUT = 44, HIT_UP = 42, HIT_OUT = 62, ENEMY_OUT = 62, BOSS_MULT = 0.2, MAX_HEIGHT = 14 }

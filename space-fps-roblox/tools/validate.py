@@ -68,7 +68,7 @@ def read(path):
 def all_luau():
     out = []
     for base in ("src/shared", "src/server", "src/client"):
-        d = os.path.join(ROOT, base)
+        d = os.path.join(ROOT, *base.split("/"))  # 윈도우에서도 같은 경로 구분자
         if os.path.isdir(d):
             for dirpath, dirnames, filenames in os.walk(d):
                 dirnames.sort()
@@ -646,7 +646,7 @@ def check_attr_refs():
     bad = []
     used_a, used_t = set(), set()
     for f in all_luau():
-        rel = os.path.relpath(f, ROOT)
+        rel = os.path.relpath(f, ROOT).replace(os.sep, "/")
         if rel.startswith("src/shared/GameConfig"):
             continue
         src = read(f)
@@ -1046,7 +1046,7 @@ def check_quality_upgrade():
         (r"queueStopwatch", "매칭 경과 스톱워치 라벨"), (r"string\.format\(\"%02d:%02d\"", "스톱워치 MM:SS 포맷 (%02d:%02d)"),
         (r"queueStartedAt = os\.clock\(\)", "매칭 시작 순간 기록"),
         (r"queueBanner\.Visible = false", "출발/취소 시 스톱워치 리셋·숨김"),
-        (r"지금 바로 출발", "매칭 '지금 바로 출발' (혼자 테스트용)"),
+        (r"\"봇이랑 하기\", \{ name = \"QueueBot\"", "매칭 [봇이랑 하기] 버튼 (2분 뒤에만 보임)"),
         (r"Badges\.LIST", "업적 배지 8종 탭"), (r"RenderRobux|local function renderRobux", "Robux 패스·팩 탭"),
         (r"Remotes\.RefreshPasses", "보유 패스 새로고침"), (r"Remotes\.PassSync", "PassSync 수신"), (r"Remotes\.Loadout", "장비 프리셋 Loadout"),
         (r"FAST_LOADOUT", "장비 프리셋 4칸 (FAST_LOADOUT)"),
@@ -1191,8 +1191,8 @@ def check_quality_upgrade():
 
     # ── 7. PLAY 매칭 큐 서버 (2명 즉시 / 타임아웃 AI 보충 / 취소 / 즉시 출발 / 인원 브로드캐스트 / 스톱워치 elapsed) ──
     for pat, label in [
-        (r"local MATCH_QUEUE = \{\}", "매칭 큐 MATCH_QUEUE"), (r"MATCH_TIMEOUT = 6", "매칭 타임아웃 6초"),
-        (r"MATCH_NEED = 2", "2명 이상 즉시 출발"), (r"queueLaunch\(e, true\)", "타임아웃/AI 보충 출발"),
+        (r"local MATCH_QUEUE = \{\}", "매칭 큐 MATCH_QUEUE"), (r"MATCH_BOT_WAIT = 120", "봇은 2분 기다린 뒤에만 (저절로 출발하지 않음)"),
+        (r"MATCH_NEED = 2", "2명 이상 즉시 출발"), (r"queueLaunch\(e, true\)", "[봇이랑 하기] 출발"),
         (r"action == \"cancel\"", "매칭 취소"), (r"action == \"start\"", "지금 바로 출발"),
         (r"handleMatchmake", "Matchmake 처리"), (r"queueBroadcast", "대기열 상태 브로드캐스트"),
         (r"elapsed = now - e\.joinedAt", "서버 경과 시간(elapsed) 전송"),
@@ -4373,7 +4373,7 @@ def check_900a818():
           "900a818(모드 전환)", "ModeId 속성 쓰기 = leave('') · startSession(playDef.id) 2곳뿐 (숨은 모드 변경 없음)")
     check(len(re.findall(r'SetAttribute\(ATTRS\.InMode,', ms)) == 2,
           "900a818(모드 전환)", "InMode 속성 쓰기 = leave(false) · startSession(true) 2곳뿐")
-    check('local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage })' in msf,
+    check('local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage, botFill = opts.botFill == true })' in msf,
           "900a818(모드 전환)", "ModeService.enter → startSession 직접 호출 (모드 중 새 모드 시작 시 leave 없이 ModeId만 바뀌는 경로)")
 
     # ── 3. 시나리오 추적 — inTrialZone 규칙으로 각 전환에서 복원 여부 확인 ──
@@ -5625,6 +5625,40 @@ def check_ff49ffc():
     check("DropIntro.luau" in tasks and "WarpArt.luau" in tasks and "그 로딩 표시 있잖아" in tasks, "ff49ffc(문서)", "T40 근거 — 사용자 원문 · DropIntro.luau · WarpArt.luau 줄 번호")
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# 매칭 창 (봇은 2분 뒤 · 성사되면 초록색) · T40 우주선 로딩 표시
+# ────────────────────────────────────────────────────────────────────────────
+def check_match_t40():
+    def src(rel):
+        p = os.path.join(ROOT, *rel.split("/"))
+        return _flat(read(p)) if os.path.isfile(p) else ""
+
+    ms, ui = src("src/server/ModeService.server.luau"), src("src/client/UIController.client.luau")
+    fps, di = src("src/client/FPSController.client.luau"), src("src/client/DropIntro.luau")
+    for text, lit, sec, label in [
+        (ms, "if e and os.clock() - e.joinedAt >= MATCH_BOT_WAIT then queueLaunch(e, true) end", "매칭", "봇 요청은 서버가 2분 지났는지 보고 받는다"),
+        (ms, "botReady = now - e.joinedAt >= MATCH_BOT_WAIT", "매칭", "버튼을 보일지는 서버가 알려 준다"),
+        (ms, "if queueCount(e.opts.mode) >= MATCH_NEED then", "매칭", "같은 모드를 고른 사람끼리만 성사"),
+        (ms, "if sess.botFill then", "매칭", "배틀에서 봇을 고르면 봇 동료 1명"),
+        (ms, "active = true, found = true", "매칭", "성사를 먼저 알리고 잠시 뒤 출발"),
+        (ui, "tweenTo(queueBanner, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) }", "매칭", "성사되면 매칭 창이 초록색으로"),
+        (ui, "tweenTo(queueLook.scale, { Scale = 1.2 }", "매칭", "성사되면 매칭 창이 1.2배로"),
+        (ui, "if queueState and queueState.botReady and not queueState.found then", "매칭", "2분 전에는 버튼이 요청을 보내지 않는다"),
+        (fps, "botFill = modeState.botFill }", "매칭", "다시 하기에서 봇 동료 유지"),
+    ]:
+        check(lit in text, sec, label)
+    check("if player:GetAttribute(ATTRS.MatchWait) == true then return true end" in src("src/client/AfkController.client.luau"), "매칭", "기다리는 동안 AFK 화면이 매칭 창을 덮지 않는다")
+    check("MATCH_TIMEOUT" not in ms, "매칭", "시간이 지나도 저절로 출발하지 않는다")
+    for lit, label in [
+        ('flight.Position = UDim2.new(0.5, 0, 0.87, -14)', "로딩 표시 위치 = 아래 가운데, 검은 띠 바로 위"),
+        ('korean and "로딩 중..." or "Loading..."', "문구 — 한국어 · 영어"),
+        ("if left > COUNT then r.flightDur = r.flightDur or left - COUNT showFlight(left - COUNT, r.flightDur) end", "우주선 비행 · 강하 동안에만 표시 (실제 남은 시간으로 진행)"),
+        ("loading.Visible, flight.Visible = false, false skip.Visible = false", "착지 순간 꺼짐"),
+        ("toFirstPerson(r) loading.Visible, flight.Visible = false, false", "finish — 건너뛰기 · 나가기에서도 꺼짐"),
+    ]:
+        check(lit in di, "T40", label)
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -5667,6 +5701,7 @@ def main():
     check_3f8d4c2()
     check_1589697()
     check_ff49ffc()
+    check_match_t40()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")

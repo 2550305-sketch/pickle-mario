@@ -69,6 +69,56 @@ loading.Text = "맵을 불러오는 중…"
 loading.Visible = false
 loading.Parent = gui
 
+-- 우주선이 나는 동안(비행 + 강하) 아래쪽 가운데에 뜨는 로딩 표시. 검은 띠(화면 13%)와 그 안의 안내 문장 바로 위
+local flight = Instance.new("Frame")
+flight.Name = "FlightLoading"
+flight.AnchorPoint = Vector2.new(0.5, 1)
+flight.Position = UDim2.new(0.5, 0, 0.87, -14)
+flight.Size = UDim2.fromOffset(240, 34)
+flight.BackgroundTransparency = 1
+flight.Visible = false
+flight.Parent = gui
+local flightText, flightFill
+do
+    local korean = string.sub(string.lower(player.LocaleId), 1, 2) == "ko"
+    flightText = Instance.new("TextLabel")
+    flightText.Name = "Text"
+    flightText.Size = UDim2.new(1, 0, 0, 22)
+    flightText.BackgroundTransparency = 1
+    flightText.Font = Enum.Font.GothamBold
+    flightText.TextSize = 17
+    flightText.TextColor3 = Color3.fromRGB(150, 225, 255)
+    flightText.TextStrokeTransparency = 0.6
+    flightText.Text = korean and "로딩 중..." or "Loading..."
+    flightText.Parent = flight
+    local track = Instance.new("Frame")
+    track.Name = "Track"
+    track.AnchorPoint = Vector2.new(0, 1)
+    track.Position = UDim2.fromScale(0, 1)
+    track.Size = UDim2.new(1, 0, 0, 6)
+    track.BackgroundColor3 = Color3.fromRGB(20, 34, 54)
+    track.BackgroundTransparency = 0.25
+    track.BorderSizePixel = 0
+    track.Parent = flight
+    flightFill = Instance.new("Frame")
+    flightFill.Name = "Fill"
+    flightFill.Size = UDim2.fromScale(0, 1)
+    flightFill.BackgroundColor3 = Color3.fromRGB(150, 225, 255)
+    flightFill.BorderSizePixel = 0
+    flightFill.Parent = track
+    for _, f in ipairs({ track, flightFill }) do
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(1, 0)
+        c.Parent = f
+    end
+end
+local FLIGHT_LETTERS = utf8.len(flightText.Text) - 3 -- 점 3개를 뺀 글자 수
+
+local function showFlight(left, total) -- 점은 글자 자리를 그대로 둔 채 보이는 수만 바꾼다 (글자가 흔들리지 않는다)
+    flight.Visible = true
+    flightText.MaxVisibleGraphemes = FLIGHT_LETTERS + math.floor(os.clock() * 2.5) % 4
+    flightFill.Size = UDim2.fromScale(math.clamp(1 - left / math.max(0.05, total), 0, 1), 1)
+end
 local num = Instance.new("TextLabel")
 num.Name = "Count"
 num.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -171,7 +221,7 @@ local function finish(r)
     RunService:UnbindFromRenderStep("SF_DropIntro")
     WarpArt.hide()
     toFirstPerson(r)
-    loading.Visible = false
+    loading.Visible, flight.Visible = false, false
     TweenService:Create(shade, TweenInfo.new(0.1), { BackgroundTransparency = 1 }):Play()
     if not r.barsOpen then Cinematic.close() end
     task.delay(1.2, function()
@@ -229,6 +279,12 @@ local function step(r, dt)
         return
     end
 
+    -- ② ③ 우주선 비행 · 강하 동안 아래쪽 로딩 표시 (착지하거나 건너뛰면 바로 꺼진다)
+    if left > COUNT then
+        r.flightDur = r.flightDur or left - COUNT
+        showFlight(left - COUNT, r.flightDur)
+    end
+
     -- ② 2D 우주선 비행
     if not r.warpAt and left > COUNT + DROP.FALL then
         r.warpAt = 0
@@ -277,7 +333,7 @@ local function step(r, dt)
         r.landed = 0
         WarpArt.hide()
         shade.BackgroundTransparency = 1
-        loading.Visible = false
+        loading.Visible, flight.Visible = false, false
         skip.Visible = false
         if not r.falling then blink(0.1, 0.35) end
         toFirstPerson(r)

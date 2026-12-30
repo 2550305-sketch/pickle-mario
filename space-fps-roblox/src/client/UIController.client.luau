@@ -593,7 +593,7 @@ gsLeave.Activated:Connect(function()
     remotes[Remotes.LeaveMode]:FireServer()
 end)
 
--- 매칭 큐 배너 (스톱워치: 매칭 시작 순간부터 MM:SS 로 멈추지 않고 올라간다)
+-- 매칭 큐 배너 (스톱워치: 매칭 시작 순간부터 MM:SS 로 멈추지 않고 올라간다 · 성사되면 초록색으로 커진다)
 queueBanner = Instance.new("Frame")
 queueBanner.Name = "QueueBanner"
 queueBanner.AnchorPoint = Vector2.new(0.5, 0)
@@ -606,17 +606,46 @@ queueBanner.Visible = false
 queueBanner.ZIndex = 18
 queueBanner.Parent = root
 corner(queueBanner, 16)
-addStroke(queueBanner, Color3.fromRGB(255, 176, 72), 1.6, 0.3)
-queueCountLabel = makeLabel(queueBanner, "QueueLabel", "매칭 중…  00:00  ·  대기열 1명", {
+local queueLook = { scale = Instance.new("UIScale"), stroke = addStroke(queueBanner, Color3.fromRGB(255, 176, 72), 1.6, 0.3) }
+queueLook.scale.Parent = queueBanner
+queueCountLabel = makeLabel(queueBanner, "QueueLabel", "같이 할 사람을 찾는 중  ·  1 / 2명", {
     size = 17, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, sz = UDim2.new(1, -16, 0, 24), pos = UDim2.fromOffset(8, 8), color = Color3.fromRGB(255, 226, 170), zindex = 19,
 })
 queueStopwatch = makeLabel(queueBanner, "QueueStopwatch", "00:00", {
     size = 26, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, sz = UDim2.fromOffset(120, 30), pos = UDim2.fromOffset(14, 34), color = Color3.fromRGB(120, 235, 255), zindex = 19,
 })
-queueStartBtn = makeButton(queueBanner, "지금 바로 출발", { sz = UDim2.fromOffset(150, 30), pos = UDim2.fromOffset(146, 36), color = Color3.fromRGB(30, 130, 90), size = 14, radius = 8, zindex = 19 })
-queueCancelBtn = makeButton(queueBanner, "취소", { sz = UDim2.fromOffset(90, 30), pos = UDim2.fromOffset(304, 36), color = Color3.fromRGB(120, 34, 46), size = 14, radius = 8, zindex = 19 })
+queueStartBtn = makeButton(queueBanner, "봇이랑 하기", { name = "QueueBot", sz = UDim2.fromOffset(150, 30), pos = UDim2.fromOffset(146, 36), color = Color3.fromRGB(30, 130, 90), size = 14, radius = 8, zindex = 19 })
+queueCancelBtn = makeButton(queueBanner, "취소", { name = "QueueCancel", sz = UDim2.fromOffset(90, 30), pos = UDim2.fromOffset(304, 36), color = Color3.fromRGB(120, 34, 46), size = 14, radius = 8, zindex = 19 })
+queueLook.found = makeLabel(queueBanner, "QueueFound", "매칭 완료!", {
+    size = 30, font = Enum.Font.GothamBlack, xAlign = Enum.TextXAlignment.Center, sz = UDim2.new(1, -16, 0, 44), pos = UDim2.fromOffset(8, 12), color = Color3.fromRGB(255, 255, 255), zindex = 19,
+})
+queueLook.foundSub = makeLabel(queueBanner, "QueueFoundSub", "", {
+    size = 16, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, sz = UDim2.new(1, -16, 0, 24), pos = UDim2.fromOffset(8, 58), color = Color3.fromRGB(214, 255, 228), zindex = 19,
+})
+queueLook.wait = makeLabel(queueBanner, "QueueBotWait", "", { -- 2분이 되기 전 [봇이랑 하기] 자리
+    size = 14, font = Enum.Font.GothamBold, xAlign = Enum.TextXAlignment.Center, sz = UDim2.fromOffset(150, 30), pos = UDim2.fromOffset(146, 36), color = Color3.fromRGB(150, 175, 195), zindex = 19,
+})
+-- 찾는 중(남색) ↔ 성사(초록 · 1.2배)
+function queueLook.set(found, botFill)
+    for _, g in ipairs({ queueCountLabel, queueStopwatch, queueCancelBtn }) do g.Visible = not found end
+    queueStartBtn.Visible, queueLook.wait.Visible = false, not found
+    queueLook.found.Visible, queueLook.foundSub.Visible = found, found
+    if found then
+        queueLook.foundSub.Text = botFill and "봇과 함께 출발합니다" or "곧 출발합니다"
+        Sfx.play("click")
+        tweenTo(queueBanner, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) }, 0.25)
+        tweenTo(queueLook.stroke, { Color = Color3.fromRGB(150, 255, 185) }, 0.25)
+        tweenTo(queueLook.scale, { Scale = 1.2 }, 0.35, Enum.EasingStyle.Back)
+    else
+        queueBanner.BackgroundColor3 = Color3.fromRGB(8, 18, 30)
+        queueLook.stroke.Color = Color3.fromRGB(255, 176, 72)
+        queueLook.scale.Scale = 1
+    end
+end
+queueLook.set(false)
+queueBanner:GetPropertyChangedSignal("Visible"):Connect(function() player:SetAttribute(ATTRS.MatchWait, queueBanner.Visible) end)
 queueStartBtn.Activated:Connect(function()
-    if queueState then
+    if queueState and queueState.botReady and not queueState.found then
         remotes[Remotes.Matchmake]:FireServer({ action = "start", mode = queueState.mode })
     end
 end)
@@ -805,12 +834,13 @@ local function onModeCardPick(def, ready)
     end
     local payload = { mode = def.id, mapId = modeSel.mapId, diff = modeSel.diff, duelOpt = modeSel.duelOpt }
     if def.match then
-        -- 배틀 · 다인 서바이벌: 매칭 큐에 넣고 스톱워치 시작 (2명 이상 즉시 출발 / 6초 뒤 AI 보충 출발)
+        -- 배틀 · 다인 서바이벌: 매칭 큐에 넣고 스톱워치 시작 (같은 모드 2명이 모이면 출발 / 2분이 지나면 [봇이랑 하기])
         remotes[Remotes.Matchmake]:FireServer({ action = "join", mode = def.id, mapId = modeSel.mapId, diff = modeSel.diff, duelOpt = modeSel.duelOpt })
         queueStartedAt = os.clock()
-        queueState = { mode = def.id, count = 1, need = 2, timeLeft = 6 }
+        queueState = { mode = def.id, count = 1, need = 2 }
+        queueLook.set(false)
         queueBanner.Visible = true
-        queueCountLabel.Text = "매칭 중…  00:00  ·  대기열 1명"
+        queueCountLabel.Text = "같이 할 사람을 찾는 중  ·  1 / 2명"
         queueStopwatch.Text = "00:00"
         closePanels()
     else
@@ -1119,7 +1149,7 @@ renderGameSelect = function()
             picked = def
             modesPage.Visible, mapPage.Visible = def == nil, def ~= nil
             gsTitle.Text = def and (def.title .. " · 맵 선택") or "게임 선택"
-            gsSub.Text = def and (def.match and "맵과 난이도를 고르고 출발하세요 — 매칭 큐로 연결됩니다 (혼자여도 6초 뒤 AI 보충 출발)" or "맵과 난이도를 고르고 출발하세요") or GS_HINT
+            gsSub.Text = def and (def.match and "맵과 난이도를 고르고 출발하세요 — 같이 할 사람을 찾습니다 (2분이 지나면 봇이랑도 할 수 있어요)" or "맵과 난이도를 고르고 출발하세요") or GS_HINT
             duelBox.Visible = def ~= nil and def.id == "bot_duel"
             if def then
                 refreshOptionCard()
@@ -1962,7 +1992,8 @@ end)
 remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
     if type(ev) ~= "table" or ev.kind ~= "queue" then return end
     if ev.active == true then
-        queueState = { mode = ev.mode, count = tonumber(ev.count) or 1, need = tonumber(ev.need) or 2, timeLeft = tonumber(ev.timeLeft) or 0 }
+        queueState = { mode = ev.mode, count = tonumber(ev.count) or 1, need = tonumber(ev.need) or 2, found = ev.found == true, botReady = ev.botReady == true, botWait = tonumber(ev.botWait) }
+        if ev.found == true then queueLook.set(true, ev.botFill == true) end
         if queueStartedAt == nil then
             -- 서버가 알려 준 경과 시간(elapsed)을 기준으로 스톱워치를 맞춘다
             queueStartedAt = os.clock() - (tonumber(ev.elapsed) or 0)
@@ -1973,8 +2004,8 @@ remotes[Remotes.ModeEvent].OnClientEvent:Connect(function(ev)
         queueState = nil
         queueStartedAt = nil
         queueBanner.Visible = false
+        queueLook.set(false)
         if ev.started == true then
-            panelFooter.Text = ev.botFill and "매칭 성사! AI 보충으로 출발합니다" or "매칭 성사! 출발합니다"
             closePanels()
         end
     end
@@ -2009,14 +2040,17 @@ local uiRenderAcc = 0
 RunService.RenderStepped:Connect(function(dt)
     if panel.Visible then ItemPreview.step(dt, panelBody) end -- 상점 3D 그림
     -- 매칭 큐 스톱워치 · 실시간 경과 시간 표시
-    if queueBanner.Visible and queueState then
+    if queueBanner.Visible and queueState and not queueState.found then
         local elapsed = os.clock() - (queueStartedAt or os.clock())
         local sw = fmtStopwatch(elapsed)
         queueStopwatch.Text = sw
-        local need = queueState.need or 2
-        local cnt = queueState.count or 1
-        local extra = cnt < need and string.format("  (2명 모이면 즉시 출발 · %d초 뒤 AI 보충)", math.max(0, math.ceil(6 - elapsed))) or ""
-        queueCountLabel.Text = string.format("매칭 중…  %s  ·  대기열 %d명%s", sw, cnt, extra)
+        local ready = queueState.botReady == true -- 누를 수 있는지는 서버가 정한다
+        queueStartBtn.Visible, queueLook.wait.Visible = ready, not ready
+        if not ready then
+            local left = math.max(0, math.ceil((queueState.botWait or 120) - elapsed))
+            queueLook.wait.Text = string.format("봇이랑 하기  %d:%02d 뒤", math.floor(left / 60), left % 60)
+        end
+        queueCountLabel.Text = string.format("같이 할 사람을 찾는 중  ·  %d / %d명", queueState.count or 1, queueState.need or 2)
     end
     -- 카드 3D 씬 살아 있는 느낌: 게임 선택이 열려 있으면 '씬이 만들어진 카드'만 뷰포트 카메라를 아주 약간 흔든다
     uiRenderAcc += dt
