@@ -5659,6 +5659,90 @@ def check_match_t40():
         check(lit in di, "T40", label)
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# e69223e 검수 — T40 우주선 하단 로딩 표시 (DropIntro) · 매칭 개편 (2분 뒤 봇 · 초록 성사 배너)
+# ────────────────────────────────────────────────────────────────────────────
+def check_e69223e():
+    """e69223e — T40 FlightLoading 검수 · 매칭 개편 검수(서버 권위 · 1.6초 성사 창 · AFK) · 보안 불변식 · TASKS.md."""
+    def src(rel):
+        p = os.path.join(ROOT, *rel.split("/"))
+        return _flat(read(p)) if os.path.isfile(p) else ""
+
+    ms, ui, di = src("src/server/ModeService.server.luau"), src("src/client/UIController.client.luau"), src("src/client/DropIntro.luau")
+    afk, fps, cfg = src("src/client/AfkController.client.luau"), src("src/client/FPSController.client.luau"), src("src/shared/GameConfig.luau")
+    csf, shopbf, monetf = src("src/server/CombatService.server.luau"), src("src/shared/ShopBM.luau"), src("src/server/MonetizationService.server.luau")
+    tasks = read(os.path.join(ROOT, "TASKS.md"))
+
+    # ── 1. 매칭 개편 — 서버 권위 · 1.6초 성사 창 · 해제 경로 ──
+    check("local MATCH_BOT_WAIT = 120" in ms and "local MATCH_FOUND_TIME = 1.6" in ms, "e69223e(매칭)", "봇 2분 · 성사 창 1.6초 상수")
+    check("if e and os.clock() - e.joinedAt >= MATCH_BOT_WAIT then queueLaunch(e, true) end" in ms, "e69223e(매칭)", "봇 출발은 서버가 2분 지났는지 확인 (2분 전 요청 거절)")
+    check("if matchFound[player] then return end -- 이미 성사되어 출발하는 중" in ms, "e69223e(매칭)", "성사 뒤 취소 요청 무시")
+    check("if matchFound[player] ~= entry then return end -- 그 사이에 나갔다" in ms, "e69223e(매칭)", "1.6초 사이 나갔으면 출발 안 함")
+    check("if player:GetAttribute(ATTRS.InMode) == true then return end -- 그 사이에 다른 모드로 들어갔다" in ms, "e69223e(매칭)", "1.6초 사이 다른 모드로 들어갔으면 출발 안 함")
+    check(ms.count("matchFound[player] = nil") == 3, "e69223e(매칭)", "matchFound 해제 3곳 — 출발 · LeaveMode · PlayerRemoving")
+    check("if queueEntryOf(player) or matchFound[player] then return end" in ms, "e69223e(매칭)", "성사 중 재참여 거절 (중복 매칭 0)")
+    check("if e.player.Parent == nil or e.player:GetAttribute(ATTRS.InMode) == true then" in ms, "e69223e(매칭)", "나간 사람 · 이미 모드에 있는 사람은 큐에서 정리")
+    check("accumCounts = 0 queueBroadcast()" in ms, "e69223e(매칭)", "1초마다 큐 상태 브로드캐스트 (2분 뒤 botReady 갱신)")
+    check("opts.botFill = botFill == true" in ms and "botFill = opts.botFill == true" in ms, "e69223e(매칭)", "botFill 을 enter → startSession 으로 전달")
+    check("botFill = sess.botFill, -- [다시 하기] 에서 봇 동료를 그대로 데려간다" in ms, "e69223e(매칭)", "pushState botFill — 다시 하기에서 유지")
+    check('createEntity(sess, "ally", "ally", { x = arena.cx - 3, z = arena.cz + arena.halfZ - 6 }, {' in ms and "if sess.botFill then" in ms, "e69223e(매칭)", "배틀에서 봇을 고르면 봇 동료 1명 (createEntity ally)")
+    check("local ok, reason = startSession(player, playDef, { mapId = mapId, diff = diff, duelOpt = duelOpt, pIdx = opts.pIdx, stage = opts.stage, botFill = opts.botFill == true })" in ms, "e69223e(매칭)", "ModeService.enter → startSession 이 botFill 전달")
+    check("if queueCount(e.opts.mode) >= MATCH_NEED then" in ms, "e69223e(매칭)", "같은 모드를 고른 사람끼리만 성사 (queueCount)")
+    check("active = true, found = true" in ms, "e69223e(매칭)", "성사를 먼저 알리고 1.6초 뒤 출발 (found 이벤트)")
+    check("MATCH_TIMEOUT" not in ms, "e69223e(매칭)", "6초 자동 출발 제거 — 시간이 지나도 저절로 출발하지 않는다")
+    check("queueLook.set(true, ev.botFill == true)" in ui and "queueLook.set(false)" in ui, "e69223e(매칭)", "클라 — found 이벤트에 초록 전환 · 해제 때 원복")
+    check('queueBanner:GetPropertyChangedSignal("Visible"):Connect(function() player:SetAttribute(ATTRS.MatchWait, queueBanner.Visible) end)' in ui, "e69223e(매칭)", "배너 Visible ↔ ATTRS.MatchWait 동기화")
+    check("if queueState and queueState.botReady and not queueState.found then" in ui, "e69223e(매칭)", "[봇이랑 하기]는 botReady 이고 성사 전에만 요청을 보낸다")
+    check("for _, g in ipairs({ queueCountLabel, queueStopwatch, queueCancelBtn }) do g.Visible = not found end" in ui, "e69223e(매칭)", "성사 창에서는 취소 · 스톱워치 · 인원 라벨 숨김")
+    check('queueLook.foundSub.Text = botFill and "봇과 함께 출발합니다" or "곧 출발합니다"' in ui, "e69223e(매칭)", "성사 문구 — 봇 / 사람 구분")
+    check("local left = math.max(0, math.ceil((queueState.botWait or 120) - elapsed))" in ui, "e69223e(매칭)", "2분 카운트다운 = botWait - 경과")
+    check("tweenTo(queueBanner, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) }, 0.25)" in ui, "e69223e(매칭)", "초록색 (22,163,74) 0.25초")
+    check("tweenTo(queueLook.scale, { Scale = 1.2 }, 0.35, Enum.EasingStyle.Back)" in ui, "e69223e(매칭)", "UIScale 1.2 (Back)")
+    check('string.format("같이 할 사람을 찾는 중 · %d / %d명", queueState.count or 1, queueState.need or 2)' in ui, "e69223e(매칭)", "찾는 중 라벨 — 같은 모드 인원 N / 2명")
+    check('string.format("봇이랑 하기 %d:%02d 뒤", math.floor(left / 60), left % 60)' in ui, "e69223e(매칭)", "[봇이랑 하기] 자리 카운트다운 M:SS")
+    check("if player:GetAttribute(ATTRS.MatchWait) == true then return true end" in afk, "e69223e(매칭)", "기다리는 동안 AFK 화면이 매칭 창을 덮지 않는다 (busy)")
+    check("botFill = modeState.botFill }" in fps, "e69223e(매칭)", "[다시 하기] 가 botFill 을 그대로 보낸다")
+    check('MatchWait = "MatchWait"' in cfg, "e69223e(매칭)", "GameConfig.ATTRS.MatchWait 등록")
+
+    # ── 2. T40 — FlightLoading (우주선 비행 · 강하 동안 아래쪽 로딩 표시) ──
+    for lit, label in [
+        ('flight.Name = "FlightLoading"', "FlightLoading Frame (한 번만 생성)"),
+        ('flight.AnchorPoint = Vector2.new(0.5, 1)', "AnchorPoint (0.5, 1) — 아래 가운데"),
+        ('flight.Position = UDim2.new(0.5, 0, 0.87, -14)', "Position 0.87 -14px — 검은 띠(0.13) 바로 위"),
+        ('local FLIGHT_LETTERS = utf8.len(flightText.Text) - 3', "글자 수 = utf8.len - 점 3개"),
+        ('flightText.MaxVisibleGraphemes = FLIGHT_LETTERS + math.floor(os.clock() * 2.5) % 4', "점 0~3개 애니메이션 (글자 자리 고정)"),
+        ('flightFill.Size = UDim2.fromScale(math.clamp(1 - left / math.max(0.05, total), 0, 1), 1)', "진행 바 = 남은 시간 비율"),
+        ('if left > COUNT then r.flightDur = r.flightDur or left - COUNT showFlight(left - COUNT, r.flightDur) end', "비행 + 강하 동안에만 표시"),
+        ('loading.Visible, flight.Visible = false, false skip.Visible = false', "착지 순간 끄기"),
+        ('toFirstPerson(r) loading.Visible, flight.Visible = false, false', "finish — 건너뛰기 · 나가기 · 오류 때도 끄기"),
+        ('korean and "로딩 중..." or "Loading..."', "문구 — 계정 언어 ko 면 한국어"),
+    ]:
+        check(lit in di, "e69223e(T40)", label)
+    check(di.count("flight.Visible = true") == 1, "e69223e(T40)", "flight.Visible = true 는 showFlight 한 곳뿐")
+    check(di.count("loading.Visible, flight.Visible = false, false") == 2, "e69223e(T40)", "끄는 곳 2곳 (착지 · finish)")
+    raw_di = read(os.path.join(ROOT, "src/client/DropIntro.luau"))
+    i1 = raw_di.index("local function showFlight")
+    i2 = raw_di.index("local num = Instance.new", i1)
+    check("Instance.new" not in raw_di[i1:i2], "e69223e(T40)", "showFlight(매 프레임) 안 Instance.new 없음")
+    i3 = raw_di.index("local function step(r, dt)")
+    i4 = raw_di.index("local function requestSkip", i3)
+    check("Instance.new" not in raw_di[i3:i4], "e69223e(T40)", "step(RenderStep) 안 Instance.new 없음")
+
+    # ── 3. 보안 불변식 (이 커밋이 건드리지 않았는지) ──
+    check("[406246487] = true" in cfg and cfg.count("[406246487] = true") == 1, "e69223e(보안)", "ADMIN_USER_IDS[406246487] 단일 유지")
+    check("if isSafeZonePlayer(player) then return false end" in csf, "e69223e(보안)", "안전 구역 사격 차단 유지")
+    check(re.search(r"ShopBM\.REVIVE_BLOCKED_MODES = \{ battle = true,.*?lot_public = true,.*?lot_private = true,.*?range = true,", shopbf) is not None, "e69223e(보안)", "REVIVE_PVE PvP(배틀·공터·사격장) 차단 유지")
+    check('if receiptKey == "" then return "bad_receipt" end' in monetf
+          and 'if result == "granted" or result == "duplicate" then return Enum.ProductPurchaseDecision.PurchaseGranted end' in monetf,
+          "e69223e(보안)", "ProcessReceipt 멱등성 — granted · duplicate 만 PurchaseGranted")
+
+    # ── 4. TASKS.md — T40 검수 통과 · Pickle AI 리뷰 행 ──
+    check("### T40 [완료 · 검수 통과 — 실기기 확인 대기] [UI·연출] 우주선 모션(출격/드롭) 화면 아래쪽에 로딩 표시 추가" in tasks, "e69223e(문서)", "T40 상태 — 완료 · 검수 통과")
+    check("- **Pickle AI 검수 완료 (`e69223e` · 검수 통과)**" in tasks, "e69223e(문서)", "T40 본문에 Pickle AI 검수 완료 줄")
+    check("| 2026-12-30 | Pickle AI | `e69223e`" in tasks and "e69223e 검수 통과" in tasks, "e69223e(문서)", "Pickle AI 리뷰 행 — e69223e 검수 통과")
+    check("🟢 **[사용자 지시 · 2026-12-30 — T40 · 매칭 개편 (완료 — e69223e 검수 통과)]**" in tasks, "e69223e(문서)", "상단 지시 블록 — T40 · 매칭 개편 완료 표시")
+
+
 def main():
     source_arg = None
     if "--source" in sys.argv:
@@ -5702,6 +5786,7 @@ def main():
     check_1589697()
     check_ff49ffc()
     check_match_t40()
+    check_e69223e()
     print("-" * 70)
     fails = [r for r in results if not r[0]]
     print(f"총 {len(results)}개 검사 — 통과 {len(results) - len(fails)} · 실패 {len(fails)}")
